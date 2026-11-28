@@ -3,7 +3,7 @@ package rego4k.builtins
 import rego4k.*
 
 internal object Aggregates {
-    private fun numbers(args: List<Value>, name: String): List<Num> {
+    private fun numbers(args: List<Value>): List<Num> {
         val items: Iterable<Value> = when (val c = args[0]) {
             is Arr -> c.items
             is SetV -> c
@@ -44,8 +44,8 @@ internal object Aggregates {
                 else -> throw typeError(1, c, "array", "object", "set", "string")
             }
         },
-        b("sum", 1) { args -> sumOf(numbers(args, "sum")) },
-        b("product", 1) { args -> productOf(numbers(args, "product")) },
+        b("sum", 1) { args -> sumOf(numbers(args)) },
+        b("product", 1) { args -> productOf(numbers(args)) },
         b("max", 1) { args -> collection(args, 0).maxOrNull() },
         b("min", 1) { args -> collection(args, 0).minOrNull() },
         b("sort", 1) { args -> Arr(collection(args, 0).sorted()) },

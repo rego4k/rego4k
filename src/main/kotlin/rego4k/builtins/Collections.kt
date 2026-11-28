@@ -39,7 +39,7 @@ internal object Collections {
     // ------------------------------------------------------------ json.filter / json.remove paths
 
     /** Parses a path argument: either "a/b/c" or ["a", "b", "c"]. */
-    private fun parsePaths(v: Value, opName: String): List<List<Value>> {
+    private fun parsePaths(v: Value): List<List<Value>> {
         val list = items(v) ?: throw OperandTypeException("operand 2 must be one of {set, array} but got ${v.typeName}")
         return list.map { p ->
             when (p) {
@@ -181,13 +181,13 @@ internal object Collections {
         b("json.filter", 2) { args ->
             val o = args.obj(0)
             val t = PathTree()
-            parsePaths(args[1], "json.filter").forEach { t.add(it) }
+            parsePaths(args[1]).forEach { t.add(it) }
             filter(o, t)
         },
         b("json.remove", 2) { args ->
             val o = args.obj(0)
             val t = PathTree()
-            parsePaths(args[1], "json.remove").forEach { t.add(it) }
+            parsePaths(args[1]).forEach { t.add(it) }
             remove(o, t)
         },
         Builtin.generative("walk", 1) { args ->

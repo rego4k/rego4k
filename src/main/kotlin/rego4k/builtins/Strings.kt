@@ -8,7 +8,7 @@ internal fun String.cps(): IntArray = codePoints().toArray()
 internal fun IntArray.str(from: Int = 0, to: Int = size) = String(this, from, to - from)
 
 internal object Strings {
-    private fun strColl(args: List<Value>, i: Int, what: String = "string"): List<String> {
+    private fun strColl(args: List<Value>, i: Int): List<String> {
         val items: Iterable<Value> = when (val c = args[i]) {
             is Arr -> c.items
             is SetV -> c
@@ -244,7 +244,7 @@ internal object GoFmt {
                     else -> "%!$verb(${typeName(a)}=${a.v})"
                 }
                 is FloatArg -> when (verb) {
-                    'v' -> formatFloat(a.v, 'g', prec, plus, space, sharp)
+                    'v' -> formatFloat(a.v, 'g', prec, plus, space, sharp = false) // %#v is Go-syntax, not the # flag
                     'e', 'E', 'f', 'F', 'g', 'G' -> formatFloat(a.v, verb, prec, plus, space, sharp)
                     else -> "%!$verb(float64=${formatFloat(a.v, 'g', -1, false, false, false)})"
                 }
@@ -321,12 +321,35 @@ internal object GoFmt {
                 if (exp < -4 || exp >= eprec) expForm(digits, -1, verb == 'G') else digits.toPlainString()
             }
         }
+        val shown = if (sharp) alternateForm(body, verb, prec) else body
         return when {
-            neg -> "-$body"
-            plus -> "+$body"
-            space -> " $body"
-            else -> body
+            neg -> "-$shown"
+            plus -> "+$shown"
+            space -> " $shown"
+            else -> shown
         }
+    }
+
+    /**
+     * Go's `#` flag for floats (fmt.fmtFloat): always show a decimal point and, for %g/%G,
+     * pad with zeros to the precision (6 if unset) instead of trimming trailing zeros.
+     */
+    private fun alternateForm(body: String, verb: Char, prec: Int): String {
+        val e = body.indexOfFirst { it == 'e' || it == 'E' }
+        val num = StringBuilder(if (e < 0) body else body.substring(0, e))
+        val tail = if (e < 0) "" else body.substring(e)
+        var digits = if (verb == 'g' || verb == 'G') (if (prec < 0) 6 else prec) else 0
+        var sawNonzero = false
+        for (c in num) if (c != '.') {
+            if (c != '0') sawNonzero = true
+            if (sawNonzero) digits--
+        }
+        if ('.' !in num) {
+            if (num.toString() == "0") digits-- // a lone leading zero counts once
+            num.append('.')
+        }
+        repeat(maxOf(digits, 0)) { num.append('0') }
+        return num.append(tail).toString()
     }
 
     private fun BigDecimal.stripTrailingZerosSafe() = if (signum() == 0) BigDecimal.ZERO else stripTrailingZeros()

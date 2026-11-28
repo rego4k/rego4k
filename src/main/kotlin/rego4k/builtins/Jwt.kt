@@ -10,8 +10,6 @@ import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.Signature
 import java.security.cert.CertificateFactory
-import java.security.interfaces.ECPrivateKey
-import java.security.interfaces.RSAPrivateCrtKey
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
 import java.security.spec.ECPoint
@@ -366,7 +364,7 @@ internal object Jwt {
 
         var jwt = jwt0
         var header: Obj
-        var payload: Obj
+        val payload: Obj
         while (true) {
             val t = decodeJwt(jwt)
             decodeHeader(t)
@@ -378,9 +376,9 @@ internal object Jwt {
             if (!Keys.knownAlg(h.alg)) throw err("unknown JWS algorithm: ${h.alg}")
             val data = (t.header + "." + t.payload).toByteArray()
             val ok = if (keys != null) {
-                val byKid = if (h.kid.isNotEmpty()) keys!!.firstOrNull { it.kid == h.kid } else null
+                val byKid = if (h.kid.isNotEmpty()) keys.firstOrNull { it.kid == h.kid } else null
                 if (byKid != null) Keys.verify(h.alg, byKid, data, sig)
-                else keys!!.any { Keys.verify(h.alg, it, data, sig) }
+                else keys.any { Keys.verify(h.alg, it, data, sig) }
             } else Keys.verify(h.alg, Keys.JKey(null, secret.toByteArray(), null, null), data, sig)
             if (!ok) return unverified
             val p = try { String(b64urlDecode(t.payload), Charsets.UTF_8) } catch (e: BuiltinException) { throw err("JWT payload had invalid encoding: ${e.message}") }

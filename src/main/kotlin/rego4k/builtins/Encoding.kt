@@ -116,7 +116,7 @@ internal class JsonReader(private val s: String) {
         fun readUnicodeEscape(s: String, i: Int, sb: StringBuilder): Int {
             if (i + 4 > s.length) throw JsonError("invalid unicode escape")
             val c = s.substring(i, i + 4).toIntOrNull(16) ?: throw JsonError("invalid unicode escape")
-            var next = i + 4
+            val next = i + 4
             if (c in 0xD800..0xDBFF) {
                 if (next + 6 <= s.length && s[next] == '\\' && s[next + 1] == 'u') {
                     val lo = s.substring(next + 2, next + 6).toIntOrNull(16)
@@ -271,7 +271,7 @@ internal object Encoding {
         b("hex.encode", 1) { args -> Str(args.str(0).toByteArray().joinToString("") { "%02x".format(it) }) },
         b("hex.decode", 1) { args ->
             val s = args.str(0)
-            s.forEachIndexed { i, c -> if (!(c.isDigit() || c.lowercaseChar() in 'a'..'f')) throw err("encoding/hex: invalid byte: U+%04X %s".format(c.code, "'$c'")) }
+            s.forEach { c -> if (!(c.isDigit() || c.lowercaseChar() in 'a'..'f')) throw err("encoding/hex: invalid byte: U+%04X %s".format(c.code, "'$c'")) }
             if (s.length % 2 != 0) throw err("encoding/hex: odd length hex string")
             Str(bytesToString(ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }))
         },

@@ -882,7 +882,7 @@ internal object GraphQL {
 
     // ================================================================== builtins
 
-    private fun queryArg(v: Value, name: String): QDoc = when (v) {
+    private fun queryArg(v: Value): QDoc = when (v) {
         is Str -> parseQuery(v.value)
         is Obj -> qdoc(v)
         else -> throw typeError(1, v, "string", "object")
@@ -904,14 +904,14 @@ internal object GraphQL {
         },
         b("graphql.is_valid", 2) { args ->
             Bool(try {
-                val q = queryArg(args[0], "query")
+                val q = queryArg(args[0])
                 validateQuery(loadSchema(schemaArg(args[1], 2)), q)
                 true
             } catch (e: GqlError) { false })
         },
         b("graphql.parse_and_verify", 2) { args ->
             try {
-                val q = queryArg(args[0], "query")
+                val q = queryArg(args[0])
                 val sd = schemaArg(args[1], 2)
                 validateQuery(loadSchema(sd), q)
                 Arr(listOf(Bool.TRUE, toValue(q), toValue(sd)))
@@ -919,7 +919,7 @@ internal object GraphQL {
         },
         b("graphql.parse", 2) { args ->
             gql {
-                val q = queryArg(args[0], "query")
+                val q = queryArg(args[0])
                 val sd = schemaArg(args[1], 2)
                 validateQuery(loadSchema(sd), q)
                 Arr(listOf(toValue(q), toValue(sd)))

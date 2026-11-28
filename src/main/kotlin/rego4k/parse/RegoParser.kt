@@ -378,7 +378,7 @@ class RegoParser private constructor(private val file: String, private val src: 
         Parser { input ->
             inOrder(char('-'), term).parse(input)?.let { out ->
                 val t = out.payload.val2
-                val negated = if (t is Scalar && t.value is Num) Scalar(Num((t.value as Num).value.negate()))
+                val negated = if (t is Scalar && t.value is Num) Scalar(Num(t.value.value.negate()))
                 else Call(Ref(Var("minus"), emptyList()), listOf(Scalar(Num.ZERO), t), location(input.offset))
                 Output(negated, out.nextInput)
             }

@@ -151,17 +151,18 @@ class Evaluator internal constructor(
             }
         }
         is Every -> evalEvery(kind, ctx, env, k)
-        is Block -> if (exists(ctx, env) { kk -> evalBody(kind.body, 0, ctx, env, kk) }) k() else true
+        is Block -> if (succeeds { kk -> evalBody(kind.body, 0, ctx, env, kk) }) k() else true
         is Logic -> {
-            val left = exists(ctx, env) { kk -> evalExpr(kind.left, ctx, env, kk) }
-            val ok = if (kind.isAnd) left && exists(ctx, env) { kk -> evalExpr(kind.right, ctx, env, kk) }
-            else left || exists(ctx, env) { kk -> evalExpr(kind.right, ctx, env, kk) }
+            val left = succeeds { kk -> evalExpr(kind.left, ctx, env, kk) }
+            val ok = if (kind.isAnd) left && succeeds { kk -> evalExpr(kind.right, ctx, env, kk) }
+            else left || succeeds { kk -> evalExpr(kind.right, ctx, env, kk) }
             if (ok) k() else true
         }
         is TermExpr -> evalTermExpr(kind.term, ctx, env, k)
     }
 
-    private inline fun exists(ctx: Ctx, env: Env, f: (K) -> Boolean): Boolean {
+    /** Whether [f] reaches its continuation at least once (stops at the first success). */
+    private inline fun succeeds(f: (K) -> Boolean): Boolean {
         var found = false
         f { found = true; false }
         return found
@@ -203,7 +204,7 @@ class Evaluator internal constructor(
                 "eq" -> return unify(t.args[0], t.args[1], ctx, env, k)
                 "assign" -> return unify(t.args[0], t.args[1], ctx, env, k)
             }
-            val arity = arityOf(t.opName, ctx)
+            val arity = arityOf(t.opName)
             if (arity != null && t.args.size == arity + 1) {
                 return evalCall(t, arity, ctx, env) { v -> unifyValue(t.args.last(), v, ctx, env, k) }
             }
@@ -254,7 +255,7 @@ class Evaluator internal constructor(
             k(Obj(out.toList()))
         }
         is Call -> {
-            val arity = arityOf(t.opName, ctx) ?: t.args.size
+            val arity = arityOf(t.opName) ?: t.args.size
             evalCall(t, arity, ctx, env, k)
         }
         is TemplateString -> evalTemplate(t, 0, StringBuilder(), ctx, env, k)
@@ -595,7 +596,7 @@ class Evaluator internal constructor(
 
     // ================================================================== calls
 
-    private fun arityOf(name: String, ctx: Ctx): Int? {
+    private fun arityOf(name: String): Int? {
         if (name.startsWith("data.")) {
             val node = root.find(name.removePrefix("data.").split('.'))
             node?.rules?.firstOrNull { it.kind == RuleKind.FUNCTION }?.let { return it.arity }

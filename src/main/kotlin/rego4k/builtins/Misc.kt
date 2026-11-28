@@ -102,20 +102,6 @@ internal object Misc {
 
     // ------------------------------------------------------------ units
 
-    private val unitMultipliers: Map<String, BigDecimal> = run {
-        val m = HashMap<String, BigDecimal>()
-        m[""] = BigDecimal.ONE
-        m["m"] = BigDecimal("0.001")
-        val dec = listOf("k" to 1, "M" to 2, "G" to 3, "T" to 4, "P" to 5, "E" to 6)
-        for ((p, e) in dec) {
-            m[p] = BigDecimal.TEN.pow(3 * e)
-            m[p + "i"] = BigDecimal(2).pow(10 * e)
-        }
-        m["K"] = BigDecimal(1000)
-        m["Ki"] = BigDecimal(1024)
-        m
-    }
-
     private fun parseUnits(s0: String, bytes: Boolean): BigDecimal {
         val what = if (bytes) "byte amount" else "amount"
         val s = s0.replace("\"", "")

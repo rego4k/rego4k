@@ -6,7 +6,6 @@ import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import org.snakeyaml.engine.v2.common.FlowStyle
 import rego4k.*
-import rego4k.eval.Evaluator
 import java.math.BigDecimal
 import java.math.BigInteger
 
@@ -94,7 +93,7 @@ internal object JsonPatch {
             doc = when (op.value) {
                 "add" -> add(doc, path, p["value"] ?: throw PatchError("missing value"))
                 "remove" -> remove(doc, path)
-                "replace" -> { if (get(doc, path) == null) throw PatchError("path does not exist"); add(remove0(doc, path), path, p["value"] ?: throw PatchError("missing value"), replace = true, original = doc) }
+                "replace" -> replace(doc, path, p["value"] ?: throw PatchError("missing value"))
                 "move" -> {
                     val from = parsePath(p["from"])
                     if (path.size > from.size && path.subList(0, from.size) == from) throw PatchError("cannot move into child")
@@ -109,12 +108,11 @@ internal object JsonPatch {
         return doc
     }
 
-    private fun remove0(doc: Value, path: List<String>) = doc
-
-    /** replace: set an existing member in place (array elements are replaced, not inserted). */
-    private fun add(doc: Value, path: List<String>, value: Value, replace: Boolean, original: Value): Value {
+    /** Sets an existing member in place: unlike [add], array elements are overwritten, not inserted. */
+    private fun replace(doc: Value, path: List<String>, value: Value): Value {
+        if (get(doc, path) == null) throw PatchError("path does not exist")
         if (path.isEmpty()) return value
-        return update(original, path) { parent, seg ->
+        return update(doc, path) { parent, seg ->
             when (parent) {
                 is Obj -> parent.with(Str(seg), value)
                 is Arr -> Arr(parent.items.toMutableList().also { it[arrIndex(seg, parent.size, false)] = value })
@@ -211,6 +209,4 @@ internal object Extra {
         },
     )
 
-    @Suppress("unused")
-    private fun idx(v: Value, k: Value) = Evaluator.index(v, k)
 }

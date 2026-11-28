@@ -262,7 +262,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
         }
 
         fun resolveExpr(e: Expr, scope: Scope): Expr {
-            val withs = e.with.map { With(resolveWithTarget(it.target, scope), resolveTerm(it.value, scope)) }
+            val withs = e.with.map { With(resolveWithTarget(it.target), resolveTerm(it.value, scope)) }
             val kind = when (val k = e.kind) {
                 is SomeDecl -> SomeDecl(k.vars.map { declare(it, scope) as Var })
                 is Block -> Block(resolveGroup(k.body, scope))
@@ -295,7 +295,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             return e.copy(kind = kind, with = withs)
         }
 
-        private fun resolveWithTarget(target: Ref, scope: Scope): Ref {
+        private fun resolveWithTarget(target: Ref): Ref {
             val head = target.headVar ?: return target
             if (head.name == "input" || head.name == "data") return target
             globals[head.name]?.let { return Ref(it.head, it.path + target.path) }
@@ -322,7 +322,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             is Call -> when {
                 metadata != null && t.args.isEmpty() && t.opName == "rego.metadata.chain" -> Scalar(metadata.first)
                 metadata != null && t.args.isEmpty() && t.opName == "rego.metadata.rule" -> Scalar(metadata.second)
-                else -> Call(resolveOp(t.op, scope, t), t.args.map { resolveTerm(it, scope) }, t.location)
+                else -> Call(resolveOp(t.op, t), t.args.map { resolveTerm(it, scope) }, t.location)
             }
             is TemplateString -> TemplateString(t.parts.map {
                 when (it) {
@@ -355,7 +355,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             return v
         }
 
-        private fun resolveOp(op: Ref, scope: Scope, call: Call): Ref {
+        private fun resolveOp(op: Ref, call: Call): Ref {
             val head = op.headVar!!.name
             if (head == "data") return op
             globals[head]?.let { return Ref(it.head, it.path + op.path) }

@@ -3,7 +3,6 @@ package rego4k.builtins
 import rego4k.*
 import java.math.BigDecimal
 import java.math.BigInteger
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -391,7 +390,7 @@ internal object TimeBuiltins {
             val m0 = t.monthValue - 1 + months
             val y = t.year + years + Math.floorDiv(m0, 12)
             val m = Math.floorMod(m0, 12) + 1
-            val date = try { LocalDate.of(y.toInt(), m.toInt(), 1).plusDays(t.dayOfMonth - 1 + days) }
+            val date = try { LocalDate.of(y.toInt(), m, 1).plusDays(t.dayOfMonth - 1 + days) }
                 catch (e: java.time.DateTimeException) { throw err("time outside of valid range") }
             val r = ZonedDateTime.of(date, t.toLocalTime(), ZoneOffset.UTC)
             GoTime.checkRange(GoTime.toNanos(r))
