@@ -36,19 +36,34 @@ fun main(argv: Array<String>) {
     val opa = File(args.toolsDir, "opa").absolutePath
     val version = ProcessBuilder(opa, "version").start().inputStream.bufferedReader().readLine().removePrefix("Version: ")
     val gomaxprocs = maxOf(1, Runtime.getRuntime().availableProcessors() / workers)
+    // tuning: --readSpeed (opa run --optimize-store-for-read-speed), --optimize=N (opa build -O=N bundle), --gogc=N
+    val readSpeed = args.str("readSpeed", "false") == "true"
+    val optimize = args.int("optimize", 0)
+    val gogc = args.str("gogc", "").ifBlank { null }
 
     val status = ConcurrentHashMap<Pair<String, String>, String>()
     val samples = ConcurrentHashMap<Pair<String, String>, MutableList<Double>>()
     val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
-    val ports = ArrayDeque((0 until workers).map { 18181 + it })
+    val ports = ArrayDeque((0 until workers).map { args.int("port", 18181) + it })
 
     fun visit(c: BenchCase, port: Int, record: Boolean) {
         val key = "native" to c.id
         if (status[key]?.let { it != "ok" } == true) return
-        val proc = ProcessBuilder(opa, "run", "--server", "--addr", "127.0.0.1:$port", "--log-level", "error",
-            "--disable-telemetry", "--skip-version-check", "policy", "data.json")
+        // the policy and data, or an optimised bundle of both (built once per case, untimed)
+        val load = if (optimize > 0) {
+            val bundle = File(c.dir, "bundle-O$optimize.tar.gz")
+            if (!bundle.exists()) {
+                val b = ProcessBuilder(opa, "build", "-O=$optimize", "-e", ENTRYPOINT, "-o", bundle.name, "policy", "data.json")
+                    .directory(c.dir).redirectErrorStream(true).start()
+                val msg = b.inputStream.bufferedReader().readText()
+                if (b.waitFor() != 0) { status[key] = "error: opa build -O=$optimize: ${msg.lineSequence().firstOrNull { it.isNotBlank() }}"; return }
+            }
+            listOf("--bundle", bundle.name)
+        } else listOf("policy", "data.json")
+        val proc = ProcessBuilder(listOf(opa, "run", "--server", "--addr", "127.0.0.1:$port", "--log-level", "error",
+            "--disable-telemetry", "--skip-version-check") + (if (readSpeed) listOf("--optimize-store-for-read-speed") else emptyList()) + load)
             .directory(c.dir).redirectErrorStream(true).redirectOutput(File(c.dir, "opa-server.log"))
-            .also { it.environment()["GOMAXPROCS"] = gomaxprocs.toString() }.start()
+            .also { pb -> pb.environment()["GOMAXPROCS"] = gomaxprocs.toString(); gogc?.let { pb.environment()["GOGC"] = it } }.start()
         try {
             val base = "http://127.0.0.1:$port"
             val deadline = System.nanoTime() + 20_000_000_000L
@@ -111,7 +126,10 @@ fun main(argv: Array<String>) {
         "cpus" to Num(Runtime.getRuntime().availableProcessors()),
         "passes" to Num(passes), "sampleMs" to Num(sampleMs), "every" to Num(args.int("every", 1)),
         "method" to Str("opa run --server; mean timer_rego_query_eval_ns per request"),
+        "readSpeed" to Bool(readSpeed), "optimize" to Num(optimize), "gogc" to Str(gogc ?: "default"),
     )
-    writeResults(out, meta, mapOf("native" to "OPA native (Go, v$version)"), cases, status, samples, warmups)
+    val tuning = listOfNotNull(if (optimize > 0) "-O=$optimize" else null, gogc?.let { "GOGC=$it" }, if (readSpeed) "read-speed store" else null)
+    val label = "OPA native (Go, v$version${if (tuning.isEmpty()) "" else ", " + tuning.joinToString(", ")})"
+    writeResults(out, meta, mapOf("native" to label), cases, status, samples, warmups)
     println("wrote $out")
 }

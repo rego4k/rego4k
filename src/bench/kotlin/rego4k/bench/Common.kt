@@ -28,6 +28,7 @@ data class BenchCase(
     val dataJson get() = File(dir, "data.json").readText()
     val inputJson get() = File(dir, "input.json").takeIf { it.exists() }?.readText()
     val wasm get() = File(dir, "policy.wasm")
+    val wasmO1 get() = File(dir, "policy-O1.wasm")
 }
 
 fun json(v: Value): String = JsonWriter.write(v, escapeHtml = false).toString()

@@ -146,12 +146,14 @@ benchTask("benchReport", "rego4k.bench.ReportKt", "Writes build/bench/report.htm
 val hotspotJava = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
 tasks.register<JavaExec>("bench") {
     group = "benchmark"
-    description = "Times native OPA, rego4k + OPA wasm on GraalVM, and rego4k on HotSpot, interleaved; then writes the report"
+    description = "Times native OPA (default and tuned), and rego4k and OPA wasm on GraalVM, interleaved; then writes the report"
     dependsOn(fetchOpaTests, fetchBenchTools, "benchClasses")
     classpath = bench.runtimeClasspath
     mainClass.set("rego4k.bench.InterleaveKt")
     finalizedBy("benchReport")
     doFirst {
+        // results from an earlier run must not be merged into this one's report
+        listOf("native.json", "native-tuned.json", "jvm.json", "jvm-hotspot.json", "report.html").forEach { benchDir.get().file(it).asFile.delete() }
         val dirs = listOf(opaTestsDir, benchDir).map { it.get().asFile.absolutePath } + benchTools.asFile.absolutePath
         val cp = bench.runtimeClasspath.asPath
         val hs = hotspotJava.get().executablePath.asFile.absolutePath
@@ -160,8 +162,10 @@ tasks.register<JavaExec>("bench") {
             listOf("--worker", name, java, "-Xmx$heap", "-Xss512m") + jvm + listOf("-cp", cp, "rego4k.bench.$main") + dirs + extra + workerArgs
         args(dirs + ((project.findProperty("benchArgs") as String?)?.split(' ') ?: emptyList()) +
             worker("native", hs, "1g", "NativeBenchKt") +
-            worker("graalvm", graalJava(), "4g", "JvmBenchKt", jvm = listOf("-XX:ReservedCodeCacheSize=1g")) +
-            worker("hotspot", hs, "3g", "JvmBenchKt", "--engines=rego4k", "--out=jvm-hotspot.json"))
+            worker("native-tuned", hs, "1g", "NativeBenchKt", "--optimize=1", "--gogc=400", "--port=18281", "--out=native-tuned.json") +
+            worker("graalvm", graalJava(), "4g", "JvmBenchKt", "--engines=rego4k,wasm", jvm = listOf("-XX:ReservedCodeCacheSize=1g")) +
+            // -Photspot=true adds rego4k on the default HotSpot JDK
+            (if (project.hasProperty("hotspot")) worker("hotspot", hs, "3g", "JvmBenchKt", "--engines=rego4k", "--out=jvm-hotspot.json") else emptyList()))
     }
 }
 

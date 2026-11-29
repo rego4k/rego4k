@@ -14,7 +14,7 @@ import kotlin.random.Random
  * engine, and the passes give the repeated measurements the report's confidence intervals come from.
  * Under the Interleave driver (`--serve`) the passes arrive in chunks, alternating with the other engines.
  *
- * Flags: --engines=rego4k,wasm --passes=10 --sampleMs=20 --limit=N --out=jvm.json --seed=1 --serve
+ * Flags: --engines=rego4k,wasm,wasm-O1 --passes=10 --sampleMs=20 --limit=N --out=jvm.json --seed=1 --serve
  *        --stableWindows0=10 --maxWarmupMs0=8000 --stableWindows=3 --maxWarmupMs=2000 (see [Warmup])
  */
 fun main(argv: Array<String>) {
@@ -30,7 +30,8 @@ fun main(argv: Array<String>) {
     val runners = engines.associateWith { name ->
         when (name) {
             "rego4k" -> Rego4kRunner()
-            "wasm" -> WasmRunner()
+            "wasm" -> WasmRunner(optimized = false)
+            "wasm-O1" -> WasmRunner(optimized = true)
             else -> error("unknown engine $name")
         }
     }
@@ -124,11 +125,13 @@ class Rego4kRunner : Runner {
     }
 }
 
-class WasmRunner : Runner {
-    override val label = "OPA wasm (GraalWasm ${org.graalvm.polyglot.Engine.create().use { it.version }})"
+/** OPA's wasm build of the case; [optimized] uses the `opa build -O=1` one. */
+class WasmRunner(private val optimized: Boolean) : Runner {
+    override val label = "OPA wasm${if (optimized) " -O=1" else ""} (GraalWasm ${org.graalvm.polyglot.Engine.create().use { it.version }})"
     override fun open(c: BenchCase): Instance {
-        if (!c.wasm.exists()) throw OpaWasm.UnsupportedPolicy("opa build failed")
-        val w = OpaWasm.load(c.wasm, c.dataJson)
+        val file = if (optimized) c.wasmO1 else c.wasm
+        if (!file.exists()) throw OpaWasm.UnsupportedPolicy("opa build failed")
+        val w = OpaWasm.load(file, c.dataJson)
         val input = c.inputJson?.toByteArray()
         return object : Instance {
             override fun result(): Value {

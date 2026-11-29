@@ -9,7 +9,7 @@
   color-scheme: light;
   --surface-0: #f7f7f5; --surface-1: #ffffff; --border: #e3e3e0;
   --text-primary: #191919; --text-secondary: #666666; --grid: #ececec; --axis: #9a9a9a;
-  --s-native: #257de0; --s-rego4k: #f47230; --s-wasm: #00b894; --s-rego4k-hotspot: #f2a600;
+  --s-native: #257de0; --s-rego4k: #f47230; --s-wasm: #00b894; --s-native-tuned: #f2a600; --s-wasm-O1: #ee7fac; --s-rego4k-hotspot: #008a17;
   --div-good: #1757ac; --div-mid: #d9d9d9; --div-bad: #ec4647;
 }
 @media (prefers-color-scheme: dark) {
@@ -17,7 +17,7 @@
     color-scheme: dark;
     --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
     --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #262626; --axis: #6b6b6b;
-    --s-native: #338ced; --s-rego4k: #e76624; --s-wasm: #00a888; --s-rego4k-hotspot: #d28e05;
+    --s-native: #338ced; --s-rego4k: #e76624; --s-wasm: #00a888; --s-native-tuned: #d28e05; --s-wasm-O1: #e24d8b; --s-rego4k-hotspot: #0aac23;
     --div-good: #519ced; --div-mid: #444444; --div-bad: #eb6263;
   }
 }
@@ -25,7 +25,7 @@
   color-scheme: dark;
   --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
   --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #262626; --axis: #6b6b6b;
-  --s-native: #338ced; --s-rego4k: #e76624; --s-wasm: #00a888; --s-rego4k-hotspot: #d28e05;
+  --s-native: #338ced; --s-rego4k: #e76624; --s-wasm: #00a888; --s-native-tuned: #d28e05; --s-wasm-O1: #e24d8b; --s-rego4k-hotspot: #0aac23;
   --div-good: #519ced; --div-mid: #444444; --div-bad: #eb6263;
 }
 * { box-sizing: border-box; }
@@ -86,7 +86,7 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
 
   <section>
     <h2>Time per evaluation, relative to native OPA</h2>
-    <p class="sub">Geometric mean over cases of (engine time ÷ native time). Lower is faster; 1× is parity. Dots are the suite figure with its 95% bootstrap CI over cases; the faint ticks are the same figure computed from each pass alone. Log scale.</p>
+    <p class="sub">Geometric mean over cases of (engine time ÷ native time), native OPA with default settings being the baseline; the last rows compare rego4k with each of OPA's other forms directly. Lower is faster; 1× is parity. Dots are the suite figure with its 95% bootstrap CI over cases; the faint ticks are the same figure computed from each pass alone. Log scale.</p>
     <svg class="chart" id="forest"></svg>
   </section>
 
@@ -161,7 +161,7 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
 const DATA = /*__DATA__*/null;
 const ENGINES = DATA.engines.map(e => e.key);
 const LABEL = Object.fromEntries(DATA.engines.map(e => [e.key, e.label]));
-const SHORT = { native: "OPA native", rego4k: "rego4k", wasm: "OPA wasm", "rego4k-hotspot": "rego4k (HotSpot)" };
+const SHORT = { native: "OPA native", rego4k: "rego4k", wasm: "OPA wasm", "native-tuned": "OPA native tuned", "wasm-O1": "OPA wasm -O=1", "rego4k-hotspot": "rego4k (HotSpot)" };
 const OTHERS = ENGINES.filter(e => e !== "native");
 const css = v => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
 const color = e => css(`--s-${e}`);
@@ -222,8 +222,8 @@ function tiles() {
 function forest() {
   const svg = d3.select("#forest"); svg.selectAll("*").remove();
   const rows = OTHERS.map(e => ({ key: e, name: `${SHORT[e]} vs OPA native`, c: cmp[e], col: e }));
-  if (DATA.headToHead) rows.push({ key: "h2h", name: "rego4k vs OPA wasm", c: DATA.headToHead, col: "rego4k" });
-  const W = width(svg), rowH = 46, m = { t: 26, r: 230, b: 34, l: 220 }, H = m.t + m.b + rows.length * rowH;
+  for (const h of DATA.headToHeads || []) rows.push({ key: "h2h", vs: h.base, name: `rego4k vs ${SHORT[h.base]}`, c: h, col: "rego4k" });
+  const W = width(svg), rowH = 46, m = { t: 26, r: 300, b: 34, l: 220 }, H = m.t + m.b + rows.length * rowH;
   svg.attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
   const all = rows.flatMap(r => [r.c.lo, r.c.hi, ...r.c.perPass, 1]);
   const x = d3.scaleLog().domain([d3.min(all) / 1.25, d3.max(all) * 1.25]).range([m.l, W - m.r]);
@@ -240,7 +240,7 @@ function forest() {
   g.append("line").attr("x1", d => x(d.c.lo)).attr("x2", d => x(d.c.hi)).attr("stroke", d => color(d.col)).attr("stroke-width", 2);
   g.append("circle").attr("cx", d => x(d.c.geomean)).attr("r", 6).attr("fill", d => color(d.col)).attr("stroke", css("--surface-1")).attr("stroke-width", 2);
   g.append("text").attr("class", "label").attr("x", W - m.r + 14).attr("dy", "0.35em")
-    .text(d => `${fmtX(d.c.geomean)} · ${d.key === "h2h" ? speed(d.c.geomean).replace("faster", "faster than wasm").replace("slower", "slower than wasm") : speed(d.c.geomean)}`);
+    .text(d => `${fmtX(d.c.geomean)} · ${speed(d.c.geomean)}${d.key === "h2h" ? " than " + SHORT[d.vs] : ""}`);
   g.append("rect").attr("x", m.l).attr("y", -rowH / 2).attr("width", W - m.l - m.r).attr("height", rowH).attr("fill", "transparent")
     .on("mousemove", (ev, d) => showTip(ev, `<div class="t">${esc(d.name)}</div>` +
       row("geometric mean", fmtX(d.c.geomean)) + row("95% bootstrap CI (cases)", `${fmtX(d.c.lo)} – ${fmtX(d.c.hi)}`) +
@@ -460,6 +460,9 @@ function method() {
     <li><b>${esc(LABEL.rego4k || "rego4k")}</b>: policy compiled once, query prepared once, input and data pre-parsed; each evaluation is <code>Prepared.eval(input, data)</code>.</li>
     <li><b>${esc(LABEL.wasm || "OPA wasm")}</b>: <code>opa build -t wasm -e __bench/__q</code>, run through the OPA wasm ABI's <code>opa_eval</code> fast path. Data is parsed into the wasm heap once; each evaluation writes the input JSON into wasm memory, evaluates, and reads back the result JSON (the ABI has no way to pass pre-parsed values, so JSON in/out is inherent to it). Shared polyglot <code>Engine</code>, so compiled code is reused across visits.</li>
     <li><b>${esc(LABEL.native || "OPA native")}</b>: <code>opa run --server</code> per case visit; the time is the server's own <code>timer_rego_query_eval_ns</code> metric for a cached prepared query, which excludes HTTP, input parsing and result encoding. ${n.workers ?? 1} server at a time, GOMAXPROCS=${n.gomaxprocs ?? "?"}.</li>
+    ${LABEL["native-tuned"] ? `<li><b>${esc(LABEL["native-tuned"])}</b>: the same, with OPA's own performance options: the policy and data built into a bundle with <code>opa build -O=1</code> (partial evaluation and inlining ahead of time), and Go's garbage collector at <code>GOGC=400</code>. A screen of the options found these two helped and <code>--optimize-store-for-read-speed</code> did not.</li>` : ""}
+    ${LABEL["wasm-O1"] ? `<li><b>${esc(LABEL["wasm-O1"])}</b>: the wasm engine above, with the policy and data built with <code>opa build -t wasm -O=1</code>.</li>` :
+      `<li>There is no optimised wasm series: in OPA ${esc(n.opa || "")}, <code>opa build -t wasm -O=1</code> panics (<code>index out of range [0] with length 0</code>) on most cases, even trivial ones, so only an unrepresentative subset would build.</li>`}
     ${h ? `<li><b>${esc(LABEL["rego4k-hotspot"])}</b>: the rego4k harness again on the default HotSpot JDK (C2), for a JIT comparison.</li>` : ""}
   </ul>
   <p><b>Sampling.</b> One warm-up pass (not recorded), then ${j.passes ?? "?"} recorded passes over the whole suite, each in a fresh random order of cases.
@@ -471,6 +474,7 @@ function method() {
   <p><b>Statistics.</b> Per case, the engine's median sample over passes. Suite figure: geometric mean over cases of (engine median ÷ native median), with a 95% bootstrap CI from resampling cases (4000 resamples).
   Repeatability: the same geometric mean from each pass's samples alone, with a 95% t-interval across passes. Per-case significance: two-sided Mann–Whitney U on the per-pass samples, α = 0.05, normal approximation with tie correction.</p>
   <p><b>Why not <code>opa bench</code>?</b> It brackets every evaluation with Go's <code>b.StartTimer()</code>/<code>b.StopTimer()</code>, and each of those calls <code>runtime.ReadMemStats</code>, which stops the world. With GOMAXPROCS=12 one case took 32 s of wall time for 1 s of measured work and reported 19 µs/op, against 1.5 s and 9.3 µs/op with GOMAXPROCS=1, which matches the server timer used here.</p>
+  <p><b>Optimised OPA.</b> <code>-O=1</code> partially evaluates the policy at build time against the data built in with it, which is how OPA is often deployed (data shipped in bundles). Many conformance cases take no input, so the optimiser can reduce them to near-constants: those rows measure precomputation as much as evaluation. rego4k has no partial evaluator. A few cases give different results when optimised; they are counted as wrong results in Coverage and left out of the timings.</p>
   <p><b>Caveats.</b> These are mostly tiny policies (microseconds per evaluation), where per-evaluation fixed costs dominate: they measure engine overhead more than throughput on large policies or data.
   The wasm figure includes JSON input parsing and result serialisation that the other two don't. GraalWasm needs much longer than the others to reach steady state on each policy (see Warm-up);
   the timings here are steady-state, so they leave that cost out. An earlier run with a fixed 20 ms warm-up per visit measured wasm at 6.7× native's time, mostly before compilation had finished. Native timings come from OPA's metric timer, the JVM ones from <code>System.nanoTime</code> around a loop.

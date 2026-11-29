@@ -30,7 +30,8 @@ fun main(argv: Array<String>) {
                     c.with(Str("status"), ren(c["status"]!!)).with(Str("samples"), ren(c["samples"]!!))
                 }))
         }
-    val files = listOfNotNull(load("native.json"), load("jvm.json"), load("jvm-hotspot.json", mapOf("rego4k" to "rego4k-hotspot")))
+    val files = listOfNotNull(load("native.json"), load("native-tuned.json", mapOf("native" to "native-tuned")), load("jvm.json"),
+        load("jvm-hotspot.json", mapOf("rego4k" to "rego4k-hotspot")))
     require(files.isNotEmpty()) { "no results in $dir" }
 
     // merge
@@ -38,7 +39,7 @@ fun main(argv: Array<String>) {
     val meta = LinkedHashMap<String, Value>()
     files.forEach { f -> (f["labels"] as Obj).entries.forEach { (k, v) -> labels[(k as Str).value] = (v as Str).value } }
     files.forEach { f -> (f["labels"] as Obj).entries.forEach { (k, _) -> meta[(k as Str).value] = f["meta"]!! } }
-    val order = listOf("native", "rego4k", "wasm", "rego4k-hotspot").filter { it in labels }
+    val order = listOf("native", "rego4k", "wasm", "native-tuned", "wasm-O1", "rego4k-hotspot").filter { it in labels }
     class Case(val id: String, val note: String, val category: String) {
         val status = HashMap<String, String>()
         val samples = HashMap<String, DoubleArray>()
@@ -135,7 +136,8 @@ fun main(argv: Array<String>) {
         "prepare" to prepare,
         "suiteCases" to cases.size, "coreCases" to core.size,
         "comparisons" to Arr(order.filter { it != "native" }.mapNotNull { compare(it, "native") }),
-        "headToHead" to (if ("wasm" in order) compare("rego4k", "wasm") else null),
+        // rego4k against each of OPA's other forms directly
+        "headToHeads" to Arr(listOf("wasm", "wasm-O1", "native-tuned").filter { it in order && "rego4k" in order }.mapNotNull { compare("rego4k", it) }),
         "absolute" to Arr(absolute),
         "coverage" to Arr(coverage),
         "warmup" to Arr(warmup),

@@ -8,9 +8,9 @@ import java.util.concurrent.TimeUnit
 /**
  * Turns each OPA conformance case that expects a result into a benchmark case: the case's modules plus
  * `package __bench` with `__q contains {<bindings>} if { <query> }`, so every engine evaluates the same
- * rule. Then compiles each case to wasm with `opa build -t wasm -e __bench/__q`.
+ * rule. Then compiles each case to wasm with `opa build -t wasm -e __bench/__q`, unoptimised and with `-O=1`.
  *
- * Output: build/bench/cases/NNNN/{policy/(rego files), data.json, input.json?, policy.wasm?} and build/bench/cases.json.
+ * Output: build/bench/cases/NNNN/{policy/(rego files), data.json, input.json?, policy.wasm?, policy-O1.wasm?} and build/bench/cases.json.
  */
 fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
@@ -62,17 +62,23 @@ fun main(argv: Array<String>) {
     // Build wasm in parallel; a case that fails to build is still benchmarked on the other engines.
     val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors())
     val buildErrors = java.util.concurrent.ConcurrentHashMap<String, String>()
-    for (e in manifest) pool.execute {
-        val dir = File(args.benchDir, ((e as Obj)["dir"] as Str).value)
-        val p = ProcessBuilder(opa, "build", "-t", "wasm", "-e", ENTRYPOINT, "-o", "bundle.tar.gz", "policy")
+    // Two wasm builds per case: unoptimised (policy.wasm) and -O=1 (policy-O1.wasm). -O=1 partially evaluates
+    // against the data, so the data goes into that build, as it would in a bundle.
+    fun build(dir: File, wasm: String, vararg extra: String): String? {
+        val bundle = "bundle-$wasm.tar.gz"
+        val p = ProcessBuilder(listOf(opa, "build", "-t", "wasm", "-e", ENTRYPOINT, "-o", bundle) + extra)
             .directory(dir).redirectErrorStream(true).start()
         val out = p.inputStream.bufferedReader().readText()
-        if (p.waitFor() == 0) {
-            val x = ProcessBuilder("tar", "-xzf", "bundle.tar.gz", "/policy.wasm").directory(dir).redirectErrorStream(true).start()
-            x.inputStream.readAllBytes()
-            if (x.waitFor() != 0) buildErrors[dir.name] = "no policy.wasm in bundle"
-            File(dir, "bundle.tar.gz").delete()
-        } else buildErrors[dir.name] = out.lineSequence().firstOrNull { it.isNotBlank() } ?: "opa build failed"
+        if (p.waitFor() != 0) return out.lineSequence().firstOrNull { it.isNotBlank() } ?: "opa build failed"
+        val x = ProcessBuilder("tar", "-xzOf", bundle, "/policy.wasm").directory(dir).redirectOutput(File(dir, wasm)).start()
+        val ok = x.waitFor() == 0 && File(dir, wasm).length() > 0
+        File(dir, bundle).delete()
+        return if (ok) null else "no policy.wasm in bundle"
+    }
+    for (e in manifest) pool.execute {
+        val dir = File(args.benchDir, ((e as Obj)["dir"] as Str).value)
+        build(dir, "policy.wasm", "policy")?.let { buildErrors[dir.name] = it }
+        build(dir, "policy-O1.wasm", "-O=1", "policy", "data.json")?.let { buildErrors[dir.name + " -O=1"] = it }
     }
     pool.shutdown(); pool.awaitTermination(1, TimeUnit.HOURS)
 
