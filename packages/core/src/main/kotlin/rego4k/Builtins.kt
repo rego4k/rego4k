@@ -6,6 +6,7 @@ package rego4k
  *
  * ```
  * StandardBuiltins.all                                                  // OPA's standard library (rego4k-builtins)
+ * StandardBuiltins.all + YamlBuiltins.all                               // and the yaml.* builtins (rego4k-yaml)
  * StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }   // and a builtin of your own
  * Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] })  // only your own
  * ```
@@ -17,6 +18,9 @@ data class Builtins private constructor(private val byName: Map<String, Builtin>
 
     /** These builtins and [builtin]. If a builtin has the same name as [builtin], [builtin] replaces it. */
     operator fun plus(builtin: Builtin) = Builtins(byName + (builtin.name to builtin))
+
+    /** These builtins and [other]. If a builtin has the same name as a builtin of [other], the builtin of [other] replaces it. */
+    operator fun plus(other: Builtins) = Builtins(byName + other.byName)
 
     companion object {
         val NONE = Builtins(emptyMap())

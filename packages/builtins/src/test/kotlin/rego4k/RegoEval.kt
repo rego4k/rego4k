@@ -1,10 +1,11 @@
 package rego4k
 
 import rego4k.builtins.StandardBuiltins
+import rego4k.yaml.YamlBuiltins
 
 /** Evaluates a query without modules and prints each solution. */
 fun main(args: Array<String>) {
-    val engine = Rego(StandardBuiltins.all)
+    val engine = Rego(StandardBuiltins.all + YamlBuiltins.all)
     try {
         engine.compile(emptyMap()).query(args[0], strictBuiltinErrors = true).forEach { println(it) }
     } catch (e: RegoException) {

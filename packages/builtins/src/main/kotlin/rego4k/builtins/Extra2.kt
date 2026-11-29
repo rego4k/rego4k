@@ -46,7 +46,9 @@ internal object HttpSend {
                 val ctype = resp.headers().firstValue("content-type").orElse("")
                 val parsed: Value? = when {
                     ctype.contains("json") || (req["force_json_decode"] as? Bool)?.value == true -> try { JsonReader.parse(raw) } catch (e: Exception) { null }
-                    ctype.contains("yaml") || (req["force_yaml_decode"] as? Bool)?.value == true -> try { Yaml.parse(raw) } catch (e: Exception) { null }
+                    // YAML needs the yaml.unmarshal builtin (rego4k-yaml). Without it, the body is not decoded.
+                    (ctype.contains("yaml") || (req["force_yaml_decode"] as? Bool)?.value == true) && "yaml.unmarshal" in builtins ->
+                        try { call("yaml.unmarshal", Str(raw)) } catch (e: BuiltinException) { null }
                     else -> null
                 }
                 Obj(listOf(

@@ -141,12 +141,6 @@ internal object Extra {
             val patches = args.arr(1).items
             try { JsonPatch.apply(args[0], patches) } catch (e: JsonPatch.PatchError) { throw err(e.message ?: "invalid patch") }
         },
-        b("yaml.unmarshal", 1) { args -> Yaml.parse(args.str(0)) },
-        b("yaml.marshal", 1) { args -> Str(Yaml.dump(args[0])) },
-        b("yaml.is_valid", 1) { args ->
-            val s = args[0] as? Str ?: return@b Bool.FALSE
-            Bool(try { Yaml.parse(s.value); true } catch (e: Exception) { false })
-        },
         b("rand.intn", 2) { args ->
             val key = args.str(0)
             val n = args.int(1)

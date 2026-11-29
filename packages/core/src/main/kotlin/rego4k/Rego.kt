@@ -24,7 +24,8 @@ import rego4k.parse.RegoParser
  */
 class Rego(private val builtins: Builtins = Builtins.NONE) {
 
-    fun compile(modules: Map<String, String>): Policy = compileModules(modules.map { (file, src) -> RegoParser.parseModule(src, file) })
+    /** Parses and compiles [modules] (file name to source). `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-yaml`). */
+    fun compile(modules: Map<String, String>): Policy = compileModules(modules.map { (file, src) -> RegoParser.parseModule(src, file, builtins) })
 
     fun compileModules(modules: List<Module>): Policy = Policy(Compiler(::arity).compile(modules))
 
@@ -39,9 +40,8 @@ class Rego(private val builtins: Builtins = Builtins.NONE) {
          * Runs [query]. Returns one map of variable bindings for each solution.
          * If [strictBuiltinErrors] is true, an error in a builtin stops the query. If it is false, the call is undefined.
          */
-        fun query(query: String, input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false,
-                  context: BuiltinContext = BuiltinContext()): List<Map<String, Value>> =
-            prepare(query).eval(input, data, strictBuiltinErrors, context)
+        fun query(query: String, input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false): List<Map<String, Value>> =
+            prepare(query).eval(input, data, strictBuiltinErrors)
 
         /** Evaluates [query] and returns the value of its single expression. If the value is undefined, returns null. */
         fun eval(query: String, input: Value? = null, data: Value = Obj.EMPTY): Value? =
@@ -51,9 +51,8 @@ class Rego(private val builtins: Builtins = Builtins.NONE) {
         fun prepare(query: String): Prepared = Prepared(Compiler(::arity).compileQuery(RegoParser.parseQuery(query)))
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
-            fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false,
-                     context: BuiltinContext = BuiltinContext()): List<Map<String, Value>> =
-                Evaluator(compiled, builtins, data).query(query, input, strictBuiltinErrors, context)
+            fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false): List<Map<String, Value>> =
+                Evaluator(compiled, builtins, data).query(query, input, strictBuiltinErrors)
         }
     }
 }

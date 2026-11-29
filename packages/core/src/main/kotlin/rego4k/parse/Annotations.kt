@@ -1,14 +1,15 @@
 package rego4k.parse
 
-import org.snakeyaml.engine.v2.api.Load
-import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.*
 import rego4k.ast.Location
 
 /** `# METADATA` comment blocks. Each block holds YAML annotations for the package or rule that follows the block. */
 internal object Annotations {
-    /** Maps the line of the statement after each block to the parsed YAML of the block. Line numbers start at 1. */
-    fun scan(src: String, file: String): Map<Int, Value> {
+    /**
+     * Maps the line of the statement after each block to the parsed YAML of the block. Line numbers start at 1.
+     * The `yaml.unmarshal` builtin of [builtins] reads the YAML. If there is no such builtin, a block is a parse error.
+     */
+    fun scan(src: String, file: String, builtins: Builtins): Map<Int, Value> {
         val lines = src.lines()
         val out = HashMap<Int, Value>()
         var i = 0
@@ -23,10 +24,12 @@ internal object Annotations {
                     i++
                 }
                 while (i < lines.size && lines[i].isBlank()) i++
+                if ("yaml.unmarshal" !in builtins)
+                    throw RegoException.parse(Location(file, start + 1), "METADATA needs the yaml.unmarshal builtin (rego4k-yaml)")
                 val parsed = try {
-                    rego4k.encoding.Yaml.toValue(Load(LoadSettings.builder().build()).loadFromString(yaml.toString()))
-                } catch (e: Exception) {
-                    throw RegoException.parse(Location(file, start + 1), "yaml: ${e.message}")
+                    BuiltinContext(builtins).call("yaml.unmarshal", Str(yaml.toString()))
+                } catch (e: BuiltinException) {
+                    throw RegoException.parse(Location(file, start + 1), e.message ?: "yaml: invalid")
                 }
                 out[i + 1] = parsed as? Obj ?: Obj.EMPTY
                 continue

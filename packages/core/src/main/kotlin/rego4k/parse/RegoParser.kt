@@ -1,5 +1,6 @@
 package rego4k.parse
 
+import rego4k.Builtins
 import rego4k.ast.Body
 import rego4k.ast.Module
 
@@ -20,7 +21,12 @@ object RegoParser {
         "every", "contains", "if",
     )
 
-    fun parseModule(source: String, file: String = "module.rego"): Module = Grammar(file, source).parseModule()
+    /**
+     * Parses a module. The parser reads the YAML of `# METADATA` blocks with the `yaml.unmarshal` builtin of [builtins].
+     * If [builtins] has no `yaml.unmarshal` (see `rego4k-yaml`), a module with a `# METADATA` block is a parse error.
+     */
+    fun parseModule(source: String, file: String = "module.rego", builtins: Builtins = Builtins.NONE): Module =
+        Grammar(file, source).parseModule(builtins)
 
     fun parseQuery(source: String): Body = Grammar("query", source).run { parseAll(body) }
 }

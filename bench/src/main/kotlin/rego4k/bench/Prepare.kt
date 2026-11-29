@@ -1,6 +1,7 @@
 package rego4k.bench
 
 import rego4k.builtins.StandardBuiltins
+import rego4k.yaml.YamlBuiltins
 import rego4k.*
 import java.io.File
 import java.util.concurrent.Executors
@@ -20,7 +21,7 @@ fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
     val opa = File(args.toolsDir, "opa").absolutePath
     val casesDir = File(args.benchDir, "cases").apply { deleteRecursively(); mkdirs() }
-    val engine = Rego(StandardBuiltins.all)
+    val engine = Rego(StandardBuiltins.all + YamlBuiltins.all)
 
     val suite = loadSuite(args.suiteDir)
     val skipped = HashMap<String, Int>()

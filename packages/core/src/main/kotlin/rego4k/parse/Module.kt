@@ -6,6 +6,7 @@ import parser4k.inOrder
 import parser4k.map
 import parser4k.oneOf
 import parser4k.zeroOrMore
+import rego4k.Builtins
 import rego4k.Value
 import rego4k.ast.Import
 import rego4k.ast.Module
@@ -13,8 +14,8 @@ import rego4k.ast.Rule
 import rego4k.parse.term.refTerm
 
 /** Parses the source text as a module: `package`, then imports and rules. `# METADATA` blocks become annotations. */
-internal fun Grammar.parseModule(): Module {
-    val annotations = Annotations.scan(src, file)
+internal fun Grammar.parseModule(builtins: Builtins): Module {
+    val annotations = Annotations.scan(src, file, builtins)
     var packageRow = 0
     val pkg = Parser { input -> packageDecl.parse(input)?.also { packageRow = location(input.offset).row } }
     val (ref, statements) = parseAll(inOrder(pkg, zeroOrMore(inOrder(space, statement).map { (_, s) -> s })))

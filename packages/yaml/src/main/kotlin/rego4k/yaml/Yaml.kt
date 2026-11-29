@@ -1,4 +1,4 @@
-package rego4k.encoding
+package rego4k.yaml
 
 import org.snakeyaml.engine.v2.api.Dump
 import org.snakeyaml.engine.v2.api.DumpSettings
@@ -6,10 +6,12 @@ import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import org.snakeyaml.engine.v2.common.FlowStyle
 import rego4k.*
+import rego4k.encoding.JsonWriter
 import java.math.BigDecimal
 import java.math.BigInteger
 
-object Yaml {
+/** YAML text and [Value]s, with snakeyaml. The results and the error messages are the same as Go's YAML library in OPA. */
+internal object Yaml {
     fun toValue(o: Any?): Value = when (o) {
         null -> Null
         is Boolean -> Bool(o)

@@ -43,7 +43,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 - Debug helpers:
   - `./gradlew -q opaCase -Pnote='<regex on note>'` shows the compiled rules and the failure for each case whose note matches the regex.
   - `./gradlew -q regoEval -Pq='<query>'` evaluates a query with strict errors.
-- `snakeyaml-engine` is now an `implementation` dependency. The yaml.* builtins and the `# METADATA` annotations use it.
+- Only `rego4k-yaml` depends on `snakeyaml-engine` (CVE surface). The parser reads `# METADATA` with the `yaml.unmarshal` builtin of the engine, so annotations need that module.
 - Some builtins are partial ports by intention. They pass the suite, but they are not complete re-implementations:
   - graphql.*: The gqlparser parser is complete. The validation implements only the core rules.
   - json.match_schema: It implements the common keywords.
@@ -63,7 +63,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 - `gradle/libs.versions.toml` holds the versions.
 
 The modules are:
-- `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON/YAML encoding (`rego4k.encoding`). It has no http4k dependency.
+- `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encoding`). It has no dependency on http4k or snakeyaml.
   - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `StandardBuiltins.all + Builtin(...)`.
   - The evaluator itself handles only `=`, `:=`, `print` and `rego.metadata.*`.
 - `packages/builtins` (`rego4k-builtins`): The OPA standard library, `StandardBuiltins.all`.
@@ -71,6 +71,10 @@ The modules are:
   - This module holds the conformance tests, because these tests need both modules.
 - `packages/http4k` (`rego4k-http4k`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
   documents of an application that uses an http4k `Json`. It holds the Jackson, Gson and Moshi round-trip tests.
+- `packages/yaml` (`rego4k-yaml`): `YamlBuiltins.all` (`yaml.unmarshal`, `yaml.marshal`, `yaml.is_valid`), with snakeyaml.
+  - Other code uses `yaml.unmarshal` through `BuiltinContext.call` if the engine has it: the parser for `# METADATA`
+    (without it, a block is a parse error), `rego.parse_module`, and `http.send` for YAML responses (without it, no decode).
+  - The full OPA library is `StandardBuiltins.all + YamlBuiltins.all`. The conformance tests and the bench use it.
 - `bench`: The benchmark (see below).
 - `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
@@ -119,7 +123,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - `Rego.kt`: The public API on Values (`Rego(StandardBuiltins.all + Builtin(...)).compile(...).query(...)`).
 - `Builtins.kt`: The builtins of an engine, by name. A later builtin replaces an earlier builtin with the same name.
 - `encoding/`: `JsonReader`/`JsonWriter` in `Json.kt`
-  (JSON text, as Go's `encoding/json`), `RegoText.kt` (values as Rego source text) and `Yaml.kt`.
+  (JSON text, as Go's `encoding/json`), and `RegoText.kt` (values as Rego source text).
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
 - `bench/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
   - See `bench/README.md`.
