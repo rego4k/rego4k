@@ -4,11 +4,11 @@ package rego4k.ast.term
  * A reference: a [head] followed by a [path] of keys, written with dots or brackets.
  *
  * ```rego
- * input.user                  # Ref(Var("input"), ["user"])
- * data.users[i].name          # Ref(Var("data"), ["users", Var("i"), "name"])
- * input.roles[0]              # number keys are Scalars too
- * f(x).name                   # the head can be any term: here a Call
- * [1, 2, 3][i]                # ... or an array
+ * input.user                  # Ref(Var("input"), [Scalar("user")])
+ * data.users[i].name          # Ref(Var("data"), [Scalar("users"), Var("i"), Scalar("name")])
+ * input.roles[0]              # Ref(Var("input"), [Scalar("roles"), Scalar(0)]): number keys are Scalars too
+ * f(x).name                   # Ref(Call(Ref(f), [x]), [Scalar("name")]): the head can be any term, here a Call
+ * [1, 2, 3][i]                # Ref(ArrayTerm([1, 2, 3]), [Var("i")]): ... or an array
  * ```
  * Call operators are refs as well: `count`, `data.lib.check`.
  */

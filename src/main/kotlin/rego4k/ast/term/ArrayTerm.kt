@@ -5,8 +5,8 @@ package rego4k.ast.term
  *
  * ```rego
  * []                      # ArrayTerm([])
- * [1, "a", x]             # ArrayTerm([Scalar(1), Scalar("a"), Var("x")])
- * [a, b] := split(s, "/") # as a pattern: unifies with a two-element array
+ * [1, "a", x]             # ArrayTerm([1, "a", x])
+ * [a, b] := split(s, "/") # assign(ArrayTerm([a, b]), split(s, "/")): a pattern, unified with a two-element array
  * ```
  */
 data class ArrayTerm(val items: List<Term>) : Term

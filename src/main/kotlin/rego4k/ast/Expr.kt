@@ -7,10 +7,10 @@ import rego4k.ast.exprkind.*
  * modifiers that replace parts of `input` or `data` (or a function) while it is evaluated.
  *
  * ```rego
- * input.user == "alice"                          # Expr(TermExpr(equal(input.user, "alice")))
- * not deny                                       # negated = true
- * allow with input.user as "bob"                 # with = [With(input.user, "bob")]
- * not allow with data.admins as []               # negated, with one With
+ * input.user == "alice"                # Expr(TermExpr(equal(input.user, "alice")))
+ * not deny                             # Expr(TermExpr(deny), negated = true)
+ * allow with input.user as "bob"       # Expr(TermExpr(allow), with = [With(input.user, "bob")])
+ * not allow with data.admins as []     # Expr(TermExpr(allow), negated = true, with = [With(data.admins, ArrayTerm([]))])
  * ```
  */
 data class Expr(

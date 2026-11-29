@@ -7,8 +7,8 @@ import rego4k.ast.term.*
  * Binds nothing by itself; later expressions do.
  *
  * ```rego
- * some i, j
- * input.matrix[i][j] > 0      # i and j are found by iteration
+ * some i, j                   # SomeDecl([i, j])
+ * input.matrix[i][j] > 0      # TermExpr(gt(input.matrix[i][j], 0)): i and j are then found by iteration
  * ```
  */
 data class SomeDecl(val vars: List<Var>) : ExprKind

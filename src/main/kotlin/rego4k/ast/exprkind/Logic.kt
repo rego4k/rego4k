@@ -9,10 +9,15 @@ import rego4k.ast.*
  * ```rego
  * import rego.v2
  *
- * allow if input.admin or input.owner == input.user      # Logic.Or(input.admin, input.owner == input.user)
- * allow if (a and b) or c                                # Logic.Or(Logic.And(a, b), c): parentheses group
- * allow if { { x; y } or z }                             # a braced group is a Block operand (inside a body:
- *                                                        # straight after `if`, a brace opens the body itself)
+ * allow if input.admin or input.owner == input.user
+ * # Logic.Or(Expr(TermExpr(input.admin)), Expr(TermExpr(equal(input.owner, input.user))))
+ *
+ * allow if (a and b) or c
+ * # Logic.Or(Expr(Logic.And(Expr(TermExpr(a)), Expr(TermExpr(b)))), Expr(TermExpr(c))): parentheses group without a Block
+ *
+ * allow if { { x; y } or z }
+ * # Logic.Or(Expr(Block([TermExpr(x), TermExpr(y)])), Expr(TermExpr(z))): a braced group is a Block operand
+ * # (inside a body: straight after `if`, a brace opens the body itself)
  * ```
  */
 sealed interface Logic : ExprKind {

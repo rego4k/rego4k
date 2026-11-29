@@ -3,19 +3,24 @@ package rego4k.ast
 import rego4k.Value
 
 /**
- * A rule: a [head] that holds when its [body] succeeds.
+ * A rule: a [head] that holds when its [body] succeeds. (Notation in the comments: see [rego4k.ast.term.Term].)
  *
  * ```rego
- * default allow := false                       # isDefault = true, empty body
+ * default allow := false
+ * # Rule(Head(ref = allow, value = false, assign = true), body = [], isDefault = true)
  *
- * allow if {                                   # head: allow, body: two expressions
+ * allow if {
  *     some role in input.roles
  *     role == "admin"
  * }
+ * # Rule(Head(ref = allow), body = [SomeIn(value = role, collection = input.roles), TermExpr(equal(role, "admin"))])
  *
- * grade(score) := "A" if score >= 90           # elseRule chain: tried in order
+ * grade(score) := "A" if score >= 90
  * else := "B" if score >= 80
  * else := "C"
+ * # Rule(Head(ref = grade, args = [score], value = "A", assign = true), body = [TermExpr(gte(score, 90))],
+ * #      elseRule = Rule(Head(ref = grade, args = [score], value = "B", assign = true), body = [TermExpr(gte(score, 80))],
+ * #          elseRule = Rule(Head(ref = grade, args = [score], value = "C", assign = true), body = [])))
  * ```
  */
 data class Rule(

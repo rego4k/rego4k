@@ -10,7 +10,7 @@ import rego4k.Value
  * true            # Scalar(Bool.TRUE)
  * 3.14            # Scalar(Num(3.14))
  * "alice"         # Scalar(Str("alice"))
- * `raw\string`    # raw strings are Strs too
+ * `raw\string`     # Scalar(Str("raw\string")): a raw string; the backslash is kept as written
  * ```
  * Also used for the string keys of refs: `input.user` has path `[Scalar(Str("user"))]`.
  */

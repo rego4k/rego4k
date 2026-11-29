@@ -8,12 +8,17 @@ import rego4k.ast.*
  * gains a second `not` or set of `with` modifiers.
  *
  * ```rego
- * not {                        # Expr(Block([user.admin, user.active]), negated = true)
+ * not {
  *     user.admin
  *     user.active
  * }
- * { a; b } or c                # Logic.Or(Block([a, b]), c), as an expression inside a body
- * not not allow                # the inner `not allow` is wrapped in a Block
+ * # Expr(Block([TermExpr(user.admin), TermExpr(user.active)]), negated = true)
+ *
+ * { a; b } or c
+ * # Logic.Or(Expr(Block([TermExpr(a), TermExpr(b)])), Expr(TermExpr(c))), as an expression inside a body
+ *
+ * not not allow
+ * # Expr(Block([Expr(TermExpr(allow), negated = true)]), negated = true): the inner `not allow` is wrapped in a Block
  * ```
  */
 data class Block(val body: Body) : ExprKind
