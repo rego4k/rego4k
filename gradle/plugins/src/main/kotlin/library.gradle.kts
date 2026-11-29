@@ -2,6 +2,7 @@
 // for tests. The build file of a module only lists its dependencies.
 
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import java.util.concurrent.Callable
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
@@ -12,7 +13,14 @@ group = "rego4k"
 version = "0.1.0-SNAPSHOT"
 base.archivesName = "rego4k-${project.name}"
 
-kotlin { jvmToolchain(21) }
+kotlin {
+    jvmToolchain(21)
+    compilerOptions {
+        // All warnings, including the extra checks (unused variables, redundant code, ...), stop the build.
+        extraWarnings.set(true)
+        allWarningsAsErrors.set(true)
+    }
+}
 
 val libs = versionCatalogs.named("libs")
 dependencies {
@@ -51,6 +59,24 @@ tasks.test {
     maxHeapSize = "2g"
     testLogging { events("failed"); exceptionFormat = TestExceptionFormat.SHORT }
 }
+
+// --- Unused code ---------------------------------------------------------------------------------
+// The compiler does not report unused declarations that are not local. This check (tools/unused-code) does:
+// a declaration of this module must have a use somewhere in the build, in main code, tests or the benchmark.
+val unusedCode by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Fails if a declaration in the main code of this module has no use in the build"
+    val tool = project(":unused-code")
+    val sourceSetsOf = { p: Project -> p.extensions.findByType<SourceSetContainer>()?.toList().orEmpty() }
+    val allClasses = files(Callable { rootProject.subprojects.flatMap { p -> sourceSetsOf(p).map { it.output.classesDirs } } })
+    val allClasspaths = files(Callable { rootProject.subprojects.flatMap { p -> sourceSetsOf(p).map { it.runtimeClasspath } } })
+    val checked = sourceSets.main.get().output.classesDirs
+    classpath = files(Callable { tool.extensions.getByType<SourceSetContainer>()["main"].runtimeClasspath })
+    mainClass.set("rego4k.unused.UnusedCodeKt")
+    inputs.files(checked, allClasses)
+    argumentProviders.add(CommandLineArgumentProvider { listOf(checked.asPath, allClasses.asPath, allClasspaths.asPath) })
+}
+tasks.check { dependsOn(unusedCode) }
 
 // --- Debug helpers, for modules whose tests define them -------------------------------------------
 fun testMain(name: String, mainClass: String, source: String, description: String, args: () -> List<String>) {
