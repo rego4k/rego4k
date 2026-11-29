@@ -32,7 +32,7 @@ fun main(argv: Array<String>) {
     val workers = args.int("workers", 1)
     val out = File(args.benchDir, args.str("out", "native.json"))
     val seed = args.int("seed", 1)
-    val cases = loadManifest(args.benchDir).let { all -> all.take(args.int("limit", all.size)) }
+    val cases = selectCases(args)
     val opa = File(args.toolsDir, "opa").absolutePath
     val version = ProcessBuilder(opa, "version").start().inputStream.bufferedReader().readLine().removePrefix("Version: ")
     val gomaxprocs = maxOf(1, Runtime.getRuntime().availableProcessors() / workers)
@@ -109,7 +109,7 @@ fun main(argv: Array<String>) {
     val meta = Obj.of(
         "opa" to Str(version), "workers" to Num(workers), "gomaxprocs" to Num(gomaxprocs),
         "cpus" to Num(Runtime.getRuntime().availableProcessors()),
-        "passes" to Num(passes), "sampleMs" to Num(sampleMs),
+        "passes" to Num(passes), "sampleMs" to Num(sampleMs), "every" to Num(args.int("every", 1)),
         "method" to Str("opa run --server; mean timer_rego_query_eval_ns per request"),
     )
     writeResults(out, meta, mapOf("native" to "OPA native (Go, v$version)"), cases, status, samples, warmups)

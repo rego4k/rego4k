@@ -184,6 +184,7 @@ function moveTip(ev) {
   tip.style("left", x + "px").style("top", y + "px");
 }
 function hideTip() { tip.style("opacity", 0); }
+const ordinal = n => n === 2 ? "second" : n === 3 ? "third" : n + "th";
 const sw = e => `<i class="swatch" style="background:${color(e)}"></i>`;
 const row = (k, v) => `<div class="r"><span>${k}</span><span>${v}</span></div>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -197,10 +198,11 @@ function intro() {
   const nat = DATA.meta.native || {}, jvm = DATA.meta.rego4k || {};
   const p = DATA.prepare || {};
   d3.select("#intro").html(
-    `OPA's own conformance suite (v1 <code>test/cases/testdata</code>, ${p.suiteCases ?? "?"} cases; ${p.benchCases ?? DATA.suiteCases} expect a result and are benchmarked) ` +
+    `OPA's own conformance suite (v1 <code>test/cases/testdata</code>, ${p.suiteCases ?? "?"} cases, of which ${p.benchCases ?? "?"} expect a result` +
+    ((jvm.every ?? 1) > 1 ? `; every ${ordinal(jvm.every)} of those, ${DATA.suiteCases} cases spread across all categories, is benchmarked) ` : ` and are benchmarked) `) +
     `evaluated by <b>rego4k</b>, by <b>OPA compiled to WebAssembly</b> running on GraalWasm, and by <b>native OPA</b> (Go). ` +
     `Every case was validated against the suite's expected result first and only timed on engines that got it right. ` +
-    `${DATA.coreCases} cases run correctly on all engines. Each engine ran the whole suite ${jvm.passes ?? nat.passes ?? "?"} times. ` +
+    `${DATA.coreCases} cases run correctly on all engines. Each engine timed every case once per pass, over ${jvm.passes ?? nat.passes ?? "?"} passes. ` +
     `<span class="small">Generated ${new Date(DATA.generated.replace(/\[.*\]$/, "")).toLocaleString()} on ${esc(jvm.os || "")}, ${jvm.cpus ?? nat.cpus ?? "?"} CPUs.</span>`);
 }
 

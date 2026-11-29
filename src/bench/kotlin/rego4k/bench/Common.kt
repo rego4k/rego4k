@@ -83,6 +83,15 @@ fun yamlToValue(o: Any?): Value = when (o) {
     else -> throw IllegalArgumentException("unsupported YAML value ${o.javaClass}")
 }
 
+/**
+ * The cases a worker times: every `--every`th case (the manifest is ordered by category, so this samples each
+ * category in proportion), then the first `--limit`. Every worker must be given the same flags.
+ */
+fun selectCases(args: BenchArgs): List<BenchCase> {
+    val every = args.int("every", 1)
+    return loadManifest(args.benchDir).filterIndexed { i, _ -> i % every == 0 }.let { it.take(args.int("limit", it.size)) }
+}
+
 /** Command-line flags of the form --name=value after the three fixed path arguments. */
 class BenchArgs(args: Array<String>) {
     val suiteDir = File(args[0])

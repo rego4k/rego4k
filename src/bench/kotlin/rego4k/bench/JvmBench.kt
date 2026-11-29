@@ -25,7 +25,7 @@ fun main(argv: Array<String>) {
     val sampleMs = args.int("sampleMs", 20)
     val out = File(args.benchDir, args.str("out", "jvm.json"))
     val rnd = Random(args.int("seed", 1))
-    val cases = loadManifest(args.benchDir).let { all -> args.int("limit", all.size).let { all.take(it) } }
+    val cases = selectCases(args)
 
     val runners = engines.associateWith { name ->
         when (name) {
@@ -81,7 +81,7 @@ fun main(argv: Array<String>) {
         "jvm" to Str("${System.getProperty("java.vm.name")} ${System.getProperty("java.runtime.version")}"),
         "os" to Str("${System.getProperty("os.name")} ${System.getProperty("os.arch")}"),
         "cpus" to Num(rt.availableProcessors()), "maxHeapMb" to Num(rt.maxMemory() / 1_048_576),
-        "passes" to Num(passes), "sampleMs" to Num(sampleMs),
+        "passes" to Num(passes), "sampleMs" to Num(sampleMs), "every" to Num(args.int("every", 1)),
         "warmup" to Str("until 3 windows of 10 ms improve <3% (first pass: 10 windows of 20 ms, max 8 s)"),
         "codeCacheMb" to Num(java.lang.management.ManagementFactory.getMemoryPoolMXBeans().filter { it.name.startsWith("CodeHeap") }.sumOf { it.usage.used } / 1_048_576),
         "engines" to Arr(engines.map { Str(runners[it]!!.label) }),
