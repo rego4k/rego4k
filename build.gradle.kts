@@ -142,7 +142,7 @@ benchTask("benchNative", "rego4k.bench.NativeBenchKt", "Times native OPA with op
 benchTask("benchReport", "rego4k.bench.ReportKt", "Writes build/bench/report.html")
 
 // The full benchmark: every engine in its own long-lived worker, interleaved chunk by chunk (see Interleave.kt).
-// -PbenchArgs goes to the driver (--passes, --chunks, --seed); -PworkerArgs to every worker (--warmupMs, --sampleMs, --limit).
+// -PbenchArgs goes to the driver (--passes, --chunks, --seed); -PworkerArgs to every worker (--sampleMs, --limit, warm-up flags).
 val hotspotJava = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
 tasks.register<JavaExec>("bench") {
     group = "benchmark"
@@ -156,11 +156,11 @@ tasks.register<JavaExec>("bench") {
         val cp = bench.runtimeClasspath.asPath
         val hs = hotspotJava.get().executablePath.asFile.absolutePath
         val workerArgs = (project.findProperty("workerArgs") as String?)?.split(' ') ?: emptyList()
-        fun worker(name: String, java: String, heap: String, main: String, vararg extra: String) =
-            listOf("--worker", name, java, "-Xmx$heap", "-Xss512m", "-cp", cp, "rego4k.bench.$main") + dirs + extra + workerArgs
+        fun worker(name: String, java: String, heap: String, main: String, vararg extra: String, jvm: List<String> = emptyList()) =
+            listOf("--worker", name, java, "-Xmx$heap", "-Xss512m") + jvm + listOf("-cp", cp, "rego4k.bench.$main") + dirs + extra + workerArgs
         args(dirs + ((project.findProperty("benchArgs") as String?)?.split(' ') ?: emptyList()) +
             worker("native", hs, "1g", "NativeBenchKt") +
-            worker("graalvm", graalJava(), "4g", "JvmBenchKt") +
+            worker("graalvm", graalJava(), "4g", "JvmBenchKt", jvm = listOf("-XX:ReservedCodeCacheSize=1g")) +
             worker("hotspot", hs, "3g", "JvmBenchKt", "--engines=rego4k", "--out=jvm-hotspot.json"))
     }
 }
@@ -180,3 +180,6 @@ tasks.register<JavaExec>("regoEval") {
     mainClass.set("rego4k.RegoEvalKt")
     args((project.findProperty("q") ?: "").toString())
 }
+
+// Diagnostic: ./gradlew -q wasmProbe -PbenchArgs="--case=0000"
+benchTask("wasmProbe", "rego4k.bench.WasmProbeKt", "Times one case's wasm policy on GraalWasm in detail", graal = true)

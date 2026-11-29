@@ -9,17 +9,19 @@ import kotlin.random.Random
  *
  * Every case is first validated against the suite's expected result; only cases an engine gets right are
  * timed for it. Then the whole suite is run [passes] times, in a fresh random order each pass. For each
- * visit an engine is set up (compile / instantiate, untimed), warmed for `warmupMs`, then run in a loop for
+ * visit an engine is set up (compile / instantiate, untimed), warmed until its speed stops improving (see [Warmup]), then run in a loop for
  * `sampleMs`; the sample is the mean time per evaluation. A pass therefore gives one sample per case and
  * engine, and the passes give the repeated measurements the report's confidence intervals come from.
  * Under the Interleave driver (`--serve`) the passes arrive in chunks, alternating with the other engines.
  *
- * Flags: --engines=rego4k,wasm --passes=10 --warmupMs=20 --sampleMs=20 --limit=N --out=jvm.json --seed=1 --serve
+ * Flags: --engines=rego4k,wasm --passes=10 --sampleMs=20 --limit=N --out=jvm.json --seed=1 --serve
+ *        --stableWindows0=10 --maxWarmupMs0=8000 --stableWindows=3 --maxWarmupMs=2000 (see [Warmup])
  */
 fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
     val engines = args.str("engines", "rego4k,wasm").split(',')
-    val warmupMs = args.int("warmupMs", 20)
+    val warmup0 = Warmup.first(args)
+    val warmup = Warmup.later(args)
     val sampleMs = args.int("sampleMs", 20)
     val out = File(args.benchDir, args.str("out", "jvm.json"))
     val rnd = Random(args.int("seed", 1))
@@ -50,14 +52,16 @@ fun main(argv: Array<String>) {
 
     // --- timing
     val samples = HashMap<Pair<String, String>, MutableList<Double>>()
+    val warmups = HashMap<Pair<String, String>, MutableList<Long>>() // warm-up ms per pass, including pass 0
     val runnable = cases.filter { c -> engines.any { status[it to c.id] == "ok" } }
     var sink = 0
     fun visit(c: BenchCase, name: String, record: Boolean) {
         if (status[name to c.id] != "ok") return
         try {
             runners[name]!!.open(c).use { inst ->
-                timeLoop(warmupMs) { sink += inst.eval() }
+                val warmMs = (if (record) warmup else warmup0).run { ms -> timeLoop(ms) { sink += inst.eval() } }
                 val ns = timeLoop(sampleMs) { sink += inst.eval() }
+                warmups.getOrPut(name to c.id) { mutableListOf() } += warmMs
                 if (record) samples.getOrPut(name to c.id) { mutableListOf() } += ns
             }
         } catch (e: Throwable) {
@@ -77,10 +81,12 @@ fun main(argv: Array<String>) {
         "jvm" to Str("${System.getProperty("java.vm.name")} ${System.getProperty("java.runtime.version")}"),
         "os" to Str("${System.getProperty("os.name")} ${System.getProperty("os.arch")}"),
         "cpus" to Num(rt.availableProcessors()), "maxHeapMb" to Num(rt.maxMemory() / 1_048_576),
-        "passes" to Num(passes), "warmupMs" to Num(warmupMs), "sampleMs" to Num(sampleMs),
+        "passes" to Num(passes), "sampleMs" to Num(sampleMs),
+        "warmup" to Str("until 3 windows of 10 ms improve <3% (first pass: 10 windows of 20 ms, max 8 s)"),
+        "codeCacheMb" to Num(java.lang.management.ManagementFactory.getMemoryPoolMXBeans().filter { it.name.startsWith("CodeHeap") }.sumOf { it.usage.used } / 1_048_576),
         "engines" to Arr(engines.map { Str(runners[it]!!.label) }),
     )
-    writeResults(out, meta, engines.associateWith { runners[it]!!.label }, cases, status, samples)
+    writeResults(out, meta, engines.associateWith { runners[it]!!.label }, cases, status, samples, warmups)
     println("wrote $out")
 }
 
@@ -136,12 +142,14 @@ class WasmRunner : Runner {
 }
 
 /** Shared results format: per case, each engine's validation status and per-pass samples (ns/op). */
-fun writeResults(out: File, meta: Value, labels: Map<String, String>, cases: List<BenchCase>, status: Map<Pair<String, String>, String>, samples: Map<Pair<String, String>, List<Double>>) {
+fun writeResults(out: File, meta: Value, labels: Map<String, String>, cases: List<BenchCase>, status: Map<Pair<String, String>, String>,
+                 samples: Map<Pair<String, String>, List<Double>>, warmups: Map<Pair<String, String>, List<Long>>) {
     val rows = cases.map { c ->
         Obj.of(
             "id" to Str(c.id), "note" to Str(c.note), "category" to Str(c.category),
             "status" to Obj(labels.keys.mapNotNull { e -> status[e to c.id]?.let { Str(e) to Str(it) } }),
             "samples" to Obj(labels.keys.mapNotNull { e -> samples[e to c.id]?.let { s -> Str(e) to Arr(s.map { Num(java.math.BigDecimal(it).setScale(1, java.math.RoundingMode.HALF_UP)) }) } }),
+            "warmupMs" to Obj(labels.keys.mapNotNull { e -> warmups[e to c.id]?.let { w -> Str(e) to Arr(w.map { Num(it) }) } }),
         )
     }
     out.parentFile.mkdirs()

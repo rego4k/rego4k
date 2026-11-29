@@ -1,0 +1,44 @@
+package rego4k.bench
+
+import java.io.File
+
+/**
+ * Diagnostic: how fast does one case's wasm policy get on GraalWasm, and where does the time go?
+ * Compares fresh contexts per visit (as the benchmark does) with one long-lived context, and times the
+ * ABI calls separately from the polyglot memory traffic.
+ *
+ * Usage: WasmProbe <suite> <benchDir> <tools> --case=NNNN [--seconds=5]
+ */
+fun main(argv: Array<String>) {
+    val args = BenchArgs(argv)
+    val c = loadManifest(args.benchDir).first { it.dir.name == args.str("case", "0000") }
+    val seconds = args.int("seconds", 5)
+    val input = c.inputJson?.toByteArray()
+    println("case ${c.id} (${c.note}); input ${input?.size ?: 0} bytes")
+
+    OpaWasm.load(c.wasm, c.dataJson).use { w ->
+        for (s in 1..seconds) println("long-lived context, second $s: ${"%.0f".format(timeLoop(1000) { w.eval(input) })} ns/eval")
+        println("  of which opa_eval alone (no input write / result read): ${"%.0f".format(timeLoop(1000) { w.evalOnly(input?.size ?: 0) })} ns")
+        println("  memory write of input: ${"%.0f".format(timeLoop(1000) { w.writeInputOnly(input) })} ns")
+    }
+    var sink = 0
+    for (v in 1..10) OpaWasm.load(c.wasm, c.dataJson).use { w ->
+        timeLoop(20) { sink += w.eval(input).length }
+        println("fresh context visit $v: ${"%.0f".format(timeLoop(20) { sink += w.eval(input).length })} ns/eval")
+    }
+    // many policies in one engine, as in the benchmark: visit N cases (fresh context each), twice
+    val many = loadManifest(args.benchDir).filter { it.wasm.exists() }.take(args.int("many", 0))
+    if (many.isNotEmpty()) {
+        val ok = many.filter { m -> try { OpaWasm.load(m.wasm, m.dataJson).use { true } } catch (e: OpaWasm.UnsupportedPolicy) { false } }
+        for (round in 1..args.int("rounds", 3)) {
+            val t = ok.map { m -> OpaWasm.load(m.wasm, m.dataJson).use { w -> val i = m.inputJson?.toByteArray(); timeLoop(20) { sink += w.eval(i).length }; timeLoop(20) { sink += w.eval(i).length } } }
+            println("round $round over ${ok.size} policies: median ${"%.0f".format(t.sorted()[t.size / 2])} ns/eval")
+            codeCache()
+        }
+        OpaWasm.load(c.wasm, c.dataJson).use { w -> timeLoop(20) { w.eval(input) }; println("case ${c.dir.name} after the others: ${"%.0f".format(timeLoop(20) { w.eval(input) })} ns/eval") }
+    }
+    println(sink)
+}
+
+private fun codeCache() = java.lang.management.ManagementFactory.getMemoryPoolMXBeans().filter { it.name.contains("CodeHeap") || it.name.contains("Code Cache") }
+    .forEach { println("  ${it.name}: ${it.usage.used / 1_048_576} / ${it.usage.max / 1_048_576} MB") }

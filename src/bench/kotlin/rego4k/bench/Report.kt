@@ -42,6 +42,7 @@ fun main(argv: Array<String>) {
     class Case(val id: String, val note: String, val category: String) {
         val status = HashMap<String, String>()
         val samples = HashMap<String, DoubleArray>()
+        val warmups = HashMap<String, LongArray>()
     }
     val cases = LinkedHashMap<String, Case>()
     for (f in files) for (c in (f["cases"] as Arr).items) {
@@ -50,6 +51,7 @@ fun main(argv: Array<String>) {
         val case = cases.getOrPut(s("id")) { Case(s("id"), s("note"), s("category")) }
         (c["status"] as Obj).entries.forEach { (k, v) -> case.status[(k as Str).value] = (v as Str).value }
         (c["samples"] as Obj).entries.forEach { (k, v) -> case.samples[(k as Str).value] = (v as Arr).items.map { (it as Num).value.toDouble() }.toDoubleArray() }
+        (c["warmupMs"] as? Obj)?.entries?.forEach { (k, v) -> case.warmups[(k as Str).value] = (v as Arr).items.map { (it as Num).value.toLong() }.toLongArray() }
     }
     fun ok(c: Case, e: String) = c.status[e] == "ok" && (c.samples[e]?.size ?: 0) > 0
     val rnd = Random(42)
@@ -106,6 +108,15 @@ fun main(argv: Array<String>) {
         }.eachCount()
         obj("engine" to e, "counts" to Obj(counts.map { (k, v) -> Str(k) to Num(v) }))
     }
+    // warm-up needed per case: on its first visit (pass 0), and on later visits
+    fun pct(xs: List<Long>, p: Double) = if (xs.isEmpty()) Double.NaN else xs.sorted()[((xs.size - 1) * p).roundToInt()].toDouble()
+    val warmup = order.map { e ->
+        val timed = cases.values.filter { ok(it, e) }.mapNotNull { it.warmups[e] }
+        val first = timed.mapNotNull { it.firstOrNull() }
+        val later = timed.flatMap { it.drop(1) }
+        obj("engine" to e, "firstMedian" to pct(first, 0.5), "firstP90" to pct(first, 0.9), "firstMax" to pct(first, 1.0),
+            "firstTotalS" to first.sum() / 1000.0, "laterMedian" to pct(later, 0.5), "laterP90" to pct(later, 0.9), "cases" to first.size)
+    }
     val unsupportedReasons = cases.values.mapNotNull { it.status["wasm"]?.takeIf { s -> s.startsWith("unsupported") } }
         .flatMap { s -> Regex("\"([^\"]+)\":").findAll(s).map { it.groupValues[1] }.toList().ifEmpty { listOf(s.removePrefix("unsupported: ")) } }
         .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(15)
@@ -127,6 +138,7 @@ fun main(argv: Array<String>) {
         "headToHead" to (if ("wasm" in order) compare("rego4k", "wasm") else null),
         "absolute" to Arr(absolute),
         "coverage" to Arr(coverage),
+        "warmup" to Arr(warmup),
         "wasmUnsupported" to Arr(unsupportedReasons),
         "cases" to Arr(rows),
     )

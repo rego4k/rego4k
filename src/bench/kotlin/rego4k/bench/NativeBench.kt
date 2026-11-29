@@ -19,13 +19,15 @@ import java.util.concurrent.TimeUnit
  * POSTs the input to `/v1/data/__bench/__q?metrics=true`. The server caches the prepared query, and its
  * `timer_rego_query_eval_ns` metric times evaluation alone, excluding HTTP, input parsing and result
  * encoding, so it is comparable to the JVM harness's prepared-query loop. A sample is the mean of that
- * timer over the requests made in `sampleMs`, after `warmupMs` of warm-up requests.
+ * timer over the requests made in `sampleMs`, after warming up until the speed stops improving (see [Warmup]).
  *
- * Flags: --passes=10 --warmupMs=20 --sampleMs=20 --workers=1 --limit=N --out=native.json --seed=1 --serve
+ * Flags: --passes=10 --sampleMs=20 --workers=1 --limit=N --out=native.json --seed=1 --serve, and the [Warmup] flags
  */
 fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
-    val warmupMs = args.int("warmupMs", 20)
+    val warmup0 = Warmup.first(args)
+    val warmup = Warmup.later(args)
+    val warmups = ConcurrentHashMap<Pair<String, String>, MutableList<Long>>()
     val sampleMs = args.int("sampleMs", 20)
     val workers = args.int("workers", 1)
     val out = File(args.benchDir, args.str("out", "native.json"))
@@ -78,7 +80,7 @@ fun main(argv: Array<String>) {
                 while (n < 20 || System.nanoTime() < end) { total += evalNs(call()); n++ }
                 return total / n
             }
-            sample(warmupMs)
+            warmups.computeIfAbsent(key) { java.util.Collections.synchronizedList(mutableListOf()) } += (if (record) warmup else warmup0).run { ms -> sample(ms) }
             val ns = sample(sampleMs)
             if (record) samples.computeIfAbsent(key) { java.util.Collections.synchronizedList(mutableListOf()) } += ns
         } catch (e: Exception) {
@@ -107,9 +109,9 @@ fun main(argv: Array<String>) {
     val meta = Obj.of(
         "opa" to Str(version), "workers" to Num(workers), "gomaxprocs" to Num(gomaxprocs),
         "cpus" to Num(Runtime.getRuntime().availableProcessors()),
-        "passes" to Num(passes), "warmupMs" to Num(warmupMs), "sampleMs" to Num(sampleMs),
+        "passes" to Num(passes), "sampleMs" to Num(sampleMs),
         "method" to Str("opa run --server; mean timer_rego_query_eval_ns per request"),
     )
-    writeResults(out, meta, mapOf("native" to "OPA native (Go, v$version)"), cases, status, samples)
+    writeResults(out, meta, mapOf("native" to "OPA native (Go, v$version)"), cases, status, samples, warmups)
     println("wrote $out")
 }

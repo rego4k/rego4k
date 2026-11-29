@@ -135,3 +135,31 @@ fun drive(args: BenchArgs, run: (pass: Int, chunk: Int, chunks: Int) -> Unit): I
     }
     return passes
 }
+
+/** How long to warm up before a sample: until the speed stops improving, within limits. */
+class Warmup(val windowMs: Int, val stableWindows: Int, val maxMs: Int) {
+    companion object {
+        /** The unrecorded first pass: strict, so JIT compilations that take a while (e.g. GraalWasm) can finish. */
+        fun first(args: BenchArgs) = Warmup(20, args.int("stableWindows0", 10), args.int("maxWarmupMs0", 8000))
+        /** Recorded passes: code is normally warm by now, so a short check. */
+        fun later(args: BenchArgs) = Warmup(10, args.int("stableWindows", 3), args.int("maxWarmupMs", 2000))
+    }
+
+    /**
+     * Runs [window] (which measures one window of [windowMs] and returns its mean time per evaluation) until
+     * [stableWindows] windows in a row are no more than 3% faster than the best so far, or [maxMs] has
+     * passed. Returns the warm-up time in milliseconds.
+     */
+    inline fun run(window: (ms: Int) -> Double): Long {
+        val start = System.nanoTime()
+        var best = Double.MAX_VALUE
+        var stable = 0
+        while (true) {
+            val t = window(windowMs)
+            if (t < best * 0.97) stable = 0 else stable++
+            best = minOf(best, t)
+            val elapsed = (System.nanoTime() - start) / 1_000_000
+            if (stable >= stableWindows || elapsed >= maxMs) return elapsed
+        }
+    }
+}

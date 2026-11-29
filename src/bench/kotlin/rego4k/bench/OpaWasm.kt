@@ -16,6 +16,10 @@ import java.nio.ByteOrder
  * `opa_eval`, and reads back the result JSON. The heap is reset to just after the data by every call.
  */
 class OpaWasm private constructor(private val context: Context, private val exports: PValue, private val memory: PValue, private val entrypoint: Int, dataJson: String) : AutoCloseable {
+    /** Diagnostics: the ABI call alone, and the input write alone. */
+    fun evalOnly(len: Int) = call("opa_eval", 0, entrypoint, dataAddr, heapBase, len, heapBase + len, 0)
+    fun writeInputOnly(b: ByteArray?) { if (b != null) write(heapBase, b) }
+
     private val fns = HashMap<String, PValue>()
     private val chunk = ByteArray(4096)
     private val dataAddr: Int
@@ -75,7 +79,12 @@ class OpaWasm private constructor(private val context: Context, private val expo
             0x05, 0x03, 0x01, 0x00, 0x02,
             0x07, 0x0a, 0x01, 0x06, 0x6d, 0x65, 0x6d, 0x6f, 0x72, 0x79, 0x02, 0x00,
         )
-        val engine: Engine by lazy { Engine.newBuilder("wasm").option("engine.WarnInterpreterOnly", "false").build() }
+        /** Extra polyglot engine options, from -Dbench.engineOptions=key=value,key=value (e.g. Truffle compilation thresholds). */
+        val engineOptions: Map<String, String> = System.getProperty("bench.engineOptions").orEmpty().split(',').filter { it.isNotBlank() }
+            .associate { it.substringBefore('=') to it.substringAfter('=') }
+        val engine: Engine by lazy {
+            Engine.newBuilder("wasm").option("engine.WarnInterpreterOnly", "false").allowExperimentalOptions(true).options(engineOptions).build()
+        }
         private val memorySource: Source = Source.newBuilder("wasm", ByteSequence.create(memoryModule), "memory").cached(true).buildLiteral()
         private val sources = HashMap<File, Source>()
 

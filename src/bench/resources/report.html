@@ -132,6 +132,14 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
   </section>
 
   <section>
+    <h2>Warm-up</h2>
+    <p class="sub">Before each sample, an engine runs until its speed stops improving. This is how long that took per case: on the first visit to a case (when the JIT, if any, compiles it) and on later visits. GraalWasm compiles each wasm module, with its own copy of OPA's runtime, separately; rego4k's evaluator is shared code, warmed once for every policy. Dots are medians, whiskers reach the 90th percentile. Log scale.</p>
+    <div class="legend" id="warm-legend"></div>
+    <svg class="chart" id="warmup"></svg>
+    <div id="warm-table"></div>
+  </section>
+
+  <section>
     <h2>All cases</h2>
     <p class="sub">Median time per evaluation for every case at least one engine besides native evaluated correctly. Click a header to sort.</p>
     <div class="controls">
@@ -455,17 +463,51 @@ function method() {
   <p><b>Sampling.</b> One warm-up pass (not recorded), then ${j.passes ?? "?"} recorded passes over the whole suite, each in a fresh random order of cases.
   Each engine runs in its own long-lived process, and the engines are <b>interleaved</b>: every pass is split into chunks, and each chunk is run by every engine in turn,
   in a random order, one engine at a time. So all engines are measured across the same span of time, and any drift on the host affects them alike.
-  On every visit an engine is set up untimed, warmed for ${j.warmupMs ?? "?"} ms, then timed for ${j.sampleMs ?? "?"} ms; the sample is the mean time per evaluation in that window.
-  So each case has one sample per pass and engine.</p>
+  On every visit an engine is set up untimed, then warmed until its speed stops improving: until 3 windows of 10 ms in a row are no more than 3% faster than the best so far
+  (on the unrecorded first pass, 10 windows of 20 ms, up to 8 s, so slow JIT compilations can finish). Then it is timed for ${j.sampleMs ?? "?"} ms; the sample is the mean time per evaluation in that window.
+  So each case has one sample per pass and engine, measured at steady state.</p>
   <p><b>Statistics.</b> Per case, the engine's median sample over passes. Suite figure: geometric mean over cases of (engine median ÷ native median), with a 95% bootstrap CI from resampling cases (4000 resamples).
   Repeatability: the same geometric mean from each pass's samples alone, with a 95% t-interval across passes. Per-case significance: two-sided Mann–Whitney U on the per-pass samples, α = 0.05, normal approximation with tie correction.</p>
   <p><b>Why not <code>opa bench</code>?</b> It brackets every evaluation with Go's <code>b.StartTimer()</code>/<code>b.StopTimer()</code>, and each of those calls <code>runtime.ReadMemStats</code>, which stops the world. With GOMAXPROCS=12 one case took 32 s of wall time for 1 s of measured work and reported 19 µs/op, against 1.5 s and 9.3 µs/op with GOMAXPROCS=1, which matches the server timer used here.</p>
   <p><b>Caveats.</b> These are mostly tiny policies (microseconds per evaluation), where per-evaluation fixed costs dominate: they measure engine overhead more than throughput on large policies or data.
-  The wasm figure includes JSON input parsing and result serialisation that the other two don't. Native timings come from OPA's metric timer, the JVM ones from <code>System.nanoTime</code> around a loop.
+  The wasm figure includes JSON input parsing and result serialisation that the other two don't. GraalWasm needs much longer than the others to reach steady state on each policy (see Warm-up);
+  the timings here are steady-state, so they leave that cost out. An earlier run with a fixed 20 ms warm-up per visit measured wasm at 6.7× native's time, mostly before compilation had finished. Native timings come from OPA's metric timer, the JVM ones from <code>System.nanoTime</code> around a loop.
   JVM: ${esc(j.jvm || "")}, heap ${j.maxHeapMb ?? "?"} MB. OPA ${esc(n.opa || "")}.</p>`);
 }
 
-function render() { intro(); tiles(); forest(); passes(); significance(); histograms(); scatters(); categories(); coverage(); table(); method(); }
+function warmupChart() {
+  const svg = d3.select("#warmup"); svg.selectAll("*").remove();
+  const W = DATA.warmup || [];
+  if (!W.length || W.every(w => w.cases === 0)) { svg.attr("height", 0); return; }
+  const kinds = [["first", "first visit", 1], ["later", "later visits", 0.45]];
+  d3.select("#warm-legend").html(`<span><i class="swatch" style="background:${css("--text-primary")}"></i>first visit (solid)</span><span><i class="swatch" style="background:${css("--text-primary")};opacity:.45"></i>later visits (faded)</span>`);
+  const w = width(svg), rowH = 46, m = { t: 8, r: 24, b: 34, l: 230 }, H = m.t + m.b + W.length * rowH;
+  svg.attr("viewBox", `0 0 ${w} ${H}`).attr("height", H);
+  const vals = W.flatMap(r => [r.firstMedian, r.firstP90, r.laterMedian, r.laterP90]).filter(v => v > 0);
+  const x = d3.scaleLog().domain([Math.max(1, d3.min(vals) / 1.5), d3.max(vals) * 1.5]).range([m.l, w - m.r]).clamp(true);
+  svg.append("g").attr("class", "grid").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(logTicks(x.domain())).tickSize(-(H - m.t - m.b)).tickFormat(v => v >= 1000 ? v / 1000 + " s" : v + " ms"))
+    .call(g => g.selectAll(".tick text").attr("dy", "1.2em"));
+  W.forEach((r, i) => {
+    const g = svg.append("g").attr("transform", `translate(0,${m.t + i * rowH + rowH / 2})`);
+    g.append("text").attr("class", "label").attr("x", m.l - 14).attr("dy", "0.35em").attr("text-anchor", "end").text(SHORT[r.engine]);
+    kinds.forEach(([k, name, op], j) => {
+      const med = r[k + "Median"], p90 = r[k + "P90"], y = (j - 0.5) * 12;
+      if (!(med > 0)) return;
+      g.append("line").attr("x1", x(med)).attr("x2", x(p90)).attr("y1", y).attr("y2", y).attr("stroke", color(r.engine)).attr("stroke-opacity", op).attr("stroke-width", 2);
+      g.append("circle").attr("cx", x(med)).attr("cy", y).attr("r", 5).attr("fill", color(r.engine)).attr("fill-opacity", op).attr("stroke", css("--surface-1")).attr("stroke-width", 2);
+    });
+    g.append("rect").attr("x", m.l).attr("y", -rowH / 2).attr("width", w - m.l - m.r).attr("height", rowH).attr("fill", "transparent")
+      .on("mousemove", ev => showTip(ev, `<div class="t">${esc(SHORT[r.engine])} warm-up per case</div>` +
+        row("first visit: median", fmtMs(r.firstMedian)) + row("first visit: 90th percentile", fmtMs(r.firstP90)) + row("first visit: max", fmtMs(r.firstMax)) +
+        row("later visits: median", fmtMs(r.laterMedian)) + row("later visits: 90th percentile", fmtMs(r.laterP90))))
+      .on("mouseleave", hideTip);
+  });
+  d3.select("#warm-table").html(`<table style="margin-top:12px"><thead><tr><th class="l">Engine</th><th>Cases</th><th>First visit, median</th><th>p90</th><th>max</th><th>Total first-visit warm-up</th><th>Later visits, median</th><th>p90</th></tr></thead><tbody>` +
+    W.map(r => `<tr><td class="l">${sw(r.engine)} ${esc(SHORT[r.engine])}</td><td>${r.cases}</td><td>${fmtMs(r.firstMedian)}</td><td>${fmtMs(r.firstP90)}</td><td>${fmtMs(r.firstMax)}</td><td>${fmtMs(r.firstTotalS * 1000)}</td><td>${fmtMs(r.laterMedian)}</td><td>${fmtMs(r.laterP90)}</td></tr>`).join("") + `</tbody></table>`);
+}
+const fmtMs = ms => ms == null || isNaN(ms) ? "–" : ms >= 60000 ? d3.format(".1f")(ms / 60000) + " min" : ms >= 1000 ? d3.format(".2~r")(ms / 1000) + " s" : d3.format(".0f")(ms) + " ms";
+
+function render() { intro(); tiles(); forest(); passes(); significance(); histograms(); scatters(); categories(); coverage(); warmupChart(); table(); method(); }
 document.getElementById("filter").addEventListener("input", table);
 document.getElementById("theme").addEventListener("click", () => {
   const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
