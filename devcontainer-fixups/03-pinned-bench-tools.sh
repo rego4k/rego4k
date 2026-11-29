@@ -3,8 +3,8 @@
 # and a GraalVM CE JDK (for GraalWasm), both checked against their published SHA-256 sums.
 # Sets OPA_BIN and GRAALVM_HOME, which `./gradlew fetchBenchTools` links into .bench-tools/ instead of
 # downloading. `opa` is also on PATH.
-# Keep OPA_VERSION in step with opaVersion in gradle.properties, and GRAALVM_* with graalVersion in
-# build.gradle.kts.
+# Keep OPA_VERSION in step with opaVersion in gradle.properties, and GRAALVM_* with graal in
+# gradle/libs.versions.toml.
 # Idempotent. Run on the host; then rebuild the container.
 set -eu
 DIR=${DEVCONTAINER_DIR:-$(cd "$(dirname "$0")/.." && pwd)/.devcontainer}
@@ -15,7 +15,7 @@ if grep -q 'OPA_VERSION' "$DF"; then
   exit 0
 fi
 perl -0pi -e 's{^(RUN npm install -g \@anthropic-ai/claude-code\n)}{$1
-# Benchmark tools: opa and a GraalVM CE JDK, checksummed. See src/bench/README.md.
+# Benchmark tools: opa and a GraalVM CE JDK, checksummed. See bench/README.md.
 ARG OPA_VERSION=v1.23.0
 ARG GRAALVM_TAG=graal-25.6.5.1
 ARG GRAALVM_FILE_VERSION=25i6-25.0.5.1

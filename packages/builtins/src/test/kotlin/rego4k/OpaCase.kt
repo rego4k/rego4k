@@ -1,0 +1,41 @@
+package rego4k
+
+import rego4k.builtins.StandardBuiltins
+import org.snakeyaml.engine.v2.api.Load
+import org.snakeyaml.engine.v2.api.LoadSettings
+import rego4k.compile.RuleNode
+import java.io.File
+
+/** Runs the OPA cases whose note matches args[1] and prints compiled rules and results. */
+@Suppress("UNCHECKED_CAST")
+fun main(args: Array<String>) {
+    val root = File(args[0])
+    val pattern = Regex(args[1])
+    val engine = RegoEngine(StandardBuiltins.all)
+    root.walkTopDown().filter { it.name.endsWith(".yaml") }.sortedBy { it.path }.forEach { f ->
+        val doc = Load(LoadSettings.builder().build()).loadFromString(f.readText()) as Map<String, Any?>
+        for (c in doc["cases"] as List<Map<String, Any?>>) {
+            val note = c["note"] as String
+            if (!pattern.containsMatchIn(note)) continue
+            println("=== $note (${f.name})")
+            println("query: ${c["query"]}")
+            try {
+                val compiled = engine.compile((c["modules"] as List<String>? ?: emptyList()).mapIndexed { i, m -> "m$i.rego" to m }.toMap())
+                fun dump(n: RuleNode, path: String) {
+                    n.rules.forEach { r -> r.elseChain.forEach { println("  rule $path suffix=${r.suffix} head=${it.head}\n     body=${it.body}") } }
+                    n.children.forEach { (k, v) -> dump(v, "$path.$k") }
+                }
+                dump(compiled.policy.root, "data")
+                val tc = OpaConformanceTest()
+                val m = OpaConformanceTest::class.java.getDeclaredMethod("check", Map::class.java)
+                m.isAccessible = true
+                m.invoke(tc, c)
+                println("PASS")
+            } catch (e: Throwable) {
+                val cause = (e as? java.lang.reflect.InvocationTargetException)?.targetException ?: e
+                println("FAIL: $cause")
+                cause.stackTrace.take(12).forEach { println("    at $it") }
+            }
+        }
+    }
+}

@@ -1,0 +1,19 @@
+[versions]
+kotlin = "2.4.21"
+http4k = "6.61.0.0"
+junit = "5.13.4"
+graal = "25.6.5.1"
+
+[libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+http4k-format-core = { module = "org.http4k:http4k-format-core", version.ref = "http4k" }
+http4k-format-jackson = { module = "org.http4k:http4k-format-jackson", version.ref = "http4k" }
+http4k-format-gson = { module = "org.http4k:http4k-format-gson", version.ref = "http4k" }
+http4k-format-moshi = { module = "org.http4k:http4k-format-moshi", version.ref = "http4k" }
+parser4k = { module = "dev.forkhandles:parser4k", version = "3.2.1.2" }
+snakeyaml-engine = { module = "org.snakeyaml:snakeyaml-engine", version = "3.0.1" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+graal-polyglot = { module = "org.graalvm.polyglot:polyglot", version.ref = "graal" }
+graal-wasm = { module = "org.graalvm.polyglot:wasm", version.ref = "graal" }

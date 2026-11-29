@@ -17,7 +17,7 @@ Idiomatic Kotlin Rego (OPA v1 syntax) library.
 ## Conformance suite
 - `./gradlew test` runs `fetchOpaTests`. That task downloads the OPA `$opaVersion` (gradle.properties,
   currently v1.23.0) tarball from codeload.github.com and extracts `v1/test/cases/testdata/v1` into
-  `build/opa-tests/<version>`.
+  `<module>/build/opa-tests/<version>`.
 - It has 2,530 cases across about 150 dirs. Each YAML file holds a `cases:` list with these fields:
   `note, query, modules[], data, input, input_term, want_result (list of binding maps), want_error_code,
   want_error (substring), strict_error, sort_bindings, ignore_generated_vars, env`.
@@ -35,7 +35,7 @@ Idiomatic Kotlin Rego (OPA v1 syntax) library.
 - **Goal updated by the user:** finish the parser, then make the *full* OPA suite pass (the exclusion list
   is empty). JDK crypto is fine; still no third-party crypto/GraphQL dependencies.
 - `./gradlew test` is green: **all 2538 OPA v1.23.0 cases pass** (~3s), plus `RegoApiTest` (Jackson/Gson/Moshi
-  round trips and a custom builtin). Each run writes `build/opa-report.tsv` (`PASS|FAIL <file#idx> <note> <detail>`).
+  round trips and a custom builtin). Each run writes `packages/builtins/build/opa-report.tsv` (`PASS|FAIL <file#idx> <note> <detail>`).
 - Debug helpers: `./gradlew -q opaCase -Pnote='<regex on note>'` (compiled rules + failure for matching cases),
   `./gradlew -q regoEval -Pq='<query>'` (evaluate a query, strict errors).
 - `snakeyaml-engine` is now an `implementation` dependency (yaml.* builtins and `# METADATA` annotations).
@@ -46,6 +46,19 @@ Idiomatic Kotlin Rego (OPA v1 syntax) library.
 - Not done yet: parser4k upstream branches (see the list at the end), README/docs, publishing.
 
 ## Layout
+Gradle modules, discovered by `settings.gradle.kts` (any directory with a `build.gradle.kts`, named after
+the directory). Module build files hold only dependencies; plugins, naming and tasks come from the
+convention plugins in `gradle/plugins` (`library`, and `bench` for the benchmark). Versions are in
+`gradle/libs.versions.toml`.
+- `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`/`RegoEngine`, JSON/YAML
+  encoding (`rego4k.encoding`). **Ships with no builtins**: even `==` and `+` are builtins, registered with
+  `builtins(...)`/`builtin(...)`; the evaluator itself handles only `=`, `:=`, `print` and `rego.metadata.*`.
+- `packages/builtins` (`rego4k-builtins`): OPA's standard library, `StandardBuiltins.all`, written against
+  core's public API only (no privileged access, so user builtins can do anything it does). Holds the
+  conformance tests, which need both.
+- `bench`: the benchmark (below).
+
+In `packages/core/src/main/kotlin/rego4k` and `packages/builtins/src/main/kotlin/rego4k`:
 - `parse/RegoParser.kt`: parser4k grammar. Keywords may start refs (`not.foo`), `contains(` is a call,
   and `and`/`or`/`not { }` are enabled by `import future.keywords.and|or|not` or `import rego.v2`.
 - `compile/Compiler.kt`: name resolution, scoping (nested-scope locals get unique `name$N` names),
@@ -55,10 +68,11 @@ Idiomatic Kotlin Rego (OPA v1 syntax) library.
   rules at the same path. Packages and the parents of functions exist as `{}`.
 - `builtins/*`: the standard library. GoFloat emulates big.Float for arithmetic, GoFmt does sprintf,
   GoTime does Go time layouts, GoUrl ports net/url.Parse.
-- `Rego.kt`: public API (`Rego(json) { builtin(...) }.compile(...).query(...)`) plus `RegoEngine` on Values.
+- `Rego.kt`: public API (`Rego(json) { builtins(StandardBuiltins.all); builtin(...) }.compile(...).query(...)`)
+  plus `RegoEngine(builtins)` on Values.
   `Compiled.prepare(query)` parses and compiles a query once for repeated `eval` (like OPA's PrepareForEval).
-- `src/bench/`: performance comparison against OPA wasm (on GraalWasm) and native OPA over the
-  conformance suite, with an HTML report. See `src/bench/README.md`. Tools live in `.bench-tools/` (ignored).
+- `bench/`: performance comparison against OPA wasm (on GraalWasm) and native OPA over the
+  conformance suite, with an HTML report. See `bench/README.md`. Tools live in `.bench-tools/` (ignored).
 
 ## Evaluator design notes (implemented)
 - **CPS over a mutable env with undo.** `evalBody(body, i, ctx, env, k: () -> Boolean)` and

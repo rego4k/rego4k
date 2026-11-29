@@ -1,0 +1,13 @@
+package rego4k
+
+import rego4k.builtins.StandardBuiltins
+
+/** Evaluates a query (no modules) and prints each solution. */
+fun main(args: Array<String>) {
+    val engine = RegoEngine(StandardBuiltins.all)
+    try {
+        engine.compile(emptyMap()).query(args[0], null, strict = true).forEach { println(it) }
+    } catch (e: RegoException) {
+        println(e.fullMessage)
+    }
+}
