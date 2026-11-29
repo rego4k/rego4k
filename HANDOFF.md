@@ -79,8 +79,16 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - `compile/Compiler.kt`: Name resolution, scopes, the order of expressions for safety, and the RuleNode tree.
   - The compiler gives each local in a nested scope a unique name `name$N`.
   - The compiler moves each function arg that is not a pattern into an equality in the body.
-- `eval/Evaluator.kt`: A CPS evaluator over a mutable Env with undo.
-  - `Ctx` holds the input, the `with` overrides and the caches.
+- `eval/`: A CPS evaluator over a mutable Env with undo.
+  - `Evaluator.kt` holds the state and `query`. The other files hold the evaluation as extension functions
+    on `Evaluator`, one file for each part:
+    - `Bodies.kt`: bodies and expressions, `with`, `not`, `every`, `and` and `or`.
+    - `Terms.kt`: terms, comprehensions and template strings.
+    - `Documents.kt`: refs and the data document.
+    - `Rules.kt`: rule values and the `else` chain.
+    - `Calls.kt`: builtins and user functions.
+    - `Unification.kt`: unification.
+  - `Context.kt`: `Env`, and `Ctx`. `Ctx` holds the input, the `with` overrides and the caches.
   - Virtual documents are trees that know their leaves. A rule value is an opaque leaf. Sets merge.
   - If base data and rules have the same path, the base data wins.
   - Packages and the parents of functions exist as `{}`.

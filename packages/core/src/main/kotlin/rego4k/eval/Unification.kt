@@ -1,0 +1,85 @@
+package rego4k.eval
+
+import rego4k.*
+import rego4k.ast.term.*
+
+// Unification of terms with terms and with values.
+
+/** Returns true if [t] can be evaluated to values now. Unbound vars can occur only in ref paths. */
+internal fun Evaluator.canEval(t: Term, env: Env): Boolean = when (t) {
+    is Scalar -> true
+    is Var -> env.isBound(t.name) || t.name == "input" || t.name == "data"
+    is Ref -> when (val h = t.head) {
+        is Var -> env.isBound(h.name) || h.name == "input" || h.name == "data"
+        else -> canEval(h, env)
+    }
+    is ArrayTerm -> t.items.all { canEval(it, env) }
+    is SetTerm -> t.items.all { canEval(it, env) }
+    is ObjectTerm -> t.entries.all { canEval(it.first, env) && canEval(it.second, env) }
+    is Call -> t.args.all { canEval(it, env) }
+    is ArrayCompr, is SetCompr, is ObjectCompr, is TemplateString -> true
+}
+
+internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: K): Boolean {
+    if (a is ArrayTerm && b is ArrayTerm && !(canEval(a, env) && canEval(b, env))) {
+        if (a.items.size != b.items.size) return true
+        return unifyPairs(a.items.zip(b.items), ctx, env, k)
+    }
+    if (a is ObjectTerm && b is ObjectTerm && !(canEval(a, env) && canEval(b, env))) {
+        if (a.entries.size != b.entries.size) return true
+        return evalList(a.entries.map { it.first }, ctx, env) { ak ->
+            evalList(b.entries.map { it.first }, ctx, env) { bk ->
+                val bm = bk.zip(b.entries.map { it.second }).toMap()
+                if (bm.size != ak.size || ak.any { it !in bm }) true
+                else unifyPairs(ak.mapIndexed { i, key -> a.entries[i].second to bm[key]!! }, ctx, env, k)
+            }
+        }
+    }
+    if (canEval(a, env)) return evalTerm(a, ctx, env) { v -> unifyValue(b, v, ctx, env, k) }
+    if (canEval(b, env)) return evalTerm(b, ctx, env) { v -> unifyValue(a, v, ctx, env, k) }
+    throw RegoException(RegoException.UNSAFE_VAR, "cannot unify ${a} with ${b}")
+}
+
+internal fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: K): Boolean {
+    if (pairs.isEmpty()) return k()
+    val idx = pairs.indexOfFirst { (x, y) -> canEval(x, env) || canEval(y, env) }.let { if (it < 0) 0 else it }
+    val (x, y) = pairs[idx]
+    val rest = pairs.filterIndexed { i, _ -> i != idx }
+    return unify(x, y, ctx, env) { unifyPairs(rest, ctx, env, k) }
+}
+
+/** Matches [t] as a pattern against [v]. Binds the unbound vars. */
+internal fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: K): Boolean = when (t) {
+    is Var -> {
+        val cur = env[t.name]
+        when {
+            cur != null -> if (cur == v) k() else true
+            t.name == "input" || t.name == "data" -> evalTerm(t, ctx, env) { if (it == v) k() else true }
+            else -> {
+                val m = env.mark()
+                env.bind(t.name, v)
+                val r = k()
+                env.undo(m)
+                r
+            }
+        }
+    }
+    is Scalar -> if (t.value == v) k() else true
+    is ArrayTerm -> if (v is Arr && v.size == t.items.size) unifyItems(t.items, v.items, 0, ctx, env, k) else true
+    is ObjectTerm -> if (v is Obj && v.size == t.entries.size) {
+        evalList(t.entries.map { it.first }, ctx, env) { keys ->
+            if (keys.toSet().size != keys.size) true
+            else {
+                val vals = keys.map { v[it] }
+                if (vals.any { it == null }) true
+                else unifyItems(t.entries.map { it.second }, vals.map { it!! }, 0, ctx, env, k)
+            }
+        }
+    } else true
+    else -> evalTerm(t, ctx, env) { tv -> if (tv == v) k() else true }
+}
+
+internal fun Evaluator.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: K): Boolean {
+    if (i == terms.size) return k()
+    return unifyValue(terms[i], values[i], ctx, env) { unifyItems(terms, values, i + 1, ctx, env, k) }
+}
