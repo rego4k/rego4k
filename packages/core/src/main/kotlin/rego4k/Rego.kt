@@ -10,12 +10,13 @@ import rego4k.eval.Evaluator
 import rego4k.parse.RegoParser
 
 /**
- * Entry point. Rego is parameterised by an http4k [Json] implementation, so documents can be passed
- * in and out as Jackson, Gson, Moshi, ... nodes.
+ * The entry point. Rego takes an http4k [Json] implementation as a parameter.
+ * Thus documents go in and come out as Jackson, Gson, Moshi or other nodes.
  *
- * The engine has no builtins of its own: every function a policy calls, including operators such as `==` and
- * `+`, is one registered here. OPA's standard library is one such set (`StandardBuiltins.all`, in the
- * `rego4k-builtins` module), and your own are registered the same way, alongside or instead of it.
+ * The engine has no builtins of its own. Each function that a policy calls is a builtin that you register here.
+ * This includes operators such as `==` and `+`.
+ * The OPA standard library is one set of builtins (`StandardBuiltins.all`, in the `rego4k-builtins` module).
+ * Register your own builtins in the same way. You can use them together with the standard library or in its place.
  *
  * ```
  * val rego = Rego(Jackson) {
@@ -30,7 +31,7 @@ class Rego<NODE>(private val json: Json<NODE>, configure: Config.() -> Unit = {}
 
     class Config internal constructor() {
         internal val builtins = LinkedHashMap<String, Builtin>()
-        /** Registers [b], replacing any builtin already registered with its name. */
+        /** Registers [b]. If a builtin with the same name is already registered, [b] replaces it. */
         fun builtin(b: Builtin) { builtins[b.name] = b }
         fun builtins(bs: Iterable<Builtin>) = bs.forEach { builtin(it) }
         fun builtin(name: String, arity: Int, fn: BuiltinContext.(List<Value>) -> Value?) = builtin(Builtin(name, arity, fn))
@@ -43,18 +44,18 @@ class Rego<NODE>(private val json: Json<NODE>, configure: Config.() -> Unit = {}
         compile(modules.mapIndexed { i, m -> "module$i.rego" to m }.toMap())
 
     class Policy<NODE> internal constructor(private val json: Json<NODE>, private val compiled: RegoEngine.Compiled) {
-        /** Runs [query], returning one map of variable bindings per solution. */
+        /** Runs [query]. Returns one map of variable bindings for each solution. */
         fun query(query: String, input: NODE? = null, data: NODE? = null, strictBuiltinErrors: Boolean = false): List<Map<String, NODE>> =
             compiled.query(query, input?.let { toValue(json, it) }, data?.let { toValue(json, it) } ?: Obj.EMPTY, strictBuiltinErrors)
                 .map { row -> row.mapValues { fromValue(json, it.value) } }
 
-        /** Evaluates [query] and returns the value of its single expression, or null if undefined. */
+        /** Evaluates [query] and returns the value of its single expression. If the value is undefined, returns null. */
         fun eval(query: String, input: NODE? = null, data: NODE? = null): NODE? =
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
     }
 
     companion object {
-        /** Formats a value as Rego source text, e.g. `{"a": [1, 2], "b": {true}}`. */
+        /** Formats a value as Rego source text, for example `{"a": [1, 2], "b": {true}}`. */
         fun format(v: Value): String = buildString { fmt(v, this) }
 
         private fun fmt(v: Value, sb: StringBuilder) {
@@ -93,10 +94,10 @@ class Rego<NODE>(private val json: Json<NODE>, configure: Config.() -> Unit = {}
             JsonType.Null -> Null
         }
 
-        /** Compact JSON text, as Go's encoding/json writes it (sets become arrays). */
+        /** Returns compact JSON text, as Go's `encoding/json` writes it. Sets become arrays. */
         fun toJson(v: Value): String = rego4k.encoding.JsonWriter.write(v).toString()
 
-        /** Converts to JSON: sets become arrays, non-string object keys become their compact JSON text. */
+        /** Converts to JSON. Sets become arrays. An object key that is not a string becomes its compact JSON text. */
         fun <NODE> fromValue(json: Json<NODE>, v: Value): NODE = when (v) {
             is Null -> json.nullNode()
             is Bool -> json.boolean(v.value)
@@ -109,9 +110,9 @@ class Rego<NODE>(private val json: Json<NODE>, configure: Config.() -> Unit = {}
     }
 }
 
-/** The JSON-independent engine: parses, compiles and evaluates using [Value]s, calling only the given [builtins]. */
+/** The engine without a JSON library. It parses, compiles and evaluates with [Value]s. It calls only the given [builtins]. */
 class RegoEngine(builtins: List<Builtin> = emptyList()) {
-    /** By name; a later builtin with the same name replaces an earlier one. */
+    /** The builtins by name. If two builtins have the same name, the later builtin replaces the earlier builtin. */
     val builtins: Map<String, Builtin> = builtins.associateBy { it.name }
 
     private fun arity(name: String): Int? = builtins[name]?.arity ?: if (name == "print") -1 else null
@@ -125,7 +126,7 @@ class RegoEngine(builtins: List<Builtin> = emptyList()) {
         fun query(query: String, input: Value?, data: Value = Obj.EMPTY, strict: Boolean = false, context: BuiltinContext = BuiltinContext()): List<Map<String, Value>> =
             prepare(query).eval(input, data, strict, context)
 
-        /** Parses and compiles [query] once, for repeated evaluation (like OPA's PrepareForEval). */
+        /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
         fun prepare(query: String): Prepared = Prepared(Compiler(::arity).compileQuery(RegoParser.parseQuery(query)))
 
         inner class Prepared internal constructor(private val compiled: CompiledQuery) {
@@ -134,7 +135,7 @@ class RegoEngine(builtins: List<Builtin> = emptyList()) {
         }
     }
 
-    /** Evaluates a constant term, e.g. an `input_term`. */
+    /** Evaluates a constant term, for example an `input_term`. */
     fun evalTerm(source: String): Value? =
         compileModules(emptyList()).query("__x__ = ($source)", null).firstOrNull()?.get("__x__")
 }

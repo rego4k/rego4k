@@ -1,24 +1,25 @@
 package rego4k
 
-/** Per-query facilities available to builtins. */
+/** The facilities that a builtin can use during one query. */
 open class BuiltinContext(
-    /** Wall clock for `time.now_ns`; constant for the duration of one query. */
+    /** The wall clock time for `time.now_ns`. It does not change during one query. */
     val nowNanos: Long = System.currentTimeMillis() * 1_000_000,
 ) {
-    /** Memo for builtins that must return the same value for the same args within a query (e.g. `rand.intn`). */
+    /** A memo for builtins that must return the same value for the same args in one query, for example `rand.intn`. */
     val memo: MutableMap<Any, Value> = HashMap()
 }
 
 /**
- * A builtin function. Create one with [Builtin.invoke] (one result or undefined) or [Builtin.generative]
- * (any number of results, e.g. `walk`).
+ * A builtin function. To create a builtin, use [Builtin.invoke] or [Builtin.generative].
+ * A [Builtin.invoke] builtin gives one result or is undefined.
+ * A [Builtin.generative] builtin gives any number of results, for example `walk`.
  *
- * Implementations signal errors by throwing [BuiltinException] (or [OperandTypeException]); these make the
- * call undefined unless strict builtin errors are enabled.
+ * To signal an error, an implementation throws [BuiltinException] or [OperandTypeException].
+ * If strict builtin errors are not enabled, these errors make the call undefined.
  */
 class Builtin private constructor(
     val name: String,
-    /** Number of input arguments; a call may pass one more argument, which is unified with the result. */
+    /** The number of input arguments. A call can pass one more argument. The evaluator unifies that argument with the result. */
     val arity: Int,
     internal val impl: (BuiltinContext, List<Value>) -> List<Value>,
 ) {
@@ -31,7 +32,7 @@ class Builtin private constructor(
     }
 }
 
-// ---------------------------------------------------------------- argument helpers for builtin authors
+// ---------------------------------------------------------------- helpers that builtin authors use to read arguments
 
 fun typeError(pos: Int, got: Value, vararg expected: String): OperandTypeException =
     OperandTypeException(

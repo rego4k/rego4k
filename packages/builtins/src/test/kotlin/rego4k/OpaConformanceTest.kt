@@ -19,13 +19,13 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Runs OPA's YAML conformance suite (v1/test/cases/testdata/v1), downloaded by the `fetchOpaTests` task.
- * Semantics follow OPA's v1/topdown/exported_test.go.
+ * Runs the OPA YAML conformance suite (`v1/test/cases/testdata/v1`). The `fetchOpaTests` task downloads the suite.
+ * The semantics follow `v1/topdown/exported_test.go` in OPA.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OpaConformanceTest {
 
-    /** Cases we knowingly don't support, by note (or `dir/` prefix). Keep this short. */
+    /** The cases that rego4k does not support on purpose, by note or by `dir/` prefix. Keep this list short. */
     private val excluded: Set<String> = emptySet()
 
     private val engine = RegoEngine(StandardBuiltins.all)
@@ -120,7 +120,7 @@ class OpaConformanceTest {
         if (expected != actual) throw AssertionError("expected:\n  ${expected.joinToString("\n  ")}\nbut got:\n  ${actual.joinToString("\n  ")}")
     }
 
-    /** Round-trips a value through JSON semantics, as OPA's test harness does. */
+    /** Sends a value through JSON semantics and back, as the OPA test harness does. */
     private fun viaJson(v: Value): Value = when (v) {
         is SetV -> Arr(v.map { viaJson(it) })
         is Arr -> Arr(v.items.map { viaJson(it) })

@@ -8,7 +8,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 
-/** `http.send`, on java.net.http. Supports the common request options; caching options are accepted and ignored. */
+/** `http.send`, with `java.net.http`. It supports the common request options. It accepts the caching options but ignores them. */
 internal object HttpSend {
     private val allowed = setOf(
         "method", "url", "body", "raw_body", "headers", "enable_redirect", "force_json_decode", "force_yaml_decode",
@@ -67,8 +67,9 @@ internal object HttpSend {
 }
 
 /**
- * `regex.globs_match`: whether two "glob regexes" (literals, `.`, `[...]` classes, each optionally followed by `*`
- * or `+`) can match a common string, after github.com/yashtewari/glob-intersection.
+ * `regex.globs_match`. Returns true if two "glob regexes" can match a common string.
+ * A glob regex contains literals, `.` and `[...]` classes. A `*` or a `+` can follow each of these.
+ * This builtin follows github.com/yashtewari/glob-intersection.
  */
 internal object GlobsMatch {
     private class CharSet(val ranges: List<IntRange>, val negated: Boolean, val any: Boolean = false) {
@@ -76,7 +77,7 @@ internal object GlobsMatch {
         fun intersects(o: CharSet): Boolean {
             if (any) return o.nonEmpty()
             if (o.any) return nonEmpty()
-            // candidate points: range bounds of both sets plus 0 and max
+            // The candidate points are the range bounds of both sets, 0 and max.
             val points = (ranges + o.ranges).flatMap { listOf(it.first, it.last, it.first - 1, it.last + 1) } + listOf(0, 0x10FFFF)
             return points.filter { it in 0..0x10FFFF }.any { contains(it) && o.contains(it) }
         }
@@ -129,7 +130,7 @@ internal object GlobsMatch {
         return out
     }
 
-    /** Product-automaton reachability: positions (i, j) in each token list. */
+    /** Reachability in the product automaton. The positions are (i, j), one in each token list. */
     private fun intersect(a: List<Token>, b: List<Token>): Boolean {
         val seen = HashSet<Pair<Int, Int>>()
         val stack = ArrayDeque<Pair<Int, Int>>()
@@ -138,11 +139,11 @@ internal object GlobsMatch {
             val (i, j) = stack.removeLast()
             if (!seen.add(i to j)) continue
             if (i == a.size && j == b.size) return true
-            // epsilon: skip a starred token
+            // Epsilon step: skip a starred token.
             if (i < a.size && a[i].star) stack += (i + 1) to j
             if (j < b.size && b[j].star) stack += i to (j + 1)
             if (i < a.size && j < b.size && a[i].set.intersects(b[j].set)) {
-                // consume one char in both; starred tokens may stay
+                // Consume one char in both lists. A starred token can stay.
                 val ni = listOf(i + 1) + if (a[i].star) listOf(i) else emptyList()
                 val nj = listOf(j + 1) + if (b[j].star) listOf(j) else emptyList()
                 for (x in ni) for (y in nj) stack += x to y
@@ -156,7 +157,7 @@ internal object GlobsMatch {
     )
 }
 
-/** A subset of Go's text/template, enough for `strings.render_template`. */
+/** A subset of Go's `text/template`. It is sufficient for `strings.render_template`. */
 internal object GoTemplate {
     private sealed interface Node
     private data class Text(val s: String) : Node

@@ -1,7 +1,8 @@
 package rego4k.ast.term
 
 /**
- * A template string: literal text with `{...}` placeholders that are evaluated and spliced in.
+ * A template string. It has literal text and `{...}` placeholders.
+ * The evaluator evaluates each placeholder and puts the result into the text.
  *
  * ```rego
  * $"hello {input.name}!"           # TemplateString(["hello ", input.name, "!"])
@@ -9,6 +10,7 @@ package rego4k.ast.term
  * $"\{not a placeholder}"           # TemplateString(["{not a placeholder}"]): `\{` is a literal brace
  * $"{f(x) with input as {}}"       # TemplateString([Expr(TermExpr(f(x)), with = [With(input, ObjectTerm([]))])])
  * ```
- * [parts] are literal Strings, Terms, or [rego4k.ast.Expr]s (a placeholder with `with` modifiers).
+ * Each item of [parts] is a literal String, a Term or an [rego4k.ast.Expr].
+ * An [rego4k.ast.Expr] item is a placeholder with `with` modifiers.
  */
 data class TemplateString(val parts: List<Any /* String | Term | Expr */>) : Term

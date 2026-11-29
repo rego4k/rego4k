@@ -9,14 +9,14 @@ import rego4k.ast.*
 import rego4k.ast.term.*
 import rego4k.ast.exprkind.*
 
-/** A rule after compilation: names resolved, locals renamed, bodies reordered for safety. */
+/** A rule after compilation. The compiler resolves its names, renames its locals and reorders its bodies for safety. */
 class CompiledRule(
-    /** Ground path of the rule in the data tree, e.g. `["pkg", "p"]`. */
+    /** The ground path of the rule in the data tree, for example `["pkg", "p"]`. */
     val path: List<String>,
-    /** Remaining head-ref terms after the ground prefix (may contain vars), e.g. `[x]` for `p[x] := ...`. */
+    /** The head-ref terms that follow the ground prefix, for example `[x]` for `p[x] := ...`. These terms can contain vars. */
     val suffix: List<Term>,
     val rule: Rule,
-    /** For a [Rule.Defined]: it and its `else` branches, in order, each resolved on its own. Empty for a [Rule.Default]. */
+    /** For a [Rule.Defined], the rule and its `else` branches, in order. Each one is resolved separately. For a [Rule.Default], this list is empty. */
     val elseChain: List<Rule.Defined>,
 ) {
     val kind get() = rule.kind
@@ -26,7 +26,7 @@ class CompiledRule(
 
 class RuleNode {
     val rules = mutableListOf<CompiledRule>()
-    /** A module declares this package, so it exists in the data document (possibly as `{}`). */
+    /** If true, a module declares this package. Thus the package exists in the data document, and its value can be `{}`. */
     var isPackage = false
     val children = linkedMapOf<String, RuleNode>()
     fun child(name: String) = children.getOrPut(name) { RuleNode() }
@@ -36,7 +36,7 @@ class RuleNode {
 }
 
 class CompiledPolicy(val root: RuleNode, val modules: List<Module>) {
-    /** Function rules by full name (`data.pkg.f`). */
+    /** Returns the function rules by full name, for example `data.pkg.f`. */
     fun functionAt(path: List<String>): List<CompiledRule>? =
         root.find(path)?.rules?.filter { it.kind == RuleKind.FUNCTION }?.takeIf { it.isNotEmpty() }
 }
@@ -44,7 +44,7 @@ class CompiledPolicy(val root: RuleNode, val modules: List<Module>) {
 class CompiledQuery(val body: Body, val resultVars: List<String>)
 
 /**
- * Compiles parsed modules. [builtinArity] answers the declared arity of a builtin, or null if unknown.
+ * Compiles parsed modules. [builtinArity] gives the declared arity of a builtin. If the builtin is unknown, it gives null.
  */
 class Compiler(private val builtinArity: (String) -> Int?) {
 
@@ -57,7 +57,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
                 Ref(Var("data"), (pkg + name).map { Scalar(Str(it)) })
             }
         }
-        // function arities, needed to tell output args apart
+        // Function arities. The compiler needs them to find the output args.
         val functionArity = mutableMapOf<String, Int>()
         modules.forEach { m ->
             m.rules.filter { it.head.args != null }.forEach { r ->
@@ -67,7 +67,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
         }
         val arity: (String) -> Int? = { name -> functionArity[name] ?: builtinArity(name) }
 
-        // annotations by scope, for rego.metadata.chain()/rule()
+        // Annotations by scope, for `rego.metadata.chain()` and `rego.metadata.rule()`.
         val pkgAnn = HashMap<List<String>, Value>()
         val subPkgAnn = HashMap<List<String>, Value>()
         val docAnn = HashMap<List<String>, Value>()
@@ -169,7 +169,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
         /** Constant results for `rego.metadata.chain()` and `rego.metadata.rule()` in this rule. */
         val metadata: Pair<Value, Value>? = null,
     ) {
-        /** Locals of nested scopes (closures, `every`, blocks) and shadowing declarations get unique names. */
+        /** Gives unique names to the locals of nested scopes and to declarations that shadow a name. Nested scopes are closures, `every` bodies and blocks. */
         fun fresh(name: String, scope: Scope): String =
             if (scope.parent != null || scope.lookup(name) != null) "$name\$${unique++}" else name
 
@@ -188,7 +188,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             return rule.copy(head = resolveHead(rule.head, args, scope))
         }
 
-        /** Resolves one branch of a rule; its `else` branches are resolved separately, so the result has none. */
+        /** Resolves one branch of a rule. Its `else` branches are resolved separately, so the result has no `else` branches. */
         fun resolveDefined(rule0: Rule.Defined): Rule.Defined {
             val rule = liftArgs(rule0)
             val scope = Scope(null)
@@ -238,12 +238,12 @@ class Compiler(private val builtinArity: (String) -> Int?) {
 
         private fun resolveHeadRef(ref: Ref, scope: Scope): Ref {
             val head = ref.headVar!!.name
-            val base = globals[head] ?: Ref(Var("data"), emptyList()) // unreachable for packages
+            val base = globals[head] ?: Ref(Var("data"), emptyList()) // This case does not occur for packages.
             return Ref(base.head, base.path + ref.path.map { resolveTerm(it, scope) })
         }
 
         fun resolveBody(body: Body, scope: Scope): Body {
-            // Pre-register vars used directly in this body so that nested closures share them.
+            // Register the vars that this body uses directly before the closures, so that nested closures share them.
             val direct = linkedSetOf<String>()
             val declared = mutableSetOf<String>()
             body.forEach { e ->
@@ -355,7 +355,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             val inner = Scope(scope)
             val t = f(inner)
             val outerBound = mutableSetOf<String>()
-            // Vars visible from outer scope are bound by the time the closure is evaluated.
+            // When the evaluator evaluates the closure, the vars that it can see in the outer scope are bound.
             fun allNames(s: Scope?): Set<String> = if (s == null) emptySet() else s.names.values.toSet() + allNames(s.parent)
             outerBound += allNames(scope)
             return when (t) {
@@ -382,7 +382,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             throw RegoException(RegoException.TYPE, "undefined function $name", call.location)
         }
 
-        /** A block/logic operand: its own scope, evaluated once its outer vars are bound. */
+        /** A block or logic operand. It has its own scope. The evaluator evaluates it when its outer vars are bound. */
         private fun resolveGroup(body: Body, scope: Scope): Body {
             val inner = Scope(scope)
             val resolved = resolveBody(body, inner)
@@ -390,12 +390,12 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             return reorderNested(resolved, allNames(scope))
         }
 
-        // Closures are reordered assuming outer vars are bound; their safety is rechecked at eval time.
+        // The compiler reorders closures on the assumption that the outer vars are bound. The evaluator examines their safety again at eval time.
         private fun reorderNested(body: Body, outerBound: Set<String>): Body = reorder(body, outerBound, strict = false)
 
         // ---------------------------------------------------------------- safety
 
-        /** Vars used directly (outside closures) in the body being reordered; closures referencing them must wait. */
+        /** The vars that the body uses directly, outside closures, while the compiler reorders the body. A closure that refers to these vars must wait. */
         private var bodyLocals: Set<String> = emptySet()
 
         fun reorder(body: Body, initiallyBound: Set<String>, strict: Boolean = true): Body {
@@ -408,7 +408,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             val bound = initiallyBound.toMutableSet()
             val remaining = body.toMutableList()
             val out = mutableListOf<Expr>()
-            // vars referenced by more than one expression need ordering; others are local to their expression
+            // If more than one expression refers to a var, the var needs an order. Other vars are local to their expression.
             val usage = HashMap<String, Int>()
             body.forEach { e -> mutableSetOf<String>().also { collectExprAllVars(e, it) }.forEach { usage.merge(it, 1, Int::plus) } }
             while (remaining.isNotEmpty()) {
@@ -428,7 +428,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             return out
         }
 
-        /** Returns the vars bound by [e] if it can be evaluated given [bound], else null. */
+        /** If [e] can be evaluated with the [bound] vars, returns the vars that [e] binds. If not, returns null. */
         private fun safeOutputs(e: Expr, bound: Set<String>, usage: Map<String, Int>): Set<String>? {
             for (w in e.with) if (!evaluable(w.value, bound) && !namesFunction(w.value)) return null
             if (e.negated || e.kind is Block || e.kind is Logic) {
@@ -490,7 +490,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             return refOutputs(t, bound)
         }
 
-        /** Unify [a] and [b]: succeeds if at least one side is evaluable and the other is a pattern, or element-wise. */
+        /** Unifies [a] and [b]. This succeeds if at least one side is evaluable and the other side is a pattern. It also succeeds element by element. */
         private fun unifySafe(a: Term, b: Term, bound: Set<String>, out: MutableSet<String>): Boolean {
             val cur = bound + out
             if (evaluable(a, cur)) {
@@ -522,7 +522,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             return false
         }
 
-        /** If [t] can be bound as a pattern against a value, adds the vars it binds. */
+        /** If [t] can bind as a pattern against a value, adds the vars that it binds. */
         private fun unifyOutputs(t: Term, bound: Set<String>, out: MutableSet<String>): Unit? {
             when (t) {
                 is Var -> if (t.name !in bound) out += t.name
@@ -537,7 +537,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             return Unit
         }
 
-        /** Vars appearing in ref paths that are not yet bound: evaluating the ref will enumerate them. */
+        /** Returns the vars in ref paths that are not bound yet. When the evaluator evaluates the ref, it enumerates these vars. */
         private fun refOutputs(t: Term, bound: Set<String>): Set<String> {
             val out = mutableSetOf<String>()
             fun walk(t: Term) {
@@ -564,7 +564,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             return out
         }
 
-        /** Can [t] be evaluated to a value with [bound] vars bound (ref path vars may be unbound)? */
+        /** Returns true if [t] can be evaluated to a value when the [bound] vars are bound. The vars in ref paths can be unbound. */
         fun evaluable(t: Term, bound: Set<String>): Boolean = when (t) {
             is Scalar -> true
             is Var -> t.name in bound || t.name == "input" || t.name == "data"
@@ -598,14 +598,14 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             }
         }
 
-        /** `with f as g`: [t] names a builtin or user function. */
+        /** For `with f as g`: returns true if [t] names a builtin or a user function. */
         private fun namesFunction(t: Term): Boolean = when {
             t is Var -> arity(t.name) != null
             t is Ref && t.head is Var && t.path.all { it is Scalar && it.value is Str } -> arity(refToName(t)) != null
             else -> false
         }
 
-        /** Sibling terms are evaluated in whatever order binds ref vars first (see Evaluator.evalList). */
+        /** The evaluator evaluates sibling terms in the order that binds ref vars first. See `Evaluator.evalList`. */
         private fun evaluableAll(items: List<Term>, bound: Set<String>): Boolean {
             var b = bound
             while (true) {
@@ -616,7 +616,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             return items.all { evaluable(it, b) }
         }
 
-        // closure vars that are not bound outside are local to the closure
+        // If a closure var is not bound outside the closure, it is local to the closure.
         private fun isOuter(name: String) = name in bodyLocals
 
         private fun closureFreeVars(t: Term): Set<String> = mutableSetOf<String>().also { collectVars(t, it, true) }
@@ -642,7 +642,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             }
         }
 
-        /** Vars of an expression, not descending into closures or `every` bodies. */
+        /** Collects the vars of an expression. It does not go into closures or `every` bodies. */
         fun exprVars(e: Expr, out: MutableSet<String>) {
             when (val k = e.kind) {
                 is TermExpr -> collectVars(k.term, out, false)

@@ -2,9 +2,10 @@ package rego4k.bench
 
 
 /**
- * Diagnostic: how fast does one case's wasm policy get on GraalWasm, and where does the time go?
- * Compares fresh contexts per visit (as the benchmark does) with one long-lived context, and times the
- * ABI calls separately from the polyglot memory traffic.
+ * Diagnostic: it shows how fast the wasm policy of one case becomes on GraalWasm, and where the time goes.
+ *
+ * It compares a new context for each visit (as the benchmark does) with one long-lived context.
+ * It times the ABI calls separately from the polyglot memory traffic.
  *
  * Usage: WasmProbe <suite> <benchDir> <tools> --case=NNNN [--seconds=5]
  */
@@ -25,7 +26,7 @@ fun main(argv: Array<String>) {
         timeLoop(20) { sink += w.eval(input).length }
         println("fresh context visit $v: ${"%.0f".format(timeLoop(20) { sink += w.eval(input).length })} ns/eval")
     }
-    // many policies in one engine, as in the benchmark: visit N cases (fresh context each), twice
+    // Many policies in one engine, as in the benchmark: visit N cases (with a new context for each), for `--rounds` rounds (default 3).
     val many = loadManifest(args.benchDir).filter { it.wasm.exists() }.take(args.int("many", 0))
     if (many.isNotEmpty()) {
         val ok = many.filter { m -> try { OpaWasm.load(m.wasm, m.dataJson).use { true } } catch (e: OpaWasm.UnsupportedPolicy) { false } }
@@ -36,7 +37,7 @@ fun main(argv: Array<String>) {
         }
         OpaWasm.load(c.wasm, c.dataJson).use { w -> timeLoop(20) { w.eval(input) }; println("case ${c.dir.name} after the others: ${"%.0f".format(timeLoop(20) { w.eval(input) })} ns/eval") }
     }
-    // idle test: converge N kept instances, then leave them idle (with GCs) and measure again
+    // Idle test: run N kept instances until their speed is stable. Then let them stay idle (with GCs), and measure them again.
     val idle = loadManifest(args.benchDir).filter { it.wasm.exists() }.take(args.int("idle", 0))
     if (idle.isNotEmpty()) {
         val kept = idle.mapNotNull { m -> try { OpaWasm.load(m.wasm, m.dataJson) to m.inputJson?.toByteArray() } catch (e: OpaWasm.UnsupportedPolicy) { null } }
@@ -46,7 +47,7 @@ fun main(argv: Array<String>) {
         repeat(args.int("idleRounds", 3)) { r ->
             val until = System.nanoTime() + args.int("idleSeconds", 60) * 1_000_000_000L
             var junk = 0L
-            while (System.nanoTime() < until) { junk += ByteArray(1 shl 20).size; if (junk % (1L shl 30) == 0L) System.gc() } // allocate, so GCs run
+            while (System.nanoTime() < until) { junk += ByteArray(1 shl 20).size; if (junk % (1L shl 30) == 0L) System.gc() } // allocate memory, so that the GC runs
             System.gc()
             println("after ${args.int("idleSeconds", 60)}s idle (${r + 1}): median ${"%.0f".format(round())} ns")
             codeCache()

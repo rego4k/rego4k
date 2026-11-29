@@ -1,7 +1,7 @@
 package rego4k.ast
 
 /**
- * The three shapes of rule, as derived by [Rule.kind] from its [Head]:
+ * The three kinds of rule. [Rule.kind] gets the kind of a rule from its [Head]:
  *
  * ```rego
  * allow if input.admin                 # SINGLE    Head(ref = allow): one value, here true

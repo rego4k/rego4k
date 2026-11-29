@@ -9,7 +9,7 @@ import java.io.File
 import java.math.BigDecimal
 import java.math.BigInteger
 
-/** The wrapper rule every engine evaluates: the set of the case's query bindings. */
+/** The wrapper rule that each engine evaluates. Its value is the set of the query bindings of the case. */
 const val ENTRYPOINT = "__bench/__q"
 const val QUERY = "data.__bench.__q"
 
@@ -18,7 +18,7 @@ data class BenchCase(
     val note: String,
     val category: String,
     val dir: File,
-    /** Expected value of [QUERY], as a set of binding objects (JSON semantics). */
+    /** The expected value of [QUERY], as a set of binding objects (JSON semantics). */
     val expected: Value,
     val sortBindings: Boolean,
     val hasInput: Boolean,
@@ -34,7 +34,10 @@ data class BenchCase(
 fun json(v: Value): String = JsonWriter.write(v, escapeHtml = false).toString()
 fun parseJson(s: String): Value = JsonReader.parse(s)
 
-/** Normalises a result to compare with [BenchCase.expected]: JSON round trip, array bindings optionally sorted. */
+/**
+ * Normalises a result, to compare it with [BenchCase.expected].
+ * The function converts the result to JSON values and back. If [sortBindings] is true, it sorts array bindings.
+ */
 fun normalize(v: Value, sortBindings: Boolean): Value {
     fun viaJson(v: Value): Value = when (v) {
         is SetV -> Arr(v.map { viaJson(it) })
@@ -85,15 +88,18 @@ fun yamlToValue(o: Any?): Value = when (o) {
 }
 
 /**
- * The cases a worker times: every `--every`th case (the manifest is ordered by category, so this samples each
- * category in proportion), then the first `--limit`. Every worker must be given the same flags.
+ * Returns the cases that a worker times.
+ *
+ * The function selects each `--every`th case. The manifest is in the order of the categories, thus each category
+ * gets a proportional number of cases. Then the function keeps the first `--limit` cases.
+ * Give the same flags to all workers.
  */
 fun selectCases(args: BenchArgs): List<BenchCase> {
     val every = args.int("every", 1)
     return loadManifest(args.benchDir).filterIndexed { i, _ -> i % every == 0 }.let { it.take(args.int("limit", it.size)) }
 }
 
-/** Command-line flags of the form --name=value after the three fixed path arguments. */
+/** Command-line flags of the form --name=value. They come after the three fixed path arguments. */
 class BenchArgs(args: Array<String>) {
     val suiteDir = File(args[0])
     val benchDir = File(args[1])
@@ -106,19 +112,24 @@ class BenchArgs(args: Array<String>) {
     fun double(name: String, default: Double) = flags[name]?.toDouble() ?: default
 }
 
-/** The case order for one pass: a fresh shuffle per pass, reproducible from the seed. */
+/** The order of the cases for one pass. Each pass gets a new random order. The same seed gives the same order. */
 fun <T> passOrder(items: List<T>, seed: Int, pass: Int): List<T> = items.shuffled(kotlin.random.Random(seed * 7919L + pass))
 
-/** Chunk [chunk] of [chunks] near-equal consecutive slices of [items]. */
+/** Divides [items] into [chunks] consecutive chunks of almost equal size. Returns the chunk with the index [chunk]. */
 fun <T> chunkOf(items: List<T>, chunk: Int, chunks: Int): List<T> =
     items.subList(items.size * chunk / chunks, items.size * (chunk + 1) / chunks)
 
 /**
- * Runs the timing passes. Pass 0 is an unrecorded warm-up; passes 1..N are recorded.
+ * Runs the timed passes. Pass 0 is a warm-up pass, and the function does not record it. The function records passes 1..N.
  *
- * Standalone, runs passes 0..`--passes` back to back. With `--serve`, it is a worker for the Interleave
- * driver instead: it prints `ready`, then reads commands from stdin, `run <pass> <chunk> <chunks>` (run that
- * slice of that pass) and `finish`, printing `ok` after each `run`. Returns the number of recorded passes.
+ * Without `--serve`, the function runs passes 0..`--passes` one after the other.
+ * With `--serve`, the function is a worker for the Interleave driver. It does these steps:
+ * 1. It prints `ready`.
+ * 2. It reads commands from stdin. The command `run <pass> <chunk> <chunks>` runs that chunk of that pass.
+ *    The command `finish` stops the worker.
+ * 3. After each `run`, it prints `ok`.
+ *
+ * Returns the number of recorded passes.
  */
 fun drive(args: BenchArgs, run: (pass: Int, chunk: Int, chunks: Int) -> Unit): Int {
     if (args.str("serve", "false") == "true") {
@@ -146,19 +157,22 @@ fun drive(args: BenchArgs, run: (pass: Int, chunk: Int, chunks: Int) -> Unit): I
     return passes
 }
 
-/** How long to warm up before a sample: until the speed stops improving, within limits. */
+/** The warm-up before a sample. The warm-up continues until the speed stops improving, within limits. */
 class Warmup(val windowMs: Int, val stableWindows: Int, val maxMs: Int) {
     companion object {
-        /** The unrecorded first pass: strict, so JIT compilations that take a while (e.g. GraalWasm) can finish. */
+        /**
+         * The warm-up for the first pass. The benchmark does not record this pass.
+         * The warm-up is strict, so that slow JIT compilations (for example, GraalWasm) can finish.
+         */
         fun first(args: BenchArgs) = Warmup(20, args.int("stableWindows0", 10), args.int("maxWarmupMs0", 8000))
-        /** Recorded passes: code is normally warm by now, so a short check. */
+        /** The warm-up for the recorded passes. Usually the code is already warm, so the check is short. */
         fun later(args: BenchArgs) = Warmup(10, args.int("stableWindows", 3), args.int("maxWarmupMs", 2000))
     }
 
     /**
-     * Runs [window] (which measures one window of [windowMs] and returns its mean time per evaluation) until
-     * [stableWindows] windows in a row are no more than 3% faster than the best so far, or [maxMs] has
-     * passed. Returns the warm-up time in milliseconds.
+     * Runs [window] again and again. [window] measures one window of [windowMs] and returns its mean time per evaluation.
+     * The function stops when [stableWindows] consecutive windows are not more than 3% faster than the best window.
+     * It also stops when [maxMs] has passed. Returns the warm-up time in milliseconds.
      */
     inline fun run(window: (ms: Int) -> Double): Long {
         val start = System.nanoTime()

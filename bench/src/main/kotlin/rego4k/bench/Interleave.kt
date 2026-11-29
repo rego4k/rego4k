@@ -6,16 +6,18 @@ import java.time.temporal.ChronoUnit
 import kotlin.random.Random
 
 /**
- * Runs the engine workers (NativeBench, JvmBench on GraalVM, JvmBench on HotSpot, ...) side by side so that
- * their measurements are spread over the same time span: each pass is split into chunks, and every chunk
- * is run by each worker in turn, in a fresh random order of workers. Any drift on the host then affects
- * all engines alike instead of whichever happened to run at the time.
+ * Runs the engine workers (NativeBench, JvmBench on GraalVM, JvmBench on HotSpot, ...) together.
+ * Thus the measurements of all workers occur over the same span of time. The driver does these steps:
+ * 1. It divides each pass into chunks.
+ * 2. Each worker runs each chunk in turn. For each chunk, the order of the workers is new and random.
  *
- * Only one worker runs at a time; the others wait, idle, keeping their warmed-up JITs.
+ * Thus drift on the host has the same effect on all engines. It does not affect only the engine that runs at that time.
+ *
+ * Only one worker runs at a time. The other workers wait and do no work. They keep their warm JIT code.
  *
  * Usage: Interleave <suite> <benchDir> <tools> [--passes=10] [--chunks=10] [--seed=1]
  *        --worker <name> <command...> [--worker <name> <command...>]...
- * Each worker command is started with `--serve` appended; see [drive] for the protocol.
+ * The driver adds `--serve` to each worker command and starts it. For the protocol, see [drive].
  */
 fun main(argv: Array<String>) {
     val split = argv.indexOf("--worker").also { require(it > 0) { "no --worker given" } }
@@ -29,7 +31,7 @@ fun main(argv: Array<String>) {
         val proc: Process = ProcessBuilder(cmd + "--serve").redirectError(log).start()
         private val out = proc.inputStream.bufferedReader()
         private val inp = proc.outputStream.bufferedWriter()
-        /** Waits for [reply], skipping any other output. */
+        /** Waits for [reply]. It ignores all other output. */
         fun await(reply: String) {
             while (true) {
                 val line = out.readLine() ?: error("worker $name exited (exit code ${proc.waitFor()}); see $log")
@@ -48,8 +50,8 @@ fun main(argv: Array<String>) {
         i = end
     }
     fun log(msg: String) = println("${LocalTime.now().truncatedTo(ChronoUnit.SECONDS)} $msg")
-    // Canary: a fixed CPU workload timed before every chunk. If the host slows down (power saving, thermal
-    // throttling, other load), it shows here, independently of the engines. Written to canary.json.
+    // Canary: the driver times a fixed CPU workload before each chunk. If the host becomes slower (power saving,
+    // thermal throttling, other load), the canary shows it, independently of the engines. The driver writes it to canary.json.
     val canary = mutableListOf<Pair<Long, Double>>()
     val started = System.currentTimeMillis()
     fun canary() {
@@ -59,7 +61,7 @@ fun main(argv: Array<String>) {
         if (x == 42L) println()
     }
     try {
-        // start-up: the JVM workers validate every case first (untimed, so they may overlap)
+        // Start-up: the JVM workers first validate each case. This step is not timed, thus the workers can do it at the same time.
         for (w in workers) { w.await("ready"); log("${w.name} ready") }
         for (pass in 0..passes) {
             val t0 = System.nanoTime()
@@ -72,7 +74,7 @@ fun main(argv: Array<String>) {
         for (w in workers) { w.send("finish"); check(w.proc.waitFor() == 0) { "worker ${w.name} failed; see ${w.log}" } }
         log("all workers finished")
         File(args.benchDir, "canary.json").writeText("[" + canary.joinToString(",") { (t, ns) -> "[$t,${String.format(java.util.Locale.ROOT, "%.1f", ns)}]" } + "]")
-        val cs = canary.drop(canary.size / 10).map { it.second }.sorted() // skip the first 10%: JIT warm-up of the canary itself
+        val cs = canary.drop(canary.size / 10).map { it.second }.sorted() // ignore the first 10%: this is the JIT warm-up of the canary itself
         if (cs.isNotEmpty()) log("canary: median ${"%.0f".format(cs[cs.size / 2])} ns, max/min ${"%.2f".format(cs.last() / cs.first())}")
     } finally {
         workers.forEach { it.proc.destroy() }

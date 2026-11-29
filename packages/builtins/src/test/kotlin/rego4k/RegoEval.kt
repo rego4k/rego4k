@@ -2,7 +2,7 @@ package rego4k
 
 import rego4k.builtins.StandardBuiltins
 
-/** Evaluates a query (no modules) and prints each solution. */
+/** Evaluates a query without modules and prints each solution. */
 fun main(args: Array<String>) {
     val engine = RegoEngine(StandardBuiltins.all)
     try {

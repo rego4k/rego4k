@@ -6,7 +6,7 @@ import rego4k.ast.term.*
 import rego4k.ast.exprkind.*
 import rego4k.parse.RegoParser
 
-/** `rego.parse_module`: the parsed module as OPA's AST JSON. Also the query-level `rego.metadata.*` fallbacks. */
+/** `rego.parse_module` returns the parsed module as OPA AST JSON. This object also has the query-level fallbacks for `rego.metadata.*`. */
 internal object RegoAst {
     private fun t(type: String, value: Value? = null): Obj =
         Obj(listOfNotNull(Str("type") to Str(type), value?.let { Str("value") to it }))
@@ -82,7 +82,7 @@ internal object RegoAst {
             val m = try { RegoParser.parseModule(args.str(1), args.str(0)) } catch (e: RegoException) { throw err(e.fullMessage) }
             module(m)
         },
-        // in rules these are replaced by constants at compile time; queries have no metadata
+        // In rules, the compiler replaces these calls with constants at compile time. Queries have no metadata.
         b("rego.metadata.chain", 0) { Arr.EMPTY },
         b("rego.metadata.rule", 0) { Obj.EMPTY },
     )

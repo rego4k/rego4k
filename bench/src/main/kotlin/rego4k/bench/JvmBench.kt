@@ -8,12 +8,18 @@ import kotlin.random.Random
 /**
  * Times rego4k and OPA-wasm-on-GraalWasm over the benchmark cases.
  *
- * Every case is first validated against the suite's expected result; only cases an engine gets right are
- * timed for it. Then the whole suite is run [passes] times, in a fresh random order each pass. For each
- * visit an engine is set up (compile / instantiate, untimed), warmed until its speed stops improving (see [Warmup]), then run in a loop for
- * `sampleMs`; the sample is the mean time per evaluation. A pass therefore gives one sample per case and
- * engine, and the passes give the repeated measurements the report's confidence intervals come from.
- * Under the Interleave driver (`--serve`) the passes arrive in chunks, alternating with the other engines.
+ * First, the harness compares the result of each case with the expected result of the suite.
+ * The harness times an engine only on the cases that the engine gets right.
+ * Then the harness runs the full suite [passes] times. Each pass uses a new random order.
+ *
+ * Each visit of an engine to a case has these steps:
+ * 1. The harness sets up the engine (compile or instantiate). It does not time this step.
+ * 2. The engine does a warm-up until its speed stops improving (see [Warmup]).
+ * 3. The harness runs the engine in a loop for `sampleMs`. The sample is the mean time per evaluation.
+ *
+ * Thus a pass gives one sample for each case and engine. The passes give the repeated measurements for the
+ * confidence intervals of the report. Under the Interleave driver (`--serve`), the passes come in chunks.
+ * The chunks alternate with the chunks of the other engines.
  *
  * Flags: --engines=rego4k,wasm,wasm-O1 --passes=10 --sampleMs=20 --limit=N --out=jvm.json --seed=1 --serve
  *        --stableWindows0=10 --maxWarmupMs0=8000 --stableWindows=3 --maxWarmupMs=2000 (see [Warmup])
@@ -54,7 +60,7 @@ fun main(argv: Array<String>) {
 
     // --- timing
     val samples = HashMap<Pair<String, String>, MutableList<Double>>()
-    val warmups = HashMap<Pair<String, String>, MutableList<Long>>() // warm-up ms per pass, including pass 0
+    val warmups = HashMap<Pair<String, String>, MutableList<Long>>() // warm-up ms for each pass, pass 0 included
     val runnable = cases.filter { c -> engines.any { status[it to c.id] == "ok" } }
     var sink = 0
     fun visit(c: BenchCase, name: String, record: Boolean) {
@@ -74,10 +80,13 @@ fun main(argv: Array<String>) {
     val seed = args.int("seed", 1)
     val started = System.nanoTime()
     /**
-     * After the warm-up pass: cycle through every case until the engine's median time per evaluation stops
-     * improving: at least 5 rounds, and until 3 rounds in a row each improve it by less than 2%. GraalWasm compiles each policy's functions through one
-     * shared background queue, which runs far behind once hundreds of policies are queued; a single visit can't
-     * tell "steady" from "waiting to be compiled", but the median across all cases can.
+     * Runs after the warm-up pass. The function visits each case again and again, until the median time per
+     * evaluation of the engine stops improving. It does a minimum of 5 rounds. It stops when 3 consecutive rounds
+     * each improve the median by less than 2%.
+     *
+     * GraalWasm compiles the functions of each policy through one shared background queue. When hundreds of
+     * policies are in the queue, the queue is far behind. One visit cannot tell "steady" from "waiting to be compiled".
+     * The median across all cases can tell the difference.
      */
     fun converge(name: String) {
         val maxRounds = args.int("convergeRounds", 40)
@@ -96,7 +105,7 @@ fun main(argv: Array<String>) {
             if (round >= 5 && flat >= 3) return
         }
     }
-    val passes = drive(args) { pass, chunk, chunks -> // pass 0 warms the JIT and is not recorded
+    val passes = drive(args) { pass, chunk, chunks -> // pass 0 warms the JIT, and the harness does not record it
         for (c in chunkOf(passOrder(runnable, seed, pass), chunk, chunks)) for (name in engines.shuffled(rnd)) visit(c, name, record = pass > 0)
         if (pass == 0 && chunk == chunks - 1) engines.forEach { converge(it) }
     }
@@ -116,7 +125,7 @@ fun main(argv: Array<String>) {
     println("wrote $out")
 }
 
-/** Runs [op] repeatedly for at least [ms] milliseconds (and at least once); returns mean nanoseconds per call. */
+/** Runs [op] again and again for a minimum of [ms] milliseconds, and a minimum of one time. Returns the mean nanoseconds per call. */
 inline fun timeLoop(ms: Int, op: () -> Unit): Double {
     val start = System.nanoTime()
     val deadline = start + ms * 1_000_000L
@@ -129,7 +138,10 @@ inline fun timeLoop(ms: Int, op: () -> Unit): Double {
 interface Instance : AutoCloseable {
     /** The value of [QUERY], for validation. */
     fun result(): Value
-    /** One timed evaluation; returns something cheap derived from the result so it can't be optimised away. */
+    /**
+     * One timed evaluation. Returns a cheap value that it gets from the result.
+     * This value prevents the optimiser from removing the evaluation.
+     */
     fun eval(): Int
     override fun close() {}
 }
@@ -151,11 +163,12 @@ class Rego4kRunner : Runner {
 }
 
 /**
- * OPA's wasm build of the case; [optimized] uses the `opa build -O=1` one.
+ * The OPA wasm build of the case. If [optimized] is true, the runner uses the `opa build -O=1` build.
  *
- * Each case's instance is kept for the whole run (a policy is loaded once and evaluated many times, as in a
- * real deployment). Closing contexts between visits let GraalWasm's shared, compiled module be garbage
- * collected once hundreds of policies were in play, so visits randomly started back in the interpreter.
+ * The runner keeps the instance of each case for the full run. Thus it loads a policy one time and evaluates it
+ * many times, as a real deployment does. When the runner closed the contexts between visits, and hundreds of
+ * policies were in use, the garbage collector removed the shared compiled module of GraalWasm.
+ * As a result, some visits started again in the interpreter at random.
  */
 class WasmRunner(private val optimized: Boolean) : Runner {
     private val instances = HashMap<String, Instance>()
@@ -180,7 +193,7 @@ class WasmRunner(private val optimized: Boolean) : Runner {
     }
 }
 
-/** Shared results format: per case, each engine's validation status and per-pass samples (ns/op). */
+/** Writes the shared results format. For each case, it writes the validation status and the per-pass samples (ns/op) of each engine. */
 fun writeResults(out: File, meta: Value, labels: Map<String, String>, cases: List<BenchCase>, status: Map<Pair<String, String>, String>,
                  samples: Map<Pair<String, String>, List<Double>>, warmups: Map<Pair<String, String>, List<Long>>) {
     val rows = cases.map { c ->

@@ -40,7 +40,7 @@ object Yaml {
     }
 
     fun parse(s: String): Value = try {
-        // like Go's yaml.Unmarshal: the first document, but all must be well-formed
+        // This is the same as Go's `yaml.Unmarshal`. It uses the first document, but all documents must be well-formed.
         toValue(Load(LoadSettings.builder().build()).loadAllFromString(s).toList().firstOrNull())
     } catch (e: org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException) {
         val line = (e.problemMark.orElse(null)?.line ?: 0) + 1

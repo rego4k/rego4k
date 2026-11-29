@@ -5,7 +5,8 @@
   "remoteUser": "dev",
   "mounts": [
     "source=rego4k-claude-config,target=/home/dev/.claude,type=volume",
-    "source=rego4k-gradle-cache,target=/home/dev/.gradle,type=volume"
+    "source=rego4k-gradle-cache,target=/home/dev/.gradle,type=volume",
+    "source=rego4k-go-cache,target=/home/dev/go,type=volume"
   ],
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=delegated",
   "workspaceFolder": "/workspace",

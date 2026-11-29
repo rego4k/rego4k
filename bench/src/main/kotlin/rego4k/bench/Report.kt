@@ -7,20 +7,20 @@ import kotlin.math.*
 import kotlin.random.Random
 
 /**
- * Merges native.json, jvm.json and (optionally) jvm-hotspot.json into build/bench/report.html:
- * a single self-contained page (d3 inlined) comparing each engine against native OPA.
+ * Merges native.json, jvm.json and jvm-hotspot.json (if it exists) into build/bench/report.html.
+ * The report is one self-contained page (d3 inlined). It compares each engine with native OPA.
  *
- * Statistics, per engine E against the native baseline, over the cases both evaluate correctly:
- *  - per-case ratio = median(E samples) / median(native samples);
- *  - suite figure = geometric mean of the per-case ratios, with a 95% bootstrap CI (resampling cases);
- *  - per-pass figure = the same geometric mean computed from each pass's samples alone, giving one value
- *    per repetition of the suite, with a 95% t-interval across passes;
- *  - per case, a two-sided Mann-Whitney U test (alpha 0.05) classifies E as faster, slower or no
- *    significant difference.
+ * The statistics compare each engine E with the native baseline. They use the cases that the two engines evaluate correctly.
+ *  - The per-case ratio is median(E samples) / median(native samples).
+ *  - The suite figure is the geometric mean of the per-case ratios. It has a 95% bootstrap CI (the bootstrap resamples the cases).
+ *  - The per-pass figure is the same geometric mean, calculated from the samples of one pass only.
+ *    Thus there is one value for each repetition of the suite. It has a 95% t-interval across the passes.
+ *  - For each case, a two-sided Mann-Whitney U test (alpha 0.05) puts E into one of three classes:
+ *    faster, slower, or no significant difference.
  */
 fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
-    val dir = File(args.str("dir", args.benchDir.path)) // --dir= reads results from elsewhere (e.g. test data)
+    val dir = File(args.str("dir", args.benchDir.path)) // --dir= reads the results from a different directory (for example, test data)
     fun load(name: String, rename: Map<String, String> = emptyMap()): Obj? =
         File(dir, name).takeIf { it.exists() }?.let { parseJson(it.readText()) as Obj }?.let { o ->
             if (rename.isEmpty()) o else Obj.of("meta" to o["meta"]!!,
@@ -72,7 +72,7 @@ fun main(argv: Array<String>) {
         null -> null; is Value -> v; is Double -> if (v.isFinite()) num(v) else Null; is Int -> Num(v); is String -> Str(v); is Boolean -> Bool(v)
         else -> error("bad $v") }; vv?.let { Str(k) to it } })
 
-    /** Compares engine [e] to [base] over the cases both get right. */
+    /** Compares engine [e] with [base]. It uses the cases that the two engines get right. */
     fun compare(e: String, base: String): Value? {
         val both = cases.values.filter { ok(it, e) && ok(it, base) }
         if (both.isEmpty()) return null
@@ -94,7 +94,7 @@ fun main(argv: Array<String>) {
             "medianRatio" to median(ratios), "byCategory" to Arr(byCat))
     }
 
-    // the core set: cases every engine gets right
+    // The core set: the cases that all engines get right
     val core = cases.values.filter { c -> order.all { ok(c, it) } }
     val absolute = order.map { e ->
         val med = core.map { median(it.samples[e]!!) }.toDoubleArray()
@@ -110,7 +110,7 @@ fun main(argv: Array<String>) {
         }.eachCount()
         obj("engine" to e, "counts" to Obj(counts.map { (k, v) -> Str(k) to Num(v) }))
     }
-    // warm-up needed per case: on its first visit (pass 0), and on later visits
+    // The warm-up time for each case, on its first visit (pass 0) and on later visits
     fun pct(xs: List<Long>, p: Double) = if (xs.isEmpty()) Double.NaN else xs.sorted()[((xs.size - 1) * p).roundToInt()].toDouble()
     val warmup = order.map { e ->
         val timed = cases.values.filter { ok(it, e) }.mapNotNull { it.warmups[e] }
@@ -137,7 +137,7 @@ fun main(argv: Array<String>) {
         "prepare" to prepare,
         "suiteCases" to cases.size, "coreCases" to core.size,
         "comparisons" to Arr(order.filter { it != "native" }.mapNotNull { compare(it, "native") }),
-        // rego4k against each of OPA's other forms directly
+        // Compare rego4k directly with each of the other forms of OPA
         "headToHeads" to Arr(listOf("wasm", "wasm-O1", "native-tuned").filter { it in order && "rego4k" in order }.mapNotNull { compare("rego4k", it) }),
         "absolute" to Arr(absolute),
         "coverage" to Arr(coverage),
@@ -159,7 +159,7 @@ fun main(argv: Array<String>) {
     println("wrote $out (${out.length() / 1024} KB; ${cases.size} cases, ${core.size} in every engine)")
 }
 
-/** 95% two-sided t-interval for the mean. */
+/** The 95% two-sided t-interval for the mean. */
 fun tInterval(xs: DoubleArray): Pair<Double, Double> {
     val n = xs.size
     if (n < 2) return xs.firstOrNull().let { (it ?: Double.NaN) to (it ?: Double.NaN) }
@@ -176,8 +176,9 @@ private fun tCrit(df: Int): Double {
 }
 
 /**
- * Two-sided Mann-Whitney U test at alpha 0.05 (normal approximation with tie correction and continuity
- * correction). Returns -1 if [a] is significantly smaller (faster), 1 if larger (slower), 0 otherwise.
+ * A two-sided Mann-Whitney U test at alpha 0.05 (normal approximation with tie correction and continuity correction).
+ * If [a] is significantly smaller (faster), it returns -1. If [a] is significantly larger (slower), it returns 1.
+ * Otherwise, it returns 0.
  */
 fun mannWhitney(a: DoubleArray, b: DoubleArray): Int {
     val n1 = a.size; val n2 = b.size

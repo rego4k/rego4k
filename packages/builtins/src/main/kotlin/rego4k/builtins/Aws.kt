@@ -9,7 +9,7 @@ import java.time.format.DateTimeFormatter
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/** `providers.aws.sign_req`: AWS Signature Version 4, as OPA's internal/providers/aws signs requests. */
+/** `providers.aws.sign_req`. It signs a request with AWS Signature Version 4, as `internal/providers/aws` in OPA does. */
 internal object Aws {
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b)
@@ -49,7 +49,7 @@ internal object Aws {
             val service = c("aws_service"); val region = c("aws_region")
             val token = (cfg["aws_session_token"] as? Str)?.value ?: ""
 
-            val method = (req["method"] as Str).value // OPA signs the method as given
+            val method = (req["method"] as Str).value // OPA signs the method in the form that the request gives.
             val url = try { GoUrl.parse((req["url"] as Str).value) } catch (e: GoUrl.UrlError) { throw err(e.message ?: "invalid url") }
             val body: ByteArray = when {
                 req["raw_body"] is Str -> (req["raw_body"] as Str).value.toByteArray()

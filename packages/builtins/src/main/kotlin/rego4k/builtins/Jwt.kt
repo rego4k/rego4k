@@ -30,16 +30,16 @@ import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/** PEM, JWK and signature helpers shared by the JWT and X.509 builtins. */
+/** PEM, JWK and signature helpers that the JWT and X.509 builtins share. */
 internal object Keys {
     class KeyError(msg: String) : Exception(msg)
 
-    /** A key to sign or verify with: an asymmetric [Key], or HMAC secret bytes. */
+    /** A key to sign or verify with. It is an asymmetric [Key] or HMAC secret bytes. */
     class JKey(val key: Key?, val secret: ByteArray?, val alg: String?, val kid: String?)
 
     data class PemBlock(val type: String, val bytes: ByteArray, val rest: String)
 
-    /** Go's pem.Decode: the first block, or null. */
+    /** Like Go's `pem.Decode`. Returns the first block, or null. */
     fun pemDecode(s: String): PemBlock? {
         val begin = Regex("-----BEGIN ([^-\\r\\n]*)-----").find(s) ?: return null
         val type = begin.groupValues[1]
@@ -91,7 +91,7 @@ internal object Keys {
     fun parseCertificate(der: ByteArray): java.security.cert.X509Certificate =
         CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as java.security.cert.X509Certificate
 
-    /** OPA's getKeysFromCertOrJWK. */
+    /** The same as `getKeysFromCertOrJWK` in OPA. */
     fun keysFromCertOrJwk(s: String): List<JKey> {
         val block = pemDecode(s)
         if (block != null) {
@@ -245,7 +245,7 @@ internal object Der {
 internal object Jwt {
     private val unverified get() = Arr(listOf(Bool.FALSE, Obj.EMPTY, Obj.EMPTY))
 
-    /** OPA's base64url decode: padding optional. */
+    /** The base64url decode of OPA. Padding is optional. */
     fun b64urlDecode(s0: String): ByteArray {
         var s = s0
         if (!s.endsWith("=")) {
@@ -302,7 +302,7 @@ internal object Jwt {
         if (crit != null) {
             val names = (crit as? Arr)?.items ?: emptyList()
             if (crit !is Arr || names.isEmpty() || names.any { it !is Str || (it.value in knownHeaders) || h[it] == null }) valid = false
-            // we understand no extensions, so any critical one makes the token invalid
+            // This code supports no extensions. Thus a critical extension makes the token invalid.
             if (names.isNotEmpty()) valid = false
         }
         return Header(s("alg"), s("kid"), s("typ"), s("cty"), valid)
@@ -412,7 +412,7 @@ internal object Jwt {
         return Arr(listOf(Bool.TRUE, header, payload))
     }
 
-    /** The `alg` of a raw JSON header, with the jwx-style errors OPA reports. */
+    /** Returns the `alg` of a raw JSON header. The errors have the jwx style that OPA reports. */
     private fun headerAlg(h: String): String {
         val trimmed = h.trim()
         if (trimmed.isEmpty()) throw err("missing or invalid 'alg' header: cannot parse JSON: cannot parse empty string")

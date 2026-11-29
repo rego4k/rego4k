@@ -7,7 +7,7 @@ import java.util.TreeMap
 import java.util.TreeSet
 
 /**
- * A Rego value. Values are immutable and totally ordered, following OPA's ordering:
+ * A Rego value. Values are immutable. They have a total order, which is the same as the OPA order:
  * null < boolean < number < string < array < object < set.
  */
 sealed class Value : Comparable<Value> {
@@ -21,7 +21,7 @@ sealed class Value : Comparable<Value> {
 
     internal abstract fun compareSameType(other: Value): Int
 
-    /** The Rego type name, as returned by `type_name`. */
+    /** The Rego type name, as `type_name` returns it. */
     abstract val typeName: String
 
     override fun toString(): String = Rego.format(this)
@@ -50,8 +50,9 @@ class Bool private constructor(val value: Boolean) : Value() {
 }
 
 /**
- * An arbitrary precision number. Equality is numeric: `1 == 1.0`. [text] keeps the literal spelling when the
- * number came from source or JSON (OPA's `sprintf` distinguishes `100` from `1e2`).
+ * A number with arbitrary precision. Equality is numeric: `1 == 1.0`.
+ * If the number comes from source or JSON, [text] keeps the literal spelling.
+ * The OPA `sprintf` builtin gives different output for `100` and `1e2`.
  */
 class Num(value: BigDecimal, val text: String? = null) : Value() {
     val value: BigDecimal = value.stripTrailingZerosSafe()
@@ -79,7 +80,7 @@ class Num(value: BigDecimal, val text: String? = null) : Value() {
         val ZERO = Num(0)
         val ONE = Num(1)
 
-        /** As OPA prints numbers: integers in full (exponent form past 21 digits), others in plain decimal. */
+        /** Formats the number as OPA prints it. An integer has all its digits, but an integer with more than 21 digits has exponent form. Other numbers have plain decimal form. */
         fun format(v: BigDecimal): String {
             if (v.signum() == 0) return "0"
             if (v.scale() <= 0) {
@@ -102,7 +103,7 @@ class Str(val value: String) : Value() {
     override fun hashCode() = value.hashCode()
 
     companion object {
-        /** Compares strings by Unicode code point, which matches Go's byte-wise UTF-8 ordering. */
+        /** Compares strings by Unicode code point. This gives the same order as Go, which compares the UTF-8 bytes. */
         fun compareCodePoints(a: String, b: String): Int {
             var i = 0
             var j = 0
@@ -135,7 +136,7 @@ class Arr(val items: List<Value>) : Value(), Iterable<Value> by items {
     }
 }
 
-/** A Rego object. Keys may be any value; iteration is in key order. */
+/** A Rego object. A key can be any value. Iteration uses the key order. */
 class Obj private constructor(private val map: TreeMap<Value, Value>) : Value() {
     override val sortOrder = 8
     override val typeName = "object"
@@ -213,8 +214,9 @@ val Int.rego: Num get() = Num(this)
 val Boolean.rego: Bool get() = Bool(this)
 
 /**
- * `v[key]` as Rego indexes it: an array by integer position, an object by key, a set by membership
- * (the key itself); null when there is no such element.
+ * Returns `v[key]` as Rego indexes it. Rego indexes an array by integer position and an object by key.
+ * Rego indexes a set by membership, and the result is the key itself.
+ * If there is no such element, returns null.
  */
 fun Value.index(key: Value): Value? = when (this) {
     is Arr -> (key as? Num)?.toIntOrNull()?.let { if (it >= 0 && it < size) this[it] else null }

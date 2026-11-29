@@ -3,8 +3,11 @@ package rego4k.ast
 import rego4k.ast.exprkind.*
 
 /**
- * One expression of a [Body]: what it does ([kind]), whether it is negated with `not`, and any `with`
- * modifiers that replace parts of `input` or `data` (or a function) while it is evaluated.
+ * One expression of a [Body]. It holds:
+ * - What the expression does ([kind]).
+ * - Whether `not` negates the expression.
+ * - Any `with` modifiers. While the evaluator evaluates the expression, these modifiers replace parts of `input`
+ *   or `data`, or a function.
  *
  * ```rego
  * input.user == "alice"                # Expr(TermExpr(equal(input.user, "alice")))
@@ -15,9 +18,9 @@ import rego4k.ast.exprkind.*
  */
 data class Expr(
     val kind: ExprKind,
-    /** `not expr`: succeeds, binding nothing, when [kind] has no solution. */
+    /** `not expr`: if [kind] has no solution, the expression succeeds and binds no variables. */
     val negated: Boolean = false,
-    /** `with target as value` modifiers, applied in order. */
+    /** The `with target as value` modifiers. The evaluator applies them in order. */
     val with: List<With> = emptyList(),
     val location: Location? = null,
 )

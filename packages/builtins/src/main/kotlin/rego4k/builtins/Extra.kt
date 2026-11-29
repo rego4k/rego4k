@@ -5,7 +5,7 @@ import rego4k.*
 import java.math.BigDecimal
 import java.math.BigInteger
 
-/** RFC 6902 JSON Patch over Rego values (sets supported as containers). */
+/** RFC 6902 JSON Patch for Rego values. Sets can be containers. */
 internal object JsonPatch {
     class PatchError(msg: String) : Exception(msg)
 
@@ -40,7 +40,7 @@ internal object JsonPatch {
         return cur
     }
 
-    /** Applies [f] to the parent container of [path], replacing it with the result. */
+    /** Applies [f] to the parent container of [path]. Replaces the container with the result. */
     private fun update(doc: Value, path: List<String>, f: (Value, String) -> Value): Value {
         if (path.size == 1) return f(doc, path[0])
         val seg = path[0]
@@ -104,7 +104,7 @@ internal object JsonPatch {
         return doc
     }
 
-    /** Sets an existing member in place: unlike [add], array elements are overwritten, not inserted. */
+    /** Sets an existing member in place. Unlike [add], it overwrites array elements and does not insert them. */
     private fun replace(doc: Value, path: List<String>, value: Value): Value {
         if (get(doc, path) == null) throw PatchError("path does not exist")
         if (path.isEmpty()) return value

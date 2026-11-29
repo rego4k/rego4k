@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 
-/** sprintf cases outside the OPA suite; expected values are Go's fmt output. */
+/** `sprintf` cases that are not in the OPA suite. The expected values are the output of Go's `fmt`. */
 class SprintfTest {
     private fun sprintf(format: String, arg: String): String {
         val out = Rego(Jackson) { builtins(StandardBuiltins.all) }.compile(emptyMap()).eval("sprintf(\"$format\", [$arg])")

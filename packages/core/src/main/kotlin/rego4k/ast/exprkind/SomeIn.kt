@@ -3,8 +3,8 @@ package rego4k.ast.exprkind
 import rego4k.ast.term.*
 
 /**
- * `some ... in`: iterates [collection], binding [value] (and [key], if given) once per member. [value] and
- * [key] may be patterns.
+ * `some ... in`: it iterates over [collection]. For each member, it binds [value] one time.
+ * If [key] is given, it also binds [key] one time for each member. [value] and [key] can be patterns.
  *
  * ```rego
  * some role in input.roles             # SomeIn(key = null, value = role, collection = input.roles)

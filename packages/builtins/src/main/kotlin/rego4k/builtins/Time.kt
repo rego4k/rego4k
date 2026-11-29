@@ -10,7 +10,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
-/** Go's time package layouts ("2006-01-02T15:04:05Z07:00") for parsing and formatting. */
+/** Layouts of the Go `time` package ("2006-01-02T15:04:05Z07:00"), to parse and format times. */
 internal object GoTime {
     private val MIN_NS = BigInteger.valueOf(Long.MIN_VALUE)
     private val MAX_NS = BigInteger.valueOf(Long.MAX_VALUE)
@@ -40,7 +40,7 @@ internal object GoTime {
     private val longMonths = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
     private val longDays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 
-    // chunk kinds
+    // Chunk kinds
     sealed interface Chunk
     data class Lit(val s: String) : Chunk
     data class Std(val code: String, val digits: Int = 0) : Chunk // digits for fractional seconds
@@ -96,7 +96,7 @@ internal object GoTime {
 
     class ParseError(msg: String) : Exception(msg)
 
-    /** Parses [value] with Go [layout]; returns nanoseconds since the epoch. */
+    /** Parses [value] with the Go [layout]. Returns nanoseconds since the epoch. */
     fun parse(layout: String, value: String): BigInteger {
         val cs = chunks(layout)
         var v = value
@@ -121,7 +121,7 @@ internal object GoTime {
             bad()
         }
         fun frac(digits: Int): Int {
-            // v starts with '.' or ','; take [digits] digits
+            // `v` starts with '.' or ','. Take [digits] digits.
             val ds = v.substring(1, 1 + digits)
             if (!ds.all { it in '0'..'9' }) bad()
             v = v.substring(1 + digits)
@@ -145,7 +145,7 @@ internal object GoTime {
                     "04", "4" -> { min = num(c.code == "04"); if (min > 59) throw ParseError("minute out of range") }
                     "05", "5" -> {
                         sec = num(c.code == "05"); if (sec > 59) throw ParseError("second out of range")
-                        // fractional seconds after the seconds field even if the layout lacks them
+                        // Accept fractional seconds after the seconds field, also if the layout does not have them.
                         val next = cs.getOrNull(idx + 1)
                         if (v.length >= 2 && (v[0] == '.' || v[0] == ',') && v[1].isDigit() && !(next is Std && next.code.startsWith("frac"))) {
                             var k = 1
@@ -175,7 +175,7 @@ internal object GoTime {
                             v = v.substring(k)
                         }
                     }
-                    else -> { // numeric zones
+                    else -> { // Numeric zones
                         if (c.code.startsWith("Z") && v.startsWith("Z")) { offset = 0; v = v.substring(1) }
                         else {
                             if (v.isEmpty() || (v[0] != '+' && v[0] != '-')) bad()
@@ -288,7 +288,7 @@ internal object GoTime {
         else -> try { ZoneId.of(name) } catch (e: Exception) { throw err("unknown time zone $name") }
     }
 
-    /** A timestamp operand: `ns` or `[ns, tz]` (or `[ns, tz, layout]` when [allowLayout]). */
+    /** A timestamp operand: `ns` or `[ns, tz]`. If [allowLayout] is true, it can also be `[ns, tz, layout]`. */
     fun timeArg(v: Value, pos: Int, allowLayout: Boolean = false): Triple<ZonedDateTime, Long, String?> {
         val (nsV, tz, layout) = when (v) {
             is Num -> Triple(v, "", null)
@@ -310,7 +310,7 @@ internal object GoTime {
     fun toNanos(t: ZonedDateTime): BigInteger =
         BigInteger.valueOf(t.toEpochSecond()).multiply(BILLION).add(BigInteger.valueOf(t.nano.toLong()))
 
-    /** Go's time.ParseDuration, extended with d, w and y units. */
+    /** Like Go's `time.ParseDuration`, with the added units d, w and y. */
     fun parseDuration(s0: String): BigInteger {
         var s = s0
         if (s.isEmpty()) throw err("time: invalid duration ${GoFmt.goQuote(s0)}")
@@ -386,7 +386,7 @@ internal object TimeBuiltins {
             val years = intArg(args, 1); val months = intArg(args, 2); val days = intArg(args, 3)
             val inst = Instant.ofEpochSecond(Math.floorDiv(ns, 1_000_000_000L), Math.floorMod(ns, 1_000_000_000L))
             val t = ZonedDateTime.ofInstant(inst, ZoneOffset.UTC)
-            // Go's AddDate normalises overflowing months and days (Jan 31 + 1 month = Mar 3)
+            // Go's `AddDate` normalises months and days that overflow (Jan 31 + 1 month = Mar 3).
             val m0 = t.monthValue - 1 + months
             val y = t.year + years + Math.floorDiv(m0, 12)
             val m = Math.floorMod(m0, 12) + 1

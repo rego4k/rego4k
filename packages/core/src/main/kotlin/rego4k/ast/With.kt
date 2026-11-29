@@ -3,8 +3,8 @@ package rego4k.ast
 import rego4k.ast.term.*
 
 /**
- * A `with` modifier: while its expression is evaluated, [target] (a ref under `input` or `data`, or a function
- * name) is replaced by [value].
+ * A `with` modifier. While the evaluator evaluates the expression of the modifier, [value] replaces [target].
+ * [target] is a ref under `input` or `data`, or a function name.
  *
  * ```rego
  * allow with input.user as "bob"                  # With(input.user, "bob")

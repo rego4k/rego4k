@@ -59,8 +59,9 @@ internal object Strings {
     }
 
     /**
-     * Go's strings.NewReplacer (generic algorithm): at each position the highest-priority (earliest) matching
-     * pattern wins; an empty pattern inserts its replacement at every position.
+     * Like Go's `strings.NewReplacer` with the generic algorithm. At each position, the matching pattern with
+     * the highest priority wins. The earliest pattern has the highest priority.
+     * An empty pattern inserts its replacement at every position.
      */
     fun goReplace(s: String, pairs: List<Pair<String, String>>): String {
         val sb = StringBuilder()
@@ -170,14 +171,14 @@ internal object Strings {
     )
 }
 
-/** A subset of Go's fmt.Sprintf, applied to arguments converted the way OPA's `sprintf` does. */
+/** A subset of Go's `fmt.Sprintf`. It uses arguments that it converts in the same way as the OPA `sprintf` builtin. */
 internal object GoFmt {
     sealed interface Arg
     data class IntArg(val v: BigInteger) : Arg
     data class FloatArg(val v: Double) : Arg
     data class StrArg(val v: String) : Arg
 
-    /** Like OPA: integers by their literal text, then floats; numbers too big for a float64 are passed as text. */
+    /** Converts an argument as OPA does. First it tries an integer from the literal text, then a float. If a number is too big for a float64, it passes the number as text. */
     fun arg(v: Value): Arg = when (v) {
         is Num -> {
             val text = v.text
@@ -244,7 +245,7 @@ internal object GoFmt {
                     else -> "%!$verb(${typeName(a)}=${a.v})"
                 }
                 is FloatArg -> when (verb) {
-                    'v' -> formatFloat(a.v, 'g', prec, plus, space, sharp = false) // %#v is Go-syntax, not the # flag
+                    'v' -> formatFloat(a.v, 'g', prec, plus, space, sharp = false) // `%#v` is the Go-syntax format, not the `#` flag.
                     'e', 'E', 'f', 'F', 'g', 'G' -> formatFloat(a.v, verb, prec, plus, space, sharp)
                     else -> "%!$verb(float64=${formatFloat(a.v, 'g', -1, false, false, false)})"
                 }
@@ -301,7 +302,7 @@ internal object GoFmt {
         return sb.append('"').toString()
     }
 
-    /** Go's strconv.FormatFloat for a float64 with the given verb and precision (-1 = shortest). */
+    /** Like Go's `strconv.FormatFloat` for a float64, with the given verb and precision. A precision of -1 gives the shortest form. */
     fun formatFloat(v: Double, verb: Char, prec: Int, plus: Boolean, space: Boolean, sharp: Boolean): String {
         if (v.isNaN()) return "NaN"
         if (v.isInfinite()) return if (v > 0) (if (plus) "+Inf" else "Inf") else "-Inf"
@@ -331,8 +332,8 @@ internal object GoFmt {
     }
 
     /**
-     * Go's `#` flag for floats (fmt.fmtFloat): always show a decimal point and, for %g/%G,
-     * pad with zeros to the precision (6 if unset) instead of trimming trailing zeros.
+     * Go's `#` flag for floats (`fmt.fmtFloat`). Always show a decimal point. For `%g` and `%G`,
+     * pad with zeros to the precision and do not remove trailing zeros. If the precision is not set, it is 6.
      */
     private fun alternateForm(body: String, verb: Char, prec: Int): String {
         val e = body.indexOfFirst { it == 'e' || it == 'E' }
@@ -345,7 +346,7 @@ internal object GoFmt {
             if (sawNonzero) digits--
         }
         if ('.' !in num) {
-            if (num.toString() == "0") digits-- // a lone leading zero counts once
+            if (num.toString() == "0") digits-- // A lone leading zero counts one time.
             num.append('.')
         }
         repeat(maxOf(digits, 0)) { num.append('0') }

@@ -1,7 +1,7 @@
 package rego4k.ast.term
 
 /**
- * An array literal, whose items may be any terms.
+ * An array literal. Its items can be any terms.
  *
  * ```rego
  * []                      # ArrayTerm([])

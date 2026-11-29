@@ -4,8 +4,8 @@ import rego4k.ast.*
 import rego4k.ast.term.*
 
 /**
- * `every`: succeeds if [body] holds for every member of [domain] (vacuously for an empty one). Binds nothing
- * outside its body.
+ * An `every` expression. It succeeds if [body] succeeds for every member of [domain].
+ * If [domain] is empty, the expression always succeeds. It binds no variables outside its body.
  *
  * ```rego
  * every x in [1, 2, 3] { x > 0 }

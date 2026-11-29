@@ -1,8 +1,11 @@
 package rego4k.ast
 
 /**
- * A rule or comprehension body: expressions that must all succeed, evaluated in order (after the compiler has
- * reordered them for safety). Written as lines or `;`-separated, e.g. the body of
+ * The body of a rule or a comprehension. It is a list of expressions that must all succeed.
+ * The evaluator evaluates the expressions in order. Before that, the compiler changes their order for safety.
+ * A body puts each expression on its own line, or separates the expressions with `;`.
+ * For example, the body of the `allow` rule below has two [Expr]s.
+ * The body of `[x | some x in xs; x > 1]` also has two [Expr]s:
  *
  * ```rego
  * allow if {
@@ -14,7 +17,7 @@ package rego4k.ast
  * [x | some x in xs; x > 1]
  * # body = [SomeIn(value = x, collection = xs), TermExpr(gt(x, 1))]
  * ```
- * is two [Expr]s, as is `[x | some x in xs; x > 1]`'s. Each element is an [Expr]; the comments show its kind
- * (notation: see [rego4k.ast.term.Term]).
+ * Each element is an [Expr]. The comments show the kind of each [Expr].
+ * For the notation, see [rego4k.ast.term.Term].
  */
 typealias Body = List<Expr>

@@ -2,11 +2,11 @@ package rego4k
 
 import rego4k.ast.Location
 
-/** An error raised while parsing, compiling or evaluating Rego. [code] matches OPA's error codes. */
+/** An error that occurs when rego4k parses, compiles or evaluates Rego. [code] uses the OPA error codes. */
 open class RegoException(val code: String, override val message: String, val location: Location? = null) :
     RuntimeException(if (location != null) "$location: $code: $message" else "$code: $message") {
 
-    /** `file:row: code: message`, as OPA prints errors. */
+    /** The error in the format `file:row: code: message`. OPA prints errors in this format. */
     val fullMessage: String get() = if (location != null) "$location: $code: $message" else "$code: $message"
 
     override fun toString() = fullMessage
@@ -29,13 +29,14 @@ open class RegoException(val code: String, override val message: String, val loc
 }
 
 /**
- * Thrown by builtin implementations. In non-strict mode these make the call undefined; in strict mode
- * they abort evaluation with [RegoException.BUILTIN] (or [RegoException.EVAL_TYPE] for operand type errors).
+ * A builtin implementation throws this exception. In non-strict mode, the exception makes the call undefined.
+ * In strict mode, the exception stops the evaluation with [RegoException.BUILTIN].
+ * For an operand type error, it uses [RegoException.EVAL_TYPE].
  */
 open class BuiltinException(message: String, val isTypeError: Boolean = false) : RuntimeException(message)
 
-/** Raised for an operand of the wrong type, e.g. `count(1)`. */
+/** The exception for an operand of the wrong type, for example `count(1)`. */
 class OperandTypeException(message: String) : BuiltinException(message, isTypeError = true)
 
-/** Builtin errors that always halt evaluation regardless of strict mode. */
+/** A builtin error that always stops the evaluation, in strict mode and in non-strict mode. */
 class BuiltinHalt(val error: RegoException) : RuntimeException(error.message)

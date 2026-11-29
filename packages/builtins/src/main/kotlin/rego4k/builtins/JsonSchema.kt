@@ -4,7 +4,7 @@ import rego4k.encoding.*
 import rego4k.*
 import java.math.BigDecimal
 
-/** A JSON Schema (draft 4-7) validator reporting errors in gojsonschema's shape. */
+/** A JSON Schema validator for drafts 4 to 7. It reports errors in the same shape as gojsonschema. */
 internal object JsonSchema {
     class SchemaError(msg: String) : Exception(msg)
 

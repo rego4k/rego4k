@@ -2,7 +2,7 @@ package rego4k.builtins
 
 import rego4k.*
 
-/** A port of the parts of Go's net/url.Parse that `uri.parse` exposes. */
+/** A port of the parts of Go's `net/url.Parse` that `uri.parse` returns. */
 internal object GoUrl {
     class UrlError(msg: String) : Exception(msg)
 
@@ -183,7 +183,7 @@ internal object GoUrl {
 internal object UriBuiltins {
     private fun hexVal(c: Char) = Character.digit(c, 16)
 
-    /** google/uuid's Parse. */
+    /** Like `Parse` in google/uuid. */
     private fun parseUuid(s0: String): ByteArray? {
         var s = s0
         when (s.length) {

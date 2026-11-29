@@ -9,13 +9,13 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Base64
 
-/** crypto.x509.* and crypto.parse_private_keys, producing Go-shaped JSON (x509.Certificate, pkix.Name, JWK). */
+/** The `crypto.x509.*` and `crypto.parse_private_keys` builtins. They produce JSON with the Go shape (`x509.Certificate`, `pkix.Name`, JWK). */
 internal object X509 {
     private val b64 = Base64.getEncoder()
     private fun b64u(b: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
     private fun unsigned(i: BigInteger): ByteArray = i.toByteArray().let { if (it.size > 1 && it[0].toInt() == 0) it.copyOfRange(1, it.size) else it }
 
-    /** Go's base64.StdEncoding.DecodeString (padding required). */
+    /** Like Go's `base64.StdEncoding.DecodeString`. Padding is necessary. */
     fun goStdDecode(s: String): ByteArray {
         val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
         val bad = s.indexOfFirst { it !in alphabet && it != '=' }
@@ -24,7 +24,7 @@ internal object X509 {
         return try { Base64.getDecoder().decode(s) } catch (e: IllegalArgumentException) { throw err("illegal base64 data at input byte ${s.indexOf('=')}") }
     }
 
-    /** PEM text, base64 of PEM, or base64 of DER. Returns (isPem, bytes-or-text). */
+    /** Accepts PEM text, base64 of PEM, or base64 of DER. Returns (isPem, bytes-or-text). */
     private fun pemOrDer(s: String): Pair<String?, ByteArray?> {
         if (s.startsWith("-----BEGIN")) return s to null
         val raw = goStdDecode(s)
@@ -57,7 +57,7 @@ internal object X509 {
         else -> String(n.content, Charsets.UTF_8)
     }
 
-    /** pkix.Name from a DER Name (SEQUENCE of SET of AttributeTypeAndValue). */
+    /** Makes a `pkix.Name` from a DER Name (SEQUENCE of SET of AttributeTypeAndValue). */
     fun name(der: Der.Node): Obj {
         val multi = LinkedHashMap<String, MutableList<Value>>()
         var cn = ""; var serial = ""
@@ -163,7 +163,7 @@ internal object X509 {
                 "RSA PRIVATE KEY" -> Keys.parsePkcs1(b.bytes)
                 "PRIVATE KEY" -> Keys.parsePrivateKeyPkcs8(b.bytes)
                 "EC PRIVATE KEY" -> {
-                    // SEC1 -> wrap as PKCS#8 is involved; parse the scalar and the curve OID
+                    // SEC1: to wrap it as PKCS#8 is complex. Thus parse the scalar and the curve OID.
                     val seq = Der.parse(b.bytes).children
                     val d = BigInteger(1, seq[1].content)
                     val curveOid = oid(seq.first { it.tag == 0xa0 }.children[0].content).joinToString(".")
@@ -180,7 +180,7 @@ internal object X509 {
         b("crypto.x509.parse_certificates", 1) { args -> Arr(parseCerts(args.str(0)).map { certToValue(it) }) },
         b("crypto.x509.parse_and_verify_certificates", 1) { args ->
             val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@b Arr(listOf(Bool.FALSE, Arr.EMPTY)) }
-            // input is root first, leaf last; the verified chain is reported leaf first, as Go's Verify does
+            // The input has the root first and the leaf last. The builtin reports the verified chain with the leaf first, as Go's `Verify` does.
             val chain = certs.reversed()
             if (verifyChain(chain)) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) }))) else Arr(listOf(Bool.FALSE, Arr.EMPTY))
         },

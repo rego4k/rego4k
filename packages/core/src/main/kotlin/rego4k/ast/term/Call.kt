@@ -3,7 +3,8 @@ package rego4k.ast.term
 import rego4k.ast.*
 
 /**
- * A call of a builtin or a user-defined function. Operators are calls too, by name.
+ * A call of a builtin or a user-defined function.
+ * Operators are also calls, and each call identifies its operator by name.
  *
  * ```rego
  * count(xs)               # Call(Ref(count), [xs])
@@ -17,6 +18,6 @@ import rego4k.ast.*
  * ```
  */
 data class Call(val op: Ref, val args: List<Term>, val location: Location? = null) : Term {
-    /** The operator's dotted name, e.g. `"count"`, `"plus"`, `"data.lib.check"`. */
+    /** The dotted name of the operator, for example `"count"`, `"plus"` or `"data.lib.check"`. */
     val opName: String get() = refToName(op)
 }

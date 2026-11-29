@@ -1,7 +1,7 @@
 package rego4k.ast.term
 
 /**
- * An object literal. Keys may be any terms, not only strings.
+ * An object literal. Its keys can be any terms, not only strings.
  *
  * ```rego
  * {}                              # ObjectTerm([])

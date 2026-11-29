@@ -3,7 +3,7 @@ package rego4k.ast
 import rego4k.ast.term.*
 
 /**
- * An `import` declaration: [path] is the imported ref and [alias] the optional `as` name.
+ * An `import` declaration. [path] is the imported ref. [alias] is the optional `as` name.
  *
  * ```rego
  * import data.lib.utils               # Import(data.lib.utils, alias = null): refer to it as `utils`

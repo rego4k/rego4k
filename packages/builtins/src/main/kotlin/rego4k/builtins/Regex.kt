@@ -8,7 +8,7 @@ import java.util.regex.PatternSyntaxException
 internal object Regex {
     private val cache = ConcurrentHashMap<String, Pattern>()
 
-    /** Translates RE2 syntax to java.util.regex where they differ. */
+    /** Translates RE2 syntax to `java.util.regex` syntax where the two are different. */
     fun compile(re: String): Pattern = cache.getOrPut(re) {
         try {
             Pattern.compile(translate(re))
@@ -29,7 +29,7 @@ internal object Regex {
         return out
     }
 
-    /** Converts a Go replacement template ($1, ${name}) to Java's. */
+    /** Converts a Go replacement template (`$1`, `${name}`) to the Java form. */
     private fun goReplacement(p: Pattern, repl: String, m: java.util.regex.MatchResult): String {
         val sb = StringBuilder()
         var i = 0
@@ -108,7 +108,7 @@ internal object Regex {
             val open = args.str(2)
             val close = args.str(3)
             if (open.length != 1 || close.length != 1) throw err("delimiters must be a single character")
-            // Build a regex from the template: literal text quoted, delimited parts used as regexes.
+            // Build a regex from the template. Quote the literal text, and use the delimited parts as regexes.
             val sb = StringBuilder("^")
             var i = 0
             while (i < template.length) {

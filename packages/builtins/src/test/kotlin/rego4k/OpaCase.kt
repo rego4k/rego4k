@@ -6,7 +6,7 @@ import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.compile.RuleNode
 import java.io.File
 
-/** Runs the OPA cases whose note matches args[1] and prints compiled rules and results. */
+/** Runs the OPA cases whose note matches `args[1]`. Prints the compiled rules and the results. */
 @Suppress("UNCHECKED_CAST")
 fun main(args: Array<String>) {
     val root = File(args[0])

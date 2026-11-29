@@ -11,12 +11,17 @@ import java.io.File
 import java.nio.ByteOrder
 
 /**
- * Runs an OPA-compiled wasm policy on GraalWasm, through OPA's wasm ABI (v1.2+ `opa_eval` fast path):
- * data is parsed into the wasm heap once; each evaluation writes the input JSON after it, calls
- * `opa_eval`, and reads back the result JSON. The heap is reset to just after the data by every call.
+ * Runs a wasm policy on GraalWasm. OPA compiled the policy. The class uses the OPA wasm ABI (the `opa_eval` fast path of v1.2 and later).
+ *
+ * The class parses the data into the wasm heap one time. Each evaluation has these steps:
+ * 1. It writes the input JSON after the data.
+ * 2. It calls `opa_eval`.
+ * 3. It reads back the result JSON.
+ *
+ * Each call resets the heap to the position immediately after the data.
  */
 class OpaWasm private constructor(private val context: Context, private val exports: PValue, private val memory: PValue, private val entrypoint: Int, dataJson: String) : AutoCloseable {
-    /** Diagnostics: the ABI call alone, and the input write alone. */
+    /** Diagnostics: these functions do only the ABI call, or only the input write. */
     fun evalOnly(len: Int) = call("opa_eval", 0, entrypoint, dataAddr, heapBase, len, heapBase + len, 0)
     fun writeInputOnly(b: ByteArray?) { if (b != null) write(heapBase, b) }
 
@@ -34,7 +39,7 @@ class OpaWasm private constructor(private val context: Context, private val expo
         heapBase = call("opa_heap_ptr_get")
     }
 
-    /** Evaluates the entrypoint against [inputJson] (null = no input); returns OPA's result-set JSON. */
+    /** Evaluates the entrypoint against [inputJson]. If [inputJson] is null, there is no input. Returns the result-set JSON of OPA. */
     fun eval(inputJson: ByteArray?): String {
         val len = inputJson?.size ?: 0
         if (inputJson != null) write(heapBase, inputJson)
@@ -73,13 +78,13 @@ class OpaWasm private constructor(private val context: Context, private val expo
     class UnsupportedPolicy(msg: String) : Exception(msg)
 
     companion object {
-        /** A minimal module exporting a growable memory (2 pages), handed to the policy as `env.memory`. */
+        /** A minimal module that exports a memory that can grow (2 pages). The policy gets it as `env.memory`. */
         private val memoryModule = byteArrayOf(
             0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
             0x05, 0x03, 0x01, 0x00, 0x02,
             0x07, 0x0a, 0x01, 0x06, 0x6d, 0x65, 0x6d, 0x6f, 0x72, 0x79, 0x02, 0x00,
         )
-        /** Extra polyglot engine options, from -Dbench.engineOptions=key=value,key=value (e.g. Truffle compilation thresholds). */
+        /** Extra polyglot engine options, from -Dbench.engineOptions=key=value,key=value (for example, Truffle compilation thresholds). */
         val engineOptions: Map<String, String> = System.getProperty("bench.engineOptions").orEmpty().split(',').filter { it.isNotBlank() }
             .associate { it.substringBefore('=') to it.substringAfter('=') }
         val engine: Engine by lazy {

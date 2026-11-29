@@ -9,6 +9,7 @@ ALLOWED_DOMAINS=(
   repo1.maven.org repo.maven.apache.org
   plugins.gradle.org plugins-artifacts.gradle.org services.gradle.org downloads.gradle.org
   codeload.github.com objects.githubusercontent.com release-assets.githubusercontent.com
+  proxy.golang.org sum.golang.org
 )
 
 # Keep Docker's embedded DNS NAT rules across the flush.

@@ -3,8 +3,8 @@ package rego4k.ast.term
 import rego4k.ast.*
 
 /**
- * An object comprehension: a [key]-[value] entry for every solution of [body]. Two solutions giving the same
- * key different values is a conflict error.
+ * An object comprehension. It makes a [key]-[value] entry for each solution of [body].
+ * If two solutions give different values to the same key, the result is a conflict error.
  *
  * ```rego
  * {u.name: u.age | some u in input.users}

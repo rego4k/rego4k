@@ -34,7 +34,7 @@ internal object Encoding {
     private fun queryEscape(s: String): String = URLEncoder.encode(s, StandardCharsets.UTF_8).replace("*", "%2A").replace("%7E", "~")
 
     private fun queryUnescape(s: String): String {
-        // validate escapes like Go
+        // Validate the escapes in the same way as Go.
         var i = 0
         while (i < s.length) {
             if (s[i] == '%') {

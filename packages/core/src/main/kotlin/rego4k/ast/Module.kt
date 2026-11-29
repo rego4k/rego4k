@@ -4,7 +4,7 @@ import rego4k.Value
 import rego4k.ast.term.*
 
 /**
- * One parsed `.rego` file: its package, imports and rules.
+ * One parsed `.rego` file. It holds the package, the imports and the rules of the file.
  *
  * ```rego
  * # METADATA
@@ -16,7 +16,7 @@ import rego4k.ast.term.*
  * default allow := false
  * allow if roles.is_admin(input.user)
  * ```
- * parsed from `authz.rego` is
+ * If the parser parses this module from `authz.rego`, the result is:
  * ```
  * Module(
  *     pkg = app.authz,
@@ -30,17 +30,19 @@ import rego4k.ast.term.*
  * )
  * ```
  *
- * The AST is abbreviated, here and in the other AST classes' examples: variables and literals are written as in Rego (`x`, `"a"`, `1`),
- * refs too (`input.user` is `Ref(input, ["user"])`), calls as `op(args)` by operator name (`a + b` is
- * `plus(a, b)`), and every other node by its class.
+ * This example and the examples in the other AST classes show the AST in a short notation:
+ * - Variables and literals have the same form as in Rego, for example `x`, `"a"` and `1`.
+ * - Refs also have the same form as in Rego. For example, `input.user` means `Ref(input, ["user"])`.
+ * - A call has the form `op(args)`, where `op` is the operator name. For example, `a + b` is `plus(a, b)`.
+ * - Each other node shows the name of its class.
  */
 data class Module(
-    /** The package path, without the `data.` prefix: `package a.b` is `a.b`. */
+    /** The package path without the `data.` prefix. For example, `package a.b` gives `a.b`. */
     val pkg: Ref,
     val imports: List<Import>,
     val rules: List<Rule>,
-    /** The file name the module was parsed from; used in [Location]s and error messages. */
+    /** The name of the file that the parser parsed the module from. [Location]s and error messages use this name. */
     val file: String,
-    /** Annotations attached to the package declaration. */
+    /** The annotations on the package declaration. */
     val annotations: Value? = null,
 )

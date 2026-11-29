@@ -3,8 +3,8 @@ package rego4k.ast.exprkind
 import rego4k.ast.term.*
 
 /**
- * A term used as a statement: it succeeds if it is defined and not `false`. Unifications, assignments and
- * comparisons are calls, so they are TermExprs too.
+ * A term that is used as a statement. It succeeds if the term is defined and is not `false`.
+ * Unifications, assignments and comparisons are calls. Thus they are also TermExprs.
  *
  * ```rego
  * input.admin                 # TermExpr(input.admin): succeeds unless undefined or false

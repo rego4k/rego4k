@@ -1,5 +1,5 @@
-// Conventions for every rego4k module: Kotlin on JVM 21, naming, JUnit, and the OPA conformance suite
-// for tests. A module's own build file only lists its dependencies.
+// The conventions for each rego4k module: Kotlin on JVM 21, names, JUnit, and the OPA conformance suite
+// for tests. The build file of a module only lists its dependencies.
 
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
@@ -45,7 +45,7 @@ val fetchOpaTests by tasks.registering {
 
 tasks.test {
     useJUnitPlatform()
-    // only modules with tests need the suite
+    // Only modules with tests need the suite.
     if (!sourceSets.test.get().allSource.isEmpty) dependsOn(fetchOpaTests)
     systemProperty("opa.tests.dir", opaTestsDir.get().asFile.absolutePath)
     maxHeapSize = "2g"
@@ -64,9 +64,9 @@ fun testMain(name: String, mainClass: String, source: String, description: Strin
     }
 }
 testMain("opaCase", "rego4k.OpaCaseKt", "rego4k/OpaCase.kt",
-    "Prints the compiled rules and result of one conformance case: -Pnote='aggregates/count'") {
+    "Prints the compiled rules and the result of one conformance case. Example: -Pnote='aggregates/count'") {
     listOf(opaTestsDir.get().asFile.absolutePath, (findProperty("note") ?: "").toString())
 }
-testMain("regoEval", "rego4k.RegoEvalKt", "rego4k/RegoEval.kt", "Evaluates a query and prints the bindings: -Pq='1 + 1'") {
+testMain("regoEval", "rego4k.RegoEvalKt", "rego4k/RegoEval.kt", "Evaluates a query and prints the bindings. Example: -Pq='1 + 1'") {
     listOf((findProperty("q") ?: "").toString())
 }

@@ -3,9 +3,10 @@ package rego4k.ast.exprkind
 import rego4k.ast.*
 
 /**
- * A group of expressions in braces, evaluated as one: it succeeds at most once and its variables stay inside.
- * Written under `not`, or as an operand of `and`/`or`; the parser also uses one to nest an expression that
- * gains a second `not` or set of `with` modifiers.
+ * A group of expressions in braces. The evaluator evaluates the group as one expression.
+ * A block succeeds a maximum of one time, and its variables stay inside it.
+ * A block can come after `not`, or it can be an operand of `and` or `or`.
+ * The parser also uses a block to nest an expression that gets a second `not` or a second set of `with` modifiers.
  *
  * ```rego
  * not {
@@ -13,12 +14,20 @@ import rego4k.ast.*
  *     user.active
  * }
  * # Expr(Block([TermExpr(user.admin), TermExpr(user.active)]), negated = true)
+ * ```
  *
+ * As an operand of `or`, inside a body:
+ *
+ * ```rego
  * { a; b } or c
- * # Logic.Or(Expr(Block([TermExpr(a), TermExpr(b)])), Expr(TermExpr(c))), as an expression inside a body
+ * # Logic.Or(Expr(Block([TermExpr(a), TermExpr(b)])), Expr(TermExpr(c)))
+ * ```
  *
+ * For a second `not`, the parser puts the inner `not allow` in a block:
+ *
+ * ```rego
  * not not allow
- * # Expr(Block([Expr(TermExpr(allow), negated = true)]), negated = true): the inner `not allow` is wrapped in a Block
+ * # Expr(Block([Expr(TermExpr(allow), negated = true)]), negated = true)
  * ```
  */
 data class Block(val body: Body) : ExprKind

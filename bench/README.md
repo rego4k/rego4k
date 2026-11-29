@@ -1,50 +1,78 @@
 # Benchmark: rego4k vs OPA wasm (GraalWasm) vs native OPA
 
-Times every case of OPA's v1 conformance suite that expects a result on three engines and writes a
-self-contained HTML report (`build/bench/report.html`, d3 inlined).
+The benchmark times each case of OPA's v1 conformance suite that expects a result. It times each case on three engines.
+Then it writes a self-contained HTML report (`build/bench/report.html`). The report has d3 inlined.
 
 ```sh
 ./gradlew benchPrepare                                   # cases -> build/bench/cases/NNNN, plus opa build -t wasm
 ./gradlew bench -PbenchArgs="--passes=10 --chunks=10"    # all engines, interleaved; then build/bench/report.html
 ```
 
-`bench` runs each engine in its own long-lived worker process and interleaves them: every pass is split
-into chunks and each chunk is run by every worker in turn (random worker order, one at a time), so all
-engines are measured over the same span of time and host drift affects them alike. The workers write
-`native.json` (native OPA via `opa run --server`), `jvm.json` (rego4k + wasm on the GraalVM JDK) and
-`jvm-hotspot.json` (rego4k on the default HotSpot JDK). Each worker can also be run alone, all passes back
-to back, with `benchNative`, `benchJvm` and `benchJvmHotspot`; `benchReport` rebuilds the report.
+`bench` runs each engine in its own long-lived worker process. It interleaves the workers:
+1. It divides each pass into chunks.
+2. Each worker runs each chunk in turn. The order of the workers is random, and only one worker runs at a time.
 
-`fetchBenchTools` (a dependency of every bench task) downloads the pinned tools into `.bench-tools/`:
-the `opa` binary (same version as the conformance suite, `opaVersion` in `gradle.properties`), a GraalVM CE
-JDK, and d3 (from the Maven Central webjar). The full run takes roughly 1.5 hours on an otherwise idle machine.
+Thus the benchmark measures all engines over the same span of time, and host drift has the same effect on all of them.
 
-Flags: for `bench`, `-PbenchArgs` goes to the driver (`--passes=N`, `--chunks=N`, `--seed=N`) and
-`-PworkerArgs` to every worker (`--warmupMs=N`, `--sampleMs=N`, `--limit=N` for a smoke test on the first N
-cases). The single-worker tasks take `-PbenchArgs` with `--passes` and the worker flags; `benchNative` also
-takes `--workers=N` (concurrent servers), `benchJvm` `--engines=rego4k,wasm`, and `benchReport` `--dir=path`
-to read results from elsewhere. Smoke test: `./gradlew bench -PbenchArgs="--passes=2 --chunks=3" -PworkerArgs="--limit=60 --warmupMs=5 --sampleMs=5"`.
+The workers write these files:
+- `native.json`: native OPA through `opa run --server`.
+- `jvm.json`: rego4k and wasm on the GraalVM JDK.
+- `jvm-hotspot.json`: rego4k on the default HotSpot JDK.
+
+You can also run each worker alone, with all passes one after the other. To do this, use `benchNative`, `benchJvm` or `benchJvmHotspot`.
+`benchReport` builds the report again.
+
+`fetchBenchTools` downloads the pinned tools into `.bench-tools/`. Each bench task depends on it. The tools are:
+- The `opa` binary. It has the same version as the conformance suite (`opaVersion` in `gradle.properties`).
+- A GraalVM CE JDK.
+- d3, from the Maven Central webjar.
+
+A full run takes approximately 1.5 hours on a machine that does no other work.
+
+## Flags
+
+- For `bench`, `-PbenchArgs` goes to the driver: `--passes=N`, `--chunks=N`, `--seed=N`.
+- For `bench`, `-PworkerArgs` goes to each worker:
+  - `--sampleMs=N`: the length of the loop for one sample (default 20).
+  - `--every=N`: time every Nth case only. The selection includes all categories.
+  - `--limit=N`: time the first N cases only, for a smoke test.
+  - `--stableWindows0=N` and `--maxWarmupMs0=N`: the warm-up in pass 0 (defaults 10 and 8000).
+  - `--stableWindows=N` and `--maxWarmupMs=N`: the warm-up in the recorded passes (defaults 3 and 2000).
+- The single-worker tasks take `-PbenchArgs` with `--passes` and the worker flags.
+- `benchNative` also takes `--workers=N` (the number of concurrent servers).
+- `benchJvm` also takes `--engines=rego4k,wasm`.
+- `benchReport` also takes `--dir=path`. This flag reads the results from a different directory.
+
+To do a smoke test, run `./gradlew bench -PbenchArgs="--passes=2 --chunks=3" -PworkerArgs="--limit=60 --maxWarmupMs0=100 --maxWarmupMs=20 --sampleMs=5"`.
 
 ## How it works
 
-- **Cases** (`Prepare.kt`). Each case's modules plus `package __bench` with
-  `__q contains {<bindings>} if { <query> }`, so every engine evaluates the same rule, `data.__bench.__q`.
-  Each engine's result is checked against the suite's `want_result` before it's timed; wrong results and
-  unsupported cases are reported as coverage, not timed.
-- **rego4k** (`JvmBench.kt`). Compiled once, query prepared once (`Compiled.prepare`), input and data
-  pre-parsed; each evaluation is `Prepared.eval(input, data)`.
-- **OPA wasm** (`OpaWasm.kt`). GraalWasm through the polyglot API, implementing OPA's wasm ABI host side
-  (`env.memory`, `opa_abort`, `opa_println`, `opa_builtinN`). Uses the `opa_eval` fast path: data parsed into
-  the heap once; per evaluation, input JSON written to memory, evaluated, result JSON read back. Policies
-  that need host-provided builtins (`sprintf`, `crypto.*`, ...) are reported as unsupported.
-- **Native OPA** (`NativeBench.kt`). `opa run --server` per case visit; the time is the server's
-  `timer_rego_query_eval_ns` metric (evaluation of a cached prepared query only).
-  `opa bench` isn't used: it calls `b.StartTimer()`/`b.StopTimer()` around every evaluation, each of which
-  stops the world (`runtime.ReadMemStats`), so with many cores a 1 s benchmark takes ~30 s of wall time and
-  the reported ns/op roughly doubles.
-- **Sampling.** One unrecorded warm-up pass, then N passes over the suite in a fresh random order
-  (interleaved across engines as above); per visit: untimed setup, `warmupMs` of warm-up, then a `sampleMs`
-  loop whose mean time per evaluation is the sample.
-- **Statistics** (`Report.kt`). Per-case medians; suite figure = geometric mean of per-case ratios to
-  native with a bootstrap CI over cases; the same figure per pass with a t-interval across passes;
-  per-case Mann-Whitney U tests.
+- **Cases** (`Prepare.kt`). Each case has the modules of the conformance case and `package __bench` with
+  `__q contains {<bindings>} if { <query> }`. Thus all engines evaluate the same rule, `data.__bench.__q`.
+  Before the benchmark times an engine on a case, it compares the result of the engine with the `want_result` of the suite.
+  The report shows wrong results and unsupported cases as coverage. The benchmark does not time them.
+- **rego4k** (`JvmBench.kt`). The harness compiles the policy one time and prepares the query one time (`Compiled.prepare`).
+  It parses the input and the data before the timing starts. Each evaluation is `Prepared.eval(input, data)`.
+- **OPA wasm** (`OpaWasm.kt`). The harness uses GraalWasm through the polyglot API. It implements the host side of the OPA wasm ABI
+  (`env.memory`, `opa_abort`, `opa_println`, `opa_builtinN`). It uses the `opa_eval` fast path:
+  1. It parses the data into the heap one time.
+  2. For each evaluation, it writes the input JSON to memory, evaluates the policy, and reads the result JSON back.
+
+  If a policy needs builtins that the host must supply (`sprintf`, `crypto.*`, ...), the report shows the case as unsupported.
+- **Native OPA** (`NativeBench.kt`). The harness starts `opa run --server` for each case visit. The time is the
+  `timer_rego_query_eval_ns` metric of the server. This metric is only the evaluation of a cached prepared query.
+  The harness does not use `opa bench`. `opa bench` calls `b.StartTimer()`/`b.StopTimer()` around each evaluation.
+  Each of these calls stops the world (`runtime.ReadMemStats`). Thus, on a machine with many cores, a 1 s benchmark takes approximately 30 s of wall time.
+  Also, the ns/op value that it reports becomes approximately two times larger.
+- **Samples.** The benchmark does one warm-up pass that it does not record. Then it does N passes over the suite.
+  Each pass uses a new random order of cases, and the engines are interleaved as described above. Each visit has these steps:
+  1. The harness sets up the engine. It does not time this step.
+  2. The engine does a warm-up until its speed stops improving (`Warmup` in `Common.kt`).
+     The warm-up measures windows of 10 ms (20 ms in pass 0). It stops when 3 consecutive windows (10 in pass 0)
+     are not more than 3% faster than the best window, or after 2 s (8 s in pass 0).
+  3. The harness runs a loop for `sampleMs`. The mean time per evaluation in this loop is the sample.
+- **Statistics** (`Report.kt`).
+  - The report calculates the median of the samples for each case.
+  - The suite figure is the geometric mean of the per-case ratios to native OPA. It has a bootstrap CI over the cases.
+  - The report also calculates the same figure for each pass, with a t-interval across the passes.
+  - The report does a Mann-Whitney U test for each case.

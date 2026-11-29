@@ -3,8 +3,9 @@ package rego4k.ast.exprkind
 import rego4k.ast.term.*
 
 /**
- * `some x, y`: declares [vars] as local to the body, so they don't refer to rules or imports of the same name.
- * Binds nothing by itself; later expressions do.
+ * `some x, y`: it declares [vars] as local to the body.
+ * Thus they do not refer to rules or imports that have the same name.
+ * The declaration itself binds no variables. Later expressions bind them.
  *
  * ```rego
  * some i, j                   # SomeDecl([i, j])

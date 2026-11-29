@@ -86,43 +86,43 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
 
   <section>
     <h2>Time per evaluation, relative to native OPA</h2>
-    <p class="sub">Geometric mean over cases of (engine time ÷ native time), native OPA with default settings being the baseline; the last rows compare rego4k with each of OPA's other forms directly. Lower is faster; 1× is parity. Dots are the suite figure with its 95% bootstrap CI over cases; the faint ticks are the same figure computed from each pass alone. Log scale.</p>
+    <p class="sub">Each row shows the geometric mean over the cases of (engine time ÷ native time). The baseline is native OPA with the default settings. The last rows compare rego4k directly with each of the other forms of OPA. A lower value is faster, and 1× is parity. Each dot is the suite figure with its 95% bootstrap CI over the cases. The faint ticks are the same figure, calculated from one pass only. The scale is logarithmic.</p>
     <svg class="chart" id="forest"></svg>
   </section>
 
   <section>
     <h2>Repeatability: the suite figure in each pass</h2>
-    <p class="sub">Each pass ran every case once per engine, in a fresh random order. A flat line means the result doesn't depend on which pass you look at; the shaded band is the 95% t-interval across passes.</p>
+    <p class="sub">In each pass, each engine ran each case one time, in a new random order. If the line is flat, the result does not change from pass to pass. The shaded band is the 95% t-interval across the passes.</p>
     <div class="legend" id="pass-legend"></div>
     <svg class="chart" id="passes"></svg>
     <p class="sub" id="pass-note" style="margin-top:8px"></p>
     <h3 style="font-size:14px;margin:18px 0 2px">Host speed over the run</h3>
-    <p class="sub">A fixed CPU workload (the canary) timed before every chunk of work, independently of the engines. A flat line means the machine ran at the same speed throughout; steps would mean power saving, throttling or other load, which interleaving spreads across all engines alike.</p>
+    <p class="sub">The driver times a fixed CPU workload (the canary) before each chunk, independently of the engines. If the line is flat, the machine ran at the same speed for the full run. Steps in the line would show power saving, throttling or other load. Because the engines are interleaved, these changes have the same effect on all engines.</p>
     <svg class="chart" id="canary"></svg>
   </section>
 
   <section>
     <h2>Per-case significance</h2>
-    <p class="sub">For each case, a two-sided Mann–Whitney U test (α = 0.05) on the per-pass samples: is the engine faster or slower than native OPA for that case, or is there no significant difference?</p>
+    <p class="sub">For each case, the report does a two-sided Mann–Whitney U test (α = 0.05) on the per-pass samples. The test shows if the engine is faster or slower than native OPA for that case, or if there is no significant difference.</p>
     <div class="legend" id="sig-legend"></div>
     <svg class="chart" id="sig"></svg>
   </section>
 
   <section>
     <h2>Distribution of per-case ratios</h2>
-    <p class="sub">How many cases fall at each speed ratio to native OPA. Left of the line: faster than native. Bins are powers of √2.</p>
+    <p class="sub">The number of cases at each speed ratio to native OPA. A case on the left of the line is faster than native OPA. The bins are powers of √2.</p>
     <div class="multiples" id="hists"></div>
   </section>
 
   <section>
     <h2>Case by case</h2>
-    <p class="sub">Each dot is one conformance case: native OPA's median time (x) against the engine's (y). On the diagonal they're equal; below it the engine is faster. The dashed lines mark 10× either way. Log–log; hover for the case.</p>
+    <p class="sub">Each dot is one conformance case. The x value is the median time of native OPA, and the y value is the median time of the engine. On the diagonal, the two times are equal. Below the diagonal, the engine is faster. The dashed lines show 10× faster and 10× slower. The two scales are logarithmic. Move the pointer onto a dot to see its case.</p>
     <div class="multiples" id="scatters"></div>
   </section>
 
   <section>
     <h2>By test category</h2>
-    <p class="sub">Geometric-mean ratio to native OPA per conformance-suite directory (categories with at least 5 cases in every engine shown, sorted by rego4k). Hover a dot for its 95% CI and case count.</p>
+    <p class="sub">The geometric-mean ratio to native OPA for each directory of the conformance suite. The chart shows only the categories that have a minimum of 5 cases in each engine. The order of the categories is by the rego4k value. Move the pointer onto a dot to see its 95% CI and its number of cases.</p>
     <div class="legend" id="cat-legend"></div>
     <svg class="chart" id="cats"></svg>
   </section>
@@ -137,7 +137,7 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
 
   <section>
     <h2>Warm-up</h2>
-    <p class="sub">Before each sample, an engine runs until its speed stops improving. This is how long that took per case: on the first visit to a case (when the JIT, if any, compiles it) and on later visits. GraalWasm compiles each wasm module, with its own copy of OPA's runtime, separately; rego4k's evaluator is shared code, warmed once for every policy. Dots are medians, whiskers reach the 90th percentile. Log scale.</p>
+    <p class="sub">Before each sample, an engine runs until its speed stops improving. The chart shows how long this warm-up took for each case. It shows the first visit to a case (when the JIT, if there is one, compiles it) and the later visits. GraalWasm compiles each wasm module separately, and each module has its own copy of the OPA runtime. The rego4k evaluator is shared code, and one warm-up is sufficient for all policies. The dots are medians, and the whiskers go to the 90th percentile. The scale is logarithmic.</p>
     <div class="legend" id="warm-legend"></div>
     <svg class="chart" id="warmup"></svg>
     <div id="warm-table"></div>
@@ -145,7 +145,7 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
 
   <section>
     <h2>All cases</h2>
-    <p class="sub">Median time per evaluation for every case at least one engine besides native evaluated correctly. Click a header to sort.</p>
+    <p class="sub">The median time per evaluation for each case that one or more engines other than native OPA evaluated correctly. To sort the table, click a column header.</p>
     <div class="controls">
       <input type="search" id="filter" placeholder="Filter by case or category…" size="34">
       <span class="small" id="count"></span>
@@ -210,8 +210,8 @@ function intro() {
     `OPA's own conformance suite (v1 <code>test/cases/testdata</code>, ${p.suiteCases ?? "?"} cases, of which ${p.benchCases ?? "?"} expect a result` +
     ((jvm.every ?? 1) > 1 ? `; every ${ordinal(jvm.every)} of those, ${DATA.suiteCases} cases spread across all categories, is benchmarked) ` : ` and are benchmarked) `) +
     `evaluated by <b>rego4k</b>, by <b>OPA compiled to WebAssembly</b> running on GraalWasm, and by <b>native OPA</b> (Go). ` +
-    `Every case was validated against the suite's expected result first and only timed on engines that got it right. ` +
-    `${DATA.coreCases} cases run correctly on all engines. Each engine timed every case once per pass, over ${jvm.passes ?? nat.passes ?? "?"} passes. ` +
+    `First, the harness compared the result of each case with the expected result of the suite. It timed a case only on the engines that got it right. ` +
+    `${DATA.coreCases} cases run correctly on all engines. The harness timed each case one time per pass on each engine, over ${jvm.passes ?? nat.passes ?? "?"} passes. ` +
     `<span class="small">Generated ${new Date(DATA.generated.replace(/\[.*\]$/, "")).toLocaleString()} on ${esc(jvm.os || "")}, ${jvm.cpus ?? nat.cpus ?? "?"} CPUs.</span>`);
 }
 
@@ -221,7 +221,7 @@ function tiles() {
     const a = abs[e], c = cmp[e];
     const v = e === "native" ? fmtNs(a.geomeanNs) : speed(c.geomean);
     const d = e === "native"
-      ? `geometric-mean time per evaluation over the ${DATA.coreCases} cases all engines run`
+      ? `geometric-mean time per evaluation over the ${DATA.coreCases} cases that all engines run`
       : `${fmtX(c.geomean)} native's time (95% CI ${fmtX(c.lo)}–${fmtX(c.hi)}) over ${c.n} cases · ${fmtNs(a.geomeanNs)} geomean`;
     return `<div class="tile"><div class="k">${sw(e)}${esc(LABEL[e])}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
   });
@@ -286,7 +286,7 @@ function passes() {
   const moving = series.filter(s => s.pts.length >= 3 && Math.abs(s.pts[s.pts.length - 1].v / s.pts[0].v - 1) > 0.1);
   d3.select("#pass-note").html(moving.map(s => {
     const a = s.pts[0].v, b = s.pts[s.pts.length - 1].v;
-    return `<b>${esc(SHORT[s.e])} was still ${b < a ? "getting faster" : "getting slower"}</b> across the recorded passes (${fmtX(a)} → ${fmtX(b)} native's time), so it hadn't reached a steady state: its last pass (${fmtX(b)}) is the better estimate of where it settles, and the suite figure, which averages the passes, ${b < a ? "understates" : "overstates"} its speed.`;
+    return `<b>${esc(SHORT[s.e])} was still ${b < a ? "getting faster" : "getting slower"}</b> across the recorded passes (${fmtX(a)} → ${fmtX(b)} native's time). Thus it did not get to a steady state. Its last pass (${fmtX(b)}) is the better estimate of its steady speed. The suite figure is the mean of the passes, thus it ${b < a ? "understates" : "overstates"} the speed.`;
   }).join("<br>"));
   // crosshair
   const cross = svg.append("line").attr("y1", m.t).attr("y2", H - m.b).attr("stroke", css("--axis")).attr("opacity", 0);
@@ -441,7 +441,7 @@ function coverage() {
   const svg = d3.select("#coverage"); svg.selectAll("*").remove();
   const kinds = [["ok", "--div-good", "evaluated correctly"], ["unsupported", "--div-mid", "unsupported (wasm: needs host builtins)"], ["wrong result", "--div-bad", "wrong result"], ["error", "--text-secondary", "error"]];
   d3.select("#cov-legend").html(kinds.map(k => `<span><i class="swatch" style="background:${css(k[1])}"></i>${k[2]}</span>`).join(""));
-  d3.select("#coverage-sub").text(`Of the ${DATA.suiteCases} benchmark cases, how many each engine evaluated to the suite's expected result. Timing comparisons only use cases both engines got right.`);
+  d3.select("#coverage-sub").text(`The number of the ${DATA.suiteCases} benchmark cases that each engine evaluated to the expected result of the suite. A timing comparison uses only the cases that the two engines got right.`);
   const W = width(svg), rowH = 36, m = { t: 4, r: 20, b: 4, l: 230 }, H = m.t + m.b + ENGINES.length * rowH;
   svg.attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
   const x = d3.scaleLinear().domain([0, DATA.suiteCases]).range([m.l, W - m.r]);
@@ -458,7 +458,7 @@ function coverage() {
       if (w > 70) g.append("text").attr("x", x0 + 8).attr("y", rowH / 2).attr("dy", "0.35em").style("fill", k === "unsupported" ? css("--text-primary") : "#fff").style("pointer-events", "none").text(`${n} · ${d3.format(".0%")(n / DATA.suiteCases)}`);
     }
   });
-  if (DATA.wasmUnsupported.length) d3.select("#unsupported").html(`<p class="small" style="margin-top:12px">OPA's wasm target leaves some builtins to the host SDK (OPA's own SDKs implement them in JS or Go). This harness provides none, so cases calling them aren't timed for wasm. Most common: ` +
+  if (DATA.wasmUnsupported.length) d3.select("#unsupported").html(`<p class="small" style="margin-top:12px">The OPA wasm target leaves some builtins to the host SDK. The SDKs of OPA implement them in JS or Go. This harness does not supply these builtins. Thus the harness does not time the cases that call them on wasm. The most frequent builtins are: ` +
     DATA.wasmUnsupported.map(u => `<code>${esc(u.builtin)}</code> (${u.cases})`).join(", ") + ".</p>");
 }
 
@@ -482,41 +482,61 @@ function table() {
     if (v == null) return `<td>–</td>`;
     return `<td>${col.r ? fmtX(v) : fmtNs(v)}</td>`;
   }).join(""));
-  if (rows.length > 400) t.append("tbody").append("tr").html(`<td colspan="${cols.length}" class="l small">Showing 400 of ${rows.length}; filter or sort to see others.</td>`);
+  if (rows.length > 400) t.append("tbody").append("tr").html(`<td colspan="${cols.length}" class="l small">The table shows 400 of ${rows.length} cases. To see other cases, filter or sort the table.</td>`);
 }
 
 function method() {
   const n = DATA.meta.native || {}, j = DATA.meta.rego4k || DATA.meta.wasm || {}, h = DATA.meta["rego4k-hotspot"];
   d3.select("#method").html(`
-  <p><b>Cases.</b> Every case in OPA's v1 YAML conformance suite that expects a result (cases that expect an error are skipped). Each becomes a policy:
-  the case's modules plus <code>package __bench</code> with <code>__q contains {bindings} if { &lt;query&gt; }</code>, so all engines evaluate the same rule,
-  <code>data.__bench.__q</code>, against the case's data and input. The result set is compared with the suite's <code>want_result</code> (JSON semantics,
-  <code>sort_bindings</code> honoured); an engine is only timed on cases it gets right.</p>
+  <p><b>Cases.</b> The benchmark uses each case in the v1 YAML conformance suite of OPA that expects a result. It skips the cases that expect an error.
+  Each case becomes a policy. The policy has the modules of the case and <code>package __bench</code> with <code>__q contains {bindings} if { &lt;query&gt; }</code>.
+  Thus all engines evaluate the same rule, <code>data.__bench.__q</code>, against the data and the input of the case.
+  The harness compares the result set with the <code>want_result</code> of the suite (JSON semantics, with <code>sort_bindings</code> obeyed).
+  The harness times an engine only on the cases that the engine gets right.</p>
   <p><b>Engines.</b></p>
   <ul>
-    <li><b>${esc(LABEL.rego4k || "rego4k")}</b>: policy compiled once, query prepared once, input and data pre-parsed; each evaluation is <code>Prepared.eval(input, data)</code>.</li>
-    <li><b>${esc(LABEL.wasm || "OPA wasm")}</b>: <code>opa build -t wasm -e __bench/__q</code>, run through the OPA wasm ABI's <code>opa_eval</code> fast path. Data is parsed into the wasm heap once; each evaluation writes the input JSON into wasm memory, evaluates, and reads back the result JSON (the ABI has no way to pass pre-parsed values, so JSON in/out is inherent to it). Shared polyglot <code>Engine</code>, so compiled code is reused across visits.</li>
-    <li><b>${esc(LABEL.native || "OPA native")}</b>: <code>opa run --server</code> per case visit; the time is the server's own <code>timer_rego_query_eval_ns</code> metric for a cached prepared query, which excludes HTTP, input parsing and result encoding. ${n.workers ?? 1} server at a time, GOMAXPROCS=${n.gomaxprocs ?? "?"}.</li>
-    ${LABEL["native-tuned"] ? `<li><b>${esc(LABEL["native-tuned"])}</b>: the same, with OPA's own performance options: the policy and data built into a bundle with <code>opa build -O=1</code> (partial evaluation and inlining ahead of time), and Go's garbage collector at <code>GOGC=400</code>. A screen of the options found these two helped and <code>--optimize-store-for-read-speed</code> did not.</li>` : ""}
-    ${LABEL["wasm-O1"] ? `<li><b>${esc(LABEL["wasm-O1"])}</b>: the wasm engine above, with the policy and data built with <code>opa build -t wasm -O=1</code>.</li>` :
-      `<li>There is no optimised wasm series: in OPA ${esc(n.opa || "")}, <code>opa build -t wasm -O=1</code> panics (<code>index out of range [0] with length 0</code>) on most cases, even trivial ones, so only an unrepresentative subset would build.</li>`}
-    ${h ? `<li><b>${esc(LABEL["rego4k-hotspot"])}</b>: the rego4k harness again on the default HotSpot JDK (C2), for a JIT comparison.</li>` : ""}
+    <li><b>${esc(LABEL.rego4k || "rego4k")}</b>: the harness compiles the policy one time and prepares the query one time. It parses the input and the data before the timing starts. Each evaluation is <code>Prepared.eval(input, data)</code>.</li>
+    <li><b>${esc(LABEL.wasm || "OPA wasm")}</b>: the harness builds the policy with <code>opa build -t wasm -e __bench/__q</code>. It runs the policy through the <code>opa_eval</code> fast path of the OPA wasm ABI. The harness parses the data into the wasm heap one time. Each evaluation writes the input JSON into wasm memory, evaluates the policy, and reads back the result JSON. The ABI cannot pass values that are already parsed, thus JSON input and output are a necessary part of the ABI. All visits use one shared polyglot <code>Engine</code>, thus they use the same compiled code again.</li>
+    <li><b>${esc(LABEL.native || "OPA native")}</b>: the harness starts <code>opa run --server</code> for each case visit. The time is the <code>timer_rego_query_eval_ns</code> metric of the server for a cached prepared query. This metric does not include HTTP, input parsing or result encoding. ${n.workers ?? 1} server runs at a time, with GOMAXPROCS=${n.gomaxprocs ?? "?"}.</li>
+    ${LABEL["native-tuned"] ? `<li><b>${esc(LABEL["native-tuned"])}</b>: the same as native OPA, with two performance options of OPA. The harness builds the policy and the data into a bundle with <code>opa build -O=1</code> (partial evaluation and inlining before the run). The Go garbage collector uses <code>GOGC=400</code>. A test of the options found that these two options helped, and <code>--optimize-store-for-read-speed</code> did not help.</li>` : ""}
+    ${LABEL["wasm-O1"] ? `<li><b>${esc(LABEL["wasm-O1"])}</b>: the wasm engine above. The harness builds the policy and the data with <code>opa build -t wasm -O=1</code>.</li>` :
+      `<li>There is no optimised wasm series. In OPA ${esc(n.opa || "")}, <code>opa build -t wasm -O=1</code> panics (<code>index out of range [0] with length 0</code>) on most cases, also on trivial cases. Thus only a subset that is not representative would build.</li>`}
+    ${h ? `<li><b>${esc(LABEL["rego4k-hotspot"])}</b>: the rego4k harness again, on the default HotSpot JDK (C2). This engine gives a comparison of the JITs.</li>` : ""}
   </ul>
-  <p><b>Sampling.</b> One warm-up pass (not recorded), then ${j.passes ?? "?"} recorded passes over the whole suite, each in a fresh random order of cases.
-  Each engine runs in its own long-lived process, and the engines are <b>interleaved</b>: every pass is split into chunks, and each chunk is run by every engine in turn,
-  in a random order, one engine at a time. So all engines are measured across the same span of time, and any drift on the host affects them alike.
-  On every visit an engine is set up untimed, then warmed until its speed stops improving: until 3 windows of 10 ms in a row are no more than 3% faster than the best so far
-  (on the unrecorded first pass, 10 windows of 20 ms, up to 8 s, so slow JIT compilations can finish). Then it is timed for ${j.sampleMs ?? "?"} ms; the sample is the mean time per evaluation in that window.
-  So each case has one sample per pass and engine, measured at steady state.</p>
-  <p><b>Statistics.</b> Per case, the engine's median sample over passes. Suite figure: geometric mean over cases of (engine median ÷ native median), with a 95% bootstrap CI from resampling cases (4000 resamples).
-  Repeatability: the same geometric mean from each pass's samples alone, with a 95% t-interval across passes. Per-case significance: two-sided Mann–Whitney U on the per-pass samples, α = 0.05, normal approximation with tie correction.</p>
-  <p><b>Why not <code>opa bench</code>?</b> It brackets every evaluation with Go's <code>b.StartTimer()</code>/<code>b.StopTimer()</code>, and each of those calls <code>runtime.ReadMemStats</code>, which stops the world. With GOMAXPROCS=12 one case took 32 s of wall time for 1 s of measured work and reported 19 µs/op, against 1.5 s and 9.3 µs/op with GOMAXPROCS=1, which matches the server timer used here.</p>
-  <p><b>Optimised OPA.</b> <code>-O=1</code> partially evaluates the policy at build time against the data built in with it, which is how OPA is often deployed (data shipped in bundles). Many conformance cases take no input, so the optimiser can reduce them to near-constants: those rows measure precomputation as much as evaluation. rego4k has no partial evaluator. A few cases give different results when optimised; they are counted as wrong results in Coverage and left out of the timings.</p>
-  <p><b>Caveats.</b> These are mostly tiny policies (microseconds per evaluation), where per-evaluation fixed costs dominate: they measure engine overhead more than throughput on large policies or data.
-  The wasm figure includes JSON input parsing and result serialisation that the other two don't. GraalWasm needs much longer than the others to reach steady state on each policy (see Warm-up);
-  the timings here are steady-state, so they leave that cost out. They also need JVM code-cache flushing turned off (<code>-XX:-UseCodeCacheFlushing</code>, used for both JVM engines here):
-  by default the JVM unloads compiled code that has gone unused, and a GraalWasm policy left idle for under a minute lost most of its compiled code and ran up to 20× slower until recompiled
-  (rego4k's evaluator is shared by every policy, so it stays hot). For a deployment with many rarely-evaluated policies, that matters. An earlier run with a fixed 20 ms warm-up per visit measured wasm at 6.7× native's time, mostly before compilation had finished. Native timings come from OPA's metric timer, the JVM ones from <code>System.nanoTime</code> around a loop.
+  <p><b>Samples.</b> The benchmark does one warm-up pass, which it does not record. Then it does ${j.passes ?? "?"} recorded passes over the full suite. Each pass uses a new random order of cases.</p>
+  <p>Each engine runs in its own long-lived worker process, and the engines are <b>interleaved</b>. The benchmark divides each pass into chunks. Each engine runs each chunk in turn,
+  in a random order, one engine at a time. Thus the benchmark measures all engines across the same span of time, and drift on the host has the same effect on all engines.</p>
+  <p>Each visit has these steps:</p>
+  <ol>
+    <li>The harness sets up the engine. It does not time this step.</li>
+    <li>The engine does a warm-up until its speed stops improving. The warm-up stops when 3 consecutive windows of 10 ms are not more than 3% faster than the best window.
+    On the first pass, which is not recorded, the warm-up uses 10 windows of 20 ms, for a maximum of 8 s. Thus slow JIT compilations can finish.</li>
+    <li>The harness times the engine for ${j.sampleMs ?? "?"} ms. The sample is the mean time per evaluation in that window.</li>
+  </ol>
+  <p>Thus each case has one sample for each pass and engine, measured at steady state.</p>
+  <p><b>Statistics.</b></p>
+  <ul>
+    <li>For each case, the report uses the median sample of the engine over the passes.</li>
+    <li>The suite figure is the geometric mean over the cases of (engine median ÷ native median). It has a 95% bootstrap CI that resamples the cases (4000 resamples).</li>
+    <li>Repeatability: the report calculates the same geometric mean from the samples of each pass only. It has a 95% t-interval across the passes.</li>
+    <li>Per-case significance: the report does a two-sided Mann–Whitney U test on the per-pass samples, with α = 0.05. The test uses the normal approximation with tie correction.</li>
+  </ul>
+  <p><b>Why does the benchmark not use <code>opa bench</code>?</b> <code>opa bench</code> puts the Go calls <code>b.StartTimer()</code>/<code>b.StopTimer()</code> around each evaluation. Each of these calls <code>runtime.ReadMemStats</code>, which stops the world.
+  With GOMAXPROCS=12, one case took 32 s of wall time for 1 s of measured work, and <code>opa bench</code> reported 19 µs/op.
+  With GOMAXPROCS=1, the same case took 1.5 s and reported 9.3 µs/op. This value agrees with the server timer that this benchmark uses.</p>
+  <p><b>Optimised OPA.</b> At build time, <code>-O=1</code> does partial evaluation of the policy against the data in the build. Many deployments of OPA use this method (they send the data in bundles).
+  Many conformance cases have no input, thus the optimiser can reduce them to almost constant values. For these cases, the rows measure precomputation as much as evaluation.
+  rego4k has no partial evaluator. A small number of cases give different results when they are optimised. The Coverage section shows them as wrong results, and the timings do not include them.</p>
+  <p><b>Caveats.</b> Most of these policies are small (microseconds per evaluation). For these policies, the fixed cost of each evaluation is the largest part of the time.
+  Thus they measure the overhead of the engine more than the throughput on large policies or large data.
+  The wasm figure includes JSON input parsing and result serialisation. The other two engines do not include these costs.</p>
+  <p>On each policy, GraalWasm needs much more time than the other engines to get to steady state (see Warm-up). The timings here are steady-state timings, thus they do not include that cost.
+  The timings also need JVM code-cache flushing to be off (<code>-XX:-UseCodeCacheFlushing</code>). This benchmark uses this flag for the two JVM engines.
+  By default, the JVM unloads compiled code that it has not used recently. A GraalWasm policy that was idle for less than one minute lost most of its compiled code.
+  Then it ran up to 20× slower until the JIT compiled it again. The rego4k evaluator is shared by all policies, thus it stays hot.
+  This is important for a deployment with many policies that it evaluates rarely.</p>
+  <p>An earlier run used a fixed warm-up of 20 ms for each visit. It measured wasm at 6.7× the time of native OPA, and it measured mostly before the compilation was complete.
+  The native timings come from the metric timer of OPA. The JVM timings come from <code>System.nanoTime</code> around a loop.
   JVM: ${esc(j.jvm || "")}, heap ${j.maxHeapMb ?? "?"} MB. OPA ${esc(n.opa || "")}.</p>`);
 }
 

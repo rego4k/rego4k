@@ -3,8 +3,9 @@ package rego4k.builtins
 import rego4k.*
 
 /**
- * GraphQL support for the graphql.* builtins, after github.com/vektah/gqlparser/v2 (which OPA uses):
- * the same parse errors, the same AST shape (serialised the way OPA prunes it) and the core validation rules.
+ * GraphQL support for the `graphql.*` builtins. It follows github.com/vektah/gqlparser/v2, which OPA uses.
+ * It has the same parse errors, the same AST shape and the core validation rules.
+ * It serialises the AST in the way that OPA prunes it.
  */
 internal object GraphQL {
     class GqlError(val msg: String, val line: Int, val col: Int) : Exception(msg) {
@@ -34,7 +35,7 @@ internal object GraphQL {
         private fun newline() { line++; lineStart = i }
 
         fun next(): Tok {
-            // skip ignored tokens
+            // Skip the ignored tokens.
             while (i < s.size) {
                 val c = s[i]
                 when (c) {
@@ -92,7 +93,7 @@ internal object GraphQL {
             val sb = StringBuilder()
             while (i < s.size) {
                 val c = s[i]
-                // gqlparser positions string tokens at their content, after the opening quote
+                // gqlparser puts the position of a string token at its content, after the opening quote.
                 if (c == '"'.code) { i++; return Tok(K.Str, sb.toString(), l, c0 + 1) }
                 if (c == '\n'.code || c == '\r'.code) break
                 if (c == '\\'.code) {
@@ -179,7 +180,7 @@ internal object GraphQL {
     class DirDef(val desc: String, val name: String, val args: List<FieldDef>, val locations: List<String>, val repeatable: Boolean)
     class SDoc(val schema: List<SchemaDef>, val schemaExt: List<SchemaDef>, val dirs: List<DirDef>, val defs: List<Def>, val exts: List<Def>)
 
-    // value kinds
+    // Value kinds
     const val VARIABLE = 0; const val INT = 1; const val FLOAT = 2; const val STRING = 3; const val BLOCK = 4
     const val BOOLEAN = 5; const val NULL = 6; const val ENUM = 7; const val LIST = 8; const val OBJECT = 9
 
@@ -210,7 +211,7 @@ internal object GraphQL {
         }
         fun name(): String = expect(K.Name).value
 
-        /** At least one item between [start] and [end] (when [start] is present). */
+        /** Parses at least one item between [start] and [end], if [start] is present. */
         fun <T> some(start: K, end: K, f: () -> T): List<T> {
             if (!skip(start)) return emptyList()
             val out = ArrayList<T>()
@@ -565,7 +566,7 @@ internal object GraphQL {
 
     private fun DirDef.description() = desc
 
-    // --- Value -> AST, for AST objects passed back in
+    // --- Value -> AST, for AST objects that come back in as arguments
 
     private fun Value?.str(k: String) = ((this as? Obj)?.get(k) as? Str)?.value ?: ""
     private fun Value?.bool(k: String) = ((this as? Obj)?.get(k) as? Bool)?.value ?: false
@@ -598,7 +599,7 @@ internal object GraphQL {
         v.list("Directives").map { DirDef(it.str("Description"), it.str("Name"), gfields(it.list("Arguments")), it.list("Locations").map { l -> (l as Str).value }, it.bool("IsRepeatable")) },
         v.list("Definitions").map { gdef(it) }, v.list("Extensions").map { gdef(it) })
 
-    // ================================================================== schema loading and validation
+    // ================================================================== load and validate schemas
 
     class Schema(val types: Map<String, Def>, val directives: Map<String, DirDef>, val query: String?, val mutation: String?, val subscription: String?)
 
@@ -623,7 +624,7 @@ internal object GraphQL {
     private val inputKinds = setOf("SCALAR", "ENUM", "INPUT_OBJECT")
     private val outputKinds = setOf("SCALAR", "OBJECT", "INTERFACE", "UNION", "ENUM")
 
-    /** gqlparser's LoadSchema + ValidateSchemaDocument (the rules the conformance suite exercises). */
+    /** The gqlparser `LoadSchema` and `ValidateSchemaDocument`. This has the rules that the conformance suite tests. */
     fun loadSchema(doc: SDoc): Schema {
         val types = LinkedHashMap<String, Def>()
         val dirs = LinkedHashMap<String, DirDef>()
@@ -718,7 +719,7 @@ internal object GraphQL {
         return (supDef.kind == "INTERFACE" && sup.named in subDef.interfaces) || (supDef.kind == "UNION" && sub.named in supDef.types)
     }
 
-    // ================================================================== query validation
+    // ================================================================== validate queries
 
     private class Validator(val schema: Schema, val doc: QDoc) {
         fun fail(msg: String, line: Int, col: Int): Nothing = throw GqlError(msg, line, col)

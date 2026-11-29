@@ -3,7 +3,7 @@ package rego4k.encoding
 import rego4k.*
 import java.math.BigDecimal
 
-/** Minimal JSON reader producing [Value]s (numbers kept exact). */
+/** A minimal JSON reader that produces [Value]s. It keeps numbers exact. */
 class JsonReader(private val s: String) {
     private var i = 0
 
@@ -100,14 +100,15 @@ class JsonReader(private val s: String) {
     }
 
     companion object {
-        /** Numbers with exponents beyond this are rejected (OPA treats them as undefined). */
+        /** The reader rejects a number with an exponent larger than this limit. OPA makes such a number undefined. */
         const val MAX_EXPONENT = 32768L
 
         fun parse(s: String): Value = JsonReader(s).readDocument()
 
         /**
-         * Reads the 4 hex digits of a `\u` escape at [i] (and a following low surrogate escape, if paired),
-         * appending to [sb]. Lone surrogates become U+FFFD, as in Go. Returns the index after the escape(s).
+         * Reads the 4 hex digits of a `\u` escape at [i] and adds the result to [sb].
+         * If a low surrogate escape follows and makes a pair, the function reads that escape too.
+         * A lone surrogate becomes U+FFFD, as in Go. Returns the index after the escape or escapes.
          */
         fun readUnicodeEscape(s: String, i: Int, sb: StringBuilder): Int {
             if (i + 4 > s.length) throw JsonError("invalid unicode escape")
@@ -127,7 +128,7 @@ class JsonReader(private val s: String) {
             return next
         }
 
-        /** Replaces unpaired UTF-16 surrogates with U+FFFD (Go strings cannot hold them). */
+        /** Replaces unpaired UTF-16 surrogates with U+FFFD. Go strings cannot hold unpaired surrogates. */
         fun sanitize(s: String): String {
             var bad = false
             for (i in s.indices) {
@@ -149,7 +150,7 @@ class JsonReader(private val s: String) {
     }
 }
 
-/** JSON writer matching Go's encoding/json output for OPA values. */
+/** A JSON writer. For OPA values, it gives the same output as Go's `encoding/json`. */
 object JsonWriter {
     fun write(v: Value, sb: StringBuilder = StringBuilder(), escapeHtml: Boolean = true): StringBuilder {
         when (v) {

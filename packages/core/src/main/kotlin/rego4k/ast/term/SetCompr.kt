@@ -3,7 +3,7 @@ package rego4k.ast.term
 import rego4k.ast.*
 
 /**
- * A set comprehension: [head] collected for every solution of [body], without duplicates.
+ * A set comprehension. It collects [head] for each solution of [body], without duplicates.
  *
  * ```rego
  * {r | some u in input.users; some r in u.roles}

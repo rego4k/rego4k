@@ -22,18 +22,18 @@ import parser4k.zeroOrMore
 import java.math.BigDecimal
 
 /**
- * Rego (v1 syntax) parser built from parser4k combinators.
+ * A parser for Rego (v1 syntax). It uses parser4k combinators.
  *
- * Whitespace handling: newlines separate body expressions, so infix operators and ref suffixes
- * must appear on the same line as their left operand. Inside brackets and after operators,
- * newlines are insignificant.
+ * Whitespace: a newline separates body expressions. Thus an infix operator or a ref suffix
+ * must be on the same line as its left operand. Inside brackets and after operators,
+ * newlines have no effect.
  */
 class RegoParser private constructor(private val file: String, private val src: String) {
 
     private var furthest = 0
     private var furthestExpected = ""
     private var wildcards = 0
-    /** Set by `import future.keywords.and|or|not` or `import rego.v2`: enables `and`/`or` and `not { ... }`. */
+    /** `import future.keywords.and|or|not` or `import rego.v2` sets this value. It enables `and`, `or` and `not { ... }`. */
     private var logicOps = false
     private val lineStarts: IntArray by lazy {
         val starts = mutableListOf(0)
@@ -60,7 +60,7 @@ class RegoParser private constructor(private val file: String, private val src: 
     private fun isIdentStart(c: Char) = c == '_' || c.isLetter()
     private fun isIdentPart(c: Char) = c == '_' || c.isLetterOrDigit()
 
-    /** Horizontal whitespace and comments (never a newline). */
+    /** Horizontal whitespace and comments. This never includes a newline. */
     private val hws: Parser<Unit> = Parser { input ->
         var i = input.offset
         val s = input.value
@@ -91,12 +91,12 @@ class RegoParser private constructor(private val file: String, private val src: 
         return Parser { input -> p.parse(input) ?: fail(input, "'$s'") }
     }
 
-    /** True if `.identifier` starts at [i]: a keyword followed by it is a ref head (e.g. `not.foo`), not a keyword. */
+    /** True if `.identifier` starts at [i]. If a keyword has `.identifier` after it, the keyword is a ref head (for example `not.foo`). */
     private fun dotIdentAt(s: String, i: Int) = i + 1 < s.length && s[i] == '.' && isIdentStart(s[i + 1])
 
     private fun isReserved(name: String) = name in KEYWORDS || (logicOps && (name == "and" || name == "or"))
 
-    /** A keyword: the word not followed by an identifier character (or by `.ident`, which makes it a ref). */
+    /** A keyword. This is the word without an identifier character after it. If `.ident` follows the word, the word is a ref. */
     private fun kw(word: String): Parser<String> = Parser { input ->
         val end = input.offset + word.length
         if (input.value.startsWith(word, input.offset) && (end >= input.value.length || !isIdentPart(input.value[end])) &&
@@ -105,7 +105,7 @@ class RegoParser private constructor(private val file: String, private val src: 
         else fail(input, "'$word'")
     }
 
-    /** Any word, keywords included, as allowed after a `.` in refs, packages and imports. */
+    /** Any word, including keywords. Refs, packages and imports allow these words after a `.`. */
     private val anyWord: Parser<String> = Parser { input ->
         val s = input.value
         var i = input.offset
@@ -123,7 +123,7 @@ class RegoParser private constructor(private val file: String, private val src: 
             i++
             while (i < s.length && isIdentPart(s[i])) i++
             val name = s.substring(input.offset, i)
-            // keywords may start a ref (`not.foo`); `contains` is also a builtin function name
+            // A keyword can start a ref (`not.foo`). `contains` is also the name of a builtin function.
             if (isReserved(name) && !dotIdentAt(s, i) && !(name == "contains" && i < s.length && s[i] == '('))
                 fail(input, "identifier")
             else Output(name, input.copy(offset = i))
@@ -259,7 +259,7 @@ class RegoParser private constructor(private val file: String, private val src: 
         Output(out, cur)
     }
 
-    /** Comprehension body: expressions separated by `;` or newlines. */
+    /** A comprehension body. A `;` or a newline separates its expressions. */
     private val bodyParser: Parser<Body> = Parser { input ->
         val out = mutableListOf<Expr>()
         val first = statement.parse(input) ?: return@Parser fail(input, "expression")
@@ -279,7 +279,7 @@ class RegoParser private constructor(private val file: String, private val src: 
 
     private val arrayLike: Parser<Term> = Parser { input ->
         val open = inOrder(char('['), ws).parse(input) ?: return@Parser fail(input, "'['")
-        // comprehension?
+        // Is this a comprehension?
         val head = andLevel.parse(open.nextInput)
         if (head != null) {
             val bar = inOrder(ws, char('|'), ws).parse(head.nextInput)
@@ -348,7 +348,7 @@ class RegoParser private constructor(private val file: String, private val src: 
         },
     )
 
-    /** A primary followed by ref suffixes and call argument lists (no whitespace allowed before suffixes). */
+    /** A primary with ref suffixes and call argument lists after it. A suffix must not have whitespace before it. */
     private val term: Parser<Term> = Parser { input ->
         val p = primary.parse(input) ?: return@Parser null
         var t = p.payload
@@ -396,7 +396,7 @@ class RegoParser private constructor(private val file: String, private val src: 
             for ((sym, name) in ops) {
                 val op = (if (sym.first().isLetter()) kw(sym) else str(sym)).parse(afterWs) ?: continue
                 val s = op.nextInput
-                // don't treat `=` as start of `==` etc. handled by ordering, but avoid `:=` / `=` here
+                // The order of the operators prevents `=` as the start of `==` and similar operators. But do not accept `:=` or `=` here.
                 if (sym == "|" && s.offset < s.value.length && s.value[s.offset] == '|') continue
                 val right = inOrder(ws, operand).parse(s) ?: continue
                 left = Call(Ref(Var(name), emptyList()), listOf(left, right.payload.val2), location(afterWs.offset))
@@ -525,7 +525,7 @@ class RegoParser private constructor(private val file: String, private val src: 
         Output(left, cur)
     }
 
-    // After `and`/`or`, a `{` always opens a block operand rather than a set literal.
+    // After `and` or `or`, a `{` always starts a block operand, not a set literal.
     private val orExpr: Parser<Expr> = logicChain(ref { andExpr }, ref { andExprAfterOp }, "or", Logic::Or)
     private val andExpr: Parser<Expr> = logicChain(ref { logicOperand }, ref { blockOperand }, "and", Logic::And)
     private val andExprAfterOp: Parser<Expr> = logicChain(ref { blockOperand }, ref { blockOperand }, "and", Logic::And)
@@ -709,7 +709,8 @@ class RegoParser private constructor(private val file: String, private val src: 
     }
 }
 
-// parser4k's inOrder yields Pair/Triple for 2/3 parsers and forkhandles TupleN beyond; give them uniform accessors.
+// For 2 or 3 parsers, the parser4k `inOrder` gives a `Pair` or a `Triple`. For more parsers, it gives a forkhandles `TupleN`.
+// These functions give all of them the same accessors.
 private val <A> Pair<A, *>.val1: A get() = first
 private val <B> Pair<*, B>.val2: B get() = second
 private val <A> Triple<A, *, *>.val1: A get() = first

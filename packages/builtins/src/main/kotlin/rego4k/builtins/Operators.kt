@@ -7,8 +7,8 @@ import java.math.MathContext
 import java.math.RoundingMode
 
 /**
- * Emulates Go's `big.Float` with the 64-bit mantissa OPA uses for non-integer arithmetic, so that results
- * (e.g. of `1 / 3`) match OPA digit for digit.
+ * Emulates Go's `big.Float` with the 64-bit mantissa that OPA uses for non-integer arithmetic.
+ * Thus the results, for example of `1 / 3`, are the same as in OPA, digit for digit.
  */
 internal object GoFloat {
     data class F(val neg: Boolean, val m: BigInteger, val e: Int) // value = (-1)^neg * m * 2^e
@@ -47,7 +47,7 @@ internal object GoFloat {
         return if (f.neg) abs.negate() else abs
     }
 
-    /** Shortest decimal that rounds back to [f]. */
+    /** Returns the shortest decimal that rounds back to [f]. */
     fun toDecimal(f: F): BigDecimal {
         if (f.m.signum() == 0) return BigDecimal.ZERO
         val exact = toDecimalExact(f)
@@ -76,7 +76,7 @@ internal object GoFloat {
 }
 
 internal object Operators {
-    /** Exact for integers; otherwise Go's float64 arithmetic, as OPA does. */
+    /** For integers, the result is exact. For other numbers, this uses Go's float64 arithmetic, as OPA does. */
     private fun arith(intOp: (BigInteger, BigInteger) -> BigInteger, floatOp: (GoFloat.F, GoFloat.F) -> GoFloat.F): (Num, Num) -> Num = { x, y ->
         val xi = x.toBigIntegerOrNull()
         val yi = y.toBigIntegerOrNull()

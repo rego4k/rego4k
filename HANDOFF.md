@@ -1,124 +1,153 @@
 # rego4k — session handoff
 
-Read this first if you're picking the work up in a new session (e.g. inside the devcontainer).
+If you continue the work in a new session, read this file first. For example, read it when you start a session in the devcontainer.
 
 ## Goal
-Idiomatic Kotlin Rego (OPA v1 syntax) library.
-- **Parser:** parser4k (`dev.forkhandles:parser4k`), not ANTLR. The user knows the parser4k author well
-  and has a fork at `git@github.com:savagematt/forkhandles.git`. Put upstreamable parser4k features
-  there, one branch each, instead of working around gaps.
-- **JSON:** pluggable through http4k's `Json<NODE>` (`http4k-format-core`). Users pick Jackson, Gson, Moshi, etc.
-- **Scope (user decision):** execute the **core language** and make **builtins easy to add in Kotlin**.
-  Passing the whole OPA suite is *not* a goal. Heavy builtin areas (JWT, X.509/crypto, GraphQL,
-  JSON Schema, net.cidr, time, uuid, AWS providers, rego.metadata/parse_module) get an exclusion list
-  in the conformance harness. Don't add crypto or GraphQL dependencies.
-- Root package is `rego4k` (not `dev.rego4k`). The project directory is still named `ukaz`.
+Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
+- **Parser:** Use parser4k (`dev.forkhandles:parser4k`), not ANTLR.
+  - The user knows the author of parser4k well.
+  - The user has a fork at `git@github.com:savagematt/forkhandles.git`.
+  - If parser4k does not have a feature, do not work around the gap. Add the feature to the fork, with one branch for each feature, so that upstream can accept it.
+- **JSON:** Users can plug in a JSON library through the http4k `Json<NODE>` interface (`http4k-format-core`). Users select Jackson, Gson, Moshi or a different library.
+- **Scope (user decision):** The library must execute the **core language**. It must also make it **easy to add builtins in Kotlin**.
+  - It is *not* a goal to pass the full OPA suite.
+  - The conformance harness has an exclusion list for large builtin areas: JWT, X.509/crypto, GraphQL, JSON Schema, net.cidr, time, uuid, AWS providers, and rego.metadata/parse_module.
+  - Do not add crypto or GraphQL dependencies.
+- The root package is `rego4k` (not `dev.rego4k`). The project directory still has the name `ukaz`.
 
 ## Conformance suite
-- `./gradlew test` runs `fetchOpaTests`. That task downloads the OPA `$opaVersion` (gradle.properties,
-  currently v1.23.0) tarball from codeload.github.com and extracts `v1/test/cases/testdata/v1` into
-  `<module>/build/opa-tests/<version>`.
-- It has 2,530 cases across about 150 dirs. Each YAML file holds a `cases:` list with these fields:
+- `./gradlew test` runs `fetchOpaTests`. This task does these steps:
+  1. It downloads the OPA `$opaVersion` tarball from codeload.github.com. `gradle.properties` sets `$opaVersion`. The current value is v1.23.0.
+  2. It extracts `v1/test/cases/testdata/v1` into `<module>/build/opa-tests/<version>`.
+- The suite has 2538 cases in approximately 150 directories. Each YAML file holds a `cases:` list. Each case has these fields:
   `note, query, modules[], data, input, input_term, want_result (list of binding maps), want_error_code,
   want_error (substring), strict_error, sort_bindings, ignore_generated_vars, env`.
-- Semantics come from OPA's `v1/topdown/exported_test.go`:
-  - Results are compared as a **set** of binding objects.
-  - `sort_bindings` sorts array binding values before comparing.
-  - `ignore_generated_vars` drops bindings whose names start with `__localq`. Query `:=` and `some`
-    vars are renamed to `__localqN__`, as OPA does.
-  - Modules must compile (OPA uses MustCompile), so no test expects a compile error.
-  - Builtin errors become **undefined** unless `strict_error`. In strict mode the code is
-    `eval_builtin_error`, or `eval_type_error` for operand type errors, and the message is
-    `"<name>: <msg>"`. Conflicts (`eval_conflict_error`) always raise.
+- The semantics come from `v1/topdown/exported_test.go` in OPA:
+  - The harness compares the results as a **set** of binding objects.
+  - If `sort_bindings` is set, the harness sorts the array values of the bindings before it compares them.
+  - If `ignore_generated_vars` is set, the harness removes the bindings whose names start with `__localq`. The compiler gives the `:=` vars and the `some` vars of a query the new names `__localqN__`, as OPA does.
+  - All modules must compile, because OPA uses MustCompile. Thus no case expects a compile error.
+  - If a builtin gives an error, the result is **undefined**. But if `strict_error` is set, the error stays:
+    - For an operand type error, the code is `eval_type_error`. For all other builtin errors, the code is `eval_builtin_error`.
+    - The message is `"<name>: <msg>"`.
+  - A conflict (`eval_conflict_error`) always causes an error.
 
 ## Status (2026-11-27)
-- **Goal updated by the user:** finish the parser, then make the *full* OPA suite pass (the exclusion list
-  is empty). JDK crypto is fine; still no third-party crypto/GraphQL dependencies.
-- `./gradlew test` is green: **all 2538 OPA v1.23.0 cases pass** (~3s), plus `RegoApiTest` (Jackson/Gson/Moshi
-  round trips and a custom builtin). Each run writes `packages/builtins/build/opa-report.tsv` (`PASS|FAIL <file#idx> <note> <detail>`).
-- Debug helpers: `./gradlew -q opaCase -Pnote='<regex on note>'` (compiled rules + failure for matching cases),
-  `./gradlew -q regoEval -Pq='<query>'` (evaluate a query, strict errors).
-- `snakeyaml-engine` is now an `implementation` dependency (yaml.* builtins and `# METADATA` annotations).
-- Builtins that are deliberately partial ports (pass the suite, but not complete re-implementations):
-  graphql.* (gqlparser's parser is complete; validation implements the core rules only), json.match_schema
-  (common keywords), strings.render_template (text/template subset), http.send (no TLS/caching options),
-  rego.parse_module (AST JSON for the common node types), x509 output (the fields tests use).
-- Not done yet: parser4k upstream branches (see the list at the end), README/docs, publishing.
+- **The user changed the goal:** First, finish the parser. Then make the *full* OPA suite pass, so the exclusion list is empty.
+  - JDK crypto is permitted.
+  - Third-party crypto and GraphQL dependencies are still not permitted.
+- `./gradlew test` passes:
+  - **All 2538 OPA v1.23.0 cases pass** in approximately 3 s.
+  - `RegoApiTest` passes. It has round trips with Jackson, Gson and Moshi, and a custom builtin.
+  - Each run writes `packages/builtins/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
+- Debug helpers:
+  - `./gradlew -q opaCase -Pnote='<regex on note>'` shows the compiled rules and the failure for each case whose note matches the regex.
+  - `./gradlew -q regoEval -Pq='<query>'` evaluates a query with strict errors.
+- `snakeyaml-engine` is now an `implementation` dependency. The yaml.* builtins and the `# METADATA` annotations use it.
+- Some builtins are partial ports by intention. They pass the suite, but they are not complete re-implementations:
+  - graphql.*: The gqlparser parser is complete. The validation implements only the core rules.
+  - json.match_schema: It implements the common keywords.
+  - strings.render_template: It implements a subset of text/template.
+  - http.send: It has no TLS options and no caching options.
+  - rego.parse_module: It gives AST JSON for the common node types.
+  - x509 output: It gives only the fields that the cases use.
+- These tasks are not done:
+  - The parser4k upstream branches. See the list at the end of this file.
+  - The README and the docs.
+  - Publication of the library.
 
 ## Layout
-Gradle modules, discovered by `settings.gradle.kts` (any directory with a `build.gradle.kts`, named after
-the directory). Module build files hold only dependencies; plugins, naming and tasks come from the
-convention plugins in `gradle/plugins` (`library`, and `bench` for the benchmark). Versions are in
-`gradle/libs.versions.toml`.
-- `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`/`RegoEngine`, JSON/YAML
-  encoding (`rego4k.encoding`). **Ships with no builtins**: even `==` and `+` are builtins, registered with
-  `builtins(...)`/`builtin(...)`; the evaluator itself handles only `=`, `:=`, `print` and `rego.metadata.*`.
-- `packages/builtins` (`rego4k-builtins`): OPA's standard library, `StandardBuiltins.all`, written against
-  core's public API only (no privileged access, so user builtins can do anything it does). Holds the
-  conformance tests, which need both.
-- `bench`: the benchmark (below).
+`settings.gradle.kts` finds the Gradle modules. Each directory that has a `build.gradle.kts` is a module. The module has the name of the directory.
+- A module build file holds only dependencies.
+- The convention plugins in `gradle/plugins` supply the plugins, the names and the tasks. The plugins are `library`, and `bench` for the benchmark.
+- `gradle/libs.versions.toml` holds the versions.
 
-In `packages/core/src/main/kotlin/rego4k` and `packages/builtins/src/main/kotlin/rego4k`:
-- `parse/RegoParser.kt`: parser4k grammar. Keywords may start refs (`not.foo`), `contains(` is a call,
-  and `and`/`or`/`not { }` are enabled by `import future.keywords.and|or|not` or `import rego.v2`.
-- `compile/Compiler.kt`: name resolution, scoping (nested-scope locals get unique `name$N` names),
-  safety reordering, RuleNode tree. Non-pattern function args are lifted into body equalities.
-- `eval/Evaluator.kt`: CPS evaluator over a mutable Env with undo. `Ctx` holds input/with-overrides/caches.
-  Virtual docs are leaf-aware trees (rule values are opaque leaves; sets merge). Base data wins over
-  rules at the same path. Packages and the parents of functions exist as `{}`.
-- `builtins/*`: the standard library. GoFloat emulates big.Float for arithmetic, GoFmt does sprintf,
-  GoTime does Go time layouts, GoUrl ports net/url.Parse.
-- `Rego.kt`: public API (`Rego(json) { builtins(StandardBuiltins.all); builtin(...) }.compile(...).query(...)`)
-  plus `RegoEngine(builtins)` on Values.
-  `Compiled.prepare(query)` parses and compiles a query once for repeated `eval` (like OPA's PrepareForEval).
-- `bench/`: performance comparison against OPA wasm (on GraalWasm) and native OPA over the
-  conformance suite, with an HTML report. See `bench/README.md`. Tools live in `.bench-tools/` (ignored).
+The modules are:
+- `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`/`RegoEngine`, and JSON/YAML encoding (`rego4k.encoding`).
+  - **This module has no builtins.** Even `==` and `+` are builtins. You register builtins with `builtins(...)`/`builtin(...)`.
+  - The evaluator itself handles only `=`, `:=`, `print` and `rego.metadata.*`.
+- `packages/builtins` (`rego4k-builtins`): The OPA standard library, `StandardBuiltins.all`.
+  - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
+  - This module holds the conformance tests, because these tests need both modules.
+- `bench`: The benchmark (see below).
+
+These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins/src/main/kotlin/rego4k`:
+- `parse/RegoParser.kt`: The parser4k grammar.
+  - A keyword can start a ref (`not.foo`).
+  - `contains(` is a call.
+  - `import future.keywords.and|or|not` or `import rego.v2` enables `and`, `or` and `not { }`.
+- `compile/Compiler.kt`: Name resolution, scopes, the order of expressions for safety, and the RuleNode tree.
+  - The compiler gives each local in a nested scope a unique name `name$N`.
+  - The compiler moves each function arg that is not a pattern into an equality in the body.
+- `eval/Evaluator.kt`: A CPS evaluator over a mutable Env with undo.
+  - `Ctx` holds the input, the `with` overrides and the caches.
+  - Virtual documents are trees that know their leaves. A rule value is an opaque leaf. Sets merge.
+  - If base data and rules have the same path, the base data wins.
+  - Packages and the parents of functions exist as `{}`.
+- `builtins/*`: The standard library.
+  - GoFloat emulates big.Float for arithmetic.
+  - GoFmt implements sprintf.
+  - GoTime implements Go time layouts.
+  - GoUrl is a port of net/url.Parse.
+- `Rego.kt`: The public API (`Rego(json) { builtins(StandardBuiltins.all); builtin(...) }.compile(...).query(...)`).
+  - It also has `RegoEngine(builtins)`, which works on Values.
+  - `Compiled.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
+- `bench/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
+  - See `bench/README.md`.
+  - The tools are in `.bench-tools/`. Git ignores this directory.
 
 ## Evaluator design notes (implemented)
-- **CPS over a mutable env with undo.** `evalBody(body, i, ctx, env, k: () -> Boolean)` and
-  `evalTerm(t, ctx, env, k: (Value) -> Boolean)`. Returning false stops enumeration, which is used
-  by `not`, `every` and existence checks.
-- **`Ctx`** holds: input, data overrides (path → value), function overrides (name → value or
-  function), and a doc-value cache. `with` creates a child Ctx. The continuation (the rest of the
-  body) still runs in the *original* ctx.
-- **Data refs** walk the RuleNode tree and the base data together. Once a node has rules, or the
-  path ends, compute `docValue(prefix)`: base data merged with the rule values and the child-node
-  values, with overrides patched in, cached per ctx. Then walk the rest of the path generatively:
-  an unbound var enumerates keys, and a pattern unifies against keys.
+- **CPS over a mutable env with undo.**
+  - The functions are `evalBody(body, i, ctx, env, k: () -> Boolean)` and `evalTerm(t, ctx, env, k: (Value) -> Boolean)`.
+  - If a continuation returns false, the enumeration stops. `not`, `every` and existence checks use this.
+- **`Ctx`** holds these items:
+  - The input.
+  - The data overrides (path → value).
+  - The function overrides (name → value or function).
+  - A cache for document values.
+- `with` makes a child Ctx. The continuation (the remaining part of the body) still runs in the *original* ctx.
+- **Data refs** walk the RuleNode tree and the base data together:
+  1. Walk until a node has rules, or until the path ends.
+  2. Compute `docValue(prefix)`. This value is the base data merged with the rule values and the values of the child nodes. The overrides are patched in. The evaluator caches this value for each ctx.
+  3. Walk the remaining part of the path generatively. An unbound var enumerates the keys. A pattern unifies with the keys.
 - **Rule values:**
-  - Complete rules: all solutions must agree, otherwise conflict. Fall back to `default`.
-  - Ref-head and suffix rules build nested objects; duplicate keys with different values conflict.
-  - `contains` rules build sets.
-  - Partial set or object rules with no solutions are an empty collection.
-  - `else` is tried only when the body has no solution.
+  - Complete rules: All solutions must agree. If they do not agree, the result is a conflict. If there is no solution, the evaluator uses the `default` rule.
+  - Ref-head rules and suffix rules make nested objects. If a key occurs two times with different values, the result is a conflict.
+  - `contains` rules make sets.
+  - If a partial set rule or a partial object rule has no solutions, its value is an empty collection.
+  - The evaluator tries `else` only when the body has no solution.
   - Functions are not part of the document.
-- **Functions:** unify the arg patterns, collect the distinct outputs (more than one is a conflict),
-  fall back to the default function, cache per (path, args). An extra arg is an output that gets
-  unified.
-- **Unification:** if one side is evaluable, evaluate it and pattern-match the other side.
-  Otherwise unify arrays or objects element-wise with deferral.
-- **`every`:** an undefined or non-collection domain makes the expression fail (see the
-  every/*.yaml cases).
-- **Builtin API (public):** `Builtin(name, arity) { ctx, args -> Value? }`, plus a generative
-  variant for `walk`. `BuiltinException` and `OperandTypeException` live in `RegoException.kt`.
-- **Arithmetic must match OPA exactly** (see `v1/topdown/arithmetic.go`):
-  - Int ops are exact.
-  - Division is exact only when the divisor divides the dividend; otherwise it's a big.Float
-    quotient. Go's big.Float uses a 64-bit mantissa (from SetString) and prints with `Text('g', -1)`.
-  - `%` works on integers only, including integral floats. Its errors are "modulo by zero" and
-    "modulo on floating-point number".
-  - Divide-by-zero error text: "divide by zero".
+- **Functions:**
+  1. Unify the arg patterns.
+  2. Collect the distinct outputs. If there is more than one distinct output, the result is a conflict.
+  3. If there is no output, use the default function.
+  4. Cache the result for each (path, args).
+
+  An extra arg is an output. The evaluator unifies it.
+- **Unification:** If one side can be evaluated, the evaluator evaluates it and matches the other side as a pattern. If not, the evaluator unifies arrays or objects element by element, with deferral.
+- **`every`:** If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
+- **Builtin API (public):** `Builtin(name, arity) { ctx, args -> Value? }`.
+  - There is also a generative variant for `walk`.
+  - `BuiltinException` and `OperandTypeException` are in `RegoException.kt`.
+- **Arithmetic must give the same results as OPA** (see `v1/topdown/arithmetic.go`):
+  - Int operations are exact.
+  - Division is exact only when the divisor divides the dividend. If not, the result is a big.Float quotient.
+  - Go's big.Float uses a 64-bit mantissa (from SetString). It prints with `Text('g', -1)`.
+  - `%` works only on integers, which include integral floats. Its error texts are "modulo by zero" and "modulo on floating-point number".
+  - The error text for division by zero is "divide by zero".
   - `round` rounds half away from zero.
 
 ## Then
-1. Public API in `rego4k/Rego.kt`: `Rego(json: Json<NODE>) { builtin(...) }`, then
-   `.compile(modules)`, then `.query(q, input, data)` returning `List<Map<String, NODE>>`, plus
-   `Rego.format`.
-2. A conformance JUnit dynamic-test harness: YAML → Value directly, with an exclusion list.
+1. The public API in `rego4k/Rego.kt`:
+   - `Rego(json: Json<NODE>) { builtin(...) }`
+   - then `.compile(modules)`
+   - then `.query(q, input, data)`, which returns `List<Map<String, NODE>>`
+   - and `Rego.format`.
+2. A conformance JUnit dynamic-test harness. It converts YAML directly to Value and has an exclusion list.
 3. Core builtins: aggregates, strings, sets, objects, arrays, types, casts, json/base64/hex/url,
    regex, glob, bits, units, walk, semver.
-4. Tests showing JSON pluggability with Jackson, Gson and Moshi, and a test for a custom builtin.
-5. parser4k upstream candidates:
-   - `inOrder` with more than 8 parsers
-   - furthest-failure position and expected-token tracking for error messages
-   - memoisation helpers (array, set and object literals currently parse their first element twice)
+4. Tests that show JSON pluggability with Jackson, Gson and Moshi. A test for a custom builtin.
+5. Candidates for parser4k upstream:
+   - `inOrder` with more than 8 parsers.
+   - Error messages that give the furthest failure position and the expected tokens.
+   - Memoisation helpers. At the moment, array, set and object literals parse their first element two times.

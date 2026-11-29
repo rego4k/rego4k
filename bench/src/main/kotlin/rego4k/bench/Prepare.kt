@@ -7,9 +7,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Turns each OPA conformance case that expects a result into a benchmark case: the case's modules plus
- * `package __bench` with `__q contains {<bindings>} if { <query> }`, so every engine evaluates the same
- * rule. Then compiles each case to wasm with `opa build -t wasm -e __bench/__q`, unoptimised and with `-O=1`.
+ * Makes a benchmark case from each OPA conformance case that expects a result. The benchmark case has the
+ * modules of the conformance case and `package __bench` with `__q contains {<bindings>} if { <query> }`.
+ * Thus all engines evaluate the same rule.
+ *
+ * Then the program compiles each case to wasm with `opa build -t wasm -e __bench/__q`. It makes one
+ * unoptimised build and one build with `-O=1`.
  *
  * Output: build/bench/cases/NNNN/{policy/(rego files), data.json, input.json?, policy.wasm?, policy-O1.wasm?} and build/bench/cases.json.
  */
@@ -60,11 +63,11 @@ fun main(argv: Array<String>) {
         )
     }
 
-    // Build wasm in parallel; a case that fails to build is still benchmarked on the other engines.
+    // Build the wasm files in parallel. If the build of a case fails, the benchmark still times that case on the other engines.
     val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors())
     val buildErrors = java.util.concurrent.ConcurrentHashMap<String, String>()
-    // Two wasm builds per case: unoptimised (policy.wasm) and -O=1 (policy-O1.wasm). -O=1 partially evaluates
-    // against the data, so the data goes into that build, as it would in a bundle.
+    // Each case has two wasm builds: unoptimised (policy.wasm) and -O=1 (policy-O1.wasm). -O=1 does partial
+    // evaluation against the data. Thus the data goes into that build, as it does in a bundle.
     fun build(dir: File, wasm: String, vararg extra: String): String? {
         val bundle = "bundle-$wasm.tar.gz"
         val p = ProcessBuilder(listOf(opa, "build", "-t", "wasm", "-e", ENTRYPOINT, "-o", bundle) + extra)

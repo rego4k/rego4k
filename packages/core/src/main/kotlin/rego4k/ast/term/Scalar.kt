@@ -12,6 +12,6 @@ import rego4k.Value
  * "alice"         # Scalar(Str("alice"))
  * `raw\string`     # Scalar(Str("raw\string")): a raw string; the backslash is kept as written
  * ```
- * Also used for the string keys of refs: `input.user` has path `[Scalar(Str("user"))]`.
+ * Refs also use a Scalar for each string key. For example, `input.user` has the path `[Scalar(Str("user"))]`.
  */
 data class Scalar(val value: Value) : Term

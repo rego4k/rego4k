@@ -1,5 +1,5 @@
-// The benchmark module: rego4k vs OPA wasm (GraalWasm) vs native OPA. See bench/README.md.
-// Tools (opa binary, GraalVM JDK, d3) live in <root>/.bench-tools/; results in <root>/build/bench/.
+// The benchmark module. It compares rego4k, OPA wasm (GraalWasm) and native OPA. See `bench/README.md`.
+// The tools (opa binary, GraalVM JDK, d3) are in `<root>/.bench-tools/`. The results are in `<root>/build/bench/`.
 
 import java.nio.file.Files
 import java.security.MessageDigest
@@ -8,22 +8,24 @@ plugins { id("library") }
 
 val opaVersion = providers.gradleProperty("opaVersion").get()
 val graalVersion = versionCatalogs.named("libs").findVersion("graal").get().requiredVersion
-val opaTestsDir = layout.buildDirectory.dir("opa-tests/$opaVersion") // fetched by fetchOpaTests (library.gradle.kts)
+val opaTestsDir = layout.buildDirectory.dir("opa-tests/$opaVersion") // `fetchOpaTests` (in `library.gradle.kts`) downloads these files.
 val fetchOpaTests = tasks.named("fetchOpaTests")
 val benchTools = rootProject.layout.projectDirectory.dir(".bench-tools")
 val benchDir = rootProject.layout.buildDirectory.dir("bench")
 val runtimeClasspath = sourceSets.main.get().runtimeClasspath
 
 /**
- * Downloads the pinned, checksummed benchmark tools into .bench-tools/ (opa, GraalVM JDK, d3). linux/macOS.
- * If OPA_BIN or GRAALVM_HOME are set, those installations are symlinked instead.
+ * Downloads the pinned benchmark tools into `.bench-tools/` and examines their checksums.
+ * The tools are opa, GraalVM JDK and d3. This task works on Linux and macOS.
+ * If `OPA_BIN` or `GRAALVM_HOME` is set, the task makes a symlink to that installation instead.
  */
 val fetchBenchTools by tasks.registering {
     group = "benchmark"
     description = "Downloads OPA $opaVersion, GraalVM CE $graalVersion and d3 into .bench-tools/"
     doLast {
         val dir = benchTools.asFile.apply { mkdirs() }
-        // Tools installed elsewhere (e.g. baked into the devcontainer image) are linked instead of downloaded.
+        // If a tool is installed in a different location, for example in the devcontainer image, the task links it.
+        // The task does not download that tool.
         fun link(name: String, target: String?) {
             val t = target?.let { File(it) }?.takeIf { it.exists() } ?: return
             val l = File(dir, name).toPath()
@@ -81,18 +83,20 @@ benchTask("benchJvmHotspot", "rego4k.bench.JvmBenchKt", "Times rego4k only on th
 benchTask("benchNative", "rego4k.bench.NativeBenchKt", "Times native OPA (opa run --server)")
 benchTask("benchReport", "rego4k.bench.ReportKt", "Writes build/bench/report.html")
 
-// The full benchmark: every engine in its own long-lived worker, interleaved chunk by chunk (see Interleave.kt).
-// -PbenchArgs goes to the driver (--passes, --chunks, --seed); -PworkerArgs to every worker (--sampleMs, --limit, warm-up flags).
+// The full benchmark. Each engine runs in its own long-lived worker.
+// The workers run interleaved, one chunk at a time (see `Interleave.kt`).
+// `-PbenchArgs` goes to the driver (`--passes`, `--chunks`, `--seed`).
+// `-PworkerArgs` goes to each worker (`--sampleMs`, `--limit`, warm-up flags).
 val hotspotJava = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
 tasks.register<JavaExec>("bench") {
     group = "benchmark"
-    description = "Times native OPA (default and tuned), and rego4k and OPA wasm on GraalVM, interleaved; then writes the report"
+    description = "Times native OPA (default and tuned), and rego4k and OPA wasm on GraalVM, interleaved. Then writes the report."
     dependsOn(fetchOpaTests, fetchBenchTools, "classes")
     classpath = runtimeClasspath
     mainClass.set("rego4k.bench.InterleaveKt")
     finalizedBy("benchReport")
     doFirst {
-        // results from an earlier run must not be merged into this one's report
+        // Do not merge the results from an earlier run into the report of this run.
         listOf("native.json", "native-tuned.json", "jvm.json", "jvm-hotspot.json", "report.html").forEach { benchDir.get().file(it).asFile.delete() }
         val dirs = listOf(opaTestsDir, benchDir).map { it.get().asFile.absolutePath } + benchTools.asFile.absolutePath
         val cp = runtimeClasspath.asPath
@@ -104,10 +108,10 @@ tasks.register<JavaExec>("bench") {
             worker("native", hs, "1g", "NativeBenchKt") +
             worker("native-tuned", hs, "1g", "NativeBenchKt", "--optimize=1", "--gogc=400", "--port=18281", "--out=native-tuned.json") +
             worker("graalvm", graalJava(), "8g", "JvmBenchKt", "--engines=rego4k,wasm", jvm = listOf("-XX:ReservedCodeCacheSize=1g", "-XX:-UseCodeCacheFlushing")) +
-            // -Photspot=true adds rego4k on the default HotSpot JDK
+            // `-Photspot=true` adds rego4k on the default HotSpot JDK.
             (if (project.hasProperty("hotspot")) worker("hotspot", hs, "3g", "JvmBenchKt", "--engines=rego4k", "--out=jvm-hotspot.json", jvm = listOf("-XX:-UseCodeCacheFlushing")) else emptyList()))
     }
 }
 
 // Diagnostic: ./gradlew -q wasmProbe -PbenchArgs="--case=0000"
-benchTask("wasmProbe", "rego4k.bench.WasmProbeKt", "Times one case's wasm policy on GraalWasm in detail", graal = true)
+benchTask("wasmProbe", "rego4k.bench.WasmProbeKt", "Times the wasm policy of one case on GraalWasm in detail", graal = true)

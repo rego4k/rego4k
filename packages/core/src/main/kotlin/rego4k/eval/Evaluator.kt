@@ -10,7 +10,7 @@ import rego4k.compile.CompiledRule
 import rego4k.compile.RuleNode
 import java.util.IdentityHashMap
 
-/** Continuation for a solution. Return false to stop enumeration. */
+/** The continuation for a solution. To stop the enumeration, return false. */
 internal typealias K = () -> Boolean
 internal typealias KV = (Value) -> Boolean
 
@@ -32,7 +32,7 @@ internal sealed interface FuncOverride {
 
 private object Undefined
 
-/** Evaluation context: input, `with` overrides and caches. A `with` creates a child context. */
+/** The evaluation context. It holds the input, the `with` overrides and the caches. A `with` creates a child context. */
 internal class Ctx(
     val input: Value?,
     val dataOverrides: List<Pair<List<Value>, Value>>,
@@ -43,11 +43,11 @@ internal class Ctx(
     val ruleCache = IdentityHashMap<RuleNode, Any>()
     val virtualCache = IdentityHashMap<RuleNode, Any>()
     val fnCache = HashMap<Pair<List<String>, List<Value>>, Any>()
-    /** Rule nodes being evaluated, for recursion detection. */
+    /** The rule nodes that the evaluator evaluates now. The evaluator uses them to find recursion. */
     val inProgress = IdentityHashMap<RuleNode, Boolean>()
 }
 
-/** State shared by every context of one query. */
+/** The state that all contexts of one query share. */
 internal class Shared(val strict: Boolean, val builtinContext: BuiltinContext)
 
 class Evaluator internal constructor(
@@ -91,7 +91,7 @@ class Evaluator internal constructor(
         return evalExprKind(e, ctx, env, k)
     }
 
-    /** Evaluates the values of [withs] in [outer], building up [inner], then calls [body] with the result. */
+    /** Evaluates the values of [withs] in [outer] and adds them to [inner]. Then calls [body] with the result. */
     private fun applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: Ctx, env: Env, body: (Ctx) -> Boolean): Boolean {
         if (i == withs.size) return body(inner)
         val w = withs[i]
@@ -99,7 +99,7 @@ class Evaluator internal constructor(
         val headName = (target.head as Var).name
         val targetPath = target.path.map { (it as Scalar).value }
 
-        // function mocks
+        // Function mocks
         val fnTarget: String? = when {
             headName == "data" && isFunctionPath(targetPath) -> "data." + targetPath.joinToString(".") { (it as Str).value }
             headName != "data" && headName != "input" -> refToName(target)
@@ -165,7 +165,7 @@ class Evaluator internal constructor(
         is TermExpr -> evalTermExpr(kind.term, ctx, env, k)
     }
 
-    /** Whether [f] reaches its continuation at least once (stops at the first success). */
+    /** Returns true if [f] reaches its continuation at least one time. It stops at the first success. */
     private inline fun succeeds(f: (K) -> Boolean): Boolean {
         var found = false
         f { found = true; false }
@@ -291,7 +291,7 @@ class Evaluator internal constructor(
         return r
     }
 
-    /** Evaluates [terms] in an order that lets refs bind vars used by later terms, e.g. `x == a[x]`. */
+    /** Evaluates [terms] in an order that lets refs bind the vars that later terms use, for example `x == a[x]`. */
     private fun evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<Value>) -> Boolean): Boolean {
         val acc = arrayOfNulls<Value>(terms.size)
         val done = BooleanArray(terms.size)
@@ -363,14 +363,14 @@ class Evaluator internal constructor(
         }
     }
 
-    /** The store addresses objects by string keys, so `data.x[1]` reads `data.x["1"]`. */
+    /** The store uses string keys for objects. Thus `data.x[1]` reads `data.x["1"]`. */
     private fun storeIndex(v: Value, key: Value): Value? =
         v.index(key) ?: if (key is Num && v is Obj) v[Str(key.toString())] else null
 
     private fun overrideCovers(prefix: List<Value>, ctx: Ctx) =
         ctx.dataOverrides.any { (p, _) -> p.size <= prefix.size && prefix.subList(0, p.size) == p }
 
-    /** The full value of the document at [prefix]: base data merged with rules, with overrides applied. */
+    /** Returns the full value of the document at [prefix]. This is the base data merged with the rules, with the overrides applied. */
     private fun docValue(prefix: List<Value>, ctx: Ctx): Value? {
         ctx.docCache[prefix]?.let { return if (it === Undefined) null else it as Value }
         val v = computeDocValue(prefix, ctx)
@@ -397,7 +397,7 @@ class Evaluator internal constructor(
         return v
     }
 
-    /** The virtual document (rules only) at [node]. */
+    /** The virtual document at [node]. It comes from rules only. */
     private fun virtualDoc(prefix: List<Value>, node: RuleNode, ctx: Ctx): Value? {
         ctx.virtualCache[node]?.let { return if (it === Undefined) null else it as Value }
         val v = virtualTree(prefix, node, ctx)?.let { freeze(it) }
@@ -406,8 +406,10 @@ class Evaluator internal constructor(
     }
 
     /**
-     * Virtual documents as trees: a [Value] is a leaf produced by a rule (opaque: other rules may not write
-     * inside it), a [LinkedHashMap] is structure, and a [LinkedHashSet] is a partial set leaf (sets merge).
+     * Virtual documents as trees:
+     * - A [Value] is a leaf that a rule produces. It is opaque: other rules must not write inside it.
+     * - A [LinkedHashMap] is structure.
+     * - A [LinkedHashSet] is a partial set leaf. Sets merge.
      */
     private fun virtualTree(prefix: List<Value>, node: RuleNode, ctx: Ctx): Any? {
         val hasRules = node.rules.any { it.kind != RuleKind.FUNCTION }
@@ -441,7 +443,7 @@ class Evaluator internal constructor(
         else -> error("unexpected $x")
     }
 
-    /** Base documents take precedence over virtual ones at the same path. */
+    /** At the same path, a base document has priority over a virtual document. */
     private fun mergeBase(base: Value?, virtual: Value?): Value? = when {
         base == null -> virtual
         virtual == null -> base
@@ -455,7 +457,7 @@ class Evaluator internal constructor(
 
     private val existsMemo = IdentityHashMap<RuleNode, Boolean>()
 
-    /** Whether a node appears in the data document: packages, value rules, and the parents of functions. */
+    /** Returns true if a node appears in the data document. Packages, value rules and the parents of functions appear in it. */
     private fun exists(node: RuleNode): Boolean = existsMemo.getOrPut(node) {
         node.isPackage || node.rules.any { it.kind != RuleKind.FUNCTION } ||
             node.children.values.any { exists(it) || it.rules.any { r -> r.kind == RuleKind.FUNCTION } }
@@ -526,8 +528,8 @@ class Evaluator internal constructor(
     }
 
     /**
-     * Evaluates a rule and its else chain, calling [emit] with the evaluated head suffix and value
-     * (the member, for `contains` rules) for each solution.
+     * Evaluates a rule and its `else` chain. For each solution, calls [emit] with the evaluated head suffix
+     * and value. For a `contains` rule, the value is the member.
      */
     private fun evalRuleChain(r: CompiledRule, ctx: Ctx, emit: (List<Value>, Value) -> Boolean) {
         fun emitHead(head: Head, env: Env) = evalList(r.suffix, ctx, env) { path ->
@@ -543,7 +545,7 @@ class Evaluator internal constructor(
         }
     }
 
-    /** Builds a nested object/set document out of partial rule solutions. */
+    /** Builds a nested object or set document from partial rule solutions. */
     private class DocBuilder(val name: String) {
         private var isSet = false
         private val root = LinkedHashMap<Value, Any>() // Value -> Value | LinkedHashMap | MutableSet
@@ -607,11 +609,11 @@ class Evaluator internal constructor(
         return builtins[name]?.arity
     }
 
-    /** Evaluates the first [arity] args of [call] and calls the function, passing its result to [k]. */
+    /** Evaluates the first [arity] args of [call] and calls the function. Then gives the result to [k]. */
     private fun evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: KV): Boolean {
         val name = call.opName
         if (name == "print") {
-            // print never fails; undefined args print as <undefined>
+            // `print` never fails. It prints an undefined arg as `<undefined>`.
             return k(Bool.TRUE)
         }
         val args = if (call.args.size > arity) call.args.subList(0, arity) else call.args
@@ -695,7 +697,7 @@ class Evaluator internal constructor(
 
     // ================================================================== unification
 
-    /** Whether [t] can be evaluated to values now (unbound vars only in ref paths). */
+    /** Returns true if [t] can be evaluated to values now. Unbound vars can occur only in ref paths. */
     private fun canEval(t: Term, env: Env): Boolean = when (t) {
         is Scalar -> true
         is Var -> env.isBound(t.name) || t.name == "input" || t.name == "data"
@@ -738,7 +740,7 @@ class Evaluator internal constructor(
         return unify(x, y, ctx, env) { unifyPairs(rest, ctx, env, k) }
     }
 
-    /** Pattern-matches [t] against [v], binding unbound vars. */
+    /** Matches [t] as a pattern against [v]. Binds the unbound vars. */
     internal fun unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: K): Boolean = when (t) {
         is Var -> {
             val cur = env[t.name]

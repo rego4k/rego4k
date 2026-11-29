@@ -3,8 +3,8 @@ package rego4k.ast
 import rego4k.Value
 
 /**
- * A rule: either a [Default] value or a [Defined] rule, whose [head] holds when its body succeeds.
- * (Notation in the comments: see [rego4k.ast.term.Term].)
+ * A rule. It is a [Default] value or a [Defined] rule. The [head] of a [Defined] rule holds when its body succeeds.
+ * For the notation in the comments, see [rego4k.ast.term.Term].
  *
  * ```rego
  * default allow := false
@@ -20,10 +20,18 @@ import rego4k.Value
 sealed interface Rule {
     val head: Head
     val location: Location?
-    /** Normalised `# METADATA` annotations (an object including `scope`), if any. */
+    /**
+     * The normalised `# METADATA` annotations of the rule, if it has them.
+     * They are an object that includes `scope`.
+     */
     val annotations: Value?
 
-    /** Function if the head has arguments, multi-value if it has a `contains` key, otherwise single-value. */
+    /**
+     * The kind of the rule:
+     * - If the head has arguments, the rule is a function.
+     * - If the head has a `contains` key, the rule is multi-value.
+     * - Otherwise, the rule is single-value.
+     */
     val kind: RuleKind
         get() = when {
             head.args != null -> RuleKind.FUNCTION
@@ -32,8 +40,9 @@ sealed interface Rule {
         }
 
     /**
-     * `default p := v`: the value when no other definition of the rule applies. It has no body and no `else`,
-     * and its head always has a value; it is a single-value rule or a function, never a `contains` rule.
+     * `default p := v`: the value of the rule when no other definition of the rule applies.
+     * A default rule has no body and no `else` branch. Its head always has a value.
+     * It is a single-value rule or a function. It is never a `contains` rule.
      *
      * ```rego
      * default allow := false
@@ -50,7 +59,7 @@ sealed interface Rule {
     ) : Rule
 
     /**
-     * A rule with a [body]: its head holds for each way the body succeeds. An empty body always succeeds.
+     * A rule with a [body]. Its head holds for each way that the body succeeds. An empty body always succeeds.
      *
      * ```rego
      * allow if input.user == "admin"
@@ -67,7 +76,10 @@ sealed interface Rule {
     data class Defined(
         override val head: Head,
         val body: Body,
-        /** The next `else` branch, tried when this rule's body fails; it has its own head value and body. */
+        /**
+         * The next `else` branch. If the body of this rule fails, the evaluator tries this branch.
+         * The branch has its own head value and body.
+         */
         val elseRule: Defined? = null,
         override val location: Location? = null,
         override val annotations: Value? = null,

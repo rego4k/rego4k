@@ -14,14 +14,18 @@ import java.util.concurrent.TimeUnit
 /**
  * Times native OPA (the Go binary) over the benchmark cases.
  *
- * `opa bench` can't be used: it always runs Go's 1s benchmark calibration and in practice takes ~25s of wall
- * time per case. Instead each case visit starts `opa run --server` with the case's policy and data, and
- * POSTs the input to `/v1/data/__bench/__q?metrics=true`. The server caches the prepared query, and its
- * `timer_rego_query_eval_ns` metric times evaluation alone, excluding HTTP, input parsing and result
- * encoding, so it is comparable to the JVM harness's prepared-query loop. A sample is the mean of that
- * timer over the requests made in `sampleMs`, after warming up until the speed stops improving (see [Warmup]).
+ * The harness cannot use `opa bench`. `opa bench` always runs the 1 s benchmark calibration of Go.
+ * In practice, it takes approximately 25 s of wall time for each case.
  *
- * Flags: --passes=10 --sampleMs=20 --workers=1 --limit=N --out=native.json --seed=1 --serve, and the [Warmup] flags
+ * Thus each case visit starts `opa run --server` with the policy and the data of the case.
+ * Then it sends the input in a POST request to `/v1/data/__bench/__q?metrics=true`. The server caches the prepared query.
+ * Its `timer_rego_query_eval_ns` metric times only the evaluation. The metric does not include HTTP, input parsing or result encoding.
+ * Thus the metric is comparable to the prepared-query loop of the JVM harness.
+ *
+ * First, the harness does a warm-up until the speed stops improving (see [Warmup]).
+ * Then it sends requests for `sampleMs`. The sample is the mean of the timer over these requests.
+ *
+ * Flags: --passes=10 --sampleMs=20 --workers=1 --limit=N --out=native.json --seed=1 --serve, and the [Warmup] flags.
  */
 fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
@@ -36,7 +40,7 @@ fun main(argv: Array<String>) {
     val opa = File(args.toolsDir, "opa").absolutePath
     val version = ProcessBuilder(opa, "version").start().inputStream.bufferedReader().readLine().removePrefix("Version: ")
     val gomaxprocs = maxOf(1, Runtime.getRuntime().availableProcessors() / workers)
-    // tuning: --readSpeed (opa run --optimize-store-for-read-speed), --optimize=N (opa build -O=N bundle), --gogc=N
+    // Tuning flags: --readSpeed (opa run --optimize-store-for-read-speed), --optimize=N (opa build -O=N bundle), --gogc=N
     val readSpeed = args.str("readSpeed", "false") == "true"
     val optimize = args.int("optimize", 0)
     val gogc = args.str("gogc", "").ifBlank { null }
@@ -49,7 +53,7 @@ fun main(argv: Array<String>) {
     fun visit(c: BenchCase, port: Int, record: Boolean) {
         val key = "native" to c.id
         if (status[key]?.let { it != "ok" } == true) return
-        // the policy and data, or an optimised bundle of both (built once per case, untimed)
+        // The policy and the data, or an optimised bundle of the two. The harness builds the bundle one time for each case, and does not time it.
         val load = if (optimize > 0) {
             val bundle = File(c.dir, "bundle-O$optimize.tar.gz")
             if (!bundle.exists()) {
@@ -108,7 +112,7 @@ fun main(argv: Array<String>) {
     }
 
     val started = System.nanoTime()
-    val passes = drive(args) { pass, chunk, chunks -> // pass 0 validates (and warms the OS caches); it is not recorded
+    val passes = drive(args) { pass, chunk, chunks -> // pass 0 validates the cases and warms the OS caches. The harness does not record it.
         val pool = Executors.newFixedThreadPool(workers)
         val freePorts = java.util.concurrent.LinkedBlockingQueue(ports)
         for (c in chunkOf(passOrder(cases, seed, pass), chunk, chunks)) pool.execute {

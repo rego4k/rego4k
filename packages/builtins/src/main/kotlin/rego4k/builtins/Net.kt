@@ -3,7 +3,7 @@ package rego4k.builtins
 import rego4k.*
 import java.math.BigInteger
 
-/** IP address and CIDR handling with Go's net package semantics (no DNS lookups for literals). */
+/** IP address and CIDR functions with the semantics of Go's `net` package. Literals do not cause DNS lookups. */
 internal object Net {
     class Ip(val bytes: ByteArray) {
         val isV4: Boolean get() = bytes.size == 4
@@ -29,11 +29,11 @@ internal object Net {
         return out
     }
 
-    /** Go's IP.String(). */
+    /** Like Go's `IP.String()`. */
     fun format(b: ByteArray): String {
         if (b.size == 4) return b.joinToString(".") { (it.toInt() and 0xff).toString() }
         val groups = IntArray(8) { ((b[2 * it].toInt() and 0xff) shl 8) or (b[2 * it + 1].toInt() and 0xff) }
-        // longest run of zero groups (length >= 2)
+        // Find the longest run of zero groups, with a length of 2 or more.
         var bestStart = -1; var bestLen = 0
         var i = 0
         while (i < 8) {
@@ -73,7 +73,7 @@ internal object Net {
         if (s.isEmpty()) return null
         var str = s
         var tail: ByteArray? = null
-        // embedded IPv4 suffix
+        // An embedded IPv4 suffix
         val lastColon = str.lastIndexOf(':')
         if (lastColon >= 0 && str.substring(lastColon + 1).contains('.')) {
             tail = parseV4(str.substring(lastColon + 1)) ?: return null
@@ -115,13 +115,13 @@ internal object Net {
         return Cidr(ip, prefix)
     }
 
-    /** IPv4-mapped IPv6 networks are treated as IPv4, like OPA does when merging. */
+    /** Treats IPv4-mapped IPv6 networks as IPv4. OPA does the same when it merges networks. */
     private fun normalize(c: Cidr): Cidr =
         if (isV4Mapped(c.ip.bytes) && c.prefix >= 96) Cidr(Ip(c.ip.bytes.copyOfRange(12, 16)), c.prefix - 96) else c
 
     private fun cidrOrFail(s: String): Cidr = parseCidr(s) ?: throw err("invalid CIDR address: $s")
 
-    /** A CIDR, or a bare IP treated as a single-address network. */
+    /** A CIDR, or a bare IP as a network with a single address. */
     private fun cidrOrIp(s: String): Cidr {
         parseIp(s)?.let { return Cidr(it, it.bits) }
         return cidrOrFail(s)
@@ -135,7 +135,7 @@ internal object Net {
         return if (a.prefix <= b.prefix) a.contains(b.network) else b.contains(a.network)
     }
 
-    /** Go's IP.DefaultMask: classful prefix for a bare IPv4 address. */
+    /** Like Go's `IP.DefaultMask`. Returns the classful prefix for a bare IPv4 address. */
     private fun defaultPrefix(ip: Ip): Int {
         val first = ip.bytes[0].toInt() and 0xff
         return when {
@@ -162,7 +162,7 @@ internal object Net {
                 var start = start0
                 while (start <= end) {
                     var prefix = bits
-                    // grow the block while aligned and within range
+                    // Make the block larger while it stays aligned and in the range.
                     while (prefix > 0) {
                         val p = prefix - 1
                         val blockSize = BigInteger.ONE.shiftLeft(bits - p)

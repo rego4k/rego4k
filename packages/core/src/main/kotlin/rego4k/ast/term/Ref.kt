@@ -1,7 +1,7 @@
 package rego4k.ast.term
 
 /**
- * A reference: a [head] followed by a [path] of keys, written with dots or brackets.
+ * A reference. It is a [head] followed by a [path] of keys. Each key uses a dot or brackets.
  *
  * ```rego
  * input.user                  # Ref(Var("input"), [Scalar("user")])
@@ -10,18 +10,21 @@ package rego4k.ast.term
  * f(x).name                   # Ref(Call(Ref(f), [x]), [Scalar("name")]): the head can be any term, here a Call
  * [1, 2, 3][i]                # Ref(ArrayTerm([1, 2, 3]), [Var("i")]): ... or an array
  * ```
- * Call operators are refs as well: `count`, `data.lib.check`.
+ * Call operators are also refs, for example `count` and `data.lib.check`.
  */
 data class Ref(val head: Term, val path: List<Term>) : Term {
-    /** This ref with one more key: `input.user` + `"name"` is `input.user.name`. */
+    /** Returns this ref with one more key. For example, `input.user` + `"name"` gives `input.user.name`. */
     fun append(t: Term) = Ref(head, path + t)
-    /** The head, if it is a plain variable (`input`, `data`, a local, a rule name), else null. */
+    /**
+     * If the head is a plain variable (`input`, `data`, a local variable or a rule name), this is the head.
+     * Otherwise, it is null.
+     */
     val headVar get() = head as? Var
 }
 
 /**
- * The dotted name of a ref made only of a variable and string keys, such as a call operator:
- * `data.lib.check` becomes `"data.lib.check"`, `count` becomes `"count"`.
+ * Returns the dotted name of a ref that has only a variable and string keys, for example a call operator.
+ * Thus `data.lib.check` becomes `"data.lib.check"`, and `count` becomes `"count"`.
  */
 fun refToName(ref: Ref): String = buildString {
     append((ref.head as Var).name)

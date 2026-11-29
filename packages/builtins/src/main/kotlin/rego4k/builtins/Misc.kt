@@ -88,7 +88,7 @@ internal object Misc {
     private fun safeHmac(alg: String, msg: String, key: String): String = try {
         hmac(alg, msg, key)
     } catch (e: IllegalArgumentException) {
-        // empty keys are rejected by SecretKeySpec; HMAC with an empty key equals HMAC with a zero block
+        // `SecretKeySpec` rejects an empty key. HMAC with an empty key is equal to HMAC with a zero block.
         val mac = Mac.getInstance(alg)
         mac.init(SecretKeySpec(ByteArray(1), alg))
         val blockKey = object : javax.crypto.SecretKey {
@@ -109,7 +109,7 @@ internal object Misc {
         var i = 0
         if (i < s.length && (s[i] == '-' || s[i] == '+')) i++
         while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
-        // an exponent only if followed by digits: "10e" is 10 exa
+        // It is an exponent only if digits follow it: "10e" is 10 exa.
         if (i < s.length && (s[i] == 'e' || s[i] == 'E')) {
             var j = i + 1
             if (j < s.length && (s[j] == '-' || s[j] == '+')) j++

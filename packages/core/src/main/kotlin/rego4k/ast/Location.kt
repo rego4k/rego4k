@@ -1,9 +1,9 @@
 package rego4k.ast
 
 /**
- * Where a node came from in the source: the file name given to the parser, and the 1-based [row] and [col].
+ * The position of a node in the source. It holds the file name that the parser got, and the 1-based [row] and [col].
  *
- * Prints as `file:row`, the form OPA uses in error messages, e.g. `policy.rego:12`.
+ * Its string form is `file:row`, for example `policy.rego:12`. OPA uses this form in error messages.
  *
  * ```rego
  * package app                     # line 1 of policy.rego

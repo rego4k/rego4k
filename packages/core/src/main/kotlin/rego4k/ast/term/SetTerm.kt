@@ -1,7 +1,7 @@
 package rego4k.ast.term
 
 /**
- * A set literal: unordered, with duplicates removed when evaluated.
+ * A set literal. It has no order. When the evaluator evaluates it, the evaluator removes duplicates.
  *
  * ```rego
  * {1, 2, x}               # SetTerm([1, 2, x])

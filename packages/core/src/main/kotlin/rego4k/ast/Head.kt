@@ -3,7 +3,7 @@ package rego4k.ast
 import rego4k.ast.term.*
 
 /**
- * The part of a rule before `if`: what it defines and with what value.
+ * The part of a rule before `if`. It tells what the rule defines and the value that the rule gives.
  *
  * ```rego
  * allow if { ... }                 # Head(ref = allow): value absent, meaning true
@@ -15,14 +15,17 @@ import rego4k.ast.term.*
  * ```
  */
 data class Head(
-    /** Full head ref, e.g. `p`, `p.q[x]`. After compilation, prefixed with `data.<package>`. */
+    /** The full ref of the head, for example `p` or `p.q[x]`. The compiler adds the prefix `data.<package>` to it. */
     val ref: Ref,
-    /** For functions: the parameter terms, which may be patterns such as `f([a, b])`. Null for other rules. */
+    /**
+     * For a function: the parameter terms. They can be patterns, for example `f([a, b])`.
+     * For other rules, it is null.
+     */
     val args: List<Term>? = null,
-    /** For `contains` rules: the member term. */
+    /** For a `contains` rule: the member term. */
     val key: Term? = null,
-    /** The rule's value; null means `true`, as in `allow if { ... }`. */
+    /** The value of the rule. Null means `true`, as in `allow if { ... }`. */
     val value: Term? = null,
-    /** Whether the value was given with `:=` rather than `=`. */
+    /** Whether the rule gives the value with `:=` and not with `=`. */
     val assign: Boolean = false,
 )

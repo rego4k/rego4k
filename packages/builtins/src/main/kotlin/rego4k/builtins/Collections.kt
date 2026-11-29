@@ -28,7 +28,7 @@ internal object Collections {
         }
         sup is SetV && sub is SetV -> sub.all { it in sup }
         sup is Arr && sub is Arr -> {
-            // sub must be a contiguous slice of sup
+            // `sub` must be a contiguous slice of `sup`.
             if (sub.size == 0) true
             else (0..sup.size - sub.size).any { i -> (0 until sub.size).all { j -> sup[i + j] == sub[j] } }
         }
@@ -38,7 +38,7 @@ internal object Collections {
 
     // ------------------------------------------------------------ json.filter / json.remove paths
 
-    /** Parses a path argument: either "a/b/c" or ["a", "b", "c"]. */
+    /** Parses a path argument. The argument is "a/b/c" or ["a", "b", "c"]. */
     private fun parsePaths(v: Value): List<List<Value>> {
         val list = items(v) ?: throw OperandTypeException("operand 2 must be one of {set, array} but got ${v.typeName}")
         return list.map { p ->

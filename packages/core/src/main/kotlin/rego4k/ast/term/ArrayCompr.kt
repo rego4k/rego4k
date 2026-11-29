@@ -3,7 +3,7 @@ package rego4k.ast.term
 import rego4k.ast.*
 
 /**
- * An array comprehension: [head] collected for every solution of [body], in order.
+ * An array comprehension. It collects [head] for each solution of [body], in order.
  *
  * ```rego
  * [x * 2 | some x in [1, 2, 3]]
