@@ -4,6 +4,7 @@ import rego4k.*
 import rego4k.ast.*
 import rego4k.ast.term.*
 import rego4k.compile.RuleNode
+import rego4k.value.*
 
 // Refs and the data document: base data, virtual documents from rules, and `with` overrides of data.
 

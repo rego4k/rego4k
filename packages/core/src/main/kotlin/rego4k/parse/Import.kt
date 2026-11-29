@@ -4,7 +4,7 @@ import parser4k.Parser
 import parser4k.inOrder
 import parser4k.map
 import parser4k.optional
-import rego4k.Str
+import rego4k.value.Str
 import rego4k.ast.Import
 import rego4k.ast.term.Scalar
 import rego4k.ast.term.Var

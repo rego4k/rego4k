@@ -7,6 +7,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+import rego4k.value.*
 
 /** `http.send`, with `java.net.http`. It supports the common request options. It accepts the caching options but ignores them. */
 internal object HttpSend {

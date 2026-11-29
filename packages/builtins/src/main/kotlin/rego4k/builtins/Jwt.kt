@@ -29,6 +29,7 @@ import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import rego4k.value.*
 
 /** PEM, JWK and signature helpers that the JWT and X.509 builtins share. */
 internal object Keys {

@@ -1,6 +1,6 @@
 package rego4k.compile
 
-import rego4k.Str
+import rego4k.value.Str
 import rego4k.ast.term.Ref
 import rego4k.ast.term.Scalar
 import rego4k.ast.term.Term

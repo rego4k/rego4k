@@ -9,6 +9,7 @@ import rego4k.*
 import rego4k.encoding.JsonWriter
 import java.math.BigDecimal
 import java.math.BigInteger
+import rego4k.value.*
 
 /** YAML text and [Value]s, with snakeyaml. The results and the error messages are the same as Go's YAML library in OPA. */
 internal object Yaml {

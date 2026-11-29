@@ -8,6 +8,7 @@ import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Base64
+import rego4k.value.*
 
 internal object Encoding {
     private val b64 = Base64.getEncoder()

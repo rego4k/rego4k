@@ -4,6 +4,7 @@ import rego4k.encoding.*
 import rego4k.*
 import java.math.BigDecimal
 import java.math.BigInteger
+import rego4k.value.*
 
 /** RFC 6902 JSON Patch for Rego values. Sets can be containers. */
 internal object JsonPatch {

@@ -8,6 +8,7 @@ import java.security.MessageDigest
 import java.util.regex.Pattern
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import rego4k.value.*
 
 internal object Glob {
     /** Translates a gobwas/glob pattern into a regex. */

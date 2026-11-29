@@ -8,6 +8,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import rego4k.value.*
 
 /** `providers.aws.sign_req`. It signs a request with AWS Signature Version 4, as `internal/providers/aws` in OPA does. */
 internal object Aws {

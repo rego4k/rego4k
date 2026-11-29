@@ -4,6 +4,7 @@ import rego4k.encoding.RegoText
 import rego4k.*
 import java.math.BigDecimal
 import java.math.BigInteger
+import rego4k.value.*
 
 internal fun String.cps(): IntArray = codePoints().toArray()
 internal fun IntArray.str(from: Int = 0, to: Int = size) = String(this, from, to - from)

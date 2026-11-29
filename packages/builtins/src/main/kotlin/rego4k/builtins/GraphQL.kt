@@ -1,6 +1,7 @@
 package rego4k.builtins
 
 import rego4k.*
+import rego4k.value.*
 
 /**
  * GraphQL support for the `graphql.*` builtins. It follows github.com/vektah/gqlparser/v2, which OPA uses.

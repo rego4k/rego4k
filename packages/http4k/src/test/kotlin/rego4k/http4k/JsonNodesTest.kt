@@ -36,6 +36,6 @@ class JsonNodesTest {
 
     @Test
     fun `an unpaired surrogate becomes U+FFFD, as in Go`() {
-        assertEquals(rego4k.Str("a�b"), Jackson.toValue(Jackson.string("a\uD800b")))
+        assertEquals(rego4k.value.Str("a�b"), Jackson.toValue(Jackson.string("a\uD800b")))
     }
 }

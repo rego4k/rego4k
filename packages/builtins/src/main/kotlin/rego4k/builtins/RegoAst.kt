@@ -5,6 +5,7 @@ import rego4k.ast.*
 import rego4k.ast.term.*
 import rego4k.ast.exprkind.*
 import rego4k.parse.RegoParser
+import rego4k.value.*
 
 /** `rego.parse_module` returns the parsed module as OPA AST JSON. This object also has the query-level fallbacks for `rego.metadata.*`. */
 internal object RegoAst {

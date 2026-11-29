@@ -5,6 +5,7 @@ import rego4k.*
 import rego4k.ast.*
 import rego4k.ast.term.*
 import rego4k.ast.exprkind.*
+import rego4k.value.*
 
 // Terms: variables, collections, comprehensions, template strings and lists of terms.
 

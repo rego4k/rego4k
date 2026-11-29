@@ -1,9 +1,9 @@
 package rego4k.compile
 
-import rego4k.Arr
-import rego4k.Obj
-import rego4k.Str
-import rego4k.Value
+import rego4k.value.Arr
+import rego4k.value.Obj
+import rego4k.value.Str
+import rego4k.value.Value
 import rego4k.ast.Module
 import rego4k.ast.Rule
 

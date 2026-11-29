@@ -10,6 +10,7 @@ import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import rego4k.value.*
 
 /**
  * Times native OPA (the Go binary) over the benchmark cases.

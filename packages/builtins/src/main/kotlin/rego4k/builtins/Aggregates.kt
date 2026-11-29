@@ -2,6 +2,7 @@ package rego4k.builtins
 
 import rego4k.encoding.RegoText
 import rego4k.*
+import rego4k.value.*
 
 internal object Aggregates {
     private fun numbers(args: List<Value>): List<Num> {

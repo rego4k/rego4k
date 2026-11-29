@@ -7,7 +7,7 @@ import parser4k.map
 import parser4k.oneOf
 import parser4k.zeroOrMore
 import rego4k.Builtins
-import rego4k.Value
+import rego4k.value.Value
 import rego4k.ast.Import
 import rego4k.ast.Module
 import rego4k.ast.Rule

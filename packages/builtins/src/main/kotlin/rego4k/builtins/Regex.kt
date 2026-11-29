@@ -4,6 +4,7 @@ import rego4k.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
+import rego4k.value.*
 
 internal object Regex {
     private val cache = ConcurrentHashMap<String, Pattern>()

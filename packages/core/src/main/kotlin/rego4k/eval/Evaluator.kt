@@ -5,6 +5,7 @@ import rego4k.compile.CompiledPolicy
 import rego4k.compile.CompiledQuery
 import rego4k.compile.RuleNode
 import java.util.IdentityHashMap
+import rego4k.value.*
 
 /** The continuation for a solution. To stop the enumeration, return false. */
 internal typealias K = () -> Boolean

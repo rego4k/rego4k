@@ -6,7 +6,7 @@ import parser4k.inOrder
 import parser4k.map
 import parser4k.oneOf
 import parser4k.optional
-import rego4k.Bool
+import rego4k.value.Bool
 import rego4k.ast.Body
 import rego4k.ast.Head
 import rego4k.ast.Rule

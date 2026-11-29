@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import rego4k.value.*
 
 class RegoApiTest {
     private val policy = Rego(StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }).compile(

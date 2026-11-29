@@ -1,6 +1,7 @@
 package rego4k.yaml
 
 import rego4k.*
+import rego4k.value.*
 
 /**
  * The `yaml.*` builtins of OPA: `yaml.unmarshal`, `yaml.marshal` and `yaml.is_valid`. They use snakeyaml, so they

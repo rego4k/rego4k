@@ -1,6 +1,6 @@
 package rego4k.ast.term
 
-import rego4k.Value
+import rego4k.value.Value
 
 /**
  * A literal: `null`, a boolean, a number or a string.

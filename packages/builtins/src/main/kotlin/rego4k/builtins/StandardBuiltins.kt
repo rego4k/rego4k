@@ -1,6 +1,7 @@
 package rego4k.builtins
 
 import rego4k.*
+import rego4k.value.*
 
 /**
  * OPA's standard library: the builtins of OPA, the operators included, except the `yaml.*` builtins.

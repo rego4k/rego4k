@@ -1,5 +1,7 @@
 package rego4k
 
+import rego4k.value.*
+
 /** The facilities that a builtin can use during one query. The engine makes one context for each query. */
 class BuiltinContext internal constructor(
     /** The builtins of the engine. A builtin can use another builtin with [call], for example `yaml.unmarshal`. */

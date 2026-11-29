@@ -4,11 +4,11 @@ import parser4k.Output
 import parser4k.Parser
 import parser4k.map
 import parser4k.oneOf
-import rego4k.Bool
-import rego4k.Null
-import rego4k.Num
+import rego4k.value.Bool
+import rego4k.value.Null
+import rego4k.value.Num
 import rego4k.RegoException
-import rego4k.Str
+import rego4k.value.Str
 import rego4k.ast.term.Scalar
 import rego4k.ast.term.Term
 import rego4k.parse.Grammar

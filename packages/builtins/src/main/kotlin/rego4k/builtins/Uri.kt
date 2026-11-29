@@ -1,6 +1,7 @@
 package rego4k.builtins
 
 import rego4k.*
+import rego4k.value.*
 
 /** A port of the parts of Go's `net/url.Parse` that `uri.parse` returns. */
 internal object GoUrl {

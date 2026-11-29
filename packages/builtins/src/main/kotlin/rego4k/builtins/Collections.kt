@@ -1,6 +1,7 @@
 package rego4k.builtins
 
 import rego4k.*
+import rego4k.value.*
 
 internal object Collections {
     private fun items(v: Value): List<Value>? = when (v) {

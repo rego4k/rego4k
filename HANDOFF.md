@@ -83,6 +83,8 @@ The modules are:
 `./gradlew check` runs the tests and the unused-code check. The compiler treats all warnings as errors.
 
 These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins/src/main/kotlin/rego4k`:
+- `value/`: The Rego values. `Value.kt` holds the sealed class, the OPA order and `index`. Each subclass
+  (`Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj`, `SetV`) has its own file.
 - `parse/`: The parser4k grammar. `RegoParser` has the entry points.
   - `parse/`, `parse/term/` and `parse/exprkind/` have the same structure as the AST packages. The parser for an
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,

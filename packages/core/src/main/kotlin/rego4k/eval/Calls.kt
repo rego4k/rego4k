@@ -4,6 +4,7 @@ import rego4k.*
 import rego4k.ast.*
 import rego4k.ast.term.*
 import rego4k.compile.RuleNode
+import rego4k.value.*
 
 // Calls: builtins, user functions and `with` overrides of functions.
 

@@ -1,6 +1,7 @@
 package rego4k.bench
 
 import rego4k.builtins.StandardBuiltins
+import rego4k.value.*
 import rego4k.yaml.YamlBuiltins
 import rego4k.*
 import java.io.File
