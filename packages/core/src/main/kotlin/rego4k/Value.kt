@@ -1,5 +1,6 @@
 package rego4k
 
+import rego4k.encoding.RegoText
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.TreeMap
@@ -23,7 +24,7 @@ sealed class Value : Comparable<Value> {
     /** The Rego type name, as `type_name` returns it. */
     abstract val typeName: String
 
-    override fun toString(): String = Rego.format(this)
+    override fun toString(): String = RegoText.format(this)
 }
 
 data object Null : Value() {

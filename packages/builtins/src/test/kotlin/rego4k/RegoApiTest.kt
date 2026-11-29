@@ -24,7 +24,7 @@ class RegoApiTest {
     """.trimIndent()
 
     private fun <NODE> roundTrip(json: Json<NODE>) {
-        val rego = Rego(json) { builtins(StandardBuiltins.all); builtin("hello", 1) { args -> Str("hello ${args.str(0)}") } }
+        val rego = Rego(json, StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })
         val compiled = rego.compile(mapOf("example.rego" to policy))
         val data = json.parse("""{"admins": ["alice"]}""")
 
@@ -44,14 +44,14 @@ class RegoApiTest {
 
     @Test
     fun `sets and non-string keys come out as JSON`() {
-        val out = Rego(Jackson) { builtins(StandardBuiltins.all) }.compile(mapOf("p.rego" to "package p\ns := {3, 1, 2}\no := {1: \"a\"}"))
+        val out = Rego(Jackson, StandardBuiltins.all).compile(mapOf("p.rego" to "package p\ns := {3, 1, 2}\no := {1: \"a\"}"))
             .eval("[data.p.s, data.p.o]")
         assertEquals(Jackson.parse("""[[1, 2, 3], {"1": "a"}]"""), out)
     }
 
     @Test
     fun `the engine has only the builtins that you register`() {
-        val rego = Rego(Jackson) { builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] } }
+        val rego = Rego(Jackson, Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))
         val policy = rego.compile(mapOf("p.rego" to "package p\nx := pick(true, \"yes\", \"no\")"))
         assertEquals(Jackson.parse("\"yes\""), policy.eval("data.p.x"))
 

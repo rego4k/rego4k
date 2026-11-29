@@ -203,7 +203,7 @@ object JsonWriter {
         return sb
     }
 
-    fun keyString(k: Value) = if (k is Str) k.value else Rego.format(k)
+    fun keyString(k: Value) = if (k is Str) k.value else RegoText.format(k)
 
     fun quote(s: String, sb: StringBuilder, escapeHtml: Boolean = true) {
         sb.append('"')

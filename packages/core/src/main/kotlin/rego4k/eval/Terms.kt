@@ -1,5 +1,6 @@
 package rego4k.eval
 
+import rego4k.encoding.RegoText
 import rego4k.*
 import rego4k.ast.*
 import rego4k.ast.term.*
@@ -71,7 +72,7 @@ internal fun Evaluator.evalTemplate(t: TemplateString, i: Int, sb: StringBuilder
     } else evalTerm(part as Term, ctx, env) { values += it; true }
     val text = when {
         values.isEmpty() -> "<undefined>"
-        else -> values.first().let { if (it is Str) it.value else Rego.format(it) }
+        else -> values.first().let { if (it is Str) it.value else RegoText.format(it) }
     }
     val len = sb.length
     sb.append(text)

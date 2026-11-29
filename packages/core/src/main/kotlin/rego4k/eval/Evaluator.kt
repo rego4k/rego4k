@@ -17,7 +17,7 @@ internal typealias KV = (Value) -> Boolean
  */
 class Evaluator internal constructor(
     internal val policy: CompiledPolicy,
-    internal val builtins: Map<String, Builtin>,
+    internal val builtins: Builtins,
     internal val baseData: Value,
 ) {
     internal val root: RuleNode get() = policy.root

@@ -1,5 +1,6 @@
 package rego4k.builtins
 
+import rego4k.encoding.RegoText
 import rego4k.encoding.*
 import rego4k.*
 import java.math.BigDecimal
@@ -38,9 +39,8 @@ internal object Encoding {
         var i = 0
         while (i < s.length) {
             if (s[i] == '%') {
-                if (i + 2 >= s.length + 0 && i + 2 > s.length - 1 + 1) throw err("invalid URL escape ${Rego.quote(s.substring(i))}")
                 val h = s.substring(i + 1, minOf(s.length, i + 3))
-                if (h.length < 2 || !h.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) throw err("invalid URL escape ${Rego.quote(s.substring(i, minOf(s.length, i + 3)))}")
+                if (h.length < 2 || !h.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) throw err("invalid URL escape ${RegoText.quote(s.substring(i, minOf(s.length, i + 3)))}")
                 i += 3
             } else i++
         }

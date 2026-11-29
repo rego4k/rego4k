@@ -1,5 +1,6 @@
 package rego4k
 
+import rego4k.encoding.JsonWriter
 import rego4k.builtins.StandardBuiltins
 import rego4k.encoding.*
 import org.junit.jupiter.api.AfterAll
@@ -124,7 +125,7 @@ class OpaConformanceTest {
     private fun viaJson(v: Value): Value = when (v) {
         is SetV -> Arr(v.map { viaJson(it) })
         is Arr -> Arr(v.items.map { viaJson(it) })
-        is Obj -> Obj(v.entries.map { (k, x) -> Str(if (k is Str) k.value else Rego.toJson(k)) to viaJson(x) })
+        is Obj -> Obj(v.entries.map { (k, x) -> Str(if (k is Str) k.value else JsonWriter.write(k).toString()) to viaJson(x) })
         else -> v
     }
 

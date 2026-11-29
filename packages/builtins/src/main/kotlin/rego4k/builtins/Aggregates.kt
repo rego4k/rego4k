@@ -1,5 +1,6 @@
 package rego4k.builtins
 
+import rego4k.encoding.RegoText
 import rego4k.*
 
 internal object Aggregates {
@@ -67,13 +68,13 @@ internal object Types {
                     val s = v.value
                     val bare = s.lowercase().trimStart('+', '-')
                     if (bare == "inf" || bare == "infinity" || bare == "nan")
-                        throw OperandTypeException("operand 1 must be a valid number string but got ${Rego.quote(s)}")
+                        throw OperandTypeException("operand 1 must be a valid number string but got ${RegoText.quote(s)}")
                     if (s.isEmpty() || s.startsWith("0x") || s.startsWith("0X") || s.contains('_'))
-                        throw err("strconv.ParseFloat: parsing ${Rego.quote(s)}: invalid syntax")
+                        throw err("strconv.ParseFloat: parsing ${RegoText.quote(s)}: invalid syntax")
                     try {
                         Num(java.math.BigDecimal(s.removePrefix("+")), s.removePrefix("+"))
                     } catch (e: NumberFormatException) {
-                        throw err("strconv.ParseFloat: parsing ${Rego.quote(s)}: invalid syntax")
+                        throw err("strconv.ParseFloat: parsing ${RegoText.quote(s)}: invalid syntax")
                     }
                 }
                 else -> throw typeError(1, v, "null", "boolean", "number", "string")

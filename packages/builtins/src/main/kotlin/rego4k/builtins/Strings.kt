@@ -1,5 +1,6 @@
 package rego4k.builtins
 
+import rego4k.encoding.RegoText
 import rego4k.*
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -190,7 +191,7 @@ internal object GoFmt {
             }
         }
         is Str -> StrArg(v.value)
-        else -> StrArg(Rego.format(v))
+        else -> StrArg(RegoText.format(v))
     }
 
     private fun typeName(a: Arg) = when (a) {
