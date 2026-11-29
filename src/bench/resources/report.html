@@ -95,6 +95,7 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
     <p class="sub">Each pass ran every case once per engine, in a fresh random order. A flat line means the result doesn't depend on which pass you look at; the shaded band is the 95% t-interval across passes.</p>
     <div class="legend" id="pass-legend"></div>
     <svg class="chart" id="passes"></svg>
+    <p class="sub" id="pass-note" style="margin-top:8px"></p>
     <h3 style="font-size:14px;margin:18px 0 2px">Host speed over the run</h3>
     <p class="sub">A fixed CPU workload (the canary) timed before every chunk of work, independently of the engines. A flat line means the machine ran at the same speed throughout; steps would mean power saving, throttling or other load, which interleaving spreads across all engines alike.</p>
     <svg class="chart" id="canary"></svg>
@@ -173,7 +174,12 @@ const fmtX = r => (r >= 10 ? d3.format(".0f")(r) : r >= 1 ? d3.format(".2~f")(r)
 function logTicks([lo, hi], max = 8) {
   const out = [];
   for (let p = Math.floor(Math.log10(lo)) - 1; p <= Math.ceil(Math.log10(hi)); p++) for (const m of [1, 2, 5]) { const v = m * 10 ** p; if (v >= lo && v <= hi) out.push(+v.toPrecision(3)); }
-  return out.length > max ? out.filter(v => String(v).replace(/[0.]/g, "")[0] === "1") : out;
+  if (out.length > max) return out.filter(v => String(v).replace(/[0.]/g, "")[0] === "1");
+  if (out.length >= 4) return out;
+  // a narrow domain: use more steps per decade
+  const fine = [];
+  for (let p = Math.floor(Math.log10(lo)) - 1; p <= Math.ceil(Math.log10(hi)); p++) for (const m of [1, 1.5, 2, 3, 4, 5, 6, 8]) { const v = m * 10 ** p; if (v >= lo && v <= hi) fine.push(+v.toPrecision(3)); }
+  return fine;
 }
 const speed = r => r < 1 ? `${d3.format(".1f")(1 / r)}× faster` : r > 1 ? `${d3.format(".1f")(r)}× slower` : "parity";
 const fmtNs = ns => ns >= 1e9 ? d3.format(".3~s")(ns / 1e9) + " s" : ns >= 1e6 ? d3.format(".3~r")(ns / 1e6) + " ms" : ns >= 1e3 ? d3.format(".3~r")(ns / 1e3) + " µs" : d3.format(".3~r")(ns) + " ns";
@@ -271,9 +277,17 @@ function passes() {
       .attr("fill", color(s.e)).attr("fill-opacity", 0.12);
     svg.append("path").datum(s.pts).attr("fill", "none").attr("stroke", color(s.e)).attr("stroke-width", 2).attr("d", d3.line().x(p => x(p.p)).y(p => y(p.v)));
     svg.selectAll(null).data(s.pts).join("circle").attr("cx", p => x(p.p)).attr("cy", p => y(p.v)).attr("r", 3.5).attr("fill", color(s.e)).attr("stroke", css("--surface-1")).attr("stroke-width", 2);
-    const last = s.pts[s.pts.length - 1];
-    svg.append("text").attr("class", "label").attr("x", x(last.p) + 10).attr("y", y(last.v)).attr("dy", "0.35em").text(`${SHORT[s.e]} ${fmtX(s.c.geomean)}`);
   }
+  // end labels, nudged apart so they don't overlap
+  const labels = series.map(s => ({ s, y: y(s.pts[s.pts.length - 1].v) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + 15);
+  for (const l of labels) svg.append("text").attr("class", "label").attr("x", x(n) + 10).attr("y", l.y).attr("dy", "0.35em").text(`${SHORT[l.s.e]} ${fmtX(l.s.c.geomean)}`);
+  // say so when an engine's figure is still moving across passes
+  const moving = series.filter(s => s.pts.length >= 3 && Math.abs(s.pts[s.pts.length - 1].v / s.pts[0].v - 1) > 0.1);
+  d3.select("#pass-note").html(moving.map(s => {
+    const a = s.pts[0].v, b = s.pts[s.pts.length - 1].v;
+    return `<b>${esc(SHORT[s.e])} was still ${b < a ? "getting faster" : "getting slower"}</b> across the recorded passes (${fmtX(a)} → ${fmtX(b)} native's time), so it hadn't reached a steady state: its last pass (${fmtX(b)}) is the better estimate of where it settles, and the suite figure, which averages the passes, ${b < a ? "understates" : "overstates"} its speed.`;
+  }).join("<br>"));
   // crosshair
   const cross = svg.append("line").attr("y1", m.t).attr("y2", H - m.b).attr("stroke", css("--axis")).attr("opacity", 0);
   svg.append("rect").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b).attr("fill", "transparent")
