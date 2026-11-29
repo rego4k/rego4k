@@ -11,7 +11,10 @@ import rego4k.parse.RegoParser
 
 /**
  * The entry point. Rego takes an http4k [Json] implementation as a parameter.
- * Thus documents go in and come out as Jackson, Gson, Moshi or other nodes.
+ * Thus documents (input, data and results) go in and come out as Jackson, Gson, Moshi or other nodes.
+ * Rego converts each node to a [Value] and back, with [toValue] and [fromValue]. It does not read or write JSON text.
+ * The JSON text that policies read and write (for example `json.unmarshal`) is the job of
+ * [rego4k.encoding.JsonReader] and [rego4k.encoding.JsonWriter], which give the same results as OPA.
  *
  * The engine has no builtins of its own. Each function that a policy calls is a builtin that you register here.
  * This includes operators such as `==` and `+`.

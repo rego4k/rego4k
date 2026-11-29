@@ -3,7 +3,24 @@ package rego4k.encoding
 import rego4k.*
 import java.math.BigDecimal
 
-/** A minimal JSON reader that produces [Value]s. It keeps numbers exact. */
+/**
+ * Reads JSON text into a [Value], with the same results as Go's `encoding/json` gives in OPA.
+ *
+ * Use this reader for JSON text that a policy reads: `json.unmarshal`, `json.is_valid`, JWT headers and payloads,
+ * `http.send` response bodies, and the schemas of `json.match_schema`. The results of these builtins must be the same
+ * as in OPA, and they must not change with the JSON library of the application. Thus this reader does not use a JSON
+ * library. The [Rego] API uses an http4k `Json` for a different purpose: it takes and gives the documents
+ * (input, data, results) as nodes of the application's JSON library, and it does not read or write JSON text.
+ *
+ * The differences from a general JSON library:
+ * - **Numbers stay exact.** A number becomes a [Num] with a `BigDecimal`, as OPA keeps the JSON text of a number.
+ *   Some libraries change numbers to `Double` (Moshi does this for all numbers). If the exponent of a number is
+ *   larger than [MAX_EXPONENT], the reader rejects the number, as OPA does.
+ * - **The error messages are Go's.** For example `invalid character 'x' after top-level value` and
+ *   `unexpected end of JSON input`. Builtins show these messages in their errors, and the conformance tests examine them.
+ * - **Strings are valid Unicode.** An unpaired surrogate (in an escape such as `\ud800`, or in the text) becomes
+ *   U+FFFD, because a Go string cannot hold it. [sanitize] does the same for strings that come from other sources.
+ */
 class JsonReader(private val s: String) {
     private var i = 0
 
@@ -150,7 +167,23 @@ class JsonReader(private val s: String) {
     }
 }
 
-/** A JSON writer. For OPA values, it gives the same output as Go's `encoding/json`. */
+/**
+ * Writes a [Value] as JSON text. The text is the same as Go's `encoding/json` writes in OPA.
+ *
+ * Use this writer for JSON text that a policy makes or that a builtin sends: `json.marshal`,
+ * `json.marshal_with_options`, `http.send` request bodies, AWS request signatures and JWTs. A signature
+ * covers the exact bytes, so the bytes must be the same as in OPA. See [JsonReader] for the reason that this
+ * code does not use a JSON library.
+ *
+ * The output:
+ * - It is compact: there are no spaces. [pretty] gives the indented form of `json.MarshalIndent`.
+ * - Object keys are in order of their code points, as Go sorts map keys. A key that is not a string
+ *   becomes its Rego text, for example `{1: "a"}` becomes `{"1":"a"}`.
+ * - Sets become arrays, in the order of the set.
+ * - `<`, `>` and `&` become `\u003c`, `\u003e` and `\u0026` if `escapeHtml` is true, as in Go's `json.Marshal`.
+ *   U+2028 and U+2029 always become escapes. Other control characters become `\u00XX`.
+ * - Numbers have the form of [Num.format], for example `1`, `1.5` and `1e30`.
+ */
 object JsonWriter {
     fun write(v: Value, sb: StringBuilder = StringBuilder(), escapeHtml: Boolean = true): StringBuilder {
         when (v) {
