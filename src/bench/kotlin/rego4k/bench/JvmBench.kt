@@ -12,13 +12,13 @@ import kotlin.random.Random
  * visit an engine is set up (compile / instantiate, untimed), warmed for `warmupMs`, then run in a loop for
  * `sampleMs`; the sample is the mean time per evaluation. A pass therefore gives one sample per case and
  * engine, and the passes give the repeated measurements the report's confidence intervals come from.
+ * Under the Interleave driver (`--serve`) the passes arrive in chunks, alternating with the other engines.
  *
- * Flags: --engines=rego4k,wasm --passes=10 --warmupMs=20 --sampleMs=20 --limit=N --out=jvm.json --seed=1
+ * Flags: --engines=rego4k,wasm --passes=10 --warmupMs=20 --sampleMs=20 --limit=N --out=jvm.json --seed=1 --serve
  */
 fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
     val engines = args.str("engines", "rego4k,wasm").split(',')
-    val passes = args.int("passes", 10)
     val warmupMs = args.int("warmupMs", 20)
     val sampleMs = args.int("sampleMs", 20)
     val out = File(args.benchDir, args.str("out", "jvm.json"))
@@ -65,11 +65,10 @@ fun main(argv: Array<String>) {
             samples.remove(name to c.id)
         }
     }
+    val seed = args.int("seed", 1)
     val started = System.nanoTime()
-    for (pass in 0..passes) { // pass 0 is a JIT warm-up pass and is not recorded
-        val t0 = System.nanoTime()
-        for (c in runnable.shuffled(rnd)) for (name in engines.shuffled(rnd)) visit(c, name, record = pass > 0)
-        System.err.println("pass $pass/$passes done in ${(System.nanoTime() - t0) / 1_000_000_000}s")
+    val passes = drive(args) { pass, chunk, chunks -> // pass 0 warms the JIT and is not recorded
+        for (c in chunkOf(passOrder(runnable, seed, pass), chunk, chunks)) for (name in engines.shuffled(rnd)) visit(c, name, record = pass > 0)
     }
     System.err.println("timing took ${(System.nanoTime() - started) / 1_000_000_000}s (sink $sink)")
 

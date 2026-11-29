@@ -10,8 +10,6 @@ import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
-import kotlin.random.Random
 
 /**
  * Times native OPA (the Go binary) over the benchmark cases.
@@ -23,16 +21,15 @@ import kotlin.random.Random
  * encoding, so it is comparable to the JVM harness's prepared-query loop. A sample is the mean of that
  * timer over the requests made in `sampleMs`, after `warmupMs` of warm-up requests.
  *
- * Flags: --passes=10 --warmupMs=20 --sampleMs=20 --workers=4 --limit=N --out=native.json --seed=1
+ * Flags: --passes=10 --warmupMs=20 --sampleMs=20 --workers=1 --limit=N --out=native.json --seed=1 --serve
  */
 fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
-    val passes = args.int("passes", 10)
     val warmupMs = args.int("warmupMs", 20)
     val sampleMs = args.int("sampleMs", 20)
-    val workers = args.int("workers", 4)
+    val workers = args.int("workers", 1)
     val out = File(args.benchDir, args.str("out", "native.json"))
-    val rnd = Random(args.int("seed", 1))
+    val seed = args.int("seed", 1)
     val cases = loadManifest(args.benchDir).let { all -> all.take(args.int("limit", all.size)) }
     val opa = File(args.toolsDir, "opa").absolutePath
     val version = ProcessBuilder(opa, "version").start().inputStream.bufferedReader().readLine().removePrefix("Version: ")
@@ -94,19 +91,16 @@ fun main(argv: Array<String>) {
     }
 
     val started = System.nanoTime()
-    for (pass in 0..passes) { // pass 0 validates (and warms the OS caches); it is not recorded
-        val t0 = System.nanoTime()
+    val passes = drive(args) { pass, chunk, chunks -> // pass 0 validates (and warms the OS caches); it is not recorded
         val pool = Executors.newFixedThreadPool(workers)
-        val done = AtomicInteger()
         val freePorts = java.util.concurrent.LinkedBlockingQueue(ports)
-        for (c in cases.shuffled(rnd)) pool.execute {
+        for (c in chunkOf(passOrder(cases, seed, pass), chunk, chunks)) pool.execute {
             val port = freePorts.take()
             try { visit(c, port, record = pass > 0) } finally { freePorts.put(port) }
-            if (done.incrementAndGet() % 500 == 0) System.err.println("  pass $pass: ${done.get()}/${cases.size}")
         }
         pool.shutdown(); pool.awaitTermination(10, TimeUnit.HOURS)
-        if (pass == 0) System.err.println("native: " + cases.groupingBy { status["native" to it.id]!!.substringBefore(':') }.eachCount())
-        System.err.println("pass $pass/$passes done in ${(System.nanoTime() - t0) / 1_000_000_000}s")
+        if (pass == 0 && chunk == chunks - 1)
+            System.err.println("native: " + cases.groupingBy { status["native" to it.id]?.substringBefore(':') ?: "not run" }.eachCount())
     }
     System.err.println("timing took ${(System.nanoTime() - started) / 1_000_000_000}s")
 

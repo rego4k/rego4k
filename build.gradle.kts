@@ -121,6 +121,8 @@ val fetchBenchTools by tasks.registering {
     }
 }
 val benchDir = layout.buildDirectory.dir("bench")
+fun graalJava() = listOf("graalvm/bin/java", "graalvm/Contents/Home/bin/java").map { benchTools.file(it).asFile }
+    .let { c -> c.firstOrNull { it.exists() } ?: c[0] }.absolutePath
 fun benchTask(name: String, main: String, desc: String, graal: Boolean = false, vararg extra: String) =
     tasks.register<JavaExec>(name) {
         group = "benchmark"; description = desc
@@ -129,7 +131,7 @@ fun benchTask(name: String, main: String, desc: String, graal: Boolean = false, 
         mainClass.set(main)
         maxHeapSize = "4g"
         jvmArgs("-Xss512m")
-        if (graal) executable = listOf("graalvm/bin/java", "graalvm/Contents/Home/bin/java").map { benchTools.file(it).asFile }.let { c -> c.firstOrNull { it.exists() } ?: c[0] }.absolutePath
+        if (graal) executable = graalJava()
         args(opaTestsDir.get().asFile.absolutePath, benchDir.get().asFile.absolutePath, benchTools.asFile.absolutePath, *extra)
         (project.findProperty("benchArgs") as String?)?.let { args(it.split(' ')) }
     }
@@ -138,6 +140,30 @@ benchTask("benchJvm", "rego4k.bench.JvmBenchKt", "Times rego4k and OPA wasm (Gra
 benchTask("benchJvmHotspot", "rego4k.bench.JvmBenchKt", "Times rego4k only on the default (HotSpot) JDK", false, "--engines=rego4k", "--out=jvm-hotspot.json")
 benchTask("benchNative", "rego4k.bench.NativeBenchKt", "Times native OPA with opa bench")
 benchTask("benchReport", "rego4k.bench.ReportKt", "Writes build/bench/report.html")
+
+// The full benchmark: every engine in its own long-lived worker, interleaved chunk by chunk (see Interleave.kt).
+// -PbenchArgs goes to the driver (--passes, --chunks, --seed); -PworkerArgs to every worker (--warmupMs, --sampleMs, --limit).
+val hotspotJava = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
+tasks.register<JavaExec>("bench") {
+    group = "benchmark"
+    description = "Times native OPA, rego4k + OPA wasm on GraalVM, and rego4k on HotSpot, interleaved; then writes the report"
+    dependsOn(fetchOpaTests, fetchBenchTools, "benchClasses")
+    classpath = bench.runtimeClasspath
+    mainClass.set("rego4k.bench.InterleaveKt")
+    finalizedBy("benchReport")
+    doFirst {
+        val dirs = listOf(opaTestsDir, benchDir).map { it.get().asFile.absolutePath } + benchTools.asFile.absolutePath
+        val cp = bench.runtimeClasspath.asPath
+        val hs = hotspotJava.get().executablePath.asFile.absolutePath
+        val workerArgs = (project.findProperty("workerArgs") as String?)?.split(' ') ?: emptyList()
+        fun worker(name: String, java: String, heap: String, main: String, vararg extra: String) =
+            listOf("--worker", name, java, "-Xmx$heap", "-Xss512m", "-cp", cp, "rego4k.bench.$main") + dirs + extra + workerArgs
+        args(dirs + ((project.findProperty("benchArgs") as String?)?.split(' ') ?: emptyList()) +
+            worker("native", hs, "1g", "NativeBenchKt") +
+            worker("graalvm", graalJava(), "4g", "JvmBenchKt") +
+            worker("hotspot", hs, "3g", "JvmBenchKt", "--engines=rego4k", "--out=jvm-hotspot.json"))
+    }
+}
 
 // Debug helper: ./gradlew -q opaCase -Pnote='aggregates/count' prints compiled rules and the result of one case.
 tasks.register<JavaExec>("opaCase") {

@@ -95,3 +95,43 @@ class BenchArgs(args: Array<String>) {
     fun int(name: String, default: Int) = flags[name]?.toInt() ?: default
     fun double(name: String, default: Double) = flags[name]?.toDouble() ?: default
 }
+
+/** The case order for one pass: a fresh shuffle per pass, reproducible from the seed. */
+fun <T> passOrder(items: List<T>, seed: Int, pass: Int): List<T> = items.shuffled(kotlin.random.Random(seed * 7919L + pass))
+
+/** Chunk [chunk] of [chunks] near-equal consecutive slices of [items]. */
+fun <T> chunkOf(items: List<T>, chunk: Int, chunks: Int): List<T> =
+    items.subList(items.size * chunk / chunks, items.size * (chunk + 1) / chunks)
+
+/**
+ * Runs the timing passes. Pass 0 is an unrecorded warm-up; passes 1..N are recorded.
+ *
+ * Standalone, runs passes 0..`--passes` back to back. With `--serve`, it is a worker for the Interleave
+ * driver instead: it prints `ready`, then reads commands from stdin, `run <pass> <chunk> <chunks>` (run that
+ * slice of that pass) and `finish`, printing `ok` after each `run`. Returns the number of recorded passes.
+ */
+fun drive(args: BenchArgs, run: (pass: Int, chunk: Int, chunks: Int) -> Unit): Int {
+    if (args.str("serve", "false") == "true") {
+        println("ready"); System.out.flush()
+        var maxPass = 0
+        val input = System.`in`.bufferedReader()
+        while (true) {
+            val line = input.readLine() ?: break
+            val p = line.trim().split(' ')
+            when (p[0]) {
+                "run" -> { run(p[1].toInt(), p[2].toInt(), p[3].toInt()); maxPass = maxOf(maxPass, p[1].toInt()) }
+                "finish" -> return maxPass
+                else -> error("unknown command: $line")
+            }
+            println("ok"); System.out.flush()
+        }
+        return maxPass
+    }
+    val passes = args.int("passes", 10)
+    for (pass in 0..passes) {
+        val t0 = System.nanoTime()
+        run(pass, 0, 1)
+        System.err.println("pass $pass/$passes done in ${(System.nanoTime() - t0) / 1_000_000_000}s")
+    }
+    return passes
+}

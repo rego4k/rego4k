@@ -452,7 +452,9 @@ function method() {
     <li><b>${esc(LABEL.native || "OPA native")}</b>: <code>opa run --server</code> per case visit; the time is the server's own <code>timer_rego_query_eval_ns</code> metric for a cached prepared query, which excludes HTTP, input parsing and result encoding. ${n.workers ?? 1} server at a time, GOMAXPROCS=${n.gomaxprocs ?? "?"}.</li>
     ${h ? `<li><b>${esc(LABEL["rego4k-hotspot"])}</b>: the rego4k harness again on the default HotSpot JDK (C2), for a JIT comparison.</li>` : ""}
   </ul>
-  <p><b>Sampling.</b> One warm-up pass (not recorded), then ${j.passes ?? "?"} recorded passes over the whole suite, each in a fresh random order of cases and engines.
+  <p><b>Sampling.</b> One warm-up pass (not recorded), then ${j.passes ?? "?"} recorded passes over the whole suite, each in a fresh random order of cases.
+  Each engine runs in its own long-lived process, and the engines are <b>interleaved</b>: every pass is split into chunks, and each chunk is run by every engine in turn,
+  in a random order, one engine at a time. So all engines are measured across the same span of time, and any drift on the host affects them alike.
   On every visit an engine is set up untimed, warmed for ${j.warmupMs ?? "?"} ms, then timed for ${j.sampleMs ?? "?"} ms; the sample is the mean time per evaluation in that window.
   So each case has one sample per pass and engine.</p>
   <p><b>Statistics.</b> Per case, the engine's median sample over passes. Suite figure: geometric mean over cases of (engine median ÷ native median), with a 95% bootstrap CI from resampling cases (4000 resamples).

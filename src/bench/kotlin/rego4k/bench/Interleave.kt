@@ -1,0 +1,66 @@
+package rego4k.bench
+
+import java.io.File
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+import kotlin.random.Random
+
+/**
+ * Runs the engine workers (NativeBench, JvmBench on GraalVM, JvmBench on HotSpot, ...) side by side so that
+ * their measurements are spread over the same time span: each pass is split into chunks, and every chunk
+ * is run by each worker in turn, in a fresh random order of workers. Any drift on the host then affects
+ * all engines alike instead of whichever happened to run at the time.
+ *
+ * Only one worker runs at a time; the others wait, idle, keeping their warmed-up JITs.
+ *
+ * Usage: Interleave <suite> <benchDir> <tools> [--passes=10] [--chunks=10] [--seed=1]
+ *        --worker <name> <command...> [--worker <name> <command...>]...
+ * Each worker command is started with `--serve` appended; see [drive] for the protocol.
+ */
+fun main(argv: Array<String>) {
+    val split = argv.indexOf("--worker").also { require(it > 0) { "no --worker given" } }
+    val args = BenchArgs(argv.copyOfRange(0, split))
+    val passes = args.int("passes", 10)
+    val chunks = args.int("chunks", 10)
+    val rnd = Random(args.int("seed", 1))
+
+    class Worker(val name: String, cmd: List<String>) {
+        val log = File(args.benchDir, "worker-$name.log")
+        val proc: Process = ProcessBuilder(cmd + "--serve").redirectError(log).start()
+        private val out = proc.inputStream.bufferedReader()
+        private val inp = proc.outputStream.bufferedWriter()
+        /** Waits for [reply], skipping any other output. */
+        fun await(reply: String) {
+            while (true) {
+                val line = out.readLine() ?: error("worker $name exited (exit code ${proc.waitFor()}); see $log")
+                if (line == reply) return
+            }
+        }
+        fun send(cmd: String) { inp.write(cmd); inp.newLine(); inp.flush() }
+    }
+
+    val workers = mutableListOf<Worker>()
+    var i = split
+    while (i < argv.size) {
+        check(argv[i] == "--worker") { "expected --worker at ${argv[i]}" }
+        val end = (i + 1 until argv.size).firstOrNull { argv[it] == "--worker" } ?: argv.size
+        workers += Worker(argv[i + 1], argv.slice(i + 2 until end))
+        i = end
+    }
+    fun log(msg: String) = println("${LocalTime.now().truncatedTo(ChronoUnit.SECONDS)} $msg")
+    try {
+        // start-up: the JVM workers validate every case first (untimed, so they may overlap)
+        for (w in workers) { w.await("ready"); log("${w.name} ready") }
+        for (pass in 0..passes) {
+            val t0 = System.nanoTime()
+            for (chunk in 0 until chunks) for (w in workers.shuffled(rnd)) {
+                w.send("run $pass $chunk $chunks"); w.await("ok")
+            }
+            log("pass $pass/$passes done in ${(System.nanoTime() - t0) / 1_000_000_000}s" + if (pass == 0) " (warm-up, not recorded)" else "")
+        }
+        for (w in workers) { w.send("finish"); check(w.proc.waitFor() == 0) { "worker ${w.name} failed; see ${w.log}" } }
+        log("all workers finished")
+    } finally {
+        workers.forEach { it.proc.destroy() }
+    }
+}
