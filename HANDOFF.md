@@ -70,6 +70,11 @@ The modules are:
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
   - This module holds the conformance tests, because these tests need both modules.
 - `bench`: The benchmark (see below).
+- `tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
+  - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
+  - It does not examine overrides, `main` functions, constants and inline functions.
+
+`./gradlew check` runs the tests and the unused-code check. The compiler treats all warnings as errors.
 
 These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins/src/main/kotlin/rego4k`:
 - `parse/`: The parser4k grammar. `RegoParser` has the entry points.
@@ -82,9 +87,15 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - A keyword can start a ref (`not.foo`).
   - `contains(` is a call.
   - `import future.keywords.and|or|not` or `import rego.v2` enables `and`, `or` and `not { }`.
-- `compile/Compiler.kt`: Name resolution, scopes, the order of expressions for safety, and the RuleNode tree.
-  - The compiler gives each local in a nested scope a unique name `name$N`.
-  - The compiler moves each function arg that is not a pattern into an equality in the body.
+- `compile/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (a tree of `RuleNode`s with
+  `CompiledRule`s), and queries into a `CompiledQuery`.
+  - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`), `Conflicts.kt`,
+    `Paths.kt` (data paths of packages and heads), `Vars.kt` (the vars of terms and expressions).
+  - `resolve/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
+    The compiler gives each local in a nested scope a unique name `name$N`. It moves each function arg that is not
+    a pattern into an equality in the body.
+  - `safety/`: `Safety.kt` orders each body so that an expression comes after the expressions that bind its vars.
+    `Outputs.kt` gives the vars that an expression binds. `Evaluable.kt` tells if a term can be evaluated.
 - `eval/`: A CPS evaluator over a mutable Env with undo.
   - `Evaluator.kt` holds the state and `query`. The other files hold the evaluation as extension functions
     on `Evaluator`, one file for each part:

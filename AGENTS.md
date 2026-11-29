@@ -4,6 +4,37 @@ These instructions are for all coding agents. `CLAUDE.md` imports this file.
 
 Read `HANDOFF.md` first. It gives the goal, the layout and the current status.
 
+## Code: make it obviously correct
+
+> "There are two ways of constructing a software design: One way is to make it so simple that there are
+> obviously no deficiencies, and the other way is to make it so complicated that there are no obvious
+> deficiencies." — C. A. R. Hoare
+
+This applies to agents as much as to people. Code that passes the tests is not finished. It is finished when a
+reader can see that it is correct. We care about these qualities:
+
+1. **Simplicity.** Write the simplest code that does the job. Do not add a parameter, a property, a class or
+   a layer for a possible future use. If two functions do almost the same thing, make one function.
+2. **Expressiveness.** Use names from the domain (Rego, OPA, the AST). A reader must understand a function
+   from its name, its parameters and its types, before they read its body.
+3. **A structure that shows the domain.** A reader must see the concepts of the domain from the file system,
+   before they read a line of code.
+   - Make a package for each concept, and a file for each class or each part of a concept.
+   - Give files and packages the names of the concepts. For example, `parse/` and `compile/resolve/`
+     have the same structure as `ast/`.
+   - If a file gets long, or if it holds more than one concept, divide it.
+4. **No dead code.** Delete code that nothing uses. Do not keep code "in case". The git history keeps it.
+   - `./gradlew check` fails if a declaration has no use (`tools/unused-code`). A use in a test counts:
+     test each public declaration that the library code does not use.
+   - Do not suppress the check. Delete the declaration, or use it.
+5. **No warnings.** The compiler treats all warnings, the extra warnings included, as errors. Correct the cause.
+   Do not suppress a warning unless the code cannot be correct in a different way (for example an unchecked
+   cast of parsed YAML). Then put the suppression on the smallest declaration.
+6. **Show that a refactor keeps the behaviour.** The conformance suite must pass. For a large refactor of the
+   parser or the compiler, also compare the old and the new code on many inputs, and include inputs that fail.
+
+Before you commit, run `./gradlew check`.
+
 ## Writing: use Simplified Technical English
 
 Write all prose in Simplified Technical English (STE, ASD-STE100). This includes:
