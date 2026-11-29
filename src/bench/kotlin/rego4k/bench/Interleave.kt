@@ -48,18 +48,32 @@ fun main(argv: Array<String>) {
         i = end
     }
     fun log(msg: String) = println("${LocalTime.now().truncatedTo(ChronoUnit.SECONDS)} $msg")
+    // Canary: a fixed CPU workload timed before every chunk. If the host slows down (power saving, thermal
+    // throttling, other load), it shows here, independently of the engines. Written to canary.json.
+    val canary = mutableListOf<Pair<Long, Double>>()
+    val started = System.currentTimeMillis()
+    fun canary() {
+        var x = 0L
+        val ns = timeLoop(50) { var h = x; for (k in 0 until 10_000) h = h * 31 + k; x = h }
+        canary += (System.currentTimeMillis() - started) to ns
+        if (x == 42L) println()
+    }
     try {
         // start-up: the JVM workers validate every case first (untimed, so they may overlap)
         for (w in workers) { w.await("ready"); log("${w.name} ready") }
         for (pass in 0..passes) {
             val t0 = System.nanoTime()
             for (chunk in 0 until chunks) for (w in workers.shuffled(rnd)) {
+                canary()
                 w.send("run $pass $chunk $chunks"); w.await("ok")
             }
             log("pass $pass/$passes done in ${(System.nanoTime() - t0) / 1_000_000_000}s" + if (pass == 0) " (warm-up, not recorded)" else "")
         }
         for (w in workers) { w.send("finish"); check(w.proc.waitFor() == 0) { "worker ${w.name} failed; see ${w.log}" } }
         log("all workers finished")
+        File(args.benchDir, "canary.json").writeText("[" + canary.joinToString(",") { (t, ns) -> "[$t,${String.format(java.util.Locale.ROOT, "%.1f", ns)}]" } + "]")
+        val cs = canary.drop(canary.size / 10).map { it.second }.sorted() // skip the first 10%: JIT warm-up of the canary itself
+        if (cs.isNotEmpty()) log("canary: median ${"%.0f".format(cs[cs.size / 2])} ns, max/min ${"%.2f".format(cs.last() / cs.first())}")
     } finally {
         workers.forEach { it.proc.destroy() }
     }

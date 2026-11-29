@@ -28,6 +28,7 @@ fun main(argv: Array<String>) {
                 "cases" to Arr((o["cases"] as Arr).items.map { c -> c as Obj
                     fun ren(x: Value) = Obj((x as Obj).entries.map { (k, v) -> Str(rename[(k as Str).value] ?: k.value) to v })
                     c.with(Str("status"), ren(c["status"]!!)).with(Str("samples"), ren(c["samples"]!!))
+                        .let { x -> c["warmupMs"]?.let { w -> x.with(Str("warmupMs"), ren(w)) } ?: x }
                 }))
         }
     val files = listOfNotNull(load("native.json"), load("native-tuned.json", mapOf("native" to "native-tuned")), load("jvm.json"),
@@ -140,6 +141,7 @@ fun main(argv: Array<String>) {
         "headToHeads" to Arr(listOf("wasm", "wasm-O1", "native-tuned").filter { it in order && "rego4k" in order }.mapNotNull { compare("rego4k", it) }),
         "absolute" to Arr(absolute),
         "coverage" to Arr(coverage),
+        "canary" to (File(dir, "canary.json").takeIf { it.exists() }?.let { parseJson(it.readText()) } ?: Arr.EMPTY),
         "warmup" to Arr(warmup),
         "wasmUnsupported" to Arr(unsupportedReasons),
         "cases" to Arr(rows),

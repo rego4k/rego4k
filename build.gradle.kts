@@ -163,7 +163,7 @@ tasks.register<JavaExec>("bench") {
         args(dirs + ((project.findProperty("benchArgs") as String?)?.split(' ') ?: emptyList()) +
             worker("native", hs, "1g", "NativeBenchKt") +
             worker("native-tuned", hs, "1g", "NativeBenchKt", "--optimize=1", "--gogc=400", "--port=18281", "--out=native-tuned.json") +
-            worker("graalvm", graalJava(), "4g", "JvmBenchKt", "--engines=rego4k,wasm", jvm = listOf("-XX:ReservedCodeCacheSize=1g")) +
+            worker("graalvm", graalJava(), "8g", "JvmBenchKt", "--engines=rego4k,wasm", jvm = listOf("-XX:ReservedCodeCacheSize=1g")) +
             // -Photspot=true adds rego4k on the default HotSpot JDK
             (if (project.hasProperty("hotspot")) worker("hotspot", hs, "3g", "JvmBenchKt", "--engines=rego4k", "--out=jvm-hotspot.json") else emptyList()))
     }

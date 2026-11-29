@@ -95,6 +95,9 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
     <p class="sub">Each pass ran every case once per engine, in a fresh random order. A flat line means the result doesn't depend on which pass you look at; the shaded band is the 95% t-interval across passes.</p>
     <div class="legend" id="pass-legend"></div>
     <svg class="chart" id="passes"></svg>
+    <h3 style="font-size:14px;margin:18px 0 2px">Host speed over the run</h3>
+    <p class="sub">A fixed CPU workload (the canary) timed before every chunk of work, independently of the engines. A flat line means the machine ran at the same speed throughout; steps would mean power saving, throttling or other load, which interleaving spreads across all engines alike.</p>
+    <svg class="chart" id="canary"></svg>
   </section>
 
   <section>
@@ -279,6 +282,26 @@ function passes() {
       cross.attr("x1", x(p)).attr("x2", x(p)).attr("opacity", 1);
       showTip(ev, `<div class="t">Pass ${p}</div>` + series.map(s => row(sw(s.e) + SHORT[s.e], s.pts[p - 1] ? fmtX(s.pts[p - 1].v) : "–")).join(""));
     }).on("mouseleave", () => { cross.attr("opacity", 0); hideTip(); });
+}
+
+function canaryChart() {
+  const svg = d3.select("#canary"); svg.selectAll("*").remove();
+  const pts = (DATA.canary || []).map(([t, ns]) => ({ t: t / 60000, ns }));
+  if (pts.length < 3) { svg.attr("height", 0); d3.select(svg.node().previousElementSibling).style("display", "none"); d3.select(svg.node().previousElementSibling.previousElementSibling).style("display", "none"); return; }
+  const W = width(svg), H = 170, m = { t: 10, r: 24, b: 34, l: 64 };
+  svg.attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
+  const steady = pts.slice(Math.floor(pts.length / 10)), med = d3.median(steady, p => p.ns);
+  const x = d3.scaleLinear().domain(d3.extent(pts, p => p.t)).range([m.l, W - m.r]);
+  const y = d3.scaleLinear().domain([0, Math.max(med * 2, d3.max(steady, p => p.ns))]).nice().range([H - m.b, m.t]);
+  svg.append("g").attr("class", "grid").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat(v => fmtNs(v)));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(8).tickFormat(v => v + " min"));
+  svg.append("path").datum(pts).attr("fill", "none").attr("stroke", css("--text-secondary")).attr("stroke-width", 2).attr("d", d3.line().x(p => x(p.t)).y(p => y(Math.min(p.ns, y.domain()[1]))));
+  svg.append("text").attr("class", "label").attr("x", W - m.r).attr("y", y(med) - 6).attr("text-anchor", "end").text(`median ${fmtNs(med)}`);
+  const cross = svg.append("line").attr("y1", m.t).attr("y2", H - m.b).attr("stroke", css("--axis")).attr("opacity", 0);
+  svg.append("rect").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b).attr("fill", "transparent")
+    .on("mousemove", ev => { const t = x.invert(d3.pointer(ev)[0]); const p = pts.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);
+      cross.attr("x1", x(p.t)).attr("x2", x(p.t)).attr("opacity", 1); showTip(ev, `<div class="t">${d3.format(".1f")(p.t)} min into the run</div>` + row("canary", fmtNs(p.ns)) + row("vs median", d3.format("+.0%")(p.ns / med - 1))); })
+    .on("mouseleave", () => { cross.attr("opacity", 0); hideTip(); });
 }
 
 function significance() {
@@ -513,7 +536,7 @@ function warmupChart() {
 }
 const fmtMs = ms => ms == null || isNaN(ms) ? "–" : ms >= 60000 ? d3.format(".1f")(ms / 60000) + " min" : ms >= 1000 ? d3.format(".2~r")(ms / 1000) + " s" : d3.format(".0f")(ms) + " ms";
 
-function render() { intro(); tiles(); forest(); passes(); significance(); histograms(); scatters(); categories(); coverage(); warmupChart(); table(); method(); }
+function render() { intro(); tiles(); forest(); passes(); canaryChart(); significance(); histograms(); scatters(); categories(); coverage(); warmupChart(); table(); method(); }
 document.getElementById("filter").addEventListener("input", table);
 document.getElementById("theme").addEventListener("click", () => {
   const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;

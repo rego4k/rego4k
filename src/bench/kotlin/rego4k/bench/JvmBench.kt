@@ -72,8 +72,32 @@ fun main(argv: Array<String>) {
     }
     val seed = args.int("seed", 1)
     val started = System.nanoTime()
+    /**
+     * After the warm-up pass: cycle through every case until the engine's median time per evaluation stops
+     * improving: at least 5 rounds, and until 3 rounds in a row each improve it by less than 2%. GraalWasm compiles each policy's functions through one
+     * shared background queue, which runs far behind once hundreds of policies are queued; a single visit can't
+     * tell "steady" from "waiting to be compiled", but the median across all cases can.
+     */
+    fun converge(name: String) {
+        val maxRounds = args.int("convergeRounds", 40)
+        var prev = Double.MAX_VALUE
+        var flat = 0
+        for (round in 1..maxRounds) {
+            val t0 = System.nanoTime()
+            val times = runnable.filter { status[name to it.id] == "ok" }.mapNotNull { c ->
+                try { runners[name]!!.open(c).use { inst -> timeLoop(20) { sink += inst.eval() } } } catch (e: Throwable) { null }
+            }.sorted()
+            if (times.isEmpty()) return
+            val median = times[times.size / 2]
+            System.err.println("converging $name: round $round median ${"%.0f".format(median)} ns (${(System.nanoTime() - t0) / 1_000_000_000}s)")
+            flat = if (median > prev * 0.98) flat + 1 else 0
+            prev = minOf(prev, median)
+            if (round >= 5 && flat >= 3) return
+        }
+    }
     val passes = drive(args) { pass, chunk, chunks -> // pass 0 warms the JIT and is not recorded
         for (c in chunkOf(passOrder(runnable, seed, pass), chunk, chunks)) for (name in engines.shuffled(rnd)) visit(c, name, record = pass > 0)
+        if (pass == 0 && chunk == chunks - 1) engines.forEach { converge(it) }
     }
     System.err.println("timing took ${(System.nanoTime() - started) / 1_000_000_000}s (sink $sink)")
 
@@ -125,10 +149,21 @@ class Rego4kRunner : Runner {
     }
 }
 
-/** OPA's wasm build of the case; [optimized] uses the `opa build -O=1` one. */
+/**
+ * OPA's wasm build of the case; [optimized] uses the `opa build -O=1` one.
+ *
+ * Each case's instance is kept for the whole run (a policy is loaded once and evaluated many times, as in a
+ * real deployment). Closing contexts between visits let GraalWasm's shared, compiled module be garbage
+ * collected once hundreds of policies were in play, so visits randomly started back in the interpreter.
+ */
 class WasmRunner(private val optimized: Boolean) : Runner {
+    private val instances = HashMap<String, Instance>()
+    override fun open(c: BenchCase): Instance = instances.getOrPut(c.id) { load(c) }.let { inst ->
+        object : Instance by inst { override fun close() {} }
+    }
+
     override val label = "OPA wasm${if (optimized) " -O=1" else ""} (GraalWasm ${org.graalvm.polyglot.Engine.create().use { it.version }})"
-    override fun open(c: BenchCase): Instance {
+    private fun load(c: BenchCase): Instance {
         val file = if (optimized) c.wasmO1 else c.wasm
         if (!file.exists()) throw OpaWasm.UnsupportedPolicy("opa build failed")
         val w = OpaWasm.load(file, c.dataJson)
