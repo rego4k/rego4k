@@ -1,0 +1,55 @@
+package rego4k.parse.term
+
+import parser4k.Output
+import parser4k.Parser
+import parser4k.char
+import parser4k.inOrder
+import parser4k.oneOf
+import rego4k.ast.term.Term
+import rego4k.parse.Grammar
+import rego4k.parse.parser
+import rego4k.parse.space
+import rego4k.parse.token
+
+/**
+ * A term, with all its operators. The precedence levels, from the lowest:
+ *
+ * | Level | Operators | Builtins |
+ * |---|---|---|
+ * | [term] | `in` | `internal.member_2` |
+ * | [union] | `\|` | `or` |
+ * | [intersection] | `&` | `and` |
+ * | [comparison] | `==` `!=` `<=` `>=` `<` `>` | `equal` `neq` `lte` `gte` `lt` `gt` |
+ * | [sum] | `+` `-` | `plus` `minus` |
+ * | [product] | `*` `/` `%` | `mul` `div` `rem` |
+ * | [unary] | `-x` | `minus` |
+ *
+ * `=` and `:=` are not term operators: they make a unification expression (see `exprkind/TermExpr.kt`).
+ */
+internal val Grammar.term: Parser<Term> by parser { binaryOperators(union, listOf("in" to "internal.member_2")) }
+internal val Grammar.union: Parser<Term> by parser { binaryOperators(intersection, listOf("|" to "or")) }
+internal val Grammar.intersection: Parser<Term> by parser { binaryOperators(comparison, listOf("&" to "and")) }
+internal val Grammar.comparison: Parser<Term> by parser {
+    binaryOperators(sum, listOf("==" to "equal", "!=" to "neq", "<=" to "lte", ">=" to "gte", "<" to "lt", ">" to "gt"))
+}
+internal val Grammar.sum: Parser<Term> by parser { binaryOperators(product, listOf("+" to "plus", "-" to "minus")) }
+internal val Grammar.product: Parser<Term> by parser { binaryOperators(unary, listOf("*" to "mul", "/" to "div", "%" to "rem")) }
+
+/** A term with no operators and no suffixes. */
+internal val Grammar.primary: Parser<Term> by parser { oneOf(templateString, scalar, variable, brackets, braces, parens) }
+
+/** `(t)`, or `(k, v in xs)`. */
+private val Grammar.parens: Parser<Term> by parser {
+    Parser { input ->
+        val open = inOrder(char('('), space).parse(input) ?: return@Parser fail(input, "'('")
+        val first = term.parse(open.nextInput) ?: return@Parser null
+        var t = first.payload
+        var cur = first.nextInput
+        inOrder(space, char(','), space, term).parse(cur)?.let { out ->
+            val (_, _, _, right) = out.payload
+            keyValueMembership(t, right, location(input.offset))?.let { t = it; cur = out.nextInput }
+        }
+        val close = inOrder(space, token(")")).parse(cur) ?: return@Parser null
+        Output(t, close.nextInput)
+    }
+}

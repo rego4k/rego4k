@@ -1,0 +1,34 @@
+package rego4k.parse.exprkind
+
+import parser4k.Output
+import parser4k.Parser
+import parser4k.inOrder
+import rego4k.ast.exprkind.Every
+import rego4k.ast.exprkind.ExprKind
+import rego4k.parse.Grammar
+import rego4k.parse.braceBody
+import rego4k.parse.commaList
+import rego4k.parse.keyword
+import rego4k.parse.lineSpace
+import rego4k.parse.parser
+import rego4k.parse.space
+import rego4k.parse.term.postfixTerm
+import rego4k.parse.term.union
+
+/** `every x in xs { ... }`, or `every k, v in xs { ... }`. */
+internal val Grammar.every: Parser<ExprKind> by parser {
+    Parser { input ->
+        val head = inOrder(keyword("every"), space, commaList(postfixTerm), lineSpace, keyword("in"), space).parse(input)
+            ?: return@Parser null
+        val rest = inOrder(union, space, braceBody).parse(head.nextInput)
+            ?: return@Parser fail(head.nextInput, "every domain and body")
+        val (_, _, terms, _, _, _) = head.payload
+        val (domain, _, body) = rest.payload
+        val kind = when (terms.size) {
+            1 -> Every(null, terms[0], domain, body)
+            2 -> Every(terms[0], terms[1], domain, body)
+            else -> return@Parser fail(input, "every x in xs")
+        }
+        Output(kind, rest.nextInput)
+    }
+}

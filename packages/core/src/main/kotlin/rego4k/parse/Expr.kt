@@ -1,0 +1,33 @@
+package rego4k.parse
+
+import parser4k.Output
+import parser4k.Parser
+import parser4k.inOrder
+import parser4k.map
+import parser4k.oneOf
+import rego4k.ast.Expr
+import rego4k.ast.exprkind.ExprKind
+import rego4k.ast.exprkind.TermExpr
+import rego4k.parse.exprkind.every
+import rego4k.parse.exprkind.logicExpr
+import rego4k.parse.exprkind.some
+import rego4k.parse.exprkind.termExpr
+
+/**
+ * One expression of a body. If the module enables `and`, `or` and `not { }`, the grammar is [logicExpr].
+ * Otherwise it is [simpleExpr].
+ */
+internal val Grammar.expr: Parser<Expr> by parser { Parser { input -> (if (logicOps) logicExpr else simpleExpr).parse(input) } }
+
+/** `[not] (some ... | every ... | term) [with ...]`. `not` cannot come before `some` or `every`. */
+private val Grammar.simpleExpr: Parser<Expr> by parser {
+    Parser { input ->
+        val not = inOrder(keyword("not"), space).parse(input)
+        val start = not?.nextInput ?: input
+        val kind = (if (not == null) oneOf(some, every) else null)?.parse(start)
+            ?: termExpr.map<_, ExprKind> { TermExpr(it) }.parse(start)
+            ?: return@Parser null
+        val with = withs.parse(kind.nextInput)!!
+        Output(Expr(kind.payload, not != null, with.payload, location(input.offset)), with.nextInput)
+    }
+}

@@ -72,7 +72,13 @@ The modules are:
 - `bench`: The benchmark (see below).
 
 These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins/src/main/kotlin/rego4k`:
-- `parse/RegoParser.kt`: The parser4k grammar.
+- `parse/`: The parser4k grammar. `RegoParser` has the entry points.
+  - `parse/`, `parse/term/` and `parse/exprkind/` have the same structure as the AST packages. The parser for an
+    AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
+    because each of them reads more than one AST class that starts in the same way.
+  - Each parser is an extension property on `Grammar`, declared with `by parser { }`. `Grammar` holds the state of
+    one parse: the source text, the furthest failure for the error message, the wildcard counter and `logicOps`.
+  - `term/Term.kt` has the table of operator precedence.
   - A keyword can start a ref (`not.foo`).
   - `contains(` is a call.
   - `import future.keywords.and|or|not` or `import rego.v2` enables `and`, `or` and `not { }`.
