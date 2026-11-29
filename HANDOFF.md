@@ -8,7 +8,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - The user knows the author of parser4k well.
   - The user has a fork at `git@github.com:savagematt/forkhandles.git`.
   - If parser4k does not have a feature, do not work around the gap. Add the feature to the fork, with one branch for each feature, so that upstream can accept it.
-- **JSON:** Users can plug in a JSON library through the http4k `Json<NODE>` interface (`http4k-format-core`). Users select Jackson, Gson, Moshi or a different library.
+- **JSON:** The engine works on `Value`s. The `rego4k-http4k` module converts the nodes of any http4k `Json<NODE>` (Jackson, Gson, Moshi, ...) to Values and back. Core has no JSON library.
 - **Scope (user decision):** The library must execute the **core language**. It must also make it **easy to add builtins in Kotlin**.
   - It is *not* a goal to pass the full OPA suite.
   - The conformance harness has an exclusion list for large builtin areas: JWT, X.509/crypto, GraphQL, JSON Schema, net.cidr, time, uuid, AWS providers, and rego.metadata/parse_module.
@@ -63,12 +63,14 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 - `gradle/libs.versions.toml` holds the versions.
 
 The modules are:
-- `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`/`RegoEngine`, and JSON/YAML encoding (`rego4k.encoding`).
-  - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` or `RegoEngine` as a `Builtins` value, for example `StandardBuiltins.all + Builtin(...)`.
+- `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON/YAML encoding (`rego4k.encoding`). It has no http4k dependency.
+  - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `StandardBuiltins.all + Builtin(...)`.
   - The evaluator itself handles only `=`, `:=`, `print` and `rego.metadata.*`.
 - `packages/builtins` (`rego4k-builtins`): The OPA standard library, `StandardBuiltins.all`.
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
   - This module holds the conformance tests, because these tests need both modules.
+- `packages/http4k` (`rego4k-http4k`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
+  documents of an application that uses an http4k `Json`. It holds the Jackson, Gson and Moshi round-trip tests.
 - `bench`: The benchmark (see below).
 - `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
@@ -114,12 +116,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - GoFmt implements sprintf.
   - GoTime implements Go time layouts.
   - GoUrl is a port of net/url.Parse.
-- `Rego.kt`: The public API (`Rego(json, StandardBuiltins.all + Builtin(...)).compile(...).query(...)`).
-- `RegoEngine.kt`: The engine that works on Values. `Rego` uses it.
+- `Rego.kt`: The public API on Values (`Rego(StandardBuiltins.all + Builtin(...)).compile(...).query(...)`).
 - `Builtins.kt`: The builtins of an engine, by name. A later builtin replaces an earlier builtin with the same name.
-- `encoding/`: `JsonNodes.kt` (http4k `Json` nodes to Values and back), `JsonReader`/`JsonWriter` in `Json.kt`
+- `encoding/`: `JsonReader`/`JsonWriter` in `Json.kt`
   (JSON text, as Go's `encoding/json`), `RegoText.kt` (values as Rego source text) and `Yaml.kt`.
-  - `Compiled.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
+  - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
 - `bench/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
   - See `bench/README.md`.
   - The tools are in `.bench-tools/`. Git ignores this directory.
@@ -167,9 +168,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 
 ## Then
 1. The public API in `rego4k/Rego.kt`:
-   - `Rego(json: Json<NODE>, builtins: Builtins)`
+   - `Rego(builtins: Builtins)`
    - then `.compile(modules)`
-   - then `.query(q, input, data)`, which returns `List<Map<String, NODE>>`
+   - then `.query(q, input, data)`, which returns `List<Map<String, Value>>`
    - and `RegoText.format`.
 2. A conformance JUnit dynamic-test harness. It converts YAML directly to Value and has an exclusion list.
 3. Core builtins: aggregates, strings, sets, objects, arrays, types, casts, json/base64/hex/url,

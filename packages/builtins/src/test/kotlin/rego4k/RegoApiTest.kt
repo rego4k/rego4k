@@ -1,59 +1,49 @@
 package rego4k
 
 import rego4k.builtins.StandardBuiltins
-import org.http4k.format.Gson
-import org.http4k.format.Jackson
-import org.http4k.format.Json
-import org.http4k.format.Moshi
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class RegoApiTest {
-    private val policy = """
-        package example
+    private val policy = Rego(StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }).compile(
+        mapOf(
+            "example.rego" to """
+                package example
 
-        default allow := false
+                default allow := false
 
-        allow if {
-            input.user in data.admins
-        }
+                allow if {
+                    input.user in data.admins
+                }
 
-        greeting := hello(input.user)
-    """.trimIndent()
-
-    private fun <NODE> roundTrip(json: Json<NODE>) {
-        val rego = Rego(json, StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })
-        val compiled = rego.compile(mapOf("example.rego" to policy))
-        val data = json.parse("""{"admins": ["alice"]}""")
-
-        val alice = compiled.query("x = data.example", input = json.parse("""{"user": "alice"}"""), data = data)
-        assertEquals(1, alice.size)
-        assertEquals(json.parse("""{"allow": true, "greeting": "hello alice"}"""), alice[0]["x"])
-
-        val bob = compiled.eval("data.example.allow", input = json.parse("""{"user": "bob"}"""), data = data)
-        assertEquals(json.boolean(false), bob)
-
-        assertNull(compiled.eval("data.example.missing"))
-    }
-
-    @Test fun jackson() = roundTrip(Jackson)
-    @Test fun gson() = roundTrip(Gson)
-    @Test fun moshi() = roundTrip(Moshi)
+                greeting := hello(input.user)
+            """.trimIndent()
+        )
+    )
+    private val data = Obj.of("admins" to Arr(listOf(Str("alice"))))
 
     @Test
-    fun `sets and non-string keys come out as JSON`() {
-        val out = Rego(Jackson, StandardBuiltins.all).compile(mapOf("p.rego" to "package p\ns := {3, 1, 2}\no := {1: \"a\"}"))
-            .eval("[data.p.s, data.p.o]")
-        assertEquals(Jackson.parse("""[[1, 2, 3], {"1": "a"}]"""), out)
+    fun `query gives the bindings of each solution, and eval gives one value`() {
+        val alice = policy.query("x = data.example", input = Obj.of("user" to Str("alice")), data = data)
+        assertEquals(listOf(mapOf("x" to Obj.of("allow" to Bool.TRUE, "greeting" to Str("hello alice")))), alice)
+
+        assertEquals(Bool.FALSE, policy.eval("data.example.allow", input = Obj.of("user" to Str("bob")), data = data))
+        assertNull(policy.eval("data.example.missing"))
     }
 
     @Test
-    fun `the engine has only the builtins that you register`() {
-        val rego = Rego(Jackson, Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))
-        val policy = rego.compile(mapOf("p.rego" to "package p\nx := pick(true, \"yes\", \"no\")"))
-        assertEquals(Jackson.parse("\"yes\""), policy.eval("data.p.x"))
+    fun `a prepared query is compiled one time and evaluated many times`() {
+        val allow = policy.prepare("x = data.example.allow")
+        assertEquals(Bool.TRUE, allow.eval(Obj.of("user" to Str("alice")), data).single()["x"])
+        assertEquals(Bool.FALSE, allow.eval(Obj.of("user" to Str("bob")), data).single()["x"])
+    }
+
+    @Test
+    fun `the engine has only the builtins that you give it`() {
+        val rego = Rego(Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))
+        assertEquals(Str("yes"), rego.compile(mapOf("p.rego" to "package p\nx := pick(true, \"yes\", \"no\")")).eval("data.p.x"))
 
         // Operators are builtins too: without the standard library, `==` is an undefined function.
         val e = assertThrows<RegoException> { rego.compile(mapOf("q.rego" to "package q\ny := 1 == 1")) }

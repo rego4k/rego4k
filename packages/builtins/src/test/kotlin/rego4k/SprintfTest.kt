@@ -1,7 +1,6 @@
 package rego4k
 
 import rego4k.builtins.StandardBuiltins
-import org.http4k.format.Jackson
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -9,8 +8,8 @@ import org.junit.jupiter.params.provider.CsvSource
 /** `sprintf` cases that are not in the OPA suite. The expected values are the output of Go's `fmt`. */
 class SprintfTest {
     private fun sprintf(format: String, arg: String): String {
-        val out = Rego(Jackson, StandardBuiltins.all).compile(emptyMap()).eval("sprintf(\"$format\", [$arg])")
-        return Jackson.text(out!!)
+        val out = Rego(StandardBuiltins.all).compile(emptyMap()).eval("sprintf(\"$format\", [$arg])")
+        return (out as Str).value
     }
 
     @ParameterizedTest(name = "sprintf(\"{0}\", [{1}]) = \"{2}\"")

@@ -4,9 +4,9 @@ import rego4k.builtins.StandardBuiltins
 
 /** Evaluates a query without modules and prints each solution. */
 fun main(args: Array<String>) {
-    val engine = RegoEngine(StandardBuiltins.all)
+    val engine = Rego(StandardBuiltins.all)
     try {
-        engine.compile(emptyMap()).query(args[0], null, strict = true).forEach { println(it) }
+        engine.compile(emptyMap()).query(args[0], strictBuiltinErrors = true).forEach { println(it) }
     } catch (e: RegoException) {
         println(e.fullMessage)
     }

@@ -150,7 +150,7 @@ interface Runner { val label: String; fun open(c: BenchCase): Instance }
 
 class Rego4kRunner : Runner {
     override val label = "rego4k (${System.getProperty("java.vm.name")} ${System.getProperty("java.specification.version")})"
-    private val engine = RegoEngine(StandardBuiltins.all)
+    private val engine = Rego(StandardBuiltins.all)
     override fun open(c: BenchCase): Instance {
         val prepared = engine.compile(c.modules()).prepare("__r = $QUERY")
         val data = parseJson(c.dataJson)

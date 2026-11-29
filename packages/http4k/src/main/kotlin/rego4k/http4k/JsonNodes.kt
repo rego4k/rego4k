@@ -1,11 +1,17 @@
-package rego4k.encoding
+package rego4k.http4k
 
 import org.http4k.format.Json
 import org.http4k.format.JsonType
 import rego4k.*
+import rego4k.encoding.JsonReader
+import rego4k.encoding.JsonWriter
 
 // The conversion between the nodes of an http4k [Json] (Jackson, Gson, Moshi, ...) and [Value]s.
-// The [Rego] API uses it for the documents that go in and come out. No JSON text is read or written here.
+// Use it at the edge of the application: convert the input and data to Values for [Rego], and the results back.
+// The application's JSON library reads and writes the JSON text. Rego never sees it.
+//
+//     val input = Jackson.toValue(Jackson.parse(body))
+//     val result = policy.eval("data.authz.allow", input)?.let { Jackson.fromValue(it) }
 
 /** The [Value] of [node]. A string with an unpaired surrogate gets U+FFFD in its place, as in Go. */
 fun <NODE> Json<NODE>.toValue(node: NODE): Value = when (typeOf(node)) {
@@ -17,11 +23,19 @@ fun <NODE> Json<NODE>.toValue(node: NODE): Value = when (typeOf(node)) {
     JsonType.Null -> Null
 }
 
-/** The node of [v]. Sets become arrays. An object key that is not a string becomes its compact JSON text. */
+/**
+ * The node of [v]. Sets become arrays. An object key that is not a string becomes its compact JSON text.
+ * An integer larger than a `Long` becomes a decimal node: some http4k formats change a `BigInteger` to a `Long`
+ * without a check (Moshi gives a wrong number), but all of them keep a `BigDecimal` or change it to a `Double`.
+ */
 fun <NODE> Json<NODE>.fromValue(v: Value): NODE = when (v) {
     is Null -> nullNode()
     is Bool -> boolean(v.value)
-    is Num -> if (v.isInteger) number(v.value.toBigIntegerExact()) else number(v.value)
+    is Num -> when {
+        !v.isInteger -> number(v.value)
+        v.value.toBigIntegerExact().bitLength() < 64 -> number(v.value.toBigIntegerExact())
+        else -> number(v.value.setScale(0)) // scale 0, so that the text has all the digits and no exponent
+    }
     is Str -> string(v.value)
     is Arr -> array(v.items.map { fromValue(it) })
     is SetV -> array(v.map { fromValue(it) })

@@ -29,7 +29,7 @@ class OpaConformanceTest {
     /** The cases that rego4k does not support on purpose, by note or by `dir/` prefix. Keep this list short. */
     private val excluded: Set<String> = emptySet()
 
-    private val engine = RegoEngine(StandardBuiltins.all)
+    private val engine = Rego(StandardBuiltins.all)
     private val results = ConcurrentLinkedQueue<Triple<String, String, String>>() // note, status, detail
     private val executor = Executors.newCachedThreadPool { r -> Thread(null, r, "opa-case", 512L * 1024 * 1024).apply { isDaemon = true } }
 

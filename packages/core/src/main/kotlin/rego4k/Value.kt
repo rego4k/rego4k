@@ -209,7 +209,7 @@ private fun compareLists(a: List<Value>, b: List<Value>): Int {
  * If there is no such element, returns null.
  */
 fun Value.index(key: Value): Value? = when (this) {
-    is Arr -> (key as? Num)?.toIntOrNull()?.let { if (it >= 0 && it < size) this[it] else null }
+    is Arr -> (key as? Num)?.toIntOrNull()?.let { if (it in 0..<size) this[it] else null }
     is Obj -> this[key]
     is SetV -> if (key in this) key else null
     else -> null

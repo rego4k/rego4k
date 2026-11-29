@@ -11,7 +11,7 @@ import java.io.File
 fun main(args: Array<String>) {
     val root = File(args[0])
     val pattern = Regex(args[1])
-    val engine = RegoEngine(StandardBuiltins.all)
+    val engine = Rego(StandardBuiltins.all)
     root.walkTopDown().filter { it.name.endsWith(".yaml") }.sortedBy { it.path }.forEach { f ->
         val doc = Load(LoadSettings.builder().build()).loadFromString(f.readText()) as Map<String, Any?>
         for (c in doc["cases"] as List<Map<String, Any?>>) {
@@ -25,7 +25,7 @@ fun main(args: Array<String>) {
                     n.rules.forEach { r -> r.elseChain.forEach { println("  rule $path suffix=${r.suffix} head=${it.head}\n     body=${it.body}") } }
                     n.children.forEach { (k, v) -> dump(v, "$path.$k") }
                 }
-                dump(compiled.policy.root, "data")
+                dump(compiled.compiled.root, "data")
                 val tc = OpaConformanceTest()
                 val m = OpaConformanceTest::class.java.getDeclaredMethod("check", Map::class.java)
                 m.isAccessible = true

@@ -1,39 +1,59 @@
 package rego4k
 
-import org.http4k.format.Json
-import rego4k.encoding.fromValue
-import rego4k.encoding.toValue
+import rego4k.ast.Module
+import rego4k.compile.CompiledPolicy
+import rego4k.compile.CompiledQuery
+import rego4k.compile.Compiler
+import rego4k.eval.Evaluator
+import rego4k.parse.RegoParser
 
 /**
- * The entry point. Rego takes an http4k [Json] implementation as a parameter.
- * Thus documents (input, data and results) go in and come out as Jackson, Gson, Moshi or other nodes.
- * Rego converts each node to a [Value] and back (see `encoding/JsonNodes.kt`). It does not read or write JSON text.
- * The JSON text that policies read and write (for example `json.unmarshal`) is the job of
- * [rego4k.encoding.JsonReader] and [rego4k.encoding.JsonWriter], which give the same results as OPA.
+ * The entry point. It parses, compiles and evaluates Rego. The documents (input, data and results) are [Value]s.
+ * To use the nodes of a JSON library, convert them at the edge: the `rego4k-http4k` module does this for any
+ * http4k `Json` (Jackson, Gson, Moshi, ...).
  *
  * The engine has only the [builtins] that you give it. Operators such as `==` and `+` are builtins too.
  * The OPA standard library is one set of builtins (`StandardBuiltins.all`, in the `rego4k-builtins` module).
  * Your own builtins are the same as the standard ones. You can use them together with the standard library or in its place.
  *
  * ```
- * val rego = Rego(Jackson, StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })
+ * val rego = Rego(StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })
  * val policy = rego.compile(mapOf("policy.rego" to source))
- * val results = policy.query("data.example.allow", input = Jackson.parse("""{"user": "bob"}"""))
+ * val allowed = policy.eval("data.example.allow", input = Obj.of("user" to Str("bob")))
  * ```
  */
-class Rego<NODE>(private val json: Json<NODE>, builtins: Builtins = Builtins.NONE) {
-    private val engine = RegoEngine(builtins)
+class Rego(private val builtins: Builtins = Builtins.NONE) {
 
-    fun compile(modules: Map<String, String>): Policy<NODE> = Policy(json, engine.compile(modules))
+    fun compile(modules: Map<String, String>): Policy = compileModules(modules.map { (file, src) -> RegoParser.parseModule(src, file) })
 
-    class Policy<NODE> internal constructor(private val json: Json<NODE>, private val compiled: RegoEngine.Compiled) {
-        /** Runs [query]. Returns one map of variable bindings for each solution. */
-        fun query(query: String, input: NODE? = null, data: NODE? = null, strictBuiltinErrors: Boolean = false): List<Map<String, NODE>> =
-            compiled.query(query, input?.let { json.toValue(it) }, data?.let { json.toValue(it) } ?: Obj.EMPTY, strictBuiltinErrors)
-                .map { row -> row.mapValues { json.fromValue(it.value) } }
+    fun compileModules(modules: List<Module>): Policy = Policy(Compiler(::arity).compile(modules))
+
+    /** Evaluates a constant term, for example an `input_term`. */
+    fun evalTerm(source: String): Value? = compileModules(emptyList()).eval(source)
+
+    private fun arity(name: String): Int? = builtins[name]?.arity ?: if (name == "print") -1 else null
+
+    /** Compiled modules. Run queries against them with [query], [eval] or [prepare]. */
+    inner class Policy internal constructor(val compiled: CompiledPolicy) {
+        /**
+         * Runs [query]. Returns one map of variable bindings for each solution.
+         * If [strictBuiltinErrors] is true, an error in a builtin stops the query. If it is false, the call is undefined.
+         */
+        fun query(query: String, input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false,
+                  context: BuiltinContext = BuiltinContext()): List<Map<String, Value>> =
+            prepare(query).eval(input, data, strictBuiltinErrors, context)
 
         /** Evaluates [query] and returns the value of its single expression. If the value is undefined, returns null. */
-        fun eval(query: String, input: NODE? = null, data: NODE? = null): NODE? =
+        fun eval(query: String, input: Value? = null, data: Value = Obj.EMPTY): Value? =
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
+
+        /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
+        fun prepare(query: String): Prepared = Prepared(Compiler(::arity).compileQuery(RegoParser.parseQuery(query)))
+
+        inner class Prepared internal constructor(private val query: CompiledQuery) {
+            fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false,
+                     context: BuiltinContext = BuiltinContext()): List<Map<String, Value>> =
+                Evaluator(compiled, builtins, data).query(query, input, strictBuiltinErrors, context)
+        }
     }
 }

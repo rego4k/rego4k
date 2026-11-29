@@ -20,7 +20,7 @@ fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
     val opa = File(args.toolsDir, "opa").absolutePath
     val casesDir = File(args.benchDir, "cases").apply { deleteRecursively(); mkdirs() }
-    val engine = RegoEngine(StandardBuiltins.all)
+    val engine = Rego(StandardBuiltins.all)
 
     val suite = loadSuite(args.suiteDir)
     val skipped = HashMap<String, Int>()
