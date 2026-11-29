@@ -2,4 +2,11 @@ package rego4k.ast.term
 
 import rego4k.ast.*
 
+/**
+ * A set comprehension: [head] collected for every solution of [body], without duplicates.
+ *
+ * ```rego
+ * {r | some u in input.users; some r in u.roles}    # every role anyone has
+ * ```
+ */
 data class SetCompr(val head: Term, val body: Body) : Term
