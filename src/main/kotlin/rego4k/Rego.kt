@@ -5,6 +5,7 @@ import org.http4k.format.JsonType
 import rego4k.ast.Module
 import rego4k.builtins.StandardBuiltins
 import rego4k.compile.CompiledPolicy
+import rego4k.compile.CompiledQuery
 import rego4k.compile.Compiler
 import rego4k.eval.Evaluator
 import rego4k.parse.RegoParser
@@ -112,9 +113,15 @@ class RegoEngine(extraBuiltins: List<Builtin> = emptyList()) {
     fun compileModules(modules: List<Module>): Compiled = Compiled(Compiler(::arity).compile(modules))
 
     inner class Compiled internal constructor(val policy: CompiledPolicy) {
-        fun query(query: String, input: Value?, data: Value = Obj.EMPTY, strict: Boolean = false, context: BuiltinContext = BuiltinContext()): List<Map<String, Value>> {
-            val compiled = Compiler(::arity).compileQuery(RegoParser.parseQuery(query))
-            return Evaluator(policy, builtins, data).query(compiled, input, strict, context)
+        fun query(query: String, input: Value?, data: Value = Obj.EMPTY, strict: Boolean = false, context: BuiltinContext = BuiltinContext()): List<Map<String, Value>> =
+            prepare(query).eval(input, data, strict, context)
+
+        /** Parses and compiles [query] once, for repeated evaluation (like OPA's PrepareForEval). */
+        fun prepare(query: String): Prepared = Prepared(Compiler(::arity).compileQuery(RegoParser.parseQuery(query)))
+
+        inner class Prepared internal constructor(private val compiled: CompiledQuery) {
+            fun eval(input: Value?, data: Value = Obj.EMPTY, strict: Boolean = false, context: BuiltinContext = BuiltinContext()): List<Map<String, Value>> =
+                Evaluator(policy, builtins, data).query(compiled, input, strict, context)
         }
     }
 
