@@ -604,7 +604,7 @@ class RegoParser private constructor(private val file: String, private val src: 
         val out = inOrder(kw("default"), ws, ruleHeadRef, optional(args), hws, assignOp, ws, exprTerm).parse(input)
             ?: return@Parser null
         val p = out.payload
-        Output(Rule(Head(p.val3, p.val4, null, p.val8, p.val6), emptyList(), isDefault = true, location = location(input.offset)), out.nextInput)
+        Output(Rule.Default(Head(p.val3, p.val4, null, p.val8, p.val6), location = location(input.offset)), out.nextInput)
     }
 
     private val normalRule: Parser<Rule> = Parser { input ->
@@ -632,10 +632,10 @@ class RegoParser private constructor(private val file: String, private val src: 
             value = value?.payload?.val4,
             assign = value?.payload?.val2 ?: false,
         )
-        val elseRule = elses.foldRight(null as Rule?) { (v, b), next ->
-            Rule(head.copy(value = v?.second ?: Scalar(Bool.TRUE), assign = v?.first ?: false), b, elseRule = next, location = loc)
+        val elseRule = elses.foldRight(null as Rule.Defined?) { (v, b), next ->
+            Rule.Defined(head.copy(value = v?.second ?: Scalar(Bool.TRUE), assign = v?.first ?: false), b, elseRule = next, location = loc)
         }
-        Output(Rule(head, body?.payload ?: emptyList(), elseRule = elseRule, location = loc), cur)
+        Output(Rule.Defined(head, body?.payload ?: emptyList(), elseRule = elseRule, location = loc), cur)
     }
 
     private val packageDecl: Parser<Ref> = inOrder(kw("package"), ws, refTerm).map { it.val3 }
@@ -649,6 +649,11 @@ class RegoParser private constructor(private val file: String, private val src: 
 
     private sealed interface Stmt
     private data class ImportStmt(val i: Import) : Stmt
+    private fun withAnnotations(r: Rule, a: rego4k.Value): Rule = when (r) {
+        is Rule.Default -> r.copy(annotations = a)
+        is Rule.Defined -> r.copy(annotations = a)
+    }
+
     private data class RuleStmt(val r: Rule) : Stmt
 
     private val moduleStmt: Parser<Stmt> = oneOf(
@@ -681,7 +686,7 @@ class RegoParser private constructor(private val file: String, private val src: 
             pkg = parsed.val1,
             imports = stmts.filterIsInstance<ImportStmt>().map { it.i },
             rules = stmts.filterIsInstance<RuleStmt>().map { st ->
-                annotations[st.r.location?.row]?.let { st.r.copy(annotations = Annotations.normalize(it, "rule")) } ?: st.r
+                annotations[st.r.location?.row]?.let { withAnnotations(st.r, Annotations.normalize(it, "rule")) } ?: st.r
             },
             file = file,
             annotations = annotations[pkgLine[0]]?.let { Annotations.normalize(it, "package") },

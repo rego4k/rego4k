@@ -530,16 +530,15 @@ class Evaluator internal constructor(
      * (the member, for `contains` rules) for each solution.
      */
     private fun evalRuleChain(r: CompiledRule, ctx: Ctx, emit: (List<Value>, Value) -> Boolean) {
+        fun emitHead(head: Head, env: Env) = evalList(r.suffix, ctx, env) { path ->
+            val valueTerm = if (r.kind == RuleKind.MULTI) head.key!! else head.value ?: Scalar(Bool.TRUE)
+            evalTerm(valueTerm, ctx, env) { v -> emit(path, v) }
+        }
+        if (r.rule is Rule.Default) { emitHead(r.rule.head, Env()); return }
         for (rule in r.elseChain) {
             var any = false
             val env = Env()
-            evalBody(rule.body, 0, ctx, env) {
-                any = true
-                evalList(r.suffix.let { if (rule === r.rule) it else it }, ctx, env) { path ->
-                    val valueTerm = if (r.kind == RuleKind.MULTI) rule.head.key!! else rule.head.value ?: Scalar(Bool.TRUE)
-                    evalTerm(valueTerm, ctx, env) { v -> emit(path, v) }
-                }
-            }
+            evalBody(rule.body, 0, ctx, env) { any = true; emitHead(rule.head, env) }
             if (any) return
         }
     }

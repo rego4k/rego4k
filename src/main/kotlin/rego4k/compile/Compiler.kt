@@ -16,10 +16,11 @@ class CompiledRule(
     /** Remaining head-ref terms after the ground prefix (may contain vars), e.g. `[x]` for `p[x] := ...`. */
     val suffix: List<Term>,
     val rule: Rule,
-    val elseChain: List<Rule>,
+    /** For a [Rule.Defined]: it and its `else` branches, in order, each resolved on its own. Empty for a [Rule.Default]. */
+    val elseChain: List<Rule.Defined>,
 ) {
     val kind get() = rule.kind
-    val isDefault get() = rule.isDefault
+    val isDefault get() = rule is Rule.Default
     val arity get() = rule.head.args?.size ?: 0
 }
 
@@ -110,10 +111,12 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             }
             for (rule in module.rules) {
                 val resolver = Resolver(globals, arity, query = false, metadata = metadataFor(pkg, rule))
-                val chain = generateSequence(rule) { it.elseRule }.map { resolver.resolveRule(it) }.toList()
-                val head = chain.first().head
-                val (ground, suffix) = headPath(head.ref)
-                val compiled = CompiledRule(ground, suffix, chain.first(), chain)
+                val (resolved, chain) = when (rule) {
+                    is Rule.Default -> resolver.resolveDefault(rule) to emptyList()
+                    is Rule.Defined -> generateSequence(rule) { it.elseRule }.map { resolver.resolveDefined(it) }.toList().let { it.first() to it }
+                }
+                val (ground, suffix) = headPath(resolved.head.ref)
+                val compiled = CompiledRule(ground, suffix, resolved, chain)
                 var node = root
                 compiled.path.forEach { node = node.child(it) }
                 node.rules += compiled
@@ -179,21 +182,30 @@ class Compiler(private val builtinArity: (String) -> Int?) {
 
         fun resolveQuery(body: Body): Body = reorder(resolveBody(body, Scope(null)), emptySet())
 
-        fun resolveRule(rule0: Rule): Rule {
+        fun resolveDefault(rule: Rule.Default): Rule.Default {
+            val scope = Scope(null)
+            val args = rule.head.args?.map { declareArg(it, scope) }
+            return rule.copy(head = resolveHead(rule.head, args, scope))
+        }
+
+        /** Resolves one branch of a rule; its `else` branches are resolved separately, so the result has none. */
+        fun resolveDefined(rule0: Rule.Defined): Rule.Defined {
             val rule = liftArgs(rule0)
             val scope = Scope(null)
             val args = rule.head.args?.map { declareArg(it, scope) }
             val body = resolveBody(rule.body, scope)
-            val head = rule.head.copy(
-                ref = resolveHeadRef(rule.head.ref, scope),
-                args = args,
-                key = rule.head.key?.let { resolveTerm(it, scope) },
-                value = rule.head.value?.let { resolveTerm(it, scope) },
-            )
+            val head = resolveHead(rule.head, args, scope)
             val bound = mutableSetOf<String>()
             args?.forEach { collectVars(it, bound, false) }
             return rule.copy(head = head, body = reorder(body, bound), elseRule = null)
         }
+
+        private fun resolveHead(head: Head, args: List<Term>?, scope: Scope) = head.copy(
+            ref = resolveHeadRef(head.ref, scope),
+            args = args,
+            key = head.key?.let { resolveTerm(it, scope) },
+            value = head.value?.let { resolveTerm(it, scope) },
+        )
 
         private fun isPattern(t: Term): Boolean = when (t) {
             is Var, is Scalar -> true
@@ -203,7 +215,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
         }
 
         /** `f($"{x}") := 1 if { x = "a" }` becomes `f($arg0) := 1 if { x = "a"; $arg0 = $"{x}" }`. */
-        private fun liftArgs(rule: Rule): Rule {
+        private fun liftArgs(rule: Rule.Defined): Rule.Defined {
             val args = rule.head.args ?: return rule
             if (args.all { isPattern(it) }) return rule
             val extra = mutableListOf<Expr>()

@@ -58,9 +58,12 @@ internal object RegoAst {
         h.key?.let { head += Str("key") to term(it) }
         head += Str("value") to term(h.value ?: Scalar(Bool.TRUE))
         if (h.assign) head += Str("assign") to Bool.TRUE
-        val out = mutableListOf<Pair<Value, Value>>(Str("head") to Obj(head), Str("body") to body(r.body.ifEmpty { listOf(Expr(TermExpr(Scalar(Bool.TRUE)))) }))
-        if (r.isDefault) out += Str("default") to Bool.TRUE
-        r.elseRule?.let { out += Str("else") to rule(it) }
+        val body = (r as? Rule.Defined)?.body.orEmpty().ifEmpty { listOf(Expr(TermExpr(Scalar(Bool.TRUE)))) }
+        val out = mutableListOf<Pair<Value, Value>>(Str("head") to Obj(head), Str("body") to body(body))
+        when (r) {
+            is Rule.Default -> out += Str("default") to Bool.TRUE
+            is Rule.Defined -> r.elseRule?.let { out += Str("else") to rule(it) }
+        }
         r.annotations?.let { out += Str("annotations") to Arr(listOf(it)) }
         return Obj(out)
     }

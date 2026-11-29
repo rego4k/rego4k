@@ -22,8 +22,8 @@ import rego4k.ast.term.*
  *     pkg = app.authz,
  *     imports = [Import(data.lib.roles, alias = null)],
  *     rules = [
- *         Rule(Head(ref = allow, value = false, assign = true), body = [], isDefault = true),
- *         Rule(Head(ref = allow), body = [TermExpr(roles.is_admin(input.user))]),
+ *         Rule.Default(Head(ref = allow, value = false, assign = true)),
+ *         Rule.Defined(Head(ref = allow), body = [TermExpr(roles.is_admin(input.user))]),
  *     ],
  *     file = "authz.rego",
  *     annotations = {"scope": "package", "title": "Access policy"},
