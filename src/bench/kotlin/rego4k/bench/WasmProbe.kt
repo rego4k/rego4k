@@ -1,6 +1,5 @@
 package rego4k.bench
 
-import java.io.File
 
 /**
  * Diagnostic: how fast does one case's wasm policy get on GraalWasm, and where does the time go?

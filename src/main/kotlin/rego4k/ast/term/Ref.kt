@@ -1,4 +1,4 @@
-package rego4k.ast
+package rego4k.ast.term
 
 /** `head.path[0].path[1]...`. The head is a Var for plain refs, or any term (call, array, ...). */
 data class Ref(val head: Term, val path: List<Term>) : Term {

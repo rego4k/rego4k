@@ -2,6 +2,8 @@ package rego4k.builtins
 
 import rego4k.*
 import rego4k.ast.*
+import rego4k.ast.term.*
+import rego4k.ast.exprkind.*
 import rego4k.parse.RegoParser
 
 /** `rego.parse_module`: the parsed module as OPA's AST JSON. Also the query-level `rego.metadata.*` fallbacks. */

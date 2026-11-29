@@ -6,6 +6,8 @@ import rego4k.RegoException
 import rego4k.Str
 import rego4k.Value
 import rego4k.ast.*
+import rego4k.ast.term.*
+import rego4k.ast.exprkind.*
 
 /** A rule after compilation: names resolved, locals renamed, bodies reordered for safety. */
 class CompiledRule(

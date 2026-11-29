@@ -6,6 +6,8 @@ import rego4k.Num
 import rego4k.RegoException
 import rego4k.Str
 import rego4k.ast.*
+import rego4k.ast.term.*
+import rego4k.ast.exprkind.*
 import parser4k.Input
 import parser4k.Output
 import parser4k.Parser
