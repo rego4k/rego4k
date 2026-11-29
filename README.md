@@ -1,0 +1,154 @@
+# rego4k
+
+rego4k is an implementation of [Rego](https://www.openpolicyagent.org/docs/latest/policy-language/), the policy
+language of the Open Policy Agent (OPA), in Kotlin. It runs Rego (v1 syntax) in the JVM, with no Go binary, no
+sidecar process and no WebAssembly runtime. It passes all 2538 cases of OPA's v1 conformance suite (OPA v1.23.0).
+
+```kotlin
+val rego = Rego(StandardBuiltins.all + YamlBuiltins.all)
+val policy = rego.compile(mapOf("authz.rego" to source))
+
+val input = Jackson.toValue(Jackson.parse(requestBody))        // rego4k-http4k
+val allowed = policy.eval("data.authz.allow", input) == Bool.TRUE
+```
+
+## Why rego4k exists
+
+OPA is the standard engine for Rego, and it is written in Go. A JVM application has these choices to use it:
+- Call an OPA server (a sidecar or a service). This adds a process, a network call and a deployment.
+- Run OPA's WebAssembly build in a WebAssembly runtime. This needs a runtime, and the WebAssembly build does not
+  include all builtins. The application must supply many of them itself.
+
+rego4k is a third choice: a library that evaluates Rego in the same process, with the same results as OPA.
+
+But the main reason is a different one. We want to see how a policy makes its decision: to step through the Rego,
+and to see which part of the input each step examines. OPA's evaluator is not built for that. An engine that we
+control, in a language and runtime that we know, is. See [Next](#next).
+
+## Modules
+
+| Module | Artifact | Contents |
+|---|---|---|
+| `packages/core` | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
+| `packages/builtins` | `rego4k-builtins` | OPA's standard library: `StandardBuiltins.all`. |
+| `packages/yaml` | `rego4k-yaml` | The `yaml.*` builtins: `YamlBuiltins.all`. The only module that uses snakeyaml. |
+| `packages/http4k` | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
+| `bench` | | The benchmark against native OPA and OPA's WebAssembly build. See [bench/README.md](bench/README.md). |
+| `.tools/unused-code` | | The check that fails the build if a declaration has no use. |
+
+## Decisions
+
+### The engine has no builtins of its own
+
+Core has no builtins, not even `==` or `+`. In Rego, operators are calls of builtins (`a + b` is `plus(a, b)`),
+and the engine treats all of them in the same way. You give an engine its builtins as a `Builtins` value:
+
+```kotlin
+Rego(StandardBuiltins.all)                                               // OPA's library
+Rego(StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })   // and one of your own
+Rego(Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))   // only your own
+```
+
+The standard library is not privileged. `rego4k-builtins` uses only the public API of core. Thus a builtin that you
+write can do everything that a standard builtin can do. To change a standard builtin, add one with the same name:
+the later builtin replaces the earlier one.
+
+### The results are the same as OPA's
+
+A policy must give the same decision in rego4k and in OPA. Teams test policies with `opa test`, and those tests
+must prove something about production. Thus rego4k copies the behaviour of Go and OPA where it is visible to a policy:
+- Arithmetic is exact for integers, and copies Go's `big.Float` for other numbers.
+- `sprintf` copies Go's `fmt`. The time builtins copy Go's time layouts. The URL builtins copy Go's `net/url`.
+- Error messages are OPA's, because builtins show them and the conformance tests examine them.
+
+The conformance suite is the test of this. `./gradlew test` downloads it and runs all of its cases.
+
+### Documents are Values. JSON is at the edge
+
+The engine works on `Value`s: `Null`, `Bool`, `Num` (an exact `BigDecimal`), `Str`, `Arr`, `Obj` and `SetV`.
+It does not read the application's JSON. Convert the documents at the edge of the application. `rego4k-http4k` does
+this for any http4k `Json`, so the application can keep its JSON library.
+
+Rego also reads and writes JSON text inside a policy: `json.unmarshal`, `json.marshal`, JWTs, `http.send` and AWS
+signatures. For this text, core has its own `JsonReader` and `JsonWriter`. They copy Go's `encoding/json`: exact
+numbers, Go's error messages, Go's escapes, sorted keys, and the exact bytes that a signature covers.
+
+We decided not to let an application put its own JSON library behind these builtins. Then the meaning of a policy
+would change with the configuration of the engine. For example, `json.is_valid` could accept JSON that OPA rejects,
+and Moshi would change `9007199254740993` to a `Double`. In an authorization engine, that is a security problem.
+If an application needs different behaviour, it can replace one builtin by name. That change is explicit and visible.
+
+### YAML is optional
+
+snakeyaml has a large CVE surface, so only `rego4k-yaml` uses it. YAML support is the `yaml.*` builtins. Other code
+uses `yaml.unmarshal` if the engine has it:
+- The parser reads `# METADATA` annotation blocks with it. Without it, a block is a parse error that names
+  `rego4k-yaml`. The annotations do not disappear silently.
+- `http.send` decodes YAML responses with it. Without it, the body is not decoded.
+
+### The parser uses parser4k
+
+The parser uses [parser4k](https://github.com/fork-handles/forkhandles/tree/trunk/parser4k) combinators, not a
+parser generator such as ANTLR. The grammar is Kotlin code that we can read, debug and step through.
+If parser4k does not have a feature that we need, we add the feature to parser4k and do not work around the gap.
+
+### The file system shows the domain
+
+A reader must see the concepts of rego4k from the names of its files and packages, before they read a line of code.
+- `ast/`, `ast/term/` and `ast/exprkind/` have one file for each AST class. Each class has KDoc with Rego examples
+  and the AST that each example gives.
+- `parse/` has the same structure as `ast/`: the parser for an AST class is in the file with the same name.
+- `compile/` has the parts of the compiler: `resolve/` (names, with the same structure as the AST) and `safety/`
+  (the order of the expressions in a body).
+- `eval/` has one file for each part of the evaluator: bodies, terms, documents, rules, calls and unification.
+
+### The code must be obviously correct
+
+> "There are two ways of constructing a software design: One way is to make it so simple that there are
+> obviously no deficiencies, and the other way is to make it so complicated that there are no obvious
+> deficiencies." — C. A. R. Hoare
+
+Much of rego4k was written by coding agents. This rule applies to them as much as to people. The build enforces part of it:
+- The compiler treats all warnings as errors.
+- `.tools/unused-code` reads the bytecode of the whole build. It fails the build if a declaration has no use in main
+  code, tests or the benchmark. The Kotlin compiler does not report such declarations.
+- A refactor of the parser or the compiler must give the same results as the old code. We compare the two on
+  thousands of inputs, and include inputs that fail.
+
+Prose (KDoc, comments, Markdown, commit messages) is in Simplified Technical English. See [AGENTS.md](AGENTS.md).
+
+## Performance
+
+The benchmark times each conformance case that has a result, on native OPA, on OPA's WebAssembly build in GraalWasm,
+and on rego4k. It interleaves the engines over the same span of time and repeats each case, for statistical confidence.
+In the last full run (1135 cases, 4 passes), the geometric mean of rego4k's time was 0.27 of native OPA's time
+(95% CI 0.265–0.281). Native OPA with `opa build -O=1` and `GOGC=400` was at 0.38. The WebAssembly build was at 0.33,
+over the 732 cases that it supports without builtins from the host.
+
+These policies are small (microseconds for each evaluation), so the fixed cost of each evaluation is the largest part
+of the time. The results do not show the performance of large policies. See [bench/README.md](bench/README.md) for the method.
+
+## Build
+
+```sh
+./gradlew check       # the tests (with the conformance suite), the warnings, and the unused-code check
+./gradlew bench       # the benchmark; then build/bench/report.html
+```
+
+The build needs JDK 21. `settings.gradle.kts` finds the modules: each directory with a `build.gradle.kts` is a module.
+A module build file has only its dependencies. The convention plugins in `gradle/plugins` supply the rest.
+
+## Next
+
+1. **Bundles and tree shaking.** Build a bundle that holds only the rules that an entrypoint can reach, and only the
+   builtins that those rules call. A small bundle is faster to load, and it shows what a decision depends on.
+2. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
+   for rules, imports and builtins. The AST will need source spans (start and end columns) again for this. The parser
+   now records only the row, because nothing used the column.
+3. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+   At each step it highlights the part of the input JSON that the step examines, and it renders the output document
+   as the rules make it, live.
+
+The design of the evaluator is for this. It is a continuation-passing evaluator over an environment with an undo trail.
+Each step (an expression, a unification, a ref into the input, a rule value) is a separate call. Thus a tracer can
+record each step, the bindings at that step, and the path in the input that the step reads.
