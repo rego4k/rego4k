@@ -500,7 +500,9 @@ function method() {
   <p><b>Optimised OPA.</b> <code>-O=1</code> partially evaluates the policy at build time against the data built in with it, which is how OPA is often deployed (data shipped in bundles). Many conformance cases take no input, so the optimiser can reduce them to near-constants: those rows measure precomputation as much as evaluation. rego4k has no partial evaluator. A few cases give different results when optimised; they are counted as wrong results in Coverage and left out of the timings.</p>
   <p><b>Caveats.</b> These are mostly tiny policies (microseconds per evaluation), where per-evaluation fixed costs dominate: they measure engine overhead more than throughput on large policies or data.
   The wasm figure includes JSON input parsing and result serialisation that the other two don't. GraalWasm needs much longer than the others to reach steady state on each policy (see Warm-up);
-  the timings here are steady-state, so they leave that cost out. An earlier run with a fixed 20 ms warm-up per visit measured wasm at 6.7× native's time, mostly before compilation had finished. Native timings come from OPA's metric timer, the JVM ones from <code>System.nanoTime</code> around a loop.
+  the timings here are steady-state, so they leave that cost out. They also need JVM code-cache flushing turned off (<code>-XX:-UseCodeCacheFlushing</code>, used for both JVM engines here):
+  by default the JVM unloads compiled code that has gone unused, and a GraalWasm policy left idle for under a minute lost most of its compiled code and ran up to 20× slower until recompiled
+  (rego4k's evaluator is shared by every policy, so it stays hot). For a deployment with many rarely-evaluated policies, that matters. An earlier run with a fixed 20 ms warm-up per visit measured wasm at 6.7× native's time, mostly before compilation had finished. Native timings come from OPA's metric timer, the JVM ones from <code>System.nanoTime</code> around a loop.
   JVM: ${esc(j.jvm || "")}, heap ${j.maxHeapMb ?? "?"} MB. OPA ${esc(n.opa || "")}.</p>`);
 }
 

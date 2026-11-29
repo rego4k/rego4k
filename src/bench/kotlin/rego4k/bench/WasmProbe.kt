@@ -37,6 +37,22 @@ fun main(argv: Array<String>) {
         }
         OpaWasm.load(c.wasm, c.dataJson).use { w -> timeLoop(20) { w.eval(input) }; println("case ${c.dir.name} after the others: ${"%.0f".format(timeLoop(20) { w.eval(input) })} ns/eval") }
     }
+    // idle test: converge N kept instances, then leave them idle (with GCs) and measure again
+    val idle = loadManifest(args.benchDir).filter { it.wasm.exists() }.take(args.int("idle", 0))
+    if (idle.isNotEmpty()) {
+        val kept = idle.mapNotNull { m -> try { OpaWasm.load(m.wasm, m.dataJson) to m.inputJson?.toByteArray() } catch (e: OpaWasm.UnsupportedPolicy) { null } }
+        fun round() = kept.map { (w, i) -> timeLoop(20) { sink += w.eval(i).length } }.sorted().let { it[it.size / 2] }
+        repeat(args.int("hotRounds", 15)) { r -> println("hot round ${r + 1} over ${kept.size} kept policies: median ${"%.0f".format(round())} ns") }
+        codeCache()
+        repeat(args.int("idleRounds", 3)) { r ->
+            val until = System.nanoTime() + args.int("idleSeconds", 60) * 1_000_000_000L
+            var junk = 0L
+            while (System.nanoTime() < until) { junk += ByteArray(1 shl 20).size; if (junk % (1L shl 30) == 0L) System.gc() } // allocate, so GCs run
+            System.gc()
+            println("after ${args.int("idleSeconds", 60)}s idle (${r + 1}): median ${"%.0f".format(round())} ns")
+            codeCache()
+        }
+    }
     println(sink)
 }
 

@@ -137,6 +137,7 @@ fun benchTask(name: String, main: String, desc: String, graal: Boolean = false, 
     }
 benchTask("benchPrepare", "rego4k.bench.PrepareKt", "Converts conformance cases to benchmark cases and builds them to wasm")
 benchTask("benchJvm", "rego4k.bench.JvmBenchKt", "Times rego4k and OPA wasm (GraalWasm) on the GraalVM JDK", graal = true)
+    .configure { jvmArgs("-XX:ReservedCodeCacheSize=1g", "-XX:-UseCodeCacheFlushing") }
 benchTask("benchJvmHotspot", "rego4k.bench.JvmBenchKt", "Times rego4k only on the default (HotSpot) JDK", false, "--engines=rego4k", "--out=jvm-hotspot.json")
 benchTask("benchNative", "rego4k.bench.NativeBenchKt", "Times native OPA with opa bench")
 benchTask("benchReport", "rego4k.bench.ReportKt", "Writes build/bench/report.html")
@@ -163,9 +164,9 @@ tasks.register<JavaExec>("bench") {
         args(dirs + ((project.findProperty("benchArgs") as String?)?.split(' ') ?: emptyList()) +
             worker("native", hs, "1g", "NativeBenchKt") +
             worker("native-tuned", hs, "1g", "NativeBenchKt", "--optimize=1", "--gogc=400", "--port=18281", "--out=native-tuned.json") +
-            worker("graalvm", graalJava(), "8g", "JvmBenchKt", "--engines=rego4k,wasm", jvm = listOf("-XX:ReservedCodeCacheSize=1g")) +
+            worker("graalvm", graalJava(), "8g", "JvmBenchKt", "--engines=rego4k,wasm", jvm = listOf("-XX:ReservedCodeCacheSize=1g", "-XX:-UseCodeCacheFlushing")) +
             // -Photspot=true adds rego4k on the default HotSpot JDK
-            (if (project.hasProperty("hotspot")) worker("hotspot", hs, "3g", "JvmBenchKt", "--engines=rego4k", "--out=jvm-hotspot.json") else emptyList()))
+            (if (project.hasProperty("hotspot")) worker("hotspot", hs, "3g", "JvmBenchKt", "--engines=rego4k", "--out=jvm-hotspot.json", jvm = listOf("-XX:-UseCodeCacheFlushing")) else emptyList()))
     }
 }
 
