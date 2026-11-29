@@ -137,6 +137,7 @@ benchTask("benchPrepare", "rego4k.bench.PrepareKt", "Converts conformance cases 
 benchTask("benchJvm", "rego4k.bench.JvmBenchKt", "Times rego4k and OPA wasm (GraalWasm) on the GraalVM JDK", graal = true)
 benchTask("benchJvmHotspot", "rego4k.bench.JvmBenchKt", "Times rego4k only on the default (HotSpot) JDK", false, "--engines=rego4k", "--out=jvm-hotspot.json")
 benchTask("benchNative", "rego4k.bench.NativeBenchKt", "Times native OPA with opa bench")
+benchTask("benchReport", "rego4k.bench.ReportKt", "Writes build/bench/report.html")
 
 // Debug helper: ./gradlew -q opaCase -Pnote='aggregates/count' prints compiled rules and the result of one case.
 tasks.register<JavaExec>("opaCase") {

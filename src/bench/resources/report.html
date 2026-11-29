@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rego4k vs OPA: evaluation performance</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f7f7f5; --surface-1: #ffffff; --border: #e3e3e0;
+  --text-primary: #191919; --text-secondary: #666666; --grid: #ececec; --axis: #9a9a9a;
+  --s-native: #257de0; --s-rego4k: #f47230; --s-wasm: #00b894; --s-rego4k-hotspot: #f2a600;
+  --div-good: #1757ac; --div-mid: #d9d9d9; --div-bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #262626; --axis: #6b6b6b;
+    --s-native: #338ced; --s-rego4k: #e76624; --s-wasm: #00a888; --s-rego4k-hotspot: #d28e05;
+    --div-good: #519ced; --div-mid: #444444; --div-bad: #eb6263;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #262626; --axis: #6b6b6b;
+  --s-native: #338ced; --s-rego4k: #e76624; --s-wasm: #00a888; --s-rego4k-hotspot: #d28e05;
+  --div-good: #519ced; --div-mid: #444444; --div-bad: #eb6263;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 16px; max-width: 75ch; }
+section { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; margin: 18px 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 18px 0; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.tile .k { color: var(--text-secondary); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.tile .v { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.tile .d { color: var(--text-secondary); font-size: 12.5px; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 10px; color: var(--text-secondary); font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart { width: 100%; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart .label { fill: var(--text-primary); }
+.chart .grid line { stroke: var(--grid); }
+.chart .axis path, .chart .axis line { stroke: var(--axis); }
+.chart .domain { stroke: var(--axis); }
+.grid .domain { display: none; }
+.multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+.multiples h3 { font-size: 14px; margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+#tooltip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.14); max-width: 380px; opacity: 0; transition: opacity .08s; z-index: 10; }
+#tooltip .t { font-weight: 600; margin-bottom: 4px; }
+#tooltip .r { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+#tooltip .r span:first-child { color: var(--text-secondary); display: inline-flex; align-items: center; gap: 6px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+td.note { white-space: normal; max-width: 420px; }
+th { color: var(--text-secondary); font-weight: 600; cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--surface-1); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 10px; }
+input[type=search], select, button { font: inherit; color: var(--text-primary); background: var(--surface-0); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; }
+button { cursor: pointer; }
+.tablewrap { max-height: 560px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.method { columns: 2 420px; column-gap: 32px; }
+.method p, .method li { margin: 0 0 8px; break-inside: avoid; }
+.method ul { padding-left: 18px; margin: 0 0 8px; }
+code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-0); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+.theme { float: right; }
+.small { font-size: 12.5px; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+  <button class="theme" id="theme" aria-label="Toggle light/dark theme">Theme</button>
+  <h1>rego4k vs OPA: policy evaluation performance</h1>
+  <p class="sub" id="intro"></p>
+  <div class="tiles" id="tiles"></div>
+
+  <section>
+    <h2>Time per evaluation, relative to native OPA</h2>
+    <p class="sub">Geometric mean over cases of (engine time ÷ native time). Lower is faster; 1× is parity. Dots are the suite figure with its 95% bootstrap CI over cases; the faint ticks are the same figure computed from each pass alone. Log scale.</p>
+    <svg class="chart" id="forest"></svg>
+  </section>
+
+  <section>
+    <h2>Repeatability: the suite figure in each pass</h2>
+    <p class="sub">Each pass ran every case once per engine, in a fresh random order. A flat line means the result doesn't depend on which pass you look at; the shaded band is the 95% t-interval across passes.</p>
+    <div class="legend" id="pass-legend"></div>
+    <svg class="chart" id="passes"></svg>
+  </section>
+
+  <section>
+    <h2>Per-case significance</h2>
+    <p class="sub">For each case, a two-sided Mann–Whitney U test (α = 0.05) on the per-pass samples: is the engine faster or slower than native OPA for that case, or is there no significant difference?</p>
+    <div class="legend" id="sig-legend"></div>
+    <svg class="chart" id="sig"></svg>
+  </section>
+
+  <section>
+    <h2>Distribution of per-case ratios</h2>
+    <p class="sub">How many cases fall at each speed ratio to native OPA. Left of the line: faster than native. Bins are powers of √2.</p>
+    <div class="multiples" id="hists"></div>
+  </section>
+
+  <section>
+    <h2>Case by case</h2>
+    <p class="sub">Each dot is one conformance case: native OPA's median time (x) against the engine's (y). On the diagonal they're equal; below it the engine is faster. The dashed lines mark 10× either way. Log–log; hover for the case.</p>
+    <div class="multiples" id="scatters"></div>
+  </section>
+
+  <section>
+    <h2>By test category</h2>
+    <p class="sub">Geometric-mean ratio to native OPA per conformance-suite directory (categories with at least 5 cases in every engine shown, sorted by rego4k). Hover a dot for its 95% CI and case count.</p>
+    <div class="legend" id="cat-legend"></div>
+    <svg class="chart" id="cats"></svg>
+  </section>
+
+  <section>
+    <h2>Coverage</h2>
+    <p class="sub" id="coverage-sub"></p>
+    <div class="legend" id="cov-legend"></div>
+    <svg class="chart" id="coverage"></svg>
+    <div id="unsupported"></div>
+  </section>
+
+  <section>
+    <h2>All cases</h2>
+    <p class="sub">Median time per evaluation for every case at least one engine besides native evaluated correctly. Click a header to sort.</p>
+    <div class="controls">
+      <input type="search" id="filter" placeholder="Filter by case or category…" size="34">
+      <span class="small" id="count"></span>
+    </div>
+    <div class="tablewrap"><table id="table"></table></div>
+  </section>
+
+  <section>
+    <h2>Method</h2>
+    <div class="method" id="method"></div>
+  </section>
+</main>
+<div id="tooltip" role="status"></div>
+</div>
+<script>/*__D3__*/</script>
+<script>
+const DATA = /*__DATA__*/null;
+const ENGINES = DATA.engines.map(e => e.key);
+const LABEL = Object.fromEntries(DATA.engines.map(e => [e.key, e.label]));
+const SHORT = { native: "OPA native", rego4k: "rego4k", wasm: "OPA wasm", "rego4k-hotspot": "rego4k (HotSpot)" };
+const OTHERS = ENGINES.filter(e => e !== "native");
+const css = v => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+const color = e => css(`--s-${e}`);
+const fmtX = r => (r >= 10 ? d3.format(".0f")(r) : r >= 1 ? d3.format(".2~f")(r) : d3.format(".2~r")(r)) + "×";
+/** 1-2-5 ticks inside a log domain (at most ~max of them). */
+function logTicks([lo, hi], max = 8) {
+  const out = [];
+  for (let p = Math.floor(Math.log10(lo)) - 1; p <= Math.ceil(Math.log10(hi)); p++) for (const m of [1, 2, 5]) { const v = m * 10 ** p; if (v >= lo && v <= hi) out.push(+v.toPrecision(3)); }
+  return out.length > max ? out.filter(v => String(v).replace(/[0.]/g, "")[0] === "1") : out;
+}
+const speed = r => r < 1 ? `${d3.format(".1f")(1 / r)}× faster` : r > 1 ? `${d3.format(".1f")(r)}× slower` : "parity";
+const fmtNs = ns => ns >= 1e9 ? d3.format(".3~s")(ns / 1e9) + " s" : ns >= 1e6 ? d3.format(".3~r")(ns / 1e6) + " ms" : ns >= 1e3 ? d3.format(".3~r")(ns / 1e3) + " µs" : d3.format(".3~r")(ns) + " ns";
+const tip = d3.select("#tooltip");
+function showTip(ev, html) { tip.html(html).style("opacity", 1); moveTip(ev); }
+function moveTip(ev) {
+  const n = tip.node(), w = n.offsetWidth, h = n.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style("left", x + "px").style("top", y + "px");
+}
+function hideTip() { tip.style("opacity", 0); }
+const sw = e => `<i class="swatch" style="background:${color(e)}"></i>`;
+const row = (k, v) => `<div class="r"><span>${k}</span><span>${v}</span></div>`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function legend(sel, keys) {
+  d3.select(sel).html(keys.map(k => `<span>${sw(k)}${esc(SHORT[k] || k)}</span>`).join(""));
+}
+function width(svg) { return svg.node().parentNode.getBoundingClientRect().width - 44; }
+const cmp = Object.fromEntries(DATA.comparisons.map(c => [c.engine, c]));
+
+function intro() {
+  const nat = DATA.meta.native || {}, jvm = DATA.meta.rego4k || {};
+  const p = DATA.prepare || {};
+  d3.select("#intro").html(
+    `OPA's own conformance suite (v1 <code>test/cases/testdata</code>, ${p.suiteCases ?? "?"} cases; ${p.benchCases ?? DATA.suiteCases} expect a result and are benchmarked) ` +
+    `evaluated by <b>rego4k</b>, by <b>OPA compiled to WebAssembly</b> running on GraalWasm, and by <b>native OPA</b> (Go). ` +
+    `Every case was validated against the suite's expected result first and only timed on engines that got it right. ` +
+    `${DATA.coreCases} cases run correctly on all engines. Each engine ran the whole suite ${jvm.passes ?? nat.passes ?? "?"} times. ` +
+    `<span class="small">Generated ${new Date(DATA.generated.replace(/\[.*\]$/, "")).toLocaleString()} on ${esc(jvm.os || "")}, ${jvm.cpus ?? nat.cpus ?? "?"} CPUs.</span>`);
+}
+
+function tiles() {
+  const abs = Object.fromEntries(DATA.absolute.map(a => [a.engine, a]));
+  const t = ENGINES.map(e => {
+    const a = abs[e], c = cmp[e];
+    const v = e === "native" ? fmtNs(a.geomeanNs) : speed(c.geomean);
+    const d = e === "native"
+      ? `geometric-mean time per evaluation over the ${DATA.coreCases} cases all engines run`
+      : `${fmtX(c.geomean)} native's time (95% CI ${fmtX(c.lo)}–${fmtX(c.hi)}) over ${c.n} cases · ${fmtNs(a.geomeanNs)} geomean`;
+    return `<div class="tile"><div class="k">${sw(e)}${esc(LABEL[e])}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+  });
+  d3.select("#tiles").html(t.join(""));
+}
+
+function forest() {
+  const svg = d3.select("#forest"); svg.selectAll("*").remove();
+  const rows = OTHERS.map(e => ({ key: e, name: `${SHORT[e]} vs OPA native`, c: cmp[e], col: e }));
+  if (DATA.headToHead) rows.push({ key: "h2h", name: "rego4k vs OPA wasm", c: DATA.headToHead, col: "rego4k" });
+  const W = width(svg), rowH = 46, m = { t: 26, r: 230, b: 34, l: 220 }, H = m.t + m.b + rows.length * rowH;
+  svg.attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
+  const all = rows.flatMap(r => [r.c.lo, r.c.hi, ...r.c.perPass, 1]);
+  const x = d3.scaleLog().domain([d3.min(all) / 1.25, d3.max(all) * 1.25]).range([m.l, W - m.r]);
+  const y = (i) => m.t + i * rowH + rowH / 2;
+  svg.append("g").attr("class", "grid").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).tickValues(logTicks(x.domain())).tickSize(-(H - m.t - m.b)).tickFormat(fmtX))
+    .call(g => g.selectAll(".tick text").attr("dy", "1.2em"));
+  svg.append("line").attr("x1", x(1)).attr("x2", x(1)).attr("y1", m.t - 10).attr("y2", H - m.b).attr("stroke", css("--text-secondary")).attr("stroke-dasharray", "3 3");
+  svg.append("text").attr("x", x(1)).attr("y", m.t - 14).attr("text-anchor", "middle").text("same as native");
+  const g = svg.selectAll(".row").data(rows).join("g").attr("transform", (d, i) => `translate(0,${y(i)})`);
+  g.append("text").attr("class", "label").attr("x", m.l - 14).attr("text-anchor", "end").attr("dy", "0.35em").text(d => d.name);
+  g.selectAll(".pp").data(d => d.c.perPass.map(v => ({ v, d }))).join("line")
+    .attr("x1", p => x(p.v)).attr("x2", p => x(p.v)).attr("y1", -9).attr("y2", 9).attr("stroke", p => color(p.d.col)).attr("stroke-opacity", 0.35).attr("stroke-width", 1.5);
+  g.append("line").attr("x1", d => x(d.c.lo)).attr("x2", d => x(d.c.hi)).attr("stroke", d => color(d.col)).attr("stroke-width", 2);
+  g.append("circle").attr("cx", d => x(d.c.geomean)).attr("r", 6).attr("fill", d => color(d.col)).attr("stroke", css("--surface-1")).attr("stroke-width", 2);
+  g.append("text").attr("class", "label").attr("x", W - m.r + 14).attr("dy", "0.35em")
+    .text(d => `${fmtX(d.c.geomean)} · ${d.key === "h2h" ? speed(d.c.geomean).replace("faster", "faster than wasm").replace("slower", "slower than wasm") : speed(d.c.geomean)}`);
+  g.append("rect").attr("x", m.l).attr("y", -rowH / 2).attr("width", W - m.l - m.r).attr("height", rowH).attr("fill", "transparent")
+    .on("mousemove", (ev, d) => showTip(ev, `<div class="t">${esc(d.name)}</div>` +
+      row("geometric mean", fmtX(d.c.geomean)) + row("95% bootstrap CI (cases)", `${fmtX(d.c.lo)} – ${fmtX(d.c.hi)}`) +
+      row("95% t-interval (passes)", `${fmtX(d.c.passLo)} – ${fmtX(d.c.passHi)}`) + row("median case ratio", fmtX(d.c.medianRatio)) +
+      row("cases compared", d.c.n) + row("passes", d.c.perPass.length)))
+    .on("mouseleave", hideTip);
+}
+
+function passes() {
+  const svg = d3.select("#passes"); svg.selectAll("*").remove();
+  legend("#pass-legend", OTHERS);
+  const W = width(svg), H = 280, m = { t: 14, r: 190, b: 36, l: 64 };
+  svg.attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
+  const series = OTHERS.map(e => ({ e, c: cmp[e], pts: cmp[e].perPass.map((v, i) => ({ p: i + 1, v })) }));
+  const n = d3.max(series, s => s.pts.length);
+  const all = series.flatMap(s => [...s.pts.map(p => p.v), s.c.passLo, s.c.passHi]);
+  const x = d3.scaleLinear().domain([1, n]).range([m.l, W - m.r]);
+  const y = d3.scaleLog().domain([d3.min(all) / 1.3, d3.max(all) * 1.3]).range([H - m.b, m.t]);
+  svg.append("g").attr("class", "grid").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).tickValues(logTicks(y.domain())).tickSize(-(W - m.l - m.r)).tickFormat(fmtX));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(n).tickFormat(d3.format("d")));
+  svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 4).attr("text-anchor", "middle").text("pass");
+  svg.append("text").attr("transform", `translate(14,${(H - m.b + m.t) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("× native time");
+  for (const s of series) {
+    svg.append("rect").attr("x", m.l).attr("width", W - m.l - m.r).attr("y", y(s.c.passHi)).attr("height", Math.max(1, y(s.c.passLo) - y(s.c.passHi)))
+      .attr("fill", color(s.e)).attr("fill-opacity", 0.12);
+    svg.append("path").datum(s.pts).attr("fill", "none").attr("stroke", color(s.e)).attr("stroke-width", 2).attr("d", d3.line().x(p => x(p.p)).y(p => y(p.v)));
+    svg.selectAll(null).data(s.pts).join("circle").attr("cx", p => x(p.p)).attr("cy", p => y(p.v)).attr("r", 3.5).attr("fill", color(s.e)).attr("stroke", css("--surface-1")).attr("stroke-width", 2);
+    const last = s.pts[s.pts.length - 1];
+    svg.append("text").attr("class", "label").attr("x", x(last.p) + 10).attr("y", y(last.v)).attr("dy", "0.35em").text(`${SHORT[s.e]} ${fmtX(s.c.geomean)}`);
+  }
+  // crosshair
+  const cross = svg.append("line").attr("y1", m.t).attr("y2", H - m.b).attr("stroke", css("--axis")).attr("opacity", 0);
+  svg.append("rect").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b).attr("fill", "transparent")
+    .on("mousemove", ev => {
+      const p = Math.max(1, Math.min(n, Math.round(x.invert(d3.pointer(ev)[0]))));
+      cross.attr("x1", x(p)).attr("x2", x(p)).attr("opacity", 1);
+      showTip(ev, `<div class="t">Pass ${p}</div>` + series.map(s => row(sw(s.e) + SHORT[s.e], s.pts[p - 1] ? fmtX(s.pts[p - 1].v) : "–")).join(""));
+    }).on("mouseleave", () => { cross.attr("opacity", 0); hideTip(); });
+}
+
+function significance() {
+  const svg = d3.select("#sig"); svg.selectAll("*").remove();
+  const parts = [["faster", "--div-good", "significantly faster than native"], ["same", "--div-mid", "no significant difference"], ["slower", "--div-bad", "significantly slower than native"]];
+  d3.select("#sig-legend").html(parts.map(p => `<span><i class="swatch" style="background:${css(p[1])}"></i>${p[2]}</span>`).join(""));
+  const W = width(svg), rowH = 40, m = { t: 6, r: 20, b: 8, l: 230 }, H = m.t + m.b + OTHERS.length * rowH;
+  svg.attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
+  const x = d3.scaleLinear().domain([0, 1]).range([m.l, W - m.r]);
+  OTHERS.forEach((e, i) => {
+    const c = cmp[e]; let acc = 0;
+    const g = svg.append("g").attr("transform", `translate(0,${m.t + i * rowH})`);
+    g.append("text").attr("class", "label").attr("x", m.l - 14).attr("y", rowH / 2).attr("dy", "0.35em").attr("text-anchor", "end").text(`${SHORT[e]} (${c.n} cases)`);
+    for (const [k, v] of parts) {
+      const f = c[k] / c.n, x0 = x(acc); acc += f;
+      if (f <= 0) continue;
+      const w = Math.max(0, x(acc) - x0 - 2);
+      g.append("rect").attr("x", x0).attr("y", 6).attr("width", w).attr("height", rowH - 12).attr("rx", 4).attr("fill", css(v))
+        .on("mousemove", ev => showTip(ev, `<div class="t">${SHORT[e]}: ${k === "same" ? "no significant difference" : k + " than native"}</div>` + row("cases", `${c[k]} of ${c.n}`) + row("share", d3.format(".1%")(f))))
+        .on("mouseleave", hideTip);
+      if (w > 60) g.append("text").attr("x", x0 + 8).attr("y", rowH / 2).attr("dy", "0.35em")
+        .style("fill", k === "same" ? css("--text-primary") : "#fff").style("pointer-events", "none").text(`${c[k]} · ${d3.format(".0%")(f)}`);
+    }
+  });
+}
+
+function histograms() {
+  const host = d3.select("#hists"); host.selectAll("*").remove();
+  for (const e of OTHERS) {
+    const div = host.append("div");
+    div.append("h3").html(`${sw(e)}${esc(SHORT[e])} ÷ native`);
+    const svg = div.append("svg").attr("class", "chart");
+    const ratios = DATA.cases.filter(c => c[e] != null && c.native != null).map(c => c[e] / c.native);
+    const W = div.node().getBoundingClientRect().width, H = 220, m = { t: 14, r: 10, b: 38, l: 40 };
+    svg.attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
+    const lr = ratios.map(r => Math.log2(r));
+    const lo = Math.floor(Math.min(-1, d3.min(lr)) * 2) / 2, hi = Math.ceil(Math.max(1, d3.max(lr)) * 2) / 2;
+    const bins = d3.bin().domain([lo, hi]).thresholds(d3.range(lo, hi + 1e-9, 0.5))(lr);
+    const x = d3.scaleLinear().domain([lo, hi]).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([0, d3.max(bins, b => b.length)]).nice().range([H - m.b, m.t]);
+    svg.append("g").attr("class", "grid").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)));
+    const ticks = d3.range(Math.ceil(lo), Math.floor(hi) + 1).filter(t => (hi - lo) <= 8 || t % 2 === 0);
+    svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(ticks).tickFormat(t => fmtX(2 ** t)));
+    svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 4).attr("text-anchor", "middle").text("× native time (log)");
+    svg.selectAll(".bar").data(bins).join("path")
+      .attr("d", b => { const x0 = x(b.x0) + 1, x1 = x(b.x1) - 1, y0 = y(0), y1 = y(b.length), r = Math.min(4, (x1 - x0) / 2, y0 - y1);
+        return b.length ? `M${x0},${y0}V${y1 + r}Q${x0},${y1} ${x0 + r},${y1}H${x1 - r}Q${x1},${y1} ${x1},${y1 + r}V${y0}Z` : ""; })
+      .attr("fill", color(e))
+      .on("mousemove", (ev, b) => showTip(ev, `<div class="t">${fmtX(2 ** b.x0)} – ${fmtX(2 ** b.x1)} native time</div>` + row("cases", b.length) + row("share", d3.format(".1%")(b.length / lr.length))))
+      .on("mouseleave", hideTip);
+    svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", css("--text-primary")).attr("stroke-dasharray", "3 3");
+    const faster = lr.filter(v => v < 0).length;
+    svg.append("text").attr("class", "label").attr("x", x(0) - 6).attr("y", m.t + 4).attr("text-anchor", "end").attr("dy", "0.7em").text(`${d3.format(".0%")(faster / lr.length)} faster`);
+    svg.append("text").attr("class", "label").attr("x", x(0) + 6).attr("y", m.t + 4).attr("dy", "0.7em").text(`${d3.format(".0%")(1 - faster / lr.length)} slower`);
+  }
+}
+
+function scatters() {
+  const host = d3.select("#scatters"); host.selectAll("*").remove();
+  for (const e of OTHERS) {
+    const div = host.append("div");
+    div.append("h3").html(`${sw(e)}${esc(SHORT[e])} vs OPA native`);
+    const svg = div.append("svg").attr("class", "chart");
+    const pts = DATA.cases.filter(c => c[e] != null && c.native != null);
+    const W = div.node().getBoundingClientRect().width, H = Math.min(W, 360), m = { t: 10, r: 12, b: 40, l: 56 };
+    svg.attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
+    const ext = d3.extent(pts.flatMap(c => [c[e], c.native]));
+    const dom = [ext[0] / 1.5, ext[1] * 1.5];
+    const x = d3.scaleLog().domain(dom).range([m.l, W - m.r]), y = d3.scaleLog().domain(dom).range([H - m.b, m.t]);
+    const tf = d => fmtNs(d);
+    svg.append("g").attr("class", "grid").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat(tf));
+    svg.append("g").attr("class", "grid").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(4).tickSize(-(H - m.t - m.b)).tickFormat(tf))
+      .call(g => g.selectAll(".tick text").attr("dy", "1.1em"));
+    svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 4).attr("text-anchor", "middle").text("OPA native, median per eval");
+    const clip = "c" + e.replace(/\W/g, "");
+    svg.append("clipPath").attr("id", clip).append("rect").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b);
+    const gl = svg.append("g").attr("clip-path", `url(#${clip})`);
+    for (const [k, dash] of [[1, null], [10, "4 4"], [0.1, "4 4"]])
+      gl.append("line").attr("x1", x(dom[0])).attr("y1", y(dom[0] * k)).attr("x2", x(dom[1])).attr("y2", y(dom[1] * k))
+        .attr("stroke", css("--text-secondary")).attr("stroke-width", k === 1 ? 1.5 : 1).attr("stroke-dasharray", dash);
+    gl.selectAll("circle").data(pts).join("circle").attr("cx", c => x(c.native)).attr("cy", c => y(c[e])).attr("r", 2.6)
+      .attr("fill", color(e)).attr("fill-opacity", 0.55);
+    svg.append("text").attr("class", "label").attr("x", W - m.r - 6).attr("y", y(dom[1] * 0.1) + 14).attr("text-anchor", "end").text("10× faster");
+    svg.append("text").attr("class", "label").attr("x", m.l + 6).attr("y", m.t + 12).text(`${SHORT[e]} time ↑`);
+    const del = d3.Delaunay.from(pts, c => x(c.native), c => y(c[e]));
+    const ring = svg.append("circle").attr("r", 6).attr("fill", "none").attr("stroke", css("--text-primary")).attr("stroke-width", 2).attr("opacity", 0);
+    svg.append("rect").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b).attr("fill", "transparent")
+      .on("mousemove", ev => {
+        const [px, py] = d3.pointer(ev), i = del.find(px, py), c = pts[i];
+        if (Math.hypot(x(c.native) - px, y(c[e]) - py) > 24) { ring.attr("opacity", 0); hideTip(); return; }
+        ring.attr("cx", x(c.native)).attr("cy", y(c[e])).attr("opacity", 1);
+        showTip(ev, `<div class="t">${esc(c.note)}</div><div class="small">${esc(c.id)}</div>` +
+          ENGINES.filter(k => c[k] != null).map(k => row(sw(k) + SHORT[k], fmtNs(c[k]))).join("") + row("ratio", `${fmtX(c[e] / c.native)} · ${speed(c[e] / c.native)}`));
+      }).on("mouseleave", () => { ring.attr("opacity", 0); hideTip(); });
+  }
+}
+
+function categories() {
+  const svg = d3.select("#cats"); svg.selectAll("*").remove();
+  legend("#cat-legend", OTHERS);
+  const by = Object.fromEntries(OTHERS.map(e => [e, Object.fromEntries(cmp[e].byCategory.map(c => [c.category, c]))]));
+  let cats = Object.keys(by.rego4k || by[OTHERS[0]]).filter(k => OTHERS.every(e => by[e][k] && by[e][k].n >= 5));
+  cats.sort((a, b) => by.rego4k[a].geomean - by.rego4k[b].geomean);
+  const W = width(svg), rowH = 19, m = { t: 26, r: 24, b: 30, l: 240 }, H = m.t + m.b + cats.length * rowH;
+  svg.attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
+  const all = cats.flatMap(k => OTHERS.map(e => by[e][k].geomean)).concat([1]);
+  const x = d3.scaleLog().domain([d3.min(all) / 1.3, d3.max(all) * 1.3]).range([m.l, W - m.r]);
+  const y = d3.scaleBand().domain(cats).range([m.t, H - m.b]);
+  svg.append("g").attr("class", "grid").attr("transform", `translate(0,${m.t})`).call(d3.axisTop(x).tickValues(logTicks(x.domain())).tickSize(-(H - m.t - m.b)).tickFormat(fmtX));
+  svg.append("g").attr("class", "grid").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(logTicks(x.domain())).tickSize(0).tickFormat(fmtX));
+  svg.append("line").attr("x1", x(1)).attr("x2", x(1)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", css("--text-secondary")).attr("stroke-dasharray", "3 3");
+  const g = svg.selectAll(".cat").data(cats).join("g").attr("transform", k => `translate(0,${y(k) + y.bandwidth() / 2})`);
+  g.append("text").attr("x", m.l - 10).attr("text-anchor", "end").attr("dy", "0.35em").text(k => `${k} (${by.rego4k[k].n})`);
+  g.append("line").attr("x1", k => x(d3.min(OTHERS, e => by[e][k].geomean))).attr("x2", k => x(d3.max(OTHERS, e => by[e][k].geomean))).attr("stroke", css("--grid")).attr("stroke-width", 2);
+  for (const e of OTHERS) g.append("circle").attr("cx", k => x(by[e][k].geomean)).attr("r", 4.5).attr("fill", color(e)).attr("stroke", css("--surface-1")).attr("stroke-width", 2);
+  g.append("rect").attr("x", 0).attr("y", -rowH / 2).attr("width", W).attr("height", rowH).attr("fill", "transparent")
+    .on("mousemove", (ev, k) => showTip(ev, `<div class="t">${esc(k)}</div>` + OTHERS.map(e => row(sw(e) + SHORT[e],
+      `${fmtX(by[e][k].geomean)} <span class="small">(${fmtX(by[e][k].lo)}–${fmtX(by[e][k].hi)}, n=${by[e][k].n})</span>`)).join("")))
+    .on("mouseleave", hideTip);
+}
+
+function coverage() {
+  const svg = d3.select("#coverage"); svg.selectAll("*").remove();
+  const kinds = [["ok", "--div-good", "evaluated correctly"], ["unsupported", "--div-mid", "unsupported (wasm: needs host builtins)"], ["wrong result", "--div-bad", "wrong result"], ["error", "--text-secondary", "error"]];
+  d3.select("#cov-legend").html(kinds.map(k => `<span><i class="swatch" style="background:${css(k[1])}"></i>${k[2]}</span>`).join(""));
+  d3.select("#coverage-sub").text(`Of the ${DATA.suiteCases} benchmark cases, how many each engine evaluated to the suite's expected result. Timing comparisons only use cases both engines got right.`);
+  const W = width(svg), rowH = 36, m = { t: 4, r: 20, b: 4, l: 230 }, H = m.t + m.b + ENGINES.length * rowH;
+  svg.attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
+  const x = d3.scaleLinear().domain([0, DATA.suiteCases]).range([m.l, W - m.r]);
+  DATA.coverage.forEach((c, i) => {
+    const g = svg.append("g").attr("transform", `translate(0,${m.t + i * rowH})`);
+    g.append("text").attr("class", "label").attr("x", m.l - 14).attr("y", rowH / 2).attr("dy", "0.35em").attr("text-anchor", "end").text(SHORT[c.engine]);
+    let acc = 0;
+    for (const [k, v, name] of kinds) {
+      const n = c.counts[k] || 0; if (!n) continue;
+      const x0 = x(acc); acc += n; const w = Math.max(1, x(acc) - x0 - 2);
+      g.append("rect").attr("x", x0).attr("y", 5).attr("width", w).attr("height", rowH - 10).attr("rx", 4).attr("fill", css(v))
+        .on("mousemove", ev => showTip(ev, `<div class="t">${SHORT[c.engine]}: ${name}</div>` + row("cases", n) + row("share", d3.format(".1%")(n / DATA.suiteCases))))
+        .on("mouseleave", hideTip);
+      if (w > 70) g.append("text").attr("x", x0 + 8).attr("y", rowH / 2).attr("dy", "0.35em").style("fill", k === "unsupported" ? css("--text-primary") : "#fff").style("pointer-events", "none").text(`${n} · ${d3.format(".0%")(n / DATA.suiteCases)}`);
+    }
+  });
+  if (DATA.wasmUnsupported.length) d3.select("#unsupported").html(`<p class="small" style="margin-top:12px">OPA's wasm target leaves some builtins to the host SDK (OPA's own SDKs implement them in JS or Go). This harness provides none, so cases calling them aren't timed for wasm. Most common: ` +
+    DATA.wasmUnsupported.map(u => `<code>${esc(u.builtin)}</code> (${u.cases})`).join(", ") + ".</p>");
+}
+
+let sortKey = "ratio:rego4k", sortDir = 1;
+function table() {
+  const cols = [{ k: "note", t: "Case", l: true }, { k: "category", t: "Category", l: true }, ...ENGINES.map(e => ({ k: e, t: SHORT[e], e })),
+    ...OTHERS.map(e => ({ k: "ratio:" + e, t: `${SHORT[e]} ÷ native`, r: e }))];
+  const val = (c, col) => col.r ? (c[col.r] != null && c.native ? c[col.r] / c.native : null) : c[col.k];
+  const q = document.getElementById("filter").value.toLowerCase();
+  let rows = DATA.cases.filter(c => !q || c.note.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
+  const sc = cols.find(c => c.k === sortKey);
+  rows.sort((a, b) => { const va = val(a, sc), vb = val(b, sc); if (va == null) return 1; if (vb == null) return -1; return (va < vb ? -1 : va > vb ? 1 : 0) * sortDir; });
+  document.getElementById("count").textContent = `${rows.length} cases`;
+  const t = d3.select("#table").html("");
+  t.append("thead").append("tr").selectAll("th").data(cols).join("th").attr("class", c => c.l ? "l" : null)
+    .html(c => (c.e || c.r ? sw(c.e || c.r) + " " : "") + esc(c.t) + (c.k === sortKey ? (sortDir > 0 ? " ↑" : " ↓") : ""))
+    .on("click", (ev, c) => { sortDir = c.k === sortKey ? -sortDir : (c.l ? 1 : -1); sortKey = c.k; table(); });
+  t.append("tbody").selectAll("tr").data(rows.slice(0, 400)).join("tr").html(c => cols.map(col => {
+    const v = val(c, col);
+    if (col.l) return `<td class="l ${col.k === "note" ? "note" : ""}" title="${esc(c.id)}">${esc(v)}</td>`;
+    if (v == null) return `<td>–</td>`;
+    return `<td>${col.r ? fmtX(v) : fmtNs(v)}</td>`;
+  }).join(""));
+  if (rows.length > 400) t.append("tbody").append("tr").html(`<td colspan="${cols.length}" class="l small">Showing 400 of ${rows.length}; filter or sort to see others.</td>`);
+}
+
+function method() {
+  const n = DATA.meta.native || {}, j = DATA.meta.rego4k || DATA.meta.wasm || {}, h = DATA.meta["rego4k-hotspot"];
+  d3.select("#method").html(`
+  <p><b>Cases.</b> Every case in OPA's v1 YAML conformance suite that expects a result (cases that expect an error are skipped). Each becomes a policy:
+  the case's modules plus <code>package __bench</code> with <code>__q contains {bindings} if { &lt;query&gt; }</code>, so all engines evaluate the same rule,
+  <code>data.__bench.__q</code>, against the case's data and input. The result set is compared with the suite's <code>want_result</code> (JSON semantics,
+  <code>sort_bindings</code> honoured); an engine is only timed on cases it gets right.</p>
+  <p><b>Engines.</b></p>
+  <ul>
+    <li><b>${esc(LABEL.rego4k || "rego4k")}</b>: policy compiled once, query prepared once, input and data pre-parsed; each evaluation is <code>Prepared.eval(input, data)</code>.</li>
+    <li><b>${esc(LABEL.wasm || "OPA wasm")}</b>: <code>opa build -t wasm -e __bench/__q</code>, run through the OPA wasm ABI's <code>opa_eval</code> fast path. Data is parsed into the wasm heap once; each evaluation writes the input JSON into wasm memory, evaluates, and reads back the result JSON (the ABI has no way to pass pre-parsed values, so JSON in/out is inherent to it). Shared polyglot <code>Engine</code>, so compiled code is reused across visits.</li>
+    <li><b>${esc(LABEL.native || "OPA native")}</b>: <code>opa run --server</code> per case visit; the time is the server's own <code>timer_rego_query_eval_ns</code> metric for a cached prepared query, which excludes HTTP, input parsing and result encoding. ${n.workers ?? 1} server at a time, GOMAXPROCS=${n.gomaxprocs ?? "?"}.</li>
+    ${h ? `<li><b>${esc(LABEL["rego4k-hotspot"])}</b>: the rego4k harness again on the default HotSpot JDK (C2), for a JIT comparison.</li>` : ""}
+  </ul>
+  <p><b>Sampling.</b> One warm-up pass (not recorded), then ${j.passes ?? "?"} recorded passes over the whole suite, each in a fresh random order of cases and engines.
+  On every visit an engine is set up untimed, warmed for ${j.warmupMs ?? "?"} ms, then timed for ${j.sampleMs ?? "?"} ms; the sample is the mean time per evaluation in that window.
+  So each case has one sample per pass and engine.</p>
+  <p><b>Statistics.</b> Per case, the engine's median sample over passes. Suite figure: geometric mean over cases of (engine median ÷ native median), with a 95% bootstrap CI from resampling cases (4000 resamples).
+  Repeatability: the same geometric mean from each pass's samples alone, with a 95% t-interval across passes. Per-case significance: two-sided Mann–Whitney U on the per-pass samples, α = 0.05, normal approximation with tie correction.</p>
+  <p><b>Why not <code>opa bench</code>?</b> It brackets every evaluation with Go's <code>b.StartTimer()</code>/<code>b.StopTimer()</code>, and each of those calls <code>runtime.ReadMemStats</code>, which stops the world. With GOMAXPROCS=12 one case took 32 s of wall time for 1 s of measured work and reported 19 µs/op, against 1.5 s and 9.3 µs/op with GOMAXPROCS=1, which matches the server timer used here.</p>
+  <p><b>Caveats.</b> These are mostly tiny policies (microseconds per evaluation), where per-evaluation fixed costs dominate: they measure engine overhead more than throughput on large policies or data.
+  The wasm figure includes JSON input parsing and result serialisation that the other two don't. Native timings come from OPA's metric timer, the JVM ones from <code>System.nanoTime</code> around a loop.
+  JVM: ${esc(j.jvm || "")}, heap ${j.maxHeapMb ?? "?"} MB. OPA ${esc(n.opa || "")}.</p>`);
+}
+
+function render() { intro(); tiles(); forest(); passes(); significance(); histograms(); scatters(); categories(); coverage(); table(); method(); }
+document.getElementById("filter").addEventListener("input", table);
+document.getElementById("theme").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = dark ? "light" : "dark"; render();
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+render();
+</script>
+</body>
+</html>
