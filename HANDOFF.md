@@ -70,7 +70,7 @@ The modules are:
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
   - This module holds the conformance tests, because these tests need both modules.
 - `bench`: The benchmark (see below).
-- `tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
+- `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
 

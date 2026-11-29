@@ -24,7 +24,7 @@ reader can see that it is correct. We care about these qualities:
      have the same structure as `ast/`.
    - If a file gets long, or if it holds more than one concept, divide it.
 4. **No dead code.** Delete code that nothing uses. Do not keep code "in case". The git history keeps it.
-   - `./gradlew check` fails if a declaration has no use (`tools/unused-code`). A use in a test counts:
+   - `./gradlew check` fails if a declaration has no use (`.tools/unused-code`). A use in a test counts:
      test each public declaration that the library code does not use.
    - Do not suppress the check. Delete the declaration, or use it.
 5. **No warnings.** The compiler treats all warnings, the extra warnings included, as errors. Correct the cause.
