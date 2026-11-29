@@ -25,7 +25,6 @@ import rego4k.ast.term.*
  *         Rule.Default(Head(ref = allow, value = false, assign = true)),
  *         Rule.Defined(Head(ref = allow), body = [TermExpr(roles.is_admin(input.user))]),
  *     ],
- *     file = "authz.rego",
  *     annotations = {"scope": "package", "title": "Access policy"},
  * )
  * ```
@@ -41,8 +40,6 @@ data class Module(
     val pkg: Ref,
     val imports: List<Import>,
     val rules: List<Rule>,
-    /** The name of the file that the parser parsed the module from. [Location]s and error messages use this name. */
-    val file: String,
     /** The annotations on the package declaration. */
     val annotations: Value? = null,
 )

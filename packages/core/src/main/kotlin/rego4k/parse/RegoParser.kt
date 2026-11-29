@@ -2,8 +2,6 @@ package rego4k.parse
 
 import rego4k.ast.Body
 import rego4k.ast.Module
-import rego4k.ast.term.Term
-import rego4k.parse.term.term
 
 /**
  * The parser for Rego (v1 syntax). It uses parser4k combinators.
@@ -25,6 +23,4 @@ object RegoParser {
     fun parseModule(source: String, file: String = "module.rego"): Module = Grammar(file, source).parseModule()
 
     fun parseQuery(source: String): Body = Grammar("query", source).run { parseAll(body) }
-
-    fun parseTerm(source: String): Term = Grammar("term", source).run { parseAll(term) }
 }

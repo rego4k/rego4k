@@ -24,7 +24,6 @@ internal fun Grammar.parseModule(): Module {
         rules = statements.filterIsInstance<Rule>().map { r ->
             annotations[r.location?.row]?.let { withAnnotations(r, Annotations.normalize(it, "rule")) } ?: r
         },
-        file = file,
         annotations = annotations[packageRow]?.let { Annotations.normalize(it, "package") },
     )
 }

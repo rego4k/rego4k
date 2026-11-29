@@ -23,7 +23,6 @@ open class RegoException(val code: String, override val message: String, val loc
         const val INTERNAL = "eval_internal_error"
 
         fun parse(location: Location?, message: String) = RegoException(PARSE, message, location)
-        fun compile(location: Location?, message: String) = RegoException(COMPILE, message, location)
         fun conflict(location: Location?, message: String) = RegoException(CONFLICT, message, location)
     }
 }

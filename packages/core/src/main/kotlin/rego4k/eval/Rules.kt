@@ -123,12 +123,4 @@ private class DocBuilder(val name: String) {
     }
 
     fun tree(): Any = if (isSet) setRoot else root
-
-    @Suppress("UNCHECKED_CAST")
-    private fun freeze(x: Any): Value = when (x) {
-        is Value -> x
-        is LinkedHashMap<*, *> -> Obj((x as Map<Value, Any>).map { (key, v) -> key to freeze(v) })
-        is Set<*> -> SetV(x as Set<Value>)
-        else -> error("unexpected $x")
-    }
 }

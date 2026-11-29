@@ -2,7 +2,6 @@ package rego4k
 
 import java.math.BigDecimal
 import java.math.BigInteger
-import java.math.MathContext
 import java.util.TreeMap
 import java.util.TreeSet
 
@@ -148,7 +147,6 @@ class Obj private constructor(private val map: TreeMap<Value, Value>) : Value() 
     operator fun get(key: String): Value? = map[Str(key)]
     operator fun contains(key: Value) = map.containsKey(key)
     fun isEmpty() = map.isEmpty()
-    fun toMap(): Map<Value, Value> = map
 
     fun with(key: Value, value: Value): Obj = Obj(TreeMap(map).apply { put(key, value) })
     fun without(key: Value): Obj = Obj(TreeMap(map).apply { remove(key) })
@@ -171,7 +169,6 @@ class Obj private constructor(private val map: TreeMap<Value, Value>) : Value() 
     companion object {
         val EMPTY = Obj(TreeMap())
         operator fun invoke(entries: Iterable<Pair<Value, Value>>) = Obj(TreeMap<Value, Value>().apply { entries.forEach { put(it.first, it.second) } })
-        operator fun invoke(map: Map<out Value, Value>) = Obj(TreeMap<Value, Value>(map))
         fun of(vararg entries: Pair<String, Value>) = Obj(entries.map { Str(it.first) to it.second })
     }
 }
@@ -204,14 +201,6 @@ private fun compareLists(a: List<Value>, b: List<Value>): Int {
     }
     return a.size.compareTo(b.size)
 }
-
-internal val MATH_CONTEXT: MathContext = MathContext.DECIMAL128
-
-// Convenience constructors
-fun Value.isTruthy() = this != Bool.FALSE
-val String.rego: Str get() = Str(this)
-val Int.rego: Num get() = Num(this)
-val Boolean.rego: Bool get() = Bool(this)
 
 /**
  * Returns `v[key]` as Rego indexes it. Rego indexes an array by integer position and an object by key.

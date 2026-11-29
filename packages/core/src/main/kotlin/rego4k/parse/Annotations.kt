@@ -26,7 +26,7 @@ internal object Annotations {
                 val parsed = try {
                     rego4k.encoding.Yaml.toValue(Load(LoadSettings.builder().build()).loadFromString(yaml.toString()))
                 } catch (e: Exception) {
-                    throw RegoException.parse(Location(file, start + 1, 1), "yaml: ${e.message}")
+                    throw RegoException.parse(Location(file, start + 1), "yaml: ${e.message}")
                 }
                 out[i + 1] = parsed as? Obj ?: Obj.EMPTY
                 continue

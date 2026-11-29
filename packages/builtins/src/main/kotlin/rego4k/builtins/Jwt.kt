@@ -293,7 +293,7 @@ internal object Jwt {
 
     private val knownHeaders = setOf("alg", "kid", "typ", "cty", "crit", "jku", "jwk", "x5u", "x5c", "x5t", "x5t#S256")
 
-    class Header(val alg: String, val kid: String, val typ: String, val cty: String, val valid: Boolean)
+    class Header(val alg: String, val kid: String, val cty: String, val valid: Boolean)
 
     fun parseHeader(h: Obj): Header {
         fun s(k: String) = (h[k] as? Str)?.value ?: ""
@@ -305,7 +305,7 @@ internal object Jwt {
             // This code supports no extensions. Thus a critical extension makes the token invalid.
             if (names.isNotEmpty()) valid = false
         }
-        return Header(s("alg"), s("kid"), s("typ"), s("cty"), valid)
+        return Header(s("alg"), s("kid"), s("cty"), valid)
     }
 
     fun decode(jwt: String): Value {

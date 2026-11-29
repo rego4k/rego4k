@@ -158,12 +158,3 @@ internal fun Evaluator.exists(node: RuleNode): Boolean = existsMemo.getOrPut(nod
     node.isPackage || node.rules.any { it.kind != RuleKind.FUNCTION } ||
         node.children.values.any { exists(it) || it.rules.any { r -> r.kind == RuleKind.FUNCTION } }
 }
-
-internal fun Evaluator.mergeObjects(a: Obj, b: Obj): Obj {
-    var out = a
-    for ((key, bv) in b.entries) {
-        val av = out[key]
-        out = out.with(key, if (av is Obj && bv is Obj) mergeObjects(av, bv) else bv)
-    }
-    return out
-}

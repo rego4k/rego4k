@@ -8,6 +8,7 @@ import org.http4k.format.Moshi
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 class RegoApiTest {
     private val policy = """
@@ -46,5 +47,16 @@ class RegoApiTest {
         val out = Rego(Jackson) { builtins(StandardBuiltins.all) }.compile(mapOf("p.rego" to "package p\ns := {3, 1, 2}\no := {1: \"a\"}"))
             .eval("[data.p.s, data.p.o]")
         assertEquals(Jackson.parse("""[[1, 2, 3], {"1": "a"}]"""), out)
+    }
+
+    @Test
+    fun `the engine has only the builtins that you register`() {
+        val rego = Rego(Jackson) { builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] } }
+        val policy = rego.compile(mapOf("p.rego" to "package p\nx := pick(true, \"yes\", \"no\")"))
+        assertEquals(Jackson.parse("\"yes\""), policy.eval("data.p.x"))
+
+        // Operators are builtins too: without the standard library, `==` is an undefined function.
+        val e = assertThrows<RegoException> { rego.compile(mapOf("q.rego" to "package q\ny := 1 == 1")) }
+        assertEquals("q.rego:2: rego_type_error: undefined function equal", e.fullMessage)
     }
 }

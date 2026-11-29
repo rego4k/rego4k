@@ -40,8 +40,6 @@ class Rego<NODE>(private val json: Json<NODE>, configure: Config.() -> Unit = {}
     private val engine = RegoEngine(Config().apply(configure).builtins.values.toList())
 
     fun compile(modules: Map<String, String>): Policy<NODE> = Policy(json, engine.compile(modules))
-    fun compile(vararg modules: String): Policy<NODE> =
-        compile(modules.mapIndexed { i, m -> "module$i.rego" to m }.toMap())
 
     class Policy<NODE> internal constructor(private val json: Json<NODE>, private val compiled: RegoEngine.Compiled) {
         /** Runs [query]. Returns one map of variable bindings for each solution. */

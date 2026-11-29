@@ -13,4 +13,4 @@ internal fun b(name: String, arity: Int, fn: BuiltinContext.(List<Value>) -> Val
 
 internal fun err(msg: String) = BuiltinException(msg)
 
-internal val Value.bigInt get() = (this as Num).toBigIntegerOrNull()
+

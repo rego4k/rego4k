@@ -41,7 +41,7 @@ fun main(argv: Array<String>) {
         val modules = (c["modules"] as List<String>?) ?: emptyList()
         modules.forEachIndexed { i, m -> File(policy, "test-$i.rego").writeText(m) }
 
-        val vars = want!!.flatMap { it.keys }.distinct()
+        val vars = want.flatMap { it.keys }.distinct()
         val head = if (vars.isEmpty()) "true" else vars.joinToString(", ", "{", "}") { "\"$it\": $it" }
         File(policy, "__bench.rego").writeText("package __bench\n\n__q contains $head if {\n${c["query"]}\n}\n")
 
@@ -59,7 +59,7 @@ fun main(argv: Array<String>) {
         val expected = normalize(SetV(want.map { row -> Obj(row.map { (k, v) -> Str(k) to yamlToValue(v) }) }.toSet()), sort)
         manifest += Obj.of(
             "id" to Str(c["__id"] as String), "note" to Str(c["note"] as String), "category" to Str(c["__category"] as String),
-            "dir" to Str("cases/$n"), "expected" to expected, "sortBindings" to Bool(sort), "hasInput" to Bool(input != null),
+            "dir" to Str("cases/$n"), "expected" to expected, "sortBindings" to Bool(sort),
         )
     }
 

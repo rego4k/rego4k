@@ -21,7 +21,6 @@ data class BenchCase(
     /** The expected value of [QUERY], as a set of binding objects (JSON semantics). */
     val expected: Value,
     val sortBindings: Boolean,
-    val hasInput: Boolean,
 ) {
     fun modules(): Map<String, String> =
         File(dir, "policy").listFiles()!!.sortedBy { it.name }.associate { it.name to it.readText() }
@@ -58,7 +57,7 @@ fun loadManifest(benchDir: File): List<BenchCase> {
         e as Obj
         fun s(k: String) = (e[k] as Str).value
         val sort = e["sortBindings"] == Bool.TRUE
-        BenchCase(s("id"), s("note"), s("category"), File(benchDir, s("dir")), normalize(e["expected"]!!, sort), sort, e["hasInput"] == Bool.TRUE)
+        BenchCase(s("id"), s("note"), s("category"), File(benchDir, s("dir")), normalize(e["expected"]!!, sort), sort)
     }
 }
 
@@ -109,7 +108,6 @@ class BenchArgs(args: Array<String>) {
     }
     fun str(name: String, default: String) = flags[name] ?: default
     fun int(name: String, default: Int) = flags[name]?.toInt() ?: default
-    fun double(name: String, default: Double) = flags[name]?.toDouble() ?: default
 }
 
 /** The order of the cases for one pass. Each pass gets a new random order. The same seed gives the same order. */

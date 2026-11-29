@@ -16,9 +16,4 @@ data class Var(val name: String) : Term {
      * A wildcard matches anything and is never reported.
      */
     val isWildcard get() = name.startsWith("\$_") || name == "_"
-    /**
-     * True for a name that the parser or the compiler made, which starts with `$`.
-     * False for a name from the source.
-     */
-    val isGenerated get() = name.startsWith("$")
 }
