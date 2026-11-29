@@ -56,6 +56,9 @@ Idiomatic Kotlin Rego (OPA v1 syntax) library.
 - `builtins/*`: the standard library. GoFloat emulates big.Float for arithmetic, GoFmt does sprintf,
   GoTime does Go time layouts, GoUrl ports net/url.Parse.
 - `Rego.kt`: public API (`Rego(json) { builtin(...) }.compile(...).query(...)`) plus `RegoEngine` on Values.
+  `Compiled.prepare(query)` parses and compiles a query once for repeated `eval` (like OPA's PrepareForEval).
+- `src/bench/`: performance comparison against OPA wasm (on GraalWasm) and native OPA over the
+  conformance suite, with an HTML report. See `src/bench/README.md`. Tools live in `.bench-tools/` (ignored).
 
 ## Evaluator design notes (implemented)
 - **CPS over a mutable env with undo.** `evalBody(body, i, ctx, env, k: () -> Boolean)` and
