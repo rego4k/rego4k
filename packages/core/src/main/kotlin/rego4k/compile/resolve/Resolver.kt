@@ -1,0 +1,48 @@
+package rego4k.compile.resolve
+
+import rego4k.ast.term.ArrayTerm
+import rego4k.ast.term.ObjectTerm
+import rego4k.ast.term.Ref
+import rego4k.ast.term.Term
+import rego4k.ast.term.Var
+import rego4k.compile.RuleMetadata
+import rego4k.compile.safety.Safety
+
+/**
+ * Resolves the names in one rule or query. A global (a rule of the package, or an import) becomes its ref.
+ * A local of a nested scope gets a unique name, so that the evaluator can keep all the vars of a rule in one map.
+ * The parts of the resolver are in this package: `Rule.kt`, `Body.kt` (bodies and expressions) and `Term.kt`.
+ *
+ * [metadata] gives the values of `rego.metadata.chain()` and `rego.metadata.rule()`. A query has none.
+ */
+internal class Resolver(
+    val globals: Map<String, Ref>,
+    val arity: (String) -> Int?,
+    val names: UniqueNames,
+    val metadata: RuleMetadata? = null,
+) {
+    val safety = Safety(arity)
+
+    /**
+     * The unique name for a local [name] that [scope] declares. The name stays the same at the top level of a rule,
+     * unless it shadows a name. In a nested scope it gets a suffix: `x$3`.
+     */
+    fun fresh(name: String, scope: Scope): String =
+        if (scope.parent != null || scope.lookup(name) != null) "$name\$${names.next()}" else name
+
+    /** Declares the vars of [term] in [scope] (`some x`, `x := ...`, `some k, v in ...`). Other parts of [term] are resolved. */
+    fun declare(term: Term, scope: Scope): Term = when (term) {
+        is Var -> if (term.isWildcard) term else Var(fresh(term.name, scope).also { scope.names[term.name] = it })
+        is ArrayTerm -> ArrayTerm(term.items.map { declare(it, scope) })
+        is ObjectTerm -> ObjectTerm(term.entries.map { (k, v) -> resolveTerm(k, scope) to declare(v, scope) })
+        else -> resolveTerm(term, scope)
+    }
+
+    /** Declares the vars of a function parameter in [scope]. Parameters keep their names. */
+    fun declareArg(t: Term, scope: Scope): Term = when (t) {
+        is Var -> if (t.isWildcard) t else Var(t.name).also { scope.names[t.name] = t.name }
+        is ArrayTerm -> ArrayTerm(t.items.map { declareArg(it, scope) })
+        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> resolveTerm(k, scope) to declareArg(v, scope) })
+        else -> resolveTerm(t, scope)
+    }
+}
