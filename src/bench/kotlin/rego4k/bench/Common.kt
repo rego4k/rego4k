@@ -1,0 +1,97 @@
+package rego4k.bench
+
+import org.snakeyaml.engine.v2.api.Load
+import org.snakeyaml.engine.v2.api.LoadSettings
+import rego4k.*
+import rego4k.builtins.JsonReader
+import rego4k.builtins.JsonWriter
+import java.io.File
+import java.math.BigDecimal
+import java.math.BigInteger
+
+/** The wrapper rule every engine evaluates: the set of the case's query bindings. */
+const val ENTRYPOINT = "__bench/__q"
+const val QUERY = "data.__bench.__q"
+
+data class BenchCase(
+    val id: String,
+    val note: String,
+    val category: String,
+    val dir: File,
+    /** Expected value of [QUERY], as a set of binding objects (JSON semantics). */
+    val expected: Value,
+    val sortBindings: Boolean,
+    val hasInput: Boolean,
+) {
+    fun modules(): Map<String, String> =
+        File(dir, "policy").listFiles()!!.sortedBy { it.name }.associate { it.name to it.readText() }
+    val dataJson get() = File(dir, "data.json").readText()
+    val inputJson get() = File(dir, "input.json").takeIf { it.exists() }?.readText()
+    val wasm get() = File(dir, "policy.wasm")
+}
+
+fun json(v: Value): String = JsonWriter.write(v, escapeHtml = false).toString()
+fun parseJson(s: String): Value = JsonReader.parse(s)
+
+/** Normalises a result to compare with [BenchCase.expected]: JSON round trip, array bindings optionally sorted. */
+fun normalize(v: Value, sortBindings: Boolean): Value {
+    fun viaJson(v: Value): Value = when (v) {
+        is SetV -> Arr(v.map { viaJson(it) })
+        is Arr -> Arr(v.items.map { viaJson(it) })
+        is Obj -> Obj(v.entries.map { (k, x) -> Str(if (k is Str) k.value else Rego.toJson(k)) to viaJson(x) })
+        else -> v
+    }
+    val rows = when (v) { is SetV -> v.toList(); is Arr -> v.items; else -> return v }
+    return SetV(rows.map { row ->
+        val r = viaJson(row)
+        if (!sortBindings || r !is Obj) r else Obj(r.entries.map { (k, x) -> k to (if (x is Arr) Arr(x.items.sorted()) else x) })
+    }.toSet())
+}
+
+fun loadManifest(benchDir: File): List<BenchCase> {
+    val m = parseJson(File(benchDir, "cases.json").readText()) as Arr
+    return m.items.map { e ->
+        e as Obj
+        fun s(k: String) = (e[k] as Str).value
+        val sort = e["sortBindings"] == Bool.TRUE
+        BenchCase(s("id"), s("note"), s("category"), File(benchDir, s("dir")), normalize(e["expected"]!!, sort), sort, e["hasInput"] == Bool.TRUE)
+    }
+}
+
+@Suppress("UNCHECKED_CAST")
+fun loadSuite(root: File): List<Map<String, Any?>> =
+    root.listFiles()!!.filter { it.isDirectory }.sortedBy { it.name }.flatMap { dir ->
+        dir.walkTopDown().filter { it.isFile && it.name.endsWith(".yaml") }.sortedBy { it.name }.flatMap { f ->
+            val doc = Load(LoadSettings.builder().build()).loadFromString(f.readText()) as Map<String, Any?>
+            ((doc["cases"] as List<Map<String, Any?>>?) ?: emptyList()).mapIndexed { i, c ->
+                c + ("__id" to "${f.parentFile.name}/${f.name}#$i") + ("__category" to dir.name)
+            }
+        }.toList()
+    }
+
+fun yamlToValue(o: Any?): Value = when (o) {
+    null -> Null
+    is Boolean -> Bool(o)
+    is Int -> Num(o)
+    is Long -> Num(o)
+    is BigInteger -> Num(o)
+    is Double -> Num(BigDecimal(o.toString()))
+    is Float -> Num(BigDecimal(o.toString()))
+    is String -> Str(JsonReader.sanitize(o))
+    is List<*> -> Arr(o.map { yamlToValue(it) })
+    is Map<*, *> -> Obj(o.map { (k, v) -> Str(k.toString()) to yamlToValue(v) })
+    else -> throw IllegalArgumentException("unsupported YAML value ${o.javaClass}")
+}
+
+/** Command-line flags of the form --name=value after the three fixed path arguments. */
+class BenchArgs(args: Array<String>) {
+    val suiteDir = File(args[0])
+    val benchDir = File(args[1])
+    val toolsDir = File(args[2])
+    private val flags = args.drop(3).filter { it.startsWith("--") }.associate {
+        val kv = it.removePrefix("--").split('=', limit = 2); kv[0] to (kv.getOrNull(1) ?: "true")
+    }
+    fun str(name: String, default: String) = flags[name] ?: default
+    fun int(name: String, default: Int) = flags[name]?.toInt() ?: default
+    fun double(name: String, default: Double) = flags[name]?.toDouble() ?: default
+}
