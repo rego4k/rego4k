@@ -268,7 +268,11 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             val kind = when (val k = e.kind) {
                 is SomeDecl -> SomeDecl(k.vars.map { declare(it, scope) as Var })
                 is Block -> Block(resolveGroup(k.body, scope))
-                is Logic -> Logic(k.isAnd, resolveGroup(listOf(k.left), scope).single(), resolveGroup(listOf(k.right), scope).single())
+                is Logic -> {
+                    val left = resolveGroup(listOf(k.left), scope).single()
+                    val right = resolveGroup(listOf(k.right), scope).single()
+                    when (k) { is Logic.And -> Logic.And(left, right); is Logic.Or -> Logic.Or(left, right) }
+                }
                 is SomeIn -> {
                     val coll = resolveTerm(k.collection, scope)
                     SomeIn(k.key?.let { declare(it, scope) }, declare(k.value, scope), coll)

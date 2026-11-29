@@ -512,23 +512,23 @@ class RegoParser private constructor(private val file: String, private val src: 
         Output(attachWiths(e.payload, w.payload), w.nextInput)
     }
 
-    private fun logicChain(firstOperand: Parser<Expr>, operand: Parser<Expr>, word: String, isAnd: Boolean): Parser<Expr> = Parser { input ->
+    private fun logicChain(firstOperand: Parser<Expr>, operand: Parser<Expr>, word: String, logic: (Expr, Expr) -> Logic): Parser<Expr> = Parser { input ->
         val first = firstOperand.parse(input) ?: return@Parser null
         var left = first.payload
         var cur = first.nextInput
         while (true) {
             val op = inOrder(hws, kw(word), ws).parse(cur) ?: break
             val right = operand.parse(op.nextInput) ?: return@Parser fail(op.nextInput, "expression")
-            left = Expr(Logic(isAnd, left, right.payload), location = location(input.offset))
+            left = Expr(logic(left, right.payload), location = location(input.offset))
             cur = right.nextInput
         }
         Output(left, cur)
     }
 
     // After `and`/`or`, a `{` always opens a block operand rather than a set literal.
-    private val orExpr: Parser<Expr> = logicChain(ref { andExpr }, ref { andExprAfterOp }, "or", false)
-    private val andExpr: Parser<Expr> = logicChain(ref { logicOperand }, ref { blockOperand }, "and", true)
-    private val andExprAfterOp: Parser<Expr> = logicChain(ref { blockOperand }, ref { blockOperand }, "and", true)
+    private val orExpr: Parser<Expr> = logicChain(ref { andExpr }, ref { andExprAfterOp }, "or", Logic::Or)
+    private val andExpr: Parser<Expr> = logicChain(ref { logicOperand }, ref { blockOperand }, "and", Logic::And)
+    private val andExprAfterOp: Parser<Expr> = logicChain(ref { blockOperand }, ref { blockOperand }, "and", Logic::And)
 
     private fun followedByLogicOp(input: Input): Boolean {
         val i = hws.parse(input)!!.nextInput

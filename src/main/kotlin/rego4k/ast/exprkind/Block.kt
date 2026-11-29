@@ -12,7 +12,7 @@ import rego4k.ast.*
  *     user.admin
  *     user.active
  * }
- * { a; b } or c                # Logic(or, Block([a, b]), c), as an expression inside a body
+ * { a; b } or c                # Logic.Or(Block([a, b]), c), as an expression inside a body
  * not not allow                # the inner `not allow` is wrapped in a Block
  * ```
  */

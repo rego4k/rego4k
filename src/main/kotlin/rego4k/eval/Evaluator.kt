@@ -156,8 +156,10 @@ class Evaluator internal constructor(
         is Block -> if (succeeds { kk -> evalBody(kind.body, 0, ctx, env, kk) }) k() else true
         is Logic -> {
             val left = succeeds { kk -> evalExpr(kind.left, ctx, env, kk) }
-            val ok = if (kind.isAnd) left && succeeds { kk -> evalExpr(kind.right, ctx, env, kk) }
-            else left || succeeds { kk -> evalExpr(kind.right, ctx, env, kk) }
+            val ok = when (kind) {
+                is Logic.And -> left && succeeds { kk -> evalExpr(kind.right, ctx, env, kk) }
+                is Logic.Or -> left || succeeds { kk -> evalExpr(kind.right, ctx, env, kk) }
+            }
             if (ok) k() else true
         }
         is TermExpr -> evalTermExpr(kind.term, ctx, env, k)

@@ -38,7 +38,7 @@ internal object RegoAst {
             is SomeIn -> t("some", Arr(listOfNotNull(k.key?.let { term(it) }, term(k.value), term(k.collection))))
             is Every -> t("every", Obj.of("key" to (k.key?.let { term(it) } ?: Null), "value" to term(k.value), "domain" to term(k.domain), "body" to body(k.body)))
             is Block -> t("block", body(k.body))
-            is Logic -> t(if (k.isAnd) "and" else "or", Arr(listOf(expr(k.left, 0), expr(k.right, 1))))
+            is Logic -> t(when (k) { is Logic.And -> "and"; is Logic.Or -> "or" }, Arr(listOf(expr(k.left, 0), expr(k.right, 1))))
         }
         val out = mutableListOf<Pair<Value, Value>>(Str("index") to Num(i), Str("terms") to terms)
         if (e.negated) out += Str("negated") to Bool.TRUE
