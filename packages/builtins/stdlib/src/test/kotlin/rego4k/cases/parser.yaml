@@ -1,0 +1,24 @@
+# Parser cases. The expected results come from OPA 1.23.0.
+cases:
+- note: "parser/set union in the first item of an array"
+  query: "x := [{1} | {2}, 3]"
+  want_result: [{"x":[[1,2],3]}]
+- note: "parser/set union in the first item of a set"
+  query: "x := {{1} | {2}, 3}"
+  want_result: [{"x":[3,[1,2]]}]
+- note: "parser/set union in the first value of an object"
+  query: "x := {\"a\": {1} | {2}, \"b\": 3}"
+  want_result: [{"x":{"a":[1,2],"b":3}}]
+- note: "parser/an array comprehension with a set as body"
+  query: "x := [{1} | {2}]"
+  want_result: [{"x":[[1]]}]
+- note: "parser/set union with an undefined ref in an array"
+  data: {"d":{"a":null,"b":[0]}}
+  query: "[input.xs.a | data.d.a, true]"
+  want_result: []
+- note: "parser/some with a with modifier is a parse error"
+  query: "some z with input as 1"
+  want_error_code: rego_parse_error
+- note: "parser/some in with a with modifier"
+  query: "some z in [1] with input as 1"
+  want_result: [{"z":1}]

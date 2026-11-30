@@ -22,6 +22,7 @@ import rego4k.parser.grammar.token
  * `{...}`: an [ObjectTerm] (`{"a": 1}`, and `{}`), a [SetTerm] (`{1, 2}`), an [ObjectCompr] (`{k: v | ...}`)
  * or a [SetCompr] (`{x | ...}`). One parser reads all of them, because they start in the same way.
  * After the first term, a `:` shows an object, and a `|` shows a comprehension.
+ * If no body comes after the `|`, the `|` is a set union in the first item, as in OPA: `{a | b, c}`.
  */
 internal val Grammar.braces: Parser<Term> by parser {
     Parser { input ->
@@ -35,8 +36,7 @@ internal val Grammar.braces: Parser<Term> by parser {
         inOrder(space, char(':'), space).parse(first.nextInput)?.let { colon ->
             val value = intersection.parse(colon.nextInput) ?: return@Parser fail(colon.nextInput, "term")
             bar.parse(value.nextInput)?.let { b ->
-                val body = bodyToEnd.parse(b.nextInput) ?: return@Parser fail(b.nextInput, "body")
-                return@Parser Output(ObjectCompr(first.payload, value.payload, body.payload), body.nextInput)
+                bodyToEnd.parse(b.nextInput)?.let { body -> return@Parser Output(ObjectCompr(first.payload, value.payload, body.payload), body.nextInput) }
             }
             val entry = inOrder(term, space, char(':'), space, term).map { (key, _, _, _, value) -> key to value }
             val items = inOrder(commaList(entry), space, token("}")).parse(open.nextInput) ?: return@Parser null
@@ -44,8 +44,7 @@ internal val Grammar.braces: Parser<Term> by parser {
             return@Parser Output(ObjectTerm(entries), items.nextInput)
         }
         bar.parse(first.nextInput)?.let { b ->
-            val body = bodyToEnd.parse(b.nextInput) ?: return@Parser fail(b.nextInput, "body")
-            return@Parser Output(SetCompr(first.payload, body.payload), body.nextInput)
+            bodyToEnd.parse(b.nextInput)?.let { body -> return@Parser Output(SetCompr(first.payload, body.payload), body.nextInput) }
         }
         val items = inOrder(commaList(term), space, token("}")).parse(open.nextInput) ?: return@Parser null
         val (terms, _, _) = items.payload

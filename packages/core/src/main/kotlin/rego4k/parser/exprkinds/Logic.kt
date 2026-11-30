@@ -12,6 +12,7 @@ import rego4k.ast.With
 import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Logic
 import rego4k.ast.exprkinds.Not
+import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.parser.body
 import rego4k.parser.withs
@@ -29,7 +30,8 @@ import rego4k.parser.grammar.token
 internal val Grammar.logicExpr: Parser<Expr> by parser {
     Parser { input ->
         val e = orExpr.parse(input) ?: return@Parser null
-        val w = withs.parse(e.nextInput)!!
+        // As in OPA, `some x` without `in` cannot have `with` modifiers.
+        val w = if (e.payload.kind is SomeDecl) Output(emptyList(), e.nextInput) else withs.parse(e.nextInput)!!
         Output(withWiths(e.payload, w.payload), w.nextInput)
     }
 }

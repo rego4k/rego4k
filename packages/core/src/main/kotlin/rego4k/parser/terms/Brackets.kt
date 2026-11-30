@@ -23,11 +23,13 @@ internal val Grammar.brackets: Parser<Term> by parser {
     Parser { input ->
         val open = inOrder(char('['), space).parse(input) ?: return@Parser fail(input, "'['")
         // The head of a comprehension is a term without `|`, so that the `|` can end it.
+        // If no body comes after the `|`, the `|` is a set union in the first item, as in OPA: `[a | b, c]`.
         intersection.parse(open.nextInput)?.let { head ->
             inOrder(space, char('|'), space).parse(head.nextInput)?.let { bar ->
-                val rest = inOrder(body, space, token("]")).parse(bar.nextInput) ?: return@Parser fail(bar.nextInput, "comprehension body")
-                val (body, _, _) = rest.payload
-                return@Parser Output(ArrayCompr(head.payload, body), rest.nextInput)
+                inOrder(body, space, token("]")).parse(bar.nextInput)?.let { rest ->
+                    val (body, _, _) = rest.payload
+                    return@Parser Output(ArrayCompr(head.payload, body), rest.nextInput)
+                }
             }
         }
         val items = inOrder(commaList(term), space, token("]")).parse(open.nextInput) ?: return@Parser null
