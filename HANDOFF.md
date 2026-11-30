@@ -162,11 +162,17 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
   - Virtual documents are trees that know their leaves. A rule value is an opaque leaf. Sets merge.
   - If base data and rules have the same path, the base data wins.
   - Packages and the parents of functions exist as `{}`.
-- `stdlib/`: The standard library.
-  - GoFloat emulates big.Float for arithmetic.
-  - GoFmt implements sprintf.
-  - GoTime implements Go time layouts.
-  - GoUrl is a port of net/url.Parse.
+- `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib` from the builtins of the categories.
+  - Each category of builtins in the OPA policy reference has a package, for example `strings/`, `numbers/` and `tokens/`.
+  - Each category package has an object with the name of the category, for example `Strings`. Its `all` property holds the builtins.
+  - `go/` holds the ports of Go:
+    - `GoFloat` emulates `big.Float` for arithmetic.
+    - `GoFmt` implements `sprintf`.
+    - `GoTime` implements the Go time layouts.
+    - `GoUrl` is a port of `net/url.Parse`.
+    - `GoTemplate` implements the part of `text/template` that `strings.render_template` uses.
+  - `keys/` holds PEM, JWK, DER and signatures. The `tokens/` and `cryptography/` packages use them.
+  - `codepoints/` holds the functions for the code points of a string.
 - `Rego.kt`: The public API on Values (`Rego(Builtins.stdlib + Builtin(...)).compile(...).query(...)`).
   It is the only file in the root package `rego4k`.
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
