@@ -1,0 +1,27 @@
+# The string builtins (`strings.go` in OPA and Go's `strings` package). The expected results come from OPA 1.23.0.
+cases:
+- note: "strings/upper maps each code point to one code point"
+  query: "a := upper(\"ßtraße\"); b := upper(\"ﬁ\"); c := upper(\"ŉ\"); d := count(upper(\"ß\")); e := upper(\"ǆé\")"
+  want_result:
+  - a: "ßTRAßE"
+    b: "ﬁ"
+    c: "ŉ"
+    d: 1
+    e: "ǄÉ"
+- note: "strings/lower maps each code point to one code point"
+  query: "a := lower(\"ΟΔΟΣ\"); b := lower(\"İstanbul\"); c := lower(\"ǅ\")"
+  want_result:
+  - a: "οδοσ"
+    b: "istanbul"
+    c: "ǆ"
+- note: "strings/replace with an empty old string inserts the new string before each byte"
+  query: "a := replace(\"a😀b\", \"\", \"-\"); b := replace(\"é\", \"\", \"\"); c := replace(\"\", \"\", \"-\")"
+  want_result:
+  - a: "-a-�-�-�-�-b-"
+    b: "é"
+    c: "-"
+- note: "strings/replace_n with an empty pattern inserts the new string before each byte"
+  query: "a := strings.replace_n({\"\": \"-\"}, \"a😀\"); b := strings.replace_n({\"\": \"-\", \"a\": \"b\"}, \"aé\")"
+  want_result:
+  - a: "-a-�-�-�-�-"
+    b: "-b-�-�-"

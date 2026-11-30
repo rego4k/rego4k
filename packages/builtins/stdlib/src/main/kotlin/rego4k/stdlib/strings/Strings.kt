@@ -4,9 +4,11 @@ import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.codepoints.cps
+import rego4k.stdlib.codepoints.mapCodePoints
 import rego4k.stdlib.codepoints.str
 import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.GoTemplate
+import rego4k.stdlib.go.goString
 
 /** The string builtins, for example `concat`, `split`, `sprintf` and `strings.*`. */
 internal object Strings {
@@ -63,39 +65,40 @@ internal object Strings {
     /**
      * Like Go's `strings.NewReplacer` with the generic algorithm. At each position, the matching pattern with
      * the highest priority wins. The earliest pattern has the highest priority.
-     * An empty pattern inserts its replacement at every position.
+     * As in Go, the algorithm works on the UTF-8 bytes. Thus an empty pattern inserts its replacement before each
+     * byte, and a character of more than one byte becomes one U+FFFD for each byte.
      */
-    fun goReplace(s: String, pairs: List<Pair<String, String>>): String {
-        val sb = StringBuilder()
+    private fun goReplace(s: String, pairs: List<Pair<String, String>>): String {
+        val src = s.toByteArray()
+        val patterns = pairs.map { (old, new) -> old.toByteArray() to new.toByteArray() }
+        val out = java.io.ByteArrayOutputStream()
         var i = 0
         var prevMatchEmpty = false
-        while (i <= s.length) {
-            var match: Pair<String, String>? = null
-            for (p in pairs) {
-                if (p.first.isEmpty() && prevMatchEmpty) continue
-                if (s.startsWith(p.first, i)) { match = p; break }
-            }
+        while (i <= src.size) {
+            val match = patterns.firstOrNull { (old, _) -> !(old.isEmpty() && prevMatchEmpty) && src.startsWith(old, i) }
             prevMatchEmpty = match != null && match.first.isEmpty()
             if (match != null) {
-                sb.append(match.second)
-                i += match.first.length
-                continue
+                out.write(match.second)
+                i += match.first.size
+            } else {
+                if (i == src.size) break
+                out.write(src[i].toInt())
+                i++
             }
-            if (i == s.length) break
-            val cp = s.codePointAt(i)
-            sb.appendCodePoint(cp)
-            i += Character.charCount(cp)
         }
-        return sb.toString()
+        return goString(out.toByteArray())
     }
+
+    private fun ByteArray.startsWith(prefix: ByteArray, at: Int) =
+        at + prefix.size <= size && prefix.indices.all { this[at + it] == prefix[it] }
 
     val all = listOf(
         Builtin("concat", Type.function(Type.STRING, Type.anyOf(Type.arrayOf(Type.STRING), Type.setOf(Type.STRING)), result = Type.STRING)) { args -> Str(strColl(args, 1).joinToString(args.str(0))) },
         Builtin("contains", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args -> Bool(args.str(0).contains(args.str(1))) },
         Builtin("startswith", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args -> Bool(args.str(0).startsWith(args.str(1))) },
         Builtin("endswith", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args -> Bool(args.str(0).endsWith(args.str(1))) },
-        Builtin("lower", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(args.str(0).lowercase()) },
-        Builtin("upper", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(args.str(0).uppercase()) },
+        Builtin("lower", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(args.str(0).mapCodePoints(Character::toLowerCase)) },
+        Builtin("upper", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(args.str(0).mapCodePoints(Character::toUpperCase)) },
         Builtin("indexof", Type.function(Type.STRING, Type.STRING, result = Type.NUMBER)) { args ->
             val s = args.str(0); val sub = args.str(1)
             if (sub.isEmpty()) throw BuiltinException("empty search character")
@@ -109,7 +112,10 @@ internal object Strings {
             while (i >= 0) { out += Num(i); i = indexOfCp(s, sub, i + 1) }
             Arr(out)
         },
-        Builtin("replace", Type.function(Type.STRING, Type.STRING, Type.STRING, result = Type.STRING)) { args -> Str(args.str(0).replace(args.str(1), args.str(2))) },
+        Builtin("replace", Type.function(Type.STRING, Type.STRING, Type.STRING, result = Type.STRING)) { args ->
+            val old = args.str(1)
+            Str(if (old.isEmpty()) goReplace(args.str(0), listOf(old to args.str(2))) else args.str(0).replace(old, args.str(2)))
+        },
         Builtin("strings.replace_n", Type.function(Type.objectOf(Type.STRING, Type.STRING), Type.STRING, result = Type.STRING)) { args ->
             val patterns = args.obj(0)
             val s = args.str(1)
