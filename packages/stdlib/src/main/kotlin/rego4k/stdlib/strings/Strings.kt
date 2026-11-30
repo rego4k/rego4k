@@ -1,9 +1,6 @@
 package rego4k.stdlib.strings
 
 import rego4k.builtins.*
-import rego4k.values.RegoText
-import java.math.BigDecimal
-import java.math.BigInteger
 import rego4k.values.*
 import rego4k.stdlib.codepoints.cps
 import rego4k.stdlib.codepoints.str
