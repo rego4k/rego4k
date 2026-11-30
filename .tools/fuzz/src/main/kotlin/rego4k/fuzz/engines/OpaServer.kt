@@ -4,12 +4,10 @@ import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.fuzz.FuzzCase
 import rego4k.fuzz.Outcome
-import rego4k.fuzz.jsonForm
 import rego4k.values.Arr
 import rego4k.values.Obj
 import rego4k.values.SetV
 import rego4k.values.Str
-import rego4k.values.Value
 import java.io.File
 import java.net.ServerSocket
 import java.net.URI
@@ -31,7 +29,6 @@ import java.util.concurrent.TimeUnit
  *    The conformance suite and rego4k do not do this: a `false` expression has no solution.
  * 4. It deletes the modules.
  *
- * The API uses JSON. Thus, if the input or the data has a set or a key that is not a string, the case is unsupported.
  * The query API has no strict mode for builtin errors. Thus builtin errors make a call undefined.
  * If OPA gives no response after 15 s, the outcome is [Outcome.Unsupported].
  *
@@ -85,8 +82,7 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
     private fun evalOnce(case: FuzzCase): Outcome {
         val put = mutableListOf<String>()
         try {
-            if (case.input?.let { jsonForm(it) != it } == true || jsonForm(case.data) != case.data) return Outcome.Unsupported("not JSON")
-            send("PUT", "/v1/data", json(case.data)).let { if (!it.ok) return Outcome.Unsupported("data: ${it.body}") }
+            send("PUT", "/v1/data", case.data).let { if (!it.ok) return Outcome.Unsupported("data: ${it.body}") }
             var pending = case.modules.withIndex().toList()
             while (pending.isNotEmpty()) {
                 val responses = pending.associateWith { (i, m) -> send("PUT", "/v1/policies/m$i", m) }
@@ -97,8 +93,8 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
                 }
                 pending = rejected.keys.toList()
             }
-            val request = Obj(listOfNotNull(Str("query") to Str(case.query + "\ntrue"), case.input?.let { Str("input") to it }))
-            val response = send("POST", "/v1/query", json(request))
+            val request = "{\"query\":${JsonWriter.write(Str(case.query + "\ntrue"), escapeHtml = false)}" + (case.input?.let { ",\"input\":$it" } ?: "") + "}"
+            val response = send("POST", "/v1/query", request)
             if (!response.ok) return failure(response.body)
             val rows = (JsonReader.parse(response.body) as Obj)["result"] as Arr?
             return Outcome.Solutions(SetV(rows?.items ?: emptyList()))
@@ -128,8 +124,6 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
         val response = http.send(request, HttpResponse.BodyHandlers.ofString())
         return Response(response.statusCode(), response.body())
     }
-
-    private fun json(v: Value) = JsonWriter.write(v, escapeHtml = false).toString()
 
     override fun close() {
         process.destroy()

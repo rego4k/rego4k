@@ -51,10 +51,24 @@ The grammar prefers the parts of Rego where the compiler must find an order or e
 - chains of `with` modifiers on `input`, `data` and functions,
 - `else`, `default`, ref heads, partial rules and functions with patterns.
 
+The generator makes programs that OPA can compile, because a program with a compile error examines only the checks of
+the compiler. These rules make this possible:
+- The generator knows the type of each term (`rego4k.types`). An argument of a builtin or of a function has the type
+  that the function declares. A ref selects a value of the base data or of the input whose type fits (`values/Fits.kt`).
+- A term uses only the vars that an expression of its body binds (`Scope.kt`). The value of a `with` modifier and a
+  negated expression use only the vars of the other expressions.
+- A later expression uses each var that `some` or `every` declares.
+
+With a probability of 0.2% (`Generator.FAULT`), a term breaks these rules on purpose. Thus some programs have a compile error.
+The fuzzer prints the share of each outcome of OPA. For 1000 programs of seed 1 (3623 cases), OPA gives solutions for
+42.5% of the cases, no solution for 44.7%, and an error for 12.8% (`eval_conflict_error` 4.4%, `rego_unsafe_var_error` 4.3%,
+`rego_type_error` 4.2%). The old generator, without types, gave solutions for 2.9% and a compile error for 85.2%.
+
 The seed of program N is (`seed`, N). Thus `-Pseed=S -Pcase=N` makes the same program again.
 
 `Transformations.kt` makes related programs from each program (metamorphic testing):
-- `reversed`: the query expressions in the opposite order.
+- `reversed`: the query expressions in the opposite order. The `some` expressions stay first, and `=` replaces `:=`,
+  because OPA rejects a var that the query uses before its declaration.
 - `swapped`: `a = b` becomes `b = a`.
 - `withs-reversed`: the `with` modifiers of each expression in the opposite order.
 - `in-rule`: the query moves into the body of a rule. The rule compiler and the query compiler must agree.

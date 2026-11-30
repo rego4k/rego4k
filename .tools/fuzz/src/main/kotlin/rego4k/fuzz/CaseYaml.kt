@@ -18,8 +18,8 @@ fun caseYaml(case: FuzzCase, difference: Difference): String = buildString {
             else appendLine("    - |\n" + m.trimEnd().lines().joinToString("\n") { "      $it".trimEnd() })
         }
     }
-    appendLine("  data: ${json(case.data)}")
-    case.input?.let { appendLine("  input: ${json(it)}") }
+    appendLine("  data: ${case.data}")
+    case.input?.let { appendLine("  input: $it") }
     appendLine("  query: ${quoted(case.query)}")
     when (val opa = difference.opa) {
         is Outcome.Solutions -> appendLine("  want_result: ${json(opa.rows)}")

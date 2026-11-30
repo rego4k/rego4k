@@ -4,6 +4,7 @@ import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
+import rego4k.encodings.JsonReader
 import rego4k.errors.RegoException
 import rego4k.fuzz.FuzzCase
 import rego4k.fuzz.Outcome
@@ -45,7 +46,7 @@ class Rego4kEngine : Engine {
 
     private fun evalNow(case: FuzzCase): Outcome = try {
         val policy = rego.compile(case.modules.withIndex().associate { (i, m) -> RegoFileName("m$i.rego") to RegoFile(m) })
-        val rows = policy.query(case.query, case.input, case.data).map { row ->
+        val rows = policy.query(case.query, case.input?.let(JsonReader::parse), JsonReader.parse(case.data)).map { row ->
             jsonForm(Obj(row.filterKeys { !it.startsWith("$") && !it.startsWith("__localq") }.map { (k, v) -> Str(k) to v }))
         }
         Outcome.Solutions(SetV(rows))

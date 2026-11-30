@@ -1,14 +1,13 @@
 package rego4k.fuzz.generation
 
 import rego4k.fuzz.FuzzCase
-import rego4k.values.Value
 
 /**
  * A generated case: one module (`package p`) and a query. The terms are Rego text. The expressions, the rules and
  * the `with` modifiers are structured, so that the transformations and the shrinker can change them.
- * [queryVars] are the vars that the query declares at its top level.
+ * [queryVars] are the vars that the query binds at its top level. [input] and [data] are JSON text.
  */
-data class Program(val rules: List<Rule>, val query: List<Expr>, val queryVars: List<String>, val input: Value?, val data: Value) {
+data class Program(val rules: List<Rule>, val query: List<Expr>, val queryVars: List<String>, val input: String?, val data: String) {
     fun case(name: String) = FuzzCase(name, if (rules.isEmpty()) emptyList() else listOf(module()), render(query), input, data)
 
     fun module() = "package $PACKAGE\n\n" + rules.joinToString("\n") { it.render() }
@@ -45,6 +44,19 @@ sealed interface Expr {
     data class Unification(val left: String, val right: String, override val withs: List<String> = emptyList()) : Expr {
         override fun withWiths(withs: List<String>) = copy(withs = withs)
         override fun text() = "$left = $right"
+    }
+
+    /** An assignment `left := right`. [left] is a new var. */
+    data class Assignment(val left: String, val right: String, override val withs: List<String> = emptyList()) : Expr {
+        override fun withWiths(withs: List<String>) = copy(withs = withs)
+        override fun text() = "$left := $right"
+    }
+
+    /** `some vars in domain`. It cannot have `with` modifiers. */
+    data class SomeIn(val vars: String, val domain: String) : Expr {
+        override val withs get() = emptyList<String>()
+        override fun withWiths(withs: List<String>) = this
+        override fun text() = "some $vars in $domain"
     }
 
     /** Any other expression, as Rego text. */

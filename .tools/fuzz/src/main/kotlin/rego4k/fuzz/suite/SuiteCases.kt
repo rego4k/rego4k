@@ -4,6 +4,7 @@ import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.Rego
 import rego4k.encodings.JsonReader
+import rego4k.encodings.JsonWriter
 import rego4k.fuzz.FuzzCase
 import rego4k.values.Arr
 import rego4k.values.Bool
@@ -22,7 +23,8 @@ import java.math.BigInteger
  * - `reversed`: the query expressions in the opposite order.
  * - `swapped`: `a = b` becomes `b = a` in each query expression where this is possible.
  *
- * The [rego] engine evaluates the `input_term` of a case.
+ * The [rego] engine evaluates the `input_term` of a case. The engines read the input and the data as JSON text. Thus the
+ * function skips a case whose input has a value that JSON cannot hold, for example a set.
  */
 fun suiteCases(root: File, rego: Rego): List<FuzzCase> = root.walkTopDown().filter { it.isFile && it.name.endsWith(".yaml") }
     .sortedBy { it.path }.flatMap { f -> cases(f).withIndex().flatMap { (i, c) -> mutations(c, "${f.parentFile.name}/${f.name}#$i", rego) } }.toList()
@@ -37,8 +39,9 @@ private fun mutations(c: Map<String, Any?>, id: String, rego: Rego): List<FuzzCa
         c["input_term"] != null -> runCatching { rego.evalTerm(c["input_term"] as String) }.getOrNull() ?: return emptyList()
         c.containsKey("input") -> value(c["input"])
         else -> null
-    }
-    val original = FuzzCase("$id/original", c["modules"] as List<String>? ?: emptyList(), c["query"] as String, input, c["data"]?.let(::value) ?: Obj.EMPTY)
+    }?.let { json(it) ?: return emptyList() }
+    val data = json(c["data"]?.let(::value) ?: Obj.EMPTY) ?: return emptyList()
+    val original = FuzzCase("$id/original", c["modules"] as List<String>? ?: emptyList(), c["query"] as String, input, data)
     val expressions = expressions(original.query)
     val swapped = expressions.map { swapped(it) ?: it }
     return listOfNotNull(
@@ -47,6 +50,9 @@ private fun mutations(c: Map<String, Any?>, id: String, rego: Rego): List<FuzzCa
         if (swapped == expressions) null else original.copy(name = "$id/swapped", query = swapped.joinToString("; ")),
     )
 }
+
+/** The JSON text of [v], or null if JSON cannot hold [v]. */
+private fun json(v: Value): String? = JsonWriter.write(v, escapeHtml = false).toString().takeIf { JsonReader.parse(it) == v }
 
 private fun value(o: Any?): Value = when (o) {
     null -> Null

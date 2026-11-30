@@ -6,7 +6,8 @@ package rego4k.fuzz.generation
  * A transformation returns null if it does not apply to the program.
  *
  * - `original`: no change.
- * - `reversed`: the query expressions in the opposite order. The compiler must find the same order of evaluation.
+ * - `reversed`: the query expressions in the opposite order. OPA rejects a var that the query uses before its `:=` or
+ *   its `some`. Thus `=` replaces `:=`, and the `some` expressions stay first. The compiler must find the same order of evaluation.
  * - `swapped`: `a = b` becomes `b = a` in the query and in the rules.
  * - `withs-reversed`: the `with` modifiers of each expression in the opposite order. Modifiers on the same path
  *   must keep the last modifier, so this can change the result.
@@ -14,7 +15,11 @@ package rego4k.fuzz.generation
  */
 val transformations: Map<String, (Program) -> Program?> = mapOf(
     "original" to { p -> p },
-    "reversed" to { p -> if (p.query.size < 2) null else p.copy(query = p.query.reversed()) },
+    "reversed" to { p ->
+        if (p.query.size < 2) null
+        else p.copy(query = p.query.filter { it is Expr.SomeIn } +
+            p.query.filter { it !is Expr.SomeIn }.reversed().map { if (it is Expr.Assignment) Expr.Unification(it.left, it.right, it.withs) else it })
+    },
     "swapped" to { p -> p.mapExprs { e -> if (e is Expr.Unification) e.copy(left = e.right, right = e.left) else e }.takeIf { it != p } },
     "withs-reversed" to { p -> p.mapExprs { it.withWiths(it.withs.reversed()) }.takeIf { it != p } },
     "in-rule" to { p ->

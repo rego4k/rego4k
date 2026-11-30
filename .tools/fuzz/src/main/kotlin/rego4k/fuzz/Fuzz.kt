@@ -50,6 +50,7 @@ fun main(argv: Array<String>) {
         if ((b + 1) % 1000 == 0) println("${b + 1} of ${batches.size}: ${tally.line()}")
     }
     println("${batches.size} batches: ${tally.line()}")
+    println(tally.profile())
     val known = flags["known"]?.let { File(it) }
     if (known == null) report(tally, opa, workers, out)
     else if (!gate(tally.differences.values.flatten().associate { (item, d) -> item.case.name to d.kind }, known, "update" in flags)) exitProcess(1)
@@ -88,15 +89,27 @@ private class Tally {
     private val cases = AtomicInteger()
     /** The number of cases that OPA could not run, by reason. */
     private val unsupported = ConcurrentHashMap<String, AtomicInteger>()
+    /** The outcomes of OPA: the number of cases with solutions, with no solution, and with each error code. */
+    private val outcomes = ConcurrentHashMap<String, AtomicInteger>()
     val differences = ConcurrentHashMap<String, ConcurrentLinkedQueue<Pair<Item, Difference>>>()
 
     fun add(item: Item, rego4k: Outcome, opa: Outcome) {
         cases.incrementAndGet()
-        if (opa is Outcome.Unsupported) unsupported.computeIfAbsent(opa.reason.substringBefore(':')) { AtomicInteger() }.incrementAndGet()
+        if (opa is Outcome.Unsupported) unsupported.count(opa.reason.substringBefore(':'))
+        outcomes.count(when (opa) {
+            is Outcome.Solutions -> if (opa.rows.isEmpty()) "no solution" else "solutions"
+            is Outcome.Failure -> opa.code
+            is Outcome.Unsupported -> "unsupported"
+        })
         differenceOf(rego4k, opa)?.let { d -> differences.computeIfAbsent(d.signature) { ConcurrentLinkedQueue() } += item to d }
     }
 
+    private fun ConcurrentHashMap<String, AtomicInteger>.count(key: String) = computeIfAbsent(key) { AtomicInteger() }.incrementAndGet()
+
     fun line() = "$cases cases, unsupported by the OPA server: $unsupported, ${differences.values.sumOf { it.size }} differences in ${differences.size} groups"
+
+    /** The share of each outcome of OPA, in percent of the cases. */
+    fun profile() = outcomes.entries.sortedByDescending { it.value.get() }.joinToString(", ", "outcomes of OPA: ") { (k, n) -> "$k ${"%.1f".format(100.0 * n.get() / cases.get())}%" }
 }
 
 /**

@@ -1,0 +1,201 @@
+package rego4k.fuzz.generation
+
+import rego4k.fuzz.generation.values.fits
+import rego4k.fuzz.generation.values.quote
+import rego4k.types.AnyType
+import rego4k.types.ArrayType
+import rego4k.types.ObjectType
+import rego4k.types.SetType
+import rego4k.types.Type
+import rego4k.types.keys
+import rego4k.types.or
+import rego4k.types.values
+import rego4k.values.Str
+import rego4k.values.Value
+
+// The terms of a program. Each function makes a term whose type fits the type that it wants (see `fits`).
+
+/** A term whose type fits [want]. At [depth] 0, the term has no nested terms. */
+internal fun Generator.term(scope: Scope, want: Type, depth: Int): Term {
+    if (chance(Generator.FAULT)) return fault(want)
+    repeat(4) {
+        val term = when (random.nextInt(20)) {
+            in 0..4 -> constant(want)
+            in 5..9 -> variable(scope, want)
+            in 10..14 -> ref(scope, want)
+            in 15..16 -> if (depth > 0) call(scope, want, depth - 1) else null
+            in 17..18 -> if (depth > 0) composite(scope, want, depth - 1) else null
+            else -> if (depth > 0) comprehension(scope, want, depth - 1) else null
+        }
+        if (term != null) return term
+    }
+    return constant(want)
+}
+
+/** A term that breaks a rule on purpose: a var that no expression binds, or a constant of a random type. */
+private fun Generator.fault(want: Type): Term = if (chance(0.5)) Term("unbound", want) else constant(Type.ANY).copy(type = want)
+
+/** A constant of a type that fits [want]. A collection has at most two elements of each dynamic type. */
+internal fun Generator.constant(want: Type): Term = when (want) {
+    is AnyType -> constant(want.of.ifEmpty { Generator.SCALARS }.random(random))
+    is ArrayType -> (want.static.map { constant(it ?: Type.ANY) } + few(want.dynamic) { constant(it) })
+        .let { items -> Term(items.joinToString(", ", "[", "]") { it.text }, ArrayType(items.map { it.type }, null)) }
+    is SetType -> few(want.of) { constant(it) }.let { items ->
+        if (items.isEmpty()) Term("set()", want)
+        else Term(items.joinToString(", ", "{", "}") { it.text }, SetType(union(items.map { it.type })))
+    }
+    is ObjectType -> objectTerm(want.static.map { (k, t) -> key(k) to constant(t ?: Type.ANY) } +
+        few(want.dynamic) { (k, v) -> constant(k ?: Type.STRING) to constant(v ?: Type.ANY) }.distinctBy { it.first.text })
+    else -> Term(literal(want), want)
+}
+
+/**
+ * Zero to two items of [type], or none if [type] is null. Mostly one or two, because the type checker of OPA gives
+ * a match error for some uses of an empty collection, for example `some x in {}`.
+ */
+private fun <T : Any, R> Generator.few(type: T?, item: (T) -> R): List<R> =
+    if (type == null || chance(0.1)) emptyList() else List(random.nextInt(1, 3)) { item(type) }
+
+/** The key of a static member of an object type. The generator makes only string keys in a static object type. */
+private fun key(k: Value) = Term(quote((k as Str).value), Type.STRING)
+
+/** An object of the [members]. Its type has a dynamic key type and value type, because a key can be a var. */
+private fun objectTerm(members: List<Pair<Term, Term>>) = Term(
+    members.joinToString(", ", "{", "}") { (k, v) -> "${k.text}: ${v.text}" },
+    ObjectType(emptyList(), if (members.isEmpty()) null else union(members.map { it.first.type }) to union(members.map { it.second.type })),
+)
+
+/** The union of [types], or null (unknown) if there are none. */
+private fun union(types: List<Type>): Type? = types.fold(null as Type?) { t, x -> or(t, x) }
+
+/** A bound var whose type fits [want], or null if the scope has none. */
+private fun Generator.variable(scope: Scope, want: Type): Term? =
+    scope.vars.entries.filter { fits(want, it.value) }.randomOrNull(random)?.let { (name, type) -> Term(name, type) }
+
+/**
+ * A ref that selects a value whose type fits [want]. It starts at a document, at a bound var, or at a rule, and has at
+ * most two more segments. A segment can be a new var, for example `data.d.a[i]`. Then the ref binds the var.
+ */
+internal fun Generator.ref(scope: Scope, want: Type): Term? {
+    val starts = roots.map { (text, doc) -> Term(text, doc.type) } +
+        scope.vars.map { (name, type) -> Term(name, type) }.filter { it.type !is AnyType } +
+        scope.values.map { Term(ruleRef(scope, it), it.type) }
+    val (start, selection) = starts.shuffled(random).firstNotNullOfOrNull { start ->
+        selections(start.type, 2).filter { (path, type) -> fits(want, type) && (scope.canBind || path.none { it is Segment.Iteration }) }
+            .randomOrNull(random)?.let { start to it }
+    } ?: return null
+    val (path, type) = selection
+    return Term(start.text + path.joinToString("") { it.render(this, scope) }, type)
+}
+
+/** A segment of a ref: a constant key, or a key that iterates over all the keys of a collection. */
+private sealed interface Segment {
+    fun render(generator: Generator, scope: Scope): String
+
+    data class Key(val text: String) : Segment {
+        override fun render(generator: Generator, scope: Scope) = text
+    }
+
+    /** A new var of type [key], or `_`. */
+    data class Iteration(val key: Type) : Segment {
+        override fun render(generator: Generator, scope: Scope) = if (generator.chance(0.7)) "[${generator.declare(scope, key)}]" else "[_]"
+    }
+}
+
+/** The paths of at most [levels] segments into a value of [type], with the type of the value that each path selects. */
+private fun selections(type: Type?, levels: Int): List<Pair<List<Segment>, Type>> {
+    if (type == null) return emptyList()
+    val here = listOf(emptyList<Segment>() to type)
+    if (levels == 0) return here
+    val steps: List<Pair<Segment, Type?>> = when (type) {
+        is ObjectType -> type.static.map { (k, t) -> Segment.Key((k as Str).value.let { if (IDENTIFIER.matches(it)) ".$it" else "[${quote(it)}]" }) to t } +
+            listOfNotNull(type.dynamic?.let { (k, v) -> Segment.Iteration(k ?: Type.ANY) to v }) +
+            listOfNotNull(values(type)?.takeIf { type.static.isNotEmpty() }?.let { Segment.Iteration(keys(type) ?: Type.STRING) to it })
+        is ArrayType -> type.static.mapIndexed { i, t -> Segment.Key("[$i]") to t } +
+            listOfNotNull(values(type)?.let { Segment.Iteration(Type.NUMBER) to it })
+        is SetType -> listOfNotNull(type.of?.let { Segment.Iteration(it) to it })
+        else -> emptyList()
+    }
+    return here + steps.flatMap { (segment, t) -> selections(t, levels - 1).map { (path, selected) -> listOf(segment) + path to selected } }
+}
+
+private val IDENTIFIER = Regex("[a-z][a-z0-9_]*")
+
+/** The ref to [rule] from [scope]: its name in the same package, or the full ref `data.<pkg>.<name>`. */
+internal fun Generator.ruleRef(scope: Scope, rule: RuleSignature) =
+    if (scope.pkg == rule.pkg && chance(0.5)) rule.name else "data.${rule.pkg}.${rule.name}"
+
+/** A call of a builtin or of a function whose result fits [want], or null if there is none. */
+internal fun Generator.call(scope: Scope, want: Type, depth: Int): Term? {
+    val builtins = BUILTINS.filter { fits(want, it.result) }
+    val functions = scope.functions.filter { fits(want, it.type) }
+    if (functions.isNotEmpty() && (builtins.isEmpty() || chance(0.4))) {
+        val f = functions.random(random)
+        return Term("${ruleRef(scope, f)}(${f.params!!.joinToString(", ") { term(scope, it, depth).text }})", f.type)
+    }
+    val b = builtins.randomOrNull(random) ?: return null
+    val args = b.args.map { term(scope, it, depth).text }
+    return Term(OPERATORS[b.name]?.let { "(${args[0]} $it ${args[1]})" } ?: "${b.name}(${args.joinToString(", ")})", b.result)
+}
+
+/** A call with its result in a new var, for example `count(x, n)`. */
+internal fun Generator.callWithOutput(scope: Scope): String {
+    val functions = scope.functions
+    if (functions.isNotEmpty() && chance(0.5)) {
+        val f = functions.random(random)
+        return "${ruleRef(scope, f)}(${f.params!!.joinToString("") { term(scope, it, 1).text + ", " }}${declare(scope, f.type)})"
+    }
+    val b = BUILTINS.random(random)
+    return "${b.name}(${b.args.joinToString("") { term(scope, it, 1).text + ", " }}${declare(scope, b.result)})"
+}
+
+/** An array, set or object of terms, whose type fits [want], or null if [want] is not a collection. */
+private fun Generator.composite(scope: Scope, want: Type, depth: Int): Term? = when (want) {
+    is AnyType -> want.of.ifEmpty { COLLECTIONS }.filter { it is ArrayType || it is SetType || it is ObjectType }.randomOrNull(random)
+        ?.let { composite(scope, it, depth) }
+    is ArrayType -> (want.static.map { term(scope, it ?: Type.ANY, depth) } + few(want.dynamic) { term(scope, it, depth) })
+        .let { items -> Term(items.joinToString(", ", "[", "]") { it.text }, ArrayType(items.map { it.type }, null)) }
+    is SetType -> List(random.nextInt(1, 3)) { term(scope, want.of ?: Type.ANY, depth) }
+        .let { items -> Term(items.joinToString(", ", "{", "}") { it.text }, SetType(union(items.map { it.type }))) }
+    is ObjectType -> objectTerm(want.static.map { (k, t) -> key(k) to term(scope, t ?: Type.ANY, depth) } +
+        few(want.dynamic) { (k, v) -> term(scope.closed(), k ?: Type.STRING, 0) to term(scope, v ?: Type.ANY, depth) })
+    else -> null
+}
+
+/** An array, set or object comprehension whose type fits [want], or null if [want] is not a collection. */
+private fun Generator.comprehension(scope: Scope, want: Type, depth: Int): Term? {
+    val kind = when (want) {
+        is AnyType -> if (want.of.isEmpty()) COLLECTIONS.random(random) else return null
+        is ArrayType, is SetType, is ObjectType -> want
+        else -> return null
+    }
+    val inner = scope.child()
+    val body = render(body(inner, 1, 2))
+    val head = inner.closed()
+    return when (kind) {
+        is ArrayType -> term(head, values(kind) ?: Type.ANY, depth).let { Term("[${it.text} | $body]", Type.arrayOf(it.type)) }
+        is SetType -> term(head, kind.of ?: Type.ANY, depth).let { Term("{${it.text} | $body}", Type.setOf(it.type)) }
+        else -> {
+            val k = term(head, keys(kind) ?: Type.STRING, 0)
+            val v = term(head, values(kind) ?: Type.ANY, depth)
+            Term("{${k.text}: ${v.text} | $body}", Type.objectOf(k.type, v.type))
+        }
+    }
+}
+
+private val COLLECTIONS = listOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(Type.STRING, Type.ANY))
+
+/** The builtins of the generator. */
+private val BUILTINS = listOf(
+    BuiltinSignature("plus", listOf(Type.NUMBER, Type.NUMBER), Type.NUMBER),
+    BuiltinSignature("minus", listOf(Type.NUMBER, Type.NUMBER), Type.NUMBER),
+    BuiltinSignature("count", listOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY))), Type.NUMBER),
+    BuiltinSignature("object.get", listOf(Type.objectOf(Type.ANY, Type.ANY), Type.ANY, Type.ANY), Type.ANY),
+    BuiltinSignature("array.concat", listOf(Type.arrayOf(Type.ANY), Type.arrayOf(Type.ANY)), Type.arrayOf(Type.ANY)),
+    BuiltinSignature("sum", listOf(Type.arrayOf(Type.NUMBER)), Type.NUMBER),
+    BuiltinSignature("or", listOf(Type.setOf(Type.ANY), Type.setOf(Type.ANY)), Type.setOf(Type.ANY)),
+    BuiltinSignature("is_number", listOf(Type.ANY), Type.BOOLEAN),
+)
+
+/** The builtins that have an operator. A call of them is the operator between the two arguments. */
+private val OPERATORS = mapOf("plus" to "+", "minus" to "-", "or" to "|")
