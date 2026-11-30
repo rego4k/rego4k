@@ -7,6 +7,7 @@
 - `Bundle.read` reads a bundle from a `.tar.gz` file or from a directory.
 - `Bundle.write` writes a bundle as a deterministic `.tar.gz` file.
 - `Bundle.shake` does tree shaking. It makes a bundle with only the rules and the data that an entrypoint can reach.
+- `Bundle.hash` gives the SHA-256 hash of the contents of a bundle, with or without the `revision` of the manifest.
 
 A bundle gives the modules for `Rego.compile` and the data document for the evaluation.
 rego4k does not support these bundles: a bundle with v0 Rego, a signed bundle and a delta bundle.

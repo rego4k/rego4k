@@ -36,17 +36,21 @@ class PackageDependenciesTest {
      * - `files`: the kinds of file in a bundle: `DataFileName`, `DataFile` and `Manifest`.
      * - `bundles`: `Bundle`. It reads and writes the files of a bundle.
      * - `shaking`: tree shaking. It makes a smaller `Bundle` from a `Bundle`.
+ * - `hashing`: the hash of the contents of a `Bundle`.
      */
     @Test
     fun `the packages of the module are layers`() {
         layeredArchitecture().consideringOnlyDependenciesInLayers()
             .layer("shaking").definedBy("rego4k.bundles.shaking..")
+            .layer("hashing").definedBy("rego4k.bundles.hashing..")
             .layer("bundles").definedBy("rego4k.bundles")
             .layer("files").definedBy("rego4k.bundles.files..")
             .layer("archives").definedBy("rego4k.bundles.archives..")
             .layer("errors").definedBy("rego4k.bundles.errors..")
             .whereLayer("shaking").mayNotBeAccessedByAnyLayer()
             .whereLayer("shaking").mayOnlyAccessLayers("bundles", "files", "errors")
+            .whereLayer("hashing").mayNotBeAccessedByAnyLayer()
+            .whereLayer("hashing").mayOnlyAccessLayers("bundles", "files")
             .whereLayer("bundles").mayOnlyAccessLayers("files", "archives", "errors")
             .whereLayer("files").mayOnlyAccessLayers("errors")
             .whereLayer("archives").mayOnlyAccessLayers("errors")

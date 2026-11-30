@@ -55,13 +55,18 @@ data class Bundle(
 
     /** Writes the bundle as a `.tar.gz` file. The same bundle always gives the same bytes. */
     fun write(out: OutputStream) {
+        GZIPOutputStream(out).let { gzip ->
+            writeTar(gzip)
+            gzip.finish()
+        }
+    }
+
+    /** Writes the files of the bundle as an uncompressed tar archive. The same bundle always gives the same bytes. */
+    internal fun writeTar(out: OutputStream) {
         val files = modules.entries.associate { (name, file) -> name.value to file.source } +
             dataFiles.entries.associate { (name, file) -> name.value to file.text } +
             listOfNotNull(manifest?.let { Manifest.FILE_NAME to it.text })
-        GZIPOutputStream(out).let { gzip ->
-            Tar.write(files.mapValues { it.value.toByteArray() }, gzip)
-            gzip.finish()
-        }
+        Tar.write(files.mapValues { it.value.toByteArray() }, out)
     }
 
     companion object {

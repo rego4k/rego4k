@@ -79,7 +79,7 @@ The modules are:
 - `packages/bundles` (`rego4k-bundles`): OPA bundles. `Bundle` holds the original text of the files of a bundle, with a type
   for each kind of file: `modules` (`RegoFileName` to `RegoFile`), `dataFiles` (`DataFileName` to `DataFile`) and `manifest`.
   - The packages are layers, from the bottom up: `errors` (`BundleException`), `archives` (`Tar.kt`, a small ustar
-    reader and writer), `files` (the kinds of file), `bundles` (`Bundle`) and `shaking` (tree shaking).
+    reader and writer), `files` (the kinds of file), `bundles` (`Bundle`), and `shaking` (tree shaking) and `hashing` at the top.
   - `Bundle.read` reads a `.tar.gz` or a directory.
   - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
   - It does not support v0 Rego, signed bundles or delta bundles. These cause a `BundleException`.
@@ -89,6 +89,9 @@ The modules are:
     - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
     - `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its comments, and the imports that it uses.
     - `ShakenData.kt` keeps only the reachable data.
+  - `Bundle.hash(Revision.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
+    `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
+    A golden test fixes the hash of one bundle, because users keep these hashes.
 - `.tools/bench`: The benchmark (see below).
 - `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
