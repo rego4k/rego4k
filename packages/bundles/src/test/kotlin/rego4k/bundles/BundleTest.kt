@@ -3,6 +3,7 @@ package rego4k.bundles
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.file.Path
+import kotlin.io.path.inputStream
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -19,14 +20,15 @@ import rego4k.yaml.yaml
 class BundleTest {
     private val rego = Rego(Builtins.stdlib + Builtins.yaml)
 
-    private fun resource(name: String) = javaClass.getResource("/$name")!!
+    /** The example bundles. Gradle runs the tests in the directory of the module. */
+    private val examples = Path.of("src/test/kotlin/rego4k/bundles/examples")
     private fun bytes(bundle: Bundle) = ByteArrayOutputStream().also { bundle.write(it) }.toByteArray()
     private fun allowed(bundle: Bundle, user: String) =
         rego.compile(bundle.modules).eval("data.authz.allow", Obj.of("user" to Str(user)), bundle.data(rego))
 
     @Test
     fun `reads a bundle that opa build wrote`() {
-        val bundle = resource("opa-build.tar.gz").openStream().use { Bundle.read(it) }
+        val bundle = examples.resolve("opa-build.tar.gz").inputStream().use { Bundle.read(it) }
         assertEquals(setOf(RegoFileName("authz/policy.rego")), bundle.modules.keys)
         assertEquals(setOf(DataFileName("data.json")), bundle.dataFiles.keys)
         assertEquals(Str("r1"), bundle.manifest!!.value["revision"])
@@ -36,7 +38,7 @@ class BundleTest {
 
     @Test
     fun `reads a bundle directory, with each data file at the path of its directory`() {
-        val bundle = Bundle.read(Path.of(resource("bundle-dir").toURI()))
+        val bundle = Bundle.read(examples.resolve("bundle-dir"))
         assertEquals(setOf(DataFileName("data.yaml"), DataFileName("roles/admin/data.json")), bundle.dataFiles.keys)
         assertEquals(Obj.of("limits" to Obj.of("max" to Num(3)), "roles" to Obj.of("admin" to Obj.of("users" to Arr(Str("alice"))))), bundle.data(rego))
         assertEquals(Bool.TRUE, allowed(bundle, "alice"))
