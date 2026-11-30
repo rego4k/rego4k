@@ -20,6 +20,10 @@ if [ "${DEVCONTAINER:-}" != true ]; then
   echo "block-git-push.sh: run this script in the devcontainer, not on the host." >&2
   exit 1
 fi
+if [ "$(id -u)" != 0 ]; then
+  echo "block-git-push.sh: run this script as root, for example with 'docker exec -u root'." >&2
+  exit 1
+fi
 
 scheme=push-disabled-in-devcontainer
 
