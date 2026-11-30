@@ -47,6 +47,8 @@ reader can see that it is correct. We care about these qualities:
 - Do not ask the user before you commit.
 - Put one change in each commit. If a task has many steps, commit after each step.
 - Before you commit, run `./gradlew check`.
+The pre-commit hook runs `./gradlew fuzzGate`. It fails if rego4k has a new difference from OPA, or if a known
+difference is gone. See "The fuzz gate" in `.tools/fuzz/README.md`. Do not use `git commit --no-verify` to skip it.
 
 A small commit is easier to review and to understand. If a change is wrong, a small commit makes us discard less code.
 

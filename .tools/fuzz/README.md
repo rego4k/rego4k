@@ -24,6 +24,19 @@ Some bugs occur only when two features meet, for example:
 The number of such combinations is too large for a list of cases. But OPA can give the correct result for each one.
 Thus the fuzzer makes random combinations and compares rego4k with OPA.
 
+## The fuzz gate
+
+`./gradlew fuzzGate` runs 1000 generated programs (seed 1, about 3700 cases), and compares the differences with
+`known-differences.txt`. It takes about 1 minute. The pre-commit hook (`.githooks/pre-commit`) runs it in the devcontainer.
+- A new difference fails the gate. It is a regression.
+- A known difference that is gone also fails the gate. If a fix removed it, do these steps:
+  1. Add a regression case to `packages/stdlib/src/test/kotlin/rego4k/cases/`, with the result of OPA.
+  2. Run `./gradlew fuzzGate -Pupdate` to write `known-differences.txt` again.
+  3. Commit the fix, the case and the new list together. The list must only get shorter.
+- If a change to the generator changes the cases, run `./gradlew fuzzGate -Pupdate`, and examine the new list.
+
+`known-differences.txt` holds the differences that are not fixed yet, mainly the static checks of OPA.
+
 ## Modes
 
 ### `generate` (default)

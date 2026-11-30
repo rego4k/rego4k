@@ -19,3 +19,21 @@ tasks.register<JavaExec>("fuzz") {
     val flags = listOf("seed", "count", "case", "mode", "workers").mapNotNull { p -> findProperty(p)?.let { "--$p=$it" } }
     args(listOf(opa, opaTestsDir.get().asFile.absolutePath, rootProject.layout.buildDirectory.dir("fuzz").get().asFile.absolutePath) + flags)
 }
+
+// The fuzz gate: a fixed set of generated cases (seed 1), compared with the known differences. The pre-commit hook
+// (.githooks/pre-commit) runs it, so that a commit cannot add a difference from OPA. `-Pupdate` writes the list again.
+tasks.register<JavaExec>("fuzzGate") {
+    group = "verification"
+    description = "Fails if rego4k has a difference from OPA that .tools/fuzz/known-differences.txt does not list"
+    dependsOn(tasks.named("fetchOpaTests"), "classes")
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("rego4k.fuzz.FuzzKt")
+    maxHeapSize = "4g"
+    jvmArgs("-Xss512m")
+    val opa = System.getenv("OPA_BIN") ?: rootProject.file(".bench-tools/opa").absolutePath
+    val update = if (providers.gradleProperty("update").isPresent) listOf("--update") else emptyList()
+    args(
+        listOf(opa, opaTestsDir.get().asFile.absolutePath, rootProject.layout.buildDirectory.dir("fuzz-gate").get().asFile.absolutePath) +
+            listOf("--seed=1", "--count=1000", "--known=${file("known-differences.txt").absolutePath}") + update,
+    )
+}

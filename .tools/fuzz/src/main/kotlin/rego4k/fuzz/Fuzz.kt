@@ -13,6 +13,7 @@ import rego4k.fuzz.suite.suiteCases
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import java.io.File
+import kotlin.system.exitProcess
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
@@ -26,6 +27,8 @@ import kotlin.random.Random
  * - `--seed=N` (default 1) and `--count=N` (default 1000): the generated programs, or the first N suite cases.
  * - `--case=N`: only the generated program N, to examine one failure again.
  * - `--workers=N`: the number of threads. Each thread has its own OPA server.
+ * - `--known=FILE`: the fuzz gate. Compare the differences with the known differences in FILE (see [gate]), and do not
+ *   write the report. `--update` writes FILE again.
  */
 fun main(argv: Array<String>) {
     val opa = File(argv[0])
@@ -47,7 +50,9 @@ fun main(argv: Array<String>) {
         if ((b + 1) % 1000 == 0) println("${b + 1} of ${batches.size}: ${tally.line()}")
     }
     println("${batches.size} batches: ${tally.line()}")
-    report(tally, opa, workers, out)
+    val known = flags["known"]?.let { File(it) }
+    if (known == null) report(tally, opa, workers, out)
+    else if (!gate(tally.differences.values.flatten().associate { (item, d) -> item.case.name to d.kind }, known, "update" in flags)) exitProcess(1)
 }
 
 /**

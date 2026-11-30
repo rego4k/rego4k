@@ -34,22 +34,35 @@ import java.util.concurrent.TimeUnit
  * The API uses JSON. Thus, if the input or the data has a set or a key that is not a string, the case is unsupported.
  * The query API has no strict mode for builtin errors. Thus builtin errors make a call undefined.
  * If OPA gives no response after 15 s, the outcome is [Outcome.Unsupported].
+ *
+ * A case can stop the OPA process, for example with a deep recursion. Then the connection fails. The engine starts a
+ * new OPA process and tries the case one more time. If it fails again, the outcome is [Outcome.Unsupported]. Thus each
+ * run gives the same outcome for the case, and the later cases of the thread still run.
  */
-class OpaServer(opa: File) : Engine, AutoCloseable {
-    private val port = ServerSocket(0).use { it.localPort }
-    private val base = "http://127.0.0.1:$port"
+class OpaServer(private val opa: File) : Engine, AutoCloseable {
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
-    private val process = ProcessBuilder(opa.absolutePath, "run", "--server", "--addr", "127.0.0.1:$port",
-        "--log-level", "error", "--disable-telemetry", "--skip-version-check")
-        .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+    private var port = 0
+    private var base = ""
+    private var process = start()
 
-    init {
+    private fun start(): Process {
+        port = ServerSocket(0).use { it.localPort }
+        base = "http://127.0.0.1:$port"
+        val started = ProcessBuilder(opa.absolutePath, "run", "--server", "--addr", "127.0.0.1:$port",
+            "--log-level", "error", "--disable-telemetry", "--skip-version-check")
+            .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
         val deadline = System.nanoTime() + 20_000_000_000L
         while (!healthy()) {
-            check(process.isAlive) { "opa exited with code ${process.exitValue()}" }
+            check(started.isAlive) { "opa exited with code ${started.exitValue()}" }
             check(System.nanoTime() < deadline) { "opa server did not become healthy" }
             Thread.sleep(10)
         }
+        return started
+    }
+
+    private fun restart() {
+        process.destroyForcibly().waitFor()
+        process = start()
     }
 
     private fun healthy() = try {
@@ -59,6 +72,17 @@ class OpaServer(opa: File) : Engine, AutoCloseable {
     }
 
     override fun eval(case: FuzzCase): Outcome {
+        repeat(2) {
+            try {
+                return evalOnce(case)
+            } catch (_: java.io.IOException) {
+                restart()
+            }
+        }
+        return Outcome.Unsupported("the OPA server stopped")
+    }
+
+    private fun evalOnce(case: FuzzCase): Outcome {
         val put = mutableListOf<String>()
         try {
             if (case.input?.let { jsonForm(it) != it } == true || jsonForm(case.data) != case.data) return Outcome.Unsupported("not JSON")
@@ -81,7 +105,7 @@ class OpaServer(opa: File) : Engine, AutoCloseable {
         } catch (_: HttpTimeoutException) {
             return Outcome.Unsupported("timeout")
         } finally {
-            put.forEach { send("DELETE", "/v1/policies/$it", "") }
+            if (process.isAlive) put.forEach { runCatching { send("DELETE", "/v1/policies/$it", "") } }
         }
     }
 

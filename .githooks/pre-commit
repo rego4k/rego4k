@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs the fuzz gate before each commit: a commit must not add a difference from OPA. See .tools/fuzz/README.md.
+# Git runs this hook because the repository sets `core.hooksPath` to `.githooks`.
+#
+# The gate needs the Linux opa binary in .bench-tools, so it runs only in the devcontainer.
+if [ "${DEVCONTAINER:-}" != true ]; then
+  echo "pre-commit: the fuzz gate runs only in the devcontainer. It did not run."
+  exit 0
+fi
+echo "pre-commit: ./gradlew fuzzGate (about 1 minute)"
+exec ./gradlew -q fuzzGate
