@@ -11,7 +11,7 @@
   optional signatures, more claims, and signer and verifier plugins.
 
 These algorithms are supported, as in OPA: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`,
-`ES512`, `HS256`, `HS384` and `HS512`. The keys are PEM keys (PKCS#1, PKCS#8, SEC1, X.509 and certificates),
+`ES512`, `HS256`, `HS384`, `HS512` and `EdDSA` (Ed25519). The keys are PEM keys (PKCS#1, PKCS#8, SEC1, X.509 and certificates),
 or a secret for `HS*`.
 
 ```kotlin

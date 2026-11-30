@@ -43,6 +43,7 @@ class SignedBundleTest {
                 when (algorithm.take(2)) {
                     "HS" -> key("hmac-secret.txt")
                     "ES" -> key("ec${algorithm.drop(2)}-public.pem")
+                    "Ed" -> key("ed25519-public.pem")
                     else -> key("rsa-public.pem")
                 },
                 algorithm,
@@ -54,17 +55,18 @@ class SignedBundleTest {
     private fun allowed(bundle: Bundle) = bundle.compile(rego).eval("data.authz.allow", Obj.of("user" to Str("alice")), bundle.data(rego))
 
     @ParameterizedTest
-    @ValueSource(strings = ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "HS256", "HS384", "HS512"])
+    @ValueSource(strings = ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "HS256", "HS384", "HS512", "EdDSA"])
     fun `verifies a bundle that opa build signed`(algorithm: String) {
         assertEquals(Bool.TRUE, allowed(SignedBundle.verify(files(algorithm), verification(algorithm), rego)))
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["RS256", "PS512", "ES256", "ES384", "ES512", "HS256"])
+    @ValueSource(strings = ["RS256", "PS512", "ES256", "ES384", "ES512", "HS256", "EdDSA"])
     fun `verifies a bundle that it signed`(algorithm: String) {
         val privateKey = when (algorithm.take(2)) {
             "HS" -> key("hmac-secret.txt")
             "ES" -> key("ec${algorithm.drop(2)}-private.pem")
+            "Ed" -> key("ed25519-private.pem")
             else -> key("rsa-private.pem")
         }
         val bundle = SignedBundle.verify(files("RS256"), verification("RS256"), rego)
@@ -84,6 +86,30 @@ class SignedBundleTest {
             SignedBundle.verify(files("RS256"), VerificationConfig(mapOf("default" to KeyConfig(key(pem)))), rego)
         }
         SignedBundle.verify(files("ES384"), VerificationConfig(mapOf("default" to KeyConfig(key("ec384-private-sec1.pem"), "ES384"))), rego)
+        SignedBundle.verify(files("ES256"), VerificationConfig(mapOf("default" to KeyConfig(key("ec256-private.pem"), "ES256"))), rego)
+        SignedBundle.verify(files("EdDSA"), VerificationConfig(mapOf("default" to KeyConfig(key("ed25519-private.pem"), "EdDSA"))), rego)
+    }
+
+    /** As Go's `pem.Decode` does, the reader ignores the text before a block, the headers of a block, and `\r`. */
+    @Test
+    fun `reads a PEM key as Go does`() {
+        val public = key("rsa-public.pem")
+        val lines = public.lines()
+        for (pem in listOf(
+            "Some leading text\n" + lines.first() + "\nComment: hello\n\n" + lines.drop(1).joinToString("\n"),
+            public.replace("\n", "\r\n"),
+            "-----BEGIN PUBLIC KEY-----\n!!!\n-----END PUBLIC KEY-----\n" + public,
+            key("rsa-cert.pem") + public,
+        )) SignedBundle.verify(files("RS256"), VerificationConfig(mapOf("default" to KeyConfig(pem))), rego)
+    }
+
+    @Test
+    fun `an RSA key with less than 1024 bits is an error, as in Go`() {
+        val insecure = "crypto/rsa: 512-bit keys are insecure (see https://go.dev/pkg/crypto/rsa#hdr-Minimum_key_size)"
+        val sign = assertThrows<BundleException> { Bundle.of(mapOf("a.rego" to "package a\n")).writeSigned(ByteArrayOutputStream(), SigningConfig(key("rsa512-private.pem")), rego) }
+        assertEquals("failed to sign payload with RS256: $insecure", sign.message)
+        val verify = assertThrows<BundleException> { SignedBundle.verify(files("RS256"), VerificationConfig(mapOf("default" to KeyConfig(key("rsa512-private.pem")))), rego) }
+        assertEquals("failed to verify JWT signature: $insecure", verify.message)
     }
 
     @Test

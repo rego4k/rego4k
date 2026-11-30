@@ -4,9 +4,11 @@ import rego4k.bundles.errors.BundleException
 import rego4k.bundles.signing.keys.Der
 import rego4k.bundles.signing.keys.Pem
 import java.math.BigInteger
+import java.security.Key
 import java.security.MessageDigest
 import java.security.Signature
 import java.security.SignatureException
+import java.security.interfaces.RSAKey
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.PSSParameterSpec
 import javax.crypto.Mac
@@ -18,18 +20,22 @@ import javax.crypto.spec.SecretKeySpec
  * - `PS*`: RSA with PSS padding. The salt has the length of the hash.
  * - `ES*`: ECDSA. A JWS holds `r` and `s` as two numbers of fixed length ([ecSize] bytes each), not as DER.
  * - `HS*`: HMAC with a secret. The key text is the secret.
+ * - `EdDSA`: Ed25519. The signature has 64 bytes.
+ *
+ * As Go does, an RSA key with less than 1024 bits causes a [BundleException].
  */
 enum class SignatureAlgorithm(private val bits: Int, private val family: Char, private val ecSize: Int = 0) {
     RS256(256, 'R'), RS384(384, 'R'), RS512(512, 'R'),
     PS256(256, 'P'), PS384(384, 'P'), PS512(512, 'P'),
     ES256(256, 'E', 32), ES384(384, 'E', 48), ES512(512, 'E', 66),
-    HS256(256, 'H'), HS384(384, 'H'), HS512(512, 'H');
+    HS256(256, 'H'), HS384(384, 'H'), HS512(512, 'H'),
+    EdDSA(0, 'D');
 
     /** The signature of [data] with the private key or the secret [key]. */
     fun sign(key: String, data: ByteArray): ByteArray = when (family) {
         'H' -> hmac(key, data)
         else -> signature().run {
-            initSign(Pem.privateKey(key))
+            initSign(checkSize(Pem.privateKey(key), "failed to sign payload with $name"))
             update(data)
             val bytes = sign()
             if (family == 'E') derToRaw(bytes) else bytes
@@ -48,7 +54,7 @@ enum class SignatureAlgorithm(private val bits: Int, private val family: Char, p
 
     private fun jdkVerify(key: String, data: ByteArray, signature: ByteArray): Boolean = try {
         signature().run {
-            initVerify(Pem.publicKey(key))
+            initVerify(checkSize(Pem.publicKey(key), "failed to verify JWT signature"))
             update(data)
             verify(signature)
         }
@@ -62,9 +68,17 @@ enum class SignatureAlgorithm(private val bits: Int, private val family: Char, p
     private fun signature(): Signature = when (family) {
         'R' -> Signature.getInstance("SHA${bits}withRSA")
         'E' -> Signature.getInstance("SHA${bits}withECDSA")
+        'D' -> Signature.getInstance("Ed25519")
         else -> Signature.getInstance("RSASSA-PSS").apply {
             setParameter(PSSParameterSpec("SHA-$bits", "MGF1", MGF1ParameterSpec("SHA-$bits"), bits / 8, 1))
         }
+    }
+
+    /** Throws a [BundleException] that starts with [message] if [key] is an RSA key with less than 1024 bits, as Go does. */
+    private fun <K : Key> checkSize(key: K, message: String): K {
+        val bits = (key as? RSAKey)?.modulus?.bitLength() ?: return key
+        if (bits < 1024) throw BundleException("$message: crypto/rsa: $bits-bit keys are insecure (see https://go.dev/pkg/crypto/rsa#hdr-Minimum_key_size)")
+        return key
     }
 
     /** The JWS form of an ECDSA signature: `r` and `s`, each with [ecSize] bytes. */

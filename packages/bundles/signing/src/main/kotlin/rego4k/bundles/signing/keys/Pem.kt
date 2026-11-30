@@ -2,6 +2,11 @@ package rego4k.bundles.signing.keys
 
 import rego4k.bundles.errors.BundleException
 import java.security.KeyFactory
+import java.security.KeyPairGenerator
+import java.security.SecureRandom
+import java.security.interfaces.ECPrivateKey
+import java.security.interfaces.EdECPrivateKey
+import java.security.spec.NamedParameterSpec
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.cert.CertificateFactory
@@ -21,6 +26,10 @@ import java.util.Base64
  * - Public keys: `PUBLIC KEY` (X.509), `RSA PUBLIC KEY` (PKCS#1) and `CERTIFICATE`.
  *   OPA also verifies with a private key, so [publicKey] reads private keys too.
  * - Private keys: `PRIVATE KEY` (PKCS#8), `RSA PRIVATE KEY` (PKCS#1) and `EC PRIVATE KEY` (SEC1).
+ * - The key types are RSA, EC and Ed25519.
+ *
+ * As Go's `pem.Decode` does, the reader ignores the text before a block and the headers (`Comment: text`) of a block.
+ * If the base64 of a block is not valid, the reader tries the next block.
  */
 object Pem {
     private val RSA_ENCRYPTION = oid("2a864886f70d010101") // 1.2.840.113549.1.1.1
@@ -52,11 +61,20 @@ object Pem {
         }
     }
 
-    /** The type and the DER bytes of the first PEM block in [pem]. */
+    private val BLOCK = Regex("(?:^|\n)-----BEGIN ([^\n]*)-----[ \t\r]*\n(.*?)-----END \\1-----", RegexOption.DOT_MATCHES_ALL)
+
+    /** The type and the DER bytes of the first valid PEM block in [pem]. */
     private fun block(pem: String): Pair<String, ByteArray> {
-        val match = Regex("-----BEGIN ([A-Z ]+)-----([^-]*)-----END \\1-----").find(pem)
-            ?: throw BundleException("failed to parse PEM block containing the key")
-        return match.groupValues[1] to Base64.getMimeDecoder().decode(match.groupValues[2].trim())
+        for (match in BLOCK.findAll(pem)) {
+            val base64 = match.groupValues[2].lines().dropWhile { ':' in it }.joinToString("").filterNot { it in " \t\r" }
+            val der = try {
+                Base64.getDecoder().decode(base64)
+            } catch (e: IllegalArgumentException) {
+                continue
+            }
+            return match.groupValues[1] to der
+        }
+        throw BundleException("failed to parse PEM block containing the key")
     }
 
     private fun x509(der: ByteArray): PublicKey = keyFactories().firstNotNullOfOrNull { f ->
@@ -67,26 +85,44 @@ object Pem {
         runCatching { f.generatePrivate(PKCS8EncodedKeySpec(der)) }.getOrNull()
     } ?: throw BundleException("failed to parse the private key")
 
-    private fun keyFactories() = listOf(KeyFactory.getInstance("RSA"), KeyFactory.getInstance("EC"))
+    private fun keyFactories() = listOf(KeyFactory.getInstance("RSA"), KeyFactory.getInstance("EC"), KeyFactory.getInstance("Ed25519"))
 
     /** A PKCS#8 structure with version 0, the [algorithm] identifier and the [key] in an OCTET STRING. */
     private fun pkcs8Of(algorithm: ByteArray, key: ByteArray) =
         Der.sequence(Der.encode(Der.INTEGER, byteArrayOf(0)), algorithm, Der.encode(Der.OCTET_STRING, key))
 
     /**
-     * The public key of a private key. An RSA private key holds the modulus and the public exponent.
-     * An EC private key in SEC1 form can hold its public key in the field `[1]`.
+     * The public key of a private key, from the [der] bytes of the PEM block of [type]:
+     * - An RSA private key holds the modulus and the public exponent.
+     * - An EC private key in SEC1 form can hold its public key in the field `[1]`. PKCS#8 holds the SEC1 form.
+     * - An Ed25519 private key is the seed of its key pair.
      */
-    private fun publicKeyOf(key: PrivateKey, der: ByteArray, type: String): PublicKey = when {
-        key is RSAPrivateCrtKey -> KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(key.modulus, key.publicExponent))
-        type == "EC PRIVATE KEY" -> {
+    private fun publicKeyOf(key: PrivateKey, der: ByteArray, type: String): PublicKey = when (key) {
+        is RSAPrivateCrtKey -> KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(key.modulus, key.publicExponent))
+        is ECPrivateKey -> {
             val fields = Der.read(der).children()
-            val curve = fields.first { it.tag == 0xa0 }.children().single()
-            val point = fields.firstOrNull { it.tag == 0xa1 }?.children()?.single()?.content
-                ?: throw BundleException("the EC private key does not hold its public key")
-            x509(Der.sequence(Der.sequence(EC_PUBLIC_KEY, Der.encode(curve.tag, curve.content)), Der.encode(Der.BIT_STRING, point)))
+            if (type == "EC PRIVATE KEY") ecPublicKey(der, fields.first { it.tag == 0xa0 }.children().single())
+            else ecPublicKey(fields[2].content, fields[1].children()[1])
         }
-        else -> throw BundleException("use a public key to verify an EC signature")
+        is EdECPrivateKey -> KeyPairGenerator.getInstance("Ed25519").run {
+            initialize(NamedParameterSpec.ED25519, Seed(key.bytes.get()))
+            generateKeyPair().public
+        }
+        else -> throw BundleException("unsupported private key type: ${key.algorithm}")
+    }
+
+    /** The public key in the field `[1]` of the SEC1 private key [sec1], on the named [curve]. */
+    private fun ecPublicKey(sec1: ByteArray, curve: Der.Element): PublicKey {
+        val point = Der.read(sec1).children().firstOrNull { it.tag == 0xa1 }?.children()?.single()?.content
+            ?: throw BundleException("the EC private key does not hold its public key")
+        return x509(Der.sequence(Der.sequence(EC_PUBLIC_KEY, Der.encode(curve.tag, curve.content)), Der.encode(Der.BIT_STRING, point)))
+    }
+
+    /** A source of random bytes that gives the [seed]. The key pair generator of Ed25519 makes the key pair of this seed. */
+    private class Seed(private val seed: ByteArray) : SecureRandom() {
+        override fun nextBytes(bytes: ByteArray) {
+            seed.copyInto(bytes)
+        }
     }
 
     private fun oid(hex: String) = Der.encode(Der.OBJECT_ID, java.util.HexFormat.of().parseHex(hex))
