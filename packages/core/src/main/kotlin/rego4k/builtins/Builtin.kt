@@ -24,6 +24,8 @@ import rego4k.types.Type
 class Builtin private constructor(
     val name: String,
     val type: FunctionType,
+    /** True for a [Builtin.generative] builtin. OPA calls such a builtin a relation. A `with` modifier cannot replace it. */
+    internal val isGenerative: Boolean,
     internal val impl: (BuiltinContext, List<Value>) -> List<Value>,
 ) {
     /** The number of input arguments. A call can pass one more argument. The evaluator unifies that argument with the result. */
@@ -31,7 +33,7 @@ class Builtin private constructor(
 
     companion object {
         operator fun invoke(name: String, type: FunctionType, fn: BuiltinContext.(List<Value>) -> Value?): Builtin =
-            Builtin(name, type) { ctx, args -> listOfNotNull(ctx.fn(args)) }
+            Builtin(name, type, isGenerative = false) { ctx, args -> listOfNotNull(ctx.fn(args)) }
 
         /** A builtin with [arity] arguments of any type, and a result of any type. */
         operator fun invoke(name: String, arity: Int, fn: BuiltinContext.(List<Value>) -> Value?): Builtin =
@@ -49,6 +51,6 @@ class Builtin private constructor(
          * ```
          */
         fun generative(name: String, type: FunctionType, fn: BuiltinContext.(List<Value>) -> List<Value>): Builtin =
-            Builtin(name, type) { ctx, args -> ctx.fn(args) }
+            Builtin(name, type, isGenerative = true) { ctx, args -> ctx.fn(args) }
     }
 }

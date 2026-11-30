@@ -174,6 +174,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `LocalVars.kt`: the declarations of local vars ("var x referenced above", "declared var x unused", ...).
     - `RuleConflicts.kt`: rules that conflict (`checkRuleConflicts` in OPA).
     - `FunctionCalls.kt`: calls with the wrong number of arguments.
+    - `WithTargets.kt`: the targets of `with` modifiers (`validateWith` in OPA). For example, a modifier cannot replace
+      a part of the value of a rule, or a generative builtin such as `walk`.
     - `Recursion.kt`: rules that use themselves ("rule data.p.p is recursive: ..."). `RulePath` holds the paths that
       a rule uses. The type checker orders the rules with them too.
     - `safevars/`: OPA's safety check ("var x is unsafe").

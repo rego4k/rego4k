@@ -30,6 +30,9 @@ data class Builtins private constructor(private val byName: Map<String, Builtin>
     /** The type of each builtin, by name. */
     val types: Map<String, FunctionType> get() = byName.mapValues { it.value.type }
 
+    /** The names of the generative builtins (see [Builtin.generative]). */
+    internal val generative: Set<String> get() = byName.filterValues { it.isGenerative }.keys
+
     /** These builtins and [builtin]. If a builtin has the same name as [builtin], [builtin] replaces it. */
     operator fun plus(builtin: Builtin) = Builtins(byName + (builtin.name to builtin))
 

@@ -8,6 +8,7 @@ import rego4k.compiler.checks.LocalVars
 import rego4k.compiler.checks.ruleConflicts
 import rego4k.compiler.checks.FunctionCalls
 import rego4k.compiler.checks.RulePath
+import rego4k.compiler.checks.WithTargets
 import rego4k.compiler.checks.recursion
 import rego4k.compiler.checks.safevars.UnsafeVars
 import rego4k.compiler.checks.safevars.Expansion
@@ -34,25 +35,30 @@ import rego4k.parser.body
 /**
  * Compiles parsed modules into a [CompiledPolicy], and queries into a [CompiledQuery].
  * [builtins] are the types of the builtins, by name. `print` is not a builtin: the evaluator handles it.
+ * [generative] are the names of the builtins that give any number of results, for example `walk`.
  *
  * The compiler has stages, in the order of OPA's stages, so that a program with more than one error gets the error of OPA:
  * 1. It examines the declarations of local vars (`checks/LocalVars.kt`).
- * 2. It examines the conflicts of rules (`checks/RuleConflicts.kt`).
- * 3. For each rule, it resolves the names (`resolution/`): globals become refs, and locals get unique names.
+ * 2. It examines the targets of the `with` modifiers (`checks/WithTargets.kt`).
+ * 3. It examines the conflicts of rules (`checks/RuleConflicts.kt`).
+ * 4. For each rule, it resolves the names (`resolution/`): globals become refs, and locals get unique names.
  *    It reorders each body for safety (`safety/`), so that each expression comes after the expressions that bind its vars.
  *    A call of an unknown function, or with the wrong number of arguments (`checks/FunctionCalls.kt`), is an error of this stage.
- * 4. It does the rewrites of OPA (`checks/safevars/Expansion.kt`), and it examines the safety of the vars in the heads of
+ * 5. It does the rewrites of OPA (`checks/safevars/Expansion.kt`), and it examines the safety of the vars in the heads of
  *    the rules, then in the bodies, as OPA does (`checks/safevars/UnsafeVars.kt`). This check gives OPA's order of each body.
- * 5. It examines the recursion of rules (`checks/Recursion.kt`).
- * 6. It examines the types of the rules in OPA's order (`typecheck/`).
- * 7. An unsafe var that only the order of rego4k finds is an error of the last stage.
- * 8. It puts the rules into the rule tree at their paths.
+ * 6. It examines the recursion of rules (`checks/Recursion.kt`).
+ * 7. It examines the types of the rules in OPA's order (`typecheck/`).
+ * 8. An unsafe var that only the order of rego4k finds is an error of the last stage.
+ * 9. It puts the rules into the rule tree at their paths.
  */
-class Compiler(private val builtins: Map<String, FunctionType>) {
+class Compiler(private val builtins: Map<String, FunctionType>, private val generative: Set<String>) {
 
     private val names = UniqueNames()
 
     private fun builtinArity(name: String): Int? = if (name == "print") -1 else builtins[name]?.args?.size
+
+    /** The names of the builtins, with `eq` (`=`), `assign` (`:=`) and `print`, which the evaluator handles itself. */
+    private val builtinNames = builtins.keys + setOf("eq", "assign", "print")
 
     fun compile(modules: List<Module>): CompiledPolicy {
         val errors = CompileErrors()
@@ -60,10 +66,16 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
         val localVarErrors = modules.flatMap { m -> m.rules.flatMap { LocalVars.check(it, unused) } }
         errors.recoverable(unused)
         errors.stage(localVarErrors)
+        val globalsByPackage = packageGlobals(modules)
+        val rulePaths = modules.flatMap { m -> m.rules.map { packagePath(m.pkg) + headPath(it.head.ref).first } }.toSet()
+        val withTargets = WithTargets({ it in rulePaths }, builtinNames, generative)
+        errors.stage(modules.flatMap { m ->
+            val globals = moduleGlobals(m, globalsByPackage.getValue(packagePath(m.pkg)))
+            m.rules.flatMap { withTargets.check(it, globals) }
+        })
         errors.stage(ruleConflicts(modules))
 
         val root = RuleNode()
-        val globalsByPackage = packageGlobals(modules)
         val metadata = Metadata(modules)
         val arity = functionArities(modules).let { functions -> { name: String -> functions[name] ?: builtinArity(name) } }
         val resolutionErrors = mutableListOf<RegoException>()
@@ -125,6 +137,7 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
     /** Compiles a query against [policy]. The arities of the functions of [policy] show the output argument of a call. */
     fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery {
         throwFirst(LocalVars.check(body))
+        throwFirst(WithTargets({ policy.root.find(it)?.rules?.isNotEmpty() == true }, builtinNames, generative).check(body))
         val arity = { name: String -> policy.functionArity(name) ?: builtinArity(name) }
         // A call of an unknown function comes before an unsafe var, as in OPA.
         val resolved = runCatching { Resolver(emptyMap(), arity, names).resolveQuery(body) }

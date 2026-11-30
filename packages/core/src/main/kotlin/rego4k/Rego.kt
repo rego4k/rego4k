@@ -35,7 +35,7 @@ class Rego(private val builtins: Builtins = Builtins.NONE) {
     /** Parses one module. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-builtins-yaml`). */
     fun parse(name: RegoFileName, file: RegoFile): Module = RegoParser.parseModule(file.source, name.value, builtins)
 
-    fun compileModules(modules: List<Module>): Policy = Policy(Compiler(types).compile(modules))
+    fun compileModules(modules: List<Module>): Policy = Policy(compiler().compile(modules))
 
     /** Evaluates a constant term, for example an `input_term`. */
     fun evalTerm(source: String): Value? = compileModules(emptyList()).eval(source)
@@ -45,6 +45,8 @@ class Rego(private val builtins: Builtins = Builtins.NONE) {
         "rego.metadata.chain" to Type.function(result = Type.arrayOf(Type.ANY)),
         "rego.metadata.rule" to Type.function(result = Type.ANY),
     )
+
+    private fun compiler() = Compiler(types, builtins.generative)
 
     /** Compiled modules. Run queries against them with [query], [eval] or [prepare]. */
     inner class Policy internal constructor(val compiled: CompiledPolicy) {
@@ -60,7 +62,7 @@ class Rego(private val builtins: Builtins = Builtins.NONE) {
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
 
         /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
-        fun prepare(query: String): Prepared = Prepared(Compiler(types).compileQuery(RegoParser.parseQuery(query), compiled))
+        fun prepare(query: String): Prepared = Prepared(compiler().compileQuery(RegoParser.parseQuery(query), compiled))
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
             fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false): List<Map<String, Value>> =

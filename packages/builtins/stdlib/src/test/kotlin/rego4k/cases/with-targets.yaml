@@ -1,0 +1,189 @@
+# The targets of `with` modifiers that OPA rejects (`validateWith` in `compile.go`).
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "with-targets/an unknown name"
+  query: "x := 1 with foo as 2"
+  want_error_code: rego_type_error
+  want_error: "with keyword target must reference existing input, data, or a function"
+- note: "with-targets/a local var"
+  query: "x = 1; y := 2 with x as 3"
+  want_error_code: rego_type_error
+  want_error: "with keyword target must reference existing input, data, or a function"
+- note: "with-targets/eq"
+  query: "true with eq as 2"
+  want_error_code: rego_compile_error
+  want_error: "with keyword replacing built-in function: replacement of \"eq\" invalid"
+- note: "with-targets/rego.metadata.chain"
+  query: "true with rego.metadata.chain as 2"
+  want_error_code: rego_compile_error
+  want_error: "with keyword replacing built-in function: replacement of \"rego.metadata.chain\" invalid"
+- note: "with-targets/rego.metadata.rule"
+  modules:
+  - |
+    package p
+
+    r := 1
+  query: "data.p.r with rego.metadata.rule as 1"
+  want_error_code: rego_compile_error
+  want_error: "with keyword replacing built-in function: replacement of \"rego.metadata.rule\" invalid"
+- note: "with-targets/a relation"
+  query: "true with walk as 2"
+  want_error_code: rego_compile_error
+  want_error: "with keyword replacing built-in function: target must not be a relation"
+- note: "with-targets/a void function"
+  query: "true with print as 2"
+  want_error_code: rego_compile_error
+  want_error: "with keyword replacing built-in function: target must not be a void function"
+- note: "with-targets/an internal function"
+  query: "true with internal.member_2 as 2"
+  want_error_code: rego_compile_error
+  want_error: "with keyword replacing built-in function: replacement of internal function \"internal.member_2\" invalid"
+- note: "with-targets/assign"
+  query: "true with assign as 2"
+  want_result: [{}]
+- note: "with-targets/the second modifier"
+  query: "true with input.x as 2 with nope.x as 1"
+  want_error_code: rego_type_error
+  want_error: "with keyword target must reference existing input, data, or a function"
+- note: "with-targets/below a rule"
+  modules:
+  - |
+    package p
+
+    r := 1
+  query: "true with data.p.r.x as 2"
+  want_error_code: rego_compile_error
+  want_error: "with keyword cannot partially replace virtual document(s)"
+- note: "with-targets/below a rule with a ref head"
+  modules:
+  - |
+    package p
+
+    r.x := 1
+  query: "true with data.p.r.x.y as 2"
+  want_error_code: rego_compile_error
+  want_error: "with keyword cannot partially replace virtual document(s)"
+- note: "with-targets/below a partial rule"
+  modules:
+  - |
+    package p
+
+    r[x] := 1 if x := 2
+  query: "true with data.p.r.x as 2"
+  want_error_code: rego_compile_error
+  want_error: "with keyword cannot partially replace virtual document(s)"
+- note: "with-targets/below a function"
+  modules:
+  - |
+    package p
+
+    f(x) := 1
+  query: "true with data.p.f.x as 2"
+  want_error_code: rego_compile_error
+  want_error: "with keyword cannot partially replace virtual document(s)"
+- note: "with-targets/a package"
+  modules:
+  - |
+    package p
+
+    f(x) := 1
+  query: "true with data.p as 2"
+  want_result: [{}]
+- note: "with-targets/a partial set rule"
+  modules:
+  - |
+    package p
+
+    q contains 1
+  query: "true with data.p.q as 2"
+  want_result: [{}]
+- note: "with-targets/a package below a package"
+  modules:
+  - |
+    package p.q.r
+
+    s := 1
+  query: "true with data.p.q.r as 2"
+  want_result: [{}]
+- note: "with-targets/in a comprehension of a rule"
+  modules:
+  - |
+    package p
+
+    r := [1 | true with foo as 1]
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "with keyword target must reference existing input, data, or a function"
+- note: "with-targets/in a rule body"
+  modules:
+  - |
+    package p
+
+    r if { true with foo as 1 }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "with keyword target must reference existing input, data, or a function"
+- note: "with-targets/a local var of a rule"
+  modules:
+  - |
+    package p
+
+    r if { y := 1; true with y as 1 }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "with keyword target must reference existing input, data, or a function"
+- note: "with-targets/before the conflicts of rules"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+    s if { true with foo as 1 }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "with keyword target must reference existing input, data, or a function"
+- note: "with-targets/below an import"
+  modules:
+  - |
+    package p
+
+    import data.q.z
+
+    r if { true with z.y as 1 }
+  - |
+    package q
+
+    z := 1
+  query: "x := 1"
+  want_error_code: rego_compile_error
+  want_error: "with keyword cannot partially replace virtual document(s)"
+- note: "with-targets/in the body of every"
+  modules:
+  - |
+    package p
+
+    r if { true with input.y as 1; every x in [1] { true with foo as 1 } }
+  query: "x := 1"
+  want_error_code: rego_compile_error
+  want_error: "declared var x unused"
+- note: "with-targets/in a not"
+  modules:
+  - |
+    package p
+
+    r if { true with input.y as 1; not foo with foo as 1 }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "with keyword target must reference existing input, data, or a function"
+- note: "with-targets/below a rule with a conflict"
+  modules:
+  - |
+    package p
+
+    r if { true with data.p.s.x as 1 }
+    s := 1
+    s := 2
+  query: "x := 1"
+  want_error_code: rego_compile_error
+  want_error: "with keyword cannot partially replace virtual document(s)"
