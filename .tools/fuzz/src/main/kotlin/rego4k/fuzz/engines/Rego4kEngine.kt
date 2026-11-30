@@ -5,13 +5,13 @@ import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
 import rego4k.encodings.JsonReader
+import rego4k.encodings.JsonWriter
 import rego4k.errors.RegoException
 import rego4k.fuzz.FuzzCase
-import rego4k.fuzz.Outcome
-import rego4k.fuzz.jsonForm
+import rego4k.fuzz.comparison.Json
+import rego4k.fuzz.comparison.Outcome
 import rego4k.stdlib.stdlib
 import rego4k.values.Obj
-import rego4k.values.SetV
 import rego4k.values.Str
 import rego4k.yaml.yaml
 import java.util.concurrent.ExecutorService
@@ -20,7 +20,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Evaluates a case in rego4k, with the full OPA library. An exception that is not a [RegoException] is a bug
+ * Evaluates a case in rego4k, with the full OPA library. The engine reads the input and the data with `JsonReader`, and
+ * writes each solution with `JsonWriter`, as an application does. Thus the comparison also examines the JSON code of
+ * rego4k. If the case is strict, a builtin error stops the query. An exception that is not a [RegoException] is a bug
  * in rego4k. Its outcome is a [Outcome.Failure] with the code `rego4k_crash`.
  *
  * The evaluator does not stop when the thread is interrupted. Thus, if an evaluation takes more than
@@ -46,10 +48,11 @@ class Rego4kEngine : Engine {
 
     private fun evalNow(case: FuzzCase): Outcome = try {
         val policy = rego.compile(case.modules.withIndex().associate { (i, m) -> RegoFileName("m$i.rego") to RegoFile(m) })
-        val rows = policy.query(case.query, case.input?.let(JsonReader::parse), JsonReader.parse(case.data)).map { row ->
-            jsonForm(Obj(row.filterKeys { !it.startsWith("$") && !it.startsWith("__localq") }.map { (k, v) -> Str(k) to v }))
+        val rows = policy.query(case.query, case.input?.let(JsonReader::parse), JsonReader.parse(case.data), case.strict).map { row ->
+            val bindings = Obj(row.filterKeys { !it.startsWith("$") && !it.startsWith("__localq") }.map { (k, v) -> Str(k) to v })
+            Json.parse(JsonWriter.write(bindings).toString()).text()
         }
-        Outcome.Solutions(SetV(rows))
+        Outcome.Solutions(rows)
     } catch (e: RegoException) {
         Outcome.Failure(e.code, e.message)
     } catch (e: Exception) {

@@ -1,11 +1,8 @@
 package rego4k.fuzz.engines
 
-import rego4k.encodings.JsonReader
 import rego4k.fuzz.FuzzCase
-import rego4k.fuzz.Outcome
-import rego4k.values.Arr
-import rego4k.values.Obj
-import rego4k.values.SetV
+import rego4k.fuzz.comparison.Json
+import rego4k.fuzz.comparison.Outcome
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
@@ -15,6 +12,7 @@ import java.util.concurrent.TimeUnit
  * case (about 5 ms). But it can do what the server API cannot do:
  * - It keeps the calls of `print`. The server removes them, and thus also the errors of their arguments.
  * - It reads the input `null`. The server reads an input `null` as no input.
+ * - It has strict builtin errors (`--strict-builtin-errors`). The query API of the server does not have them.
  *
  * The engine writes the data, the input and the modules to files in its own directory, and runs OPA in that directory,
  * so that a message names a module only by its file name, for example `m0.rego:4`. OPA reads the query from stdin,
@@ -31,7 +29,7 @@ class OpaEval(private val opa: File) : Engine, AutoCloseable {
         val files = listOf(File(dir, "data.json").apply { writeText(case.data) }) +
             case.modules.mapIndexed { i, m -> File(dir, "m$i.rego").apply { writeText(m) } }
         val input = case.input?.let { File(dir, "input.json").apply { writeText(it) } }
-        val command = listOf(opa.absolutePath, "eval", "--format", "json") + files.flatMap { listOf("--data", it.name) } +
+        val command = listOf(opa.absolutePath, "eval", "--format", "json") + (if (case.strict) listOf("--strict-builtin-errors") else emptyList()) + files.flatMap { listOf("--data", it.name) } +
             (input?.let { listOf("--input", it.name) } ?: emptyList()) + "--stdin"
         val query = File(dir, "query.txt").apply { writeText(case.query + "\ntrue") }
         val result = File(dir, "result.json")
@@ -43,10 +41,10 @@ class OpaEval(private val opa: File) : Engine, AutoCloseable {
         }
         val output = result.readText()
         if (output.isBlank()) return Outcome.Unsupported("opa eval: ${errors.readLines().firstOrNull()}")
-        val response = JsonReader.parse(output) as Obj
-        if (response["errors"] != null) return opaFailure(output)
-        val rows = (response["result"] as Arr?)?.items ?: emptyList()
-        return Outcome.Solutions(SetV(rows.map { (it as Obj)["bindings"] ?: Obj.EMPTY }))
+        val response = Json.parse(output) as Json.Object
+        if (response["errors"] != null) return opaFailure(response)
+        val rows = (response["result"] as Json.Array?)?.items ?: emptyList()
+        return Outcome.Solutions(rows.map { ((it as Json.Object)["bindings"] ?: Json.Object(emptyMap())).text() })
     }
 
     override fun close() {

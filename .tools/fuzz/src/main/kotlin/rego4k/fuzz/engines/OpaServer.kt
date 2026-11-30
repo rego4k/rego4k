@@ -1,13 +1,8 @@
 package rego4k.fuzz.engines
 
-import rego4k.encodings.JsonReader
-import rego4k.encodings.JsonWriter
 import rego4k.fuzz.FuzzCase
-import rego4k.fuzz.Outcome
-import rego4k.values.Arr
-import rego4k.values.Obj
-import rego4k.values.SetV
-import rego4k.values.Str
+import rego4k.fuzz.comparison.Json
+import rego4k.fuzz.comparison.Outcome
 import java.io.File
 import java.net.ServerSocket
 import java.net.URI
@@ -31,6 +26,7 @@ import java.util.concurrent.TimeUnit
  * 4. It deletes the modules.
  *
  * The query API has no strict mode for builtin errors. Thus builtin errors make a call undefined.
+ * The engine keeps the JSON text of each solution, for example the number `1.0`.
  * If OPA gives no response after 15 s, the outcome is [Outcome.Unsupported].
  *
  * A case can stop the OPA process, for example with a deep recursion. Then the connection fails. The engine starts a
@@ -97,15 +93,15 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
                 responses.filterValues { it.ok }.keys.forEach { put += "m${it.index}" }
                 val rejected = responses.filterValues { !it.ok }
                 if (rejected.size == pending.size) {
-                    return if (pending.size == 1) opaFailure(rejected.values.first().body) else NEEDS_EACH_OTHER
+                    return if (pending.size == 1) opaFailure(Json.parse(rejected.values.first().body) as Json.Object) else NEEDS_EACH_OTHER
                 }
                 pending = rejected.keys.toList()
             }
-            val request = "{\"query\":${JsonWriter.write(Str(case.query + "\ntrue"), escapeHtml = false)}" + (case.input?.let { ",\"input\":$it" } ?: "") + "}"
+            val request = "{\"query\":${Json.Text(case.query + "\ntrue").text()}" + (case.input?.let { ",\"input\":$it" } ?: "") + "}"
             val response = send("POST", "/v1/query", request)
-            if (!response.ok) return opaFailure(response.body)
-            val rows = (JsonReader.parse(response.body) as Obj)["result"] as Arr?
-            return Outcome.Solutions(SetV(rows?.items ?: emptyList()))
+            if (!response.ok) return opaFailure(Json.parse(response.body) as Json.Object)
+            val rows = (Json.parse(response.body) as Json.Object)["result"] as Json.Array?
+            return Outcome.Solutions(rows?.items?.map { it.text() } ?: emptyList())
         } catch (_: HttpTimeoutException) {
             return Outcome.Unsupported("timeout")
         } finally {

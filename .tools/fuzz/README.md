@@ -82,7 +82,7 @@ and the result type that OPA declares. Thus it also calls the builtins that rego
 - `time.now_ns` and `crypto.x509.parse_and_verify_certificates*` depend on the clock.
 - `rand.intn` and `uuid.rfc4122` give random results. `opa.runtime` depends on the OPA process.
 - `assign` and `eq` are the calls of `:=` and `=`. `internal.*` are calls that only the compiler makes.
-- `print`: the generator makes `print` expressions itself (see below).
+- `print`: the generator makes `print` expressions itself (see the list above).
 
 OPA rejects a deprecated builtin in a module. Thus a call uses a deprecated builtin only rarely.
 OPA has 207 builtins. In 10000 programs of seed 1, the generator calls each of the 191 builtins that it can call, and 186 of them in a
@@ -119,6 +119,7 @@ The seed of program N is (`seed`, N). Thus `-Pseed=S -Pcase=N` makes the same pr
   because OPA rejects a var that the query uses before its declaration.
 - `swapped`: `a = b` becomes `b = a`.
 - `withs-reversed`: the `with` modifiers of each expression in the opposite order.
+- `strict`: no change, but a builtin error stops the query. The engines must give the same error and message.
 - `in-rule`: the query moves into the body of a rule. The rule compiler and the query compiler must agree.
 
 OPA evaluates each transformed program too. Thus a transformation can also change the result.
@@ -132,18 +133,28 @@ OPA evaluates each transformed program too. Thus a transformation can also chang
 
 ## Comparison
 
-`Outcome.kt` compares the outcomes:
-- The solutions are a set of binding objects in JSON form. The order of the solutions has no effect.
-- If both engines give an error with the same code, they agree. The fuzzer does not compare the messages.
+`comparison/Difference.kt` compares the outcomes:
+- Each engine writes each solution as JSON: OPA in its response, and rego4k with `JsonWriter`. `comparison/Json.kt`
+  reads this text and writes it again in a canonical form. The canonical form keeps the text of each number, so `1.0`
+  and `1` are not the same. It does not use the JSON code of rego4k, because that code is under test.
+- The solutions are a multiset: the order has no effect, but duplicates count.
+- If both engines give an error with the same code, they agree. For a builtin error (`eval_builtin_error` or
+  `eval_type_error`), the messages must also be the same. The messages of other errors have names of files and lines
+  that the engines give differently.
 - The fuzzer gives each difference one of these kinds:
-  - `VALUES`: the solutions are not the same.
   - `REGO4K_ERROR`: only rego4k gives an error.
+  - `VALUES`: the values of the solutions are not the same.
+  - `DUPLICATES`: the solutions have the same values, but a solution occurs a different number of times.
   - `OPA_ERROR`: only OPA gives an error.
   - `ERROR_CODES`: both engines give an error, but the codes are not the same.
+  - `MESSAGES`: both engines give a builtin error with the same code, but the messages are not the same.
+  - `JSON_TEXT`: the values are the same, but the text of a number is not, for example `1.0` and `1`.
 - If rego4k throws an exception that is not a `RegoException`, or has no more memory or stack, the code is `rego4k_crash`.
 - If rego4k takes more than 5 s, the code is `rego4k_timeout`.
-- The OPA query API has no strict mode. Thus, in both engines, a builtin error makes the call undefined.
-- If OPA cannot run a case (for example, a conflict of data and rules, or a time-out), the fuzzer counts the case as unsupported.
+- The transformation `strict` runs a program with strict builtin errors: a builtin error stops the query, as with
+  `strict_error` in the suite. In the other cases, a builtin error makes the call undefined.
+- If OPA cannot run a case (for example, a conflict of data and rules, or a time-out), the fuzzer counts the case as
+  unsupported. The fuzzer prints the number of unsupported cases for each reason.
 
 ## Output
 
@@ -165,12 +176,14 @@ the input while the signature stays the same. The summary on stdout shows the fi
     all are gone, or it starts a new server. Else a module of one case can change the outcome of the next case.
   - `OpaEval.kt`: one `opa eval` process for each case (about 5 ms). `Opa.kt` uses it if the server cannot give the
     correct outcome: the case calls `print` (the server removes the calls), its input is `null` (the server reads it as
-    no input), or its modules need each other (the server adds them one at a time).
+    no input), the case is strict (the server has no strict builtin errors), or its modules need each other (the server
+    adds them one at a time).
 
 ## Limits
 
 - The generator does not make `# METADATA`.
-- The fuzzer does not compare error messages, and it does not compare strict builtin errors.
+- The fuzzer compares only the messages of builtin errors.
+- rego4k does not print. Thus the fuzzer compares only the outcome of a case with `print`, not the text that it prints.
 - rego4k has the static checks of OPA (`compiler/checks/` and `compiler/typecheck/`), but some edge cases of the safety check and of
   the type checker are not the same. These make `ERROR_CODES` and `OPA_ERROR` groups.
   These checks make `OPA_ERROR` groups.

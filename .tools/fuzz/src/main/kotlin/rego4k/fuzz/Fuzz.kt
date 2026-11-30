@@ -2,6 +2,9 @@ package rego4k.fuzz
 
 import rego4k.Rego
 import rego4k.builtins.Builtins
+import rego4k.fuzz.comparison.Difference
+import rego4k.fuzz.comparison.Outcome
+import rego4k.fuzz.comparison.differenceOf
 import rego4k.fuzz.engines.Engine
 import rego4k.fuzz.engines.Opa
 import rego4k.fuzz.engines.Rego4kEngine

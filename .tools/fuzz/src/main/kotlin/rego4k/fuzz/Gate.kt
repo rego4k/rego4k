@@ -1,5 +1,6 @@
 package rego4k.fuzz
 
+import rego4k.fuzz.comparison.DifferenceKind
 import java.io.File
 
 /**

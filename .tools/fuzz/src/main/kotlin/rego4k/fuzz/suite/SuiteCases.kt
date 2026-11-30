@@ -41,7 +41,7 @@ private fun mutations(c: Map<String, Any?>, id: String, rego: Rego): List<FuzzCa
         else -> null
     }?.let { json(it) ?: return emptyList() }
     val data = json(c["data"]?.let(::value) ?: Obj.EMPTY) ?: return emptyList()
-    val original = FuzzCase("$id/original", c["modules"] as List<String>? ?: emptyList(), c["query"] as String, input, data)
+    val original = FuzzCase("$id/original", c["modules"] as List<String>? ?: emptyList(), c["query"] as String, input, data, c["strict_error"] == true)
     val expressions = expressions(original.query)
     val swapped = expressions.map { swapped(it) ?: it }
     return listOfNotNull(
