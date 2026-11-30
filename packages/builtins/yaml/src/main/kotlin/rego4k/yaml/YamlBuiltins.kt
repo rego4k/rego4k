@@ -6,11 +6,12 @@ import rego4k.values.*
 import rego4k.yaml.decoding.Decoder
 import rego4k.yaml.decoding.normalize
 import rego4k.yaml.decoding.toJsonValue
+import rego4k.yaml.encoding.marshal
 import rego4k.yaml.nodes.firstDocument
 
 private val yamlBuiltins = Builtins.of(
     Builtin("yaml.unmarshal", Type.function(Type.STRING, result = Type.ANY)) { args -> unmarshal(args.str(0)) },
-    Builtin("yaml.marshal", Type.function(Type.ANY, result = Type.STRING)) { args -> Str(Yaml.dump(args[0])) },
+    Builtin("yaml.marshal", Type.function(Type.ANY, result = Type.STRING)) { args -> Str(marshal(args[0])) },
     Builtin("yaml.is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args ->
         val s = args[0] as? Str ?: return@Builtin Bool.FALSE
         Bool(try { unmarshal(s.value); true } catch (_: BuiltinException) { false })

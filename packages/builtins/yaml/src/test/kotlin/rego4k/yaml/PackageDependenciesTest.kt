@@ -25,17 +25,21 @@ class PackageDependenciesTest {
      * - `scalars`: the tag and the value of a scalar (go-yaml's `resolve`).
      * - `nodes`: the node tree of a YAML document (go-yaml's parser). snakeyaml reads the text.
      * - `decoding`: a node tree to Go values (go-yaml's decoder), and Go values to a `Value` through JSON (OPA).
+     * - `encoding`: a `Value` to YAML text (OPA and go-yaml's encoder).
      * - `yaml`: the builtins.
      */
     @Test
     fun `the packages of the module are layers`() {
         layeredArchitecture().consideringOnlyDependenciesInLayers()
             .layer("yaml").definedBy("rego4k.yaml")
+            .layer("encoding").definedBy("rego4k.yaml.encoding..")
             .layer("decoding").definedBy("rego4k.yaml.decoding..")
             .layer("nodes").definedBy("rego4k.yaml.nodes..")
             .layer("scalars").definedBy("rego4k.yaml.scalars..")
             .layer("golang").definedBy("rego4k.yaml.golang..")
             .whereLayer("yaml").mayNotBeAccessedByAnyLayer()
+            .whereLayer("encoding").mayOnlyBeAccessedByLayers("yaml")
+            .whereLayer("encoding").mayOnlyAccessLayers("scalars", "golang")
             .whereLayer("decoding").mayOnlyBeAccessedByLayers("yaml")
             .whereLayer("decoding").mayOnlyAccessLayers("nodes", "scalars", "golang")
             .whereLayer("nodes").mayOnlyAccessLayers("scalars")

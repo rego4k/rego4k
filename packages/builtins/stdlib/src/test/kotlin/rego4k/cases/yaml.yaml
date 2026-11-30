@@ -328,3 +328,116 @@ cases:
 - note: "yaml.is_valid/a version 1.2 directive"
   query: "x := yaml.is_valid(\"%YAML 1.2\\n---\\na: 1\")"
   want_result: [{"x": false}]
+- note: "yaml.marshal/strings that look like other values are double-quoted"
+  query: "x := yaml.marshal([\"yes\", \"1\", \"on\", \"y\", \"~\", \"0x1F\", \"2001-12-14\", \"\", \"null\", \"true\", \"True\", \"1e3\", \"1_000\", \".5\", \"1:30\", \"Off\", \"n\", \"-.inf\", \".NaN\", \"+1\", \"017\", \"0o17\", \"2001-1-2\", \"12:30:45\", \"1.\", \"-1\"])"
+  want_result: [{"x": "- \"yes\"\n- \"1\"\n- \"on\"\n- \"y\"\n- \"~\"\n- \"0x1F\"\n- \"2001-12-14\"\n- \"\"\n- \"null\"\n- \"true\"\n- \"True\"\n- \"1e3\"\n- \"1_000\"\n- \".5\"\n- \"1:30\"\n- \"Off\"\n- \"n\"\n- \"-.inf\"\n- \".NaN\"\n- \"+1\"\n- \"017\"\n- \"0o17\"\n- \"2001-1-2\"\n- \"12:30:45\"\n- \"1.\"\n- \"-1\"\n"}]
+- note: "yaml.marshal/strings that look like numbers but are not stay plain"
+  query: "x := yaml.marshal([\"1e400\", \"1e\", \"0x\", \"0b102\", \"1.5:2\", \"nO\", \"--\", \".\", \"._\"])"
+  want_result: [{"x": "- 1e400\n- 1e\n- 0x\n- 0b102\n- 1.5:2\n- nO\n- --\n- .\n- ._\n"}]
+- note: "yaml.marshal/strings with indicators are single-quoted"
+  query: "x := yaml.marshal([\"-\", \"- a\", \"a: b\", \"#a\", \"a #b\", \" a\", \"a \", \"---\", \"...\", \"? a\", \"@a\", \"%\", \"!\", \"&a\", \"*a\", \"|\", \">\", \"`\", \"{\", \"}\", \"[\", \"]\", \",\", \"#\", \"a #\", \"a: \", \"a:\", \"?\", \":\", \" \", \"--- x\", \"...x\"])"
+  want_result: [{"x": "- '-'\n- '- a'\n- 'a: b'\n- '#a'\n- 'a #b'\n- ' a'\n- 'a '\n- '---'\n- '...'\n- '? a'\n- '@a'\n- '%'\n- '!'\n- '&a'\n- '*a'\n- '|'\n- '>'\n- '`'\n- '{'\n- '}'\n- '['\n- ']'\n- ','\n- '#'\n- 'a #'\n- 'a: '\n- 'a:'\n- '?'\n- ':'\n- ' '\n- '--- x'\n- '...x'\n"}]
+- note: "yaml.marshal/indicators inside a string do not need quotes"
+  query: "x := yaml.marshal([\"a:b\", \"a#b\", \":a\", \"?a\", \"-a\", \"a,b\", \"a[b\", \"a,\", \"a]\", \"a#\", \"a'b\", \"<>&\", \"\\u00e9\", \"\\u00a0\", \"a\\u00a0b\"])"
+  want_result: [{"x": "- a:b\n- a#b\n- :a\n- ?a\n- -a\n- a,b\n- a[b\n- a,\n- a]\n- a#\n- a'b\n- <>&\n- \u00e9\n- \u00a0\n- a\u00a0b\n"}]
+- note: "yaml.marshal/a single quote in a single-quoted string is doubled"
+  query: "x := yaml.marshal(\"'a'\")"
+  want_result: [{"x": "'''a'''\n"}]
+- note: "yaml.marshal/special characters are escaped in a double-quoted string"
+  query: "x := yaml.marshal([\"\\ta\", \"a\\tb\", \"a\\r\\nb\", \"\\r\", \"x\\u0001\", \"\\u0007\", \"a\\u0000\", \"x \\ny\", \"\\u00ff\", \"\\\"\", \"\\\\\"])"
+  want_result: [{"x": "- \"\\ta\"\n- \"a\\tb\"\n- \"a\\r\\nb\"\n- \"\\r\"\n- \"x\\x01\"\n- \"\\a\"\n- \"a\\0\"\n- \"x \\ny\"\n- \u00ff\n- '\"'\n- \\\n"}]
+- note: "yaml.marshal/a character outside the BMP is escaped"
+  query: "x := yaml.marshal(\"\\ud83d\\ude00 \\u00e9\")"
+  want_result: [{"x": "\"\\U0001F600 \u00e9\"\n"}]
+- note: "yaml.marshal/a string that starts with a byte order mark has each character escaped"
+  query: "x := yaml.marshal(json.unmarshal(\"\\\"\\\\ufeffa\\\"\"))"
+  want_result: [{"x": "\"\\uFEFF\\x61\"\n"}]
+- note: "yaml.marshal/a byte order mark is escaped"
+  query: "x := yaml.marshal(json.unmarshal(\"\\\"a\\\\ufeff\\\"\"))"
+  want_result: [{"x": "\"a\\uFEFF\"\n"}]
+- note: "yaml.marshal/a NEL becomes a space"
+  query: "x := yaml.marshal([\"\\u0085\", \"x\\u0085y\", \"a \\u0085\"])"
+  want_result: [{"x": "- ' '\n- x y\n- 'a '\n"}]
+- note: "yaml.marshal/two NELs become a line feed"
+  query: "x := yaml.marshal(\"x \\u0085 \\u0085 y\")"
+  want_result: [{"x": "|-\n  x\n  y\n"}]
+- note: "yaml.marshal/a NEL in a key is an error"
+  query: "x := yaml.marshal({\"a\\u0085\": 1})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.marshal: yaml: line 1: did not find expected ',' or '}'"
+- note: "yaml.marshal/the line of a NEL in a key counts the NELs before it"
+  query: "x := yaml.marshal({\"a\": \"\\u0085\\u0085\\u0085\", \"b\\u0085\": 1})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.marshal: yaml: line 4: did not find expected ',' or '}'"
+- note: "yaml.marshal/U+007F is an error"
+  query: "x := yaml.marshal(\"\\u007f\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.marshal: yaml: control characters are not allowed"
+- note: "yaml.marshal/U+FFFF is an error"
+  query: "x := yaml.marshal(\"\\uffff\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.marshal: yaml: control characters are not allowed"
+- note: "yaml.marshal/a line separator is a line break"
+  query: "x := yaml.marshal([\"\\u2028\", \"x\\u2028y\"])"
+  want_result: [{"x": "- '\u2028'\n- 'x\u2028  y'\n"}]
+- note: "yaml.marshal/a string with a line feed is a literal block"
+  query: "x := yaml.marshal([\"a\\nb\\n\", \"a\\n\", \"x\\ny\", \"a: b\\nc\", \"- x\\ny\", \"it's\\nx\", \"\\t\\n\", \"x\\n\\t\"])"
+  want_result: [{"x": "- |\n  a\n  b\n- |\n  a\n- |-\n  x\n  y\n- |-\n  a: b\n  c\n- |-\n  - x\n  y\n- |-\n  it's\n  x\n- |\n  \t\n- |-\n  x\n  \t\n"}]
+- note: "yaml.marshal/the chomping indicator of a literal block"
+  query: "x := yaml.marshal([\"a\\n\\n\", \"\\n\", \"\\n\\n\", \"x\\n\\n\\ny\"])"
+  want_result: [{"x": "- |+\n  a\n\n- |2+\n\n- |2+\n\n\n- |-\n  x\n\n\n  y\n"}]
+- note: "yaml.marshal/the indentation indicator of a literal block"
+  query: "x := yaml.marshal([\" a\\nb\", \"\\nx\", \"x\\n y\"])"
+  want_result: [{"x": "- |2-\n   a\n  b\n- |2-\n\n  x\n- |-\n  x\n   y\n"}]
+- note: "yaml.marshal/a literal block with a trailing space is double-quoted"
+  query: "x := yaml.marshal(\"x \\ny\")"
+  want_result: [{"x": "\"x \\ny\"\n"}]
+- note: "yaml.marshal/a key with a line feed follows a question mark"
+  query: "x := yaml.marshal({\"a\\nb\": 1, \"c\\nd\": {\"e\": 1}, \"f\\ng\": [1]})"
+  want_result: [{"x": "? |-\n  a\n  b\n: 1\n? |-\n  c\n  d\n: e: 1\n? |-\n  f\n  g\n: - 1\n"}]
+- note: "yaml.marshal/a key of more than 128 bytes follows a question mark"
+  query: "x := yaml.marshal({\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\": 1, \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\": 2})"
+  want_result: [{"x": "? aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n: 1\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: 2\n"}]
+- note: "yaml.marshal/long lines are not folded"
+  query: "x := yaml.marshal(\"a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a\")"
+  want_result: [{"x": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a\n"}]
+- note: "yaml.marshal/nested collections"
+  query: "x := yaml.marshal({\"a\": [1, {\"b\": 2, \"c\": []}], \"d\": {}, \"e\": [[1, 2], [3]], \"f\": [{\"g\": 1, \"h\": [1]}]})"
+  want_result: [{"x": "a:\n  - 1\n  - b: 2\n    c: []\nd: {}\ne:\n  - - 1\n    - 2\n  - - 3\nf:\n  - g: 1\n    h:\n      - 1\n"}]
+- note: "yaml.marshal/literal blocks in collections"
+  query: "x := yaml.marshal({\"a\": \"x\\ny\", \"b\": [\"x\\ny\", [\"p\\nq\"]], \"c\": [{\"a\\nb\": 1}], \"k\": [\" a\\nb\"]})"
+  want_result: [{"x": "a: |-\n  x\n  y\nb:\n  - |-\n    x\n    y\n  - - |-\n      p\n      q\nc:\n  - ? |-\n      a\n      b\n    : 1\nk:\n  - |2-\n     a\n    b\n"}]
+- note: "yaml.marshal/scalars"
+  query: "x := yaml.marshal([null, true, false, 1, -1, 0.5, 1.5, 100])"
+  want_result: [{"x": "- null\n- true\n- false\n- 1\n- -1\n- 0.5\n- 1.5\n- 100\n"}]
+- note: "yaml.marshal/a scalar document"
+  query: "x := yaml.marshal(\"a\")"
+  want_result: [{"x": "a\n"}]
+- note: "yaml.marshal/an empty sequence"
+  query: "x := yaml.marshal([])"
+  want_result: [{"x": "[]\n"}]
+- note: "yaml.marshal/an empty mapping"
+  query: "x := yaml.marshal({})"
+  want_result: [{"x": "{}\n"}]
+- note: "yaml.marshal/a set is a sequence"
+  query: "x := yaml.marshal({1, 2})"
+  want_result: [{"x": "- 1\n- 2\n"}]
+- note: "yaml.marshal/keys that are not strings"
+  query: "x := yaml.marshal({1: 2, [1]: 3, null: 5, true: 6, 1.5: 7})"
+  want_result: [{"x": "'[1]': 3\n\"1\": 2\n\"1.5\": 7\n\"null\": 5\n\"true\": 6\n"}]
+- note: "yaml.marshal/the keys are in natural order"
+  query: "x := yaml.marshal({\"\": 1, \"1\": 2, \"b\": 3, \"a10\": 4, \"a9\": 5, \"A\": 6, \"_\": 7, \"ab\": 8, \"a\": 9, \"\\u00e9\": 10, \"a09\": 11, \"a009\": 12, \"b1a\": 13, \"b1\": 14, \"1a\": 15, \"10\": 16, \"9\": 17, \"-1\": 18, \"!\": 19, \"0\": 20, \"00\": 21, \"Z\": 22, \"a1b\": 23, \"a12\": 24, \"a1\": 25, \"a1!\": 26})"
+  want_result: [{"x": "\"\": 1\n'!': 19\n\"-1\": 18\n_: 7\n\"0\": 20\n\"00\": 21\n\"1\": 2\n1a: 15\n\"9\": 17\n\"10\": 16\nA: 6\nZ: 22\na: 9\na1: 25\na1b: 23\na1!: 26\na9: 5\na09: 11\na009: 12\na10: 4\na12: 24\nab: 8\nb: 3\nb1: 14\nb1a: 13\n\u00e9: 10\n"}]
+- note: "yaml.marshal/numbers that are too large for an int64"
+  query: "x := yaml.marshal([12345678901234567890123, 18446744073709551615, 18446744073709551616, 9007199254740993])"
+  want_result: [{"x": "- 1.2345678901234568e+22\n- 18446744073709551615\n- 1.8446744073709552e+19\n- 9007199254740993\n"}]
+- note: "yaml.marshal/a number has the type of its text"
+  query: "x := yaml.marshal([1.0, 1e6, 123456789.0, -0.0, 1234567.0, 1e2, 1.0e2, 3.0, 1e21])"
+  want_result: [{"x": "- 1\n- 1e+06\n- 1.23456789e+08\n- -0\n- 1.234567e+06\n- 100\n- 100\n- 3\n- 1e+21\n"}]
+- note: "yaml.marshal/floats have their shortest text"
+  query: "x := yaml.marshal([0.1, 1e21, 1e-6, 0.0000001, -1.5e-10, 5e-324, 1.7976931348623157e308, 1e300, 2.5e-5, 0.0001, 0.00001])"
+  want_result: [{"x": "- 0.1\n- 1e+21\n- 1e-06\n- 1e-07\n- -1.5e-10\n- 5e-324\n- 1.7976931348623157e+308\n- 1e+300\n- 2.5e-05\n- 0.0001\n- 1e-05\n"}]
