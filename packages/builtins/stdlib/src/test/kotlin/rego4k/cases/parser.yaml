@@ -1,5 +1,32 @@
 # Parser cases. The expected results come from OPA 1.23.0.
 cases:
+- note: "parser/a package key that is a number is a parse error"
+  modules:
+  - |
+    package a.b[ 1 ]
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "unexpected number token: expecting string"
+- note: "parser/a package key that is a var is a parse error"
+  modules:
+  - |
+    package a[x].b
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "unexpected var token: expecting string"
+- note: "parser/a package key that is a string is a key"
+  modules:
+  - |
+    package a[ "b" ].c
+
+    r := 1
+  query: "x := data.a.b.c.r"
+  want_result: [{"x":1}]
+- note: "parser/rego.parse_module of a package key that is not a string is an error"
+  query: "x := rego.parse_module(\"x.rego\", \"package a[x]\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "unexpected var token: expecting string"
 - note: "parser/set union in the first item of an array"
   query: "x := [{1} | {2}, 3]"
   want_result: [{"x":[[1,2],3]}]

@@ -20,3 +20,19 @@ package rego4k.ast.terms
  * - Each other node shows the name of its class.
  */
 sealed interface Term
+
+/** OPA's name of the kind of a term (`ast.TypeName`), for error messages. For example `number`, `var` and `arraycomprehension`. */
+internal val Term.typeName: String
+    get() = when (this) {
+        is Scalar -> value.typeName
+        is Var -> "var"
+        is Ref -> "ref"
+        is Call -> "call"
+        is ArrayTerm -> "array"
+        is ObjectTerm -> "object"
+        is SetTerm -> "set"
+        is ArrayCompr -> "arraycomprehension"
+        is ObjectCompr -> "objectcomprehension"
+        is SetCompr -> "setcomprehension"
+        is TemplateString -> "templatestring"
+    }

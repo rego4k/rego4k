@@ -132,7 +132,7 @@ internal class LocalVars private constructor() {
             is Var -> if (!t.isWildcard) declare(t.name, Occurrence.ASSIGNED, location)
             is ArrayTerm -> t.items.forEach { declareAssigned(it, location) }
             is ObjectTerm -> t.entries.forEach { declareAssigned(it.second, location) }
-            else -> errors += RegoException(RegoException.COMPILE, "cannot assign to ${valueName(t)}", location)
+            else -> errors += RegoException(RegoException.COMPILE, "cannot assign to ${t.typeName}", location)
         }
     }
 
@@ -305,22 +305,6 @@ internal class LocalVars private constructor() {
     }
 
     private fun isAssign(t: Term) = t is Call && t.opName == "assign" && t.args.size == 2
-
-    private fun valueName(t: Term) = when (t) {
-        is Scalar -> when (t.value) {
-            is rego4k.values.Str -> "string"
-            is rego4k.values.Num -> "number"
-            is rego4k.values.Bool -> "boolean"
-            else -> "null"
-        }
-        is Ref -> "ref"
-        is Call -> "call"
-        is SetTerm -> "set"
-        is ArrayCompr -> "arraycomprehension"
-        is SetCompr -> "setcomprehension"
-        is ObjectCompr -> "objectcomprehension"
-        else -> "templatestring"
-    }
 }
 
 private const val NEGATED = "cannot assign vars inside negated expression"
