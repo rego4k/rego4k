@@ -169,3 +169,15 @@ cases:
 - note: "unsafevars/two some in without keys"
   query: "some x in [1, 2]; some y in [3]"
   want_result: [{"x":1,"y":3},{"x":2,"y":3}]
+- note: "unsafevars/a with value in a comprehension of a query binds no vars"
+  query: "[1 | 1 with input.a as input[\"b\"][z]]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var z is unsafe"
+- note: "unsafevars/a with value in a comprehension of a rule binds its vars"
+  modules:
+  - |
+    package p
+
+    r := [1 | 1 with input.a as input["b"][z]]
+  query: "data.p.r"
+  want_result: [{}]

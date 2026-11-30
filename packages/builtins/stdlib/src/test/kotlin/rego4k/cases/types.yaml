@@ -160,3 +160,6 @@ cases:
 - note: "types/equal in a comprehension of a query is not unification"
   query: "_ = {1 | sum([1]) == null}"
   want_result: [{}]
+- note: "types/a ref in a ref into data"
+  query: "data.d[input[_].xs] with data.d.a.b as data.d.c"
+  want_result: []

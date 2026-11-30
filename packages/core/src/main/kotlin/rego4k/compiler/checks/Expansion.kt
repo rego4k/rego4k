@@ -28,7 +28,7 @@ import rego4k.compiler.resolution.UniqueNames
  * - A ref with a composite, a comprehension or a call as its head gets a var: `[1, 2][i]` becomes `$e0 = [1, 2]; $e0[i]`.
  * - The domain of `every` becomes a var.
  * - The value of a `with` modifier with a ref or a closure becomes a var: `with input as x.y` becomes `$e0 = x.y` before the expression.
- *   The name of a function (`with count as object.get`) stays.
+ *   The name of a function (`with count as object.get`) stays. In a query, only the expressions at the top level do this.
  * - A ref, a call or a comprehension in the head of a rule moves into the body: `p := x.y` becomes `p := $e0 if { $e0 = x.y }`.
  * - The head of a comprehension with a ref or a closure moves into the body of the comprehension.
  *
@@ -62,7 +62,13 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     }
 
     /** A query: a body at the top level. */
-    fun query(query: Body): Body = body(query)
+    fun query(query: Body): Body {
+        inQuery = true
+        return body(query)
+    }
+
+    /** True for a query. OPA moves the `with` values of a query into vars only at the top level, and those of a rule in each body. */
+    private var inQuery = false
 
     /** Expands [body] in a new scope. */
     private fun body(body: Body): Body {
@@ -114,7 +120,8 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val support = mutableListOf<Expr>()
         val withs = e.with.map { w ->
             val value = term(w.value, e.location, support)
-            With(w.target, if (requiresEval(value) && !namesFunction(value)) hoist(value, e.location, support) else value)
+            val moved = (!inQuery || scopes.size == 1) && requiresEval(value) && !namesFunction(value)
+            With(w.target, if (moved) hoist(value, e.location, support) else value)
         }
         val extras = mutableListOf<Expr>()
         val kind = when (val k = e.kind) {

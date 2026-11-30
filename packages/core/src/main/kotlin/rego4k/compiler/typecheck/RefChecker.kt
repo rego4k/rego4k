@@ -59,7 +59,8 @@ internal class RefChecker(private val env: TypeEnv, private val subjects: Map<St
     private fun checkRef(curr: TypeEnv, node: TypeTree, terms: List<Term>, idx: Int, ref: Ref, location: Location?): RegoException? {
         if (idx == terms.size) return null
         val head = terms[idx]
-        if ((idx == 1 || idx == 2) && head !is Var && !(head is Scalar && head.value is rego4k.values.Str)) return undefinedRef(location, ref, subjects)
+        // The first two keys of a ref into the rule tree are names. OPA moves a ref in a ref into a var before the check.
+        if ((idx == 1 || idx == 2) && head !is Var && head !is Ref && !(head is Scalar && head.value is rego4k.values.Str)) return undefinedRef(location, ref, subjects)
         if (head is Var && idx != 0) {
             val t = keys(env.extent(node))
             val exist = env.type(head)
