@@ -49,16 +49,22 @@ internal fun Grammar.binaryOperators(operand: Parser<Term>, operators: List<Pair
     Output(left, cur)
 }
 
-/** `-x`. A negative number literal stays a number. Otherwise the parser makes `minus(0, x)`. */
+/**
+ * `-1` or `-x`. As in OPA, whitespace can come after the `-`, and only a number or a ref that starts with a var
+ * can come after it. A negative number is a number literal: `- 1` is `-1`. For a ref, the parser makes `minus(0, x)`.
+ */
 internal val Grammar.unary: Parser<Term> by parser {
     oneOf(
         postfixTerm,
         Parser { input ->
-            inOrder(char('-'), postfixTerm).parse(input)?.let { out ->
-                val t = out.payload.second
-                val negated = if (t is Scalar && t.value is Num) Scalar(Num(t.value.value.negate()))
-                else call("minus", listOf(Scalar(Num.ZERO), t), location(input.offset))
-                Output(negated, out.nextInput)
+            val minus = inOrder(char('-'), space).parse(input) ?: return@Parser null
+            number.parse(minus.nextInput)?.let { out ->
+                val n = (out.payload as Scalar).value as Num
+                return@Parser Output(Scalar(Num(n.value.negate(), "-${n.text}")), out.nextInput)
+            }
+            if (variable.parse(minus.nextInput) == null) return@Parser fail(minus.nextInput, "number")
+            postfixTerm.parse(minus.nextInput)?.let { out ->
+                Output(call("minus", listOf(Scalar(Num.ZERO), out.payload), location(input.offset)), out.nextInput)
             }
         },
     )

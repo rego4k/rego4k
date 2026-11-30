@@ -13,7 +13,10 @@ import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import java.math.BigDecimal
 import rego4k.parser.grammar.Grammar
-import rego4k.parser.grammar.isIdentPart
+import rego4k.parser.grammar.isIdentStart
+import rego4k.ast.sources.Location
+import kotlin.math.abs
+import kotlin.math.ln
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.readEscape
@@ -29,33 +32,51 @@ internal val Grammar.scalar: Parser<Term> by parser {
     )
 }
 
-/** `1`, `-2.5`, `.5`, `1e10`. The number keeps its source text. */
+/**
+ * `1`, `2.5`, `.5`, `1e10`, as OPA's scanner reads them. The number keeps its source text. A `-` is a part of [unary].
+ * As in OPA, a number cannot have a leading zero (`01`), and its binary exponent must be in the range -100000 to 100000.
+ */
 internal val Grammar.number: Parser<Term> by parser {
     Parser { input ->
         val s = input.value
-        var i = input.offset
-        fun digits(): Boolean {
-            val start = i
-            while (i < s.length && s[i].isDigit()) i++
-            return i > start
-        }
-        if (i < s.length && s[i] == '-') i++
-        if (i + 1 < s.length && s[i] == '.' && s[i + 1].isDigit()) { i++; digits() } // `.5`
-        else {
-            if (!digits()) return@Parser fail(input, "number")
-            if (i + 1 < s.length && s[i] == '.' && s[i + 1].isDigit()) { i++; digits() }
+        val start = input.offset
+        val at = location(start)
+        var i = start
+        fun isDecimal(k: Int) = k < s.length && s[k] in '0'..'9'
+        fun digits(): Boolean = isDecimal(i).also { while (isDecimal(i)) i++ }
+        if (!isDecimal(i) && !(i < s.length && s[i] == '.' && isDecimal(i + 1))) return@Parser fail(input, "number")
+        digits()
+        if (i < s.length && s[i] == '.') {
+            i++
+            if (!digits()) throw RegoException.parse(at, "expected fraction")
         }
         if (i < s.length && (s[i] == 'e' || s[i] == 'E')) {
-            val save = i
             i++
             if (i < s.length && (s[i] == '+' || s[i] == '-')) i++
-            if (!digits()) i = save
+            if (!digits()) throw RegoException.parse(at, "expected exponent")
         }
-        if (i < s.length && isIdentPart(s[i])) return@Parser fail(input, "number")
-        val text = s.substring(input.offset, i)
-        Output(Scalar(Num(BigDecimal(text), text)), input.copy(offset = i))
+        if (i < s.length && isIdentStart(s[i])) throw RegoException.parse(at, "illegal number format")
+        val text = s.substring(start, i)
+        if (text.length > 1 && text[0] == '0' && text[1] !in ".eE")
+            throw RegoException.parse(at, "unexpected number token: expected number without leading zero")
+        Output(Scalar(numberValue(text, at)), input.copy(offset = i))
     }
 }
+
+/** The number with the source [text]. As in OPA, it is an error if the binary exponent is out of range. */
+internal fun numberValue(text: String, at: Location): Num {
+    val n = try {
+        BigDecimal(text)
+    } catch (e: NumberFormatException) {
+        throw RegoException.parse(at, "unexpected number token: invalid float")
+    }
+    if (n.signum() != 0 && abs(n.unscaledValue().bitLength() - n.scale() * LOG2_10) > MAX_BINARY_EXPONENT)
+        throw RegoException.parse(at, "number too big")
+    return Num(n, text)
+}
+
+private val LOG2_10 = ln(10.0) / ln(2.0)
+private const val MAX_BINARY_EXPONENT = 100_000
 
 /** A string: `"..."` with escapes, or a raw string in backticks. */
 internal val Grammar.string: Parser<String> by parser { oneOf(doubleQuoted, rawString) }

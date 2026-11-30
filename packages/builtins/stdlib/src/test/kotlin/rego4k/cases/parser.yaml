@@ -227,3 +227,40 @@ cases:
   query: "true"
   want_error_code: rego_parse_error
   want_error: "rule argument list must take at least one argument"
+- note: "parser/whitespace after a unary minus"
+  input: {"a": 2}
+  query: "x := [- 1, - input.a, 1 -1]"
+  want_result: [{"x":[-1,-2,0]}]
+- note: "parser/a unary minus before a group is a parse error"
+  query: "x := -(1)"
+  want_error_code: rego_parse_error
+- note: "parser/a number with a leading zero is a parse error"
+  query: "x := 01"
+  want_error_code: rego_parse_error
+  want_error: "expected number without leading zero"
+- note: "parser/a negative number with a leading zero is a parse error"
+  query: "x := -00.5"
+  want_error_code: rego_parse_error
+  want_error: "expected number without leading zero"
+- note: "parser/zero with a fraction or an exponent is a number"
+  query: "x := [0.5, 0e5 == 0]"
+  want_result: [{"x":[0.5,true]}]
+- note: "parser/a number with a binary exponent above 100000 is too big"
+  query: "x := 1e30103"
+  want_error_code: rego_parse_error
+  want_error: "number too big"
+- note: "parser/a number with a binary exponent below -100000 is too big"
+  query: "x := 1e-40000"
+  want_error_code: rego_parse_error
+  want_error: "number too big"
+- note: "parser/a number with a binary exponent just in range"
+  query: "x := 1e30102 > 1"
+  want_result: [{"x":true}]
+- note: "parser/a number with an exponent that does not fit is an invalid float"
+  query: "x := 1e99999999999"
+  want_error_code: rego_parse_error
+  want_error: "invalid float"
+- note: "parser/a number without digits after the dot is a parse error"
+  query: "x := 1.e5"
+  want_error_code: rego_parse_error
+  want_error: "expected fraction"
