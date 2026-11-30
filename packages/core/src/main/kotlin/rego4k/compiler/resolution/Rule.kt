@@ -29,7 +29,7 @@ internal fun Resolver.resolveDefined(rule0: Rule.Defined): Rule.Defined {
     val head = resolveHead(rule.head, args, scope)
     val bound = mutableSetOf<String>()
     args?.forEach { collectVars(it, bound, false) }
-    return rule.copy(head = head, body = order(body, bound), elseRule = null)
+    return rule.copy(head = head, body = order(body, bound, listOfNotNull(head.ref, head.key, head.value)), elseRule = null)
 }
 
 private fun Resolver.resolveHead(head: Head, args: List<Term>?, scope: Scope) = head.copy(
@@ -47,11 +47,11 @@ private fun Resolver.resolveHeadRef(ref: Ref, scope: Scope): Ref {
 }
 
 /**
- * Moves the terms of the head that need an evaluation into the body (see [HeadTerms]):
+ * Moves the terms of the head that need an evaluation into the body (see [MovedTerms]):
  * each function parameter that is not a pattern, and the key and the value if they need an evaluation.
  */
 private fun Resolver.liftHeadTerms(rule: Rule.Defined): Rule.Defined {
-    val moved = HeadTerms(names, rule.location)
+    val moved = MovedTerms(names, rule.location)
     val head = rule.head.copy(
         args = rule.head.args?.map { if (isPattern(it)) it else moved.move(it) },
         key = rule.head.key?.let(moved::moveIfEvaluated),

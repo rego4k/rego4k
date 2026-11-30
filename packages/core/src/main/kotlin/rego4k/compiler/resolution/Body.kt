@@ -12,6 +12,10 @@ import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
+import rego4k.ast.terms.Term
+import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.refToName
+import rego4k.values.Str
 import rego4k.ast.terms.Var
 import rego4k.ast.traversals.collectVars
 import rego4k.parser.body
@@ -41,7 +45,7 @@ internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
     direct.removeAll(declared)
     direct.filter { it !in globals && scope.lookup(it) == null && !it.startsWith("$") && it != "input" && it != "data" }
         .forEach { scope.names[it] = if (scope.parent != null) "$it\$${names.next()}" else it }
-    return body.flatMap { expandNot(resolveExpr(it, scope)) }.flatMap { moveEveryDomain(it) }
+    return body.flatMap { moveWithValues(resolveExpr(it, scope)) }.flatMap { expandNot(it) }.flatMap { moveEveryDomain(it) }
 }
 
 internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
@@ -68,7 +72,7 @@ internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
             val bound = mutableSetOf<String>()
             key?.let { collectVars(it, bound, false) }
             collectVars(value, bound, false)
-            Every(key, value, domain, reorderNested(body, bound))
+            Every(key, value, domain, order(body, bound + scope.allNames()))
         }
         is TermExpr -> {
             val t = k.term
@@ -81,6 +85,20 @@ internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
     }
     return e.copy(kind = kind, with = withs)
 }
+
+/**
+ * Moves each `with` value of [e] that needs an evaluation into an expression before [e], as OPA does
+ * (`rewriteWithModifiers`). A value that replaces a function stays. See [MovedTerms].
+ */
+private fun Resolver.moveWithValues(e: Expr): Body {
+    val moved = MovedTerms(names, e.location)
+    val with = e.with.map { w -> if (replacesFunction(w.target)) w else w.copy(value = moved.moveIfEvaluated(w.value)) }
+    return moved.body + e.copy(with = with)
+}
+
+/** True if the `with` [target] is a builtin or a user function. */
+private fun Resolver.replacesFunction(target: Ref): Boolean =
+    target.headVar != null && target.path.all { it is Scalar && it.value is Str } && arity(refToName(target)) != null
 
 /**
  * If [e] is `every`, returns an expression that binds its domain to a new var, then [e] with that var as its domain.
@@ -106,17 +124,13 @@ private fun Resolver.resolveWithTarget(target: Ref): Ref {
 }
 
 /** A block or logic operand. It has its own scope. The evaluator evaluates it when its outer vars are bound. */
-private fun Resolver.resolveGroup(body: Body, scope: Scope): Body = reorderNested(resolveBody(body, Scope(scope)), scope.allNames())
+private fun Resolver.resolveGroup(body: Body, scope: Scope): Body = order(resolveBody(body, Scope(scope)), scope.allNames())
 
 /**
- * Reorders a nested body (a closure, an `every` body, a group) on the assumption that [outerBound] are bound.
- * The evaluator examines the safety of nested bodies again at eval time, so an unsafe order is not an error here.
- */
-internal fun Resolver.reorderNested(body: Body, outerBound: Set<String>): Body = order(body, outerBound, strict = false)
-
-/**
- * Orders [body] for safety (see [rego4k.compiler.safety.Safety.reorder]). Then adds the expressions that OPA evaluates
+ * Orders [body] for safety (see [rego4k.compiler.safety.Safety.reorder]), with the vars [bound] at the start.
+ * For a nested body (a closure, an `every` body, a group), [bound] holds the vars of the scopes around it.
+ * The vars of the [head] terms must be bound after the body. Then adds the expressions that OPA evaluates
  * before each `not` ([hoistNotRefs]). OPA adds them after its safety check too.
  */
-internal fun Resolver.order(body: Body, bound: Set<String>, strict: Boolean = true): Body =
-    safety.reorder(body, bound, strict).flatMap { hoistNotRefs(it) }
+internal fun Resolver.order(body: Body, bound: Set<String>, head: List<Term> = emptyList()): Body =
+    safety.reorder(body, bound, head).flatMap { hoistNotRefs(it) }

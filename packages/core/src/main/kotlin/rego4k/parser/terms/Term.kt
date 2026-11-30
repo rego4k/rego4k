@@ -17,21 +17,21 @@ import rego4k.parser.grammar.token
  * | Level | Operators | Builtins |
  * |---|---|---|
  * | [term] | `in` | `internal.member_2` |
+ * | [comparison] | `==` `!=` `<=` `>=` `<` `>` | `equal` `neq` `lte` `gte` `lt` `gt` |
  * | [union] | `\|` | `or` |
  * | [intersection] | `&` | `and` |
- * | [comparison] | `==` `!=` `<=` `>=` `<` `>` | `equal` `neq` `lte` `gte` `lt` `gt` |
  * | [sum] | `+` `-` | `plus` `minus` |
  * | [product] | `*` `/` `%` | `mul` `div` `rem` |
  * | [unary] | `-x` | `minus` |
  *
  * `=` and `:=` are not term operators: they make a unification expression (see `exprkinds/TermExpr.kt`).
  */
-internal val Grammar.term: Parser<Term> by parser { binaryOperators(union, listOf("in" to "internal.member_2")) }
-internal val Grammar.union: Parser<Term> by parser { binaryOperators(intersection, listOf("|" to "or")) }
-internal val Grammar.intersection: Parser<Term> by parser { binaryOperators(comparison, listOf("&" to "and")) }
+internal val Grammar.term: Parser<Term> by parser { binaryOperators(comparison, listOf("in" to "internal.member_2")) }
 internal val Grammar.comparison: Parser<Term> by parser {
-    binaryOperators(sum, listOf("==" to "equal", "!=" to "neq", "<=" to "lte", ">=" to "gte", "<" to "lt", ">" to "gt"))
+    binaryOperators(union, listOf("==" to "equal", "!=" to "neq", "<=" to "lte", ">=" to "gte", "<" to "lt", ">" to "gt"))
 }
+internal val Grammar.union: Parser<Term> by parser { binaryOperators(intersection, listOf("|" to "or")) }
+internal val Grammar.intersection: Parser<Term> by parser { binaryOperators(sum, listOf("&" to "and")) }
 internal val Grammar.sum: Parser<Term> by parser { binaryOperators(product, listOf("+" to "plus", "-" to "minus")) }
 internal val Grammar.product: Parser<Term> by parser { binaryOperators(unary, listOf("*" to "mul", "/" to "div", "%" to "rem")) }
 

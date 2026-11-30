@@ -7,7 +7,7 @@ import rego4k.ast.exprkinds.Every
 import rego4k.ast.exprkinds.ExprKind
 import rego4k.parser.braceBody
 import rego4k.parser.terms.postfixTerm
-import rego4k.parser.terms.union
+import rego4k.parser.terms.comparison
 import rego4k.ast.traversals.terms
 import rego4k.parser.body
 import rego4k.parser.grammar.Grammar
@@ -22,7 +22,7 @@ internal val Grammar.every: Parser<ExprKind> by parser {
     Parser { input ->
         val head = inOrder(keyword("every"), space, commaList(postfixTerm), lineSpace, keyword("in"), space).parse(input)
             ?: return@Parser null
-        val rest = inOrder(union, space, braceBody).parse(head.nextInput)
+        val rest = inOrder(comparison, space, braceBody).parse(head.nextInput)
             ?: return@Parser fail(head.nextInput, "every domain and body")
         val (_, _, terms, _, _, _) = head.payload
         val (domain, _, body) = rest.payload

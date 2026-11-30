@@ -22,3 +22,13 @@ cases:
 - note: "parser/some in with a with modifier"
   query: "some z in [1] with input as 1"
   want_result: [{"z":1}]
+- note: "parser/set union binds tighter than a comparison"
+  query: "x := {1} | {2} == {1,2}"
+  want_result: [{"x":true}]
+- note: "parser/set intersection binds tighter than set union"
+  query: "x := {1} | {2} & {2}"
+  want_result: [{"x":[1,2]}]
+- note: "parser/set union of an unbound var in a comparison"
+  data: {"d":{"a":1}}
+  query: "y := [x | data.d[x] == x | x]"
+  want_error_code: rego_unsafe_var_error

@@ -149,3 +149,21 @@ cases:
     r := 1
   query: "x := data with data.a.b as 1 with data.a as {}"
   want_result: [{"x":{"a":{}}}]
+# OPA evaluates a `with` value that has a ref, a call or a comprehension in an expression before the `with`.
+# Thus a ref in the value can bind a var of the expression.
+- note: "with/a ref in the value binds a var"
+  data: {"d":{"a":{"b":[1,null,"b"]},"c":[[1,null,"b"]]}}
+  query: "input.b[0] = 1 with input as data.d[x]"
+  want_result: [{"x":"a"}]
+- note: "with/each value of a ref in the value"
+  data: {"d":{"a":{"b":[1,null,"b"]},"c":[[1,null,"b"]]}}
+  query: "input == 1 with input as data.d.c[_][0]"
+  want_result: [{}]
+- note: "with/an undefined value"
+  data: {"d":{"a":{"b":[1,null,"b"]},"c":[[1,null,"b"]]}}
+  query: "input == 1 with input as data.d.nope"
+  want_result: []
+- note: "with/an undefined value of a function"
+  data: {"d":{"a":{"b":[1,null,"b"]},"c":[[1,null,"b"]]}}
+  query: "x := count([1]) with count as data.d.nope"
+  want_result: []

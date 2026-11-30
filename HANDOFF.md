@@ -131,7 +131,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     because each of them reads more than one AST class that starts in the same way.
   - Each parser is an extension property on `Grammar`, declared with `by parser { }`. `Grammar` holds the state of
     one parse: the source text, the furthest failure for the error message, the wildcard counter, `logicOps` and `notBodies`.
-  - `terms/Term.kt` has the table of operator precedence.
+  - `terms/Term.kt` has the table of operator precedence. As in OPA, `|` and `&` bind tighter than `==`.
   - A keyword can start a ref (`not.foo`).
   - `contains(` is a call.
   - `import future.keywords.and|or|not` or `import rego.v2` enables `and` and `or`.
@@ -148,8 +148,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `compiled/`: the output of the compiler. The evaluator and tree shaking use only this package.
   - `resolution/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
     The compiler gives each local in a nested scope a unique name `name$N`.
-    - `HeadTerms.kt`: As OPA does, the compiler moves into the body each function arg that is not a pattern, and each
-      head key or value (of a rule or a comprehension) that has a ref, a call or a comprehension.
+    - `MovedTerms.kt`: As OPA does, the compiler moves some terms into expressions of their own: each function arg
+      that is not a pattern, each head key or value (of a rule or a comprehension), and each `with` value that has
+      a ref, a call or a comprehension. Thus the refs in these terms can bind vars.
     - `Not.kt`: As OPA does, the compiler evaluates the calls and the refs of a `not` of one term before the `not`.
       Thus `not input.x < 5` is undefined if `input.x` is undefined. It moves the calls before the safety order,
       and the refs after it. A module that enables `not { }` keeps these terms in the `not`, as OPA does.
@@ -157,6 +158,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `Outputs.kt` gives the vars that an expression binds. `Evaluable.kt` tells if a term can be evaluated.
     The rule for "can be evaluated" is in `ast/traversals/Evaluable.kt`. The evaluator uses the same rule
     (`canEval`) to order the terms of a list. Thus the two cannot disagree.
+    The compiler orders each nested body (a comprehension, an `every` body, a group) too. An unsafe var in a nested
+    body, or a head var that the body does not bind, is an unsafe-var error.
 - `evaluator/`: A CPS evaluator over a mutable Env with undo.
   - `Evaluator.kt` holds the state and `query`. Its KDoc tells how the continuations work. The other files hold
     the evaluation as extension functions on `Evaluator`, one file for each part. `documents/` holds the parts that

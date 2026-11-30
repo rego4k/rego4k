@@ -10,6 +10,7 @@ import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.Term
 import rego4k.ast.traversals.collectVars
 import rego4k.parser.body
 
@@ -29,16 +30,16 @@ internal class Safety(val arity: (String) -> Int?) {
 
     /**
      * Returns the expressions of [body] in a safe order, with [initiallyBound] bound at the start.
-     * If no safe order exists and [strict] is true, throws an unsafe-var error. If [strict] is false,
-     * the expressions that cannot be ordered come last, in their original order.
+     * If no safe order exists, throws an unsafe-var error.
+     * Each var of the [head] terms (of a rule or a comprehension) must be bound after the body. If not, it is an unsafe-var error too.
      */
-    fun reorder(body: Body, initiallyBound: Set<String>, strict: Boolean = true): Body {
+    fun reorder(body: Body, initiallyBound: Set<String>, head: List<Term>): Body {
         val saved = bodyLocals
         bodyLocals = mutableSetOf<String>().also { s -> body.forEach { collectVars(it, s, deep = false, declarations = true) } }
-        try { return order(body, initiallyBound, strict) } finally { bodyLocals = saved }
+        try { return order(body, initiallyBound, head) } finally { bodyLocals = saved }
     }
 
-    private fun order(body: Body, initiallyBound: Set<String>, strict: Boolean): Body {
+    private fun order(body: Body, initiallyBound: Set<String>, head: List<Term>): Body {
         val bound = initiallyBound.toMutableSet()
         val remaining = body.toMutableList()
         val out = mutableListOf<Expr>()
@@ -48,7 +49,6 @@ internal class Safety(val arity: (String) -> Int?) {
         while (remaining.isNotEmpty()) {
             val idx = remaining.indexOfFirst { safeOutputs(it, bound, usage) != null }
             if (idx < 0) {
-                if (!strict) { out += remaining; break }
                 val unsafe = mutableSetOf<String>()
                 remaining.forEach { allVars(it, unsafe) }
                 unsafe.removeAll(bound)
@@ -59,6 +59,8 @@ internal class Safety(val arity: (String) -> Int?) {
             bound += safeOutputs(e, bound, usage)!!
             out += e
         }
+        val unsafeInHead = mutableSetOf<String>().also { s -> head.forEach { collectVars(it, s, includeClosures = false) } } - bound
+        unsafeInHead.minOrNull()?.let { throw RegoException(RegoException.UNSAFE_VAR, "var ${it.substringBefore('\$')} is unsafe", body.firstOrNull()?.location) }
         return out
     }
 

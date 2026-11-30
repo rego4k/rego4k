@@ -21,15 +21,15 @@ internal fun Resolver.resolveTerm(t: Term, scope: Scope): Term = when (t) {
     is ArrayTerm -> ArrayTerm(t.items.map { resolveTerm(it, scope) })
     is SetTerm -> SetTerm(t.items.map { resolveTerm(it, scope) })
     is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> resolveTerm(k, scope) to resolveTerm(v, scope) })
-    is ArrayCompr -> HeadTerms(names, null).let { moved ->
+    is ArrayCompr -> MovedTerms(names, null).let { moved ->
         val head = moved.moveIfEvaluated(t.head)
         comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ArrayCompr(resolveTerm(head, s), b) }
     }
-    is SetCompr -> HeadTerms(names, null).let { moved ->
+    is SetCompr -> MovedTerms(names, null).let { moved ->
         val head = moved.moveIfEvaluated(t.head)
         comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); SetCompr(resolveTerm(head, s), b) }
     }
-    is ObjectCompr -> HeadTerms(names, null).let { moved ->
+    is ObjectCompr -> MovedTerms(names, null).let { moved ->
         val key = moved.moveIfEvaluated(t.key)
         val value = moved.moveIfEvaluated(t.value)
         comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ObjectCompr(resolveTerm(key, s), resolveTerm(value, s), b) }
@@ -61,9 +61,9 @@ private fun <T : Term> Resolver.comprehension(scope: Scope, resolve: (Scope) -> 
     val t = resolve(Scope(scope))
     val outerBound = scope.allNames()
     return when (t) {
-        is ArrayCompr -> t.copy(body = reorderNested(t.body, outerBound))
-        is SetCompr -> t.copy(body = reorderNested(t.body, outerBound))
-        is ObjectCompr -> t.copy(body = reorderNested(t.body, outerBound))
+        is ArrayCompr -> t.copy(body = order(t.body, outerBound, listOf(t.head)))
+        is SetCompr -> t.copy(body = order(t.body, outerBound, listOf(t.head)))
+        is ObjectCompr -> t.copy(body = order(t.body, outerBound, listOf(t.key, t.value)))
         else -> t
     }
 }

@@ -9,7 +9,7 @@ import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.terms.Var
 import rego4k.parser.terms.postfixTerm
-import rego4k.parser.terms.union
+import rego4k.parser.terms.comparison
 import rego4k.ast.traversals.terms
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.commaList
@@ -24,7 +24,7 @@ import rego4k.parser.grammar.space
  */
 internal val Grammar.some: Parser<ExprKind> by parser {
     Parser { input ->
-        val out = inOrder(keyword("some"), space, commaList(postfixTerm), optional(inOrder(lineSpace, keyword("in"), space, union)))
+        val out = inOrder(keyword("some"), space, commaList(postfixTerm), optional(inOrder(lineSpace, keyword("in"), space, comparison)))
             .parse(input) ?: return@Parser null
         val (_, _, terms, inPart) = out.payload
         if (inPart != null) {
