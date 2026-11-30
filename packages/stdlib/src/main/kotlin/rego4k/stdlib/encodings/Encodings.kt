@@ -1,4 +1,4 @@
-package rego4k.stdlib
+package rego4k.stdlib.encodings
 
 import rego4k.builtins.*
 import rego4k.values.RegoText
@@ -10,7 +10,8 @@ import java.nio.charset.StandardCharsets
 import java.util.Base64
 import rego4k.values.*
 
-internal object Encoding {
+/** The encoding builtins: base64, hex, URL query and JSON. The `rego4k-yaml` module has the YAML builtins. */
+internal object Encodings {
     private val b64 = Base64.getEncoder()
     private val b64url = Base64.getUrlEncoder()
 

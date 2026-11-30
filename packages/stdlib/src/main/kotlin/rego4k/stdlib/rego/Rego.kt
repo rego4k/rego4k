@@ -1,4 +1,4 @@
-package rego4k.stdlib
+package rego4k.stdlib.rego
 
 import rego4k.ast.*
 import rego4k.ast.terms.*
@@ -9,7 +9,7 @@ import rego4k.values.*
 import rego4k.parser.grammar.RegoParser
 
 /** `rego.parse_module` returns the parsed module as OPA AST JSON. This object also has the query-level fallbacks for `rego.metadata.*`. */
-internal object RegoAst {
+internal object Rego {
     private fun t(type: String, value: Value? = null): Obj =
         Obj(listOfNotNull(Str("type") to Str(type), value?.let { Str("value") to it }))
 

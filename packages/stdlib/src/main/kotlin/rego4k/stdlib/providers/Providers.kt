@@ -1,4 +1,4 @@
-package rego4k.stdlib
+package rego4k.stdlib.providers
 
 import rego4k.builtins.*
 import rego4k.encodings.*
@@ -12,7 +12,7 @@ import rego4k.values.*
 import rego4k.stdlib.go.GoUrl
 
 /** `providers.aws.sign_req`. It signs a request with AWS Signature Version 4, as `internal/providers/aws` in OPA does. */
-internal object Aws {
+internal object Providers {
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b)
     private fun hmac(key: ByteArray, data: String): ByteArray =

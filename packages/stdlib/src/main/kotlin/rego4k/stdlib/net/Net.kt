@@ -1,4 +1,4 @@
-package rego4k.stdlib
+package rego4k.stdlib.net
 
 import java.math.BigInteger
 import rego4k.builtins.*

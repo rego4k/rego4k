@@ -1,0 +1,28 @@
+package rego4k.stdlib.uri
+
+import rego4k.builtins.*
+import rego4k.values.*
+import rego4k.stdlib.go.GoUrl
+
+/** The URI builtins: `uri.parse` and `uri.is_valid`. They parse a URI as Go's `net/url` does. */
+internal object Uri {
+    val all = listOf(
+        Builtin("uri.parse", 1) { args ->
+            val url = try { GoUrl.parse(args.str(0)) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message ?: "invalid URL") }
+            val out = ArrayList<Pair<Value, Value>>()
+            fun put(k: String, v: String) { if (v.isNotEmpty()) out += Str(k) to Str(v) }
+            put("scheme", url.scheme)
+            put("hostname", url.hostname)
+            put("port", url.port)
+            put("path", url.path)
+            put("raw_path", url.rawPath.ifEmpty { url.path })
+            put("raw_query", url.rawQuery)
+            put("fragment", url.fragment)
+            Obj(out)
+        },
+        Builtin("uri.is_valid", 1) { args ->
+            val s = args.str(0)
+            Bool(s.isNotEmpty() && try { GoUrl.parse(s); true } catch (e: GoUrl.UrlError) { false })
+        },
+    )
+}

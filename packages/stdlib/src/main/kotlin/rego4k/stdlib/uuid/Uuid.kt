@@ -1,10 +1,10 @@
-package rego4k.stdlib
+package rego4k.stdlib.uuid
 
 import rego4k.builtins.*
 import rego4k.values.*
-import rego4k.stdlib.go.GoUrl
 
-internal object UriBuiltins {
+/** The UUID builtins: `uuid.parse` and `uuid.rfc4122`. */
+internal object Uuid {
     private fun hexVal(c: Char) = Character.digit(c, 16)
 
     /** Like `Parse` in google/uuid. */
@@ -65,23 +65,6 @@ internal object UriBuiltins {
     }
 
     val all = listOf(
-        Builtin("uri.parse", 1) { args ->
-            val url = try { GoUrl.parse(args.str(0)) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message ?: "invalid URL") }
-            val out = ArrayList<Pair<Value, Value>>()
-            fun put(k: String, v: String) { if (v.isNotEmpty()) out += Str(k) to Str(v) }
-            put("scheme", url.scheme)
-            put("hostname", url.hostname)
-            put("port", url.port)
-            put("path", url.path)
-            put("raw_path", url.rawPath.ifEmpty { url.path })
-            put("raw_query", url.rawQuery)
-            put("fragment", url.fragment)
-            Obj(out)
-        },
-        Builtin("uri.is_valid", 1) { args ->
-            val s = args.str(0)
-            Bool(s.isNotEmpty() && try { GoUrl.parse(s); true } catch (e: GoUrl.UrlError) { false })
-        },
         Builtin("uuid.parse", 1) { args ->
             val s = args[0] as? Str ?: throw typeError(1, args[0], "string")
             parseUuid(s.value)?.let { uuidProperties(it) } ?: throw BuiltinException("invalid UUID")
