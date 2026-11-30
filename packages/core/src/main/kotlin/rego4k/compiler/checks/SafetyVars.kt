@@ -141,23 +141,11 @@ internal fun outputVars(e: Expr, safe: Set<String>, arity: (String) -> Int?): Se
                 else -> callOutputs(t, safe, arity)
             } else termOutputs(t, safe)
         }
-        is SomeIn -> equalityOutputs(k.value, someInRef(k), safe, assignment = false)
         is Every -> termOutputs(k.domain, safe)
-        is SomeDecl, is Block, is Logic, is Not -> emptySet()
+        is SomeDecl, is SomeIn, is Block, is Logic, is Not -> emptySet()
     }
 }
 
-/** `some k, v in xs` binds as `v = xs[k]`. Without a key, the key is a generated var. */
-internal fun someInRef(some: SomeIn): Ref {
-    val key = some.key ?: Var(GENERATED_KEY)
-    return when (val c = some.collection) {
-        is Ref -> c.append(key)
-        else -> Ref(c, listOf(key))
-    }
-}
-
-/** The name of the key var of `some v in xs`. The `$` makes it a generated name, which no error shows. */
-internal const val GENERATED_KEY = "\$key"
 
 private fun equalityOutputs(a: Term, b: Term, safe: Set<String>, assignment: Boolean): Set<String> {
     val output = termOutputs(a, safe) + termOutputs(b, safe) + safe
@@ -180,8 +168,11 @@ private fun termOutputs(t: Term, safe: Set<String>): Set<String> {
     fun walk(t: Term) {
         when (t) {
             is Ref -> {
-                if (isRefSafe(t, safe)) t.path.forEach { vars(it, VarWalk.PATTERN, out) }
-                walk(t.head); t.path.forEach(::walk)
+                // The walk does not enter a ref with an unsafe head, as in OPA.
+                if (isRefSafe(t, safe)) {
+                    t.path.forEach { vars(it, VarWalk.PATTERN, out) }
+                    walk(t.head); t.path.forEach(::walk)
+                }
             }
             is ArrayTerm -> t.items.forEach(::walk)
             is SetTerm -> t.items.forEach(::walk)

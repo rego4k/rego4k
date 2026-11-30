@@ -149,3 +149,14 @@ cases:
     r := {null: true | true}
   query: "data.d.c[y]; count([], y)"
   want_result: []
+- note: "types/with value ref is examined"
+  query: "x := \"b\"; y := x with input.a as x.b.b"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: x.b.b"
+- note: "types/with on data keeps the paths of data"
+  query: "data.d[0][2] < 1 with data.d.a as {}"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: data.d[0][2]"
+- note: "types/equal in a comprehension of a query is not unification"
+  query: "_ = {1 | sum([1]) == null}"
+  want_result: [{}]

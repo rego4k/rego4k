@@ -20,6 +20,7 @@ import rego4k.compiler.resolution.UniqueNames
  * The rewrites that OPA does before its safety check, on a rule or a query as the parser gives it. The safety check
  * ([UnsafeVars]) examines the result, so that it finds the same unsafe vars as OPA:
  * - A name of a rule or an import ([globals]) becomes its ref, unless a local var has the name: `allow` becomes `data.p.allow`.
+ *   [arity] gives the number of args of a function by its full name, or null if the name is not a function.
  * - A declared local var gets a unique name from its declaration on: `x := 1` becomes `x$e0 := 1`. The name of an error shows `x`.
  *   A use of `x` in a closure before the declaration is another var, as in OPA.
  * - `some x` goes away, and `some k, v in xs` becomes `v = xs[k]`.
@@ -27,14 +28,14 @@ import rego4k.compiler.resolution.UniqueNames
  * - A ref with a composite, a comprehension or a call as its head gets a var: `[1, 2][i]` becomes `$e0 = [1, 2]; $e0[i]`.
  * - The domain of `every` becomes a var.
  * - The value of a `with` modifier with a ref or a closure becomes a var: `with input as x.y` becomes `$e0 = x.y` before the expression.
- *   A ground ref, for example the name of a function (`with count as object.get`), stays.
+ *   The name of a function (`with count as object.get`) stays.
  * - A ref, a call or a comprehension in the head of a rule moves into the body: `p := x.y` becomes `p := $e0 if { $e0 = x.y }`.
  * - The head of a comprehension with a ref or a closure moves into the body of the comprehension.
  *
  * The new vars start with `$`, so that no error shows them. For `not expr`, the new expressions come before the negated expression,
  * as in OPA. An operand of `and` or `or` without braces that expands to more than one expression becomes a block.
  */
-internal class Expansion(private val globals: Map<String, Ref>, private val names: UniqueNames) {
+internal class Expansion(private val globals: Map<String, Ref>, private val names: UniqueNames, private val arity: (String) -> Int?) {
 
     /** For each enclosing body, its local vars and their unique names. A body adds each declaration when it comes to it. */
     private val scopes = ArrayDeque<MutableMap<String, String>>()
@@ -113,7 +114,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val support = mutableListOf<Expr>()
         val withs = e.with.map { w ->
             val value = term(w.value, e.location, support)
-            With(w.target, if (requiresEval(value) && !isGround(value)) hoist(value, e.location, support) else value)
+            With(w.target, if (requiresEval(value) && !namesFunction(value)) hoist(value, e.location, support) else value)
         }
         val extras = mutableListOf<Expr>()
         val kind = when (val k = e.kind) {
@@ -121,7 +122,12 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
                 is Call -> TermExpr(Call(operator(t.op), t.args.map { term(it, e.location, extras) }, t.location))
                 else -> TermExpr(term(t, e.location, extras))
             }
-            is SomeIn -> TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(term(k.value, e.location, extras), term(someInRef(k), e.location, extras)), e.location))
+            is SomeIn -> {
+                // As in OPA, a name of a rule in the pattern of `some` is not its ref.
+                val value = inPattern { term(k.value, e.location, extras) }
+                val key = k.key?.let { inPattern { term(it, e.location, extras) } } ?: Var("\$e${names.next()}")
+                TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(value, ref(term(k.collection, e.location, extras), listOf(key), e.location, extras)), e.location))
+            }
             is Every -> {
                 val domain = fresh(k.domain)
                 expr(eq(domain, k.domain, e.location).copy(with = withs)).forEach { extras += it }
@@ -148,10 +154,18 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         return support + extras.map { it.copy(with = withs) } + e.copy(kind = kind, with = withs)
     }
 
-    /** A local var gets its unique name, and a global becomes its ref. */
+    /** True while the expansion is in the pattern of `some ... in`. */
+    private var pattern = false
+
+    private fun <T> inPattern(f: () -> T): T {
+        pattern = true
+        return f().also { pattern = false }
+    }
+
+    /** A local var gets its unique name, and a global becomes its ref, except in a pattern of `some ... in`. */
     private fun name(v: Var): Term {
         scopes.reversed().firstNotNullOfOrNull { it[v.name] }?.let { return Var(it) }
-        return globals[v.name] ?: v
+        return globals[v.name]?.takeIf { !pattern } ?: v
     }
 
     /** The function that a call calls: a global name becomes its ref. */
@@ -166,15 +180,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
             support += Expr(TermExpr(Call(call.op, call.args + out, call.location)), location = location)
             out
         }
-        is Ref -> {
-            val head = term(t.head, location, support)
-            val path = t.path.map { term(it, location, support) }
-            when (head) {
-                is Ref -> Ref(head.head, head.path + path)
-                is ArrayTerm, is ObjectTerm, is SetTerm, is ArrayCompr, is SetCompr, is ObjectCompr -> Ref(hoist(head, location, support), path)
-                else -> Ref(head, path)
-            }
-        }
+        is Ref -> ref(term(t.head, location, support), t.path.map { term(it, location, support) }, location, support)
         is ArrayTerm -> ArrayTerm(t.items.map { term(it, location, support) })
         is SetTerm -> SetTerm(t.items.map { term(it, location, support) })
         // In an object literal with a scalar key two times, the last value replaces the first value, as in OPA.
@@ -211,6 +217,13 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         is Scalar -> t
     }
 
+    /** The ref of [path] in [head]. A composite or a closure as the head becomes a var. */
+    private fun ref(head: Term, path: List<Term>, location: Location?, support: MutableList<Expr>): Ref = when (head) {
+        is Ref -> Ref(head.head, head.path + path)
+        is ArrayTerm, is ObjectTerm, is SetTerm, is ArrayCompr, is SetCompr, is ObjectCompr -> Ref(hoist(head, location, support), path)
+        else -> Ref(head, path)
+    }
+
     private fun comprehension(head: List<Term>, body: Body, location: Location?, make: (List<Term>, Body) -> Term): Term {
         scopes.addLast(mutableMapOf())
         val b = exprs(body)
@@ -227,8 +240,8 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     private fun eq(a: Term, b: Term, location: Location?) =
         Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(a, b), location)), location = location)
 
-    /** A ref of names only, for example `data.a.b` or `object.get`. */
-    private fun isGround(t: Term) = t is Ref && t.head is Var && t.path.all { it is Scalar }
+    /** The name of a function, for example `object.get` or `data.a.f`. */
+    private fun namesFunction(t: Term) = t is Ref && t.head is Var && t.path.all { it is Scalar && it.value is rego4k.values.Str } && arity(refToName(t)) != null
 
     /** OPA's `requiresEval`: the term has a ref or a closure. */
     private fun requiresEval(t: Term): Boolean = when (t) {

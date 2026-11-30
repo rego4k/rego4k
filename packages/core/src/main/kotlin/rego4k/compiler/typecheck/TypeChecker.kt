@@ -18,6 +18,7 @@ import rego4k.types.isNil
 import rego4k.types.keys
 import rego4k.types.or
 import rego4k.types.values
+import rego4k.values.Str
 
 /**
  * The type checker of bodies (`typeChecker` in `check.go` of OPA). It examines each expression of a body in order:
@@ -31,7 +32,7 @@ internal class TypeChecker(private val subjects: Map<String, Term>, private val 
 
     /** Examines [body] in a new environment around [env]. Returns the environment with the types of the vars, and the errors. */
     fun checkBody(env: TypeEnv, body: Body): Pair<TypeEnv, List<RegoException>> {
-        val bodyEnv = env.wrap()
+        val bodyEnv = TypeEnv(env, this)
         val errors = mutableListOf<RegoException>()
         body.forEach { e ->
             exprs(e).forEach { expr ->
@@ -114,21 +115,30 @@ internal class TypeChecker(private val subjects: Map<String, Term>, private val 
     } + e.with.map { it.value }
 
     /**
-     * The environment of an expression with `with` modifiers. A replaced document of `input` gets the union of its type and the type
-     * of the value. A modifier on `data` can change the value of each rule, so the rules of `data` have any type.
+     * The environment of an expression with `with` modifiers. A replaced document gets the union of its type and the type of
+     * the value. A modifier on `data` can change the value of each rule, so the rules have any type (OPA gives any type only to
+     * the rules that use the replaced document).
      */
     private fun withEnv(env: TypeEnv, e: Expr): TypeEnv {
         val withEnv = env.wrapWith()
+        if (e.with.any { it.target.headVar?.name == "data" && env.refType(it.target) !is FunctionType }) {
+            generateSequence(env) { it.next }.firstNotNullOfOrNull { it.tree.children[DATA] }?.let { withEnv.tree.children[DATA] = relaxed(it) }
+        }
         for (w in e.with) {
             val target = w.target
             val targetType = env.refType(target)
             if (targetType is FunctionType) continue
-            if (target.headVar?.name == "data") { withEnv.tree.put(listOf(rego4k.values.Str("data")), Type.ANY); continue }
             val ground = target.path.takeWhile { it is Scalar }
             val t = if (ground.size == target.path.size && targetType != null) or(targetType, env.type(w.value)) ?: Type.ANY else Type.ANY
-            withEnv.tree.put(listOf(rego4k.values.Str(target.headVar!!.name)) + ground.map { (it as Scalar).value }, t)
+            withEnv.tree.put(listOf(Str(target.headVar!!.name)) + ground.map { (it as Scalar).value }, t)
         }
         return withEnv
+    }
+
+    /** A copy of [node] where each leaf has any type. */
+    private fun relaxed(node: TypeTree): TypeTree = TypeTree().also { copy ->
+        if (node.isLeaf) copy.type = Type.ANY
+        node.children.forEach { (k, c) -> copy.children[k] = relaxed(c) }
     }
 
     private fun checkExpr(env: TypeEnv, e: Expr): TypeError? {
@@ -194,3 +204,5 @@ internal class TypeChecker(private val subjects: Map<String, Term>, private val 
         return null
     }
 }
+
+private val DATA = Str("data")

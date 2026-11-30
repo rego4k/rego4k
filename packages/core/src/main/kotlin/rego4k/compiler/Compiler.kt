@@ -40,8 +40,8 @@ import rego4k.parser.body
  *    A call of an unknown function is an error of this stage.
  * 4. It does the rewrites of OPA (`checks/Expansion.kt`), and it examines the safety of the vars in the heads of the rules,
  *    then in the bodies, as OPA does (`checks/UnsafeVars.kt`). This check gives OPA's order of each body.
- * 5. An unsafe var that only the order of rego4k finds is an error of the next stage.
- * 6. It examines the types of the rules in OPA's order (`typecheck/`).
+ * 5. It examines the types of the rules in OPA's order (`typecheck/`).
+ * 6. An unsafe var that only the order of rego4k finds is an error of the last stage.
  * 7. It puts the rules into the rule tree at their paths.
  */
 class Compiler(private val builtins: Map<String, FunctionType>) {
@@ -90,7 +90,7 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
         val subjects = HashMap<String, Term>()
         val branches = modules.flatMap { m ->
             val pkg = packagePath(m.pkg)
-            val expansion = Expansion(moduleGlobals(m, globalsByPackage.getValue(pkg)), names)
+            val expansion = Expansion(moduleGlobals(m, globalsByPackage.getValue(pkg)), names, arity)
             m.rules.flatMap { r -> generateSequence(r) { (it as? Rule.Defined)?.elseRule } }
                 .map { r -> pkg to if (r is Rule.Defined) expansion.rule(r) else r }
                 .also { subjects += expansion.subjects }
@@ -99,7 +99,6 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
         errors.stage(defined.flatMap { safety.checkHead(it) })
         val checked = branches.map { (pkg, r) -> pkg to if (r is Rule.Defined) safety.check(r) else null }
         errors.stage(checked.flatMap { it.second?.errors.orEmpty() })
-        errors.stage(resolutionErrors)
 
         val types = RuleTypes(builtins, subjects)
         types.check(branches.zip(checked) { (pkg, r), (_, c) ->
@@ -109,6 +108,7 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
             TypedRule((pkg + ground).map(::Str) + scalars, suffix.drop(scalars.size), ordered)
         })
         errors.stage(types.errors)
+        errors.stage(resolutionErrors)
         errors.finish()
         return CompiledPolicy(root, types.types())
     }
@@ -120,12 +120,12 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
         // A call of an unknown function comes before an unsafe var, as in OPA.
         val resolved = runCatching { Resolver(emptyMap(), arity, names).resolveQuery(body) }
         (resolved.exceptionOrNull() as? RegoException)?.takeIf { it.code == RegoException.TYPE }?.let { throw it }
-        val expansion = Expansion(emptyMap(), names)
+        val expansion = Expansion(emptyMap(), names, arity)
         val checked = UnsafeVars(arity).check(expansion.query(body))
         throwFirst(checked.errors)
-        val query = resolved.getOrThrow()
         val types = RuleTypes(builtins, expansion.subjects).apply { put(policy.ruleTypes) }
         throwFirst(types.checkQuery(checked.body))
+        val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()
         query.forEach { collectVars(it, vars, deep = false, declarations = true) }
         return CompiledQuery(query, vars.filter { !it.contains("$") })

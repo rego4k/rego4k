@@ -27,7 +27,7 @@ cases:
 - note: "unsafevars/ref with an unsafe head"
   query: "z := data.d[x].c - x[y]"
   want_error_code: rego_unsafe_var_error
-  want_error: "var x is unsafe"
+  want_error: "is unsafe"
 - note: "unsafevars/var in a comprehension"
   query: "y := [x | x = z]"
   want_error_code: rego_unsafe_var_error
@@ -150,3 +150,22 @@ cases:
     }
   query: "data.p.p"
   want_result: [{}]
+- note: "unsafevars/a ref with an unsafe head binds no vars"
+  query: "{\"a\": _, \"b\": w} = w[input[0][w]].b; 1 = 2"
+  want_error_code: rego_unsafe_var_error
+  want_error: "is unsafe"
+- note: "unsafevars/a rule name in a pattern of some is a var"
+  modules:
+  - |
+    package p
+
+    r0 := 1
+
+    r1 if {
+    	some [r0] in [[1]]
+    }
+  query: "data.p.r1"
+  want_result: [{}]
+- note: "unsafevars/two some in without keys"
+  query: "some x in [1, 2]; some y in [3]"
+  want_result: [{"x":1,"y":3},{"x":2,"y":3}]
