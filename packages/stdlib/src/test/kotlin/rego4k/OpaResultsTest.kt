@@ -31,6 +31,23 @@ class OpaResultsTest {
         )
     }
 
+    @Test
+    fun `a newer with replaces an older with of data that it covers`() {
+        val rule = "package a\n\nr := 1\n"
+        val data = """{"a":{"c":2},"d":{"e":3}}"""
+        for ((module, baseData) in listOf(null to "{}", rule to "{}", null to data, rule to data)) {
+            assertResult("""[{"x":{}}]""", "x := data.a with data.a.b as 1 with data.a as {}", module, baseData)
+            assertResult("""[{"x":{"b":1}}]""", "x := data.a with data.a as {} with data.a.b as 1", module, baseData)
+            assertResult("[]", "x := data.a.b with data.a.b as 1 with data.a as {}", module, baseData)
+            assertResult("""[{"x":5}]""", """x := data.a.b with data.a.b.c as 1 with data.a as {"b": 5}""", module, baseData)
+            assertResult("""[{"x":5}]""", """x := data.a.b.c with data.a.b.c as 1 with data.a as {"b": {"c": 5}}""", module, baseData)
+        }
+        assertResult("""[{"x":{"b":2}}]""", "x := data.a with data.a.b as 1 with data.a.b as 2")
+        assertResult("""[{"x":{"b":2,"r":1}}]""", "x := data.a with data.a.b as 1 with data.a.b as 2", rule)
+        assertResult("""[{"x":{"b":1,"c":2,"r":1}}]""", "x := data.a with data.a.b as 1 with data.a.c as 2", rule, data)
+        assertResult("""[{"x":{"a":{}}}]""", "x := data with data.a.b as 1 with data.a as {}", rule)
+    }
+
     private fun assertResult(expectedJson: String, query: String, module: String? = null, data: String = "{}") {
         val modules = module?.let { mapOf(RegoFileName("p.rego") to RegoFile(it)) } ?: emptyMap()
         val results = Rego(Builtins.stdlib).compile(modules).query(query, data = JsonReader.parse(data), strictBuiltinErrors = true)

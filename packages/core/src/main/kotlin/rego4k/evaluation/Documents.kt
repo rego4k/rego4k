@@ -24,13 +24,19 @@ internal fun Evaluator.docValue(prefix: List<Value>, ctx: Ctx): Value? =
 
 /**
  * Computes [docValue]. If an override is at [prefix] or above it, the value comes from the newest such override.
- * If not, the value is the base data and the rules. Then the overrides below [prefix] are patched in.
+ * If not, the value is the base data and the rules. Then the overrides below [prefix] that are newer are patched in,
+ * the oldest first. Thus a newer override replaces an older override that it covers.
+ *
+ * ```rego
+ * data.a with data.a.b as 1 with data.a as {}    # {}: the newer override data.a replaces data.a.b
+ * data.a with data.a as {} with data.a.b as 1    # {"b": 1}
+ * ```
  */
 internal fun Evaluator.computeDocValue(prefix: List<Value>, ctx: Ctx): Value? {
-    val covering = ctx.dataOverrides.lastOrNull { (path, _) -> startsWith(prefix, path) }
-    val v = if (covering != null) indexPath(covering.second, prefix.subList(covering.first.size, prefix.size))
+    val coveringIndex = ctx.dataOverrides.indexOfLast { (path, _) -> startsWith(prefix, path) }
+    val v = if (coveringIndex >= 0) ctx.dataOverrides[coveringIndex].let { (path, value) -> indexPath(value, prefix.subList(path.size, prefix.size)) }
     else baseAndVirtualDoc(prefix, ctx)
-    return ctx.dataOverrides
+    return ctx.dataOverrides.drop(coveringIndex + 1)
         .filter { (path, _) -> path.size > prefix.size && startsWith(path, prefix) }
         .fold(v) { doc, (path, value) -> setPath(doc, path.subList(prefix.size, path.size), value) }
 }
