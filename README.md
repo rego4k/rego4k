@@ -155,6 +155,20 @@ These features of OPA are not in rego4k, on purpose:
   uses rego4k loads a complete bundle, and it can change its data before the evaluation. Thus delta bundles have no use
   in rego4k.
 - **v0 Rego.** rego4k reads only Rego v1. A bundle with `rego_version: 0` causes a `BundleException`.
+- **Deprecated builtins.** rego4k does not have the builtins that OPA marks as deprecated: `any`, `all`, `cast_array`,
+  `cast_boolean`, `cast_null`, `cast_object`, `cast_set`, `cast_string`, `set_diff`, `re_match` and `net.cidr_overlap`.
+  Use their replacements, for example `true in xs` for `any(xs)`, `a - b` for `set_diff` and `regex.match` for `re_match`.
+
+## Divergences from OPA
+
+In these cases, rego4k gives a different result from OPA, on purpose:
+- **Precision of numbers.** OPA computes `round`, `floor`, `ceil`, `abs` and some divisions of large numbers with
+  float64, so it loses precision. rego4k computes them exactly. For example, `floor(1e30 + 0.5)` is
+  `1000000000000000000024696061952` in OPA and `1e30` in rego4k. The two results differ only for numbers of more than
+  about 15 significant digits.
+- **A rule and base data at the same path.** OPA rejects this at compile time, for example `x := 1` in `package p`
+  with the data `{"p": {"x": 5}}`. rego4k gets the data only when it evaluates a query, so it does not reject it. The
+  base data wins: `data.p.x` is 5. If you want OPA's behaviour, do not give base data and rules at the same path.
 
 ## Next
 
