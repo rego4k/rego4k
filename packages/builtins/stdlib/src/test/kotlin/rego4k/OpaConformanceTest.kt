@@ -3,6 +3,7 @@ package rego4k
 import rego4k.encodings.JsonWriter
 import rego4k.errors.RegoException
 import rego4k.values.*
+import rego4k.re2.re2
 import rego4k.yaml.yaml
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.DynamicContainer
@@ -28,6 +29,10 @@ import java.util.concurrent.TimeoutException
  *
  * The cases of rego4k have the same format as the cases of OPA. Each expected result comes from OPA, for example from
  * `.tools/fuzz`. Add a case there for each difference from OPA that you fix.
+ *
+ * The test runs all the cases two times: with the `java.util.regex` engine of `Builtins.stdlib` ([opa]), and with
+ * the RE2 engine of `rego4k-builtins-re2` ([re2]). The cases in `cases/re2/` run only with RE2. They examine Go's
+ * regex syntax, semantics and running time, which `java.util.regex` does not have.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OpaConformanceTest {
@@ -35,25 +40,35 @@ class OpaConformanceTest {
     /** The cases that rego4k does not support on purpose, by note or by `dir/` prefix. Keep this list short. */
     private val excluded: Set<String> = emptySet()
 
-    private val engine = Rego(Builtins.stdlib + Builtins.yaml)
     private val results = ConcurrentLinkedQueue<Triple<String, String, String>>() // note, status, detail
     private val executor = Executors.newCachedThreadPool { r -> Thread(null, r, "opa-case", 512L * 1024 * 1024).apply { isDaemon = true } }
 
     @TestFactory
-    fun opa(): List<DynamicNode> {
+    fun opa(): List<DynamicNode> = suite("", Rego(Builtins.stdlib + Builtins.yaml))
+
+    @TestFactory
+    fun re2(): List<DynamicNode> {
+        val engine = Rego(Builtins.stdlib + Builtins.yaml + Builtins.re2)
+        return suite("re2:", engine) + container("re2:", "rego4k-re2", File(REGO4K_CASES, "re2"), engine)
+    }
+
+    /** The OPA suite and the cases of rego4k with [engine]. The report puts [prefix] before the id of each case. */
+    private fun suite(prefix: String, engine: Rego): List<DynamicNode> {
         val root = File(System.getProperty("opa.tests.dir") ?: "build/opa-tests/v1.23.0")
         require(root.isDirectory) { "OPA test cases not found at $root; run ./gradlew fetchOpaTests" }
         val only = System.getProperty("opa.only")?.takeIf { it.isNotBlank() }
         return root.listFiles()!!.filter { it.isDirectory }.sortedBy { it.name }
             .filter { only == null || it.name.matches(Regex(only)) }
             .map { dir ->
-                container(dir.name, dir)
-            } + container("rego4k", File(REGO4K_CASES))
+                container(prefix, dir.name, dir, engine)
+            } + container(prefix, "rego4k", File(REGO4K_CASES), engine)
     }
 
-    private fun container(name: String, dir: File): DynamicContainer {
-        val cases = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".yaml") }.sortedBy { it.name }.flatMap { loadCases(it) }.toList()
-        return DynamicContainer.dynamicContainer(name, cases.map { c -> DynamicTest.dynamicTest(c["note"] as String) { runCase(c) } })
+    /** The cases in the YAML files of [dir] and its subdirectories, except a subdirectory `re2`. */
+    private fun container(prefix: String, name: String, dir: File, engine: Rego): DynamicContainer {
+        val files = dir.walkTopDown().onEnter { it == dir || it.name != "re2" }.filter { it.isFile && it.name.endsWith(".yaml") }
+        val cases = files.sortedBy { it.name }.flatMap { loadCases(it) }.toList()
+        return DynamicContainer.dynamicContainer(name, cases.map { c -> DynamicTest.dynamicTest(c["note"] as String) { runCase(prefix, c, engine) } })
     }
 
     @AfterAll
@@ -71,14 +86,14 @@ class OpaConformanceTest {
         return ((doc["cases"] as List<Map<String, Any?>>?) ?: emptyList()).mapIndexed { i, c -> c + ("__id" to "${f.parentFile.name}/${f.name}#$i") }
     }
 
-    private fun runCase(c: Map<String, Any?>) {
+    private fun runCase(prefix: String, c: Map<String, Any?>, engine: Rego) {
         val note = c["note"] as String
-        val id = c["__id"] as String
+        val id = prefix + c["__id"] as String
         if (note in excluded || excluded.any { it.endsWith("/") && note.startsWith(it) }) {
             results += Triple("$id\t$note", "SKIP", "excluded")
             org.junit.jupiter.api.Assumptions.abort<Unit>("excluded")
         }
-        val future = executor.submit<Unit> { check(c) }
+        val future = executor.submit<Unit> { check(c, engine) }
         try {
             future.get(20, TimeUnit.SECONDS)
             results += Triple("$id\t$note", "PASS", "")
@@ -94,7 +109,7 @@ class OpaConformanceTest {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun check(c: Map<String, Any?>) {
+    private fun check(c: Map<String, Any?>, engine: Rego) {
         val data = c["data"]?.let { toValue(it) } ?: Obj.EMPTY
         val input: Value? = when {
             c["input_term"] != null -> engine.evalTerm(c["input_term"] as String)

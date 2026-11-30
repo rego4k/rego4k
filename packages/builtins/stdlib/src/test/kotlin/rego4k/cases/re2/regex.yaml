@@ -1,0 +1,318 @@
+# The regex builtins with the RE2 engine only: Go's regex syntax, semantics, error messages and running time.
+# `java.util.regex` gives different results. The expected results come from OPA 1.23.0.
+cases:
+- note: "regex/regex.match(\"^a$\", \"a\\n\")"
+  query: "x = regex.match(\"^a$\", \"a\\n\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"^\\\\s$\", \"\\u000b\")"
+  query: "x = regex.match(\"^\\\\s$\", \"\\u000b\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"^[[:alpha:]]+$\", \"abc\")"
+  query: "x = regex.match(\"^[[:alpha:]]+$\", \"abc\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[[:alpha:]]+$\", \"a:\")"
+  query: "x = regex.match(\"^[[:alpha:]]+$\", \"a:\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.find_n(\"(?U)a+\", \"aaa\", -1)"
+  query: "x = regex.find_n(\"(?U)a+\", \"aaa\", -1)"
+  want_result: [{"x": ["a", "a", "a"]}]
+- note: "regex/regex.is_valid(\"(?=a)\")"
+  query: "x = regex.is_valid(\"(?=a)\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"(a)\\\\1\")"
+  query: "x = regex.is_valid(\"(a)\\\\1\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"a++\")"
+  query: "x = regex.is_valid(\"a++\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\Z\")"
+  query: "x = regex.is_valid(\"\\\\Z\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\p{Greek}\")"
+  query: "x = regex.is_valid(\"\\\\p{Greek}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"\\\\p{IsAlphabetic}\")"
+  query: "x = regex.is_valid(\"\\\\p{IsAlphabetic}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"a{1001}\")"
+  query: "x = regex.is_valid(\"a{1001}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"(?x)a\")"
+  query: "x = regex.is_valid(\"(?x)a\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\h\")"
+  query: "x = regex.is_valid(\"\\\\h\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\R\")"
+  query: "x = regex.is_valid(\"\\\\R\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"^[a&&b]$\", \"&\")"
+  query: "x = regex.match(\"^[a&&b]$\", \"&\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"\\\\e\")"
+  query: "x = regex.is_valid(\"\\\\e\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\0\")"
+  query: "x = regex.is_valid(\"\\\\0\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"\\\\8\")"
+  query: "x = regex.is_valid(\"\\\\8\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"(?<=a)b\")"
+  query: "x = regex.is_valid(\"(?<=a)b\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"a{,3}\")"
+  query: "x = regex.is_valid(\"a{,3}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^a{,3}$\", \"a{,3}\")"
+  query: "x = regex.match(\"^a{,3}$\", \"a{,3}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"x*+\")"
+  query: "x = regex.is_valid(\"x*+\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"[\\\\Q]\\\\E]\", \"]\")"
+  query: "x = regex.match(\"[\\\\Q]\\\\E]\", \"]\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid escape sequence: `\\Q`"
+- note: "regex/regex.match(\"^\\\\cA$\", \"\\u0001\")"
+  query: "x = regex.match(\"^\\\\cA$\", \"\\u0001\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid escape sequence: `\\c`"
+- note: "regex/regex.is_valid(\"\\\\cA\")"
+  query: "x = regex.is_valid(\"\\\\cA\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"(?x) a b \", \"ab\")"
+  query: "x = regex.match(\"(?x) a b \", \"ab\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid or unsupported Perl syntax: `(?x`"
+- note: "regex/regex.is_valid(\"(?d)a\")"
+  query: "x = regex.is_valid(\"(?d)a\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\G\")"
+  query: "x = regex.is_valid(\"\\\\G\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\X\")"
+  query: "x = regex.is_valid(\"\\\\X\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\N{LATIN SMALL LETTER A}\")"
+  query: "x = regex.is_valid(\"\\\\N{LATIN SMALL LETTER A}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"(?>a)\")"
+  query: "x = regex.is_valid(\"(?>a)\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"a{2}{3}\")"
+  query: "x = regex.is_valid(\"a{2}{3}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"(\", \"x\")"
+  query: "x = regex.match(\"(\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: missing closing ): `(`"
+- note: "regex/regex.match(\"a)\", \"x\")"
+  query: "x = regex.match(\"a)\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: unexpected ): `a)`"
+- note: "regex/regex.match(\"[a\", \"x\")"
+  query: "x = regex.match(\"[a\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: missing closing ]: `[a`"
+- note: "regex/regex.match(\"a{1001}\", \"x\")"
+  query: "x = regex.match(\"a{1001}\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid repeat count: `{1001}`"
+- note: "regex/regex.match(\"\\\\8\", \"x\")"
+  query: "x = regex.match(\"\\\\8\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid escape sequence: `\\8`"
+- note: "regex/regex.match(\"(?=a)\", \"x\")"
+  query: "x = regex.match(\"(?=a)\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid or unsupported Perl syntax: `(?=`"
+- note: "regex/regex.match(\"x**\", \"x\")"
+  query: "x = regex.match(\"x**\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid nested repetition operator: `**`"
+- note: "regex/regex.match(\"[z-a]\", \"x\")"
+  query: "x = regex.match(\"[z-a]\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid character class range: `z-a`"
+- note: "regex/regex.match(\"\\\\p{Foo}\", \"x\")"
+  query: "x = regex.match(\"\\\\p{Foo}\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid character class range: `\\p{Foo}`"
+- note: "regex/regex.match(\"(?P<>a)\", \"x\")"
+  query: "x = regex.match(\"(?P<>a)\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid named capture: `(?P<>`"
+- note: "regex/regex.match(\"(?P<n!>a)\", \"x\")"
+  query: "x = regex.match(\"(?P<n!>a)\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid named capture: `(?P<n!>`"
+- note: "regex/regex.match(\"a\\\\\", \"x\")"
+  query: "x = regex.match(\"a\\\\\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: trailing backslash at end of expression: ``"
+- note: "regex/regex.match(\"[[:foo:]]\", \"x\")"
+  query: "x = regex.match(\"[[:foo:]]\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid character class range: `[:foo:]`"
+- note: "regex/regex.template_match(\"{(}\", \"a\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{(}\", \"a\", \"{\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: error parsing regexp: missing closing ): `^($`"
+- note: "regex/regex.match(\"^(.*a){12}$\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\")"
+  query: "x = regex.match(\"^(.*a){12}$\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.find_all_string_submatch_n(\"(?U)(a+)(a*)\", \"aaa\", -1)"
+  query: "x = regex.find_all_string_submatch_n(\"(?U)(a+)(a*)\", \"aaa\", -1)"
+  want_result: [{"x": [["a", "a", ""], ["a", "a", ""], ["a", "a", ""]]}]
+- note: "regex/regex.match(\"^\\\\p{Greek}+$\", \"αβγ\")"
+  query: "x = regex.match(\"^\\\\p{Greek}+$\", \"αβγ\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[[:upper:]]$\", \"A\")"
+  query: "x = regex.match(\"^[[:upper:]]$\", \"A\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[[:^alpha:]]$\", \"1\")"
+  query: "x = regex.match(\"^[[:^alpha:]]$\", \"1\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\S$\", \"\\u000b\")"
+  query: "x = regex.match(\"^\\\\S$\", \"\\u000b\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[\\\\s]$\", \"\\u000b\")"
+  query: "x = regex.match(\"^[\\\\s]$\", \"\\u000b\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"^[^\\\\s]$\", \"\\u000b\")"
+  query: "x = regex.match(\"^[^\\\\s]$\", \"\\u000b\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^a{,3}$\", \"aa\")"
+  query: "x = regex.match(\"^a{,3}$\", \"aa\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"^\\\\101$\", \"A\")"
+  query: "x = regex.match(\"^\\\\101$\", \"A\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[\\\\p{Greek}]$\", \"α\")"
+  query: "x = regex.match(\"^[\\\\p{Greek}]$\", \"α\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\p{^L}$\", \"1\")"
+  query: "x = regex.match(\"^\\\\p{^L}$\", \"1\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\p{Han}$\", \"中\")"
+  query: "x = regex.match(\"^\\\\p{Han}$\", \"中\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[[:word:]]+$\", \"a_1\")"
+  query: "x = regex.match(\"^[[:word:]]+$\", \"a_1\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[[:blank:]]+$\", \" \\t\")"
+  query: "x = regex.match(\"^[[:blank:]]+$\", \" \\t\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[[:space:]]$\", \"\\u000b\")"
+  query: "x = regex.match(\"^[[:space:]]$\", \"\\u000b\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)ß\", \"ẞ\")"
+  query: "x = regex.match(\"(?i)ß\", \"ẞ\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.find_n(\"(?m)^\", \"a\\nb\\n\", -1)"
+  query: "x = regex.find_n(\"(?m)^\", \"a\\nb\\n\", -1)"
+  want_result: [{"x": ["", "", ""]}]
+- note: "regex/regex.match(\"\\\\Z\", \"a\")"
+  query: "x = regex.match(\"\\\\Z\", \"a\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid escape sequence: `\\Z`"
+- note: "regex/regex.match(\"^\\\\p{Latin}$\", \"a\")"
+  query: "x = regex.match(\"^\\\\p{Latin}$\", \"a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\p{Any}$\", \"a\")"
+  query: "x = regex.match(\"^\\\\p{Any}$\", \"a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\x{110000}$\", \"x\")"
+  query: "x = regex.match(\"^\\\\x{110000}$\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid escape sequence: `\\x{110000`"
+- note: "regex/regex.match(\"[a-\\\\d]\", \"-\")"
+  query: "x = regex.match(\"[a-\\\\d]\", \"-\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid escape sequence: `\\d`"
+- note: "regex/regex.match(\"x{2,1}\", \"x\")"
+  query: "x = regex.match(\"x{2,1}\", \"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid repeat count: `{2,1}`"
+- note: "regex/json.verify_schema({\"type\":\"string\",\"pattern\":\"(?=a)\"})"
+  query: "x = json.verify_schema({\"type\":\"string\",\"pattern\":\"(?=a)\"})"
+  want_result: [{"x": [false, "jsonschema: pattern must be a valid regex"]}]
+- note: "regex/json.verify_schema({\"type\":\"object\",\"patternProperties\":{\"(?=a)\": {}}})"
+  query: "x = json.verify_schema({\"type\":\"object\",\"patternProperties\":{\"(?=a)\": {}}})"
+  want_result: [{"x": [false, "jsonschema: Invalid regex pattern '(?=a)'"]}]
+- note: "regex/json.verify_schema({\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"(?=a)\"}}})"
+  query: "x = json.verify_schema({\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"(?=a)\"}}})"
+  want_result: [{"x": [false, "jsonschema: pattern must be a valid regex"]}]
+- note: "regex/json.verify_schema({\"type\":\"string\",\"pattern\":\"\\\\Z\"})"
+  query: "x = json.verify_schema({\"type\":\"string\",\"pattern\":\"\\\\Z\"})"
+  want_result: [{"x": [false, "jsonschema: pattern must be a valid regex"]}]
+- note: "regex/json.match_schema({\"a\\n\": 1}, {\"type\":\"object\",\"patternProperties\":{\"^a$\": {\"type\":\"string\"}}})"
+  query: "x = json.match_schema({\"a\\n\": 1}, {\"type\":\"object\",\"patternProperties\":{\"^a$\": {\"type\":\"string\"}}})"
+  want_result: [{"x": [true, []]}]
+- note: "regex/json.match_schema({\"a\": 1}, {\"type\":\"object\",\"patternProperties\":{\"(?=a)\": {\"type\":\"string\"}}})"
+  query: "x = json.match_schema({\"a\": 1}, {\"type\":\"object\",\"patternProperties\":{\"(?=a)\": {\"type\":\"string\"}}})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.match_schema: Invalid regex pattern '(?=a)'"
+- note: "regex/json.match_schema({\"a\": 1}, {\"type\":\"object\",\"patternProperties\":{\"^\\\\Z\": {\"type\":\"string\"}}})"
+  query: "x = json.match_schema({\"a\": 1}, {\"type\":\"object\",\"patternProperties\":{\"^\\\\Z\": {\"type\":\"string\"}}})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.match_schema: Invalid regex pattern '^\\Z'"
+- note: "regex/json.match_schema({\"a\": \"a\\n\"}, {\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"^a$\"}}})"
+  query: "x = json.match_schema({\"a\": \"a\\n\"}, {\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"^a$\"}}})"
+  want_result: [{"x": [false, [{"desc": "Does not match pattern '^a$'", "error": "a: Does not match pattern '^a$'", "field": "a", "type": "pattern"}]]}]
+- note: "regex/json.match_schema({\"a\": \"\\u000b\"}, {\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"^\\\\s$\"}}})"
+  query: "x = json.match_schema({\"a\": \"\\u000b\"}, {\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"^\\\\s$\"}}})"
+  want_result: [{"x": [false, [{"desc": "Does not match pattern '^\\s$'", "error": "a: Does not match pattern '^\\s$'", "field": "a", "type": "pattern"}]]}]
+- note: "regex/json.match_schema({\"a\": \"ab\"}, {\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"(?=a)\"}}})"
+  query: "x = json.match_schema({\"a\": \"ab\"}, {\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"(?=a)\"}}})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.match_schema: pattern must be a valid regex"
+- note: "regex/json.match_schema({\"a\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"}, {\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"^(.*a){12}$\"}}})"
+  query: "x = json.match_schema({\"a\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"}, {\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"^(.*a){12}$\"}}})"
+  want_result: [{"x": [false, [{"desc": "Does not match pattern '^(.*a){12}$'", "error": "a: Does not match pattern '^(.*a){12}$'", "field": "a", "type": "pattern"}]]}]
+- note: "regex/regex.template_match(\"a{(b}\", \"a\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"a{(b}\", \"a\", \"{\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: error parsing regexp: missing closing ): `^(b$`"
+- note: "regex/regex.template_match(\"a{b}{c(}\", \"a\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"a{b}{c(}\", \"a\", \"{\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: error parsing regexp: missing closing ): `^c($`"
+- note: "regex/regex.is_valid(\"((a{100}){100}){100}\")"
+  query: "x = regex.is_valid(\"((a{100}){100}){100}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"(a{1000}){1000}\")"
+  query: "x = regex.is_valid(\"(a{1000}){1000}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"a{2}{3}\", \"a\")"
+  query: "x = regex.match(\"a{2}{3}\", \"a\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid nested repetition operator: `{2}{3}`"
