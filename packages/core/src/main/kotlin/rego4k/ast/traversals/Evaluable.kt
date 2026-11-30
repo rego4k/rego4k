@@ -27,6 +27,7 @@ import rego4k.ast.terms.*
  * [input.a[x], count(x)] # true only if x is bound
  * input.a[x][count(x)]   # true: x is bound before the call
  * count(input.a[x]) < count(x)  # true: the first call binds x for the second call
+ * [input.a[x], $"{x}"]   # true only if x is bound: a template string is a call
  * ```
  */
 internal fun evaluable(t: Term, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean =
@@ -65,10 +66,11 @@ private class Evaluability(val closureReady: (Term) -> Boolean) {
         is ObjectTerm -> all(t.entries.flatMap { listOf(it.first, it.second) }, bound, calls)
         is Call -> all(t.args, calls, calls)
         is ArrayCompr, is SetCompr, is ObjectCompr -> closureReady(t)
+        // OPA makes a template string a call, so it is a nested call too.
         is TemplateString -> t.parts.all {
             when (it) {
-                is Term -> term(it, bound, calls)
-                is Expr -> term((it.kind as TermExpr).term, bound, calls) && it.with.all { w -> term(w.value, bound, calls) }
+                is Term -> term(it, calls, calls)
+                is Expr -> term((it.kind as TermExpr).term, calls, calls) && it.with.all { w -> term(w.value, calls, calls) }
                 else -> true
             }
         }

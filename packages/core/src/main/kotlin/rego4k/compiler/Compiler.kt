@@ -20,6 +20,11 @@ import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.values.Str
 import rego4k.types.FunctionType
+import rego4k.types.Type
+import rego4k.types.ScalarType
+import rego4k.ast.terms.Ref
+import rego4k.ast.terms.Var
+import rego4k.ast.terms.refToName
 import rego4k.compiler.checks.throwFirst
 import rego4k.errors.RegoException
 import rego4k.compiler.resolution.Resolver
@@ -33,6 +38,12 @@ import rego4k.compiler.compiled.CompiledRule
 import rego4k.compiler.compiled.RuleNode
 import rego4k.ast.traversals.collectVars
 import rego4k.parser.body
+
+/**
+ * The function that OPA makes of a template string (`internal.template_string`). The checks of OPA examine its calls
+ * (see [rego4k.compiler.checks.safevars.Expansion]). The evaluator evaluates a template string itself.
+ */
+internal val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_string"))))
 
 /**
  * Compiles parsed modules into a [CompiledPolicy], and queries into a [CompiledQuery].
@@ -59,7 +70,10 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
 
     private val names = UniqueNames()
 
-    private fun builtinArity(name: String): Int? = if (name == "print") -1 else builtins[name]?.args?.size
+    /** The types of the builtins, with the call that OPA makes of a template string (see [TEMPLATE_STRING]). */
+    private val types = builtins + (refToName(TEMPLATE_STRING) to Type.function(Type.arrayOf(Type.ANY), result = ScalarType.STRING))
+
+    private fun builtinArity(name: String): Int? = if (name == "print") -1 else types[name]?.args?.size
 
     /** The names of the builtins, with `eq` (`=`), `assign` (`:=`) and `print`, which the evaluator handles itself. */
     private val builtinNames = builtins.keys + setOf("eq", "assign", "print")
@@ -133,7 +147,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         }
         val typedPaths = typed.map { RulePath(it.path, it.rule) }
         errors.stage(recursion(typedPaths))
-        val types = RuleTypes(builtins, subjects, Dependents(typedPaths))
+        val types = RuleTypes(this.types, subjects, Dependents(typedPaths))
         types.check(typed)
         errors.stage(types.errors)
         errors.finish(resolutionErrors)
@@ -154,7 +168,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         throwFirst(FunctionCalls(emptyMap(), arity, builtins).check(body))
         val checked = UnsafeVars(arity).check(expanded)
         throwFirst(checked.errors)
-        val types = RuleTypes(builtins, expansion.subjects, Dependents(rulePaths(policy.root, emptyList()))).apply { put(policy.ruleTypes) }
+        val types = RuleTypes(this.types, expansion.subjects, Dependents(rulePaths(policy.root, emptyList()))).apply { put(policy.ruleTypes) }
         throwFirst(types.checkQuery(checked.body))
         val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()

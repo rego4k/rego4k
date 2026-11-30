@@ -225,3 +225,13 @@ cases:
   query: "x := [1 | v = {\"a\": v}]"
   want_error_code: rego_unsafe_var_error
   want_error: "var v is unsafe"
+# OPA makes a template string a call of internal.template_string. A var of the template string is an arg of the call.
+- note: "unsafevars/a ref binds a var for a template string in the same expression"
+  data: {"p":{"r0":{"a":"aaq"}}}
+  query: "data.p.r0[v] = $\"{v}{v}q\""
+  want_result: [{"v": "a"}]
+- note: "unsafevars/a ref in a call does not bind a var of a template string in an arg"
+  data: {"p":{"base":{"a":"b"}}}
+  query: "z := [\"b\"]; split(data.p.base[x], $\"{input}p{x}\", z)"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"

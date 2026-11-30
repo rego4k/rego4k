@@ -58,3 +58,7 @@ cases:
   query: "y := [input.a[x], count(x)]"
   want_error_code: rego_unsafe_var_error
   want_error: "var x is unsafe"
+- note: "evaluable/a ref in a nested call binds a var for a nested call in a comparison"
+  data: {"d":{"a":[2]}}
+  query: "abs(data.d.a[j]) >= abs(j)"
+  want_result: [{"j": 0}]

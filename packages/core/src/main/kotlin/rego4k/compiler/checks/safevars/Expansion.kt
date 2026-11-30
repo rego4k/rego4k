@@ -16,6 +16,8 @@ import rego4k.ast.terms.*
 import rego4k.ast.traversals.collectVars
 import rego4k.compiler.RuleMetadata
 import rego4k.compiler.resolution.UniqueNames
+import rego4k.compiler.TEMPLATE_STRING
+import rego4k.values.Str
 
 /**
  * The rewrites that OPA does before its safety check, on a rule or a query as the parser gives it. The safety check
@@ -34,6 +36,7 @@ import rego4k.compiler.resolution.UniqueNames
  * - A ref, a call or a comprehension in the head of a rule moves into the body: `p := x.y` becomes `p := $e0 if { $e0 = x.y }`.
  * - The head of a comprehension with a ref or a closure moves into the body of the comprehension.
  * - Each argument of `print` goes into a set comprehension: `print(x)` becomes `print({$e0 | $e0 = x})`.
+ * - A template string becomes a call of `internal.template_string` (see [templateCall]), and then an expression.
  *
  * The new vars start with `$`, so that no error shows them. For `not expr`, the new expressions come before the negated expression,
  * as in OPA. An operand of `and` or `or` without braces that expands to more than one expression becomes a block.
@@ -215,9 +218,26 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         is ArrayCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> ArrayCompr(h[0], b) }
         is SetCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> SetCompr(h[0], b) }
         is ObjectCompr -> comprehension(listOf(t.key, t.value), t.body, location) { h, b -> ObjectCompr(h[0], h[1], b) }
-        is TemplateString -> renamed(t)
+        is TemplateString -> term(templateCall(t), location, support)
         is Scalar -> t
     }
+
+    /**
+     * The call that OPA makes of a template string (`rewriteTemplateStrings`): `internal.template_string` with an array
+     * of the parts. A var becomes a set of the var. Each other part becomes a set comprehension: a closure.
+     *
+     * ```rego
+     * $"a{x}{y + 1}"      # internal.template_string(["a", {x}, {$e0 | $e0 = y + 1}])
+     * ```
+     */
+    private fun templateCall(t: TemplateString): Call = Call(TEMPLATE_STRING, listOf(ArrayTerm(t.parts.map { part ->
+        when (part) {
+            is Var -> SetTerm(listOf(part))
+            is Term -> fresh(part).let { x -> SetCompr(x, listOf(eq(x, part, null))) }
+            is Expr -> fresh(t).let { x -> SetCompr(x, listOf(eq(x, (part.kind as TermExpr).term, part.location).copy(with = part.with))) }
+            else -> Scalar(Str(part as String))
+        }
+    })), null)
 
     /** An expression of a template string, with the new names of its vars and nothing else. */
     private fun renamed(e: Expr): Expr = e.copy(
@@ -268,7 +288,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(a, b), location)), location = location)
 
     /** The name of a function, for example `object.get` or `data.a.f`. */
-    private fun namesFunction(t: Term) = t is Ref && t.head is Var && t.path.all { it is Scalar && it.value is rego4k.values.Str } && arity(refToName(t)) != null
+    private fun namesFunction(t: Term) = t is Ref && t.head is Var && t.path.all { it is Scalar && it.value is Str } && arity(refToName(t)) != null
 
     /** OPA's `requiresEval`: the term has a ref or a closure. */
     private fun requiresEval(t: Term): Boolean = when (t) {
