@@ -12,6 +12,9 @@ import rego4k.stdlib.types.Types
 import rego4k.stdlib.arrays.Arrays
 import rego4k.stdlib.graphs.Graphs
 import rego4k.stdlib.objects.Objects
+import rego4k.stdlib.strings.Strings
+import rego4k.stdlib.regex.Regex
+import rego4k.stdlib.globs.Globs
 
 private val stdlib by lazy {
     Builtins.of(
@@ -27,6 +30,7 @@ private val stdlib by lazy {
                 Graphs.all +
                 Encoding.all +
                 Regex.all +
+                Globs.all +
                 Misc.all +
                 Net.all +
                 TimeBuiltins.all +
@@ -36,7 +40,6 @@ private val stdlib by lazy {
                 Aws.all +
                 Cryptography.all +
                 HttpSend.all +
-                GlobsMatch.all +
                 RegoAst.all +
                 GraphQL.all
     )

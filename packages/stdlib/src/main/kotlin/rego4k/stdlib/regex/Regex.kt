@@ -1,4 +1,4 @@
-package rego4k.stdlib
+package rego4k.stdlib.regex
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
@@ -6,6 +6,7 @@ import java.util.regex.PatternSyntaxException
 import rego4k.builtins.*
 import rego4k.values.*
 
+/** The `regex.*` builtins. They accept RE2 syntax, as OPA does. [GlobsMatch] has `regex.globs_match`. */
 internal object Regex {
     private val cache = ConcurrentHashMap<String, Pattern>()
 
@@ -130,5 +131,5 @@ internal object Regex {
             sb.append("$")
             Bool(Pattern.compile(sb.toString()).matcher(value).matches())
         },
-    ) + Glob.all
+    ) + GlobsMatch.all
 }

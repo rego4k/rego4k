@@ -1,4 +1,4 @@
-package rego4k.stdlib
+package rego4k.stdlib.strings
 
 import rego4k.builtins.*
 import rego4k.values.RegoText
@@ -10,6 +10,7 @@ import rego4k.stdlib.codepoints.str
 import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.GoTemplate
 
+/** The string builtins, for example `concat`, `split`, `sprintf` and `strings.*`. */
 internal object Strings {
     private fun strColl(args: List<Value>, i: Int): List<String> {
         val items: Iterable<Value> = when (val c = args[i]) {
@@ -170,6 +171,18 @@ internal object Strings {
             val fmt = args.str(0)
             val list = args.arr(1).items
             Str(GoFmt.sprintf(fmt, list.map { GoFmt.arg(it) }))
+        },
+        Builtin("strings.split_n", 3) { args ->
+            val s = args.str(0)
+            val d = args.str(1)
+            val n = args.int(2)
+            val parts = if (d.isEmpty()) s.cps().map { String(Character.toChars(it)) } else s.split(d)
+            val sel = when {
+                n == 0 -> emptyList()
+                n > 0 -> parts.take(n)
+                else -> parts.takeLast(-n)
+            }
+            Arr(sel.map { Str(it) })
         },
         Builtin("strings.render_template", 2) { args ->
             try { Str(GoTemplate.render(args.str(0), args.obj(1))) } catch (e: GoTemplate.TemplateError) { throw BuiltinException(e.message ?: "template error") }
