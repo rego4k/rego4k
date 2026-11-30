@@ -6,6 +6,7 @@ import rego4k.ast.With
 import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Every
 import rego4k.ast.exprkinds.Logic
+import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
@@ -47,6 +48,7 @@ internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
     val withs = e.with.map { With(resolveWithTarget(it.target), resolveTerm(it.value, scope)) }
     val kind = when (val k = e.kind) {
         is SomeDecl -> SomeDecl(k.vars.map { declare(it, scope) as Var })
+        is Not -> Not(resolveExpr(k.expr, scope))
         is Block -> Block(resolveGroup(k.body, scope))
         is Logic -> {
             val left = resolveGroup(listOf(k.left), scope).single()

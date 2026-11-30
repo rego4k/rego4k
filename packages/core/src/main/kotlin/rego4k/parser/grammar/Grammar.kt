@@ -28,8 +28,11 @@ internal class Grammar(val file: String, val src: String) {
 
     private var wildcards = 0
 
-    /** `import future.keywords.and|or|not` or `import rego.v2` sets this value. It enables `and`, `or` and `not { ... }`. */
+    /** `import future.keywords.and|or|not` or `import rego.v2` sets this value. It enables the grammar of `and` and `or`. */
     var logicOps = false
+
+    /** An import that enables `not { ... }` sets this value (see [rego4k.ast.Import.enablesNotBodies]). */
+    var notBodies = false
 
     private val lineStarts: IntArray by lazy {
         val starts = mutableListOf(0)

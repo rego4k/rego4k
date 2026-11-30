@@ -7,6 +7,7 @@ import parser4k.map
 import parser4k.oneOf
 import rego4k.ast.Expr
 import rego4k.ast.exprkinds.ExprKind
+import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.parser.exprkinds.every
 import rego4k.parser.exprkinds.logicExpr
@@ -32,6 +33,8 @@ private val Grammar.simpleExpr: Parser<Expr> by parser {
             ?: termExpr.map<_, ExprKind> { TermExpr(it) }.parse(start)
             ?: return@Parser null
         val with = withs.parse(kind.nextInput)!!
-        Output(Expr(kind.payload, not != null, with.payload, location(input.offset)), with.nextInput)
+        val loc = location(input.offset)
+        val payload = if (not == null) kind.payload else Not(Expr(kind.payload, location = loc))
+        Output(Expr(payload, with.payload, loc), with.nextInput)
     }
 }

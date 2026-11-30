@@ -33,6 +33,7 @@ private fun Expr.terms(): Sequence<Term> = sequence {
             k.body.forEach { yieldAll(it.terms()) }
         }
         is Block -> k.body.forEach { yieldAll(it.terms()) }
+        is Not -> yieldAll(k.expr.terms())
         is Logic -> { yieldAll(k.left.terms()); yieldAll(k.right.terms()) }
     }
     with.forEach { yieldAll(it.target.terms()); yieldAll(it.value.terms()) }

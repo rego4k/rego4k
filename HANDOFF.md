@@ -130,11 +130,15 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
     because each of them reads more than one AST class that starts in the same way.
   - Each parser is an extension property on `Grammar`, declared with `by parser { }`. `Grammar` holds the state of
-    one parse: the source text, the furthest failure for the error message, the wildcard counter and `logicOps`.
+    one parse: the source text, the furthest failure for the error message, the wildcard counter, `logicOps` and `notBodies`.
   - `terms/Term.kt` has the table of operator precedence.
   - A keyword can start a ref (`not.foo`).
   - `contains(` is a call.
-  - `import future.keywords.and|or|not` or `import rego.v2` enables `and`, `or` and `not { }`.
+  - `import future.keywords.and|or|not` or `import rego.v2` enables `and` and `or`.
+  - Only `import future.keywords`, `import future.keywords.not` and `import rego.v2` enable `not { }` (`Import.enablesNotBodies`).
+    In other modules, `not { input.x }` negates a set.
+  - `not x` is `Expr(Not(Expr(TermExpr(x))))`. The `with` modifiers of a `not` are on the outer `Expr`.
+    `not not x`, `not some ...` and `not every ...` are parse errors, as in OPA.
 - `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with
   `CompiledRule`s), and queries into a `CompiledQuery`.
   - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`), `Conflicts.kt`,

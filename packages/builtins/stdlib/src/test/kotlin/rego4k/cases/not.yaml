@@ -1,0 +1,37 @@
+# The parse of `not`, and the AST of `not` in `rego.parse_module`.
+# Only `import future.keywords`, `import future.keywords.not` and `import rego.v2` enable `not { }`.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "not/only and is imported: not negates a set"
+  modules:
+  - |
+    package a
+    import future.keywords.and
+    p if not { input.x }
+  input: {"x": false}
+  query: "x := data.a"
+  want_result: [{"x":{}}]
+- note: "not/parse_module: a negated expression with a with modifier"
+  query: "x := rego.parse_module(\"x.rego\", \"package a\\np if not input.x with input as 1\").rules[0].body"
+  want_result: [{"x":[{"index":0,"negated":true,"terms":{"type":"ref","value":[{"type":"var","value":"input"},{"type":"string","value":"x"}]},"with":[{"target":{"type":"ref","value":[{"type":"var","value":"input"}]},"value":{"type":"number","value":1}}]}]}]
+- note: "not/parse_module: only and is imported"
+  query: "x := rego.parse_module(\"x.rego\", \"package a\\nimport future.keywords.and\\np if not { input.x }\").rules[0].body"
+  want_result: [{"x":[{"index":0,"negated":true,"terms":{"type":"set","value":[{"type":"ref","value":[{"type":"var","value":"input"},{"type":"string","value":"x"}]}]}}]}]
+- note: "not/parse_module: a not node with an explicit body"
+  query: "x := rego.parse_module(\"x.rego\", \"package a\\nimport future.keywords.not\\np if not { input.x; 1 }\").rules[0].body"
+  want_result: [{"x":[{"index":0,"terms":{"body":[{"index":0,"terms":{"type":"ref","value":[{"type":"var","value":"input"},{"type":"string","value":"x"}]}},{"index":1,"terms":{"type":"number","value":1}}],"explicit_body":true,"type":"not"}}]}]
+- note: "not/parse_module: a not node of a group"
+  query: "x := rego.parse_module(\"x.rego\", \"package a\\nimport rego.v2\\np if not (input.x or input.y)\").rules[0].body"
+  want_result: [{"x":[{"index":0,"terms":{"body":[{"index":0,"terms":{"lhs":[{"index":0,"terms":{"type":"ref","value":[{"type":"var","value":"input"},{"type":"string","value":"x"}]}}],"rhs":[{"index":0,"terms":{"type":"ref","value":[{"type":"var","value":"input"},{"type":"string","value":"y"}]}}],"type":"or"}}],"explicit_body":false,"type":"not"}}]}]
+- note: "not/not not is a parse error"
+  query: "x := rego.parse_module(\"x.rego\", \"package a\\nimport rego.v2\\np if not not input.x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+- note: "not/not some is a parse error"
+  query: "x := rego.parse_module(\"x.rego\", \"package a\\nimport rego.v2\\np if not some x in input\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+- note: "not/not every is a parse error"
+  query: "x := rego.parse_module(\"x.rego\", \"package a\\nimport rego.v2\\np if not every x in input { x }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error

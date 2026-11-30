@@ -1,6 +1,7 @@
 package rego4k.ast
 
 import rego4k.ast.terms.*
+import rego4k.values.Str
 import rego4k.ast.sources.Span
 
 /**
@@ -19,4 +20,14 @@ data class Import(
     val alias: String?,
     /** The source text of the declaration. */
     val span: Span? = null,
-)
+) {
+    /** The path as dotted text, for example `"future.keywords.in"`. A key that is not a string gives `.null`. */
+    val dottedPath: String get() = (path.head as? Var)?.name + path.path.joinToString("") { "." + ((it as? Scalar)?.value as? Str)?.value }
+
+    /**
+     * True if the import enables `not { }`: `import future.keywords`, `import future.keywords.not` or `import rego.v2`.
+     * In a module with such an import, OPA's AST has a `not` node for each [rego4k.ast.exprkinds.Not].
+     * In other modules, OPA's AST has a negated expression.
+     */
+    val enablesNotBodies: Boolean get() = dottedPath in setOf("future.keywords", "future.keywords.not", "rego.v2")
+}

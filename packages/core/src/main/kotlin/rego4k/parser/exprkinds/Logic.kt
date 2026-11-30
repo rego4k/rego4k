@@ -11,6 +11,7 @@ import rego4k.ast.Expr
 import rego4k.ast.With
 import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Logic
+import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.parser.body
 import rego4k.parser.withs
@@ -21,7 +22,7 @@ import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
 
-// The grammar of an expression when the module enables `and`, `or` and `not { }` (see `Grammar.logicOps`).
+// The grammar of an expression when the module enables `and` and `or` (see `Grammar.logicOps`).
 // Precedence, from the lowest: `or`, `and`, `not`. Parentheses group. `{ ... }` is a [Block] operand.
 
 /** An expression with `and`, `or` and `not`, then zero or more `with` clauses. */
@@ -66,22 +67,32 @@ private fun Grammar.logicChain(first: Parser<Expr>, operand: Parser<Expr>, word:
 private fun Grammar.operand(blockOnly: Boolean): Parser<Expr> = Parser { input ->
     val loc = location(input.offset)
     inOrder(keyword("not"), space).parse(input)?.let { not ->
-        val inner = operand(blockOnly = true).parse(not.nextInput) ?: return@Parser fail(not.nextInput, "expression")
-        val e = inner.payload
-        // A second `not` needs a block: `not not x` is `not { not x }`.
-        val negated = if (e.negated) Expr(Block(listOf(e)), negated = true, location = loc) else e.copy(negated = true)
-        return@Parser Output(negated, inner.nextInput)
+        val inner = negatedOperand.parse(not.nextInput) ?: return@Parser fail(not.nextInput, "expression")
+        return@Parser Output(Expr(Not(inner.payload), location = loc), inner.nextInput)
     }
     oneOf(some, every).parse(input)?.let { return@Parser Output(Expr(it.payload, location = loc), it.nextInput) }
+    groupOrTermExpr(blockOnly, groups = true).parse(input)
+}
+
+/**
+ * The operand after `not`. As in OPA, it cannot be `not`, `some` or `every`.
+ * It can be a block or a group only if the module enables `not { }` (see [Grammar.notBodies]).
+ * If not, `not { input.x }` negates a set.
+ */
+private val Grammar.negatedOperand: Parser<Expr> by parser { Parser { input -> groupOrTermExpr(blockOnly = true, groups = notBodies).parse(input) } }
+
+/** A block `{ ... }` or a group `( expression )` if [groups] is true, or a term expression. For [blockOnly], see [operand]. */
+private fun Grammar.groupOrTermExpr(blockOnly: Boolean, groups: Boolean): Parser<Expr> = Parser { input ->
+    val loc = location(input.offset)
     val c = input.value.getOrNull(input.offset)
-    if (c == '{') {
+    if (groups && c == '{') {
         inOrder(char('{'), space, body, space, token("}")).parse(input)?.let { block ->
             val (_, _, body, _, _) = block.payload
             if (blockOnly || followedByLogicOperator(block.nextInput)) return@Parser Output(Expr(Block(body), location = loc), block.nextInput)
         }
     }
     termExpr.parse(input)?.let { return@Parser Output(Expr(TermExpr(it.payload), location = loc), it.nextInput) }
-    if (c == '(') {
+    if (groups && c == '(') {
         inOrder(char('('), space, orExpr, withs, space, token(")")).parse(input)?.let { group ->
             val (_, _, e, with, _, _) = group.payload
             return@Parser Output(withWiths(e, with), group.nextInput)

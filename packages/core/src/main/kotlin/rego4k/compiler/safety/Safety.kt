@@ -6,6 +6,7 @@ import rego4k.ast.Expr
 import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Every
 import rego4k.ast.exprkinds.Logic
+import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
@@ -67,13 +68,13 @@ internal class Safety(val arity: (String) -> Int?) {
      */
     private fun safeOutputs(e: Expr, bound: Set<String>, usage: Map<String, Int>): Set<String>? {
         for (w in e.with) if (!evaluable(w.value, bound) && !namesFunction(w.value)) return null
-        if (e.negated || e.kind is Block || e.kind is Logic) {
-            val vs = mutableSetOf<String>()
-            allVars(e, vs)
-            return if (vs.all { it in bound || (usage[it] ?: 0) <= 1 }) emptySet() else null
-        }
         return when (val k = e.kind) {
-            is SomeDecl, is Block, is Logic -> emptySet()
+            is Not, is Block, is Logic -> {
+                val vs = mutableSetOf<String>()
+                allVars(e, vs)
+                if (vs.all { it in bound || (usage[it] ?: 0) <= 1 }) emptySet() else null
+            }
+            is SomeDecl -> emptySet()
             is SomeIn -> {
                 if (!evaluable(k.collection, bound)) return null
                 val b = bound + refOutputs(k.collection, bound)

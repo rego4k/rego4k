@@ -8,7 +8,8 @@ package rego4k.ast.exprkinds
  * some x, y                        # SomeDecl([x, y]): declares local variables
  * some x in xs                     # SomeIn(value = x, collection = xs): iterates a collection
  * every x in xs { x > 0 }          # Every(value = x, domain = xs, body = [TermExpr(gt(x, 0))])
- * not { a; b }                     # Block([TermExpr(a), TermExpr(b)]), in a negated Expr
+ * not deny                         # Not(Expr(TermExpr(deny)))
+ * not { a; b }                     # Not(Expr(Block([TermExpr(a), TermExpr(b)]))): with `import rego.v2`
  * a or b                           # Logic.Or(Expr(TermExpr(a)), Expr(TermExpr(b))): with `import rego.v2`
  * ```
  *

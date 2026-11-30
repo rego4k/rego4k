@@ -3,6 +3,7 @@ package rego4k.ast.traversals
 import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Every
 import rego4k.ast.exprkinds.Logic
+import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
@@ -52,6 +53,7 @@ internal fun collectVars(e: Expr, out: MutableSet<String>, deep: Boolean, declar
             if (deep) k.body.forEach { collectVars(it, out, deep, declarations) }
         }
         is Block -> if (deep) k.body.forEach { collectVars(it, out, deep, declarations) }
+        is Not -> collectVars(k.expr, out, deep, declarations)
         is Logic -> if (deep) { collectVars(k.left, out, deep, declarations); collectVars(k.right, out, deep, declarations) }
     }
     e.with.forEach { collectVars(it.value, out, deep) }

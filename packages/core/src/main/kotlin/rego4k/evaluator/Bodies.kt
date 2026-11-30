@@ -31,35 +31,24 @@ internal fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Conti
 
 /** Evaluates one expression. If it has `with` modifiers, the expression runs in a child context. See [applyWiths]. */
 internal fun Evaluator.evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    if (e.with.isNotEmpty()) return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalExprAfterWiths(e, c, env, k) }
-    return evalExprAfterWiths(e, ctx, env, k)
-}
-
-/**
- * Evaluates [e] in [ctx], which has the `with` modifiers of [e] applied already.
- * A negated expression (`not`) succeeds one time, with no bindings, if the expression has no solution.
- *
- * ```rego
- * not input.admin
- * # The evaluator looks for one solution of `input.admin`. It stops at the first solution.
- * # If there is no solution, it calls k one time. If there is a solution, it does not call k.
- * ```
- */
-internal fun Evaluator.evalExprAfterWiths(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    if (e.negated) return if (succeeds { kk -> evalExprKind(e, ctx, env, kk) }) true else k()
+    if (e.with.isNotEmpty()) return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalExprKind(e, c, env, k) }
     return evalExprKind(e, ctx, env, k)
 }
 
 /**
- * Evaluates the [ExprKind] of [e]:
+ * Evaluates the [ExprKind] of [e] in [ctx], which has the `with` modifiers of [e] applied already:
  * - `some x`: it declares a var and does not bind it. It always succeeds.
  * - `some k, v in coll`: it unifies `k` and `v` with each key and value of `coll`, and calls [k] for each match.
- * - `every`, a block, `and` and `or` succeed a maximum of one time. Their bindings stay inside them.
+ * - `not`, `every`, a block, `and` and `or` succeed a maximum of one time. Their bindings stay inside them.
  * - A term: see [evalTermExpr].
  *
  * ```rego
  * some i, "admin" in ["dev", "admin"]
  * # The value pattern "admin" matches only index 1. Thus k is called one time, with i = 1.
+ *
+ * not input.admin
+ * # The evaluator looks for one solution of `input.admin`. It stops at the first solution.
+ * # If there is no solution, it calls k one time. If there is a solution, it does not call k.
  *
  * input.admin or input.owner
  * # If input.admin is true, the evaluator does not evaluate input.owner. Then it calls k one time.
@@ -70,6 +59,7 @@ internal fun Evaluator.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Continuation
     is SomeIn -> evalTerm(kind.collection, ctx, env) { collection ->
         forEachKeyValue(collection) { key, value -> unifyKeyValue(kind.key, kind.value, key, value, ctx, env, k) }
     }
+    is Not -> if (succeeds { kk -> evalExpr(kind.expr, ctx, env, kk) }) true else k()
     is Every -> evalEvery(kind, ctx, env, k)
     is Block -> if (succeeds { kk -> evalBody(kind.body, 0, ctx, env, kk) }) k() else true
     is Logic -> {
