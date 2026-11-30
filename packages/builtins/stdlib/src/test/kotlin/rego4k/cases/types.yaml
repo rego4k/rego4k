@@ -163,3 +163,72 @@ cases:
 - note: "types/a ref in a ref into data"
   query: "data.d[input[_].xs] with data.d.a.b as data.d.c"
   want_result: []
+# OPA does not know the value of a rule that a `with` modifier of a rule replaces. Thus an empty collection in the type of
+# the rule is any (`replacedRules` in OPA).
+- note: "types/a replaced rule with an empty set"
+  modules:
+  - |
+    package p
+
+    r1 contains {}
+    r2 if { ["a", "b"] = r1[_] with data.p.r1 as {["p"]} }
+  query: "x := 1"
+  want_result: [{"x":1}]
+- note: "types/a replaced rule with an empty object"
+  modules:
+  - |
+    package p
+
+    r1 := {}
+    r2 if { 1 = r1 with data.p.r1 as "p" }
+  query: "x := 1"
+  want_result: [{"x":1}]
+- note: "types/a replaced rule with an empty array"
+  modules:
+  - |
+    package p
+
+    r1 := []
+    r2 if { 1 = r1 with data.p.r1 as "p" }
+  query: "x := 1"
+  want_result: [{"x":1}]
+- note: "types/a rule that another rule replaces"
+  modules:
+  - |
+    package p
+
+    r1 := {}
+    r2 if { 1 = r1 }
+    r3 if { true with r1 as 1 }
+  query: "x := 1"
+  want_result: [{"x":1}]
+- note: "types/a rule that is not replaced"
+  modules:
+  - |
+    package p
+
+    r1 := {"a": []}
+    r2 if { 1 = r1.a }
+    r3 if { true with data.q as 1 }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "types/a rule that a query replaces"
+  modules:
+  - |
+    package p
+
+    r1 := {}
+  query: "1 = data.p.r1 with data.p.r1 as \"p\""
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "types/a rule with an empty collection"
+  modules:
+  - |
+    package p
+
+    r1 contains {}
+    r2 if { ["a", "b"] = r1[_] }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "match error"

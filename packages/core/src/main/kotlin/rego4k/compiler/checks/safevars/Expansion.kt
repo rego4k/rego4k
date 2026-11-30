@@ -122,7 +122,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val withs = e.with.map { w ->
             val value = term(w.value, e.location, support)
             val rewritten = !inQuery || scopes.size == 1
-            With(w.target, when {
+            With(operator(w.target), when {
                 !rewritten -> value
                 value is Var && arity(value.name) != null -> Ref(value, emptyList())
                 requiresEval(value) && !namesFunction(value) -> hoist(value, e.location, support)
@@ -181,7 +181,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         return globals[v.name]?.takeIf { !pattern } ?: v
     }
 
-    /** The function that a call calls: a global name becomes its ref. */
+    /** The function that a call calls, or the target of a `with` modifier: a global name becomes its ref. */
     private fun operator(op: Ref): Ref = globals[op.headVar?.name]?.let { Ref(it.head, it.path + op.path) } ?: op
 
     /** The term [t] without nested calls. The expressions that compute the calls go to [support]. */

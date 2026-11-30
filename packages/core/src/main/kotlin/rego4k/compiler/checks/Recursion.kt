@@ -27,7 +27,10 @@ internal class RulePath(val path: List<Value>, val rule: Rule) {
     }.toList()
 
     /** True if this rule uses the rule [other]: a path that it uses can select a document of [other], or a document that holds [other]. */
-    fun dependsOn(other: RulePath) = uses.any { use -> use.zip(other.path).all { (u, p) -> u == null || u == p } }
+    fun dependsOn(other: RulePath) = uses.any(other::selectedBy)
+
+    /** True if the path [use] can select a document of this rule, or a document that holds this rule. A null key selects each key. */
+    fun selectedBy(use: List<Value?>) = use.zip(path).all { (u, p) -> u == null || u == p }
 
     /** The path as OPA prints a rule in an error: `data.a.p`. */
     override fun toString() = "data" + path.joinToString("") { if (it is Str) ".${it.value}" else "[$it]" }

@@ -7,6 +7,9 @@ import rego4k.ast.RuleKind
 import rego4k.ast.terms.*
 import rego4k.compiler.checks.RulePath
 import rego4k.errors.RegoException
+import rego4k.ast.traversals.exprs
+import rego4k.types.AnyType
+import rego4k.types.ArrayType
 import rego4k.types.FunctionType
 import rego4k.types.ObjectType
 import rego4k.types.SetType
@@ -38,8 +41,17 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
         builtins.forEach { (name, t) -> builtinEnv.tree.put(name.split('.').map(::Str), t) }
     }.wrap()
 
+    /**
+     * The rules that a `with` modifier of a rule replaces. Their values are not known, so the empty collections in their
+     * types are any (`replacedRules` in OPA). For example, `default r := {}` is often replaced by a test.
+     */
+    private var replaced = emptySet<TypedRule>()
+
     /** Examines [rules] and puts their types into [env]. */
     fun check(rules: List<TypedRule>) {
+        val targets = rules.flatMap { r -> r.rule.exprs().flatMap { it.with }.map { it.target }.filter { it.headVar?.name == "data" } }
+            .map { t -> t.path.map { (it as? Scalar)?.value } }
+        replaced = rules.filter { r -> targets.any(RulePath(r.path, r.rule)::selectedBy) }.toSet()
         dependencyOrder(rules).forEach(::check)
     }
 
@@ -76,7 +88,17 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
             RuleKind.SINGLE -> nested(bodyEnv, r.suffix, value(bodyEnv, head))
             RuleKind.MULTI -> bodyEnv.type(head.key!!)?.let { nested(bodyEnv, r.suffix, SetType(it)) }
         }
-        t?.let { env.tree.insert(path, it, env) }
+        t?.let { env.tree.insert(path, if (r in replaced) relaxEmptyCollections(it) else it, env) }
+    }
+
+    /** [t] with each empty collection type in it, at any depth, replaced by any (`relaxEmptyCollections` in OPA). */
+    private fun relaxEmptyCollections(t: Type): Type = when {
+        isEmptyCollection(t) -> Type.ANY
+        t is ObjectType -> ObjectType(t.static.map { (k, v) -> k to v?.let(::relaxEmptyCollections) }, t.dynamic?.let { (k, v) -> k to v?.let(::relaxEmptyCollections) })
+        t is ArrayType -> ArrayType(t.static.map { it?.let(::relaxEmptyCollections) }, t.dynamic?.let(::relaxEmptyCollections))
+        t is SetType -> SetType(t.of?.let(::relaxEmptyCollections))
+        t is AnyType -> AnyType.of(t.of.map(::relaxEmptyCollections))
+        else -> t
     }
 
     /** The type of the value of a head. A head without a value has the value `true`. */
