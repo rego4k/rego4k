@@ -1,139 +1,70 @@
 package rego4k.eval
 
-import rego4k.ast.*
-import rego4k.ast.term.*
-import rego4k.compile.RuleNode
-import rego4k.error.RegoException
 import rego4k.values.*
 
-// Refs and the data document: base data, virtual documents from rules, and `with` overrides of data.
+// The data document: the base data, the virtual documents of the rules, and the `with` overrides of data.
 
-internal fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
-    val head = ref.head
-    if (head is Var) {
-        val bound = env[head.name]
-        return when {
-            bound != null -> walkPath(bound, ref.path, 0, ctx, env, k)
-            head.name == "input" -> ctx.input?.let { walkPath(it, ref.path, 0, ctx, env, k) } ?: true
-            head.name == "data" -> evalDataRef(ref.path, root, ArrayList(), 0, ctx, env, k)
-            else -> throw RegoException(RegoException.INTERNAL, "var ${head.name} is unbound")
-        }
-    }
-    return evalTerm(head, ctx, env) { walkPath(it, ref.path, 0, ctx, env, k) }
-}
-
-internal fun Evaluator.isPattern(t: Term, env: Env): Boolean = when (t) {
-    is Var -> !env.isBound(t.name) && t.name != "input" && t.name != "data"
-    is ArrayTerm -> t.items.any { isPattern(it, env) }
-    is ObjectTerm -> t.entries.any { isPattern(it.second, env) }
-    else -> false
-}
-
-internal fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation, storeKeys: Boolean = false): Boolean {
-    if (i == path.size) return k(v)
-    val p = path[i]
-    if (isPattern(p, env)) {
-        return forEachKeyValue(v) { key, child -> unifyValue(p, key, ctx, env) { walkPath(child, path, i + 1, ctx, env, k, storeKeys) } }
-    }
-    return evalTerm(p, ctx, env) { key ->
-        val child = if (storeKeys) storeIndex(v, key) else v.index(key)
-        if (child == null) true else walkPath(child, path, i + 1, ctx, env, k, storeKeys)
-    }
-}
-
-internal fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode, prefix: ArrayList<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
-    if (i == path.size || node.rules.any { it.kind != RuleKind.FUNCTION } || overrideCovers(prefix, ctx) || isPattern(path[i], env)) {
-        val v = docValue(prefix.toList(), ctx) ?: return true
-        return walkPath(v, path, i, ctx, env, k, storeKeys = true)
-    }
-    return evalTerm(path[i], ctx, env) { key ->
-        val name = when (key) { is Str -> key.value; is Num -> key.toString(); else -> null }
-        val child = name?.let { node.children[it] }
-        if (child != null) {
-            prefix.add(Str(name))
-            val r = evalDataRef(path, child, prefix, i + 1, ctx, env, k)
-            prefix.removeAt(prefix.size - 1)
-            r
-        } else {
-            val v = docValue(prefix + key, ctx)
-            if (v == null) true else walkPath(v, path, i + 1, ctx, env, k, storeKeys = true)
-        }
-    }
-}
-
-/** The store uses string keys for objects. Thus `data.x[1]` reads `data.x["1"]`. */
-internal fun Evaluator.storeIndex(v: Value, key: Value): Value? =
-    v.index(key) ?: if (key is Num && v is Obj) v[Str(key.toString())] else null
-
-internal fun Evaluator.overrideCovers(prefix: List<Value>, ctx: Ctx) =
-    ctx.dataOverrides.any { (p, _) -> p.size <= prefix.size && prefix.subList(0, p.size) == p }
-
-/** Returns the full value of the document at [prefix]. This is the base data merged with the rules, with the overrides applied. */
+/**
+ * The whole value of the data document at [prefix], or null if it is undefined. The value is cached in [ctx].
+ * It is the base data merged with the virtual document of the rules (see [virtualDoc]), with the `with` overrides
+ * of data applied. At the same path, the base data has priority over a rule.
+ *
+ * ```rego
+ * # The base data is {"example": {"limit": 10}}.
+ * package example
+ * allow := true
+ * limit := 99
+ *
+ * data.example                               # {"allow": true, "limit": 10}: the base data has priority
+ * data.example with data.example.limit as 5  # {"allow": true, "limit": 5}: the override is patched in
+ * ```
+ */
 internal fun Evaluator.docValue(prefix: List<Value>, ctx: Ctx): Value? =
     ctx.docValues.getOrCompute(prefix) { computeDocValue(prefix, ctx) }
 
+/**
+ * Computes [docValue]. If an override is at [prefix] or above it, the value comes from the newest such override.
+ * If not, the value is the base data and the rules. Then the overrides below [prefix] are patched in.
+ */
 internal fun Evaluator.computeDocValue(prefix: List<Value>, ctx: Ctx): Value? {
-    // An override at or above this path replaces it.
-    ctx.dataOverrides.lastOrNull { (p, _) -> p.size <= prefix.size && prefix.subList(0, p.size) == p }?.let { (p, value) ->
-        var v: Value? = indexPath(value, prefix.subList(p.size, prefix.size))
-        ctx.dataOverrides.filter { (q, _) -> q.size > prefix.size && q.subList(0, prefix.size) == prefix }.forEach { (q, value2) ->
-            v = setPath(v, q.subList(prefix.size, q.size), value2)
-        }
-        return v
-    }
+    val covering = ctx.dataOverrides.lastOrNull { (path, _) -> startsWith(prefix, path) }
+    val v = if (covering != null) indexPath(covering.second, prefix.subList(covering.first.size, prefix.size))
+    else baseAndVirtualDoc(prefix, ctx)
+    return ctx.dataOverrides
+        .filter { (path, _) -> path.size > prefix.size && startsWith(path, prefix) }
+        .fold(v) { doc, (path, value) -> setPath(doc, path.subList(prefix.size, path.size), value) }
+}
+
+/** The base data at [prefix], merged with the virtual document of the rule node at [prefix], if there is one. */
+private fun Evaluator.baseAndVirtualDoc(prefix: List<Value>, ctx: Ctx): Value? {
     var base: Value? = baseData
     for (key in prefix) base = base?.let { storeIndex(it, key) }
     val node = if (prefix.all { it is Str }) root.find(prefix.map { (it as Str).value }) else null
-    var v: Value? = if (node != null) mergeBase(base, virtualDoc(prefix, node, ctx)) else base
-    ctx.dataOverrides.filter { (q, _) -> q.size > prefix.size && q.subList(0, prefix.size) == prefix }.forEach { (q, value) ->
-        v = setPath(v, q.subList(prefix.size, q.size), value)
-    }
-    return v
+    return if (node != null) mergeBase(base, virtualDoc(prefix, node, ctx)) else base
 }
 
-/** The virtual document at [node]. It comes from rules only. */
-internal fun Evaluator.virtualDoc(prefix: List<Value>, node: RuleNode, ctx: Ctx): Value? =
-    ctx.virtualDocs.getOrCompute(node) { virtualTree(prefix, node, ctx)?.let { freeze(it) } }
+/** Returns true if a `with` override replaces the data at [prefix] or above it. */
+internal fun Evaluator.isOverridden(prefix: List<Value>, ctx: Ctx) = ctx.dataOverrides.any { (path, _) -> startsWith(prefix, path) }
+
+/** Returns true if the first items of [path] are the items of [start]. */
+private fun startsWith(path: List<Value>, start: List<Value>) = start.size <= path.size && path.subList(0, start.size) == start
 
 /**
- * Virtual documents as trees:
- * - A [Value] is a leaf that a rule produces. It is opaque: other rules must not write inside it.
- * - A [LinkedHashMap] is structure.
- * - A [LinkedHashSet] is a partial set leaf. Sets merge.
+ * The value of [v] at [key], as the data store finds it. The store uses string keys for objects.
+ * Thus `data.users[1]` also finds `data.users["1"]`.
  */
-internal fun Evaluator.virtualTree(prefix: List<Value>, node: RuleNode, ctx: Ctx): Any? {
-    val hasRules = node.rules.any { it.kind != RuleKind.FUNCTION }
-    var t: Any? = if (hasRules) ruleValue(node, prefix, ctx) else null
-    for ((name, child) in node.children) {
-        if (!appearsInData(child)) continue
-        val ct = virtualTree(prefix + Str(name), child, ctx) ?: continue
-        t = mergeTree(t ?: LinkedHashMap<Value, Any>(), LinkedHashMap<Value, Any>().apply { put(Str(name), ct) })
-    }
-    if (t == null && !hasRules && appearsInData(node)) t = LinkedHashMap<Value, Any>()
-    return t
-}
+internal fun Evaluator.storeIndex(v: Value, key: Value): Value? =
+    v.index(key) ?: if (key is Num && v is Obj) v[Str(key.toString())] else null
 
-@Suppress("UNCHECKED_CAST")
-internal fun Evaluator.mergeTree(a: Any, b: Any): Any = when {
-    a is LinkedHashMap<*, *> && b is LinkedHashMap<*, *> -> {
-        val out = LinkedHashMap(a as Map<Value, Any>)
-        for ((k, bv) in b as Map<Value, Any>) out[k] = out[k]?.let { mergeTree(it, bv) } ?: bv
-        out
-    }
-    a is LinkedHashSet<*> && b is LinkedHashSet<*> -> LinkedHashSet(a as Set<Value>).apply { addAll(b as Set<Value>) }
-    a is Value && b is Value && a == b -> a
-    else -> throw RegoException.conflict(null, "object keys must be unique")
-}
-
-@Suppress("UNCHECKED_CAST")
-internal fun Evaluator.freeze(x: Any): Value = when (x) {
-    is Value -> x
-    is LinkedHashMap<*, *> -> Obj((x as Map<Value, Any>).map { (key, v) -> key to freeze(v) })
-    is Set<*> -> SetV(x as Set<Value>)
-    else -> error("unexpected $x")
-}
-
-/** At the same path, a base document has priority over a virtual document. */
+/**
+ * Merges the [base] data and the [virtual] document at the same path. If both are objects, the merge is key by key.
+ * If not, the base data has priority.
+ *
+ * ```
+ * mergeBase({"limit": 10}, {"allow": true, "limit": 99})    // {"allow": true, "limit": 10}
+ * mergeBase(5, {"allow": true})                             // 5
+ * ```
+ */
 internal fun Evaluator.mergeBase(base: Value?, virtual: Value?): Value? = when {
     base == null -> virtual
     virtual == null -> base
@@ -143,11 +74,4 @@ internal fun Evaluator.mergeBase(base: Value?, virtual: Value?): Value? = when {
         out
     }
     else -> base
-}
-
-
-/** Returns true if a node appears in the data document. Packages, value rules and the parents of functions appear in it. */
-internal fun Evaluator.appearsInData(node: RuleNode): Boolean = appearsInDataMemo.getOrPut(node) {
-    node.isPackage || node.rules.any { it.kind != RuleKind.FUNCTION } ||
-        node.children.values.any { appearsInData(it) || it.rules.any { r -> r.kind == RuleKind.FUNCTION } }
 }

@@ -67,7 +67,7 @@ internal fun Evaluator.overriddenFunction(target: Ref): String? {
 internal fun Evaluator.isFunctionPath(path: List<Value>): Boolean {
     if (path.any { it !is Str }) return false
     val node = root.find(path.map { (it as Str).value }) ?: return false
-    return node.rules.any { it.kind == RuleKind.FUNCTION }
+    return node.hasFunctions
 }
 
 /**

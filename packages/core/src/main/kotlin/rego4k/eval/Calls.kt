@@ -40,7 +40,7 @@ internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call?, ctx:
     if (name.startsWith("data.")) {
         val path = name.removePrefix("data.").split('.')
         val node = root.find(path)
-        if (node != null && node.rules.any { it.kind == RuleKind.FUNCTION }) {
+        if (node != null && node.hasFunctions) {
             val v = callFunction(path, node, args, ctx) ?: return true
             return k(v)
         }

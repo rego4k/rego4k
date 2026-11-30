@@ -45,7 +45,7 @@ internal class Ctx(
     val docValues = Cache<List<Value>, Value>()
 
     /** The value of the rules of each node. See [ruleValue]. */
-    val ruleValues = Cache<RuleNode, Any>()
+    val ruleValues = Cache<RuleNode, DocTree>()
 
     /** The virtual document of each node. See [virtualDoc]. */
     val virtualDocs = Cache<RuleNode, Value>()
