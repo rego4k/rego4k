@@ -144,6 +144,17 @@ of the time. The results do not show the performance of large policies. See [.to
 The build needs JDK 21. `settings.gradle.kts` finds the modules: each directory with a `build.gradle.kts` is a module.
 A module build file has only its dependencies. The convention plugins in `gradle/plugins` supply the rest.
 
+## Gaps
+
+These features of OPA are not in rego4k, on purpose:
+- **Delta bundles.** In OPA, a delta bundle is
+  not a complete bundle: it is a set of changes to the data of a bundle that a running OPA already has. A bundle
+  server sends delta bundles to OPA when the data changes often, so that OPA does not download the whole bundle again.
+  rego4k is a library, not a server: it has no bundle service and no store of activated bundles. An application that
+  uses rego4k loads a complete bundle, and it can change its data before the evaluation. Thus delta bundles have no use
+  in rego4k.
+- **v0 Rego.** rego4k reads only Rego v1. A bundle with `rego_version: 0` causes a `BundleException`.
+
 ## Next
 
 1. **The builtins of a shaken bundle.** `Bundle.shake` keeps only the rules that an entrypoint can reach. It could also

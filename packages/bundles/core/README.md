@@ -10,7 +10,7 @@
 - `Bundle.hash` gives the SHA-256 hash of the contents of a bundle, with or without the `revision` of the manifest.
 
 A bundle gives the modules for `Rego.compile` and the data document for the evaluation.
-rego4k does not support these bundles: a bundle with v0 Rego, a signed bundle and a delta bundle.
+To read a signed bundle, verify it with [`rego4k-bundles-signing`](../signing/README.md). `Bundle.read` rejects it, because it cannot verify it.
 
 ```kotlin
 val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
@@ -18,6 +18,11 @@ val shaken = bundle.shake(Rego(Builtins.stdlib + Builtins.yaml), "authz/allow")
 ```
 
 YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [`rego4k-yaml`](../../yaml/README.md).
+
+## Gaps
+
+- **v0 Rego.** A bundle with `rego_version: 0` causes a `BundleException`. rego4k reads only Rego v1.
+- **Delta bundles.** In OPA, a delta bundle is not a complete bundle: it is a set of changes to the data of a bundle that a running OPA already has. A bundle server sends delta bundles to OPA when the data changes often, so that OPA does not download the whole bundle again. rego4k is a library, not a server: it has no bundle service and no store of activated bundles. An application that uses rego4k loads a complete bundle, and it can change its data before the evaluation. Thus delta bundles have no use in rego4k.
 
 ## Why it is a separate module
 
