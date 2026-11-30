@@ -9,6 +9,9 @@ import rego4k.stdlib.conversions.Conversions
 import rego4k.stdlib.numbers.Numbers
 import rego4k.stdlib.sets.Sets
 import rego4k.stdlib.types.Types
+import rego4k.stdlib.arrays.Arrays
+import rego4k.stdlib.graphs.Graphs
+import rego4k.stdlib.objects.Objects
 
 private val stdlib by lazy {
     Builtins.of(
@@ -19,7 +22,9 @@ private val stdlib by lazy {
                 Types.all +
                 Conversions.all +
                 Strings.all +
-                Collections.all +
+                Arrays.all +
+                Objects.all +
+                Graphs.all +
                 Encoding.all +
                 Regex.all +
                 Misc.all +
@@ -32,7 +37,6 @@ private val stdlib by lazy {
                 Cryptography.all +
                 HttpSend.all +
                 GlobsMatch.all +
-                JsonSchema.all +
                 RegoAst.all +
                 GraphQL.all
     )
