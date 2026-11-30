@@ -3,11 +3,15 @@ package rego4k.bundles
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.inputStream
+import kotlin.io.path.writeText
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
 import rego4k.Rego
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
@@ -42,6 +46,19 @@ class BundleTest {
         assertEquals(setOf(DataFileName("data.yaml"), DataFileName("roles/admin/data.json")), bundle.dataFiles.keys)
         assertEquals(Obj.of("limits" to Obj.of("max" to Num(3)), "roles" to Obj.of("admin" to Obj.of("users" to Arr(Str("alice"))))), bundle.data(rego))
         assertEquals(Bool.TRUE, allowed(bundle, "alice"))
+    }
+
+    /** As `opa build -b` does, the reader ignores a symbolic link to a file and to a directory. */
+    @Test
+    fun `reads no symbolic link in a bundle directory`(@TempDir tmp: Path) {
+        val outside = tmp.resolve("outside").createDirectories()
+        outside.resolve("q.rego").writeText("package q\n")
+        outside.resolve("sub").createDirectories().resolve("data.json").writeText("{}")
+        val dir = tmp.resolve("bundle").createDirectories()
+        dir.resolve("p.rego").writeText("package p\n")
+        dir.resolve("q.rego").createSymbolicLinkPointingTo(outside.resolve("q.rego"))
+        dir.resolve("sub").createSymbolicLinkPointingTo(outside.resolve("sub"))
+        assertEquals(Bundle.of(mapOf("p.rego" to "package p\n")), Bundle.read(dir))
     }
 
     @Test

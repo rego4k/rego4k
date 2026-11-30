@@ -3,6 +3,7 @@ package rego4k.bundles.archives
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -20,9 +21,9 @@ object BundleArchive {
     /** The files of a `.tar.gz` file. */
     fun read(input: InputStream): Map<String, ByteArray> = Tar.read(GZIPInputStream(input)).mapKeys { normalize(it.key) }
 
-    /** The files of a directory. */
+    /** The regular files of a directory. As OPA does, it ignores a symbolic link, also a link to a file or a directory. */
     fun read(dir: Path): Map<String, ByteArray> = Files.walk(dir).use { paths ->
-        paths.filter { it.isRegularFile() }.toList().associate { dir.relativize(it).invariantSeparatorsPathString to it.readBytes() }
+        paths.filter { it.isRegularFile(NOFOLLOW_LINKS) }.toList().associate { dir.relativize(it).invariantSeparatorsPathString to it.readBytes() }
     }
 
     /** Writes [files] as a `.tar.gz` file. The same files always give the same bytes. */
