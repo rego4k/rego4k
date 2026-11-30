@@ -36,6 +36,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`). |
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
 | [`.tools/bench`](.tools/bench/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
+| [`.tools/fuzz`](.tools/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
 | `.tools/unused-code` | | The check that fails the build if a declaration has no use. |
 
 ## Decisions

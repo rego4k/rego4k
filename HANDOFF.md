@@ -98,6 +98,9 @@ The modules are:
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
     A golden test fixes the hash of one bundle, because users keep these hashes.
 - `.tools/bench`: The benchmark (see below).
+- `.tools/fuzz`: Differential testing against native OPA. `./gradlew fuzz -Pseed=1 -Pcount=10000` generates programs,
+  evaluates them in rego4k and in OPA, and writes the differences to `build/fuzz/`. See `.tools/fuzz/README.md`.
+  `./gradlew check` does not run it.
 - `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
