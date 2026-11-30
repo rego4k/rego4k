@@ -1,6 +1,7 @@
 package rego4k.evaluation
 
 import rego4k.ast.terms.*
+import rego4k.compilation.collectVars
 import rego4k.errors.RegoException
 import rego4k.values.*
 
@@ -15,21 +16,57 @@ import rego4k.values.*
  * x               # true only if x is bound
  * input.a[i]      # true: i can be unbound
  * [x, 1]          # true only if x is bound
+ * [x, input.a[x]] # true: the ref binds x before the evaluator reads x (see evalList)
  * count(x)        # true only if x is bound
  * ```
  */
-internal fun Evaluator.canEval(t: Term, env: Env): Boolean = when (t) {
+internal fun Evaluator.canEval(t: Term, env: Env): Boolean = canEval(t, env, emptySet())
+
+/** Returns true if [t] can be evaluated now, when the vars in [env] and the vars in [bound] are bound. */
+private fun canEval(t: Term, env: Env, bound: Set<String>): Boolean = when (t) {
     is Scalar -> true
-    is Var -> env.isBound(t.name) || t.name == "input" || t.name == "data"
+    is Var -> env.isBound(t.name) || t.name in bound || t.name == "input" || t.name == "data"
     is Ref -> when (val h = t.head) {
-        is Var -> env.isBound(h.name) || h.name == "input" || h.name == "data"
-        else -> canEval(h, env)
+        is Var -> env.isBound(h.name) || h.name in bound || h.name == "input" || h.name == "data"
+        else -> canEval(h, env, bound)
     }
-    is ArrayTerm -> t.items.all { canEval(it, env) }
-    is SetTerm -> t.items.all { canEval(it, env) }
-    is ObjectTerm -> t.entries.all { canEval(it.first, env) && canEval(it.second, env) }
-    is Call -> t.args.all { canEval(it, env) }
+    is ArrayTerm -> canEvalAll(t.items, env, bound)
+    is SetTerm -> canEvalAll(t.items, env, bound)
+    is ObjectTerm -> canEvalAll(t.entries.flatMap { listOf(it.first, it.second) }, env, bound)
+    is Call -> canEvalAll(t.args, env, bound)
     is ArrayCompr, is SetCompr, is ObjectCompr, is TemplateString -> true
+}
+
+/**
+ * Returns true if [evalList] can evaluate all [items]. It takes the items in the same order as [evalList]:
+ * each item that it can evaluate binds the vars in its ref paths, and these vars count as bound for the other items.
+ */
+private fun canEvalAll(items: List<Term>, env: Env, bound: Set<String>): Boolean {
+    var b = bound
+    var waiting = items
+    while (waiting.isNotEmpty()) {
+        val (ready, rest) = waiting.partition { canEval(it, env, b) }
+        if (ready.isEmpty()) return false
+        b = b + ready.flatMap { refPathVars(it) }
+        waiting = rest
+    }
+    return true
+}
+
+/** The vars in the ref paths of [t]. The evaluation of [t] binds them, because the walk of a ref enumerates them. */
+private fun refPathVars(t: Term): Set<String> = when (t) {
+    is Ref -> refPathVars(t.head) + t.path.flatMap { p ->
+        when (p) {
+            is Var -> setOf(p.name)
+            is ArrayTerm, is ObjectTerm -> mutableSetOf<String>().also { collectVars(p, it, includeClosures = false) }
+            else -> refPathVars(p)
+        }
+    }
+    is ArrayTerm -> t.items.flatMap { refPathVars(it) }.toSet()
+    is SetTerm -> t.items.flatMap { refPathVars(it) }.toSet()
+    is ObjectTerm -> t.entries.flatMap { refPathVars(it.first) + refPathVars(it.second) }.toSet()
+    is Call -> t.args.flatMap { refPathVars(it) }.toSet()
+    else -> emptySet()
 }
 
 /**
