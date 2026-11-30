@@ -53,10 +53,4 @@ internal class Ctx(
 
     /** The result of each user function call, by (function path, args). See [callUserFunction]. */
     val functionResults = Cache<Pair<List<String>, List<Value>>, Value>()
-
-    /**
-     * The rule nodes that the evaluator computes now. If a rule needs its own value, the node is in this set already.
-     * Then the evaluator stops with a recursion error. See [ruleValue].
-     */
-    val rulesInProgress = HashSet<RuleNode>()
 }

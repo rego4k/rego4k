@@ -1,0 +1,25 @@
+# Recursion through a `with` context. OPA finds the recursion when it compiles the modules.
+# rego4k finds it when it evaluates the query, and gives the same error code.
+# The expected error codes come from OPA 1.23.0.
+cases:
+- note: "recursion/a rule through a with modifier of data"
+  modules:
+  - |
+    package p
+    t := 1 if { data.p.t with data.d as 1 }
+  query: "x := data.p.t"
+  want_error_code: rego_recursion_error
+- note: "recursion/a rule in the value of a with modifier"
+  modules:
+  - |
+    package p
+    r if { true with input as data.p.r }
+  query: "x := data.p.r"
+  want_error_code: rego_recursion_error
+- note: "recursion/a function through a with modifier"
+  modules:
+  - |
+    package p
+    f(x) := y if { y := data.p.f(x) with input as 1 }
+  query: "x := data.p.f(1)"
+  want_error_code: rego_recursion_error

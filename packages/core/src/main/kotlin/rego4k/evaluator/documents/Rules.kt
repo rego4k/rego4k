@@ -23,18 +23,18 @@ import rego4k.parser.body
  * ```rego
  * p := q
  * q := p
- * # ruleValue(p) puts p in ctx.rulesInProgress, and evaluates q. ruleValue(q) evaluates p.
- * # p is in ctx.rulesInProgress already: "rule data.example.p is recursive".
+ * # ruleValue(p) puts p in ctx.query.inProgress, and evaluates q. ruleValue(q) evaluates p.
+ * # p is in ctx.query.inProgress already: "rule data.example.p is recursive".
  * ```
  */
 internal fun Evaluator.ruleValue(node: RuleNode, prefix: List<Value>, ctx: Ctx): DocTree? = ctx.ruleValues.getOrCompute(node) {
-    if (!ctx.rulesInProgress.add(node)) throw RegoException(RegoException.RECURSION, "rule ${ruleName(prefix)} is recursive")
+    if (!ctx.query.inProgress.add(node)) throw RegoException(RegoException.RECURSION, "rule ${ruleName(prefix)} is recursive")
     try {
         val rules = node.rules.filter { it.kind != RuleKind.FUNCTION }
         if (rules.all { it.kind == RuleKind.SINGLE && it.suffix.isEmpty() }) completeRuleValue(rules, prefix, ctx)
         else partialRuleValue(rules, prefix, ctx)
     } finally {
-        ctx.rulesInProgress.remove(node)
+        ctx.query.inProgress.remove(node)
     }
 }
 

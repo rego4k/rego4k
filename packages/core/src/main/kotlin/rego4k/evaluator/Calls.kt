@@ -109,6 +109,7 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
  * The `else` chain of each rule works as for other rules (see [evalRuleChain]).
  * All the solutions of all the rules must give the same value. If not, it is a conflict.
  * If there is no solution, the value comes from the `default` function, if there is one.
+ * If the function needs itself, also in a `with` context, the evaluator stops with a recursion error.
  *
  * ```rego
  * f(x) := x + 1
@@ -126,31 +127,37 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
  */
 internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, ctx: Ctx): Value? =
     ctx.functionResults.getOrCompute(path to args) {
-        val rules = node.rules.filter { it.kind == RuleKind.FUNCTION }
-        var result: Value? = null
-        for (r in rules.filter { !it.isDefault }) {
-            for (branch in r.elseChain) {
-                var any = false
-                val env = Env()
-                unifyItems(branch.head.args!!, args, 0, ctx, env) {
-                    evalBody(branch.body, 0, ctx, env) {
-                        any = true
-                        evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env) { v ->
-                            if (result != null && result != v) throw RegoException.conflict(
-                                r.rule.location, "function data.${path.joinToString(".")} produced conflicting values for the same inputs",
-                            )
-                            result = v
-                            true
-                        }
+        if (!ctx.query.inProgress.add(node)) throw RegoException(RegoException.RECURSION, "function data.${path.joinToString(".")} is recursive")
+        try { functionValue(path, node, args, ctx) } finally { ctx.query.inProgress.remove(node) }
+    }
+
+/** The value of the function at [path] for [args], or null. See [callUserFunction]. */
+private fun Evaluator.functionValue(path: List<String>, node: RuleNode, args: List<Value>, ctx: Ctx): Value? {
+    val rules = node.rules.filter { it.kind == RuleKind.FUNCTION }
+    var result: Value? = null
+    for (r in rules.filter { !it.isDefault }) {
+        for (branch in r.elseChain) {
+            var any = false
+            val env = Env()
+            unifyItems(branch.head.args!!, args, 0, ctx, env) {
+                evalBody(branch.body, 0, ctx, env) {
+                    any = true
+                    evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env) { v ->
+                        if (result != null && result != v) throw RegoException.conflict(
+                            r.rule.location, "function data.${path.joinToString(".")} produced conflicting values for the same inputs",
+                        )
+                        result = v
+                        true
                     }
                 }
-                if (any) break
             }
+            if (any) break
         }
-        if (result == null) {
-            rules.firstOrNull { it.isDefault }?.let { d ->
-                evalTerm(d.rule.head.value ?: Scalar(Bool.TRUE), ctx, Env()) { result = it; false }
-            }
-        }
-        result
     }
+    if (result == null) {
+        rules.firstOrNull { it.isDefault }?.let { d ->
+            evalTerm(d.rule.head.value ?: Scalar(Bool.TRUE), ctx, Env()) { result = it; false }
+        }
+    }
+    return result
+}
