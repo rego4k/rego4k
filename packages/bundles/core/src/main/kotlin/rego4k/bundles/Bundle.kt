@@ -6,6 +6,7 @@ import rego4k.RegoFileName
 import rego4k.ast.Module
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
+import rego4k.bundles.archives.BundleArchive
 import rego4k.bundles.archives.Tar
 import rego4k.bundles.errors.BundleException
 import rego4k.bundles.files.DataFile
@@ -15,13 +16,7 @@ import rego4k.bundles.files.Roots
 import rego4k.values.*
 import java.io.InputStream
 import java.io.OutputStream
-import java.nio.file.Files
 import java.nio.file.Path
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
-import kotlin.io.path.invariantSeparatorsPathString
-import kotlin.io.path.isRegularFile
-import kotlin.io.path.readText
 
 /**
  * An OPA bundle: the policy and the data of one deployment. A bundle is a `.tar.gz` file or a directory.
@@ -75,36 +70,33 @@ data class Bundle(
     val roots: Roots get() = manifest?.roots ?: Roots.ALL
 
     /** Writes the bundle as a `.tar.gz` file. The same bundle always gives the same bytes. */
-    fun write(out: OutputStream) {
-        GZIPOutputStream(out).let { gzip ->
-            writeTar(gzip)
-            gzip.finish()
-        }
-    }
+    fun write(out: OutputStream) = BundleArchive.write(files().mapValues { it.value.toByteArray() }, out)
 
     /** Writes the files of the bundle as an uncompressed tar archive. The same bundle always gives the same bytes. */
-    internal fun writeTar(out: OutputStream) {
-        val files = modules.entries.associate { (name, file) -> name.value to file.source } +
+    internal fun writeTar(out: OutputStream) = Tar.write(files().mapValues { it.value.toByteArray() }, out)
+
+    /** The text of each file of the bundle, by its path. [of] makes the same bundle from them. */
+    fun files(): Map<String, String> =
+        modules.entries.associate { (name, file) -> name.value to file.source } +
             dataFiles.entries.associate { (name, file) -> name.value to file.text } +
             listOfNotNull(manifest?.let { Manifest.FILE_NAME to it.text })
-        Tar.write(files.mapValues { it.value.toByteArray() }, out)
-    }
 
     companion object {
-        /** Reads a bundle from a `.tar.gz` file. */
-        fun read(input: InputStream): Bundle =
-            of(Tar.read(GZIPInputStream(input)).mapKeys { normalize(it.key) }.mapValues { String(it.value) })
+        /** Reads a bundle from a `.tar.gz` file. A signed bundle causes a [BundleException]: see [of]. */
+        fun read(input: InputStream): Bundle = of(text(BundleArchive.read(input)))
 
-        /** Reads a bundle from a directory. */
-        fun read(dir: Path): Bundle = Files.walk(dir).use { paths ->
-            of(paths.filter { it.isRegularFile() }.toList().associate { dir.relativize(it).invariantSeparatorsPathString to it.readText() })
-        }
+        /** Reads a bundle from a directory. A signed bundle causes a [BundleException]: see [of]. */
+        fun read(dir: Path): Bundle = of(text(BundleArchive.read(dir)))
 
-        /** The bundle of the files at their paths. It ignores the files that are not part of a bundle for rego4k. */
-        internal fun of(files: Map<String, String>): Bundle {
+        /**
+         * The bundle of the files at their paths. It ignores the files that rego4k does not use, for example `policy.wasm`.
+         * A signed bundle (`.signatures.json`) causes a [BundleException], because this function cannot verify it.
+         * To read a signed bundle, use `rego4k-bundles-signing`. A delta bundle (`patch.json`) also causes a [BundleException].
+         */
+        fun of(files: Map<String, String>): Bundle {
             for (path in files.keys) {
                 val name = path.substringAfterLast('/')
-                if (name == ".signatures.json") throw BundleException("signed bundles are not supported: $path")
+                if (name == ".signatures.json") throw BundleException("$path: to read a signed bundle, verify it with rego4k-bundles-signing")
                 if (name == "patch.json") throw BundleException("delta bundles are not supported: $path")
             }
             return Bundle(
@@ -114,8 +106,11 @@ data class Bundle(
             )
         }
 
-        /** Removes `/` and `./` at the start of a path in a tar archive. OPA writes paths such as `/data.json`. */
-        private fun normalize(path: String) = path.removePrefix("./").removePrefix("/")
+        /** The text of the files that a [Bundle] uses. Other files can be binary, for example `policy.wasm`. */
+        private fun text(files: Map<String, ByteArray>): Map<String, String> = files.filter { (path, _) ->
+            val name = path.substringAfterLast('/')
+            path == Manifest.FILE_NAME || name.endsWith(".rego") || DataFileName.isDataFile(path) || name == ".signatures.json" || name == "patch.json"
+        }.mapValues { String(it.value) }
 
         /** [data] with the document of [name] at the path of its directory. Two objects merge. Other values at the same path are a conflict. */
         private fun merge(data: Obj, name: DataFileName, document: Value): Obj =
