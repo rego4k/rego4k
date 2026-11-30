@@ -4,9 +4,20 @@ import rego4k.ast.term.*
 import rego4k.error.RegoException
 import rego4k.values.*
 
-// Unification of terms with terms and with values.
+// Unification of terms with terms and with values: `=`, `:=`, function args, and patterns in refs and `some ... in`.
 
-/** Returns true if [t] can be evaluated to values now. Unbound vars can occur only in ref paths. */
+/**
+ * Returns true if [t] can be evaluated to values now. Each var that [t] needs must be bound, but a var in a ref path
+ * can be unbound, because the walk of the ref enumerates it. A comprehension can always be evaluated:
+ * the compiler made sure that its vars are bound or local.
+ *
+ * ```rego
+ * x               # true only if x is bound
+ * input.a[i]      # true: i can be unbound
+ * [x, 1]          # true only if x is bound
+ * count(x)        # true only if x is bound
+ * ```
+ */
 internal fun Evaluator.canEval(t: Term, env: Env): Boolean = when (t) {
     is Scalar -> true
     is Var -> env.isBound(t.name) || t.name == "input" || t.name == "data"
@@ -21,6 +32,18 @@ internal fun Evaluator.canEval(t: Term, env: Env): Boolean = when (t) {
     is ArrayCompr, is SetCompr, is ObjectCompr, is TemplateString -> true
 }
 
+/**
+ * Unifies the terms [a] and [b], and calls [k] for each way that they become equal.
+ * - If [a] and [b] are both arrays or both objects, and one of them cannot be evaluated, unify them element by element.
+ *   See [unifyPairs].
+ * - If not, evaluate a side that can be evaluated, and match the other side against each of its values. See [unifyValue].
+ *
+ * ```rego
+ * x := [1, 2]                              # The right side can be evaluated. Match x against [1, 2]: x = [1, 2].
+ * [x, 2] = [1, y]                          # Neither side can be evaluated. Unify x with 1 and 2 with y.
+ * {"a": x, "b": 2} = {"b": y, "a": 1}      # The keys match, so unify x with 1 and 2 with y.
+ * ```
+ */
 internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (a is ArrayTerm && b is ArrayTerm && !(canEval(a, env) && canEval(b, env))) {
         if (a.items.size != b.items.size) return true
@@ -41,6 +64,18 @@ internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuati
     throw RegoException(RegoException.UNSAFE_VAR, "cannot unify ${a} with ${b}")
 }
 
+/**
+ * Unifies each pair of terms, with deferral. First the evaluator unifies a pair that has a side that can be evaluated.
+ * The bindings of that pair can make other pairs evaluable. A pair that cannot be evaluated waits for them.
+ *
+ * ```rego
+ * [x, y] = [y, 1]
+ * # The pairs are (x, y) and (y, 1).
+ * # 1. x and y are not bound, so (x, y) waits.
+ * # 2. 1 can be evaluated. Unify (y, 1): y = 1.
+ * # 3. Now y is bound. Unify (x, y): x = 1.
+ * ```
+ */
 internal fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (pairs.isEmpty()) return k()
     val idx = pairs.indexOfFirst { (x, y) -> canEval(x, env) || canEval(y, env) }.let { if (it < 0) 0 else it }
@@ -49,7 +84,17 @@ internal fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: 
     return unify(x, y, ctx, env) { unifyPairs(rest, ctx, env, k) }
 }
 
-/** Matches [t] as a pattern against [v]. Binds the unbound vars. */
+/**
+ * Matches the term [t] as a pattern against the value [v], and calls [k] if they match.
+ * It binds the vars of [t] that are not bound, and undoes the bindings after [k] returns.
+ *
+ * ```rego
+ * x               # If x is not bound, bind x = v. If x is bound, compare its value with v.
+ * [a, 2]          # v = [1, 2]: a = 1. v = [1, 3] or v = [1]: no match.
+ * {"k": a}        # v = {"k": 1}: a = 1. v = {"k": 1, "j": 2}: no match, because the keys must be the same.
+ * count(xs)       # Any other term: evaluate it, and compare each value with v.
+ * ```
+ */
 internal fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Continuation): Boolean = when (t) {
     is Var -> {
         val cur = env[t.name]
@@ -80,6 +125,7 @@ internal fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Cont
     else -> evalTerm(t, ctx, env) { tv -> if (tv == v) k() else true }
 }
 
+/** Matches each term of [terms], from index [i], against the value at the same index of [values]. Then calls [k]. */
 internal fun Evaluator.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (i == terms.size) return k()
     return unifyValue(terms[i], values[i], ctx, env) { unifyItems(terms, values, i + 1, ctx, env, k) }

@@ -133,7 +133,7 @@ internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args
             for (branch in r.elseChain) {
                 var any = false
                 val env = Env()
-                unifyArgs(branch.head.args!!, args, 0, ctx, env) {
+                unifyItems(branch.head.args!!, args, 0, ctx, env) {
                     evalBody(branch.body, 0, ctx, env) {
                         any = true
                         evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env) { v ->
@@ -155,9 +155,3 @@ internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args
         }
         result
     }
-
-/** Unifies each arg term of a function head, from index [i], with the value of the same arg. Then calls [k]. */
-internal fun Evaluator.unifyArgs(terms: List<Term>, args: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    if (i == terms.size) return k()
-    return unifyValue(terms[i], args[i], ctx, env) { unifyArgs(terms, args, i + 1, ctx, env, k) }
-}
