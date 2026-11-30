@@ -220,14 +220,19 @@ In these cases, rego4k gives a different result from OPA, on purpose:
 3. **A GitHub Actions build.** Run all the checks for each push and pull request: `./gradlew check` (with the OPA
    conformance suite and the cases of rego4k), the fuzz gate, and the benchmark with its thresholds. Run the long
    fuzz run with a new seed each night.
-4. **The builtins of a shaken bundle.** `Bundle.shake` keeps only the rules that an entrypoint can reach. It could also
+4. **Mutation testing.** Make small changes (mutants) to the code of rego4k on purpose, for example a changed operator
+   or a removed condition, and check that the tests find each one. A mutant that no test finds shows a gap in the
+   tests. Run each mutant against all the layers: the conformance cases, the fuzz gate, and the benchmark with its
+   thresholds (a mutant that makes rego4k much slower must fail the benchmark). Use a tool such as PIT for the JVM,
+   and run it each night, because it is slow.
+5. **The builtins of a shaken bundle.** `Bundle.shake` keeps only the rules that an entrypoint can reach. It could also
    list the builtins that those rules call, so that an engine gets only those builtins.
-5. **`http.send` on an http4k `HttpHandler`.** A replacement for the `http.send` builtin in `rego4k-http4k`, that sends
+6. **`http.send` on an http4k `HttpHandler`.** A replacement for the `http.send` builtin in `rego4k-http4k`, that sends
    each request to an `HttpHandler` that the application gives. A test can then give an in-memory handler, so a policy
    that calls `http.send` runs in the same process with no network. A production engine can give an http4k client,
    with its own filters for authentication, time-outs and metrics. Because a later builtin replaces an earlier one
    with the same name, the application adds it after `Builtins.stdlib`.
-6. **Pure and impure builtins.** See "A query result can be reproduced".
+7. **Pure and impure builtins.** See "A query result can be reproduced".
    - Make the two kinds types: `Builtin.Pure` and `Builtin.Impure`. A pure builtin gets a supertype of
      `BuiltinContext` that has the timestamp of the query, and that can call only pure builtins. Give each builtin of
      `Builtins.stdlib` its kind, and put the impure builtins in a separate `Builtins` value.
@@ -244,7 +249,7 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    - Add a pure mode to `Rego`, which rejects impure builtins when they are registered.
    - Check if `json.verify_schema` and `json.match_schema` fetch remote schemas. OPA marks them as non-deterministic
      for that reason. If rego4k never fetches, they are pure.
-7. **Signed decisions.** Sign the output of a query, so that a reader can prove which policy gave which output for
+8. **Signed decisions.** Sign the output of a query, so that a reader can prove which policy gave which output for
    which input, and when. The signed output has these fields:
    - the output, as JSON;
    - the timestamp of the query (see "A query result can be reproduced");
@@ -261,10 +266,10 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-bundles-signing` now. Move
    them to a module that bundle signing and decision signing can both use. Compare the format with existing formats,
    for example in-toto attestations and DSSE envelopes, before you choose.
-8. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
+9. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
-9. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+10. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 
