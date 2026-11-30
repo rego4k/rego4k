@@ -76,12 +76,12 @@ fun benchTask(name: String, main: String, desc: String, graal: Boolean = false, 
         args(opaTestsDir.get().asFile.absolutePath, benchDir.get().asFile.absolutePath, benchTools.asFile.absolutePath, *extra)
         (project.findProperty("benchArgs") as String?)?.let { args(it.split(' ')) }
     }
-benchTask("benchPrepare", "rego4k.bench.PrepareKt", "Converts conformance cases to benchmark cases and builds them to wasm")
-benchTask("benchJvm", "rego4k.bench.JvmBenchKt", "Times rego4k and OPA wasm (GraalWasm) on the GraalVM JDK", graal = true)
+benchTask("benchPrepare", "rego4k.bench.cases.PrepareKt", "Converts conformance cases to benchmark cases and builds them to wasm")
+benchTask("benchJvm", "rego4k.bench.timings.JvmBenchKt", "Times rego4k and OPA wasm (GraalWasm) on the GraalVM JDK", graal = true)
     .configure { jvmArgs("-XX:ReservedCodeCacheSize=1g", "-XX:-UseCodeCacheFlushing") }
-benchTask("benchJvmHotspot", "rego4k.bench.JvmBenchKt", "Times rego4k only on the default (HotSpot) JDK", false, "--engines=rego4k", "--out=jvm-hotspot.json")
-benchTask("benchNative", "rego4k.bench.NativeBenchKt", "Times native OPA (opa run --server)")
-benchTask("benchReport", "rego4k.bench.ReportKt", "Writes build/bench/report.html")
+benchTask("benchJvmHotspot", "rego4k.bench.timings.JvmBenchKt", "Times rego4k only on the default (HotSpot) JDK", false, "--engines=rego4k", "--out=jvm-hotspot.json")
+benchTask("benchNative", "rego4k.bench.timings.NativeBenchKt", "Times native OPA (opa run --server)")
+benchTask("benchReport", "rego4k.bench.reports.ReportKt", "Writes build/bench/report.html")
 
 // The full benchmark. Each engine runs in its own long-lived worker.
 // The workers run interleaved, one chunk at a time (see `Interleave.kt`).
@@ -93,7 +93,7 @@ tasks.register<JavaExec>("bench") {
     description = "Times native OPA (default and tuned), and rego4k and OPA wasm on GraalVM, interleaved. Then writes the report."
     dependsOn(fetchOpaTests, fetchBenchTools, "classes")
     classpath = runtimeClasspath
-    mainClass.set("rego4k.bench.InterleaveKt")
+    mainClass.set("rego4k.bench.timings.InterleaveKt")
     finalizedBy("benchReport")
     doFirst {
         // Do not merge the results from an earlier run into the report of this run.
@@ -114,4 +114,4 @@ tasks.register<JavaExec>("bench") {
 }
 
 // Diagnostic: ./gradlew -q wasmProbe -PbenchArgs="--case=0000"
-benchTask("wasmProbe", "rego4k.bench.WasmProbeKt", "Times the wasm policy of one case on GraalWasm in detail", graal = true)
+benchTask("wasmProbe", "rego4k.bench.timings.WasmProbeKt", "Times the wasm policy of one case on GraalWasm in detail", graal = true)

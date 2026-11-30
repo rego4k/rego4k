@@ -1,5 +1,6 @@
-package rego4k.bench
+package rego4k.bench.engines
 
+import rego4k.bench.*
 import org.graalvm.polyglot.Context
 import org.graalvm.polyglot.Engine
 import org.graalvm.polyglot.Source

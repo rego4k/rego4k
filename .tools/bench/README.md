@@ -47,19 +47,19 @@ To do a smoke test, run `./gradlew bench -PbenchArgs="--passes=2 --chunks=3" -Pw
 
 ## How it works
 
-- **Cases** (`Prepare.kt`). Each case has the modules of the conformance case and `package __bench` with
+- **Cases** (`cases/Prepare.kt`). Each case has the modules of the conformance case and `package __bench` with
   `__q contains {<bindings>} if { <query> }`. Thus all engines evaluate the same rule, `data.__bench.__q`.
   Before the benchmark times an engine on a case, it compares the result of the engine with the `want_result` of the suite.
   The report shows wrong results and unsupported cases as coverage. The benchmark does not time them.
-- **rego4k** (`JvmBench.kt`). The harness compiles the policy one time and prepares the query one time (`Compiled.prepare`).
+- **rego4k** (`timings/JvmBench.kt`). The harness compiles the policy one time and prepares the query one time (`Compiled.prepare`).
   It parses the input and the data before the timing starts. Each evaluation is `Prepared.eval(input, data)`.
-- **OPA wasm** (`OpaWasm.kt`). The harness uses GraalWasm through the polyglot API. It implements the host side of the OPA wasm ABI
+- **OPA wasm** (`engines/OpaWasm.kt`). The harness uses GraalWasm through the polyglot API. It implements the host side of the OPA wasm ABI
   (`env.memory`, `opa_abort`, `opa_println`, `opa_builtinN`). It uses the `opa_eval` fast path:
   1. It parses the data into the heap one time.
   2. For each evaluation, it writes the input JSON to memory, evaluates the policy, and reads the result JSON back.
 
   If a policy needs builtins that the host must supply (`sprintf`, `crypto.*`, ...), the report shows the case as unsupported.
-- **Native OPA** (`NativeBench.kt`). The harness starts `opa run --server` for each case visit. The time is the
+- **Native OPA** (`timings/NativeBench.kt`). The harness starts `opa run --server` for each case visit. The time is the
   `timer_rego_query_eval_ns` metric of the server. This metric is only the evaluation of a cached prepared query.
   The harness does not use `opa bench`. `opa bench` calls `b.StartTimer()`/`b.StopTimer()` around each evaluation.
   Each of these calls stops the world (`runtime.ReadMemStats`). Thus, on a machine with many cores, a 1 s benchmark takes approximately 30 s of wall time.
@@ -71,7 +71,7 @@ To do a smoke test, run `./gradlew bench -PbenchArgs="--passes=2 --chunks=3" -Pw
      The warm-up measures windows of 10 ms (20 ms in pass 0). It stops when 3 consecutive windows (10 in pass 0)
      are not more than 3% faster than the best window, or after 2 s (8 s in pass 0).
   3. The harness runs a loop for `sampleMs`. The mean time per evaluation in this loop is the sample.
-- **Statistics** (`Report.kt`).
+- **Statistics** (`reports/Report.kt`).
   - The report calculates the median of the samples for each case.
   - The suite figure is the geometric mean of the per-case ratios to native OPA. It has a bootstrap CI over the cases.
   - The report also calculates the same figure for each pass, with a t-interval across the passes.
