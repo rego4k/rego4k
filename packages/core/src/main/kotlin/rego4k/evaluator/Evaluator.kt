@@ -8,6 +8,7 @@ import rego4k.compiler.compiled.RuleNode
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.QueryState
+import rego4k.evaluator.rules.NodeRule
 import rego4k.values.Value
 import java.util.IdentityHashMap
 
@@ -23,8 +24,8 @@ internal typealias ValueContinuation = (Value) -> Boolean
 /**
  * Evaluates compiled queries against a [CompiledPolicy], its base data and the given builtins.
  * The class holds the state. The other files of this package hold the evaluation as extension functions, one file
- * for each part: `Bodies.kt`, `With.kt`, `Terms.kt`, `Refs.kt`, `Documents.kt`,
- * `VirtualDocuments.kt`, `Rules.kt`, `Calls.kt` and `Unification.kt`.
+ * for each part: `Bodies.kt`, `With.kt`, `Terms.kt`, `Calls.kt` and `Unification.kt`. The package `documents` reads
+ * the data document, and the package `rules` evaluates rules.
  *
  * The evaluator uses continuation-passing style (CPS). An evaluation function does not return a list of solutions.
  * It calls a continuation `k` one time for each solution, then returns. For a body, `k` is a [Continuation], and the
@@ -54,8 +55,11 @@ class Evaluator internal constructor(
 ) {
     internal val root: RuleNode get() = policy.root
 
-    /** The memo for [appearsInData]. It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
+    /** The memo for [rego4k.evaluator.documents.appearsInData]. It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
     internal val appearsInDataMemo = IdentityHashMap<RuleNode, Boolean>()
+
+    /** The memo for [rego4k.evaluator.rules.nodeRules]. It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
+    internal val nodeRulesMemo = IdentityHashMap<RuleNode, List<NodeRule>>()
 
     /**
      * Evaluates [query] and returns one map of bindings for each distinct solution, in the order of the solutions.

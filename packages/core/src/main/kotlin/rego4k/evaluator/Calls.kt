@@ -9,7 +9,8 @@ import rego4k.values.*
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.FunctionOverride
-import rego4k.evaluator.documents.hasFunctions
+import rego4k.evaluator.rules.hasFunctions
+import rego4k.evaluator.rules.evaluateOnce
 import rego4k.parser.body
 
 // Calls: builtins, user functions and `with` overrides of functions.
@@ -138,8 +139,7 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
  */
 internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, expected: Value?, ctx: Ctx): Value? =
     ctx.functionResults.getOrCompute(Triple(path, args, expected)) {
-        if (!ctx.query.inProgress.add(node)) throw RegoException(RegoException.RECURSION, "function data.${path.joinToString(".")} is recursive")
-        try { functionValue(path, node, args, expected, ctx) } finally { ctx.query.inProgress.remove(node) }
+        evaluateOnce(node to args, ctx, { "function data.${path.joinToString(".")}" }) { functionValue(path, node, args, expected, ctx) }
     }
 
 /**

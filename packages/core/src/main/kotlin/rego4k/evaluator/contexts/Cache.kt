@@ -15,12 +15,23 @@ internal class Cache<K, V : Any> {
     private val values = HashMap<K, Any>()
 
     /** The cached result for [key]. If there is no result, calls [compute] and caches the result, also if it is null. */
-    @Suppress("UNCHECKED_CAST") // Each value in the map is a V, or Undefined.
     fun getOrCompute(key: K, compute: () -> V?): V? {
-        values[key]?.let { return if (it === Undefined) null else it as V }
+        if (key in this) return this[key]
         val v = compute()
-        values[key] = v ?: Undefined
+        put(key, v)
         return v
+    }
+
+    /** Returns true if the cache has a result for [key], also if the result is undefined. */
+    operator fun contains(key: K) = values.containsKey(key)
+
+    /** The cached result for [key], or null if it is undefined or not in the cache. */
+    @Suppress("UNCHECKED_CAST") // Each value in the map is a V, or Undefined.
+    operator fun get(key: K): V? = values[key]?.let { if (it === Undefined) null else it as V }
+
+    /** Caches the result [v] for [key]. Null is an undefined result. */
+    fun put(key: K, v: V?) {
+        values[key] = v ?: Undefined
     }
 
     /** The marker for an undefined result. */

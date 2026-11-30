@@ -2,7 +2,6 @@ package rego4k.evaluator.contexts
 
 import rego4k.compiler.compiled.RuleNode
 import rego4k.values.Value
-import rego4k.evaluator.documents.DocTree
 
 /**
  * The evaluation context: the documents that a query sees, and the caches of the values that it computed from them.
@@ -45,10 +44,10 @@ internal class Ctx(
     /** The values of data documents by path, for example `["example", "allow"]`. See [docValue]. */
     val docValues = Cache<List<Value>, Value>()
 
-    /** The value of the rules of each node. See [ruleValue]. */
-    val ruleValues = Cache<RuleNode, DocTree>()
+    /** The value of each evaluation of rules. See [rego4k.evaluator.rules.completeValue] and [rego4k.evaluator.rules.partialValue]. */
+    val ruleValues = Cache<RuleEvaluation, Value>()
 
-    /** The virtual document of each node. See [virtualDoc]. */
+    /** The virtual document of each node that has no rules. See [rego4k.evaluator.documents.virtualDoc]. */
     val virtualDocs = Cache<RuleNode, Value>()
 
     /**

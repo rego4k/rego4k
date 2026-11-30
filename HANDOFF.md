@@ -213,21 +213,26 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - `evaluator/`: A CPS evaluator over a mutable Env with undo.
   - `Evaluator.kt` holds the state and `query`. Its KDoc tells how the continuations work. The other files hold
     the evaluation as extension functions on `Evaluator`, one file for each part. `documents/` holds the parts that
-    make and read documents, and `contexts/` holds the state of an evaluation:
+    read documents, `rules/` holds the evaluation of rules, and `contexts/` holds the state of an evaluation:
     - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`.
     - `With.kt`: `with` modifiers.
     - `Terms.kt`: terms, comprehensions and template strings.
-    - `documents/Refs.kt`: refs, and the walk of a data ref along the rule tree.
-    - `documents/Documents.kt`: the data document, with the base data and the overrides.
-    - `documents/VirtualDocuments.kt`: the documents that the rules make (`DocTree`).
-    - `documents/Rules.kt`: rule values and the `else` chain. `documents/PartialDocBuilder.kt` collects the solutions of partial rules.
+    - `documents/Refs.kt`: refs, and the walk of a data ref along the rule tree and the base data (OPA's `evalTree`).
+    - `documents/Documents.kt`: the whole data document at a path, with the base data and the `with` overrides.
+    - `documents/VirtualDocuments.kt`: the whole document that the rules make at a path.
+    - `rules/Rules.kt`: complete rules and the `else` chain. `rules/PartialRules.kt`: partial rules, for all keys or
+      for the keys of a ref. `rules/PartialDocBuilder.kt` collects the solutions of partial rules.
     - `Calls.kt`: builtins and user functions.
     - `Unification.kt`: unification.
   - `contexts/Env.kt` holds the bindings with the undo trail. `contexts/Ctx.kt` holds the input, the `with` overrides and the caches.
-    `QueryState.kt`, `FunctionOverride.kt` and `Cache.kt` hold the parts of `Ctx`.
-  - `documents/Values.kt` and `documents/RuleNodes.kt` hold small helpers on values and rule nodes.
-  - Virtual documents are trees that know their leaves. A rule value is an opaque leaf. Sets merge.
-  - If base data and rules have the same path, the base data wins.
+    `QueryState.kt`, `FunctionOverride.kt`, `RuleEvaluation.kt` and `Cache.kt` hold the parts of `Ctx`.
+  - `documents/Values.kt` and `rules/RuleNodes.kt` hold small helpers on values and rule nodes.
+  - A ref evaluates only the rules that can give its keys, as OPA does. At a node with partial rules, the evaluator
+    unifies the keys of the ref with the head ref of each rule before it evaluates the body (`evalVirtualPartial`).
+    A partial rule with a var in its head ref includes the rules of the nodes below it. OPA ignores the `default`
+    rules and the `else` branches there.
+  - A ref with a pattern takes the keys of the base data first, then the keys of the rules.
+  - If base data and rules have the same path, the base data wins. OPA rejects such a policy.
   - Packages and the parents of functions exist as `{}`.
 - `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib` from the builtins of the categories.
   - Each category of builtins in the OPA policy reference has a package, for example `strings/`, `numbers/` and `tokens/`.

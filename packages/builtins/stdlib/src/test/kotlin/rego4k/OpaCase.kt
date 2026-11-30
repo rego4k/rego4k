@@ -29,9 +29,9 @@ fun main(args: Array<String>) {
                 }
                 dump(compiled.compiled.root, "data")
                 val tc = OpaConformanceTest()
-                val m = OpaConformanceTest::class.java.getDeclaredMethod("check", Map::class.java)
+                val m = OpaConformanceTest::class.java.getDeclaredMethod("check", Map::class.java, Rego::class.java)
                 m.isAccessible = true
-                m.invoke(tc, c)
+                m.invoke(tc, c, engine)
                 println("PASS")
             } catch (e: Throwable) {
                 val cause = (e as? java.lang.reflect.InvocationTargetException)?.targetException ?: e

@@ -10,6 +10,12 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.evalTerm
 import rego4k.evaluator.unifyValue
+import rego4k.evaluator.rules.completeValue
+import rego4k.evaluator.rules.hasCompleteRules
+import rego4k.evaluator.rules.hasValueRules
+import rego4k.evaluator.rules.nodeRules
+import rego4k.evaluator.rules.partialValue
+import rego4k.ast.RuleKind
 
 // Refs: a walk along the path of a ref, in a value, in the input, or in the data document.
 
@@ -81,42 +87,91 @@ internal fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, en
 }
 
 /**
- * Evaluates a ref into `data`. The walk follows the rule tree from [node] while it can, and adds each key to [prefix].
- * It stops at the first node that has value rules, at the end of the path, at a `with` override, or at a pattern.
- * There, it computes the whole document at [prefix] with [docValue], and walks the rest of the path in that value.
- * Thus the evaluator computes only the rules that the ref can reach.
+ * Evaluates a ref into `data`, as OPA does (`evalTree`). The walk follows the rule tree and the base data together.
+ * [node] is the node of the rule tree at the data path [prefix], or null if there is none, and [i] is the index of
+ * the next key in [path]:
+ * - At the end of the path, or at a path that a `with` override replaces, the value is the whole document at [prefix]
+ *   (see [docValue]). The walk continues in it. Where the rule tree has no node, the walk does the same, if no `with`
+ *   override of data applies. If one applies, the walk continues to the end of the path, because an override at a
+ *   longer path has priority over the merged value at [prefix].
+ * - At a node with value rules, the rules give the value. See [evalRules].
+ * - A key that is a pattern takes the keys of the base data first, and then the keys of the child nodes that the base
+ *   data does not have, in their order.
+ * - Any other key selects the child node with that key, or else the base data at that key.
+ *
+ * Thus the evaluator computes only the rules that the ref can select.
  *
  * ```rego
  * package example
  * roles := {"alice": "admin", "bob": "dev"}
+ * limits[k] := 1 if some k in input.keys
  *
  * data.example.roles[name]
- * # 1. At the root node, the key "example" names a child node. Go to that node. The prefix is ["example"].
- * # 2. At node `example`, the key "roles" names a child node. Go to it. The prefix is ["example", "roles"].
- * # 3. Node `roles` has rules. Compute docValue(["example", "roles"]) = {"alice": "admin", "bob": "dev"}.
- * # 4. walkPath walks the rest of the path, [name]. name is a pattern, so name = "alice", then name = "bob".
+ * # The keys "example" and "roles" select child nodes. Node roles has rules, so their value gives
+ * # name = "alice", then name = "bob".
+ *
+ * data.example[r]
+ * # r is a pattern. The base data has no keys at ["example"], so r = "limits", then r = "roles".
  *
  * data.users["1"]
- * # At the root node, "users" does not name a child node: it is only in the base data.
- * # Compute docValue(["users"]) and walk the rest of the path, ["1"], in it.
+ * # The rule tree has no node "users": it is only in the base data. Walk docValue(["users"]) with the key "1".
  * ```
  */
-internal fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode, prefix: ArrayList<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
-    if (i == path.size || node.hasValueRules || isOverridden(prefix, ctx) || isPattern(path[i], env)) {
+internal fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode?, prefix: ArrayList<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
+    if (i == path.size || isOverridden(prefix, ctx) || (node == null && ctx.dataOverrides.isEmpty())) {
         val v = docValue(prefix.toList(), ctx) ?: return true
         return walkPath(v, path, i, ctx, env, k, dataKeys = true)
     }
-    return evalTerm(path[i], ctx, env) { key ->
-        val name = when (key) { is Str -> key.value; is Num -> key.toString(); else -> null }
-        val child = name?.let { node.children[it] }
-        if (child != null) {
-            prefix.add(Str(name))
-            val r = evalDataRef(path, child, prefix, i + 1, ctx, env, k)
+    if (node != null && node.hasValueRules) return evalRules(path, node, prefix.toList(), i, ctx, env, k)
+    fun descend(key: Value): Boolean {
+        prefix.add(key)
+        try {
+            return evalDataRef(path, (key as? Str)?.let { node?.children?.get(it.value) }, prefix, i + 1, ctx, env, k)
+        } finally {
             prefix.removeAt(prefix.size - 1)
-            r
-        } else {
-            val v = docValue(prefix + key, ctx)
-            if (v == null) true else walkPath(v, path, i + 1, ctx, env, k, dataKeys = true)
         }
     }
+    val p = path[i]
+    if (!isPattern(p, env)) return evalTerm(p, ctx, env) { descend(it) }
+    val base = baseDoc(prefix.toList(), ctx)
+    val ruleKeys = node?.children.orEmpty().keys.map { Str(it) }.filter { base?.index(it) == null }.sorted()
+    return (base == null || forEachKeyValue(base) { key, _ -> unifyValue(p, key, ctx, env) { descend(key) } }) &&
+        ruleKeys.all { key -> unifyValue(p, key, ctx, env) { descend(key) } }
+}
+
+/**
+ * Evaluates the rest of a data ref at [node], which has value rules at the data path [prefix], as OPA does
+ * (`evalVirtual`). [i] is the index of the next key in [path].
+ * - Complete rules give one value (see [completeValue]). The walk continues in it.
+ * - Partial rules: if the path ends or the next key is a pattern, the value of all the rules. If not, for each value of
+ *   the next key, the value of the rules that can give the keys of the ref (see [partialValue]).
+ * - If the base data or a `with` override has a value at [prefix] too, the value is the whole document, and the base
+ *   data has priority. OPA rejects such a policy.
+ *
+ * ```rego
+ * package example
+ * roles[name] := "dev" if some name in input.devs
+ * roles.bob := 1 / 0
+ *
+ * data.example.roles.alice      # Only the first rule can give the key "alice". The second rule is not evaluated.
+ * data.example.roles[name]      # name is a pattern: all the rules are evaluated.
+ * ```
+ */
+private fun Evaluator.evalRules(path: List<Term>, node: RuleNode, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
+    if (baseDoc(prefix, ctx) != null) return docValue(prefix, ctx)?.let { walkPath(it, path, i, ctx, env, k, dataKeys = true) } ?: true
+    if (node.hasCompleteRules) return completeValue(node, prefix, ctx)?.let { walkPath(it, path, i, ctx, env, k) } ?: true
+    val p = path.getOrNull(i)
+    if (p == null || isPattern(p, env)) return walkPath(partialValue(node, prefix, emptyList(), ctx), path, i, ctx, env, k)
+    val length = nodeRules(node).maxOf { it.ref.size + if (it.rule.kind == RuleKind.MULTI) 1 else 0 }
+    return evalTerm(p, ctx, env) { key ->
+        val keys = (listOf(key) + path.subList(i + 1, path.size).map { knownKey(it, env) }).take(length).dropLastWhile { it == null }
+        partialValue(node, prefix, keys, ctx).index(key)?.let { walkPath(it, path, i + 1, ctx, env, k) } ?: true
+    }
+}
+
+/** The value of the ref key [t] if it has one without an evaluation: a constant or a bound var. If not, null. */
+private fun knownKey(t: Term, env: Env): Value? = when (t) {
+    is Scalar -> t.value
+    is Var -> env[t.name]
+    else -> null
 }
