@@ -70,38 +70,32 @@ The conformance suite is the test of this. `./gradlew test` downloads it and run
 ### A query result can be reproduced
 
 A policy decides. A test must prove that it decides correctly, and an audit must show why it decided. Both need the
-same result each time. Thus each builtin has one of three kinds:
+same result each time. Thus each builtin is pure or impure:
+- **`Builtin.Pure`** depends only on its arguments and on the timestamp of the query. For example `count`, `sprintf`,
+  `regex.match`, `time.now_ns`, the expiry checks of `io.jwt.decode_verify` and of x509 certificates, and the `time.*`
+  builtins in UTC. Also `print`, `trace` and `test.sleep`: they write output or wait, but they do not change a result.
+- **`Builtin.Impure`** depends on something more:
+  - **randomness:** `rand.intn`, `uuid.rfc4122`, and `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`, because their
+    `ES*` and `PS*` signatures use a random value;
+  - **the network:** `http.send` and `net.lookup_ip_addr`;
+  - **the host:** `opa.runtime`;
+  - **the time zone data:** the `time.*` builtins with a named zone, with `"Local"`, or with a zone abbreviation such
+    as `MST`. The rules of named zones come from the time zone data of the JVM, and they change when it changes.
 
-| Kind | What it reads | Examples |
-|---|---|---|
-| `Pure` | only its arguments | `count`, `sprintf`, `regex.match`, `yaml.unmarshal`. Also `print`, `trace` and `test.sleep`: they write output or wait, but they do not change a result. |
-| `ImplicitInput` | its arguments and named seeds | `time.now_ns`, `io.jwt.decode_verify` with no `time` constraint and `crypto.x509.parse_and_verify_certificates` (seed `nowNanos`); `rand.intn`, `uuid.rfc4122`, and `io.jwt.encode_sign` with `ES*` or `PS*` (seed `randomSeed`); the time zone `"Local"` (seed `zoneId`); `opa.runtime` (seed `runtime`) |
-| `Impure` | the outside world | `http.send`, `net.lookup_ip_addr` |
+The timestamp of the query is an input, like `input` itself. The application gives it to the query, and all calls of
+`time.now_ns` in one query give the same value, as in OPA. A random seed is not such an input: the values that come
+from a seed depend on the algorithm and on the order of the calls, and both can change between versions.
 
-A seed is an input like `input` itself. The runtime gives a supplier for each seed, and `BuiltinContext.seeds` calls the
-supplier the first time that a builtin asks for the seed. The query gives back the seeds that it used. If a builtin
-asks for a seed that has no supplier, the call fails.
-
-A value that comes from a seed depends only on the seed and on the call, not on the order of the calls. For example,
-`rand.intn(str, n)` is a hash of (`randomSeed`, `str`, `n`). The order in which the evaluator calls builtins can change
-between versions of rego4k, so a random stream would not give the same values again. This also gives OPA's rule: the
-same arguments give the same value in one query.
-
-To reproduce the result of a query that calls no `Impure` builtin, store these items:
+To reproduce the result of a query that calls no impure builtin, store these items:
 - the version of the policy, for example the hash of its bundle (see `Bundle.hash`);
-- the input, and the data that the query got;
-- the seeds that the query used;
-- the version of rego4k and of its builtins, because a fix can change a result. The rules of named time zones come
-  from the time zone data of the JVM, so its version is a part of the runtime too.
+- the input, the data that the query got, and the timestamp;
+- the version of rego4k and of its builtins, because a fix can change a result.
 
-Then the same policy, the same inputs and the same seeds give the same result. As in OPA, each seed is read one time
-for each query: all calls of `time.now_ns` in one query give the same value. A policy cannot measure time inside one
-query, for example the time of an `http.send`. That is correct: a policy decides, and the application measures.
-
-The kinds are types: `Builtin.Pure`, `Builtin.ImplicitInput` and `Builtin.Impure`. A pure builtin gets a supertype of
-`BuiltinContext` that has no seeds, and that can call only other pure builtins. A runtime can declare that it is
-reproducible: then it rejects each `Impure` builtin when the builtin is registered. Nothing can stop a builtin that
-calls the network on purpose. The kinds prevent mistakes, not malice. See [Next](#next).
+A pure builtin gets a supertype of `BuiltinContext`. It has the timestamp, and it can call only other pure builtins,
+for example `rego.parse_module` calls `yaml.unmarshal`. A runtime can declare that it is pure: then it rejects each
+impure builtin when the builtin is registered. Nothing can stop a pure builtin that calls the network on purpose.
+The kinds prevent mistakes, not malice. A policy cannot measure time inside one query, for example the time of an
+`http.send`. That is correct: a policy decides, and the application measures. See [Next](#next).
 
 ### Documents are Values. JSON is at the edge
 
@@ -232,18 +226,18 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    that calls `http.send` runs in the same process with no network. A production engine can give an http4k client,
    with its own filters for authentication, time-outs and metrics. Because a later builtin replaces an earlier one
    with the same name, the application adds it after `Builtins.stdlib`.
-6. **Pure, implicit-input and impure builtins.** See "A query result can be reproduced".
-   - Make the three kinds types: `Builtin.Pure`, `Builtin.ImplicitInput` (with the names of the seeds that it needs)
-     and `Builtin.Impure`. Give each builtin of `Builtins.stdlib` its kind. A pure builtin gets a supertype of
-     `BuiltinContext` that has no seeds and can call only pure builtins.
-   - Give `Rego` the suppliers of the seeds, with defaults for production: `nowNanos` from `InstantSource.system()`,
-     `randomSeed` from `SecureRandom`, `zoneId` from the host, and `runtime`. A query gives back the seeds that it used.
-     A replay gives the stored seeds.
-   - Derive each random value from the seed and the call, not from a stream. For ECDSA, derive the nonce from the seed
-     and the message, as in RFC 6979.
-   - Add a reproducible mode to `Rego`, which rejects `Impure` builtins.
-   - Today `BuiltinContext` reads `System.currentTimeMillis()`, `rand.intn` uses `ThreadLocalRandom`, and
-     `crypto.x509.parse_and_verify_certificates` reads the JVM clock directly, so it ignores the time of the query.
+6. **Pure and impure builtins.** See "A query result can be reproduced".
+   - Make the two kinds types: `Builtin.Pure` and `Builtin.Impure`. A pure builtin gets a supertype of
+     `BuiltinContext` that has the timestamp of the query, and that can call only pure builtins. Give each builtin of
+     `Builtins.stdlib` its kind, and put the impure builtins in a separate `Builtins` value.
+   - Divide the `time.*` builtins. The pure builtins compute in UTC, and with the fixed offsets that the text of a
+     timestamp gives, such as `+02:00`. With a named zone, `"Local"` or a zone abbreviation, they fail with a clear
+     message. An impure set (for example `Builtins.timeZones`) replaces them with the full support of the time zone
+     data.
+   - Give `Rego` the timestamp of each query, with `InstantSource.system()` as the default for production. Today
+     `BuiltinContext` reads `System.currentTimeMillis()`, and `crypto.x509.parse_and_verify_certificates` reads the
+     JVM clock directly, so it ignores the time of the query.
+   - Add a pure mode to `Rego`, which rejects impure builtins when they are registered.
    - Check if `json.verify_schema` and `json.match_schema` fetch remote schemas. OPA marks them as non-deterministic
      for that reason. If rego4k never fetches, they are pure.
 7. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
