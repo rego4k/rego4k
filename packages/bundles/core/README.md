@@ -17,7 +17,7 @@ val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
 val shaken = bundle.shake(Rego(Builtins.stdlib + Builtins.yaml), "authz/allow")
 ```
 
-YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [`rego4k-yaml`](../../yaml/README.md).
+YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [`rego4k-builtins-yaml`](../../builtins/yaml/README.md).
 
 ## Gaps
 

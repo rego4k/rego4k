@@ -5,9 +5,9 @@ package rego4k.builtins
  * are builtins too. If two builtins have the same name, the later builtin replaces the earlier builtin.
  *
  * Core has no builtins. Two other modules supply them, as extension properties of `Builtins`:
- * - `Builtins.stdlib` is OPA's standard library, without the `yaml.*` builtins. It is in the `rego4k-stdlib` module.
+ * - `Builtins.stdlib` is OPA's standard library, without the `yaml.*` builtins. It is in the `rego4k-builtins-stdlib` module.
  *   To use it, `import rego4k.stdlib.stdlib`.
- * - `Builtins.yaml` holds the `yaml.*` builtins. It is in the `rego4k-yaml` module, because it is the only module
+ * - `Builtins.yaml` holds the `yaml.*` builtins. It is in the `rego4k-builtins-yaml` module, because it is the only module
  *   that depends on snakeyaml. To use it, `import rego4k.yaml.yaml`.
  *   If an engine does not have `yaml.unmarshal`, the parser cannot read a `# METADATA` block.
  *

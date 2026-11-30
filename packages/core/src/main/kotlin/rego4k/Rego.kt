@@ -17,7 +17,7 @@ import rego4k.parser.parseModule
  * http4k `Json` (Jackson, Gson, Moshi, ...).
  *
  * The engine has only the [builtins] that you give it. Operators such as `==` and `+` are builtins too.
- * The OPA standard library is one set of builtins (`Builtins.stdlib`, in the `rego4k-stdlib` module).
+ * The OPA standard library is one set of builtins (`Builtins.stdlib`, in the `rego4k-builtins-stdlib` module).
  * Your own builtins are the same as the standard ones. You can use them together with the standard library or in its place.
  *
  * ```
@@ -28,10 +28,10 @@ import rego4k.parser.parseModule
  */
 class Rego(private val builtins: Builtins = Builtins.NONE) {
 
-    /** Parses and compiles [modules]. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-yaml`). */
+    /** Parses and compiles [modules]. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-builtins-yaml`). */
     fun compile(modules: Map<RegoFileName, RegoFile>): Policy = compileModules(modules.map { (name, file) -> parse(name, file) })
 
-    /** Parses one module. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-yaml`). */
+    /** Parses one module. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-builtins-yaml`). */
     fun parse(name: RegoFileName, file: RegoFile): Module = RegoParser.parseModule(file.source, name.value, builtins)
 
     fun compileModules(modules: List<Module>): Policy = Policy(Compiler(::arity).compile(modules))

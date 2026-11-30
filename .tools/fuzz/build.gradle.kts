@@ -1,7 +1,7 @@
 plugins { id("fuzz") }
 
 dependencies {
-    implementation(project(":stdlib"))
-    implementation(project(":yaml"))
+    implementation(project(":builtins-stdlib"))
+    implementation(project(":builtins-yaml"))
     implementation(libs.snakeyaml.engine)
 }

@@ -49,7 +49,7 @@ data class Bundle(
     /**
      * The data document: the data files, each at the path of its directory.
      * If two files give different values at the same path, this function throws a [BundleException].
-     * A YAML file needs the `yaml.unmarshal` builtin in [rego] (`Builtins.yaml`, in `rego4k-yaml`).
+     * A YAML file needs the `yaml.unmarshal` builtin in [rego] (`Builtins.yaml`, in `rego4k-builtins-yaml`).
      */
     fun data(rego: Rego): Obj = dataFiles.toSortedMap(compareBy { it.value }).entries.fold(Obj.EMPTY) { data, (name, file) ->
         val document = file.document(name, rego)

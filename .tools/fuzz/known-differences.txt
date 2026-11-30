@@ -1,6 +1,6 @@
 # The known differences between rego4k and OPA, for the cases of `./gradlew fuzzGate` (seed 1).
 # Each line is `<case name><tab><kind>`. The gate fails for a difference that is not here (a regression), and for a
-# line here that is no longer a difference. After a fix, add a regression case to packages/stdlib/src/test/kotlin/rego4k/cases,
+# line here that is no longer a difference. After a fix, add a regression case to packages/builtins/stdlib/src/test/kotlin/rego4k/cases,
 # then run `./gradlew fuzzGate -Pupdate` to write this file again. See .tools/fuzz/README.md.
 g1-10/in-rule	OPA_ERROR
 g1-10/original	OPA_ERROR

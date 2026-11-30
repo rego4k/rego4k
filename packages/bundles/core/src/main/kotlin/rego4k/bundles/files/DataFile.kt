@@ -9,7 +9,7 @@ import rego4k.values.*
 /** The text of a data file in a bundle: JSON or YAML. [DataFileName] tells which. */
 @JvmInline
 value class DataFile(val text: String) {
-    /** The document in the file. A YAML file needs the `yaml.unmarshal` builtin in [rego] (`Builtins.yaml`, in `rego4k-yaml`). */
+    /** The document in the file. A YAML file needs the `yaml.unmarshal` builtin in [rego] (`Builtins.yaml`, in `rego4k-builtins-yaml`). */
     fun document(name: DataFileName, rego: Rego): Value = try {
         if (name.isJson) JsonReader.parse(text)
         else rego.compileModules(emptyList()).eval("yaml.unmarshal(input)", Str(text)) ?: throw BundleException("$name is not valid YAML")

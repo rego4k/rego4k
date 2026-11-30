@@ -25,7 +25,7 @@ object RegoParser {
 
     /**
      * Parses a module. The parser reads the YAML of `# METADATA` blocks with the `yaml.unmarshal` builtin of [builtins].
-     * If [builtins] has no `yaml.unmarshal` (see `rego4k-yaml`), a module with a `# METADATA` block is a parse error.
+     * If [builtins] has no `yaml.unmarshal` (see `rego4k-builtins-yaml`), a module with a `# METADATA` block is a parse error.
      */
     fun parseModule(source: String, file: String = "module.rego", builtins: Builtins = Builtins.NONE): Module =
         Grammar(file, source).parseModule(builtins)

@@ -26,7 +26,7 @@ class YamlBuiltinsTest {
     @Test
     fun `without yaml unmarshal, METADATA is a parse error that names the module to add`() {
         val e = assertThrows<RegoException> { Rego(Builtins.of(Builtin("equal", 2) { args -> Bool(args[0] == args[1]) })).compile(mapOf(RegoFileName("p.rego") to RegoFile(module))) }
-        assertEquals("p.rego:3: rego_parse_error: METADATA needs the yaml.unmarshal builtin (rego4k-yaml)", e.fullMessage)
+        assertEquals("p.rego:3: rego_parse_error: METADATA needs the yaml.unmarshal builtin (rego4k-builtins-yaml)", e.fullMessage)
     }
 
     @Test

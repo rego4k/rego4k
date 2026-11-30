@@ -30,8 +30,8 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | Module | Artifact | Contents |
 |---|---|---|
 | [`packages/core`](packages/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
-| [`packages/stdlib`](packages/stdlib/README.md) | `rego4k-stdlib` | OPA's standard library: `Builtins.stdlib`. |
-| [`packages/yaml`](packages/yaml/README.md) | `rego4k-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
+| [`packages/builtins/stdlib`](packages/builtins/stdlib/README.md) | `rego4k-builtins-stdlib` | OPA's standard library: `Builtins.stdlib`. |
+| [`packages/builtins/yaml`](packages/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
 | [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`). |
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
@@ -52,7 +52,7 @@ Rego(Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}")
 Rego(Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))   // only your own
 ```
 
-The standard library is not privileged. `rego4k-stdlib` uses only the public API of core. Thus a builtin that you
+The standard library is not privileged. `rego4k-builtins-stdlib` uses only the public API of core. Thus a builtin that you
 write can do everything that a standard builtin can do. To change a standard builtin, add one with the same name:
 the later builtin replaces the earlier one.
 
@@ -87,10 +87,10 @@ If an application needs different behaviour, it can replace one builtin by name.
 
 ### YAML is optional
 
-snakeyaml has a large CVE surface, so only `rego4k-yaml` uses it. YAML support is the `yaml.*` builtins. Other code
+snakeyaml has a large CVE surface, so only `rego4k-builtins-yaml` uses it. YAML support is the `yaml.*` builtins. Other code
 uses `yaml.unmarshal` if the engine has it:
 - The parser reads `# METADATA` annotation blocks with it. Without it, a block is a parse error that names
-  `rego4k-yaml`. The annotations do not disappear silently.
+  `rego4k-builtins-yaml`. The annotations do not disappear silently.
 - `http.send` decodes YAML responses with it. Without it, the body is not decoded.
 
 ### The parser uses parser4k

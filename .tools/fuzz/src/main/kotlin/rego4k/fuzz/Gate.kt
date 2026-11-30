@@ -42,6 +42,6 @@ private const val GATE_SEED = 1
 
 private const val HEADER = """# The known differences between rego4k and OPA, for the cases of `./gradlew fuzzGate` (seed $GATE_SEED).
 # Each line is `<case name><tab><kind>`. The gate fails for a difference that is not here (a regression), and for a
-# line here that is no longer a difference. After a fix, add a regression case to packages/stdlib/src/test/kotlin/rego4k/cases,
+# line here that is no longer a difference. After a fix, add a regression case to packages/builtins/stdlib/src/test/kotlin/rego4k/cases,
 # then run `./gradlew fuzzGate -Pupdate` to write this file again. See .tools/fuzz/README.md.
 """
