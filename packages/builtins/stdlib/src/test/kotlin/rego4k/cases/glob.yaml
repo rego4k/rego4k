@@ -1,0 +1,74 @@
+# The `glob.match` builtin. OPA uses gobwas/glob v1.1.0. The expected results come from OPA 1.23.0.
+cases:
+- note: "glob/an empty class is a syntax error"
+  query: 'x := glob.match("[]a]", [], "]")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 2: could not parse range"
+- note: "glob/an empty negated class is a syntax error"
+  query: 'x := glob.match("[!]a]", [], "b")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 3: could not parse range"
+- note: "glob/a range with no hi character is a syntax error"
+  query: 'x := glob.match("[a-]", [], "a")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 4: unexpected end of input"
+- note: "glob/a range with a hi character less than lo is a syntax error"
+  query: 'x := glob.match("[a-]]", [], "a")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 5: range hi character is less than lo"
+- note: "glob/a range and characters in one class is a syntax error"
+  query: 'x := glob.match("[a-zb]", [], "a")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 5: expected close range character"
+- note: "glob/an unclosed brace is a syntax error"
+  query: 'x := glob.match("{é,b", [], "a")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 5: unclosed `{`"
+- note: "glob/a trailing backslash is a syntax error"
+  query: 'x := glob.match("a\\", [], "a")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 2: trailing backslash"
+- note: "glob/a syntax error makes the call undefined"
+  query: 'x := glob.match("[", [], "a")'
+  want_result: []
+- note: "glob/only ! negates a class"
+  query: 'x := [glob.match("[^a-c]x", [], "bx"), glob.match("[^a-c]x", [], "^x"), glob.match("[^a-c]x", [], "-x"), glob.match("[!a-c]", [], "b"), glob.match("[!a-c]", [], "d")]'
+  want_result:
+  - x: [false, true, true, false, true]
+- note: "glob/a backslash escapes a character of a class"
+  query: 'x := [glob.match("[\\]]", [], "]"), glob.match("[a\\-z]", [], "-"), glob.match("[a\\-z]", [], "b")]'
+  want_result:
+  - x: [true, true, false]
+- note: "glob/a delimiter must be one rune"
+  query: 'x := glob.match("a", ["ab"], "a")'
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "glob.match: operand 2 must be array of runes but got array containing string"
+- note: "glob/an empty delimiter is not a rune"
+  query: 'x := glob.match("a", [""], "a")'
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "glob.match: operand 2 must be array of runes but got array containing string"
+- note: "glob/a class matches a delimiter, but a star and a question mark do not"
+  query: 'x := [glob.match("[!a]", ["/"], "/"), glob.match("[.-.]", ["."], "."), glob.match("?", ["/"], "/"), glob.match("*.b", ["."], "a.c.b"), glob.match("**.b", ["."], "a.c.b")]'
+  want_result:
+  - x: [true, true, false, false, true]
+- note: "glob/an empty array of delimiters gives the delimiter ., and null gives no delimiter"
+  query: 'x := [glob.match("*", [], "a.b"), glob.match("*", null, "a.b"), glob.match("?", [], "."), glob.match("?", null, ".")]'
+  want_result:
+  - x: [false, true, false, true]
+- note: "glob/alternatives"
+  query: 'x := [glob.match("{a,}b", [], "b"), glob.match("{}b", [], "b"), glob.match("a}", [], "a}"), glob.match("a,b", [], "a,b"), glob.match("{a,{b,c}d}", [], "cd")]'
+  want_result:
+  - x: [true, true, true, true, true]
+- note: "glob/runes that are not ASCII"
+  query: 'x := glob.match("é[é-ü]?", ["😀"], "éüx")'
+  want_result:
+  - x: true
