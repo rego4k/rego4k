@@ -227,6 +227,9 @@ cases:
   query: "true"
   want_error_code: rego_parse_error
   want_error: "rule argument list must take at least one argument"
+- note: "parser/a negative number as the value of some in"
+  query: "some -1 in [-1]"
+  want_result: [{}]
 - note: "parser/whitespace after a unary minus"
   input: {"a": 2}
   query: "x := [- 1, - input.a, 1 -1]"
