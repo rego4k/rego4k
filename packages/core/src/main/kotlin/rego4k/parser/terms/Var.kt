@@ -1,0 +1,12 @@
+package rego4k.parser.terms
+
+import parser4k.Parser
+import parser4k.map
+import rego4k.ast.terms.Term
+import rego4k.ast.terms.Var
+import rego4k.parser.Grammar
+import rego4k.parser.identifier
+import rego4k.parser.parser
+
+/** A variable. Each `_` becomes a new wildcard variable. */
+internal val Grammar.variable: Parser<Term> by parser { identifier.map { if (it == "_") newWildcard() else Var(it) } }

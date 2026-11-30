@@ -1,0 +1,86 @@
+package rego4k.parser
+
+import parser4k.Output
+import parser4k.Parser
+import parser4k.inOrder
+import parser4k.map
+import parser4k.oneOf
+import parser4k.optional
+import rego4k.values.Bool
+import rego4k.ast.Body
+import rego4k.ast.Head
+import rego4k.ast.Rule
+import rego4k.ast.Span
+import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Term
+import rego4k.parser.terms.term
+
+/** `default p := value`, or `default f(x) := value`. */
+internal val Grammar.defaultRule: Parser<Rule> by parser {
+    Parser { input ->
+        val out = inOrder(keyword("default"), space, headRef, optional(functionArgs), headValue).parse(input) ?: return@Parser null
+        val (_, _, ref, args, value) = out.payload
+        val (assign, v) = value
+        val span = Span(input.offset, out.nextInput.offset)
+        Output(Rule.Default(Head(ref, args, key = null, value = v, assign = assign), location = location(input.offset), span = span), out.nextInput)
+    }
+}
+
+/**
+ * A rule with a body: `p := v if { ... }`, `p contains x if { ... }`, `f(x) := y if { ... }`, `p if { ... }`, ...
+ * Each part of the head is optional, but the rule must have at least one of: arguments, `contains`, a value, a body.
+ * `else` branches can come after the rule.
+ */
+internal val Grammar.definedRule: Parser<Rule> by parser {
+    Parser { input ->
+        val loc = location(input.offset)
+        val ref = headRef.parse(input) ?: return@Parser null
+        var cur = ref.nextInput
+        val args = functionArgs.parse(cur)?.also { cur = it.nextInput }
+        val contains = inOrder(lineSpace, keyword("contains"), space, term).parse(cur)?.also { cur = it.nextInput }
+        val value = headValue.parse(cur)?.also { cur = it.nextInput }
+        val body = ruleBody.parse(cur)?.also { cur = it.nextInput }
+        if (args == null && contains == null && value == null && body == null) return@Parser fail(cur, "rule")
+        val elses = mutableListOf<Else>()
+        while (true) {
+            val e = elseClause.parse(cur) ?: break
+            elses += e.payload
+            cur = e.nextInput
+        }
+
+        val head = Head(
+            ref = ref.payload,
+            args = args?.payload,
+            key = contains?.payload?.let { (_, _, _, key) -> key },
+            value = value?.payload?.second,
+            assign = value?.payload?.first ?: false,
+        )
+        // Each `else` branch is a rule with the same head and its own value (true if it has none) and body.
+        val elseRule = elses.foldRight(null as Rule.Defined?) { branch, next ->
+            val (assign, v) = branch.value ?: (false to Scalar(Bool.TRUE))
+            Rule.Defined(head.copy(value = v, assign = assign), branch.body, elseRule = next, location = loc)
+        }
+        Output(Rule.Defined(head, body?.payload ?: emptyList(), elseRule = elseRule, location = loc, span = Span(input.offset, cur.offset)), cur)
+    }
+}
+
+/** `if { ... }`, `if expression`, or `{ ... }` on the same line. */
+private val Grammar.ruleBody: Parser<Body> by parser {
+    oneOf(
+        inOrder(space, keyword("if"), space, oneOf(braceBody, expr.map { listOf(it) })).map { (_, _, _, body) -> body },
+        inOrder(lineSpace, braceBody).map { (_, body) -> body },
+    )
+}
+
+/** An `else` branch: an optional value (`:=` or `=`) and an optional body. */
+private class Else(val value: Pair<Boolean, Term>?, val body: Body)
+
+private val Grammar.elseClause: Parser<Else> by parser {
+    Parser { input ->
+        val e = inOrder(space, keyword("else")).parse(input) ?: return@Parser null
+        var cur = e.nextInput
+        val value = headValue.parse(cur)?.also { cur = it.nextInput }
+        val body = ruleBody.parse(cur)?.also { cur = it.nextInput }
+        Output(Else(value?.payload, body?.payload ?: emptyList()), cur)
+    }
+}

@@ -106,7 +106,7 @@ The modules are:
 
 Each module has a `PackageDependenciesTest` (ArchUnit). It is the documentation of the package dependencies:
 - In core, the packages are layers. From the bottom up, they are `values`, `encodings`, `ast`, `errors`, `builtins`,
-  `parsing`, `compiled`, `compiler`, `evaluation` and `rego4k`. The KDoc of the test tells what each layer may use.
+  `parser`, `compiled`, `compiler`, `evaluator` and `rego4k`. The KDoc of the test tells what each layer may use.
 - The test of each other module lists the packages of core that the module may use.
 - If you add a dependency between packages, change the test and tell why in its KDoc.
 
@@ -118,8 +118,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
   an engine, by name), `BuiltinContext`, `BuiltinException`, `OperandTypeException` and `BuiltinHalt`.
   `Arguments.kt` holds the functions that read the arguments of a builtin, for example `args.str(0)`.
   - A later builtin in `Builtins` replaces an earlier builtin with the same name.
-- `parsing/`: The parser4k grammar. `RegoParser` has the entry points.
-  - `parsing/`, `parsing/terms/` and `parsing/exprkinds/` have the same structure as the AST packages. The parser for an
+- `parser/`: The parser4k grammar. `RegoParser` has the entry points.
+  - `parser/`, `parser/terms/` and `parser/exprkinds/` have the same structure as the AST packages. The parser for an
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
     because each of them reads more than one AST class that starts in the same way.
   - Each parser is an extension property on `Grammar`, declared with `by parser { }`. `Grammar` holds the state of
@@ -137,7 +137,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
     a pattern into an equality in the body.
   - `safety/`: `Safety.kt` orders each body so that an expression comes after the expressions that bind its vars.
     `Outputs.kt` gives the vars that an expression binds. `Evaluable.kt` tells if a term can be evaluated.
-- `evaluation/`: A CPS evaluator over a mutable Env with undo.
+- `evaluator/`: A CPS evaluator over a mutable Env with undo.
   - `Evaluator.kt` holds the state and `query`. Its KDoc tells how the continuations work. The other files hold
     the evaluation as extension functions on `Evaluator`, one file for each part:
     - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`.

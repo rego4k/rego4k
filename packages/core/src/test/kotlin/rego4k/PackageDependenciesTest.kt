@@ -13,10 +13,10 @@ import org.junit.jupiter.api.Test
  * - `ast`: the syntax tree. A literal in the tree holds a Value.
  * - `errors`: `RegoException`. It holds the location of the error in the source.
  * - `builtins`: the API that a builtin uses.
- * - `parsing`: the parser. It calls the `yaml.unmarshal` builtin to read a `# METADATA` block.
+ * - `parser`: the parser. It calls the `yaml.unmarshal` builtin to read a `# METADATA` block.
  * - `compiled`: the output of the compiler: `CompiledPolicy`, `CompiledQuery`, `CompiledRule` and `RuleNode`.
  * - `compiler`: the compiler. It does not call builtins.
- * - `evaluation`: the evaluator. It evaluates the output of the compiler, not the compiler itself. It calls builtins.
+ * - `evaluator`: the evaluator. It evaluates the output of the compiler, not the compiler itself. It calls builtins.
  * - `rego4k`: `Rego`, the entry point. No other layer uses it.
  */
 class PackageDependenciesTest {
@@ -26,20 +26,20 @@ class PackageDependenciesTest {
     fun `the packages of core are layers`() {
         layeredArchitecture().consideringOnlyDependenciesInLayers()
             .layer("rego4k").definedBy("rego4k")
-            .layer("evaluation").definedBy("rego4k.evaluation..")
+            .layer("evaluator").definedBy("rego4k.evaluator..")
             .layer("compiler").definedBy("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety..")
             .layer("compiled").definedBy("rego4k.compiler.compiled..")
-            .layer("parsing").definedBy("rego4k.parsing..")
+            .layer("parser").definedBy("rego4k.parser..")
             .layer("builtins").definedBy("rego4k.builtins..")
             .layer("errors").definedBy("rego4k.errors..")
             .layer("ast").definedBy("rego4k.ast..")
             .layer("encodings").definedBy("rego4k.encodings..")
             .layer("values").definedBy("rego4k.values..")
             .whereLayer("rego4k").mayNotBeAccessedByAnyLayer()
-            .whereLayer("evaluation").mayOnlyAccessLayers("compiled", "builtins", "errors", "ast", "values")
+            .whereLayer("evaluator").mayOnlyAccessLayers("compiled", "builtins", "errors", "ast", "values")
             .whereLayer("compiler").mayOnlyAccessLayers("compiled", "errors", "ast", "values")
             .whereLayer("compiled").mayOnlyAccessLayers("ast", "values")
-            .whereLayer("parsing").mayOnlyAccessLayers("builtins", "errors", "ast", "encodings", "values")
+            .whereLayer("parser").mayOnlyAccessLayers("builtins", "errors", "ast", "encodings", "values")
             .whereLayer("builtins").mayOnlyAccessLayers("errors", "values")
             .whereLayer("errors").mayOnlyAccessLayers("ast")
             .whereLayer("ast").mayOnlyAccessLayers("values")

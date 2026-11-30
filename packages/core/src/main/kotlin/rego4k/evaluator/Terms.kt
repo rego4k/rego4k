@@ -1,0 +1,131 @@
+package rego4k.evaluator
+
+import rego4k.errors.RegoException
+import rego4k.values.RegoText
+import rego4k.ast.*
+import rego4k.ast.terms.*
+import rego4k.ast.exprkinds.*
+import rego4k.values.*
+
+// Terms: variables, collections, comprehensions, template strings and lists of terms.
+
+/**
+ * Evaluates the term [t] and calls [k] one time for each value. An undefined term does not call [k].
+ *
+ * ```rego
+ * input.users[_].name          # one value for each user with a name: see evalRef
+ * [x, y]                       # one array for each combination of the values of x and y
+ * [v | some v in [2, 1, 2]]    # one value, [2, 1, 2]: a comprehension collects all the solutions of its body
+ * {v | some v in [2, 1, 2]}    # one value, {1, 2}
+ * {v | some v in []}           # one value, {}: a comprehension is never undefined
+ * count([1, 2])                # one value, 2: see evalCall
+ * ```
+ *
+ * The body of a comprehension uses the [Env] of the term. Thus it sees the vars of the body around it.
+ */
+internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuation): Boolean = when (t) {
+    is Scalar -> k(t.value)
+    is Var -> {
+        val v = env[t.name]
+        when {
+            v != null -> k(v)
+            t.name == "input" -> ctx.input?.let(k) ?: true
+            t.name == "data" -> docValue(emptyList(), ctx)?.let(k) ?: true
+            else -> throw RegoException(RegoException.INTERNAL, "var ${t.name} is unbound")
+        }
+    }
+    is Ref -> evalRef(t, ctx, env, k)
+    is ArrayTerm -> evalList(t.items, ctx, env) { k(Arr(it)) }
+    is SetTerm -> evalList(t.items, ctx, env) { k(SetV(it)) }
+    is ObjectTerm -> evalList(t.entries.flatMap { listOf(it.first, it.second) }, ctx, env) { vs ->
+        k(Obj((vs.indices step 2).map { vs[it] to vs[it + 1] }))
+    }
+    is ArrayCompr -> {
+        val out = ArrayList<Value>()
+        evalBody(t.body, 0, ctx, env) { evalTerm(t.head, ctx, env) { out += it; true } }
+        k(Arr(out))
+    }
+    is SetCompr -> {
+        val out = ArrayList<Value>()
+        evalBody(t.body, 0, ctx, env) { evalTerm(t.head, ctx, env) { out += it; true } }
+        k(SetV(out))
+    }
+    is ObjectCompr -> evalObjectCompr(t, ctx, env, k)
+    is Call -> {
+        val arity = arityOf(t.opName) ?: t.args.size
+        evalCall(t, arity, ctx, env, k)
+    }
+    is TemplateString -> k(Str(t.parts.joinToString("") { part -> if (part is String) part else placeholderText(part, ctx, env) }))
+}
+
+/**
+ * Evaluates an object comprehension. If two solutions give the same key with different values, it is a conflict.
+ *
+ * ```rego
+ * {k: 1 | some k in ["a", "b"]}                 # {"a": 1, "b": 1}
+ * {k: v | some v in [1, 2]; k := "a"}           # conflict: "a" gets 1 and 2
+ * ```
+ */
+private fun Evaluator.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
+    val out = LinkedHashMap<Value, Value>()
+    evalBody(t.body, 0, ctx, env) {
+        evalTerm(t.key, ctx, env) { key ->
+            evalTerm(t.value, ctx, env) { value ->
+                val prev = out.put(key, value)
+                if (prev != null && prev != value) throw RegoException.conflict(null, "object keys must be unique")
+                true
+            }
+        }
+    }
+    return k(Obj(out.toList()))
+}
+
+/**
+ * The text of one placeholder of a template string: a [Term], or an [Expr] with `with` modifiers.
+ * The evaluator uses the first value of the placeholder. A string goes in without quotes, and other values go in
+ * as Rego text. An undefined placeholder gives `<undefined>`.
+ *
+ * ```rego
+ * $"a{[1, 2][_]}b"              # "a1b"
+ * $"n={[1, "s"]} s={"s"}"       # "n=[1, \"s\"] s=s"
+ * $"a{input.nope}b"             # "a<undefined>b"
+ * ```
+ */
+private fun Evaluator.placeholderText(part: Any, ctx: Ctx, env: Env): String {
+    val values = ArrayList<Value>()
+    if (part is Expr) {
+        val term = (part.kind as TermExpr).term
+        applyWiths(part.with, 0, ctx, ctx, env) { c -> evalTerm(term, c, env) { values += it; true } }
+    } else evalTerm(part as Term, ctx, env) { values += it; true }
+    val first = values.firstOrNull() ?: return "<undefined>"
+    return if (first is Str) first.value else RegoText.format(first)
+}
+
+/**
+ * Evaluates [terms] and calls [k] with one list of values for each combination.
+ * The order of evaluation is not always left to right. First the evaluator takes a term that [canEval] says it can
+ * evaluate now. Thus a ref can bind a var that another term of the list uses.
+ *
+ * ```rego
+ * a := [0, 5]
+ * x == a[x]
+ * # The args of `==` are [x, a[x]]. x is not bound, but the ref a[x] can be evaluated.
+ * # 1. Evaluate a[x]. It binds x = 0 and gives 0, then x = 1 and gives 5.
+ * # 2. Evaluate x with each binding. The lists are [0, 0] and [1, 5]. Only [0, 0] is equal.
+ * ```
+ */
+internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<Value>) -> Boolean): Boolean {
+    val values = arrayOfNulls<Value>(terms.size)
+    val evaluated = BooleanArray(terms.size)
+    fun evalRemaining(remaining: Int): Boolean {
+        if (remaining == 0) return k(values.map { it!! })
+        var idx = -1
+        for (i in terms.indices) if (!evaluated[i] && canEval(terms[i], env)) { idx = i; break }
+        if (idx < 0) idx = evaluated.indexOfFirst { !it }
+        evaluated[idx] = true
+        val r = evalTerm(terms[idx], ctx, env) { values[idx] = it; evalRemaining(remaining - 1) }
+        evaluated[idx] = false
+        return r
+    }
+    return evalRemaining(terms.size)
+}
