@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Base64
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.stdlib.go.GoUrl
 
 /** The `crypto.x509.*` and `crypto.parse_private_keys` builtins. They produce JSON with the Go shape (`x509.Certificate`, `pkix.Name`, JWK). */
 internal object X509 {

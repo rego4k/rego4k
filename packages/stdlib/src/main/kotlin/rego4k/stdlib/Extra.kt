@@ -5,6 +5,8 @@ import rego4k.encodings.*
 import java.math.BigDecimal
 import java.math.BigInteger
 import rego4k.values.*
+import rego4k.stdlib.go.GoTime
+import rego4k.stdlib.codepoints.cps
 
 /** RFC 6902 JSON Patch for Rego values. Sets can be containers. */
 internal object JsonPatch {

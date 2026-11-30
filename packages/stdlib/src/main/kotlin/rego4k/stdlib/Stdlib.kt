@@ -21,7 +21,6 @@ private val stdlib by lazy {
                 X509.all +
                 HttpSend.all +
                 GlobsMatch.all +
-                GoTemplate.all +
                 JsonSchema.all +
                 RegoAst.all +
                 GraphQL.all
