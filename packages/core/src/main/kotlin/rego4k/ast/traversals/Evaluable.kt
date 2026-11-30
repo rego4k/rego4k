@@ -14,7 +14,7 @@ import rego4k.ast.terms.*
  * - The items of a composite and the args of a call are evaluated in an order that binds the ref vars first
  *   (see [evaluableAll]).
  * - A nested call is an expression of its own in OPA (`expandExpr`), before the expression that holds it.
- *   Thus the refs around it do not bind its vars.
+ *   Thus the refs around it do not bind its vars. But the earlier vars of a ref path bind the args of a call in the path.
  * - For a comprehension, [closureReady] tells if it can be evaluated. The refs around it do not bind its vars either.
  *
  * ```rego
@@ -24,6 +24,7 @@ import rego4k.ast.terms.*
  * [x, input.a[x]] # true: the ref binds x before the evaluator reads x
  * count(x)        # true only if x is bound
  * [input.a[x], count(x)] # true only if x is bound
+ * input.a[x][count(x)]   # true: x is bound before the call
  * ```
  */
 internal fun evaluable(t: Term, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean =
@@ -48,6 +49,8 @@ private class Evaluability(val isBound: (String) -> Boolean, val closureReady: (
             t.path.all { p ->
                 when (p) {
                     is Var, is ArrayTerm, is ObjectTerm -> { collectVars(p, pathVars, includeClosures = false); true }
+                    // OPA enumerates a call in a ref path as a var, and then checks the call. Thus the vars of the path bind its args.
+                    is Call -> all(p.args, boundInPath)
                     else -> term(p, boundInPath).also { pathVars += refPathVars(p) }
                 }
             }

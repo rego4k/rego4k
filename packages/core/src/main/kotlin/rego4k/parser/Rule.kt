@@ -10,7 +10,9 @@ import rego4k.values.Bool
 import rego4k.ast.Body
 import rego4k.ast.Head
 import rego4k.ast.Rule
+import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.Term
 import rego4k.parser.terms.term
 import rego4k.ast.sources.Span
@@ -72,9 +74,20 @@ internal val Grammar.definedRule: Parser<Rule> by parser {
 /** `if { ... }`, `if expression`, or `{ ... }` on the same line. */
 private val Grammar.ruleBody: Parser<Body> by parser {
     oneOf(
-        inOrder(space, keyword("if"), space, oneOf(braceBody, expr.map { listOf(it) })).map { (_, _, _, body) -> body },
+        inOrder(space, keyword("if"), space, ifBody).map { (_, _, _, body) -> body },
         inOrder(lineSpace, braceBody).map { (_, body) -> body },
     )
+}
+
+/**
+ * The body after `if`. As in OPA, it is one expression, unless the expression is a set literal that starts with `{`.
+ * Then the braces hold a body. Thus `if { a | b }` is a set comprehension, and `if { a }` is a body.
+ */
+private val Grammar.ifBody: Parser<Body> by parser {
+    Parser { input ->
+        val one = expr.parse(input)?.takeUnless { input.value.startsWith("{", input.offset) && (it.payload.kind as? TermExpr)?.term is SetTerm }
+        one?.let { Output(listOf(it.payload), it.nextInput) } ?: braceBody.parse(input)
+    }
 }
 
 /** An `else` branch: an optional value (`:=` or `=`) and an optional body. */

@@ -31,3 +31,7 @@ cases:
 - note: "evaluable/a ref in the path of a ref in an object"
   query: "{\"b\": x, \"c\": x[x[_][y]][x], \"xs\": \"a\"}; [input.c.b, data.d[x][2], input[0][\"xs\"]]"
   want_result: []
+- note: "evaluable/a var of a ref path binds the arg of a call in the path"
+  data: {"d":{"ab":[0,0,7],"c":[1]}}
+  query: "y := data.d[x][count(x)]"
+  want_result: [{"x":"ab","y":7}]

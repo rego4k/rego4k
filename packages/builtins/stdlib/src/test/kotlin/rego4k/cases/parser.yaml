@@ -32,3 +32,19 @@ cases:
   data: {"d":{"a":1}}
   query: "y := [x | data.d[x] == x | x]"
   want_error_code: rego_unsafe_var_error
+- note: "parser/a set comprehension after if is the body"
+  modules:
+  - |
+    package p
+    q contains [] if { input.xs["xs"] | data.d.b.c = _ }
+  data: {"d":{"b":["q","b"],"xs":[2]}}
+  query: "[] = data.p.q[_]"
+  want_result: [{}]
+- note: "parser/a set literal after if is a body in braces"
+  modules:
+  - |
+    package p
+    q if { input.x }
+  input: {"x": false}
+  query: "x := data.p"
+  want_result: [{"x":{}}]
