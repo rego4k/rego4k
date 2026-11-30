@@ -1,4 +1,4 @@
-package rego4k.stdlib
+package rego4k.stdlib.time
 
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -12,13 +12,18 @@ import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.go.GoTime
 
-internal object TimeBuiltins {
+/**
+ * The `time.*` builtins. They use the Go time layouts of [GoTime].
+ * This object also has `test.sleep`. OPA uses it in its tests, and its documentation does not show it.
+ */
+internal object Time {
     private fun intArg(args: List<Value>, i: Int): Long {
         val n = args.num(i)
         return n.toLongOrNull() ?: throw OperandTypeException("operand ${i + 1} must be integer number but got floating-point number")
     }
 
     val all = listOf(
+        Builtin("time.now_ns", 0) { Num(nowNanos) },
         Builtin("time.parse_ns", 2) { args ->
             val layout = args.str(0).let { GoTime.namedLayouts[it] ?: it }
             val ns = try { GoTime.parse(layout, args.str(1)) } catch (e: GoTime.ParseError) { throw BuiltinException("parsing time ${e.message}") }
@@ -82,6 +87,11 @@ internal object TimeBuiltins {
             }
             if (month < 0) { month += 12; year-- }
             Arr(listOf(year, month, day, hour, min, sec).map { Num(it) })
+        },
+        Builtin("test.sleep", 1) { args ->
+            val ns = GoTime.parseDuration(args.str(0))
+            Thread.sleep(ns.toLong() / 1_000_000)
+            Null
         },
     )
 }

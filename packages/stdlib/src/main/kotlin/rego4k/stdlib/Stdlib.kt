@@ -15,6 +15,13 @@ import rego4k.stdlib.objects.Objects
 import rego4k.stdlib.strings.Strings
 import rego4k.stdlib.regex.Regex
 import rego4k.stdlib.globs.Globs
+import rego4k.stdlib.bits.Bits
+import rego4k.stdlib.units.Units
+import rego4k.stdlib.semver.Semver
+import rego4k.stdlib.opa.Opa
+import rego4k.stdlib.tracing.Tracing
+import rego4k.stdlib.time.Time
+import rego4k.stdlib.http.Http
 
 private val stdlib by lazy {
     Builtins.of(
@@ -31,15 +38,18 @@ private val stdlib by lazy {
                 Encoding.all +
                 Regex.all +
                 Globs.all +
-                Misc.all +
+                Bits.all +
+                Units.all +
+                Semver.all +
+                Opa.all +
+                Tracing.all +
                 Net.all +
-                TimeBuiltins.all +
+                Time.all +
                 UriBuiltins.all +
-                Extra.all +
                 Tokens.all +
                 Aws.all +
                 Cryptography.all +
-                HttpSend.all +
+                Http.all +
                 RegoAst.all +
                 GraphQL.all
     )

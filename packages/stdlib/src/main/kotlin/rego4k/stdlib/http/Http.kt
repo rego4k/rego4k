@@ -1,4 +1,4 @@
-package rego4k.stdlib
+package rego4k.stdlib.http
 
 import rego4k.builtins.*
 import rego4k.encodings.*
@@ -9,10 +9,9 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import rego4k.values.*
 import rego4k.stdlib.go.GoTime
-import rego4k.stdlib.codepoints.cps
 
 /** `http.send`, with `java.net.http`. It supports the common request options. It accepts the caching options but ignores them. */
-internal object HttpSend {
+internal object Http {
     private val allowed = setOf(
         "method", "url", "body", "raw_body", "headers", "enable_redirect", "force_json_decode", "force_yaml_decode",
         "tls_use_system_certs", "tls_ca_cert", "tls_ca_cert_file", "tls_ca_cert_env_variable", "tls_client_cert",
