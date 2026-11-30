@@ -20,7 +20,7 @@ import rego4k.types.values
 /**
  * Examines the refs of one expression (`refChecker` in OPA): each key of a ref must be a key that the value can have.
  * For example, `input.a[0].b` is an error if `input.a` is an object. A var in a ref gets the type of the keys.
- * The check does not enter closures and `with` modifiers: the type checker examines them in other ways.
+ * The check does not enter comprehensions and `with` modifiers: the type checker examines them in other ways.
  */
 internal class RefChecker(private val env: TypeEnv, private val subjects: Map<String, Term>) {
     val errors = mutableListOf<RegoException>()
@@ -29,7 +29,8 @@ internal class RefChecker(private val env: TypeEnv, private val subjects: Map<St
         when (val k = e.kind) {
             is TermExpr -> k.term.let { t -> if (t is Call) t.args.forEach { visit(it, e.location) } else visit(t, e.location) }
             is Not -> visit(k.expr)
-            is Every -> listOfNotNull(k.key, k.value, k.domain).forEach { visit(it, e.location) }
+            // As in OPA, the check enters the body of `every`, but the type checker does not examine the body otherwise.
+            is Every -> { listOfNotNull(k.key, k.value, k.domain).forEach { visit(it, e.location) }; k.body.forEach(::visit) }
             is Logic -> { visit(k.left); visit(k.right) }
             is Block -> k.body.forEach(::visit)
             is SomeIn, is SomeDecl -> {}

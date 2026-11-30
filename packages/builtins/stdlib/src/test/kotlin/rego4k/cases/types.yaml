@@ -239,3 +239,16 @@ cases:
 - note: "types/the document input as a term, any type"
   query: "input, {\"a\"} in [{\"b\"}]"
   want_result: []
+# OPA checks the refs in the body of `every`, but it does not examine the types of the body otherwise.
+- note: "types/a ref into a boolean in every"
+  modules:
+  - |
+    package p
+
+    r0[input.xs] := true
+  query: "every y in [1] { some k, v in data.p.r0[z]; e := y }"
+  want_error_code: "rego_type_error"
+  want_error: "undefined ref: data.p.r0[z][k]"
+- note: "types/the types of an every body"
+  query: "every y in [1] { y = \"a\"; 1 = \"b\" }"
+  want_result: []
