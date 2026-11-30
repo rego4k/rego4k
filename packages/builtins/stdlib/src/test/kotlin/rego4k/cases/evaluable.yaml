@@ -62,3 +62,12 @@ cases:
   data: {"d":{"a":[2]}}
   query: "abs(data.d.a[j]) >= abs(j)"
   want_result: [{"j": 0}]
+- note: "evaluable/a nested call comes before the refs of its expression"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+  query: "x := data.p.r in time.date([1e-7, \"b\"])"
+  want_result: []

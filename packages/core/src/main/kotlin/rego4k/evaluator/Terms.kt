@@ -115,7 +115,13 @@ private fun Evaluator.placeholderText(part: Any, ctx: Ctx, env: Env): String {
 /**
  * Evaluates [terms] and calls [k] with one list of values for each combination.
  * The order of evaluation is not always left to right. First the evaluator takes a term that [canEval] says it can
- * evaluate now. Thus a ref can bind a var that another term of the list uses.
+ * evaluate now. Thus a ref can bind a var that another term of the list uses. Of these terms, a term with a call
+ * comes first: OPA moves each nested call into an expression before the expression that holds it (`expandExpr`).
+ *
+ * ```rego
+ * data.p.r in time.date(x)
+ * # OPA evaluates time.date(x) first. If it fails, OPA does not evaluate the rules of data.p.r.
+ * ```
  *
  * ```rego
  * a := [0, 5]
@@ -128,6 +134,7 @@ private fun Evaluator.placeholderText(part: Any, ctx: Ctx, env: Env): String {
 internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<Value>) -> Boolean): Boolean {
     val values = arrayOfNulls<Value>(terms.size)
     val evaluated = BooleanArray(terms.size)
+    val hasCall = BooleanArray(terms.size) { hasNestedCall(terms[it]) }
 
     /**
      * Evaluates the terms that are not evaluated yet. A term that binds no var and gives one value is evaluated in a
@@ -143,9 +150,11 @@ internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<
         try {
             var left = remaining
             var from = 0
+            var callsFrom = 0
             while (left > 0) {
-                var idx = (from until terms.size).firstOrNull { !evaluated[it] && canEval(terms[it], env) } ?: -1
-                if (idx < 0) idx = evaluated.indexOfFirst { !it } else from = idx + 1
+                val call = (callsFrom until terms.size).firstOrNull { hasCall[it] && !evaluated[it] && canEval(terms[it], env) }
+                var idx = call ?: (from until terms.size).firstOrNull { !evaluated[it] && canEval(terms[it], env) } ?: -1
+                if (idx < 0) idx = evaluated.indexOfFirst { !it } else if (call != null) callsFrom = idx + 1 else from = idx + 1
                 evaluated[idx] = true
                 done += idx
                 if (refPathVars(terms[idx]).any { !env.isBound(it) } || readsRules(terms[idx])) {
@@ -166,6 +175,16 @@ internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<
         }
     }
     return evalRemaining(terms.size)
+}
+
+/** Returns true if [t] has a call or a template string outside a comprehension. OPA makes a template string a call. */
+private fun hasNestedCall(t: Term): Boolean = when (t) {
+    is Call, is TemplateString -> true
+    is Ref -> hasNestedCall(t.head) || t.path.any(::hasNestedCall)
+    is ArrayTerm -> t.items.any(::hasNestedCall)
+    is SetTerm -> t.items.any(::hasNestedCall)
+    is ObjectTerm -> t.entries.any { hasNestedCall(it.first) || hasNestedCall(it.second) }
+    is Var, is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr -> false
 }
 
 /**
