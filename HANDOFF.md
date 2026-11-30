@@ -109,8 +109,10 @@ The modules are:
 - `.tools/bench`: The benchmark (see below).
 - `.tools/fuzz`: Differential testing against native OPA. `./gradlew fuzz -Pseed=1 -Pcount=10000` generates programs,
   evaluates them in rego4k and in OPA, and writes the differences to `build/fuzz/`. See `.tools/fuzz/README.md`.
-  - `./gradlew fuzzGate` compares a fixed run (10000 programs, about 20 s) with `known-differences.txt`.
-    `./gradlew check` does not run it, because it needs the opa binary.
+  - `./gradlew fuzzGate` compares a fixed run (5000 programs, about 27 s) with `known-differences.txt`.
+    Each line has a digest of both outcomes, so a known difference that changes also fails the gate.
+  - `./gradlew fuzzNightly` runs 50000 programs with the date as the seed, for a scheduled run.
+    `./gradlew check` does not run these two tasks, because they need the opa binary.
   - The pre-commit hook (`.githooks`, set with `git config core.hooksPath .githooks`) runs `./gradlew check fuzzGate`.
     A fixed difference needs a case in `packages/builtins/stdlib/src/test/kotlin/rego4k/cases/`.
 - `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).

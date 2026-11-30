@@ -64,7 +64,7 @@ fun main(argv: Array<String>) {
     println(tally.profile())
     val known = flags["known"]?.let { File(it) }
     if (known == null) report(tally, opa, workers, out)
-    else if (!gate(tally.differences.values.flatten().associate { (item, d) -> item.case.name to d.kind }, known, "update" in flags)) exitProcess(1)
+    else if (!gate(tally.differences.values.flatten().associate { (item, d) -> item.case.name to d }, known, "update" in flags)) exitProcess(1)
 }
 
 /**

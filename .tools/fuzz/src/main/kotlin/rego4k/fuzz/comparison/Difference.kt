@@ -56,4 +56,5 @@ fun differenceOf(rego4k: Outcome, opa: Outcome): Difference? {
     return kind?.let { Difference(it, rego4k, opa) }
 }
 
-private val BUILTIN_ERRORS = setOf("eval_builtin_error", "eval_type_error")
+/** The codes of builtin errors. Only for these codes, the comparison also compares the messages. */
+val BUILTIN_ERRORS = setOf("eval_builtin_error", "eval_type_error")

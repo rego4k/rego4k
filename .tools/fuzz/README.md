@@ -27,17 +27,31 @@ Thus the fuzzer makes random combinations and compares rego4k with OPA.
 
 ## The fuzz gate
 
-`./gradlew fuzzGate` runs 10000 generated programs (seed 1, about 37000 cases), and compares the differences with
-`known-differences.txt`. It takes about 20 s. The pre-commit hook (`.githooks/pre-commit`) runs it in the devcontainer,
+`./gradlew fuzzGate` runs 5000 generated programs (seed 1, about 23000 cases), and compares the differences with
+`known-differences.txt`. It takes about 27 s. The pre-commit hook (`.githooks/pre-commit`) runs it in the devcontainer,
 together with `./gradlew check`.
+
+Each line of `known-differences.txt` has the case, the kind of the difference and a digest of the outcomes of both
+engines. The digest holds what the comparison compares: the solutions, the error code and the message of a builtin
+error. Thus the gate also sees a known difference whose values or error change.
 - A new difference fails the gate. It is a regression.
+- A known difference with a different kind or digest fails the gate. Examine it: the change can be a regression.
 - A known difference that is gone also fails the gate. If a fix removed it, do these steps:
   1. Add a regression case to `packages/builtins/stdlib/src/test/kotlin/rego4k/cases/`, with the result of OPA.
   2. Run `./gradlew fuzzGate -Pupdate` to write `known-differences.txt` again.
   3. Commit the fix, the case and the new list together. The list must only get shorter.
-- If a change to the generator changes the cases, run `./gradlew fuzzGate -Pupdate`, and examine the new list.
+- If a change to the generator or to the comparison changes the cases, run `./gradlew fuzzGate -Pupdate`, and examine the new list.
 
-`known-differences.txt` holds the differences that are not fixed yet, mainly differences of the parser and of the order of the safety check.
+The gate is deterministic: the same code gives the same list. A run of rego4k that takes more than 5 s can make the
+gate fail on a slow machine. The pools of the gate do not have the regex patterns of `-Pslow` for this reason.
+
+## The nightly run
+
+`./gradlew fuzzNightly` runs 50000 generated programs with a new seed each day: the date, for example 20261130.
+Thus it finds differences that the fixed seed of the gate does not find. Run it from a schedule, for example each night,
+and examine the report in `build/fuzz-nightly/`. It does not fail for a difference. To run the programs of an earlier
+night again, give its seed: `./gradlew fuzzNightly -Pseed=20261130`. To examine one program of the night, use
+`./gradlew fuzz -Pseed=20261130 -Pcase=N`.
 
 ## Modes
 
@@ -69,9 +83,10 @@ the compiler. These rules make this possible:
 - A later expression uses each var that `some` or `every` declares.
 
 With a probability of 0.2% (`Generator.FAULT`), a term breaks these rules on purpose. Thus some programs have a compile error.
-The fuzzer prints the share of each outcome of OPA. For 1000 programs of seed 1 (3586 cases), OPA gives solutions for
-36.1% of the cases, no solution for 54.3%, and an error for 9.6% (`rego_type_error` 5.1%, `rego_unsafe_var_error` 2.6%,
-`eval_conflict_error` 1.6%). The old generator, without types, gave solutions for 2.9% and a compile error for 85.2%.
+The fuzzer prints the share of each outcome of OPA. For 1000 programs of seed 1 (4699 cases), OPA gives solutions for
+33.0% of the cases and no solution for 47.2%. A compile error occurs in 11.6% (`rego_type_error` 7.7%,
+`rego_unsafe_var_error` 3.0%, others 0.9%). An error at evaluation time occurs in 8.2%, mostly builtin errors in the
+transformation `strict`. The old generator, without types, gave solutions for 2.9% of the cases and a compile error for 85.2%.
 
 #### Builtins
 
