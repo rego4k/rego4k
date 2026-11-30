@@ -222,7 +222,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 
   An extra arg is an output. The evaluator unifies it.
 - **Unification:** If one side can be evaluated, the evaluator evaluates it and matches the other side as a pattern. If not, the evaluator unifies arrays or objects element by element, with deferral.
-- **`every`:** If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
+- **`every`:** As OPA does, the compiler binds the domain to a new var in an expression before `every`. Thus a ref in the domain can bind vars. If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
 - **Builtin API (public):** `Builtin(name, arity) { ctx, args -> Value? }`.
   - There is also a generative variant for `walk`.
   - `BuiltinException` and `OperandTypeException` are in the package `rego4k.builtins`.

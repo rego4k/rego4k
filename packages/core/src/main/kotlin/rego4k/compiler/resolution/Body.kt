@@ -41,7 +41,7 @@ internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
     direct.removeAll(declared)
     direct.filter { it !in globals && scope.lookup(it) == null && !it.startsWith("$") && it != "input" && it != "data" }
         .forEach { scope.names[it] = if (scope.parent != null) "$it\$${names.next()}" else it }
-    return body.flatMap { expandNot(resolveExpr(it, scope)) }
+    return body.flatMap { expandNot(resolveExpr(it, scope)) }.flatMap { moveEveryDomain(it) }
 }
 
 internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
@@ -80,6 +80,21 @@ internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
         }
     }
     return e.copy(kind = kind, with = withs)
+}
+
+/**
+ * If [e] is `every`, returns an expression that binds its domain to a new var, then [e] with that var as its domain.
+ * OPA does the same (`expandExpr`). Thus a ref in the domain can bind vars, and `every` runs for each value of the domain.
+ *
+ * ```rego
+ * every y in data.d[x] { y > 2 }      # $domain0 = data.d[x]; every y in $domain0 { y > 2 }
+ * ```
+ */
+private fun Resolver.moveEveryDomain(e: Expr): Body {
+    val every = e.kind as? Every ?: return listOf(e)
+    val domain = Var("\$domain${names.next()}")
+    val bind = Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(domain, every.domain), e.location)), e.with, e.location)
+    return listOf(bind, e.copy(kind = every.copy(domain = domain)))
 }
 
 /** The target of `with`. A global name becomes its ref; `input...` and `data...` stay as they are. */

@@ -1,0 +1,16 @@
+# OPA evaluates the domain of `every` before the `every`, in its own expression.
+# Thus a ref in the domain can bind a var, and each value of the domain gives one evaluation of `every`.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "every/a var in the domain"
+  data: {"d":{"b":2,"xs":[3]}}
+  query: "every y in data.d[x] { z := y }"
+  want_result: [{"x":"xs"}]
+- note: "every/a var in the domain, and the body fails for one value"
+  data: {"d":{"a":[1],"xs":[3]}}
+  query: "every y in data.d[x] { y > 2 }"
+  want_result: [{"x":"xs"}]
+- note: "every/a wildcard in the domain"
+  data: {"d":{"b":2,"xs":[3]}}
+  query: "every y in data.d[_] { y > 2 }"
+  want_result: [{}]

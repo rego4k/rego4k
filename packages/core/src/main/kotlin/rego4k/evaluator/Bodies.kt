@@ -97,8 +97,8 @@ internal inline fun Evaluator.succeeds(f: (Continuation) -> Boolean): Boolean {
 
 /**
  * Evaluates `every`. It succeeds one time if the body has a solution for each entry of the domain.
- * If the domain is undefined or is not a collection, `every` fails. If the domain has more than one value,
- * the evaluator uses only the first value.
+ * If the domain is not a collection, `every` fails. The compiler binds the domain to a var in an expression before
+ * `every`, as OPA does. Thus the domain has one value.
  *
  * ```rego
  * every x in [1, 2, 3] { x > 1 }
@@ -110,13 +110,12 @@ internal inline fun Evaluator.succeeds(f: (Continuation) -> Boolean): Boolean {
  * ```
  */
 internal fun Evaluator.evalEvery(every: Every, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    var domain: Value? = null
-    evalTerm(every.domain, ctx, env) { domain = it; false }
-    val d = domain
-    val holds = (d is Arr || d is Obj || d is SetV) && forEachKeyValue(d) { key, value ->
-        succeeds { kk -> unifyKeyValue(every.key, every.value, key, value, ctx, env) { evalBody(every.body, 0, ctx, env, kk) } }
+    return evalTerm(every.domain, ctx, env) { d ->
+        val holds = (d is Arr || d is Obj || d is SetV) && forEachKeyValue(d) { key, value ->
+            succeeds { kk -> unifyKeyValue(every.key, every.value, key, value, ctx, env) { evalBody(every.body, 0, ctx, env, kk) } }
+        }
+        if (holds) k() else true
     }
-    return if (holds) k() else true
 }
 
 /**
