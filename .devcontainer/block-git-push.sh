@@ -15,6 +15,12 @@
 #   docker exec -u root <container> /workspace/.devcontainer/block-git-push.sh
 set -euo pipefail
 
+# The Dockerfile sets DEVCONTAINER=true. On the host, the script must not change the git config.
+if [ "${DEVCONTAINER:-}" != true ]; then
+  echo "block-git-push.sh: run this script in the devcontainer, not on the host." >&2
+  exit 1
+fi
+
 scheme=push-disabled-in-devcontainer
 
 cat > "/usr/local/bin/git-remote-$scheme" <<'EOF'
