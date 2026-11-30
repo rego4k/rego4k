@@ -178,7 +178,8 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    and `HANDOFF.md`.
 2. **Performance thresholds.** Give the benchmark target thresholds, for example the median time of each case group
    against native OPA, and fail when rego4k gets slower than a threshold. Then a change cannot make rego4k slower
-   without a decision.
+   without a decision. The build of each push runs a small benchmark that finds only large changes. The full benchmark
+   (about 20 minutes) runs each night.
 3. **A GitHub Actions build.** Run all the checks for each push and pull request: `./gradlew check` (with the OPA
    conformance suite and the cases of rego4k), the fuzz gate, and the benchmark with its thresholds. Run the long
    fuzz run with a new seed each night.
@@ -189,14 +190,31 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    that calls `http.send` runs in the same process with no network. A production engine can give an http4k client,
    with its own filters for authentication, time-outs and metrics. Because a later builtin replaces an earlier one
    with the same name, the application adds it after `Builtins.stdlib`.
-6. **An injectable clock.** `BuiltinContext` reads the time from `System.currentTimeMillis()`, one time for each query.
+6. **Pure and impure builtins.** Mark each builtin as pure or impure, and divide `Builtins.stdlib` in the same way,
+   so that an application can make Rego a fully deterministic function of its input and data. These builtins are
+   impure:
+   - **The clock:** `time.now_ns`, `io.jwt.decode_verify` without a `time` constraint, and
+     `crypto.x509.parse_and_verify_certificates`. The last one reads the JVM clock directly, not the clock of
+     `BuiltinContext`, so it must use that clock first.
+   - **The network:** `http.send`, `net.lookup_ip_addr`, and `json.verify_schema` and `json.match_schema` (a schema can
+     refer to a remote document).
+   - **Randomness:** `rand.intn`, `uuid.rfc4122`, and `io.jwt.encode_sign` and `io.jwt.encode_sign_raw` with `ES*` and
+     `PS*`, because ECDSA and PSS signatures use a random value. With `RS*`, `HS*` and `EdDSA` the signature is the same
+     each time.
+   - **The host:** `opa.runtime` (the environment and the config), and the `time.*` builtins with the zone `"Local"`
+     (the time zone of the host). The rules of named zones also come from the time zone data of the JVM.
+   - **Side effects only:** `print`, `trace` and `test.sleep` do not change a result, but they write output or wait.
+     A deterministic engine can keep them.
+
+   OPA marks 11 builtins as `Nondeterministic` in `v1/ast/builtins.go`. All of them are in this list.
+7. **An injectable clock.** `BuiltinContext` reads the time from `System.currentTimeMillis()`, one time for each query.
    Make it a `java.time.InstantSource` that the application gives to `Rego`, with `InstantSource.system()` as the
    default. A test can then give a fixed clock, so a policy that uses `time.now_ns` or checks the `exp` and `nbf` of a
    token with `io.jwt.decode_verify` gives the same result in each run. The value also gets nanosecond precision.
-7. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
+8. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
-8. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+9. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 
