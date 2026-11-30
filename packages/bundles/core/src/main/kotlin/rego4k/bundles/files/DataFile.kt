@@ -3,7 +3,6 @@ package rego4k.bundles.files
 import rego4k.Rego
 import rego4k.bundles.errors.BundleException
 import rego4k.encodings.JsonReader
-import rego4k.encodings.JsonWriter
 import rego4k.values.*
 
 /** The text of a data file in a bundle: JSON or YAML. [DataFileName] tells which. */
@@ -18,12 +17,8 @@ value class DataFile(val text: String) {
     }
 
     companion object {
-        /**
-         * A data file that holds [document], in the format of [name]. JSON has an indent of 2 spaces.
-         * A YAML file needs the `yaml.marshal` builtin in [rego].
-         */
-        fun of(name: DataFileName, document: Value, rego: Rego): DataFile =
-            if (name.isJson) DataFile(JsonWriter.pretty(document, "", "  ") + "\n")
-            else DataFile((rego.compileModules(emptyList()).eval("yaml.marshal(input)", document) as Str).value)
+        /** A YAML data file that holds [document]. It needs the `yaml.marshal` builtin in [rego]. */
+        fun yaml(document: Value, rego: Rego): DataFile =
+            DataFile((rego.compileModules(emptyList()).eval("yaml.marshal(input)", document) as Str).value)
     }
 }

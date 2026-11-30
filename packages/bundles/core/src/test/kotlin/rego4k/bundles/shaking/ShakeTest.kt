@@ -88,7 +88,7 @@ class ShakeTest {
                     # Admins can do anything.
                     is_admin(user) if user in data.roles.admins
                 """.trimIndent() + "\n",
-                "roles/data.json" to "{\n  \"admins\": [\n    \"alice\"\n  ]\n}\n",
+                "roles/data.json" to "{\n  \"admins\": [\"alice\"]\n}\n",
             )),
             shaken,
         )
@@ -129,6 +129,14 @@ class ShakeTest {
         val policy = "package authz\n\nlimits[name] := 1 if some name in [\"a\", \"b\"]\n\nother := 2\n"
         val shaken = Bundle.of(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/limits/a")
         assertEquals(RegoFile("package authz\n\nlimits[name] := 1 if some name in [\"a\", \"b\"]\n"), shaken.modules[RegoFileName("authz/policy.rego")])
+    }
+
+    @Test
+    fun `a JSON data file keeps the original text of the reachable values`() {
+        val policy = "package authz\n\nallow := sprintf(\"%v %v\", [data.cfg.a, data.cfg.limits.b])\n"
+        val json = """{"a": 1.0, "unused": 1, "limits": {"b": 100000000000000000000000, "b": 1e2, "c": "\u0041"}}"""
+        val shaken = Bundle.of(mapOf("authz/policy.rego" to policy, "cfg/data.json" to json)).shake(rego, "authz/allow")
+        assertEquals(DataFile("{\n  \"a\": 1.0,\n  \"limits\": {\n    \"b\": 1e2\n  }\n}\n"), shaken.dataFiles[DataFileName("cfg/data.json")])
     }
 
     @Test

@@ -27,7 +27,8 @@ import rego4k.bundles.files.DataFileName
  * - Each module that has a reachable rule. It keeps the source text of the reachable rules and their comments,
  *   the `package` declaration, and the imports that the kept rules use. See [shakenSource].
  * - Each data file that has reachable data, with only the reachable data. If the file has only reachable data,
- *   its text does not change. If not, the shaken bundle writes the reachable data again, in the format of the file.
+ *   its text does not change. If not, a JSON file keeps the original text of each reachable value (see [shakenJson]),
+ *   and a YAML file gets the reachable data again, as YAML.
  * - The `.manifest`, with no change.
  *
  * The shaken bundle does not depend on code or data that the [entrypoints] cannot reach. Thus a change to unreachable code
@@ -78,7 +79,10 @@ private fun Bundle.check(rego: Rego) {
 
 private fun List<String>.startsWith(prefix: List<String>) = size >= prefix.size && subList(0, prefix.size) == prefix
 
-/** The data file with only the data at [dataPaths], or null if it has none. */
+/**
+ * The data file with only the data at [dataPaths], or null if it has none.
+ * A JSON file keeps the original text of the kept values. A YAML file gets the kept data again, as YAML.
+ */
 private fun shakenDataFile(rego: Rego, name: DataFileName, file: DataFile, dataPaths: Set<List<String>>): DataFile? {
     val dir = name.dataPath
     val relative = dataPaths.mapNotNull { p ->
@@ -90,5 +94,7 @@ private fun shakenDataFile(rego: Rego, name: DataFileName, file: DataFile, dataP
     }
     if (relative.isEmpty()) return null
     if (relative.any { it.isEmpty() }) return file
-    return shakenData(file.document(name, rego), relative)?.let { DataFile.of(name, it, rego) }
+    val document = file.document(name, rego)
+    return if (name.isJson) shakenJson(file.text, relative)?.let { DataFile(it) }
+    else shakenData(document, relative)?.let { DataFile.yaml(it, rego) }
 }
