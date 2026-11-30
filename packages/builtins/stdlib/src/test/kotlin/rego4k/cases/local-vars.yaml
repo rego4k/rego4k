@@ -156,3 +156,12 @@ cases:
   query: "data.p.r"
   want_error_code: rego_compile_error
   want_error: "declared var x unused"
+- note: "localvars/an unused var comes before an unsafe var that only rego4k finds"
+  modules:
+  - |
+    package p
+
+    r0({"a": x}) := 1 if { data.d[x][0] >= {v | v := [input[y]["b"], {data.d[k] | z := data.d.c; data.d[z][y]}, input[0]] with count as 1 with data.d.a.b as 3}; some i }
+  query: "true"
+  want_error_code: rego_compile_error
+  want_error: "declared var i unused"

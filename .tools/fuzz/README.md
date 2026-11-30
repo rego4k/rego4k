@@ -36,7 +36,7 @@ together with `./gradlew check`.
   3. Commit the fix, the case and the new list together. The list must only get shorter.
 - If a change to the generator changes the cases, run `./gradlew fuzzGate -Pupdate`, and examine the new list.
 
-`known-differences.txt` holds the differences that are not fixed yet, mainly the static checks of OPA.
+`known-differences.txt` holds the differences that are not fixed yet, mainly differences of the parser and of the order of the safety check.
 
 ## Modes
 
@@ -104,5 +104,6 @@ the input while the signature stays the same. The summary on stdout shows the fi
 - The generator makes only the core language. It does not make builtins with complex semantics, template strings,
   imports, more than one package, or `# METADATA`.
 - The fuzzer does not compare error messages, and it does not compare strict builtin errors.
-- OPA has static checks that rego4k does not have, for example the type checker and the check for unused `some` vars.
+- rego4k has the static checks of OPA (`compiler/checks/` and `compiler/typecheck/`), but some edge cases of the safety check and of
+  the type checker are not the same. These make `ERROR_CODES` and `OPA_ERROR` groups.
   These checks make `OPA_ERROR` groups.

@@ -118,8 +118,7 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
         val types = RuleTypes(builtins, subjects)
         types.check(typed)
         errors.stage(types.errors)
-        errors.stage(resolutionErrors)
-        errors.finish()
+        errors.finish(resolutionErrors)
         return CompiledPolicy(root, types.types())
     }
 

@@ -169,11 +169,6 @@ g1-3513/withs-reversed	REGO4K_ERROR
 g1-3598/original	ERROR_CODES
 g1-3598/reversed	ERROR_CODES
 g1-3598/withs-reversed	ERROR_CODES
-g1-3602/in-rule	ERROR_CODES
-g1-3602/original	ERROR_CODES
-g1-3602/reversed	ERROR_CODES
-g1-3602/swapped	ERROR_CODES
-g1-3602/withs-reversed	ERROR_CODES
 g1-3632/in-rule	ERROR_CODES
 g1-3632/original	ERROR_CODES
 g1-3632/withs-reversed	ERROR_CODES
@@ -230,9 +225,6 @@ g1-445/in-rule	ERROR_CODES
 g1-445/original	ERROR_CODES
 g1-445/reversed	ERROR_CODES
 g1-445/swapped	ERROR_CODES
-g1-452/in-rule	ERROR_CODES
-g1-452/original	ERROR_CODES
-g1-452/reversed	ERROR_CODES
 g1-4573/in-rule	ERROR_CODES
 g1-4579/in-rule	ERROR_CODES
 g1-4579/original	ERROR_CODES

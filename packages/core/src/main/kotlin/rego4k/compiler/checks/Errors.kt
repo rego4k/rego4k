@@ -21,8 +21,14 @@ internal class CompileErrors {
         if (errors.isNotEmpty()) throwFirst(recoverable + errors)
     }
 
-    /** Ends the compile. If it has errors, throws the first error. */
-    fun finish() = throwFirst(recoverable)
+    /**
+     * Ends the compile with the [errors] that only rego4k finds, for example an unsafe var that only the order of rego4k finds.
+     * OPA does not have these errors. Thus the errors of OPA come first.
+     */
+    fun finish(errors: List<RegoException>) {
+        throwFirst(recoverable)
+        throwFirst(errors)
+    }
 }
 
 /**
