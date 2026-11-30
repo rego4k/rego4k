@@ -81,3 +81,21 @@ cases:
     q if not { input.x < 5 }
   query: "x := data.a"
   want_result: [{"x":{"p":true,"q":true}}]
+- note: "not/equal in a rule keeps its refs in the not"
+  modules:
+  - |
+    package p
+    q contains [] if { not input.xs.xs == input[0] }
+    r if { not input.x == 1 }
+  query: "x := data.p"
+  want_result: [{"x": {"q": [[]], "r": true}}]
+- note: "not/equal in a query takes its refs out of the not"
+  query: "not input.x == 1"
+  want_result: []
+- note: "not/less than in a rule takes its refs out of the not"
+  modules:
+  - |
+    package p
+    r if { not input.x < 5 }
+  query: "x := data.p"
+  want_result: [{"x": {}}]

@@ -40,7 +40,7 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             val globals = moduleGlobals(module, globalsByPackage.getValue(pkg))
             val notBodies = module.imports.any { it.enablesNotBodies }
             for (rule in module.rules) {
-                val resolver = Resolver(globals, arity, names, metadata.of(pkg, rule), notBodies)
+                val resolver = Resolver(globals, arity, names, metadata.of(pkg, rule), notBodies, inModule = true)
                 val (resolved, chain) = when (rule) {
                     is Rule.Default -> resolver.resolveDefault(rule) to emptyList()
                     is Rule.Defined -> generateSequence(rule) { it.elseRule }.map { resolver.resolveDefined(it) }.toList().let { it.first() to it }

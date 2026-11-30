@@ -9313,7 +9313,6 @@ g1-5747/withs-reversed	ERROR_CODES
 g1-575/in-rule	OPA_ERROR
 g1-575/original	OPA_ERROR
 g1-575/swapped	OPA_ERROR
-g1-5750/in-rule	VALUES
 g1-5751/in-rule	OPA_ERROR
 g1-5751/original	OPA_ERROR
 g1-5751/reversed	OPA_ERROR
@@ -12109,7 +12108,6 @@ g1-7175/in-rule	ERROR_CODES
 g1-7175/original	ERROR_CODES
 g1-7175/reversed	ERROR_CODES
 g1-7175/withs-reversed	ERROR_CODES
-g1-7177/in-rule	VALUES
 g1-718/in-rule	OPA_ERROR
 g1-718/original	OPA_ERROR
 g1-718/reversed	OPA_ERROR
@@ -15856,7 +15854,6 @@ g1-906/in-rule	ERROR_CODES
 g1-906/original	ERROR_CODES
 g1-906/swapped	ERROR_CODES
 g1-906/withs-reversed	ERROR_CODES
-g1-9061/in-rule	VALUES
 g1-9061/reversed	OPA_ERROR
 g1-9062/in-rule	ERROR_CODES
 g1-9062/original	ERROR_CODES
