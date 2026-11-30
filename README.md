@@ -67,27 +67,41 @@ must prove something about production. Thus rego4k copies the behaviour of Go an
 
 The conformance suite is the test of this. `./gradlew test` downloads it and runs all of its cases.
 
-### A query is a deterministic function of its inputs
+### A query result can be reproduced
 
-A policy decides. A test must prove that it decides correctly, and the proof must give the same result each time.
-Thus a query must depend only on what the application gives it: the input, the data, and the sources of the impure
-builtins. The application injects each source, so a test can replace it:
+A policy decides. A test must prove that it decides correctly, and an audit must show why it decided. Both need the
+same result each time. Thus each builtin has one of three kinds:
 
-| Source | Builtins that read it | What a test injects |
+| Kind | What it reads | Examples |
 |---|---|---|
-| The clock | `time.now_ns`, the expiry checks of `io.jwt.decode_verify` and of x509 certificates | a fixed `InstantSource` |
-| Randomness | `rand.intn`, `uuid.rfc4122`, ECDSA and PSS signatures | a random source with a fixed seed |
-| The network | `http.send`, `net.lookup_ip_addr`, remote JSON schemas | an in-memory http4k `HttpHandler`, a resolver |
-| The host | `opa.runtime`, the time zone `"Local"` | a fixed environment and `ZoneId` |
+| `Pure` | only its arguments | `count`, `sprintf`, `regex.match`, `yaml.unmarshal`. Also `print`, `trace` and `test.sleep`: they write output or wait, but they do not change a result. |
+| `ImplicitInput` | its arguments and named seeds | `time.now_ns`, `io.jwt.decode_verify` with no `time` constraint and `crypto.x509.parse_and_verify_certificates` (seed `nowNanos`); `rand.intn`, `uuid.rfc4122`, and `io.jwt.encode_sign` with `ES*` or `PS*` (seed `randomSeed`); the time zone `"Local"` (seed `zoneId`); `opa.runtime` (seed `runtime`) |
+| `Impure` | the outside world | `http.send`, `net.lookup_ip_addr` |
 
-As in OPA, each source is read one time for each query. All calls of `time.now_ns` in one query give the same value,
-and `http.send` gives the same response for the same request. Thus the current time is an input like `input` itself,
-and a query is a pure function of its input, its data and its sources. A policy cannot measure time inside one query,
-for example the time of an `http.send`. That is correct: a policy decides, and the application measures.
+A seed is an input like `input` itself. The runtime gives a supplier for each seed, and `BuiltinContext.seeds` calls the
+supplier the first time that a builtin asks for the seed. The query gives back the seeds that it used. If a builtin
+asks for a seed that has no supplier, the call fails.
 
-The builtins are divided in the same way. A pure builtin (`Builtin.Pure`) gets only its arguments, so the compiler
-guarantees that it cannot read a source. An impure builtin (`Builtin.Impure`) gets the injected sources. An
-application can use only pure builtins, and then a query is a function of its input and data alone. See [Next](#next).
+A value that comes from a seed depends only on the seed and on the call, not on the order of the calls. For example,
+`rand.intn(str, n)` is a hash of (`randomSeed`, `str`, `n`). The order in which the evaluator calls builtins can change
+between versions of rego4k, so a random stream would not give the same values again. This also gives OPA's rule: the
+same arguments give the same value in one query.
+
+To reproduce the result of a query that calls no `Impure` builtin, store these items:
+- the version of the policy, for example the hash of its bundle (see `Bundle.hash`);
+- the input, and the data that the query got;
+- the seeds that the query used;
+- the version of rego4k and of its builtins, because a fix can change a result. The rules of named time zones come
+  from the time zone data of the JVM, so its version is a part of the runtime too.
+
+Then the same policy, the same inputs and the same seeds give the same result. As in OPA, each seed is read one time
+for each query: all calls of `time.now_ns` in one query give the same value. A policy cannot measure time inside one
+query, for example the time of an `http.send`. That is correct: a policy decides, and the application measures.
+
+The kinds are types: `Builtin.Pure`, `Builtin.ImplicitInput` and `Builtin.Impure`. A pure builtin gets a supertype of
+`BuiltinContext` that has no seeds, and that can call only other pure builtins. A runtime can declare that it is
+reproducible: then it rejects each `Impure` builtin when the builtin is registered. Nothing can stop a builtin that
+calls the network on purpose. The kinds prevent mistakes, not malice. See [Next](#next).
 
 ### Documents are Values. JSON is at the edge
 
@@ -218,25 +232,20 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    that calls `http.send` runs in the same process with no network. A production engine can give an http4k client,
    with its own filters for authentication, time-outs and metrics. Because a later builtin replaces an earlier one
    with the same name, the application adds it after `Builtins.stdlib`.
-6. **Pure and impure builtins, and injected sources.** See "A query is a deterministic function of its inputs".
-   - Divide `Builtin` into `Builtin.Pure`, which gets only its arguments, and `Builtin.Impure`, which gets the injected
-     sources. A pure builtin can call other pure builtins (for example `rego.parse_module` calls `yaml.unmarshal`),
-     but it cannot read a source. Divide `Builtins.stdlib` in the same way.
-   - Give each source to `Rego`, with a default for production: an `InstantSource` (`InstantSource.system()`), a random
-     source, an `HttpHandler` (see the item on `http.send`), a resolver, an environment and a `ZoneId`. Today
-     `BuiltinContext` reads `System.currentTimeMillis()`, and `crypto.x509.parse_and_verify_certificates` reads the JVM
-     clock directly, so it ignores the time of the query.
-   - These builtins are impure. OPA marks 11 of them as `Nondeterministic` in `v1/ast/builtins.go`, and all 11 are here:
-     - **The clock:** `time.now_ns`, `io.jwt.decode_verify` without a `time` constraint, and
-       `crypto.x509.parse_and_verify_certificates`.
-     - **The network:** `http.send`, `net.lookup_ip_addr`, and `json.verify_schema` and `json.match_schema` (a schema can
-       refer to a remote document).
-     - **Randomness:** `rand.intn`, `uuid.rfc4122`, and `io.jwt.encode_sign` and `io.jwt.encode_sign_raw` with `ES*` and
-       `PS*`. With `RS*`, `HS*` and `EdDSA` the signature is the same each time.
-     - **The host:** `opa.runtime`, and the `time.*` builtins with the zone `"Local"`. The rules of named zones also come
-       from the time zone data of the JVM.
-     - **Side effects only:** `print`, `trace` and `test.sleep` do not change a result. A deterministic engine can keep
-       them.
+6. **Pure, implicit-input and impure builtins.** See "A query result can be reproduced".
+   - Make the three kinds types: `Builtin.Pure`, `Builtin.ImplicitInput` (with the names of the seeds that it needs)
+     and `Builtin.Impure`. Give each builtin of `Builtins.stdlib` its kind. A pure builtin gets a supertype of
+     `BuiltinContext` that has no seeds and can call only pure builtins.
+   - Give `Rego` the suppliers of the seeds, with defaults for production: `nowNanos` from `InstantSource.system()`,
+     `randomSeed` from `SecureRandom`, `zoneId` from the host, and `runtime`. A query gives back the seeds that it used.
+     A replay gives the stored seeds.
+   - Derive each random value from the seed and the call, not from a stream. For ECDSA, derive the nonce from the seed
+     and the message, as in RFC 6979.
+   - Add a reproducible mode to `Rego`, which rejects `Impure` builtins.
+   - Today `BuiltinContext` reads `System.currentTimeMillis()`, `rand.intn` uses `ThreadLocalRandom`, and
+     `crypto.x509.parse_and_verify_certificates` reads the JVM clock directly, so it ignores the time of the query.
+   - Check if `json.verify_schema` and `json.match_schema` fetch remote schemas. OPA marks them as non-deterministic
+     for that reason. If rego4k never fetches, they are pure.
 7. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
