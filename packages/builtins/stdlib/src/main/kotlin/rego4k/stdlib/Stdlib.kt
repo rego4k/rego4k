@@ -71,7 +71,7 @@ private val stdlib by lazy {
 
 /**
  * OPA's standard library, without the `yaml.*` builtins. The builtins that compile a regex use `java.util.regex`,
- * which is not RE2. To use a different engine, add `Builtins.regex(engine)` after it.
+ * which is not RE2. For OPA's regex semantics, add the builtins of `rego4k-builtins-re2`: `Builtins.stdlib + Builtins.re2`.
  */
 val Builtins.Companion.stdlib
     get() = rego4k.stdlib.stdlib
