@@ -114,7 +114,8 @@ internal class TypeEnv(val next: TypeEnv?, val checker: TypeChecker) {
         is SetCompr -> checker.closure(this, t.body)?.let { SetType(it.type(t.head)) }
         is ObjectCompr -> checker.closure(this, t.body)?.let { ObjectType(emptyList(), it.type(t.key) to it.type(t.value)) }
         is Ref -> refType(t)
-        is Var -> tree.children[Str(t.name)]?.type ?: next?.type(t)
+        // `input` and `data` are documents, not vars. Their types are the types of the refs `input` and `data`, as in OPA.
+        is Var -> if (t.name in ROOTS) refType(Ref(t, emptyList())) else tree.children[Str(t.name)]?.type ?: next?.type(t)
         is Call -> null
     }
 

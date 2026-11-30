@@ -232,3 +232,10 @@ cases:
   query: "x := 1"
   want_error_code: rego_type_error
   want_error: "match error"
+- note: "types/the document input as a term"
+  query: "input, {\"a\"} in [{\"b\"}] with input.a as null"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "types/the document input as a term, any type"
+  query: "input, {\"a\"} in [{\"b\"}]"
+  want_result: []
