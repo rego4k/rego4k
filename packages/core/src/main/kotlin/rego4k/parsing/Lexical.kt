@@ -1,0 +1,117 @@
+package rego4k.parsing
+
+import parser4k.Output
+import parser4k.Parser
+import parser4k.char
+import parser4k.inOrder
+import parser4k.str
+import rego4k.errors.RegoException
+
+// The lexical level: whitespace, comments, tokens, keywords and identifiers.
+
+internal fun isIdentStart(c: Char) = c == '_' || c.isLetter()
+internal fun isIdentPart(c: Char) = c == '_' || c.isLetterOrDigit()
+
+/** Whitespace and comments on the same line. This never includes a newline. */
+internal val lineSpace: Parser<Unit> = spaceParser(newlines = false)
+
+/** Any whitespace and comments, including newlines. */
+internal val space: Parser<Unit> = spaceParser(newlines = true)
+
+private fun spaceParser(newlines: Boolean): Parser<Unit> = Parser { input ->
+    var i = input.offset
+    val s = input.value
+    while (i < s.length) {
+        val c = s[i]
+        if (c == ' ' || c == '\t' || c == '\r' || (newlines && c == '\n')) i++
+        else if (c == '#') { while (i < s.length && s[i] != '\n') i++ }
+        else break
+    }
+    Output(Unit, input.copy(offset = i))
+}
+
+/** The text [s]. If it is not there, the error message says that the parser expected it. */
+internal fun Grammar.token(s: String): Parser<String> {
+    val p = str(s)
+    return Parser { input -> p.parse(input) ?: fail(input, "'$s'") }
+}
+
+/**
+ * The keyword [word], with no identifier character after it.
+ * If `.identifier` comes after the word, the word is the head of a ref (for example `not.foo`), not a keyword.
+ */
+internal fun Grammar.keyword(word: String): Parser<String> = Parser { input ->
+    val s = input.value
+    val end = input.offset + word.length
+    if (s.startsWith(word, input.offset) && (end >= s.length || !isIdentPart(s[end])) && !dotIdentAt(s, end))
+        Output(word, input.copy(offset = end))
+    else fail(input, "'$word'")
+}
+
+/** True if `.identifier` starts at [i]. */
+private fun dotIdentAt(s: String, i: Int) = i + 1 < s.length && s[i] == '.' && isIdentStart(s[i + 1])
+
+internal fun Grammar.isReserved(name: String) = name in RegoParser.KEYWORDS || (logicOps && (name == "and" || name == "or"))
+
+/** Any word, keywords included. Refs, packages and imports allow keywords after a `.`. */
+internal val Grammar.anyWord: Parser<String> by parser {
+    Parser { input ->
+        val end = wordEnd(input.value, input.offset) ?: return@Parser fail(input, "identifier")
+        Output(input.value.substring(input.offset, end), input.copy(offset = end))
+    }
+}
+
+/**
+ * A name that is not a reserved word.
+ * A keyword can start a ref (`not.foo`), and `contains(` is a call of the `contains` builtin.
+ */
+internal val Grammar.identifier: Parser<String> by parser {
+    Parser { input ->
+        val s = input.value
+        val end = wordEnd(s, input.offset) ?: return@Parser fail(input, "identifier")
+        val name = s.substring(input.offset, end)
+        if (isReserved(name) && !dotIdentAt(s, end) && !(name == "contains" && end < s.length && s[end] == '('))
+            fail(input, "identifier")
+        else Output(name, input.copy(offset = end))
+    }
+}
+
+/** The end of the word that starts at [start], or null if no word starts there. */
+private fun wordEnd(s: String, start: Int): Int? {
+    if (start >= s.length || !isIdentStart(s[start])) return null
+    var i = start + 1
+    while (i < s.length && isIdentPart(s[i])) i++
+    return i
+}
+
+/** Reads the escape sequence after a `\` at [i] into [sb]. Returns the offset after the sequence. */
+internal fun Grammar.readEscape(s: String, i: Int, sb: StringBuilder): Int {
+    when (val c = s[i]) {
+        '"' -> sb.append('"'); '\\' -> sb.append('\\'); '/' -> sb.append('/')
+        'b' -> sb.append('\b'); 'f' -> sb.append('\u000c'); 'n' -> sb.append('\n')
+        'r' -> sb.append('\r'); 't' -> sb.append('\t')
+        'u' -> return try {
+            rego4k.encodings.JsonReader.readUnicodeEscape(s, i + 1, sb)
+        } catch (e: rego4k.encodings.JsonReader.JsonError) {
+            throw RegoException.parse(location(i), "invalid unicode escape")
+        }
+        else -> throw RegoException.parse(location(i), "illegal escape sequence '\\$c'")
+    }
+    return i + 1
+}
+
+/** Zero or more [item]s with commas between them. A comma after the last item is allowed. */
+internal fun <T> commaList(item: Parser<T>): Parser<List<T>> = Parser { input ->
+    val out = mutableListOf<T>()
+    val first = item.parse(input) ?: return@Parser Output(out, input)
+    out += first.payload
+    var cur = first.nextInput
+    while (true) {
+        val comma = inOrder(space, char(','), space).parse(cur) ?: break
+        val next = item.parse(comma.nextInput)
+        if (next == null) { cur = comma.nextInput; break }
+        out += next.payload
+        cur = next.nextInput
+    }
+    Output(out, cur)
+}

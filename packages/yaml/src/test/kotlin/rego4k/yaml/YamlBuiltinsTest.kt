@@ -4,8 +4,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import rego4k.*
-import rego4k.builtin.*
-import rego4k.error.RegoException
+import rego4k.builtins.*
+import rego4k.errors.RegoException
 import rego4k.values.*
 
 class YamlBuiltinsTest {

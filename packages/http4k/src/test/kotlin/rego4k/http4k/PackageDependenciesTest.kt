@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * The conversion between http4k `Json` nodes and Values uses only the values and JSON.
- * It uses `encoding` for two things that Go does: it replaces unpaired surrogates in strings,
+ * It uses `encodings` for two things that Go does: it replaces unpaired surrogates in strings,
  * and it writes an object key that is not a string as JSON text.
  */
 class PackageDependenciesTest {
@@ -18,7 +18,7 @@ class PackageDependenciesTest {
     @Test
     fun `the module uses only these packages of core`() {
         classes().that().resideInAPackage("rego4k.http4k..")
-            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.http4k..", "rego4k.values..", "rego4k.encoding..")))
+            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.http4k..", "rego4k.values..", "rego4k.encodings..")))
             .check(module)
     }
 }

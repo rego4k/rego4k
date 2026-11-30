@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
-import rego4k.builtin.Builtins
+import rego4k.builtins.Builtins
 import rego4k.stdlib.stdlib
 
 class JsonNodesTest {

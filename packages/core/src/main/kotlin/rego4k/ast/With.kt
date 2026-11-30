@@ -1,6 +1,6 @@
 package rego4k.ast
 
-import rego4k.ast.term.*
+import rego4k.ast.terms.*
 
 /**
  * A `with` modifier. While the evaluator evaluates the expression of the modifier, [value] replaces [target].

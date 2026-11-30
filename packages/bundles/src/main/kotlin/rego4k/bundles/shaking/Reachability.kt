@@ -1,12 +1,12 @@
 package rego4k.bundles.shaking
 
 import rego4k.ast.terms
-import rego4k.ast.term.Ref
-import rego4k.ast.term.Scalar
-import rego4k.ast.term.Term
-import rego4k.ast.term.Var
-import rego4k.compile.CompiledRule
-import rego4k.compile.RuleNode
+import rego4k.ast.terms.Ref
+import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Term
+import rego4k.ast.terms.Var
+import rego4k.compilation.CompiledRule
+import rego4k.compilation.RuleNode
 import rego4k.values.Str
 import java.util.Collections
 import java.util.IdentityHashMap

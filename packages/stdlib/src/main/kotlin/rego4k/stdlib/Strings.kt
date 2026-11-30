@@ -1,6 +1,6 @@
 package rego4k.stdlib
 
-import rego4k.builtin.*
+import rego4k.builtins.*
 import rego4k.values.RegoText
 import java.math.BigDecimal
 import java.math.BigInteger

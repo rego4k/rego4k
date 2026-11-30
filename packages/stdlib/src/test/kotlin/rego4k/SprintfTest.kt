@@ -3,7 +3,7 @@ package rego4k
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
-import rego4k.builtin.Builtins
+import rego4k.builtins.Builtins
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 

@@ -4,7 +4,7 @@ import rego4k.values.Value
 
 /**
  * A rule. It is a [Default] value or a [Defined] rule. The [head] of a [Defined] rule holds when its body succeeds.
- * For the notation in the comments, see [rego4k.ast.term.Term].
+ * For the notation in the comments, see [rego4k.ast.terms.Term].
  *
  * ```rego
  * default allow := false

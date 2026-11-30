@@ -1,7 +1,7 @@
 package rego4k.stdlib
 
-import rego4k.builtin.*
-import rego4k.encoding.*
+import rego4k.builtins.*
+import rego4k.encodings.*
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneOffset

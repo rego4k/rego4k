@@ -2,7 +2,7 @@ package rego4k.bundles.hashing
 
 import rego4k.bundles.Bundle
 import rego4k.bundles.files.Manifest
-import rego4k.encoding.JsonWriter
+import rego4k.encodings.JsonWriter
 import rego4k.values.Str
 import java.security.DigestOutputStream
 import java.security.MessageDigest

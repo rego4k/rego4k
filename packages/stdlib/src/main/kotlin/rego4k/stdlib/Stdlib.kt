@@ -1,9 +1,9 @@
 package rego4k.stdlib
 
-import rego4k.builtin.Builtin
-import rego4k.builtin.BuiltinContext
-import rego4k.builtin.BuiltinException
-import rego4k.builtin.Builtins
+import rego4k.builtins.Builtin
+import rego4k.builtins.BuiltinContext
+import rego4k.builtins.BuiltinException
+import rego4k.builtins.Builtins
 import rego4k.values.Value
 
 private val stdlib by lazy {

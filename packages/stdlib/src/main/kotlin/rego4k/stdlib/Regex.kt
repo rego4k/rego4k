@@ -3,7 +3,7 @@ package rego4k.stdlib
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
-import rego4k.builtin.*
+import rego4k.builtins.*
 import rego4k.values.*
 
 internal object Regex {

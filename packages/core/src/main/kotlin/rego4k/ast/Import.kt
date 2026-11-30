@@ -1,6 +1,6 @@
 package rego4k.ast
 
-import rego4k.ast.term.*
+import rego4k.ast.terms.*
 
 /**
  * An `import` declaration. [path] is the imported ref. [alias] is the optional `as` name.

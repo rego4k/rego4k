@@ -1,6 +1,6 @@
 package rego4k.ast
 
-import rego4k.ast.exprkind.*
+import rego4k.ast.exprkinds.*
 
 /**
  * One expression of a [Body]. It holds:

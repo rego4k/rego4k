@@ -102,10 +102,10 @@ If parser4k does not have a feature that we need, we add the feature to parser4k
 A reader must see the concepts of rego4k from the names of its files and packages, before they read a line of code.
 - `ast/`, `ast/term/` and `ast/exprkind/` have one file for each AST class. Each class has KDoc with Rego examples
   and the AST that each example gives.
-- `parse/` has the same structure as `ast/`: the parser for an AST class is in the file with the same name.
-- `compile/` has the parts of the compiler: `resolve/` (names, with the same structure as the AST) and `safety/`
+- `parsing/` has the same structure as `ast/`: the parser for an AST class is in the file with the same name.
+- `compilation/` has the parts of the compiler: `resolution/` (names, with the same structure as the AST) and `safety/`
   (the order of the expressions in a body).
-- `eval/` has one file for each part of the evaluator: bodies, terms, documents, rules, calls and unification.
+- `evaluation/` has one file for each part of the evaluator: bodies, terms, documents, rules, calls and unification.
 
 ### The code must be obviously correct
 

@@ -4,8 +4,8 @@ import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.RegoFile
 import rego4k.RegoFileName
-import rego4k.encoding.JsonReader
-import rego4k.encoding.JsonWriter
+import rego4k.encodings.JsonReader
+import rego4k.encodings.JsonWriter
 import java.io.File
 import java.math.BigDecimal
 import java.math.BigInteger

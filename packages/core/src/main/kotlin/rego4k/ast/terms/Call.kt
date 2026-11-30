@@ -1,0 +1,23 @@
+package rego4k.ast.terms
+
+import rego4k.ast.*
+
+/**
+ * A call of a builtin or a user-defined function.
+ * Operators are also calls, and each call identifies its operator by name.
+ *
+ * ```rego
+ * count(xs)               # Call(Ref(count), [xs])
+ * data.lib.check(u)       # Call(Ref(data, ["lib", "check"]), [u]): a function defined in package lib
+ * a + b                   # Call(Ref(plus), [a, b]); likewise minus, mul, div, rem
+ * x == y, x != y          # Call(Ref(equal), [x, y]), Call(Ref(neq), [x, y]); likewise lt, lte, gt, gte
+ * s1 & s2, s1 | s2        # Call(Ref(and), [s1, s2]), Call(Ref(or), [s1, s2]): set intersection and union
+ * x = y, x := y           # Call(Ref(eq), [x, y]), Call(Ref(assign), [x, y]): unification and assignment
+ * -x                      # Call(Ref(minus), [0, x])
+ * split(s, "/", parts)    # Call(Ref(split), [s, "/", parts]): an extra argument receives the result
+ * ```
+ */
+data class Call(val op: Ref, val args: List<Term>, val location: Location? = null) : Term {
+    /** The dotted name of the operator, for example `"count"`, `"plus"` or `"data.lib.check"`. */
+    val opName: String get() = refToName(op)
+}

@@ -1,7 +1,7 @@
 package rego4k
 
-import rego4k.encoding.JsonWriter
-import rego4k.error.RegoException
+import rego4k.encodings.JsonWriter
+import rego4k.errors.RegoException
 import rego4k.values.*
 import rego4k.yaml.yaml
 import org.junit.jupiter.api.AfterAll
@@ -12,7 +12,7 @@ import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.TestInstance
 import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
-import rego4k.builtin.Builtins
+import rego4k.builtins.Builtins
 import rego4k.stdlib.stdlib
 import java.io.File
 import java.math.BigDecimal
@@ -141,7 +141,7 @@ class OpaConformanceTest {
         is BigInteger -> Num(o)
         is Double -> Num(BigDecimal(o.toString()))
         is Float -> Num(BigDecimal(o.toString()))
-        is String -> Str(rego4k.encoding.JsonReader.sanitize(o))
+        is String -> Str(rego4k.encodings.JsonReader.sanitize(o))
         is List<*> -> Arr(o.map { toValue(it) })
         is Map<*, *> -> Obj(o.map { (k, v) -> Str(k.toString()) to toValue(v) })
         else -> throw IllegalArgumentException("unsupported YAML value ${o.javaClass}")

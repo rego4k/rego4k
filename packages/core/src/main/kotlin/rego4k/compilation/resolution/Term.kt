@@ -1,0 +1,68 @@
+package rego4k.compilation.resolution
+
+import rego4k.errors.RegoException
+import rego4k.ast.Expr
+import rego4k.ast.terms.*
+
+// The resolution of terms: vars, refs, calls and comprehensions.
+
+internal fun Resolver.resolveTerm(t: Term, scope: Scope): Term = when (t) {
+    is Scalar -> t
+    is Var -> resolveVar(t, scope)
+    is Ref -> {
+        val head = when (val h = t.head) {
+            is Var -> resolveVar(h, scope)
+            else -> resolveTerm(h, scope)
+        }
+        val path = t.path.map { resolveTerm(it, scope) }
+        if (head is Ref) Ref(head.head, head.path + path) else Ref(head, path)
+    }
+    is ArrayTerm -> ArrayTerm(t.items.map { resolveTerm(it, scope) })
+    is SetTerm -> SetTerm(t.items.map { resolveTerm(it, scope) })
+    is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> resolveTerm(k, scope) to resolveTerm(v, scope) })
+    is ArrayCompr -> comprehension(scope) { s -> val b = resolveBody(t.body, s); ArrayCompr(resolveTerm(t.head, s), b) }
+    is SetCompr -> comprehension(scope) { s -> val b = resolveBody(t.body, s); SetCompr(resolveTerm(t.head, s), b) }
+    is ObjectCompr -> comprehension(scope) { s -> val b = resolveBody(t.body, s); ObjectCompr(resolveTerm(t.key, s), resolveTerm(t.value, s), b) }
+    is Call -> when {
+        metadata != null && t.args.isEmpty() && t.opName == "rego.metadata.chain" -> Scalar(metadata.chain)
+        metadata != null && t.args.isEmpty() && t.opName == "rego.metadata.rule" -> Scalar(metadata.rule)
+        else -> Call(resolveOperator(t.op, t), t.args.map { resolveTerm(it, scope) }, t.location)
+    }
+    is TemplateString -> TemplateString(t.parts.map {
+        when (it) {
+            is Term -> resolveTerm(it, scope)
+            is Expr -> resolveExpr(it, scope)
+            else -> it
+        }
+    })
+}
+
+/** A local becomes its unique name, and a global becomes its ref. Other vars stay as they are. */
+private fun Resolver.resolveVar(v: Var, scope: Scope): Term {
+    if (v.isWildcard) return v
+    scope.lookup(v.name)?.let { return Var(it) }
+    globals[v.name]?.let { return it }
+    return v
+}
+
+/** Resolves a comprehension in a new scope. Its body is reordered with the vars of the outer scopes bound. */
+private fun <T : Term> Resolver.comprehension(scope: Scope, resolve: (Scope) -> T): Term {
+    val t = resolve(Scope(scope))
+    val outerBound = scope.allNames()
+    return when (t) {
+        is ArrayCompr -> t.copy(body = reorderNested(t.body, outerBound))
+        is SetCompr -> t.copy(body = reorderNested(t.body, outerBound))
+        is ObjectCompr -> t.copy(body = reorderNested(t.body, outerBound))
+        else -> t
+    }
+}
+
+/** The function that [call] calls: a user function (by its full ref) or a builtin. Throws a type error if there is none. */
+private fun Resolver.resolveOperator(op: Ref, call: Call): Ref {
+    val head = op.headVar!!.name
+    if (head == "data") return op
+    globals[head]?.let { return Ref(it.head, it.path + op.path) }
+    val name = refToName(op)
+    if (name == "eq" || name == "assign" || arity(name) != null) return op
+    throw RegoException(RegoException.TYPE, "undefined function $name", call.location)
+}

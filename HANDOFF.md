@@ -63,7 +63,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 - `gradle/libs.versions.toml` holds the versions.
 
 The modules are:
-- `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encoding`). It has no dependency on http4k or snakeyaml.
+- `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
   - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `Builtins.stdlib + Builtin(...)`.
   - The evaluator itself handles only `=`, `:=`, `print` and `rego.metadata.*`.
 - `packages/stdlib` (`rego4k-stdlib`): The OPA standard library, `Builtins.stdlib`.
@@ -100,39 +100,39 @@ The modules are:
 `./gradlew check` runs the tests and the unused-code check. The compiler treats all warnings as errors.
 
 Each module has a `PackageDependenciesTest` (ArchUnit). It is the documentation of the package dependencies:
-- In core, the packages are layers. From the bottom up, they are `values`, `encoding`, `ast`, `error`, `builtin`,
-  `parse`, `compile`, `eval` and `rego4k`. The KDoc of the test tells what each layer may use.
+- In core, the packages are layers. From the bottom up, they are `values`, `encodings`, `ast`, `errors`, `builtins`,
+  `parsing`, `compilation`, `evaluation` and `rego4k`. The KDoc of the test tells what each layer may use.
 - The test of each other module lists the packages of core that the module may use.
 - If you add a dependency between packages, change the test and tell why in its KDoc.
 
 These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/src/main/kotlin/rego4k`:
 - `values/`: The Rego values. `Value.kt` holds the sealed class, the OPA order and `index`. Each subclass
   (`Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj`, `SetV`) has its own file. `RegoText.kt` writes values as Rego source text.
-- `error/`: `RegoException`, the error of a parse, a compile or an evaluation. It uses the OPA error codes.
-- `builtin/`: The API that a builtin uses. There is one file for each class: `Builtin`, `Builtins` (the builtins of
+- `errors/`: `RegoException`, the error of a parse, a compile or an evaluation. It uses the OPA error codes.
+- `builtins/`: The API that a builtin uses. There is one file for each class: `Builtin`, `Builtins` (the builtins of
   an engine, by name), `BuiltinContext`, `BuiltinException`, `OperandTypeException` and `BuiltinHalt`.
   `Arguments.kt` holds the functions that read the arguments of a builtin, for example `args.str(0)`.
   - A later builtin in `Builtins` replaces an earlier builtin with the same name.
-- `parse/`: The parser4k grammar. `RegoParser` has the entry points.
-  - `parse/`, `parse/term/` and `parse/exprkind/` have the same structure as the AST packages. The parser for an
+- `parsing/`: The parser4k grammar. `RegoParser` has the entry points.
+  - `parsing/`, `parsing/terms/` and `parsing/exprkinds/` have the same structure as the AST packages. The parser for an
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
     because each of them reads more than one AST class that starts in the same way.
   - Each parser is an extension property on `Grammar`, declared with `by parser { }`. `Grammar` holds the state of
     one parse: the source text, the furthest failure for the error message, the wildcard counter and `logicOps`.
-  - `term/Term.kt` has the table of operator precedence.
+  - `terms/Term.kt` has the table of operator precedence.
   - A keyword can start a ref (`not.foo`).
   - `contains(` is a call.
   - `import future.keywords.and|or|not` or `import rego.v2` enables `and`, `or` and `not { }`.
-- `compile/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (a tree of `RuleNode`s with
+- `compilation/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (a tree of `RuleNode`s with
   `CompiledRule`s), and queries into a `CompiledQuery`.
   - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`), `Conflicts.kt`,
     `Paths.kt` (data paths of packages and heads), `Vars.kt` (the vars of terms and expressions).
-  - `resolve/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
+  - `resolution/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
     The compiler gives each local in a nested scope a unique name `name$N`. It moves each function arg that is not
     a pattern into an equality in the body.
   - `safety/`: `Safety.kt` orders each body so that an expression comes after the expressions that bind its vars.
     `Outputs.kt` gives the vars that an expression binds. `Evaluable.kt` tells if a term can be evaluated.
-- `eval/`: A CPS evaluator over a mutable Env with undo.
+- `evaluation/`: A CPS evaluator over a mutable Env with undo.
   - `Evaluator.kt` holds the state and `query`. Its KDoc tells how the continuations work. The other files hold
     the evaluation as extension functions on `Evaluator`, one file for each part:
     - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`.
@@ -158,7 +158,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
 - `Rego.kt`: The public API on Values (`Rego(Builtins.stdlib + Builtin(...)).compile(...).query(...)`).
   It is the only file in the root package `rego4k`.
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
-- `encoding/`: `JsonReader`/`JsonWriter` in `Json.kt` (JSON text, as Go's `encoding/json`).
+- `encodings/`: `JsonReader`/`JsonWriter` in `Json.kt` (JSON text, as Go's `encoding/json`).
 - `.tools/bench/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
   - See `.tools/bench/README.md`.
   - The tools are in `.bench-tools/`. Git ignores this directory.
@@ -195,7 +195,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
 - **`every`:** If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
 - **Builtin API (public):** `Builtin(name, arity) { ctx, args -> Value? }`.
   - There is also a generative variant for `walk`.
-  - `BuiltinException` and `OperandTypeException` are in the package `rego4k.builtin`.
+  - `BuiltinException` and `OperandTypeException` are in the package `rego4k.builtins`.
 - **Arithmetic must give the same results as OPA** (see `v1/topdown/arithmetic.go`):
   - Int operations are exact.
   - Division is exact only when the divisor divides the dividend. If not, the result is a big.Float quotient.

@@ -18,6 +18,6 @@ package rego4k.ast
  * # body = [SomeIn(value = x, collection = xs), TermExpr(gt(x, 1))]
  * ```
  * Each element is an [Expr]. The comments show the kind of each [Expr].
- * For the notation, see [rego4k.ast.term.Term].
+ * For the notation, see [rego4k.ast.terms.Term].
  */
 typealias Body = List<Expr>

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import rego4k.Rego
 import rego4k.RegoFileName
-import rego4k.builtin.Builtins
+import rego4k.builtins.Builtins
 import rego4k.bundles.errors.BundleException
 import rego4k.bundles.files.DataFileName
 import rego4k.stdlib.stdlib

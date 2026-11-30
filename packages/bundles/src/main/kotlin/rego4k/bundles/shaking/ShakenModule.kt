@@ -4,8 +4,8 @@ import rego4k.RegoFile
 import rego4k.ast.Import
 import rego4k.ast.Module
 import rego4k.ast.Span
-import rego4k.ast.term.Scalar
-import rego4k.ast.term.Var
+import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Var
 import rego4k.ast.terms
 import rego4k.values.Str
 

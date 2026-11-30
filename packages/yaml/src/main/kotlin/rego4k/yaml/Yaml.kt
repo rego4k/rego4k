@@ -5,8 +5,8 @@ import org.snakeyaml.engine.v2.api.DumpSettings
 import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import org.snakeyaml.engine.v2.common.FlowStyle
-import rego4k.builtin.*
-import rego4k.encoding.JsonWriter
+import rego4k.builtins.*
+import rego4k.encodings.JsonWriter
 import java.math.BigDecimal
 import java.math.BigInteger
 import rego4k.values.*

@@ -1,6 +1,6 @@
 package rego4k.yaml
 
-import rego4k.builtin.*
+import rego4k.builtins.*
 import rego4k.values.*
 
 private val yamlBuiltins = Builtins.of(

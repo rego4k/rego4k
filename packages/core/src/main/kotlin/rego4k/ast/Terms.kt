@@ -1,7 +1,7 @@
 package rego4k.ast
 
-import rego4k.ast.exprkind.*
-import rego4k.ast.term.*
+import rego4k.ast.exprkinds.*
+import rego4k.ast.terms.*
 
 /**
  * Each term of the rule, at each depth: the terms of the head, the body, the `with` modifiers and the `else` branches.

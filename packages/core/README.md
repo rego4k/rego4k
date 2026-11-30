@@ -6,9 +6,9 @@
 
 - `Rego`: the entry point. It compiles modules into a `Policy`. A `Policy` runs queries with `eval`, `query` or `prepare`.
 - `values/`: the documents (input, data and results) are `Value`s: `Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj` and `SetV`.
-- `builtin/`: `Builtin` and `Builtins`. Use them to give an engine its builtins.
-- `ast/`, `parse/`, `compile/` and `eval/`: the AST, the parser, the compiler and the evaluator.
-- `encoding/`: `JsonReader` and `JsonWriter`, for the JSON text that builtins read and write.
+- `builtins/`: `Builtin` and `Builtins`. Use them to give an engine its builtins.
+- `ast/`, `parsing/`, `compilation/` and `evaluation/`: the AST, the parser, the compiler and the evaluator.
+- `encodings/`: `JsonReader` and `JsonWriter`, for the JSON text that builtins read and write.
 
 ```kotlin
 val rego = Rego(Builtins.of(Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }))

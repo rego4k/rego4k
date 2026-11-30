@@ -4,7 +4,7 @@ import java.math.BigDecimal
 import java.math.BigInteger
 import java.math.MathContext
 import java.math.RoundingMode
-import rego4k.builtin.*
+import rego4k.builtins.*
 import rego4k.values.*
 
 /**

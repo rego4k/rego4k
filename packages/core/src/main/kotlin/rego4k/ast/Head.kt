@@ -1,6 +1,6 @@
 package rego4k.ast
 
-import rego4k.ast.term.*
+import rego4k.ast.terms.*
 
 /**
  * The part of a rule before `if`. It tells what the rule defines and the value that the rule gives.

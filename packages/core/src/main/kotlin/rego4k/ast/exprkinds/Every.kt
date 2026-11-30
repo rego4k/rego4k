@@ -1,0 +1,20 @@
+package rego4k.ast.exprkinds
+
+import rego4k.ast.*
+import rego4k.ast.terms.*
+
+/**
+ * An `every` expression. It succeeds if [body] succeeds for every member of [domain].
+ * If [domain] is empty, the expression always succeeds. It binds no variables outside its body.
+ *
+ * ```rego
+ * every x in [1, 2, 3] { x > 0 }
+ * # Every(key = null, value = x, domain = ArrayTerm([1, 2, 3]), body = [TermExpr(gt(x, 0))])
+ *
+ * every i, user in input.users {
+ *     user.age >= 18
+ * }
+ * # Every(key = i, value = user, domain = input.users, body = [TermExpr(gte(user.age, 18))]): with the index (or object key)
+ * ```
+ */
+data class Every(val key: Term?, val value: Term, val domain: Term, val body: Body) : ExprKind

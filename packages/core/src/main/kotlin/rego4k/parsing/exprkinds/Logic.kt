@@ -1,0 +1,100 @@
+package rego4k.parsing.exprkinds
+
+import parser4k.Input
+import parser4k.Output
+import parser4k.Parser
+import parser4k.char
+import parser4k.inOrder
+import parser4k.oneOf
+import parser4k.ref
+import rego4k.ast.Expr
+import rego4k.ast.With
+import rego4k.ast.exprkinds.Block
+import rego4k.ast.exprkinds.Logic
+import rego4k.ast.exprkinds.TermExpr
+import rego4k.parsing.Grammar
+import rego4k.parsing.body
+import rego4k.parsing.keyword
+import rego4k.parsing.lineSpace
+import rego4k.parsing.parser
+import rego4k.parsing.space
+import rego4k.parsing.token
+import rego4k.parsing.withs
+
+// The grammar of an expression when the module enables `and`, `or` and `not { }` (see `Grammar.logicOps`).
+// Precedence, from the lowest: `or`, `and`, `not`. Parentheses group. `{ ... }` is a [Block] operand.
+
+/** An expression with `and`, `or` and `not`, then zero or more `with` clauses. */
+internal val Grammar.logicExpr: Parser<Expr> by parser {
+    Parser { input ->
+        val e = orExpr.parse(input) ?: return@Parser null
+        val w = withs.parse(e.nextInput)!!
+        Output(withWiths(e.payload, w.payload), w.nextInput)
+    }
+}
+
+// After `and` or `or`, a `{` always starts a block operand, not a set literal.
+private val Grammar.orExpr: Parser<Expr> by parser { logicChain(ref { andExpr }, ref { andExprAfterOperator }, "or", Logic::Or) }
+private val Grammar.andExpr: Parser<Expr> by parser { logicChain(ref { firstOperand }, ref { blockOperand }, "and", Logic::And) }
+private val Grammar.andExprAfterOperator: Parser<Expr> by parser { logicChain(ref { blockOperand }, ref { blockOperand }, "and", Logic::And) }
+
+/** The first operand of an expression. A `{` here starts a block only if `and` or `or` comes after the block. */
+private val Grammar.firstOperand: Parser<Expr> by parser { operand(blockOnly = false) }
+
+/** An operand after `not`, `and` or `or`. A `{` here always starts a block. */
+private val Grammar.blockOperand: Parser<Expr> by parser { operand(blockOnly = true) }
+
+/** [first], then zero or more `word operand`, left associative. Each step makes a [Logic] expression with [logic]. */
+private fun Grammar.logicChain(first: Parser<Expr>, operand: Parser<Expr>, word: String, logic: (Expr, Expr) -> Logic): Parser<Expr> =
+    Parser { input ->
+        val start = first.parse(input) ?: return@Parser null
+        var left = start.payload
+        var cur = start.nextInput
+        while (true) {
+            val op = inOrder(lineSpace, keyword(word), space).parse(cur) ?: break
+            val right = operand.parse(op.nextInput) ?: return@Parser fail(op.nextInput, "expression")
+            left = Expr(logic(left, right.payload), location = location(input.offset))
+            cur = right.nextInput
+        }
+        Output(left, cur)
+    }
+
+/**
+ * One operand: `not operand`, `some ...`, `every ...`, a block `{ ... }`, a term expression, or `( expression )`.
+ * If [blockOnly] is false, a `{` starts a block only if `and` or `or` comes after it. Otherwise it is a set or an object.
+ */
+private fun Grammar.operand(blockOnly: Boolean): Parser<Expr> = Parser { input ->
+    val loc = location(input.offset)
+    inOrder(keyword("not"), space).parse(input)?.let { not ->
+        val inner = operand(blockOnly = true).parse(not.nextInput) ?: return@Parser fail(not.nextInput, "expression")
+        val e = inner.payload
+        // A second `not` needs a block: `not not x` is `not { not x }`.
+        val negated = if (e.negated) Expr(Block(listOf(e)), negated = true, location = loc) else e.copy(negated = true)
+        return@Parser Output(negated, inner.nextInput)
+    }
+    oneOf(some, every).parse(input)?.let { return@Parser Output(Expr(it.payload, location = loc), it.nextInput) }
+    val c = input.value.getOrNull(input.offset)
+    if (c == '{') {
+        inOrder(char('{'), space, body, space, token("}")).parse(input)?.let { block ->
+            val (_, _, body, _, _) = block.payload
+            if (blockOnly || followedByLogicOperator(block.nextInput)) return@Parser Output(Expr(Block(body), location = loc), block.nextInput)
+        }
+    }
+    termExpr.parse(input)?.let { return@Parser Output(Expr(TermExpr(it.payload), location = loc), it.nextInput) }
+    if (c == '(') {
+        inOrder(char('('), space, orExpr, withs, space, token(")")).parse(input)?.let { group ->
+            val (_, _, e, with, _, _) = group.payload
+            return@Parser Output(withWiths(e, with), group.nextInput)
+        }
+    }
+    null
+}
+
+private fun Grammar.followedByLogicOperator(input: Input): Boolean {
+    val at = lineSpace.parse(input)!!.nextInput
+    return keyword("and").parse(at) != null || keyword("or").parse(at) != null
+}
+
+/** [e] with the `with` clauses [with]. If [e] already has `with` clauses, a block holds [e], and the block gets [with]. */
+private fun withWiths(e: Expr, with: List<With>): Expr =
+    if (with.isEmpty()) e else if (e.with.isEmpty()) e.copy(with = with) else Expr(Block(listOf(e)), with = with, location = e.location)
