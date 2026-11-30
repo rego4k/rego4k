@@ -68,3 +68,13 @@ cases:
     r := "b"
   query: "not data.p.r"
   want_error_code: eval_conflict_error
+- note: "complete-rules/equal values: the first rule gives the value"
+  modules:
+  - |
+    package p
+    r := 1.0
+    r := 1
+    f(_) := 1.0
+    f(_) := 1
+  query: "x := data.p.r; y := data.p.f(0)"
+  want_result: [{"x": 1.0, "y": 1.0}]

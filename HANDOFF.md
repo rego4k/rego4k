@@ -240,7 +240,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     equality conditions and the refs alone of OPA's index, not `glob.match`, `in`, `startswith` and the others.
   - The cache key of a function call has the args, not the output argument. The output argument is unified with the
     head value before the body, as in OPA.
-  - Each `Ctx` has its own recursion check. A function mock runs with no mocks, as in OPA.
+  - Each `Ctx` has its own recursion check. A function mock runs with no mocks, but with the caches of its `with`, as in OPA.
+  - `Queries.kt`: as OPA's `rego` package does, a `false` value of a query expression stops the query only after the
+    last expression. A query gives one result for each solution, also for equal bindings.
+  - A set term and an object term evaluate their items in OPA's order of terms, not in the order of the source.
   - If base data and rules have the same path, the base data wins. OPA rejects such a policy.
   - Packages and the parents of functions exist as `{}`.
 - `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib` from the builtins of the categories.
