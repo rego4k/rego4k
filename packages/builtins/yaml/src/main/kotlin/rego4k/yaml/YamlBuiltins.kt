@@ -3,15 +3,29 @@ package rego4k.yaml
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.yaml.decoding.Decoder
+import rego4k.yaml.decoding.normalize
+import rego4k.yaml.decoding.toJsonValue
+import rego4k.yaml.nodes.firstDocument
 
 private val yamlBuiltins = Builtins.of(
-    Builtin("yaml.unmarshal", Type.function(Type.STRING, result = Type.ANY)) { args -> Yaml.parse(args.str(0)) },
+    Builtin("yaml.unmarshal", Type.function(Type.STRING, result = Type.ANY)) { args -> unmarshal(args.str(0)) },
     Builtin("yaml.marshal", Type.function(Type.ANY, result = Type.STRING)) { args -> Str(Yaml.dump(args[0])) },
     Builtin("yaml.is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args ->
         val s = args[0] as? Str ?: return@Builtin Bool.FALSE
         Bool(try { Yaml.parse(s.value); true } catch (e: Exception) { false })
     },
 )
+
+/**
+ * The value of the first YAML document in [text], as OPA gives it: go-yaml v3 decodes the document, then OPA
+ * converts the result to JSON text and decodes the text. The other documents must be well-formed too.
+ */
+private fun unmarshal(text: String): Value {
+    val document = firstDocument(text) ?: return Null
+    normalize(document)
+    return toJsonValue(Decoder().decodeDocument(document))
+}
 
 /**
  * The `yaml.*` builtins of OPA: `yaml.unmarshal`, `yaml.marshal` and `yaml.is_valid`. They use snakeyaml, so they
