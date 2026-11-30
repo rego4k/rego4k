@@ -33,7 +33,14 @@ reader can see that it is correct. We care about these qualities:
 6. **Show that a refactor keeps the behaviour.** The conformance suite must pass. For a large refactor of the
    parser or the compiler, also compare the old and the new code on many inputs, and include inputs that fail.
 
-Before you commit, run `./gradlew check`.
+## Commits: make small, frequent commits
+
+- Commit each change when it is complete and `./gradlew check` passes.
+- Do not ask the user before you commit.
+- Put one change in each commit. If a task has many steps, commit after each step.
+- Before you commit, run `./gradlew check`.
+
+A small commit is easier to review and to understand. If a change is wrong, a small commit makes us discard less code.
 
 ## Writing: use Simplified Technical English
 
