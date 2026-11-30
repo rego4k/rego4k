@@ -31,7 +31,7 @@ internal object Aggregates {
     }
 
     val all = listOf(
-        b("count", 1) { args ->
+        Builtin("count", 1) { args ->
             when (val c = args[0]) {
                 is Arr -> Num(c.size)
                 is Obj -> Num(c.size)
@@ -40,16 +40,16 @@ internal object Aggregates {
                 else -> throw typeError(1, c, "array", "object", "set", "string")
             }
         },
-        b("sum", 1) { args -> sumOf(numbers(args)) },
-        b("product", 1) { args -> productOf(numbers(args)) },
-        b("max", 1) { args -> collection(args, 0).maxOrNull() },
-        b("min", 1) { args -> collection(args, 0).minOrNull() },
-        b("sort", 1) { args -> Arr(collection(args, 0).sorted()) },
+        Builtin("sum", 1) { args -> sumOf(numbers(args)) },
+        Builtin("product", 1) { args -> productOf(numbers(args)) },
+        Builtin("max", 1) { args -> collection(args, 0).maxOrNull() },
+        Builtin("min", 1) { args -> collection(args, 0).minOrNull() },
+        Builtin("sort", 1) { args -> Arr(collection(args, 0).sorted()) },
     )
 }
 
 internal object Types {
-    private fun isType(name: String, f: (Value) -> Boolean) = b(name, 1) { args -> Bool(f(args[0])) }
+    private fun isType(name: String, f: (Value) -> Boolean) = Builtin(name, 1) { args -> Bool(f(args[0])) }
 
     val all = listOf(
         isType("is_number") { it is Num },
@@ -59,8 +59,8 @@ internal object Types {
         isType("is_set") { it is SetV },
         isType("is_object") { it is Obj },
         isType("is_null") { it is Null },
-        b("type_name", 1) { args -> Str(args[0].typeName) },
-        b("to_number", 1) { args ->
+        Builtin("type_name", 1) { args -> Str(args[0].typeName) },
+        Builtin("to_number", 1) { args ->
             when (val v = args[0]) {
                 is Null -> Num.ZERO
                 is Bool -> if (v.value) Num.ONE else Num.ZERO
@@ -71,11 +71,11 @@ internal object Types {
                     if (bare == "inf" || bare == "infinity" || bare == "nan")
                         throw OperandTypeException("operand 1 must be a valid number string but got ${RegoText.quote(s)}")
                     if (s.isEmpty() || s.startsWith("0x") || s.startsWith("0X") || s.contains('_'))
-                        throw err("strconv.ParseFloat: parsing ${RegoText.quote(s)}: invalid syntax")
+                        throw BuiltinException("strconv.ParseFloat: parsing ${RegoText.quote(s)}: invalid syntax")
                     try {
                         Num(java.math.BigDecimal(s.removePrefix("+")), s.removePrefix("+"))
                     } catch (e: NumberFormatException) {
-                        throw err("strconv.ParseFloat: parsing ${RegoText.quote(s)}: invalid syntax")
+                        throw BuiltinException("strconv.ParseFloat: parsing ${RegoText.quote(s)}: invalid syntax")
                     }
                 }
                 else -> throw typeError(1, v, "null", "boolean", "number", "string")

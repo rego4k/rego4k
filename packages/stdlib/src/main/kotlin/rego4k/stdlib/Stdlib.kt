@@ -1,10 +1,6 @@
 package rego4k.stdlib
 
-import rego4k.builtins.Builtin
-import rego4k.builtins.BuiltinContext
-import rego4k.builtins.BuiltinException
 import rego4k.builtins.Builtins
-import rego4k.values.Value
 
 private val stdlib by lazy {
     Builtins.of(
@@ -34,11 +30,3 @@ private val stdlib by lazy {
 
 val Builtins.Companion.stdlib
     get() = rego4k.stdlib.stdlib
-
-internal fun b(name: String, arity: Int, fn: BuiltinContext.(List<Value>) -> Value?) =
-    Builtin(name, arity, fn)
-
-internal fun err(msg: String) =
-    BuiltinException(msg)
-
-

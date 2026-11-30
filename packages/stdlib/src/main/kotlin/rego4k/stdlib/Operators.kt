@@ -87,7 +87,7 @@ internal object Operators {
     val plus = arith(BigInteger::add, GoFloat::add)
     val times = arith(BigInteger::multiply, GoFloat::mul)
 
-    private fun minus() = b("minus", 2) { args ->
+    private fun minus() = Builtin("minus", 2) { args ->
         val x = args[0]
         val y = args[1]
         when {
@@ -103,31 +103,31 @@ internal object Operators {
         }
     }
 
-    private fun divide() = b("div", 2) { args ->
+    private fun divide() = Builtin("div", 2) { args ->
         val x = args.num(0)
         val y = args.num(1)
-        if (y.value.signum() == 0) throw err("divide by zero")
+        if (y.value.signum() == 0) throw BuiltinException("divide by zero")
         val xi = x.toBigIntegerOrNull()
         val yi = y.toBigIntegerOrNull()
         if (xi != null && yi != null && xi.mod(yi.abs()).signum() == 0) Num(xi / yi)
         else Num(GoFloat.toDecimal(GoFloat.quo(GoFloat.of(x.value), GoFloat.of(y.value))))
     }
 
-    private fun rem() = b("rem", 2) { args ->
+    private fun rem() = Builtin("rem", 2) { args ->
         val x = args.num(0)
         val y = args.num(1)
         val xi = x.toBigIntegerOrNull()
         val yi = y.toBigIntegerOrNull()
-        if (xi == null || yi == null) throw err("modulo on floating-point number")
-        if (yi.signum() == 0) throw err("modulo by zero")
+        if (xi == null || yi == null) throw BuiltinException("modulo on floating-point number")
+        if (yi.signum() == 0) throw BuiltinException("modulo by zero")
         Num(xi.rem(yi))
     }
 
-    private fun cmp(name: String, f: (Int) -> Boolean) = b(name, 2) { args -> Bool(f(args[0].compareTo(args[1]))) }
+    private fun cmp(name: String, f: (Int) -> Boolean) = Builtin(name, 2) { args -> Bool(f(args[0].compareTo(args[1]))) }
 
-    private fun setOp(name: String, f: (SetV, SetV) -> SetV) = b(name, 2) { args -> f(args.set(0), args.set(1)) }
+    private fun setOp(name: String, f: (SetV, SetV) -> SetV) = Builtin(name, 2) { args -> f(args.set(0), args.set(1)) }
 
-    private fun round(name: String, mode: RoundingMode) = b(name, 1) { args ->
+    private fun round(name: String, mode: RoundingMode) = Builtin(name, 1) { args ->
         Num(args.num(0).value.setScale(0, mode))
     }
 
@@ -139,29 +139,29 @@ internal object Operators {
     }
 
     val all = listOf(
-        b("plus", 2) { args -> plus(args.num(0), args.num(1)) },
+        Builtin("plus", 2) { args -> plus(args.num(0), args.num(1)) },
         minus(),
-        b("mul", 2) { args -> times(args.num(0), args.num(1)) },
+        Builtin("mul", 2) { args -> times(args.num(0), args.num(1)) },
         divide(),
         rem(),
-        b("equal", 2) { args -> Bool(args[0] == args[1]) },
-        b("neq", 2) { args -> Bool(args[0] != args[1]) },
+        Builtin("equal", 2) { args -> Bool(args[0] == args[1]) },
+        Builtin("neq", 2) { args -> Bool(args[0] != args[1]) },
         cmp("lt") { it < 0 },
         cmp("lte") { it <= 0 },
         cmp("gt") { it > 0 },
         cmp("gte") { it >= 0 },
         setOp("and") { a, c -> SetV(a.filter { it in c }) },
         setOp("or") { a, c -> SetV(a + c) },
-        b("internal.member_2", 2) { args -> Bool(memberOf(args[0], args[1])) },
-        b("internal.member_3", 3) { args ->
+        Builtin("internal.member_2", 2) { args -> Bool(memberOf(args[0], args[1])) },
+        Builtin("internal.member_3", 3) { args ->
             val coll = args[2]
             Bool(coll.index(args[0])?.let { it == args[1] } ?: false)
         },
-        b("abs", 1) { args -> Num(args.num(0).value.abs()) },
+        Builtin("abs", 1) { args -> Num(args.num(0).value.abs()) },
         round("round", RoundingMode.HALF_UP),
         round("ceil", RoundingMode.CEILING),
         round("floor", RoundingMode.FLOOR),
-        b("numbers.range", 2) { args ->
+        Builtin("numbers.range", 2) { args ->
             val a = args.num(0).toBigIntegerOrNull() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number")
             val c = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
             val step = if (a <= c) BigInteger.ONE else BigInteger.ONE.negate()
@@ -170,11 +170,11 @@ internal object Operators {
             while (if (step.signum() > 0) i <= c else i >= c) { out += Num(i); i += step }
             Arr(out)
         },
-        b("numbers.range_step", 3) { args ->
+        Builtin("numbers.range_step", 3) { args ->
             val a = args.num(0).toBigIntegerOrNull() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number")
             val c = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
             val s = args.num(2).toBigIntegerOrNull() ?: throw OperandTypeException("operand 3 must be integer number but got floating-point number")
-            if (s.signum() <= 0) throw err("step must be a positive integer")
+            if (s.signum() <= 0) throw BuiltinException("step must be a positive integer")
             val out = ArrayList<Value>()
             if (a <= c) { var i = a; while (i <= c) { out += Num(i); i += s } }
             else { var i = a; while (i >= c) { out += Num(i); i -= s } }

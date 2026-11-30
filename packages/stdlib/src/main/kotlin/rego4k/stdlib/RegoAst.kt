@@ -80,12 +80,12 @@ internal object RegoAst {
     }
 
     val all = listOf(
-        b("rego.parse_module", 2) { args ->
-            val m = try { RegoParser.parseModule(args.str(1), args.str(0), builtins) } catch (e: RegoException) { throw err(e.fullMessage) }
+        Builtin("rego.parse_module", 2) { args ->
+            val m = try { RegoParser.parseModule(args.str(1), args.str(0), builtins) } catch (e: RegoException) { throw BuiltinException(e.fullMessage) }
             module(m)
         },
         // In rules, the compiler replaces these calls with constants at compile time. Queries have no metadata.
-        b("rego.metadata.chain", 0) { Arr.EMPTY },
-        b("rego.metadata.rule", 0) { Obj.EMPTY },
+        Builtin("rego.metadata.chain", 0) { Arr.EMPTY },
+        Builtin("rego.metadata.rule", 0) { Obj.EMPTY },
     )
 }

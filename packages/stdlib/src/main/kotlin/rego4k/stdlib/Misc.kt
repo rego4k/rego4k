@@ -24,14 +24,14 @@ internal object Glob {
             when {
                 c == '\\' -> {
                     i++
-                    if (i >= glob.length) throw err("unexpected end of input")
+                    if (i >= glob.length) throw BuiltinException("unexpected end of input")
                     sb.append(Pattern.quote(glob[i].toString()))
                 }
                 c == '*' -> if (i + 1 < glob.length && glob[i + 1] == '*') { sb.append(".*"); i++ } else sb.append("$notDelim*")
                 c == '?' -> sb.append(notDelim)
                 c == '[' -> {
                     val end = glob.indexOf(']', i + 1)
-                    if (end < 0) throw err("unexpected end of input")
+                    if (end < 0) throw BuiltinException("unexpected end of input")
                     var body = glob.substring(i + 1, end)
                     val neg = body.startsWith("!")
                     if (neg) body = body.substring(1)
@@ -45,14 +45,14 @@ internal object Glob {
             }
             i++
         }
-        if (inAlt > 0) throw err("unexpected end of input")
+        if (inAlt > 0) throw BuiltinException("unexpected end of input")
         return sb.append("$").toString()
     }
 
     private val cache = java.util.concurrent.ConcurrentHashMap<Pair<String, List<String>>, Pattern>()
 
     val all = listOf(
-        b("glob.match", 3) { args ->
+        Builtin("glob.match", 3) { args ->
             val pattern = args.str(0)
             val delims: List<String> = when (val d = args[1]) {
                 is Null -> emptyList()
@@ -63,7 +63,7 @@ internal object Glob {
             val p = cache.getOrPut(pattern to delims) { Pattern.compile(toRegex(pattern, delims), Pattern.DOTALL) }
             Bool(p.matcher(args.str(2)).matches())
         },
-        b("glob.quote_meta", 1) { args ->
+        Builtin("glob.quote_meta", 1) { args ->
             val s = args.str(0)
             val sb = StringBuilder()
             for (c in s) { if (c in "*?\\[]{}") sb.append('\\'); sb.append(c) }
@@ -73,7 +73,7 @@ internal object Glob {
 }
 
 internal object Misc {
-    private fun bitsOp(name: String, f: (BigInteger, BigInteger) -> BigInteger) = b(name, 2) { args ->
+    private fun bitsOp(name: String, f: (BigInteger, BigInteger) -> BigInteger) = Builtin(name, 2) { args ->
         val x = args.num(0).toBigIntegerOrNull() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number")
         val y = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
         Num(f(x, y))
@@ -107,7 +107,7 @@ internal object Misc {
     private fun parseUnits(s0: String, bytes: Boolean): BigDecimal {
         val what = if (bytes) "byte amount" else "amount"
         val s = s0.replace("\"", "")
-        if (s.contains(' ')) throw err("spaces not allowed in resource strings")
+        if (s.contains(' ')) throw BuiltinException("spaces not allowed in resource strings")
         var i = 0
         if (i < s.length && (s[i] == '-' || s[i] == '+')) i++
         while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
@@ -119,10 +119,10 @@ internal object Misc {
         }
         val numPart = s.substring(0, i)
         val unit = s.substring(i)
-        if (numPart.isEmpty() || numPart == "-" || numPart == "+") throw err("no $what provided")
-        val n = try { BigDecimal(numPart) } catch (e: NumberFormatException) { throw err("could not parse $what to a number") }
-            catch (e: ArithmeticException) { throw err("exponent too large") }
-        if (Math.abs(n.precision().toLong() - n.scale() - 1) > 32768) throw err("exponent too large")
+        if (numPart.isEmpty() || numPart == "-" || numPart == "+") throw BuiltinException("no $what provided")
+        val n = try { BigDecimal(numPart) } catch (e: NumberFormatException) { throw BuiltinException("could not parse $what to a number") }
+            catch (e: ArithmeticException) { throw BuiltinException("exponent too large") }
+        if (Math.abs(n.precision().toLong() - n.scale() - 1) > 32768) throw BuiltinException("exponent too large")
         val u = unit.lowercase()
         val mult: BigDecimal = if (bytes) {
             when (u.removeSuffix("b").let { if (u == "b") "" else it }) {
@@ -133,7 +133,7 @@ internal object Misc {
                 "t" -> BigDecimal.TEN.pow(12); "ti" -> BigDecimal(2).pow(40)
                 "p" -> BigDecimal.TEN.pow(15); "pi" -> BigDecimal(2).pow(50)
                 "e" -> BigDecimal.TEN.pow(18); "ei" -> BigDecimal(2).pow(60)
-                else -> throw err("byte unit $unit not recognized")
+                else -> throw BuiltinException("byte unit $unit not recognized")
             }
         } else if (unit == "m") BigDecimal("0.001")
         else when (u) {
@@ -144,7 +144,7 @@ internal object Misc {
             "t" -> BigDecimal.TEN.pow(12); "ti" -> BigDecimal(2).pow(40)
             "p" -> BigDecimal.TEN.pow(15); "pi" -> BigDecimal(2).pow(50)
             "e" -> BigDecimal.TEN.pow(18); "ei" -> BigDecimal(2).pow(60)
-            else -> throw err("unit $unit not recognized")
+            else -> throw BuiltinException("unit $unit not recognized")
         }
         val r = n.multiply(mult)
         return if (bytes) r.setScale(0, java.math.RoundingMode.FLOOR) else r
@@ -187,28 +187,28 @@ internal object Misc {
         bitsOp("bits.xor", BigInteger::xor),
         bitsOp("bits.lsh") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftLeft(y.toInt()) },
         bitsOp("bits.rsh") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftRight(y.toInt()) },
-        b("bits.negate", 1) { args ->
+        Builtin("bits.negate", 1) { args ->
             Num(args.num(0).toBigIntegerOrNull()?.not() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number"))
         },
-        b("crypto.md5", 1) { args -> Str(hash("MD5", args.str(0))) },
-        b("crypto.sha1", 1) { args -> Str(hash("SHA-1", args.str(0))) },
-        b("crypto.sha256", 1) { args -> Str(hash("SHA-256", args.str(0))) },
-        b("crypto.hmac.md5", 2) { args -> Str(safeHmac("HmacMD5", args.str(0), args.str(1))) },
-        b("crypto.hmac.sha1", 2) { args -> Str(safeHmac("HmacSHA1", args.str(0), args.str(1))) },
-        b("crypto.hmac.sha256", 2) { args -> Str(safeHmac("HmacSHA256", args.str(0), args.str(1))) },
-        b("crypto.hmac.sha512", 2) { args -> Str(safeHmac("HmacSHA512", args.str(0), args.str(1))) },
-        b("crypto.hmac.equal", 2) { args -> Bool(MessageDigest.isEqual(args.str(0).toByteArray(), args.str(1).toByteArray())) },
-        b("units.parse", 1) { args -> Num(parseUnits(args.str(0), false)) },
-        b("units.parse_bytes", 1) { args -> Num(parseUnits(args.str(0), true)) },
-        b("semver.is_valid", 1) { args -> Bool((args[0] as? Str)?.value?.let { semverRe.matches(it) } ?: false) },
-        b("semver.compare", 2) { args ->
+        Builtin("crypto.md5", 1) { args -> Str(hash("MD5", args.str(0))) },
+        Builtin("crypto.sha1", 1) { args -> Str(hash("SHA-1", args.str(0))) },
+        Builtin("crypto.sha256", 1) { args -> Str(hash("SHA-256", args.str(0))) },
+        Builtin("crypto.hmac.md5", 2) { args -> Str(safeHmac("HmacMD5", args.str(0), args.str(1))) },
+        Builtin("crypto.hmac.sha1", 2) { args -> Str(safeHmac("HmacSHA1", args.str(0), args.str(1))) },
+        Builtin("crypto.hmac.sha256", 2) { args -> Str(safeHmac("HmacSHA256", args.str(0), args.str(1))) },
+        Builtin("crypto.hmac.sha512", 2) { args -> Str(safeHmac("HmacSHA512", args.str(0), args.str(1))) },
+        Builtin("crypto.hmac.equal", 2) { args -> Bool(MessageDigest.isEqual(args.str(0).toByteArray(), args.str(1).toByteArray())) },
+        Builtin("units.parse", 1) { args -> Num(parseUnits(args.str(0), false)) },
+        Builtin("units.parse_bytes", 1) { args -> Num(parseUnits(args.str(0), true)) },
+        Builtin("semver.is_valid", 1) { args -> Bool((args[0] as? Str)?.value?.let { semverRe.matches(it) } ?: false) },
+        Builtin("semver.compare", 2) { args ->
             val a = args.str(0); val c = args.str(1)
-            if (!semverRe.matches(a)) throw err("operand 1: string ${RegoText.quote(a)} is not a valid SemVer")
-            if (!semverRe.matches(c)) throw err("operand 2: string ${RegoText.quote(c)} is not a valid SemVer")
+            if (!semverRe.matches(a)) throw BuiltinException("operand 1: string ${RegoText.quote(a)} is not a valid SemVer")
+            if (!semverRe.matches(c)) throw BuiltinException("operand 2: string ${RegoText.quote(c)} is not a valid SemVer")
             Num(semverCompare(a, c))
         },
-        b("time.now_ns", 0) { Num(nowNanos) },
-        b("opa.runtime", 0) { Obj.EMPTY },
-        b("trace", 1) { args -> args.str(0); Bool.TRUE },
+        Builtin("time.now_ns", 0) { Num(nowNanos) },
+        Builtin("opa.runtime", 0) { Obj.EMPTY },
+        Builtin("trace", 1) { args -> args.str(0); Bool.TRUE },
     )
 }

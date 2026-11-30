@@ -896,22 +896,22 @@ internal object GraphQL {
         else -> throw typeError(pos, v, "string", "object")
     }
 
-    private inline fun <T> gql(f: () -> T): T = try { f() } catch (e: GqlError) { throw err(e.message) }
+    private inline fun <T> gql(f: () -> T): T = try { f() } catch (e: GqlError) { throw BuiltinException(e.message) }
 
     val all = listOf(
-        b("graphql.parse_query", 1) { args -> gql { toValue(parseQuery(args.str(0))) } },
-        b("graphql.parse_schema", 1) { args -> gql { toValue(parseSchema(args.str(0))) } },
-        b("graphql.schema_is_valid", 1) { args ->
+        Builtin("graphql.parse_query", 1) { args -> gql { toValue(parseQuery(args.str(0))) } },
+        Builtin("graphql.parse_schema", 1) { args -> gql { toValue(parseSchema(args.str(0))) } },
+        Builtin("graphql.schema_is_valid", 1) { args ->
             Bool(try { loadSchema(schemaArg(args[0], 1)); true } catch (e: GqlError) { false })
         },
-        b("graphql.is_valid", 2) { args ->
+        Builtin("graphql.is_valid", 2) { args ->
             Bool(try {
                 val q = queryArg(args[0])
                 validateQuery(loadSchema(schemaArg(args[1], 2)), q)
                 true
             } catch (e: GqlError) { false })
         },
-        b("graphql.parse_and_verify", 2) { args ->
+        Builtin("graphql.parse_and_verify", 2) { args ->
             try {
                 val q = queryArg(args[0])
                 val sd = schemaArg(args[1], 2)
@@ -919,7 +919,7 @@ internal object GraphQL {
                 Arr(listOf(Bool.TRUE, toValue(q), toValue(sd)))
             } catch (e: GqlError) { Arr(listOf(Bool.FALSE, Obj.EMPTY, Obj.EMPTY)) }
         },
-        b("graphql.parse", 2) { args ->
+        Builtin("graphql.parse", 2) { args ->
             gql {
                 val q = queryArg(args[0])
                 val sd = schemaArg(args[1], 2)

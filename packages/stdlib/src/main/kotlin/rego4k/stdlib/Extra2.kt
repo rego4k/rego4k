@@ -22,7 +22,7 @@ internal object HttpSend {
     private fun quoted(names: Collection<String>) = names.sorted().joinToString(", ", "{", "}") { "\"$it\"" }
 
     val all = listOf(
-        b("http.send", 1) { args ->
+        Builtin("http.send", 1) { args ->
             val req = args.obj(0)
             val keys = req.keys.map { (it as? Str)?.value ?: it.toString() }
             val invalid = keys.filter { it !in allowed }
@@ -62,7 +62,7 @@ internal object HttpSend {
             } catch (e: BuiltinException) {
                 throw e
             } catch (e: Exception) {
-                if (raiseError) throw err(e.message ?: e.javaClass.simpleName)
+                if (raiseError) throw BuiltinException(e.message ?: e.javaClass.simpleName)
                 Obj(listOf(Str("status_code") to Num(0), Str("error") to Obj.of("code" to Str("eval_http_send_network_error"), "message" to Str(e.message ?: e.javaClass.simpleName))))
             }
         },
@@ -90,7 +90,7 @@ internal object GlobsMatch {
     private class Token(val set: CharSet, val star: Boolean)
 
     private fun invalid(input: String, pos: Int, msg: String): Nothing =
-        throw err("input:$input, pos:$pos, $msg: the input provided is invalid")
+        throw BuiltinException("input:$input, pos:$pos, $msg: the input provided is invalid")
 
     private fun parse(p: String): List<Token> {
         val out = ArrayList<Token>()
@@ -156,7 +156,7 @@ internal object GlobsMatch {
     }
 
     val all = listOf(
-        b("regex.globs_match", 2) { args -> Bool(intersect(parse(args.str(0)), parse(args.str(1)))) },
+        Builtin("regex.globs_match", 2) { args -> Bool(intersect(parse(args.str(0)), parse(args.str(1)))) },
     )
 }
 
@@ -322,8 +322,8 @@ internal object GoTemplate {
     }
 
     val all = listOf(
-        b("strings.render_template", 2) { args ->
-            try { Str(render(args.str(0), args.obj(1))) } catch (e: TemplateError) { throw err(e.message ?: "template error") }
+        Builtin("strings.render_template", 2) { args ->
+            try { Str(render(args.str(0), args.obj(1))) } catch (e: TemplateError) { throw BuiltinException(e.message ?: "template error") }
         },
     )
 }

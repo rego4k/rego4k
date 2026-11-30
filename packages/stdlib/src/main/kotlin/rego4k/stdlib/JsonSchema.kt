@@ -138,21 +138,21 @@ internal object JsonSchema {
     }
 
     private fun asValue(v: Value, pos: Int): Value = when (v) {
-        is Str -> try { JsonReader.parse(v.value) } catch (e: JsonReader.JsonError) { throw err("invalid JSON: ${e.message}") }
+        is Str -> try { JsonReader.parse(v.value) } catch (e: JsonReader.JsonError) { throw BuiltinException("invalid JSON: ${e.message}") }
         is Obj, is Arr, is Bool -> v
         else -> throw typeError(pos, v, "string", "object")
     }
 
     val all = listOf(
-        b("json.verify_schema", 1) { args ->
+        Builtin("json.verify_schema", 1) { args ->
             val s = asValue(args[0], 1)
             try { checkSchema(s); Arr(listOf(Bool.TRUE, Null)) } catch (e: SchemaError) { Arr(listOf(Bool.FALSE, Str("jsonschema: ${e.message}"))) }
         },
-        b("json.match_schema", 2) { args ->
+        Builtin("json.match_schema", 2) { args ->
             val doc = asValue(args[0], 1)
             val schema = asValue(args[1], 2)
-            try { checkSchema(schema) } catch (e: SchemaError) { throw err(e.message ?: "invalid schema") }
-            val errs = try { validate(schema, doc) } catch (e: SchemaError) { throw err(e.message ?: "invalid schema") }
+            try { checkSchema(schema) } catch (e: SchemaError) { throw BuiltinException(e.message ?: "invalid schema") }
+            val errs = try { validate(schema, doc) } catch (e: SchemaError) { throw BuiltinException(e.message ?: "invalid schema") }
             Arr(listOf(Bool(errs.isEmpty()), Arr(errs.map { e ->
                 Obj.of("error" to Str("${e.field}: ${e.desc}"), "desc" to Str(e.desc), "field" to Str(e.field), "type" to Str(e.type))
             })))

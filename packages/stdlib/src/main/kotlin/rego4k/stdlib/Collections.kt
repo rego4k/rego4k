@@ -119,8 +119,8 @@ internal object Collections {
     }
 
     val all = listOf(
-        b("array.concat", 2) { args -> Arr(args.arr(0).items + args.arr(1).items) },
-        b("array.slice", 3) { args ->
+        Builtin("array.concat", 2) { args -> Arr(args.arr(0).items + args.arr(1).items) },
+        Builtin("array.slice", 3) { args ->
             val a = args.arr(0)
             var start = args.int(1)
             var stop = args.int(2)
@@ -128,16 +128,16 @@ internal object Collections {
             if (stop > a.size) stop = a.size
             if (start >= stop) Arr.EMPTY else Arr(a.items.subList(start, stop))
         },
-        b("array.reverse", 1) { args -> Arr(args.arr(0).items.reversed()) },
-        b("intersection", 1) { args ->
+        Builtin("array.reverse", 1) { args -> Arr(args.arr(0).items.reversed()) },
+        Builtin("intersection", 1) { args ->
             val sets = args.set(0).map { it as? SetV ?: throw OperandTypeException("operand 1 must be set of sets but got set containing ${it.typeName}") }
             if (sets.isEmpty()) SetV.EMPTY else SetV(sets.first().filter { x -> sets.all { x in it } })
         },
-        b("union", 1) { args ->
+        Builtin("union", 1) { args ->
             val sets = args.set(0).map { it as? SetV ?: throw OperandTypeException("operand 1 must be set of sets but got set containing ${it.typeName}") }
             SetV(sets.flatten())
         },
-        b("object.get", 3) { args ->
+        Builtin("object.get", 3) { args ->
             val o = args.obj(0)
             val key = args[1]
             if (key is Arr) {
@@ -146,8 +146,8 @@ internal object Collections {
                 cur ?: args[2]
             } else o[key] ?: args[2]
         },
-        b("object.keys", 1) { args -> SetV(args.obj(0).keys) },
-        b("object.remove", 2) { args ->
+        Builtin("object.keys", 1) { args -> SetV(args.obj(0).keys) },
+        Builtin("object.remove", 2) { args ->
             val o = args.obj(0)
             val keys: Collection<Value> = when (val k = args[1]) {
                 is Arr -> k.items
@@ -157,7 +157,7 @@ internal object Collections {
             }
             Obj(o.entries.filter { it.key !in keys }.map { it.key to it.value })
         },
-        b("object.filter", 2) { args ->
+        Builtin("object.filter", 2) { args ->
             val o = args.obj(0)
             val keys: Collection<Value> = when (val k = args[1]) {
                 is Arr -> k.items
@@ -167,25 +167,25 @@ internal object Collections {
             }
             Obj(o.entries.filter { it.key in keys }.map { it.key to it.value })
         },
-        b("object.union", 2) { args -> unionObjects(args.obj(0), args.obj(1)) },
-        b("object.union_n", 1) { args ->
+        Builtin("object.union", 2) { args -> unionObjects(args.obj(0), args.obj(1)) },
+        Builtin("object.union_n", 1) { args ->
             val list = args.arr(0).items.map { it as? Obj ?: throw OperandTypeException("operand 1 must be array of objects but got array containing ${it.typeName}") }
             list.fold(Obj.EMPTY) { acc, o -> unionObjects(acc, o) }
         },
-        b("object.subset", 2) { args ->
+        Builtin("object.subset", 2) { args ->
             val sup = args[0]; val sub = args[1]
             if (sup !is Obj && sup !is SetV && sup !is Arr) throw typeError(1, sup, "object", "set", "array")
             if (sub !is Obj && sub !is SetV && sub !is Arr) throw typeError(2, sub, "object", "set", "array")
             if (sup is Obj && sub !is Obj) throw OperandTypeException("operand 2 must be object when operand 1 is object")
             Bool(isSubset(sup, sub))
         },
-        b("json.filter", 2) { args ->
+        Builtin("json.filter", 2) { args ->
             val o = args.obj(0)
             val t = PathTree()
             parsePaths(args[1]).forEach { t.add(it) }
             filter(o, t)
         },
-        b("json.remove", 2) { args ->
+        Builtin("json.remove", 2) { args ->
             val o = args.obj(0)
             val t = PathTree()
             parsePaths(args[1]).forEach { t.add(it) }
@@ -196,7 +196,7 @@ internal object Collections {
             walk(emptyList(), args[0], out, true)
             out
         },
-        b("graph.reachable", 2) { args ->
+        Builtin("graph.reachable", 2) { args ->
             val g = args.obj(0)
             val initial = items(args[1]) ?: throw typeError(2, args[1], "set", "array")
             val seen = LinkedHashSet<Value>()
@@ -208,7 +208,7 @@ internal object Collections {
             }
             SetV(seen)
         },
-        b("graph.reachable_paths", 2) { args ->
+        Builtin("graph.reachable_paths", 2) { args ->
             val g = args.obj(0)
             val initial = items(args[1]) ?: throw typeError(2, args[1], "set", "array")
             val paths = LinkedHashSet<Value>()

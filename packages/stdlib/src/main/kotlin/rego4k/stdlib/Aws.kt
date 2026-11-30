@@ -22,7 +22,7 @@ internal object Aws {
     private val requiredConfig = listOf("aws_access_key", "aws_secret_access_key", "aws_service", "aws_region")
 
     val all = listOf(
-        b("providers.aws.sign_req", 3) { args ->
+        Builtin("providers.aws.sign_req", 3) { args ->
             val req = args.obj(0)
             val cfg = args.obj(1)
             val ts = args.num(2)
@@ -51,7 +51,7 @@ internal object Aws {
             val token = (cfg["aws_session_token"] as? Str)?.value ?: ""
 
             val method = (req["method"] as Str).value // OPA signs the method in the form that the request gives.
-            val url = try { GoUrl.parse((req["url"] as Str).value) } catch (e: GoUrl.UrlError) { throw err(e.message ?: "invalid url") }
+            val url = try { GoUrl.parse((req["url"] as Str).value) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message ?: "invalid url") }
             val body: ByteArray = when {
                 req["raw_body"] is Str -> (req["raw_body"] as Str).value.toByteArray()
                 req["body"] != null -> JsonWriter.write(req["body"]!!).toString().toByteArray()

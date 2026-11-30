@@ -21,7 +21,7 @@ internal object Encoding {
                 Base64.getUrlDecoder().decode(if (clean.length % 4 != 0 && !clean.contains('=')) clean else clean)
             } else Base64.getDecoder().decode(clean)
         } catch (e: IllegalArgumentException) {
-            throw err("illegal base64 data at input byte ${firstBad(clean, url)}")
+            throw BuiltinException("illegal base64 data at input byte ${firstBad(clean, url)}")
         }
     }
 
@@ -41,7 +41,7 @@ internal object Encoding {
         while (i < s.length) {
             if (s[i] == '%') {
                 val h = s.substring(i + 1, minOf(s.length, i + 3))
-                if (h.length < 2 || !h.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) throw err("invalid URL escape ${RegoText.quote(s.substring(i, minOf(s.length, i + 3)))}")
+                if (h.length < 2 || !h.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) throw BuiltinException("invalid URL escape ${RegoText.quote(s.substring(i, minOf(s.length, i + 3)))}")
                 i += 3
             } else i++
         }
@@ -49,25 +49,25 @@ internal object Encoding {
     }
 
     val all = listOf(
-        b("base64.encode", 1) { args -> Str(b64.encodeToString(args.str(0).toByteArray())) },
-        b("base64.decode", 1) { args -> Str(bytesToString(decodeB64(args.str(0), false))) },
-        b("base64.is_valid", 1) { args ->
+        Builtin("base64.encode", 1) { args -> Str(b64.encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64.decode", 1) { args -> Str(bytesToString(decodeB64(args.str(0), false))) },
+        Builtin("base64.is_valid", 1) { args ->
             val s = args.str(0)
             Bool(s.length % 4 == 0 && try { Base64.getDecoder().decode(s); true } catch (e: IllegalArgumentException) { false })
         },
-        b("base64url.encode", 1) { args -> Str(b64url.encodeToString(args.str(0).toByteArray())) },
-        b("base64url.encode_no_pad", 1) { args -> Str(b64url.withoutPadding().encodeToString(args.str(0).toByteArray())) },
-        b("base64url.decode", 1) { args -> Str(bytesToString(decodeB64(args.str(0), true))) },
-        b("hex.encode", 1) { args -> Str(args.str(0).toByteArray().joinToString("") { "%02x".format(it) }) },
-        b("hex.decode", 1) { args ->
+        Builtin("base64url.encode", 1) { args -> Str(b64url.encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64url.encode_no_pad", 1) { args -> Str(b64url.withoutPadding().encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64url.decode", 1) { args -> Str(bytesToString(decodeB64(args.str(0), true))) },
+        Builtin("hex.encode", 1) { args -> Str(args.str(0).toByteArray().joinToString("") { "%02x".format(it) }) },
+        Builtin("hex.decode", 1) { args ->
             val s = args.str(0)
-            s.forEach { c -> if (!(c.isDigit() || c.lowercaseChar() in 'a'..'f')) throw err("encoding/hex: invalid byte: U+%04X %s".format(c.code, "'$c'")) }
-            if (s.length % 2 != 0) throw err("encoding/hex: odd length hex string")
+            s.forEach { c -> if (!(c.isDigit() || c.lowercaseChar() in 'a'..'f')) throw BuiltinException("encoding/hex: invalid byte: U+%04X %s".format(c.code, "'$c'")) }
+            if (s.length % 2 != 0) throw BuiltinException("encoding/hex: odd length hex string")
             Str(bytesToString(ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }))
         },
-        b("urlquery.encode", 1) { args -> Str(queryEscape(args.str(0))) },
-        b("urlquery.decode", 1) { args -> Str(queryUnescape(args.str(0))) },
-        b("urlquery.encode_object", 1) { args ->
+        Builtin("urlquery.encode", 1) { args -> Str(queryEscape(args.str(0))) },
+        Builtin("urlquery.decode", 1) { args -> Str(queryUnescape(args.str(0))) },
+        Builtin("urlquery.encode_object", 1) { args ->
             val o = args.obj(0)
             val parts = ArrayList<String>()
             for ((k, v) in o.entries) {
@@ -82,7 +82,7 @@ internal object Encoding {
             }
             Str(parts.joinToString("&"))
         },
-        b("urlquery.decode_object", 1) { args ->
+        Builtin("urlquery.decode_object", 1) { args ->
             val s = args.str(0)
             val out = LinkedHashMap<String, MutableList<Value>>()
             if (s.isNotEmpty()) for (part in s.split('&', ';')) {
@@ -94,8 +94,8 @@ internal object Encoding {
             }
             Obj(out.map { (k, v) -> Str(k) to Arr(v) })
         },
-        b("json.marshal", 1) { args -> Str(JsonWriter.write(args[0]).toString()) },
-        b("json.marshal_with_options", 2) { args ->
+        Builtin("json.marshal", 1) { args -> Str(JsonWriter.write(args[0]).toString()) },
+        Builtin("json.marshal_with_options", 2) { args ->
             val opts = args.obj(1)
             var pretty = false
             var prefix = ""
@@ -112,10 +112,10 @@ internal object Encoding {
             if (!pretty && !(opts["pretty"] == null && hasLayout)) Str(JsonWriter.write(args[0]).toString())
             else Str(JsonWriter.pretty(args[0], prefix, indent))
         },
-        b("json.unmarshal", 1) { args ->
-            try { JsonReader.parse(args.str(0)) } catch (e: JsonReader.JsonError) { throw err(e.message ?: "invalid json") }
+        Builtin("json.unmarshal", 1) { args ->
+            try { JsonReader.parse(args.str(0)) } catch (e: JsonReader.JsonError) { throw BuiltinException(e.message ?: "invalid json") }
         },
-        b("json.is_valid", 1) { args ->
+        Builtin("json.is_valid", 1) { args ->
             Bool(try { JsonReader.parse(args.str(0)); true } catch (e: Exception) { false })
         },
     )

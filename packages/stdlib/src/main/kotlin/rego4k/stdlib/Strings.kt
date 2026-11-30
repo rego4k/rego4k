@@ -90,27 +90,27 @@ internal object Strings {
     }
 
     val all = listOf(
-        b("concat", 2) { args -> Str(strColl(args, 1).joinToString(args.str(0))) },
-        b("contains", 2) { args -> Bool(args.str(0).contains(args.str(1))) },
-        b("startswith", 2) { args -> Bool(args.str(0).startsWith(args.str(1))) },
-        b("endswith", 2) { args -> Bool(args.str(0).endsWith(args.str(1))) },
-        b("lower", 1) { args -> Str(args.str(0).lowercase()) },
-        b("upper", 1) { args -> Str(args.str(0).uppercase()) },
-        b("indexof", 2) { args ->
+        Builtin("concat", 2) { args -> Str(strColl(args, 1).joinToString(args.str(0))) },
+        Builtin("contains", 2) { args -> Bool(args.str(0).contains(args.str(1))) },
+        Builtin("startswith", 2) { args -> Bool(args.str(0).startsWith(args.str(1))) },
+        Builtin("endswith", 2) { args -> Bool(args.str(0).endsWith(args.str(1))) },
+        Builtin("lower", 1) { args -> Str(args.str(0).lowercase()) },
+        Builtin("upper", 1) { args -> Str(args.str(0).uppercase()) },
+        Builtin("indexof", 2) { args ->
             val s = args.str(0); val sub = args.str(1)
-            if (sub.isEmpty()) throw err("empty search character")
+            if (sub.isEmpty()) throw BuiltinException("empty search character")
             Num(indexOfCp(s, sub))
         },
-        b("indexof_n", 2) { args ->
+        Builtin("indexof_n", 2) { args ->
             val s = args.str(0); val sub = args.str(1)
-            if (sub.isEmpty()) throw err("empty search character")
+            if (sub.isEmpty()) throw BuiltinException("empty search character")
             val out = ArrayList<Value>()
             var i = indexOfCp(s, sub)
             while (i >= 0) { out += Num(i); i = indexOfCp(s, sub, i + 1) }
             Arr(out)
         },
-        b("replace", 3) { args -> Str(args.str(0).replace(args.str(1), args.str(2))) },
-        b("strings.replace_n", 2) { args ->
+        Builtin("replace", 3) { args -> Str(args.str(0).replace(args.str(1), args.str(2))) },
+        Builtin("strings.replace_n", 2) { args ->
             val patterns = args.obj(0)
             val s = args.str(1)
             val pairs = patterns.entries.map { (k, v) ->
@@ -119,53 +119,53 @@ internal object Strings {
             }
             Str(goReplace(s, pairs))
         },
-        b("split", 2) { args ->
+        Builtin("split", 2) { args ->
             val s = args.str(0); val d = args.str(1)
             if (d.isEmpty()) Arr(s.cps().map { Str(String(Character.toChars(it))) })
             else Arr(s.split(d).map { Str(it) })
         },
-        b("substring", 3) { args ->
+        Builtin("substring", 3) { args ->
             val s = args.str(0).cps()
             val start = args.int(1)
             val len = args.int(2)
-            if (start < 0) throw err("negative offset")
+            if (start < 0) throw BuiltinException("negative offset")
             if (start >= s.size) Str("")
             else if (len < 0) Str(s.str(start))
             else Str(s.str(start, minOf(s.size, start + len)))
         },
-        b("trim", 2) { args -> Str(trimRightCut(trimLeftCut(args.str(0), args.str(1)), args.str(1))) },
-        b("trim_left", 2) { args -> Str(trimLeftCut(args.str(0), args.str(1))) },
-        b("trim_right", 2) { args -> Str(trimRightCut(args.str(0), args.str(1))) },
-        b("trim_prefix", 2) { args -> Str(args.str(0).removePrefix(args.str(1))) },
-        b("trim_suffix", 2) { args -> Str(args.str(0).removeSuffix(args.str(1))) },
-        b("trim_space", 1) { args ->
+        Builtin("trim", 2) { args -> Str(trimRightCut(trimLeftCut(args.str(0), args.str(1)), args.str(1))) },
+        Builtin("trim_left", 2) { args -> Str(trimLeftCut(args.str(0), args.str(1))) },
+        Builtin("trim_right", 2) { args -> Str(trimRightCut(args.str(0), args.str(1))) },
+        Builtin("trim_prefix", 2) { args -> Str(args.str(0).removePrefix(args.str(1))) },
+        Builtin("trim_suffix", 2) { args -> Str(args.str(0).removeSuffix(args.str(1))) },
+        Builtin("trim_space", 1) { args ->
             val c = args.str(0).cps()
             var i = 0; var j = c.size
             while (i < j && isGoSpace(c[i])) i++
             while (j > i && isGoSpace(c[j - 1])) j--
             Str(c.str(i, j))
         },
-        b("strings.reverse", 1) { args -> Str(args.str(0).cps().reversedArray().str()) },
-        b("strings.count", 2) { args ->
+        Builtin("strings.reverse", 1) { args -> Str(args.str(0).cps().reversedArray().str()) },
+        Builtin("strings.count", 2) { args ->
             val s = args.str(0); val sub = args.str(1)
             if (sub.isEmpty()) Num(s.codePointCount(0, s.length) + 1)
             else { var n = 0; var i = s.indexOf(sub); while (i >= 0) { n++; i = s.indexOf(sub, i + sub.length) }; Num(n) }
         },
-        b("strings.any_prefix_match", 2) { args ->
+        Builtin("strings.any_prefix_match", 2) { args ->
             val ss = strOrColl(args, 0); val ps = strOrColl(args, 1)
             Bool(ss.any { s -> ps.any { s.startsWith(it) } })
         },
-        b("strings.any_suffix_match", 2) { args ->
+        Builtin("strings.any_suffix_match", 2) { args ->
             val ss = strOrColl(args, 0); val ps = strOrColl(args, 1)
             Bool(ss.any { s -> ps.any { s.endsWith(it) } })
         },
-        b("format_int", 2) { args ->
+        Builtin("format_int", 2) { args ->
             val n = args.num(0)
             val base = args.num(1).toIntOrNull()
             if (base !in setOf(2, 8, 10, 16)) throw OperandTypeException("operand 2 must be one of {2, 8, 10, 16}")
             Str(formatInt(n, base!!))
         },
-        b("sprintf", 2) { args ->
+        Builtin("sprintf", 2) { args ->
             val fmt = args.str(0)
             val list = args.arr(1).items
             Str(GoFmt.sprintf(fmt, list.map { GoFmt.arg(it) }))

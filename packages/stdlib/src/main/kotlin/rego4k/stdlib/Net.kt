@@ -120,7 +120,7 @@ internal object Net {
     private fun normalize(c: Cidr): Cidr =
         if (isV4Mapped(c.ip.bytes) && c.prefix >= 96) Cidr(Ip(c.ip.bytes.copyOfRange(12, 16)), c.prefix - 96) else c
 
-    private fun cidrOrFail(s: String): Cidr = parseCidr(s) ?: throw err("invalid CIDR address: $s")
+    private fun cidrOrFail(s: String): Cidr = parseCidr(s) ?: throw BuiltinException("invalid CIDR address: $s")
 
     /** A CIDR, or a bare IP as a network with a single address. */
     private fun cidrOrIp(s: String): Cidr {
@@ -183,7 +183,7 @@ internal object Net {
         fun addr(x: Value): String = when {
             x is Str -> x.value
             x is Arr && x.size > 0 && x[0] is Str -> (x[0] as Str).value
-            else -> throw err("operand $operand: element must be string or non-empty array")
+            else -> throw BuiltinException("operand $operand: element must be string or non-empty array")
         }
         return when (v) {
             is Str -> listOf(v to v.value)
@@ -195,24 +195,24 @@ internal object Net {
     }
 
     val all = listOf(
-        b("net.cidr_contains", 2) { args ->
+        Builtin("net.cidr_contains", 2) { args ->
             val a = cidrOrFail(args.str(0))
             Bool(containsNet(a, cidrOrIp(args.str(1))))
         },
-        b("net.cidr_intersects", 2) { args ->
+        Builtin("net.cidr_intersects", 2) { args ->
             Bool(intersects(cidrOrFail(args.str(0)), cidrOrFail(args.str(1))))
         },
-        b("net.cidr_is_valid", 1) { args -> Bool(parseCidr(args.str(0)) != null) },
-        b("net.cidr_expand", 1) { args ->
+        Builtin("net.cidr_is_valid", 1) { args -> Bool(parseCidr(args.str(0)) != null) },
+        Builtin("net.cidr_expand", 1) { args ->
             val s = args.str(0)
-            val c = parseCidr(s) ?: throw err("invalid CIDR address: $s")
+            val c = parseCidr(s) ?: throw BuiltinException("invalid CIDR address: $s")
             val size = c.ip.bytes.size
             val out = ArrayList<Value>()
             var x = c.network
             while (x <= c.last) { out += Str(format(toBytes(x, size))); x = x.add(BigInteger.ONE) }
             SetV(out)
         },
-        b("net.cidr_contains_matches", 2) { args ->
+        Builtin("net.cidr_contains_matches", 2) { args ->
             val a = elements(args[0], 1)
             val bs = elements(args[1], 2)
             val out = ArrayList<Value>()
@@ -222,7 +222,7 @@ internal object Net {
             }
             SetV(out)
         },
-        b("net.cidr_merge", 1) { args ->
+        Builtin("net.cidr_merge", 1) { args ->
             val items: List<Value> = when (val v = args[0]) {
                 is Arr -> v.items
                 is SetV -> v.toList()
@@ -230,20 +230,20 @@ internal object Net {
             }
             val cidrs: List<Cidr> = items.map { x: Value ->
                 val s = (x as? Str)?.value ?: throw OperandTypeException("operand 1 must be array of strings but got array containing ${x.typeName}")
-                if (s.contains('/')) normalize(parseCidr(s) ?: throw err("invalid CIDR address: $s"))
+                if (s.contains('/')) normalize(parseCidr(s) ?: throw BuiltinException("invalid CIDR address: $s"))
                 else {
-                    val ip: Ip = parseIp(s) ?: throw err("IPv4 invalid: $s")
-                    if (!ip.isV4 && !isV4Mapped(ip.bytes)) throw err("IPv6 invalid: needs prefix length")
+                    val ip: Ip = parseIp(s) ?: throw BuiltinException("IPv4 invalid: $s")
+                    if (!ip.isV4 && !isV4Mapped(ip.bytes)) throw BuiltinException("IPv6 invalid: needs prefix length")
                     val v4 = if (ip.isV4) ip else Ip(ip.bytes.copyOfRange(12, 16))
                     Cidr(v4, defaultPrefix(v4))
                 }
             }
             SetV(merge(cidrs).map { Str(it.toString()) })
         },
-        b("net.lookup_ip_addr", 1) { args ->
+        Builtin("net.lookup_ip_addr", 1) { args ->
             val s = args.str(0)
-            parseIp(s)?.let { return@b SetV.of(Str(it.toString())) }
-            val addrs = try { java.net.InetAddress.getAllByName(s) } catch (e: Exception) { throw err("lookup $s: no such host") }
+            parseIp(s)?.let { return@Builtin SetV.of(Str(it.toString())) }
+            val addrs = try { java.net.InetAddress.getAllByName(s) } catch (e: Exception) { throw BuiltinException("lookup $s: no such host") }
             SetV(addrs.map { Str(format(it.address)) })
         },
     )

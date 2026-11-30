@@ -254,7 +254,7 @@ internal object Jwt {
                 0 -> {}
                 2 -> s += "=="
                 3 -> s += "="
-                else -> throw err("illegal base64url string: $s0")
+                else -> throw BuiltinException("illegal base64url string: $s0")
             }
         }
         try {
@@ -262,7 +262,7 @@ internal object Jwt {
         } catch (e: IllegalArgumentException) {
             val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
             val bad = s.indexOfFirst { it !in alphabet && it != '=' }.let { if (it < 0) s.indexOf('=') else it }
-            throw err("illegal base64 data at input byte $bad")
+            throw BuiltinException("illegal base64 data at input byte $bad")
         }
     }
 
@@ -271,26 +271,26 @@ internal object Jwt {
     }
 
     fun decodeJwt(s: String): Token {
-        if (!s.contains('.')) throw err("encoded JWT had no period separators")
+        if (!s.contains('.')) throw BuiltinException("encoded JWT had no period separators")
         val parts = s.split('.')
-        if (parts.size != 3) throw err("encoded JWT must have 3 sections, found ${parts.size}")
+        if (parts.size != 3) throw BuiltinException("encoded JWT must have 3 sections, found ${parts.size}")
         return Token(parts[0], parts[1], parts[2])
     }
 
     private fun extractJsonObject(s: String): Obj {
-        val v = try { JsonReader.parse(s) } catch (e: JsonReader.JsonError) { throw err("invalid JSON: ${e.message}") }
-        return v as? Obj ?: throw err("decoded JSON type was not an Object")
+        val v = try { JsonReader.parse(s) } catch (e: JsonReader.JsonError) { throw BuiltinException("invalid JSON: ${e.message}") }
+        return v as? Obj ?: throw BuiltinException("decoded JSON type was not an Object")
     }
 
     fun decodeHeader(t: Token) {
-        val h = try { String(b64urlDecode(t.header), Charsets.UTF_8) } catch (e: BuiltinException) { throw err("JWT header had invalid encoding: ${e.message}") }
-        val header = try { extractJsonObject(h) } catch (e: BuiltinException) { throw err("bad JWT header: ${e.message}") }
-        if (header["enc"] != null) throw err("JWT is a JWE object, which is not supported")
+        val h = try { String(b64urlDecode(t.header), Charsets.UTF_8) } catch (e: BuiltinException) { throw BuiltinException("JWT header had invalid encoding: ${e.message}") }
+        val header = try { extractJsonObject(h) } catch (e: BuiltinException) { throw BuiltinException("bad JWT header: ${e.message}") }
+        if (header["enc"] != null) throw BuiltinException("JWT is a JWE object, which is not supported")
         t.decodedHeader = header
     }
 
     fun decodeSignature(t: Token): ByteArray =
-        try { b64urlDecode(t.signature) } catch (e: BuiltinException) { throw err("JWT signature had invalid encoding: ${e.message}") }
+        try { b64urlDecode(t.signature) } catch (e: BuiltinException) { throw BuiltinException("JWT signature had invalid encoding: ${e.message}") }
 
     private val knownHeaders = setOf("alg", "kid", "typ", "cty", "crit", "jku", "jwk", "x5u", "x5c", "x5t", "x5t#S256")
 
@@ -312,7 +312,7 @@ internal object Jwt {
     fun decode(jwt: String): Value {
         val t = decodeJwt(jwt)
         decodeHeader(t)
-        val p = try { String(b64urlDecode(t.payload), Charsets.UTF_8) } catch (e: BuiltinException) { throw err("JWT payload had invalid encoding: ${e.message}") }
+        val p = try { String(b64urlDecode(t.payload), Charsets.UTF_8) } catch (e: BuiltinException) { throw BuiltinException("JWT payload had invalid encoding: ${e.message}") }
         val cty = (t.decodedHeader["cty"] as? Str)?.value
         if (cty == "JWT") return decode(p.trim('"', '\''))
         val payload = extractJsonObject(p)
@@ -322,7 +322,7 @@ internal object Jwt {
 
     fun verifyWithKeys(jwt: String, keySrc: String, alg: String): Boolean {
         val t = decodeJwt(jwt)
-        val keys = try { Keys.keysFromCertOrJwk(keySrc) } catch (e: Keys.KeyError) { throw err(e.message ?: "invalid key") }
+        val keys = try { Keys.keysFromCertOrJwk(keySrc) } catch (e: Keys.KeyError) { throw BuiltinException(e.message ?: "invalid key") }
         val sig = decodeSignature(t)
         decodeHeader(t)
         val header = parseHeader(t.decodedHeader)
@@ -350,18 +350,18 @@ internal object Jwt {
             val name = (k as? Str)?.value ?: continue
             val s = (v as? Str)?.value
             when (name) {
-                "cert" -> keys = try { Keys.keysFromCertOrJwk(s ?: throw err("cert constraint: must be a string")) } catch (e: Keys.KeyError) { throw err(e.message ?: "invalid key") }
-                "secret" -> secret = s ?: throw err("secret constraint: must be a string")
-                "alg" -> cAlg = s ?: throw err("alg constraint: must be a string")
-                "iss" -> cIss = s ?: throw err("iss constraint: must be a string")
-                "aud" -> cAud = s ?: throw err("aud constraint: must be a string")
-                "time" -> time = (v as? Num)?.value?.toDouble() ?: throw err("time constraint: must be a number")
-                else -> throw err("unknown token validation constraint: $name")
+                "cert" -> keys = try { Keys.keysFromCertOrJwk(s ?: throw BuiltinException("cert constraint: must be a string")) } catch (e: Keys.KeyError) { throw BuiltinException(e.message ?: "invalid key") }
+                "secret" -> secret = s ?: throw BuiltinException("secret constraint: must be a string")
+                "alg" -> cAlg = s ?: throw BuiltinException("alg constraint: must be a string")
+                "iss" -> cIss = s ?: throw BuiltinException("iss constraint: must be a string")
+                "aud" -> cAud = s ?: throw BuiltinException("aud constraint: must be a string")
+                "time" -> time = (v as? Num)?.value?.toDouble() ?: throw BuiltinException("time constraint: must be a number")
+                else -> throw BuiltinException("unknown token validation constraint: $name")
             }
         }
         val nKeys = (if (keys != null) 1 else 0) + (if (secret.isNotEmpty()) 1 else 0)
-        if (nKeys > 1) throw err("duplicate key constraints")
-        if (nKeys < 1) throw err("no key constraint")
+        if (nKeys > 1) throw BuiltinException("duplicate key constraints")
+        if (nKeys < 1) throw BuiltinException("no key constraint")
         val now = time ?: nowNanos.toDouble()
 
         var jwt = jwt0
@@ -375,7 +375,7 @@ internal object Jwt {
             if (!h.valid) return unverified
             if (cAlg.isNotEmpty() && cAlg != h.alg) return unverified
             val sig = decodeSignature(t)
-            if (!Keys.knownAlg(h.alg)) throw err("unknown JWS algorithm: ${h.alg}")
+            if (!Keys.knownAlg(h.alg)) throw BuiltinException("unknown JWS algorithm: ${h.alg}")
             val data = (t.header + "." + t.payload).toByteArray()
             val ok = if (keys != null) {
                 val byKid = if (h.kid.isNotEmpty()) keys.firstOrNull { it.kid == h.kid } else null
@@ -383,7 +383,7 @@ internal object Jwt {
                 else keys.any { Keys.verify(h.alg, it, data, sig) }
             } else Keys.verify(h.alg, Keys.JKey(null, secret.toByteArray(), null, null), data, sig)
             if (!ok) return unverified
-            val p = try { String(b64urlDecode(t.payload), Charsets.UTF_8) } catch (e: BuiltinException) { throw err("JWT payload had invalid encoding: ${e.message}") }
+            val p = try { String(b64urlDecode(t.payload), Charsets.UTF_8) } catch (e: BuiltinException) { throw BuiltinException("JWT payload had invalid encoding: ${e.message}") }
             if (h.cty.uppercase() == "JWT") { jwt = p; continue }
             payload = extractJsonObject(p)
             break
@@ -403,11 +403,11 @@ internal object Jwt {
         } else if (cAud.isNotEmpty()) return unverified
         val compare = java.math.BigDecimal((now / 1_000_000_000.0).toString())
         payload["exp"]?.let { exp ->
-            val n = (exp as? Num)?.value ?: throw err("exp value must be a number")
+            val n = (exp as? Num)?.value ?: throw BuiltinException("exp value must be a number")
             if (compare >= n) return unverified
         }
         payload["nbf"]?.let { nbf ->
-            val n = (nbf as? Num)?.value ?: throw err("nbf value must be a number")
+            val n = (nbf as? Num)?.value ?: throw BuiltinException("nbf value must be a number")
             if (compare < n) return unverified
         }
         return Arr(listOf(Bool.TRUE, header, payload))
@@ -416,37 +416,37 @@ internal object Jwt {
     /** Returns the `alg` of a raw JSON header. The errors have the jwx style that OPA reports. */
     private fun headerAlg(h: String): String {
         val trimmed = h.trim()
-        if (trimmed.isEmpty()) throw err("missing or invalid 'alg' header: cannot parse JSON: cannot parse empty string")
-        if (!trimmed.startsWith("{")) throw err("missing or invalid 'alg' header: jwsbb: header \"alg\" not found")
-        val obj = try { JsonReader.parse(trimmed) as? Obj } catch (e: JsonReader.JsonError) { throw err("missing or invalid 'alg' header: cannot parse JSON") }
-        return (obj?.get("alg") as? Str)?.value ?: throw err("missing or invalid 'alg' header: jwsbb: header \"alg\" not found")
+        if (trimmed.isEmpty()) throw BuiltinException("missing or invalid 'alg' header: cannot parse JSON: cannot parse empty string")
+        if (!trimmed.startsWith("{")) throw BuiltinException("missing or invalid 'alg' header: jwsbb: header \"alg\" not found")
+        val obj = try { JsonReader.parse(trimmed) as? Obj } catch (e: JsonReader.JsonError) { throw BuiltinException("missing or invalid 'alg' header: cannot parse JSON") }
+        return (obj?.get("alg") as? Str)?.value ?: throw BuiltinException("missing or invalid 'alg' header: jwsbb: header \"alg\" not found")
     }
 
     fun encodeSign(headers: String, payload: String, jwk: String): String {
-        val keys = try { Keys.parseJwkSet(jwk) } catch (e: Exception) { throw err("failed to parse a JWK key (set): ${e.message}") }
-        val key = keys.firstOrNull() ?: throw err("no keys found")
+        val keys = try { Keys.parseJwkSet(jwk) } catch (e: Exception) { throw BuiltinException("failed to parse a JWK key (set): ${e.message}") }
+        val key = keys.firstOrNull() ?: throw BuiltinException("no keys found")
         val alg = headerAlg(headers)
-        if (!Keys.knownAlg(alg)) throw err("unknown JWS algorithm: $alg")
+        if (!Keys.knownAlg(alg)) throw BuiltinException("unknown JWS algorithm: $alg")
         val hdr = JsonReader.parse(headers.trim()) as Obj
         val typ = (hdr["typ"] as? Str)?.value ?: ""
         if ((typ == "" || typ == "JWT") && !(try { JsonReader.parse(payload); true } catch (e: Exception) { false }))
-            throw err("type is JWT but payload is not JSON")
+            throw BuiltinException("type is JWT but payload is not JSON")
         val enc = Base64.getUrlEncoder().withoutPadding()
         val signingInput = enc.encodeToString(headers.toByteArray()) + "." + enc.encodeToString(payload.toByteArray())
-        val sig = try { Keys.sign(alg, key, signingInput.toByteArray()) } catch (e: Keys.KeyError) { throw err(e.message ?: "signing failed") }
+        val sig = try { Keys.sign(alg, key, signingInput.toByteArray()) } catch (e: Keys.KeyError) { throw BuiltinException(e.message ?: "signing failed") }
         return signingInput + "." + enc.encodeToString(sig)
     }
 
-    private fun verifyBuiltin(name: String, alg: String) = b(name, 2) { args -> Bool(verifyWithKeys(args.str(0), args.str(1), alg)) }
+    private fun verifyBuiltin(name: String, alg: String) = Builtin(name, 2) { args -> Bool(verifyWithKeys(args.str(0), args.str(1), alg)) }
 
     val all: List<Builtin> = listOf(
-        b("io.jwt.decode", 1) { args -> decode(args.str(0)) },
-        b("io.jwt.decode_verify", 2) { args -> decodeVerify(args.str(0), args.obj(1), nowNanos) },
-        b("io.jwt.verify_hs256", 2) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS256")) },
-        b("io.jwt.verify_hs384", 2) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS384")) },
-        b("io.jwt.verify_hs512", 2) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS512")) },
-        b("io.jwt.encode_sign_raw", 3) { args -> Str(encodeSign(args.str(0), args.str(1), args.str(2))) },
-        b("io.jwt.encode_sign", 3) { args ->
+        Builtin("io.jwt.decode", 1) { args -> decode(args.str(0)) },
+        Builtin("io.jwt.decode_verify", 2) { args -> decodeVerify(args.str(0), args.obj(1), nowNanos) },
+        Builtin("io.jwt.verify_hs256", 2) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS256")) },
+        Builtin("io.jwt.verify_hs384", 2) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS384")) },
+        Builtin("io.jwt.verify_hs512", 2) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS512")) },
+        Builtin("io.jwt.encode_sign_raw", 3) { args -> Str(encodeSign(args.str(0), args.str(1), args.str(2))) },
+        Builtin("io.jwt.encode_sign", 3) { args ->
             Str(encodeSign(JsonWriter.write(args.obj(0)).toString(), JsonWriter.write(args.obj(1)).toString(), JsonWriter.write(args.obj(2)).toString()))
         },
     ) + listOf("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512").map { verifyBuiltin("io.jwt.verify_${it.lowercase()}", it) } +

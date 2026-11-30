@@ -122,7 +122,7 @@ internal object JsonPatch {
 
 internal object Extra {
     val all = listOf(
-        b("strings.split_n", 3) { args ->
+        Builtin("strings.split_n", 3) { args ->
             val s = args.str(0)
             val d = args.str(1)
             val n = args.int(2)
@@ -134,22 +134,22 @@ internal object Extra {
             }
             Arr(sel.map { Str(it) })
         },
-        b("array.flatten", 1) { args ->
+        Builtin("array.flatten", 1) { args ->
             Arr(args.arr(0).items.flatMap { if (it is Arr) it.items else listOf(it) })
         },
-        b("json.pointer_escape", 1) { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
-        b("json.patch", 2) { args ->
+        Builtin("json.pointer_escape", 1) { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
+        Builtin("json.patch", 2) { args ->
             val patches = args.arr(1).items
-            try { JsonPatch.apply(args[0], patches) } catch (e: JsonPatch.PatchError) { throw err(e.message ?: "invalid patch") }
+            try { JsonPatch.apply(args[0], patches) } catch (e: JsonPatch.PatchError) { throw BuiltinException(e.message ?: "invalid patch") }
         },
-        b("rand.intn", 2) { args ->
+        Builtin("rand.intn", 2) { args ->
             val key = args.str(0)
             val n = args.int(1)
             memo.getOrPut(Triple("rand.intn", key, n)) {
                 Num(if (n == 0) 0 else java.util.concurrent.ThreadLocalRandom.current().nextInt(Math.abs(n)))
             }
         },
-        b("test.sleep", 1) { args ->
+        Builtin("test.sleep", 1) { args ->
             val ns = GoTime.parseDuration(args.str(0))
             Thread.sleep(ns.toLong() / 1_000_000)
             Null

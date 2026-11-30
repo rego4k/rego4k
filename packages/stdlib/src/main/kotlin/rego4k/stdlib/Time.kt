@@ -279,14 +279,14 @@ internal object GoTime {
     }
 
     fun checkRange(ns: BigInteger): Num {
-        if (ns < MIN_NS || ns > MAX_NS) throw err("time outside of valid range")
+        if (ns < MIN_NS || ns > MAX_NS) throw BuiltinException("time outside of valid range")
         return Num(ns)
     }
 
     fun zone(name: String): ZoneId = when (name) {
         "", "UTC" -> ZoneOffset.UTC
         "Local" -> ZoneId.systemDefault()
-        else -> try { ZoneId.of(name) } catch (e: Exception) { throw err("unknown time zone $name") }
+        else -> try { ZoneId.of(name) } catch (e: Exception) { throw BuiltinException("unknown time zone $name") }
     }
 
     /** A timestamp operand: `ns` or `[ns, tz]`. If [allowLayout] is true, it can also be `[ns, tz, layout]`. */
@@ -302,7 +302,7 @@ internal object GoTime {
             else -> throw typeError(pos, v, "number", "array")
         }
         val ns = nsV.value.setScale(0, java.math.RoundingMode.DOWN).toBigInteger()
-        if (ns < MIN_NS || ns > MAX_NS) throw err("timestamp too big")
+        if (ns < MIN_NS || ns > MAX_NS) throw BuiltinException("timestamp too big")
         val l = ns.toLong()
         val inst = Instant.ofEpochSecond(Math.floorDiv(l, 1_000_000_000L), Math.floorMod(l, 1_000_000_000L))
         return Triple(ZonedDateTime.ofInstant(inst, zone(tz)), l, layout)
@@ -314,17 +314,17 @@ internal object GoTime {
     /** Like Go's `time.ParseDuration`, with the added units d, w and y. */
     fun parseDuration(s0: String): BigInteger {
         var s = s0
-        if (s.isEmpty()) throw err("time: invalid duration ${GoFmt.goQuote(s0)}")
+        if (s.isEmpty()) throw BuiltinException("time: invalid duration ${GoFmt.goQuote(s0)}")
         var neg = false
         if (s[0] == '-' || s[0] == '+') { neg = s[0] == '-'; s = s.substring(1) }
         if (s == "0") return BigInteger.ZERO
-        if (s.isEmpty()) throw err("time: invalid duration ${GoFmt.goQuote(s0)}")
+        if (s.isEmpty()) throw BuiltinException("time: invalid duration ${GoFmt.goQuote(s0)}")
         var total = BigDecimal.ZERO
         while (s.isNotEmpty()) {
             var i = 0
             while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
             val numStr = s.substring(0, i)
-            if (numStr.isEmpty() || numStr == ".") throw err("time: invalid duration ${GoFmt.goQuote(s0)}")
+            if (numStr.isEmpty() || numStr == ".") throw BuiltinException("time: invalid duration ${GoFmt.goQuote(s0)}")
             s = s.substring(i)
             var j = 0
             while (j < s.length && !(s[j].isDigit() || s[j] == '.')) j++
@@ -334,14 +334,14 @@ internal object GoTime {
                 "ns" -> 1L; "us", "µs", "μs" -> 1_000L; "ms" -> 1_000_000L; "s" -> 1_000_000_000L
                 "m" -> 60_000_000_000L; "h" -> 3_600_000_000_000L; "d" -> 86_400_000_000_000L
                 "w" -> 604_800_000_000_000L; "y" -> 31_536_000_000_000_000L
-                "" -> throw err("time: missing unit in duration ${GoFmt.goQuote(s0)}")
-                else -> throw err("time: unknown unit ${GoFmt.goQuote(unit)} in duration ${GoFmt.goQuote(s0)}")
+                "" -> throw BuiltinException("time: missing unit in duration ${GoFmt.goQuote(s0)}")
+                else -> throw BuiltinException("time: unknown unit ${GoFmt.goQuote(unit)} in duration ${GoFmt.goQuote(s0)}")
             }
             total = total.add(BigDecimal(numStr).multiply(BigDecimal(mult)))
         }
         var r = total.setScale(0, java.math.RoundingMode.DOWN).toBigInteger()
         if (neg) r = r.negate()
-        if (r > MAX_NS || r < MIN_NS) throw err("time: invalid duration ${GoFmt.goQuote(s0)}")
+        if (r > MAX_NS || r < MIN_NS) throw BuiltinException("time: invalid duration ${GoFmt.goQuote(s0)}")
         return r
     }
 }
@@ -353,37 +353,37 @@ internal object TimeBuiltins {
     }
 
     val all = listOf(
-        b("time.parse_ns", 2) { args ->
+        Builtin("time.parse_ns", 2) { args ->
             val layout = args.str(0).let { GoTime.namedLayouts[it] ?: it }
-            val ns = try { GoTime.parse(layout, args.str(1)) } catch (e: GoTime.ParseError) { throw err("parsing time ${e.message}") }
-                catch (e: java.time.DateTimeException) { throw err(e.message ?: "invalid time") }
+            val ns = try { GoTime.parse(layout, args.str(1)) } catch (e: GoTime.ParseError) { throw BuiltinException("parsing time ${e.message}") }
+                catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
             GoTime.checkRange(ns)
         },
-        b("time.parse_rfc3339_ns", 1) { args ->
-            val ns = try { GoTime.parse(GoTime.namedLayouts["RFC3339"]!!, args.str(0)) } catch (e: GoTime.ParseError) { throw err("parsing time ${e.message}") }
-                catch (e: java.time.DateTimeException) { throw err(e.message ?: "invalid time") }
+        Builtin("time.parse_rfc3339_ns", 1) { args ->
+            val ns = try { GoTime.parse(GoTime.namedLayouts["RFC3339"]!!, args.str(0)) } catch (e: GoTime.ParseError) { throw BuiltinException("parsing time ${e.message}") }
+                catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
             GoTime.checkRange(ns)
         },
-        b("time.parse_duration_ns", 1) { args -> Num(GoTime.parseDuration(args.str(0))) },
-        b("time.date", 1) { args ->
+        Builtin("time.parse_duration_ns", 1) { args -> Num(GoTime.parseDuration(args.str(0))) },
+        Builtin("time.date", 1) { args ->
             val (t) = GoTime.timeArg(args[0], 1)
             Arr(listOf(Num(t.year), Num(t.monthValue), Num(t.dayOfMonth)))
         },
-        b("time.clock", 1) { args ->
+        Builtin("time.clock", 1) { args ->
             val (t) = GoTime.timeArg(args[0], 1)
             Arr(listOf(Num(t.hour), Num(t.minute), Num(t.second)))
         },
-        b("time.weekday", 1) { args ->
+        Builtin("time.weekday", 1) { args ->
             val (t) = GoTime.timeArg(args[0], 1)
             Str(t.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US))
         },
-        b("time.format", 1) { args ->
+        Builtin("time.format", 1) { args ->
             val (t, _, layout) = GoTime.timeArg(args[0], 1, allowLayout = true)
             val l = layout?.let { GoTime.namedLayouts[it] ?: it } ?: GoTime.namedLayouts["RFC3339Nano"]!!
             Str(GoTime.format(t, l))
         },
-        b("time.add_date", 4) { args ->
-            val ns = args.num(0).toLongOrNull() ?: throw err("timestamp too big")
+        Builtin("time.add_date", 4) { args ->
+            val ns = args.num(0).toLongOrNull() ?: throw BuiltinException("timestamp too big")
             val years = intArg(args, 1); val months = intArg(args, 2); val days = intArg(args, 3)
             val inst = Instant.ofEpochSecond(Math.floorDiv(ns, 1_000_000_000L), Math.floorMod(ns, 1_000_000_000L))
             val t = ZonedDateTime.ofInstant(inst, ZoneOffset.UTC)
@@ -392,11 +392,11 @@ internal object TimeBuiltins {
             val y = t.year + years + Math.floorDiv(m0, 12)
             val m = Math.floorMod(m0, 12) + 1
             val date = try { LocalDate.of(y.toInt(), m, 1).plusDays(t.dayOfMonth - 1 + days) }
-                catch (e: java.time.DateTimeException) { throw err("time outside of valid range") }
+                catch (e: java.time.DateTimeException) { throw BuiltinException("time outside of valid range") }
             val r = ZonedDateTime.of(date, t.toLocalTime(), ZoneOffset.UTC)
             GoTime.checkRange(GoTime.toNanos(r))
         },
-        b("time.diff", 2) { args ->
+        Builtin("time.diff", 2) { args ->
             var (t1, n1) = GoTime.timeArg(args[0], 1)
             var (t2, n2) = GoTime.timeArg(args[1], 2)
             if (n1 > n2) { val tt = t1; t1 = t2; t2 = tt }

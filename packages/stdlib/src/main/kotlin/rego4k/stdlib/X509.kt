@@ -20,9 +20,9 @@ internal object X509 {
     fun goStdDecode(s: String): ByteArray {
         val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
         val bad = s.indexOfFirst { it !in alphabet && it != '=' }
-        if (bad >= 0) throw err("illegal base64 data at input byte $bad")
-        if (s.length % 4 != 0) throw err("illegal base64 data at input byte ${s.length - s.length % 4}")
-        return try { Base64.getDecoder().decode(s) } catch (e: IllegalArgumentException) { throw err("illegal base64 data at input byte ${s.indexOf('=')}") }
+        if (bad >= 0) throw BuiltinException("illegal base64 data at input byte $bad")
+        if (s.length % 4 != 0) throw BuiltinException("illegal base64 data at input byte ${s.length - s.length % 4}")
+        return try { Base64.getDecoder().decode(s) } catch (e: IllegalArgumentException) { throw BuiltinException("illegal base64 data at input byte ${s.indexOf('=')}") }
     }
 
     /** Accepts PEM text, base64 of PEM, or base64 of DER. Returns (isPem, bytes-or-text). */
@@ -120,13 +120,13 @@ internal object X509 {
         val (pem, der) = pemOrDer(s)
         if (pem != null) {
             val blocks = Keys.pemBlocks(pem).filter { it.type == "CERTIFICATE" }
-            if (blocks.isEmpty()) throw err("failed to find any PEM certificates")
-            return blocks.map { try { Keys.parseCertificate(it.bytes) } catch (e: Exception) { throw err("x509: malformed certificate") } }
+            if (blocks.isEmpty()) throw BuiltinException("failed to find any PEM certificates")
+            return blocks.map { try { Keys.parseCertificate(it.bytes) } catch (e: Exception) { throw BuiltinException("x509: malformed certificate") } }
         }
         return try {
             java.security.cert.CertificateFactory.getInstance("X.509").generateCertificates(der!!.inputStream()).map { it as X509Certificate }
-                .ifEmpty { throw err("x509: malformed certificate") }
-        } catch (e: java.security.cert.CertificateException) { throw err("x509: malformed certificate") }
+                .ifEmpty { throw BuiltinException("x509: malformed certificate") }
+        } catch (e: java.security.cert.CertificateException) { throw BuiltinException("x509: malformed certificate") }
     }
 
     private fun verifyChain(certs: List<X509Certificate>): Boolean {
@@ -178,19 +178,19 @@ internal object X509 {
     }
 
     val all = listOf(
-        b("crypto.x509.parse_certificates", 1) { args -> Arr(parseCerts(args.str(0)).map { certToValue(it) }) },
-        b("crypto.x509.parse_and_verify_certificates", 1) { args ->
-            val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@b Arr(listOf(Bool.FALSE, Arr.EMPTY)) }
+        Builtin("crypto.x509.parse_certificates", 1) { args -> Arr(parseCerts(args.str(0)).map { certToValue(it) }) },
+        Builtin("crypto.x509.parse_and_verify_certificates", 1) { args ->
+            val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@Builtin Arr(listOf(Bool.FALSE, Arr.EMPTY)) }
             // The input has the root first and the leaf last. The builtin reports the verified chain with the leaf first, as Go's `Verify` does.
             val chain = certs.reversed()
             if (verifyChain(chain)) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) }))) else Arr(listOf(Bool.FALSE, Arr.EMPTY))
         },
-        b("crypto.x509.parse_certificate_request", 1) { args ->
+        Builtin("crypto.x509.parse_certificate_request", 1) { args ->
             val (pem, der0) = pemOrDer(args.str(0))
-            val der = if (pem != null) Keys.pemBlocks(pem).firstOrNull { it.type == "CERTIFICATE REQUEST" }?.bytes ?: throw err("invalid PEM-encoded certificate signing request")
+            val der = if (pem != null) Keys.pemBlocks(pem).firstOrNull { it.type == "CERTIFICATE REQUEST" }?.bytes ?: throw BuiltinException("invalid PEM-encoded certificate signing request")
             else der0!!
-            val info = try { Der.parse(der).children[0] } catch (e: Exception) { throw err("asn1: structure error: tags don't match") }
-            if (info.children.size < 3) throw err("asn1: structure error: tags don't match")
+            val info = try { Der.parse(der).children[0] } catch (e: Exception) { throw BuiltinException("asn1: structure error: tags don't match") }
+            if (info.children.size < 3) throw BuiltinException("asn1: structure error: tags don't match")
             Obj(listOf(
                 Str("Raw") to Str(b64.encodeToString(der)),
                 Str("RawTBSCertificateRequest") to Str(b64.encodeToString(info.raw)),
@@ -198,12 +198,12 @@ internal object X509 {
                 Str("Subject") to name(info.children[1]),
             ))
         },
-        b("crypto.x509.parse_keypair", 2) { args ->
+        Builtin("crypto.x509.parse_keypair", 2) { args ->
             fun pemText(s: String) = if (s.startsWith("-----BEGIN")) s else String(goStdDecode(s), Charsets.ISO_8859_1)
             val certBlocks = Keys.pemBlocks(pemText(args.str(0))).filter { it.type == "CERTIFICATE" }
-            if (certBlocks.isEmpty()) throw err("tls: failed to find any PEM data in certificate input")
+            if (certBlocks.isEmpty()) throw BuiltinException("tls: failed to find any PEM data in certificate input")
             val keys = privateKeysFromPem(pemText(args.str(1)))
-            if (keys.isEmpty()) throw err("tls: failed to find any PEM data in key input")
+            if (keys.isEmpty()) throw BuiltinException("tls: failed to find any PEM data in key input")
             val leaf = Keys.parseCertificate(certBlocks[0].bytes)
             Obj(listOf(
                 Str("Certificate") to Arr(certBlocks.map { Str(b64.encodeToString(it.bytes)) }),
@@ -211,16 +211,16 @@ internal object X509 {
                 Str("Leaf") to certToValue(leaf),
             ))
         },
-        b("crypto.x509.parse_rsa_private_key", 1) { args ->
+        Builtin("crypto.x509.parse_rsa_private_key", 1) { args ->
             val s = args.str(0)
             val pem = if (s.startsWith("-----BEGIN")) s else String(goStdDecode(s), Charsets.ISO_8859_1)
-            val key = privateKeysFromPem(pem).firstOrNull() as? RSAPrivateCrtKey ?: throw err("failed to parse PEM block containing the key")
+            val key = privateKeysFromPem(pem).firstOrNull() as? RSAPrivateCrtKey ?: throw BuiltinException("failed to parse PEM block containing the key")
             privateKeyJwk(key)
         },
-        b("crypto.parse_private_keys", 1) { args ->
+        Builtin("crypto.parse_private_keys", 1) { args ->
             val s = args.str(0)
-            if (s.isEmpty()) return@b Null
-            val pem = if (s.startsWith("-----BEGIN")) s else try { String(goStdDecode(s), Charsets.ISO_8859_1) } catch (e: BuiltinException) { return@b Arr.EMPTY }
+            if (s.isEmpty()) return@Builtin Null
+            val pem = if (s.startsWith("-----BEGIN")) s else try { String(goStdDecode(s), Charsets.ISO_8859_1) } catch (e: BuiltinException) { return@Builtin Arr.EMPTY }
             Arr(privateKeysFromPem(pem).map { privateKeyJwk(it) })
         },
     )
