@@ -1,0 +1,181 @@
+# The compile checks of OPA for rules and calls: rule conflicts (`checkRuleConflicts`), the number of arguments of calls
+# (`checkUndefinedFuncs`) and recursion (`checkRecursion`).
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "compilechecks/complete and partial rule"
+  modules:
+  - |
+    package p
+
+    p := 1
+
+    p contains 2
+  query: "data.p.p"
+  want_error_code: rego_type_error
+  want_error: "conflicting rules data.p.p found"
+- note: "compilechecks/multiple default rules"
+  modules:
+  - |
+    package p
+
+    default p := 1
+
+    default p := 2
+  query: "data.p.p"
+  want_error_code: rego_type_error
+  want_error: "multiple default rules data.p.p found at"
+- note: "compilechecks/rule with a rule below it"
+  modules:
+  - |
+    package p
+
+    p := 1
+
+    p.q := 2
+  query: "data.p.p"
+  want_error_code: rego_type_error
+  want_error: "rule data.p.p conflicts with"
+- note: "compilechecks/rule with a var in its ref and a rule below it"
+  modules:
+  - |
+    package p
+
+    p[x] := 1 if x := "a"
+
+    p.q.r := 2
+  query: "data.p.p"
+  want_result: [{}]
+- note: "compilechecks/function and rule"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    f := 1
+  query: "data.p.f"
+  want_error_code: rego_type_error
+  want_error: "conflicting rules data.p.f found"
+- note: "compilechecks/functions with other arities"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    f(x, y) := x
+  query: "data.p.f(1)"
+  want_error_code: rego_type_error
+  want_error: "conflicting rules data.p.f found"
+- note: "compilechecks/partial set and partial object"
+  modules:
+  - |
+    package p
+
+    p contains 1
+
+    p[x] contains 2 if x := 1
+  query: "data.p.p"
+  want_error_code: rego_type_error
+  want_error: "conflicting rules data.p.p[x] found"
+- note: "compilechecks/package and rule at one path"
+  modules:
+  - |
+    package p
+
+    q := 1
+  - |
+    package p.q
+
+    r := 2
+  query: "data.p.q"
+  want_error_code: rego_type_error
+  want_error: "package p.q conflicts with rule q defined at"
+- note: "compilechecks/too many arguments of a builtin"
+  query: "count([1], 2, 3)"
+  want_error_code: rego_type_error
+  want_error: "count: arity mismatch"
+- note: "compilechecks/too few arguments of a builtin in a term"
+  query: "x := count()"
+  want_error_code: rego_type_error
+  want_error: "count: arity mismatch"
+- note: "compilechecks/output argument of a builtin in a term"
+  query: "x := count([1], 1)"
+  want_error_code: rego_type_error
+  want_error: "count: arity mismatch"
+- note: "compilechecks/too many arguments of a function"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    r if {
+    	f(1, 2, 3)
+    }
+  query: "data.p.r"
+  want_error_code: rego_type_error
+  want_error: "function data.p.f has arity 1, got 3 arguments"
+- note: "compilechecks/output argument of a function"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    r := y if {
+    	f(1, y)
+    }
+  query: "data.p.r"
+  want_result: [{}]
+- note: "compilechecks/recursion"
+  modules:
+  - |
+    package p
+
+    p if {
+    	q
+    }
+
+    q if {
+    	p
+    }
+  query: "data.p.p"
+  want_error_code: rego_recursion_error
+  want_error: "rule data.p.p is recursive: data.p.p -> data.p.q -> data.p.p"
+- note: "compilechecks/recursion of a function"
+  modules:
+  - |
+    package p
+
+    f(x) := f(x)
+  query: "data.p.f(1)"
+  want_error_code: rego_recursion_error
+  want_error: "rule data.p.f is recursive: data.p.f -> data.p.f"
+- note: "compilechecks/recursion through a ref to the package"
+  modules:
+  - |
+    package p
+
+    r if {
+    	data.p.q
+    }
+
+    q if {
+    	data.p[x]
+    }
+  query: "data.p.r"
+  want_error_code: rego_recursion_error
+  want_error: "rule data.p.r is recursive: data.p.r -> data.p.q -> data.p.r"
+- note: "compilechecks/no recursion through a ref with another name"
+  modules:
+  - |
+    package p
+
+    r := data[x].allow if x := "q"
+  - |
+    package q
+
+    allow := true
+  query: "data.p.r"
+  want_result: [{}]

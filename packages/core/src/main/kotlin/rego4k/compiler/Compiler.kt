@@ -6,8 +6,11 @@ import rego4k.ast.Rule
 import rego4k.compiler.checks.CompileErrors
 import rego4k.compiler.checks.LocalVars
 import rego4k.compiler.checks.ruleConflicts
-import rego4k.compiler.checks.UnsafeVars
-import rego4k.compiler.checks.Expansion
+import rego4k.compiler.checks.FunctionCalls
+import rego4k.compiler.checks.RulePath
+import rego4k.compiler.checks.recursion
+import rego4k.compiler.checks.safevars.UnsafeVars
+import rego4k.compiler.checks.safevars.Expansion
 import rego4k.compiler.typecheck.RuleTypes
 import rego4k.compiler.typecheck.TypedRule
 import rego4k.ast.terms.Scalar
@@ -37,12 +40,13 @@ import rego4k.parser.body
  * 2. It examines the conflicts of rules (`checks/RuleConflicts.kt`).
  * 3. For each rule, it resolves the names (`resolution/`): globals become refs, and locals get unique names.
  *    It reorders each body for safety (`safety/`), so that each expression comes after the expressions that bind its vars.
- *    A call of an unknown function is an error of this stage.
- * 4. It does the rewrites of OPA (`checks/Expansion.kt`), and it examines the safety of the vars in the heads of the rules,
- *    then in the bodies, as OPA does (`checks/UnsafeVars.kt`). This check gives OPA's order of each body.
- * 5. It examines the types of the rules in OPA's order (`typecheck/`).
- * 6. An unsafe var that only the order of rego4k finds is an error of the last stage.
- * 7. It puts the rules into the rule tree at their paths.
+ *    A call of an unknown function, or with the wrong number of arguments (`checks/FunctionCalls.kt`), is an error of this stage.
+ * 4. It does the rewrites of OPA (`checks/safevars/Expansion.kt`), and it examines the safety of the vars in the heads of
+ *    the rules, then in the bodies, as OPA does (`checks/safevars/UnsafeVars.kt`). This check gives OPA's order of each body.
+ * 5. It examines the recursion of rules (`checks/Recursion.kt`).
+ * 6. It examines the types of the rules in OPA's order (`typecheck/`).
+ * 7. An unsafe var that only the order of rego4k finds is an error of the last stage.
+ * 8. It puts the rules into the rule tree at their paths.
  */
 class Compiler(private val builtins: Map<String, FunctionType>) {
 
@@ -84,7 +88,11 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
             }
         }
         // The resolution of a rule stops at its first error. A call of an unknown function comes before an unsafe var, as in OPA.
-        errors.stage(resolutionErrors.filter { it.code == RegoException.TYPE })
+        val calls = modules.flatMap { m ->
+            val check = FunctionCalls(moduleGlobals(m, globalsByPackage.getValue(packagePath(m.pkg))), arity, builtins)
+            m.rules.flatMap { check.check(it) }
+        }
+        errors.stage(resolutionErrors.filter { it.code == RegoException.TYPE } + calls)
 
         val safety = UnsafeVars(arity)
         val subjects = HashMap<String, Term>()
@@ -100,13 +108,15 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
         val checked = branches.map { (pkg, r) -> pkg to if (r is Rule.Defined) safety.check(r) else null }
         errors.stage(checked.flatMap { it.second?.errors.orEmpty() })
 
-        val types = RuleTypes(builtins, subjects)
-        types.check(branches.zip(checked) { (pkg, r), (_, c) ->
+        val typed = branches.zip(checked) { (pkg, r), (_, c) ->
             val ordered = if (r is Rule.Defined) r.copy(body = c!!.body) else r
             val (ground, suffix) = headPath(r.head.ref)
             val scalars = suffix.takeWhile { it is Scalar }.map { (it as Scalar).value }
             TypedRule((pkg + ground).map(::Str) + scalars, suffix.drop(scalars.size), ordered)
-        })
+        }
+        errors.stage(recursion(typed.map { RulePath(it.path, it.rule) }))
+        val types = RuleTypes(builtins, subjects)
+        types.check(typed)
         errors.stage(types.errors)
         errors.stage(resolutionErrors)
         errors.finish()
@@ -120,6 +130,7 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
         // A call of an unknown function comes before an unsafe var, as in OPA.
         val resolved = runCatching { Resolver(emptyMap(), arity, names).resolveQuery(body) }
         (resolved.exceptionOrNull() as? RegoException)?.takeIf { it.code == RegoException.TYPE }?.let { throw it }
+        throwFirst(FunctionCalls(emptyMap(), arity, builtins).check(body))
         val expansion = Expansion(emptyMap(), names, arity)
         val checked = UnsafeVars(arity).check(expansion.query(body))
         throwFirst(checked.errors)

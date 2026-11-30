@@ -155,15 +155,19 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `Errors.kt`: `CompileErrors` collects the errors of the stages. OPA sorts the errors by location (row, then column).
       rego4k throws the first error. Some errors (for example "declared var x unused") do not stop the compile.
     - `LocalVars.kt`: the declarations of local vars ("var x referenced above", "declared var x unused", ...).
-    - `RuleConflicts.kt`: rules at one path that conflict.
-    - `UnsafeVars.kt`: OPA's safety check of the heads and the bodies of the rules ("var x is unsafe"). It examines
-      the rules as the parser gives them. It does not order the bodies: the resolution orders them (`safety/`).
-      If only the order of rego4k finds an unsafe var, that error comes in the last stage.
-      `SafetyVars.kt` gives the vars that an expression reads and binds, as OPA's safety check sees them.
-      `Expansion.kt` does the rewrites that OPA does before its safety check (for example, a nested call becomes
-      an expression with an output var, and a declared var gets a unique name).
+    - `RuleConflicts.kt`: rules that conflict (`checkRuleConflicts` in OPA).
+    - `FunctionCalls.kt`: calls with the wrong number of arguments.
+    - `Recursion.kt`: rules that use themselves ("rule data.p.p is recursive: ..."). `RulePath` holds the paths that
+      a rule uses. The type checker orders the rules with them too.
+    - `safevars/`: OPA's safety check ("var x is unsafe").
+      - `UnsafeVars.kt`: the check of the heads and the bodies. It gives OPA's order of each body, for the type checker.
+        It does not order the bodies that rego4k evaluates: the resolution orders them (`safety/`).
+        If only the order of rego4k finds an unsafe var, that error comes in the last stage.
+      - `SafetyVars.kt`: the vars that an expression reads and binds, as OPA's safety check sees them.
+      - `Expansion.kt`: the rewrites that OPA does before its safety check, on a rule as the parser gives it
+        (for example, a nested call becomes an expression with an output var, and a declared var gets a unique name).
   - `typecheck/`: OPA's type checker (`check.go` and `env.go` in OPA). It examines the rules after the rewrites of
-    `Expansion` and in the order of `UnsafeVars`, as OPA does.
+    `Expansion` and in the order of `UnsafeVars`, as OPA does. A type error has the code `rego_type_error`.
     - `RuleTypes.kt`: the types of the rules, in the order of their dependencies. A `CompiledPolicy` keeps them for the queries.
     - `TypeChecker.kt`: the check of a body: calls, `=`, `in` and `with`. As in OPA, it does not examine the body of `every`.
     - `TypeEnv.kt`: the types of vars and refs. `RefChecker.kt`: the keys of refs. `Unification.kt`: OPA's `unify1`,

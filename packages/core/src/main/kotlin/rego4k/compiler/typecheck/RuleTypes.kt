@@ -5,7 +5,7 @@ import rego4k.ast.Head
 import rego4k.ast.Rule
 import rego4k.ast.RuleKind
 import rego4k.ast.terms.*
-import rego4k.ast.traversals.terms
+import rego4k.compiler.checks.RulePath
 import rego4k.errors.RegoException
 import rego4k.types.FunctionType
 import rego4k.types.ObjectType
@@ -103,28 +103,16 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
     companion object {
         /** The rules in an order where a rule comes after the rules that it uses. A cycle stops at the rule where it starts. */
         private fun dependencyOrder(rules: List<TypedRule>): List<TypedRule> {
+            val paths = rules.associateWith { RulePath(it.path, it.rule) }
             val out = LinkedHashSet<TypedRule>()
             val visiting = HashSet<TypedRule>()
             fun visit(r: TypedRule) {
                 if (r in out || !visiting.add(r)) return
-                val refs = dataRefs(r.rule)
-                rules.filter { other -> refs.any { ref -> isPrefix(ref, other.path) || isPrefix(other.path, ref) } }.forEach(::visit)
+                rules.filter { paths.getValue(r).dependsOn(paths.getValue(it)) }.forEach(::visit)
                 out += r
             }
             rules.forEach(::visit)
             return out.toList()
-        }
-
-        private fun isPrefix(a: List<Value>, b: List<Value>) = a.size <= b.size && b.subList(0, a.size) == a
-
-        /** The ground prefixes of the refs into `data` of [rule], without `data`. */
-        private fun dataRefs(rule: Rule): List<List<Value>> {
-            val out = mutableListOf<List<Value>>()
-            rule.terms().forEach { t ->
-                if (t is Ref && t.headVar?.name == "data") out += t.path.takeWhile { it is Scalar }.map { (it as Scalar).value }
-                if (t is Call && t.op.headVar?.name == "data") out += t.op.path.map { (it as Scalar).value }
-            }
-            return out
         }
     }
 }

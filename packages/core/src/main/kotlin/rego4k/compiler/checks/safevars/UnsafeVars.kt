@@ -1,4 +1,4 @@
-package rego4k.compiler.checks
+package rego4k.compiler.checks.safevars
 
 import rego4k.ast.Body
 import rego4k.ast.Expr
