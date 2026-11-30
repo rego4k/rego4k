@@ -1,209 +1,480 @@
 package rego4k.stdlib.go
 
-import java.math.BigDecimal
 import java.math.BigInteger
-import rego4k.stdlib.codepoints.cps
-import rego4k.stdlib.codepoints.str
 import rego4k.values.*
 
-/** A subset of Go's `fmt.Sprintf`. It uses arguments that it converts in the same way as the OPA `sprintf` builtin. */
+/**
+ * A port of Go's `fmt.Sprintf` (`print.go` and `format.go`) for the argument types of the OPA `sprintf` builtin:
+ * `int64`, `*big.Int`, `float64` and `string`.
+ *
+ * For `%p` and `%w` of a `*big.Int`, Go writes the address or the fields of the struct. This port writes a bad verb,
+ * for example `%!p(*big.Int=99999999999999999999)`. The address changes on each run, and the fields are internal to Go.
+ */
 internal object GoFmt {
-    sealed interface Arg
-    data class IntArg(val v: BigInteger) : Arg
-    data class FloatArg(val v: Double) : Arg
-    data class StrArg(val v: String) : Arg
+    /** An argument of `sprintf`, with the Go type that OPA gives it. */
+    sealed class Arg(val goType: String)
+    class Int64(val v: Long) : Arg("int64")
+    class BigInt(val v: BigInteger) : Arg("*big.Int")
+    class Float64(val v: Double) : Arg("float64")
+    class GoStr(val v: String) : Arg("string")
 
-    /** Converts an argument as OPA does. First it tries an integer from the text, then a float. If a number is too big for a float64, it passes the text. */
+    /**
+     * Converts an argument as OPA does. A number with `.`, `e` or `E` in its text is a float64. If it is too big for a
+     * float64, it is its text. Another number is an int64 or, if it is too big, a `*big.Int`. A composite is its Rego text.
+     */
     fun arg(v: Value): Arg = when (v) {
         is Num -> {
             val text = v.text
-            if (text.none { it == '.' || it == 'e' || it == 'E' }) IntArg(BigInteger(text))
-            else {
-                val d = v.value.toDouble()
-                if (d.isInfinite()) StrArg(text) else FloatArg(d)
+            if (text.any { it == '.' || it == 'e' || it == 'E' }) {
+                val d = text.toDouble()
+                if (d.isInfinite()) GoStr(text) else Float64(d)
+            } else {
+                val i = BigInteger(text)
+                if (i.bitLength() < 64) Int64(i.toLong()) else BigInt(i)
             }
         }
-        is Str -> StrArg(v.value)
-        else -> StrArg(RegoText.format(v))
+        is Str -> GoStr(v.value)
+        else -> GoStr(RegoText.format(v))
     }
 
-    private fun typeName(a: Arg) = when (a) {
-        is IntArg -> if (a.v.bitLength() < 64) "int" else "*big.Int"
-        is FloatArg -> "float64"
-        is StrArg -> "string"
-    }
+    fun sprintf(format: String, args: List<Arg>): String = Printer(args).apply { printf(format) }.toString()
 
-    fun sprintf(fmt: String, args: List<Arg>): String {
-        val sb = StringBuilder()
-        var argi = 0
-        var i = 0
-        while (i < fmt.length) {
-            val c = fmt[i]
-            if (c != '%') { sb.append(c); i++; continue }
-            i++
-            if (i >= fmt.length) { sb.append("%!(NOVERB)"); break }
-            var minus = false; var plus = false; var sharp = false; var zero = false; var space = false
-            while (i < fmt.length) {
-                when (fmt[i]) {
-                    '-' -> minus = true; '+' -> plus = true; '#' -> sharp = true; '0' -> zero = true; ' ' -> space = true
-                    else -> break
+    /** Go's `strconv.Quote`. */
+    fun goQuote(s: String): String = GoStrconv.quote(s)
+
+    /** The state of one call: Go's `pp` and its `fmt`. */
+    private class Printer(private val args: List<Arg>) {
+        private val buf = StringBuilder()
+        private var widPresent = false
+        private var precPresent = false
+        private var minus = false
+        private var plus = false
+        private var sharp = false
+        private var space = false
+        private var zero = false
+        private var plusV = false
+        private var sharpV = false
+        private var wid = 0
+        private var prec = 0
+        private var reordered = false
+        private var goodArgNum = true
+
+        override fun toString() = buf.toString()
+
+        private fun clearFlags() {
+            widPresent = false; precPresent = false; minus = false; plus = false; sharp = false
+            space = false; zero = false; plusV = false; sharpV = false; wid = 0; prec = 0
+        }
+
+        /** Go's `doPrintf`. */
+        fun printf(format: String) {
+            val end = format.length
+            var argNum = 0
+            var afterIndex: Boolean
+            var i = 0
+            while (i < end) {
+                goodArgNum = true
+                val lasti = i
+                while (i < end && format[i] != '%') i++
+                if (i > lasti) buf.append(format, lasti, i)
+                if (i >= end) break
+                i++
+                clearFlags()
+                flags@ while (i < end) {
+                    when (format[i]) {
+                        '#' -> sharp = true
+                        '0' -> zero = true
+                        '+' -> plus = true
+                        '-' -> minus = true
+                        ' ' -> space = true
+                        else -> break@flags
+                    }
+                    i++
                 }
+                argNumber(argNum, format, i).let { (n, ni, found) -> argNum = n; i = ni; afterIndex = found }
+                if (i < end && format[i] == '*') {
+                    i++
+                    intFromArg(argNum).let { (num, isInt, n) -> wid = num; widPresent = isInt; argNum = n }
+                    if (!widPresent) buf.append("%!(BADWIDTH)")
+                    if (wid < 0) {
+                        wid = -wid
+                        minus = true
+                        zero = false
+                    }
+                    afterIndex = false
+                } else {
+                    parseNum(format, i, end).let { (num, isNum, ni) -> wid = num; widPresent = isNum; i = ni }
+                    if (afterIndex && widPresent) goodArgNum = false
+                }
+                if (i + 1 < end && format[i] == '.') {
+                    i++
+                    if (afterIndex) goodArgNum = false
+                    argNumber(argNum, format, i).let { (n, ni, found) -> argNum = n; i = ni; afterIndex = found }
+                    if (i < end && format[i] == '*') {
+                        i++
+                        intFromArg(argNum).let { (num, isInt, n) -> prec = num; precPresent = isInt; argNum = n }
+                        if (prec < 0) {
+                            prec = 0
+                            precPresent = false
+                        }
+                        if (!precPresent) buf.append("%!(BADPREC)")
+                        afterIndex = false
+                    } else {
+                        parseNum(format, i, end).let { (num, isNum, ni) -> prec = num; precPresent = isNum; i = ni }
+                        if (!precPresent) {
+                            prec = 0
+                            precPresent = true
+                        }
+                    }
+                }
+                if (!afterIndex) argNumber(argNum, format, i).let { (n, ni, _) -> argNum = n; i = ni }
+                if (i >= end) {
+                    buf.append("%!(NOVERB)")
+                    break
+                }
+                val verb = format.codePointAt(i)
+                i += Character.charCount(verb)
+                when {
+                    verb == '%'.code -> buf.append('%')
+                    !goodArgNum -> buf.append("%!").appendCodePoint(verb).append("(BADINDEX)")
+                    argNum >= args.size -> buf.append("%!").appendCodePoint(verb).append("(MISSING)")
+                    else -> {
+                        if (verb == 'v'.code || verb == 'w'.code) {
+                            sharpV = sharp
+                            sharp = false
+                            plusV = plus
+                            plus = false
+                        }
+                        printArg(args[argNum], verb)
+                        argNum++
+                    }
+                }
+            }
+            if (!reordered && argNum < args.size) {
+                clearFlags()
+                buf.append("%!(EXTRA ")
+                args.drop(argNum).forEachIndexed { k, arg ->
+                    if (k > 0) buf.append(", ")
+                    buf.append(arg.goType).append('=')
+                    printArg(arg, 'v'.code)
+                }
+                buf.append(')')
+            }
+        }
+
+        /** Go's `parsenum`. A number of more than 1e6 is not a number, and it ends the format. */
+        private fun parseNum(s: String, start: Int, end: Int): Triple<Int, Boolean, Int> {
+            if (start >= end) return Triple(0, false, end)
+            var num = 0
+            var isNum = false
+            var i = start
+            while (i < end && s[i] in '0'..'9') {
+                if (num > 1_000_000) return Triple(0, false, end)
+                num = num * 10 + (s[i] - '0')
+                isNum = true
                 i++
             }
-            var width = -1
-            if (i < fmt.length && fmt[i] == '*') { width = (args.getOrNull(argi++) as? IntArg)?.v?.toInt() ?: 0; i++ }
-            else { val s = i; while (i < fmt.length && fmt[i].isDigit()) i++; if (i > s) width = fmt.substring(s, i).toInt() }
-            var prec = -1
-            if (i < fmt.length && fmt[i] == '.') {
-                i++
-                if (i < fmt.length && fmt[i] == '*') { prec = (args.getOrNull(argi++) as? IntArg)?.v?.toInt() ?: 0; i++ }
-                else { val s = i; while (i < fmt.length && fmt[i].isDigit()) i++; prec = if (i > s) fmt.substring(s, i).toInt() else 0 }
+            return Triple(num, isNum, i)
+        }
+
+        /** Go's `argNumber`: an explicit argument index `[n]`. */
+        private fun argNumber(argNum: Int, format: String, i: Int): Triple<Int, Int, Boolean> {
+            if (format.length <= i || format[i] != '[') return Triple(argNum, i, false)
+            reordered = true
+            val (index, width, ok) = parseArgNumber(format.substring(i))
+            if (ok && index in args.indices) return Triple(index, i + width, true)
+            goodArgNum = false
+            return Triple(argNum, i + width, ok)
+        }
+
+        private fun parseArgNumber(format: String): Triple<Int, Int, Boolean> {
+            if (format.length < 3) return Triple(0, 1, false)
+            for (i in 1 until format.length) if (format[i] == ']') {
+                val (width, ok, newi) = parseNum(format, 1, i)
+                if (!ok || newi != i) return Triple(0, i + 1, false)
+                return Triple(width - 1, i + 1, true)
             }
-            if (i >= fmt.length) { sb.append("%!(NOVERB)"); break }
-            val verb = fmt[i++]
-            if (verb == '%') { sb.append('%'); continue }
-            if (argi >= args.size) { sb.append("%!").append(verb).append("(MISSING)"); continue }
-            val a = args[argi++]
-            val body: String = when (a) {
-                is IntArg -> when (verb) {
-                    'd', 'v' -> signed(a.v.toString(), a.v.signum() < 0, plus, space)
-                    's' -> if (a.v.bitLength() >= 64) a.v.toString() else "%!s(int=${a.v})"
-                    'b' -> signed(a.v.abs().toString(2), a.v.signum() < 0, plus, space)
-                    'o' -> signed((if (sharp) "0" else "") + a.v.abs().toString(8), a.v.signum() < 0, plus, space)
-                    'O' -> signed("0o" + a.v.abs().toString(8), a.v.signum() < 0, plus, space)
-                    'x' -> signed((if (sharp) "0x" else "") + a.v.abs().toString(16), a.v.signum() < 0, plus, space)
-                    'X' -> signed((if (sharp) "0X" else "") + a.v.abs().toString(16).uppercase(), a.v.signum() < 0, plus, space)
-                    // `big.Int` does not format the verbs of a rune.
-                    'c', 'q' -> if (a.v.bitLength() >= 64) "%!$verb(big.Int=${a.v})"
-                    else String(Character.toChars(rune(a.v.toLong()))).let { if (verb == 'q') "'$it'" else it }
-                    'e', 'E', 'f', 'F', 'g', 'G' -> formatFloat(a.v.toDouble(), verb, prec, plus, space, sharp)
-                    else -> "%!$verb(${typeName(a)}=${a.v})"
+            return Triple(0, 1, false)
+        }
+
+        /** Go's `intFromArg`: the width or the precision from an argument, for `*`. */
+        private fun intFromArg(argNum: Int): Triple<Int, Boolean, Int> {
+            if (argNum >= args.size) return Triple(0, false, argNum)
+            val arg = args[argNum]
+            if (arg !is Int64 || arg.v > 1_000_000 || arg.v < -1_000_000) return Triple(0, false, argNum + 1)
+            return Triple(arg.v.toInt(), true, argNum + 1)
+        }
+
+        /** Go's `printArg`. */
+        private fun printArg(arg: Arg, verb: Int) {
+            if (verb == 'T'.code) return fmtS(arg.goType)
+            if (verb == 'p'.code || (verb == 'w'.code && arg is BigInt)) return badVerb(arg, verb)
+            when (arg) {
+                is Int64 -> printInteger(arg, verb)
+                is BigInt -> printBigInt(arg.v, verb)
+                is Float64 -> printFloat(arg, verb)
+                is GoStr -> printString(arg, verb)
+            }
+        }
+
+        private fun badVerb(arg: Arg, verb: Int) {
+            buf.append("%!").appendCodePoint(verb).append('(').append(arg.goType).append('=')
+            printArg(arg, 'v'.code)
+            buf.append(')')
+        }
+
+        private fun printInteger(arg: Int64, verb: Int) {
+            val v = arg.v
+            when (verb.toChar()) {
+                'v', 'd' -> fmtInteger(v, 10, verb)
+                'b' -> fmtInteger(v, 2, verb)
+                'o', 'O' -> fmtInteger(v, 8, verb)
+                'x', 'X' -> fmtInteger(v, 16, verb)
+                'c' -> pad(String(Character.toChars(rune(v))))
+                'q' -> pad(GoStrconv.quoteRune(rune(v), asciiOnly = plus))
+                'U' -> fmtUnicode(v)
+                else -> badVerb(arg, verb)
+            }
+        }
+
+        /** The rune of an int64 for `%c` and `%q`. As in Go, a value that is not a valid rune gives U+FFFD. */
+        private fun rune(v: Long): Int = if (v in 0..0x10FFFF && GoStrconv.isValidRune(v.toInt())) v.toInt() else 0xFFFD
+
+        private fun printFloat(arg: Float64, verb: Int) {
+            when (verb.toChar()) {
+                'v' -> fmtFloat(arg.v, 'g', -1)
+                'b', 'g', 'G', 'x', 'X' -> fmtFloat(arg.v, verb.toChar(), -1)
+                'f', 'e', 'E' -> fmtFloat(arg.v, verb.toChar(), 6)
+                'F' -> fmtFloat(arg.v, 'f', 6)
+                else -> badVerb(arg, verb)
+            }
+        }
+
+        private fun printString(arg: GoStr, verb: Int) {
+            when (verb.toChar()) {
+                'v' -> if (sharpV) fmtQ(arg.v) else fmtS(arg.v)
+                's' -> fmtS(arg.v)
+                'x', 'X' -> fmtSx(arg.v, upper = verb == 'X'.code)
+                'q' -> fmtQ(arg.v)
+                else -> badVerb(arg, verb)
+            }
+        }
+
+        /** Go's `big.Int.Format`. It writes each verb, also a verb that it does not know. */
+        private fun printBigInt(x: BigInteger, verb: Int) {
+            val base = when (verb.toChar()) {
+                'b' -> 2
+                'o', 'O' -> 8
+                'd', 's', 'v' -> 10
+                'x', 'X' -> 16
+                else -> {
+                    buf.append("%!").appendCodePoint(verb).append("(big.Int=").append(x).append(')')
+                    return
                 }
-                is FloatArg -> when (verb) {
-                    'v' -> formatFloat(a.v, 'g', prec, plus, space, sharp = false) // `%#v` is the Go-syntax format, not the `#` flag.
-                    'e', 'E', 'f', 'F', 'g', 'G' -> formatFloat(a.v, verb, prec, plus, space, sharp)
-                    else -> "%!$verb(float64=${formatFloat(a.v, 'g', -1, false, false, false)})"
+            }
+            val sign = when {
+                x.signum() < 0 -> "-"
+                plus || plusV -> "+"
+                space -> " "
+                else -> ""
+            }
+            var prefix = if (sharp || sharpV) when (verb.toChar()) {
+                'b' -> "0b"
+                'o' -> "0"
+                'x' -> "0x"
+                'X' -> "0X"
+                else -> ""
+            } else ""
+            if (verb == 'O'.code) prefix = "0o"
+            val digits = x.abs().toString(base).let { if (verb == 'X'.code) it.uppercase() else it }
+            var left = 0
+            var zeros = 0
+            var right = 0
+            if (precPresent) {
+                if (digits.length < prec) zeros = prec - digits.length
+                else if (digits == "0" && prec == 0) return
+            }
+            val length = sign.length + prefix.length + zeros + digits.length
+            if (widPresent && length < wid) {
+                val d = wid - length
+                when {
+                    minus -> right = d
+                    zero && !precPresent -> zeros = d
+                    else -> left = d
                 }
-                is StrArg -> when (verb) {
-                    's', 'v' -> if (prec >= 0) a.v.cps().let { it.str(0, minOf(prec, it.size)) } else a.v
-                    'q' -> goQuote(a.v)
-                    'x', 'X' -> a.v.toByteArray(Charsets.UTF_8).let { b -> if (prec >= 0 && prec < b.size) b.copyOf(prec) else b }
-                        .joinToString("") { if (verb == 'x') "%02x".format(it) else "%02X".format(it) }
-                    else -> "%!$verb(string=${a.v})"
+            }
+            buf.append(" ".repeat(left)).append(sign).append(prefix).append("0".repeat(zeros)).append(digits).append(" ".repeat(right))
+        }
+
+        /** Go's `fmt.writePadding`. */
+        private fun writePadding(n: Int) {
+            if (n > 0) buf.append((if (zero && !minus) "0" else " ").repeat(n))
+        }
+
+        /** Go's `fmt.pad`. The width counts runes. */
+        private fun pad(s: String) {
+            if (!widPresent || wid == 0) {
+                buf.append(s)
+                return
+            }
+            val width = wid - s.codePointCount(0, s.length)
+            if (!minus) {
+                writePadding(width)
+                buf.append(s)
+            } else {
+                buf.append(s)
+                writePadding(width)
+            }
+        }
+
+        private inline fun withoutZero(block: () -> Unit) {
+            val oldZero = zero
+            zero = false
+            block()
+            zero = oldZero
+        }
+
+        /** Go's `fmt.fmtUnicode`: `U+0041`, and with `#` also the rune: `U+0041 'A'`. */
+        private fun fmtUnicode(v: Long) {
+            val u = v.toULong()
+            val sb = StringBuilder("U+").append(u.toString(16).uppercase().padStart(if (precPresent && prec > 4) prec else 4, '0'))
+            if (sharp && u <= 0x10FFFFUL && GoStrconv.isPrint(u.toInt())) sb.append(" '").appendCodePoint(u.toInt()).append('\'')
+            withoutZero { pad(sb.toString()) }
+        }
+
+        /** Go's `fmt.fmtInteger`. The verb `X` gives upper case digits. */
+        private fun fmtInteger(v: Long, base: Int, verb: Int) {
+            val upper = verb == 'X'.code
+            val negative = v < 0
+            val u = if (negative) v.toULong().let { 0UL - it } else v.toULong()
+            var precision = 0
+            if (precPresent) {
+                precision = prec
+                if (precision == 0 && u == 0UL) {
+                    withoutZero { writePadding(wid) }
+                    return
                 }
+            } else if (zero && !minus && widPresent) {
+                precision = wid
+                if (negative || plus || space) precision--
             }
-            if (width > 0 && body.codePointCount(0, body.length) < width) {
-                val pad = width - body.codePointCount(0, body.length)
-                if (minus) sb.append(body).append(" ".repeat(pad))
-                else if (zero && a !is StrArg && (body.firstOrNull()?.let { it == '-' || it == '+' } == true)) {
-                    sb.append(body[0]).append("0".repeat(pad)).append(body.substring(1))
-                } else if (zero) sb.append("0".repeat(pad)).append(body)
-                else sb.append(" ".repeat(pad)).append(body)
-            } else sb.append(body)
-        }
-        if (argi < args.size) {
-            sb.append("%!(EXTRA ")
-            sb.append(args.subList(argi, args.size).joinToString(", ") { a ->
-                typeName(a) + "=" + when (a) { is IntArg -> a.v.toString(); is FloatArg -> formatFloat(a.v, 'g', -1, false, false, false); is StrArg -> a.v }
-            })
-            sb.append(")")
-        }
-        return sb.toString()
-    }
-
-    /** The rune that Go's `%c` and `%q` write for an int64. A value that is not a Unicode scalar value gives U+FFFD. */
-    private fun rune(v: Long): Int = if (v in 0..0x10FFFF && v !in 0xD800..0xDFFF) v.toInt() else 0xFFFD
-
-    private fun signed(digits: String, neg: Boolean, plus: Boolean, space: Boolean): String {
-        val d = digits.removePrefix("-")
-        return when {
-            neg -> "-$d"
-            plus -> "+$d"
-            space -> " $d"
-            else -> d
-        }
-    }
-
-    fun goQuote(s: String): String {
-        val sb = StringBuilder("\"")
-        var i = 0
-        while (i < s.length) {
-            val cp = s.codePointAt(i)
-            when (cp) {
-                '"'.code -> sb.append("\\\""); '\\'.code -> sb.append("\\\\")
-                '\n'.code -> sb.append("\\n"); '\t'.code -> sb.append("\\t"); '\r'.code -> sb.append("\\r")
-                7 -> sb.append("\\a"); 8 -> sb.append("\\b"); 12 -> sb.append("\\f"); 11 -> sb.append("\\v")
-                else -> if (cp < 0x20 || cp == 0x7f) sb.append("\\x%02x".format(cp)) else sb.appendCodePoint(cp)
+            val body = StringBuilder(u.toString(base).let { if (upper) it.uppercase() else it })
+            while (body.length < precision) body.insert(0, '0')
+            if (sharp) when (base) {
+                2 -> body.insert(0, "0b")
+                8 -> if (body[0] != '0') body.insert(0, '0')
+                16 -> body.insert(0, if (upper) "0X" else "0x")
             }
-            i += Character.charCount(cp)
-        }
-        return sb.append('"').toString()
-    }
-
-    /** Like Go's `strconv.FormatFloat` for a float64, with the given verb and precision. A precision of -1 gives the shortest form. */
-    fun formatFloat(v: Double, verb: Char, prec: Int, plus: Boolean, space: Boolean, sharp: Boolean): String {
-        if (v.isNaN()) return "NaN"
-        if (v.isInfinite()) return if (v > 0) (if (plus) "+Inf" else "Inf") else "-Inf"
-        val neg = v < 0 || (v == 0.0 && 1.0 / v < 0)
-        val abs = Math.abs(v)
-        val bd: BigDecimal = if (prec < 0) BigDecimal(abs.toString()) else BigDecimal(abs)
-        val body = when (verb) {
-            'f', 'F' -> BigDecimal(abs).setScale(if (prec < 0) 6 else prec, java.math.RoundingMode.HALF_EVEN).toPlainString()
-            'e', 'E' -> expForm(BigDecimal(abs), if (prec < 0) 6 else prec, verb == 'E')
-            else -> { // g
-                val shortest = prec < 0
-                val digits: BigDecimal = if (shortest) bd.stripTrailingZerosSafe() else bd.round(java.math.MathContext(if (prec == 0) 1 else prec, java.math.RoundingMode.HALF_EVEN)).stripTrailingZerosSafe()
-                val exp = if (digits.signum() == 0) 0 else digits.precision() - digits.scale() - 1
-                val nd = if (digits.signum() == 0) 1 else digits.precision()
-                var eprec = if (shortest) 6 else if (prec == 0) 1 else prec
-                if (!shortest && eprec > nd && nd >= exp + 1) eprec = nd
-                if (exp < -4 || exp >= eprec) expForm(digits, -1, verb == 'G') else digits.toPlainString()
+            if (verb == 'O'.code) body.insert(0, "0o")
+            when {
+                negative -> body.insert(0, '-')
+                plus -> body.insert(0, '+')
+                space -> body.insert(0, ' ')
             }
+            withoutZero { pad(body.toString()) }
         }
-        val shown = if (sharp) alternateForm(body, verb, prec) else body
-        return when {
-            neg -> "-$shown"
-            plus -> "+$shown"
-            space -> " $shown"
-            else -> shown
-        }
-    }
 
-    /**
-     * Go's `#` flag for floats (`fmt.fmtFloat`). Always show a decimal point. For `%g` and `%G`,
-     * pad with zeros to the precision and do not remove trailing zeros. If the precision is not set, it is 6.
-     */
-    private fun alternateForm(body: String, verb: Char, prec: Int): String {
-        val e = body.indexOfFirst { it == 'e' || it == 'E' }
-        val num = StringBuilder(if (e < 0) body else body.substring(0, e))
-        val tail = if (e < 0) "" else body.substring(e)
-        var digits = if (verb == 'g' || verb == 'G') (if (prec < 0) 6 else prec) else 0
-        var sawNonzero = false
-        for (c in num) if (c != '.') {
-            if (c != '0') sawNonzero = true
-            if (sawNonzero) digits--
-        }
-        if ('.' !in num) {
-            if (num.toString() == "0") digits-- // A lone leading zero counts one time.
-            num.append('.')
-        }
-        repeat(maxOf(digits, 0)) { num.append('0') }
-        return num.append(tail).toString()
-    }
+        /** Go's `fmt.truncateString`: at most [prec] runes. */
+        private fun truncate(s: String): String =
+            if (precPresent && s.codePointCount(0, s.length) > prec) s.substring(0, s.offsetByCodePoints(0, prec)) else s
 
-    private fun BigDecimal.stripTrailingZerosSafe() = if (signum() == 0) BigDecimal.ZERO else stripTrailingZeros()
+        private fun fmtS(s: String) = pad(truncate(s))
 
-    private fun expForm(bd: BigDecimal, prec: Int, upper: Boolean): String {
-        if (bd.signum() == 0) {
-            val m = if (prec > 0) "0." + "0".repeat(prec) else "0"
-            return m + (if (upper) "E+00" else "e+00")
+        /** Go's `fmt.fmtSbx`: the hex of the UTF-8 bytes. */
+        private fun fmtSx(s: String, upper: Boolean) {
+            val digits = if (upper) "0123456789ABCDEF" else "0123456789abcdef"
+            val bytes = s.toByteArray()
+            val length = if (precPresent && prec < bytes.size) prec else bytes.size
+            var width = 2 * length
+            if (width > 0) {
+                if (space) {
+                    if (sharp) width *= 2
+                    width += length - 1
+                } else if (sharp) width += 2
+            } else {
+                if (widPresent) writePadding(wid)
+                return
+            }
+            if (widPresent && wid > width && !minus) writePadding(wid - width)
+            val x = if (upper) 'X' else 'x'
+            if (sharp) buf.append('0').append(x)
+            for (k in 0 until length) {
+                if (space && k > 0) {
+                    buf.append(' ')
+                    if (sharp) buf.append('0').append(x)
+                }
+                val c = bytes[k].toInt() and 0xFF
+                buf.append(digits[c shr 4]).append(digits[c and 0xF])
+            }
+            if (widPresent && wid > width && minus) writePadding(wid - width)
         }
-        val d = if (prec < 0) bd.stripTrailingZerosSafe() else bd.round(java.math.MathContext(prec + 1, java.math.RoundingMode.HALF_EVEN))
-        val exp = d.precision() - d.scale() - 1
-        val unscaled = d.unscaledValue().abs().toString()
-        val digits = if (prec < 0) unscaled.trimEnd('0').ifEmpty { "0" } else unscaled.padEnd(prec + 1, '0').substring(0, prec + 1)
-        val mant = if (digits.length > 1) digits[0] + "." + digits.substring(1) else digits
-        val es = (if (exp < 0) "-" else "+") + Math.abs(exp).toString().padStart(2, '0')
-        return mant + (if (upper) "E" else "e") + es
+
+        /** Go's `fmt.fmtQ`. */
+        private fun fmtQ(str: String) {
+            val s = truncate(str)
+            if (sharp && GoStrconv.canBackquote(s)) return pad("`$s`")
+            pad(if (plus) GoStrconv.quoteToAscii(s) else GoStrconv.quote(s))
+        }
+
+        /** Go's `fmt.fmtFloat`. */
+        private fun fmtFloat(v: Double, verb: Char, defaultPrec: Int) {
+            val precision = if (precPresent) prec else defaultPrec
+            val text = GoStrconv.formatFloat(v, verb, precision)
+            var num = StringBuilder(if (text[0] == '-' || text[0] == '+') text else "+$text")
+            if (space && num[0] == '+' && !plus) num[0] = ' '
+            if (num[1] == 'I' || num[1] == 'N') {
+                withoutZero { pad(if (num[1] == 'N' && !space && !plus) num.substring(1) else num.toString()) }
+                return
+            }
+            if (sharp && verb != 'b') num = alternateForm(num, verb, precision)
+            if (plus || num[0] != '+') {
+                if (zero && !minus && widPresent && wid > num.length) {
+                    buf.append(num[0])
+                    writePadding(wid - num.length)
+                    buf.append(num, 1, num.length)
+                    return
+                }
+                pad(num.toString())
+                return
+            }
+            pad(num.substring(1))
+        }
+
+        /** The `#` flag of Go's `fmt.fmtFloat`: always a decimal point, and for `%g` the trailing zeros. */
+        private fun alternateForm(num: StringBuilder, verb: Char, precision: Int): StringBuilder {
+            var digits = when (verb) {
+                'v', 'g', 'G', 'x' -> if (precision == -1) 6 else precision
+                else -> 0
+            }
+            var tail = ""
+            var body = num
+            var hasDecimalPoint = false
+            var sawNonzeroDigit = false
+            var k = 1
+            while (k < body.length) {
+                val c = body[k]
+                when {
+                    c == '.' -> hasDecimalPoint = true
+                    c == 'p' || c == 'P' || ((c == 'e' || c == 'E') && verb != 'x' && verb != 'X') -> {
+                        tail = body.substring(k)
+                        body = StringBuilder(body.substring(0, k))
+                    }
+                    else -> {
+                        if (c != '0') sawNonzeroDigit = true
+                        if (sawNonzeroDigit) digits--
+                    }
+                }
+                k++
+            }
+            if (!hasDecimalPoint) {
+                if (body.length == 2 && body[1] == '0') digits--
+                body.append('.')
+            }
+            while (digits > 0) {
+                body.append('0')
+                digits--
+            }
+            return body.append(tail)
+        }
     }
 }
