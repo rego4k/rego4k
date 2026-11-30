@@ -172,17 +172,21 @@ In these cases, rego4k gives a different result from OPA, on purpose:
 
 ## Next
 
-1. **The builtins of a shaken bundle.** `Bundle.shake` keeps only the rules that an entrypoint can reach. It could also
+1. **Rename `.tools` to `verification`.** The fuzz gate against OPA and the check for unused code are a critical part
+   of the project, so their directory must be visible, with no leading dot. `.tools/bench` is not verification: decide
+   if it moves to its own top-level directory (for example `benchmarks`) or stays with the verification modules.
+   Change the paths in `settings.gradle.kts`, the convention plugins, `.githooks`, `AGENTS.md` and `HANDOFF.md`.
+2. **The builtins of a shaken bundle.** `Bundle.shake` keeps only the rules that an entrypoint can reach. It could also
    list the builtins that those rules call, so that an engine gets only those builtins.
-2. **`http.send` on an http4k `HttpHandler`.** A replacement for the `http.send` builtin in `rego4k-http4k`, that sends
+3. **`http.send` on an http4k `HttpHandler`.** A replacement for the `http.send` builtin in `rego4k-http4k`, that sends
    each request to an `HttpHandler` that the application gives. A test can then give an in-memory handler, so a policy
    that calls `http.send` runs in the same process with no network. A production engine can give an http4k client,
    with its own filters for authentication, time-outs and metrics. Because a later builtin replaces an earlier one
    with the same name, the application adds it after `Builtins.stdlib`.
-3. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
+4. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
-4. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+5. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 
