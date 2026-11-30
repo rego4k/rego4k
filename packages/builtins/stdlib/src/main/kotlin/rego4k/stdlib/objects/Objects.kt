@@ -4,7 +4,7 @@ import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
 
-/** The object builtins: `object.*`, and the `json.*` builtins of [JsonPaths], [JsonPatch] and [JsonSchema]. */
+/** The object builtins: `object.*`, and the `json.*` builtins of [JsonPaths] and [JsonPatch]. [JsonSchema] has the builtins that compile a regex. */
 internal object Objects {
     fun unionObjects(a: Obj, b: Obj): Obj {
         var out = a
@@ -76,5 +76,5 @@ internal object Objects {
             if (sup is Obj && sub !is Obj) throw OperandTypeException("operand 2 must be object when operand 1 is object")
             Bool(isSubset(sup, sub))
         },
-    ) + JsonPaths.all + JsonPatch.all + JsonSchema.all
+    ) + JsonPaths.all + JsonPatch.all
 }

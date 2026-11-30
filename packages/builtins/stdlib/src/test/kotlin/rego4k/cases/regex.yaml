@@ -1,0 +1,542 @@
+# The regex builtins with each engine: Go's rules for empty matches, the expansion of `$1` and `${name}`, and
+# OPA's templates. The expected results come from OPA 1.23.0.
+cases:
+- note: "regex/regex.match(\"a.b\", \"a\\rb\")"
+  query: "x = regex.match(\"a.b\", \"a\\rb\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"a.b\", \"a b\")"
+  query: "x = regex.match(\"a.b\", \"a b\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"a.b\", \"a\\u0085b\")"
+  query: "x = regex.match(\"a.b\", \"a\\u0085b\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?U)a+\", \"aaa\")"
+  query: "x = regex.match(\"(?U)a+\", \"aaa\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"\\\\bé\", \" é\")"
+  query: "x = regex.match(\"\\\\bé\", \" é\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"^\\\\w$\", \"é\")"
+  query: "x = regex.match(\"^\\\\w$\", \"é\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\Qa.b\\\\E\")"
+  query: "x = regex.is_valid(\"\\\\Qa.b\\\\E\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"(?P<n>a)\")"
+  query: "x = regex.is_valid(\"(?P<n>a)\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"(?<n>a)\")"
+  query: "x = regex.is_valid(\"(?<n>a)\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"\\\\z\")"
+  query: "x = regex.is_valid(\"\\\\z\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"\\\\pL\")"
+  query: "x = regex.is_valid(\"\\\\pL\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"[[:word:]]\")"
+  query: "x = regex.is_valid(\"[[:word:]]\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"\\\\C\")"
+  query: "x = regex.is_valid(\"\\\\C\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"(?i)a\")"
+  query: "x = regex.is_valid(\"(?i)a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"[a-&&b]\")"
+  query: "x = regex.is_valid(\"[a-&&b]\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"[a&&b]\")"
+  query: "x = regex.is_valid(\"[a&&b]\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"**\")"
+  query: "x = regex.is_valid(\"**\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\x{1F600}\")"
+  query: "x = regex.is_valid(\"\\\\x{1F600}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"[\\\\d-z]\")"
+  query: "x = regex.is_valid(\"[\\\\d-z]\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\Qa.b\\\\E$\", \"a.b\")"
+  query: "x = regex.match(\"^\\\\Qa.b\\\\E$\", \"a.b\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.find_n(\"^\", \"abc\", -1)"
+  query: "x = regex.find_n(\"^\", \"abc\", -1)"
+  want_result: [{"x": [""]}]
+- note: "regex/regex.find_n(\"\\\\b\", \"ab cd\", -1)"
+  query: "x = regex.find_n(\"\\\\b\", \"ab cd\", -1)"
+  want_result: [{"x": ["", "", "", ""]}]
+- note: "regex/regex.find_n(\"\", \"a😀b\", -1)"
+  query: "x = regex.find_n(\"\", \"a😀b\", -1)"
+  want_result: [{"x": ["", "", "", ""]}]
+- note: "regex/regex.find_n(\"a*\", \"baaab\", -1)"
+  query: "x = regex.find_n(\"a*\", \"baaab\", -1)"
+  want_result: [{"x": ["", "aaa", ""]}]
+- note: "regex/regex.split(\"\", \"abc\")"
+  query: "x = regex.split(\"\", \"abc\")"
+  want_result: [{"x": ["a", "b", "c"]}]
+- note: "regex/regex.split(\",\", \"a,b,,\")"
+  query: "x = regex.split(\",\", \"a,b,,\")"
+  want_result: [{"x": ["a", "b", "", ""]}]
+- note: "regex/regex.split(\"x*\", \"axbc\")"
+  query: "x = regex.split(\"x*\", \"axbc\")"
+  want_result: [{"x": ["a", "b", "c"]}]
+- note: "regex/regex.split(\"a\", \"\")"
+  query: "x = regex.split(\"a\", \"\")"
+  want_result: [{"x": [""]}]
+- note: "regex/regex.replace(\"abc\", \"\", \"-\")"
+  query: "x = regex.replace(\"abc\", \"\", \"-\")"
+  want_result: [{"x": "-a-b-c-"}]
+- note: "regex/regex.replace(\"a😀b\", \"\", \"-\")"
+  query: "x = regex.replace(\"a😀b\", \"\", \"-\")"
+  want_result: [{"x": "-a-😀-b-"}]
+- note: "regex/regex.replace(\"abc\", \"b*\", \"-\")"
+  query: "x = regex.replace(\"abc\", \"b*\", \"-\")"
+  want_result: [{"x": "-a-c-"}]
+- note: "regex/regex.replace(\"abc\", \"(b)\", \"$1x\")"
+  query: "x = regex.replace(\"abc\", \"(b)\", \"$1x\")"
+  want_result: [{"x": "ac"}]
+- note: "regex/regex.replace(\"abc\", \"(b)\", \"${1}x\")"
+  query: "x = regex.replace(\"abc\", \"(b)\", \"${1}x\")"
+  want_result: [{"x": "abxc"}]
+- note: "regex/regex.replace(\"abc\", \"(?P<n>b)\", \"[$n]\")"
+  query: "x = regex.replace(\"abc\", \"(?P<n>b)\", \"[$n]\")"
+  want_result: [{"x": "a[b]c"}]
+- note: "regex/regex.replace(\"abc\", \"(b)\", \"$$\")"
+  query: "x = regex.replace(\"abc\", \"(b)\", \"$$\")"
+  want_result: [{"x": "a$c"}]
+- note: "regex/regex.replace(\"abc\", \"(b)\", \"${\")"
+  query: "x = regex.replace(\"abc\", \"(b)\", \"${\")"
+  want_result: [{"x": "a${c"}]
+- note: "regex/regex.replace(\"abc\", \"(b)\", \"$2\")"
+  query: "x = regex.replace(\"abc\", \"(b)\", \"$2\")"
+  want_result: [{"x": "ac"}]
+- note: "regex/regex.replace(\"abc\", \"(b)\", \"\\\\1\")"
+  query: "x = regex.replace(\"abc\", \"(b)\", \"\\\\1\")"
+  want_result: [{"x": "a\\1c"}]
+- note: "regex/regex.find_all_string_submatch_n(\"(a)|(b)\", \"ab\", -1)"
+  query: "x = regex.find_all_string_submatch_n(\"(a)|(b)\", \"ab\", -1)"
+  want_result: [{"x": [["a", "a", ""], ["b", "", "b"]]}]
+- note: "regex/regex.find_all_string_submatch_n(\"^\", \"ab\", -1)"
+  query: "x = regex.find_all_string_submatch_n(\"^\", \"ab\", -1)"
+  want_result: [{"x": [[""]]}]
+- note: "regex/regex.template_match(\"urn:foo:{.*}\", \"urn:foo:bar:baz\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"urn:foo:{.*}\", \"urn:foo:bar:baz\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"urn:foo.{.*}\", \"urn:fooXbar\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"urn:foo.{.*}\", \"urn:fooXbar\", \"{\", \"}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.template_match(\"urn:{[a-z]+}:{[0-9]+}\", \"urn:ab:12\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"urn:{[a-z]+}:{[0-9]+}\", \"urn:ab:12\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"{a{1,2}}\", \"aa\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{a{1,2}}\", \"aa\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"{(?P<x>a)}\", \"a\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{(?P<x>a)}\", \"a\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"a\\\\E{.*}\", \"a\\\\Ex\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"a\\\\E{.*}\", \"a\\\\Ex\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"x{.*\", \"x\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"x{.*\", \"x\", \"{\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: unbalanced braces in \"x{.*\""
+- note: "regex/regex.match(\"(?i)STRASSE\", \"straße\")"
+  query: "x = regex.match(\"(?i)STRASSE\", \"straße\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"(?i)k\", \"K\")"
+  query: "x = regex.match(\"(?i)k\", \"K\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)ſ\", \"s\")"
+  query: "x = regex.match(\"(?i)ſ\", \"s\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^.$\", \"😀\")"
+  query: "x = regex.match(\"^.$\", \"😀\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[^a]$\", \"😀\")"
+  query: "x = regex.match(\"^[^a]$\", \"😀\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\x{1F600}$\", \"😀\")"
+  query: "x = regex.match(\"^\\\\x{1F600}$\", \"😀\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?s)a.b\", \"a\\nb\")"
+  query: "x = regex.match(\"(?s)a.b\", \"a\\nb\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?m)^b\", \"a\\nb\")"
+  query: "x = regex.match(\"(?m)^b\", \"a\\nb\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?m)a$\", \"a\\r\\nb\")"
+  query: "x = regex.match(\"(?m)a$\", \"a\\r\\nb\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"\\\\Aa\", \"a\")"
+  query: "x = regex.match(\"\\\\Aa\", \"a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"a\\\\z\", \"a\\n\")"
+  query: "x = regex.match(\"a\\\\z\", \"a\\n\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"^\\\\pN$\", \"²\")"
+  query: "x = regex.match(\"^\\\\pN$\", \"²\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\d$\", \"٣\")"
+  query: "x = regex.match(\"^\\\\d$\", \"٣\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"(a|ab)(c|bcd)(d*)\", \"abcd\")"
+  query: "x = regex.match(\"(a|ab)(c|bcd)(d*)\", \"abcd\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.find_n(\"(a|ab)(c|bcd)(d*)\", \"abcd\", 1)"
+  query: "x = regex.find_n(\"(a|ab)(c|bcd)(d*)\", \"abcd\", 1)"
+  want_result: [{"x": ["abcd"]}]
+- note: "regex/regex.match(\"[a-z&&[^b]]\", \"&\")"
+  query: "x = regex.match(\"[a-z&&[^b]]\", \"&\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"\\\\v\", \"\\u000b\")"
+  query: "x = regex.match(\"\\\\v\", \"\\u000b\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^#\", \"#\")"
+  query: "x = regex.match(\"^#\", \"#\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"(?P=n)\")"
+  query: "x = regex.is_valid(\"(?P=n)\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"[z-a]\")"
+  query: "x = regex.is_valid(\"[z-a]\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"(?i:a)\")"
+  query: "x = regex.is_valid(\"(?i:a)\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"(?-i)a\")"
+  query: "x = regex.is_valid(\"(?-i)a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"\\\\k<n>\")"
+  query: "x = regex.is_valid(\"\\\\k<n>\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"a**\")"
+  query: "x = regex.is_valid(\"a**\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"\\\\p{L\")"
+  query: "x = regex.is_valid(\"\\\\p{L\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.is_valid(\"[]a]\")"
+  query: "x = regex.is_valid(\"[]a]\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[]a]+$\", \"]a\")"
+  query: "x = regex.match(\"^[]a]+$\", \"]a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.is_valid(\"\\\\o{12}\")"
+  query: "x = regex.is_valid(\"\\\\o{12}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.find_n(\"a\", \"aaa\", 0)"
+  query: "x = regex.find_n(\"a\", \"aaa\", 0)"
+  want_result: [{"x": []}]
+- note: "regex/regex.find_n(\"a\", \"aaa\", 2)"
+  query: "x = regex.find_n(\"a\", \"aaa\", 2)"
+  want_result: [{"x": ["a", "a"]}]
+- note: "regex/regex.find_all_string_submatch_n(\"a\", \"aaa\", 0)"
+  query: "x = regex.find_all_string_submatch_n(\"a\", \"aaa\", 0)"
+  want_result: [{"x": []}]
+- note: "regex/regex.split(\"a*\", \"baaac\")"
+  query: "x = regex.split(\"a*\", \"baaac\")"
+  want_result: [{"x": ["b", "c"]}]
+- note: "regex/regex.split(\"\", \"\")"
+  query: "x = regex.split(\"\", \"\")"
+  want_result: [{"x": []}]
+- note: "regex/regex.split(\"a\", \"a\")"
+  query: "x = regex.split(\"a\", \"a\")"
+  want_result: [{"x": ["", ""]}]
+- note: "regex/regex.split(\"😀\", \"x😀y\")"
+  query: "x = regex.split(\"😀\", \"x😀y\")"
+  want_result: [{"x": ["x", "y"]}]
+- note: "regex/regex.split(\"\", \"a😀b\")"
+  query: "x = regex.split(\"\", \"a😀b\")"
+  want_result: [{"x": ["a", "😀", "b"]}]
+- note: "regex/regex.find_n(\".\", \"a😀b\", -1)"
+  query: "x = regex.find_n(\".\", \"a😀b\", -1)"
+  want_result: [{"x": ["a", "😀", "b"]}]
+- note: "regex/regex.find_n(\"\", \"\", -1)"
+  query: "x = regex.find_n(\"\", \"\", -1)"
+  want_result: [{"x": [""]}]
+- note: "regex/regex.replace(\"\", \"\", \"-\")"
+  query: "x = regex.replace(\"\", \"\", \"-\")"
+  want_result: [{"x": "-"}]
+- note: "regex/regex.replace(\"\", \"a*\", \"-\")"
+  query: "x = regex.replace(\"\", \"a*\", \"-\")"
+  want_result: [{"x": "-"}]
+- note: "regex/regex.replace(\"baaac\", \"a*\", \"-\")"
+  query: "x = regex.replace(\"baaac\", \"a*\", \"-\")"
+  want_result: [{"x": "-b-c-"}]
+- note: "regex/regex.replace(\"abc\", \"(?P<n>b)\", \"${n}${0}$0\")"
+  query: "x = regex.replace(\"abc\", \"(?P<n>b)\", \"${n}${0}$0\")"
+  want_result: [{"x": "abbbc"}]
+- note: "regex/regex.replace(\"abc\", \"(b)\", \"$01\")"
+  query: "x = regex.replace(\"abc\", \"(b)\", \"$01\")"
+  want_result: [{"x": "ac"}]
+- note: "regex/regex.replace(\"abc\", \"(b)\", \"$1é\")"
+  query: "x = regex.replace(\"abc\", \"(b)\", \"$1é\")"
+  want_result: [{"x": "ac"}]
+- note: "regex/regex.replace(\"abc\", \"(b)\", \"${1\")"
+  query: "x = regex.replace(\"abc\", \"(b)\", \"${1\")"
+  want_result: [{"x": "a${1c"}]
+- note: "regex/regex.replace(\"abc\", \"(b)\", \"$\")"
+  query: "x = regex.replace(\"abc\", \"(b)\", \"$\")"
+  want_result: [{"x": "a$c"}]
+- note: "regex/regex.replace(\"abc\", \"x\", \"$\")"
+  query: "x = regex.replace(\"abc\", \"x\", \"$\")"
+  want_result: [{"x": "abc"}]
+- note: "regex/regex.template_match(\"{a}\", \"a\", \"{{\", \"}\")"
+  query: "x = regex.template_match(\"{a}\", \"a\", \"{{\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: start delimiter has to be exactly one character long but is 2 long"
+- note: "regex/regex.template_match(\"{a}\", \"a\", \"{\", \"\")"
+  query: "x = regex.template_match(\"{a}\", \"a\", \"{\", \"\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: end delimiter has to be exactly one character long but is 1 long"
+- note: "regex/regex.template_match(\"a}b\", \"a}b\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"a}b\", \"a}b\", \"{\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: unbalanced braces in \"a}b\""
+- note: "regex/regex.template_match(\"{a}x{b\", \"ax\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{a}x{b\", \"ax\", \"{\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: unbalanced braces in \"{a}x{b\""
+- note: "regex/regex.template_match(\"é{.}\", \"éx\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"é{.}\", \"éx\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"a.b{x}\", \"a.bx\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"a.b{x}\", \"a.bx\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"{a|b}\", \"a\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{a|b}\", \"a\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"{(?i)a}\", \"A\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{(?i)a}\", \"A\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"{a}{(?i)b}\", \"aB\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{a}{(?i)b}\", \"aB\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"<a>\", \"a\", \"<\", \">\")"
+  query: "x = regex.template_match(\"<a>\", \"a\", \"<\", \">\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"{^a$}\", \"a\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{^a$}\", \"a\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?U)(a+)(a*)\", \"aaa\")"
+  query: "x = regex.match(\"(?U)(a+)(a*)\", \"aaa\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\pL+$\", \"αβγ\")"
+  query: "x = regex.match(\"^\\\\pL+$\", \"αβγ\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)K\", \"K\")"
+  query: "x = regex.match(\"(?i)K\", \"K\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)s\", \"ſ\")"
+  query: "x = regex.match(\"(?i)s\", \"ſ\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\s+$\", \" \\t\\n\\f\\r\")"
+  query: "x = regex.match(\"^\\\\s+$\", \" \\t\\n\\f\\r\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\Qa.b\", \"a.b\")"
+  query: "x = regex.match(\"^\\\\Qa.b\", \"a.b\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\x41$\", \"A\")"
+  query: "x = regex.match(\"^\\\\x41$\", \"A\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\a$\", \"\\u0007\")"
+  query: "x = regex.match(\"^\\\\a$\", \"\\u0007\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^.$\", \"\\n\")"
+  query: "x = regex.match(\"^.$\", \"\\n\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"^.$\", \"\\r\")"
+  query: "x = regex.match(\"^.$\", \"\\r\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"$\", \"\")"
+  query: "x = regex.match(\"$\", \"\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\PL$\", \"1\")"
+  query: "x = regex.match(\"^\\\\PL$\", \"1\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\pZ$\", \" \")"
+  query: "x = regex.match(\"^\\\\pZ$\", \" \")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\W$\", \"é\")"
+  query: "x = regex.match(\"^\\\\W$\", \"é\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)ǅ\", \"ǆ\")"
+  query: "x = regex.match(\"(?i)ǅ\", \"ǆ\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)Ω\", \"Ω\")"
+  query: "x = regex.match(\"(?i)Ω\", \"Ω\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)[k]\", \"K\")"
+  query: "x = regex.match(\"(?i)[k]\", \"K\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)[a-z]+\", \"K\")"
+  query: "x = regex.match(\"(?i)[a-z]+\", \"K\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?s).\", \"\\n\")"
+  query: "x = regex.match(\"(?s).\", \"\\n\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?m)^$\", \"a\\n\\nb\")"
+  query: "x = regex.match(\"(?m)^$\", \"a\\n\\nb\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.find_n(\"(?m)$\", \"a\\nb\\n\", -1)"
+  query: "x = regex.find_n(\"(?m)$\", \"a\\nb\\n\", -1)"
+  want_result: [{"x": ["", "", ""]}]
+- note: "regex/regex.match(\"\\\\B\", \"\")"
+  query: "x = regex.match(\"\\\\B\", \"\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.find_n(\"\\\\B\", \"ab\", -1)"
+  query: "x = regex.find_n(\"\\\\B\", \"ab\", -1)"
+  want_result: [{"x": [""]}]
+- note: "regex/regex.match(\"(?i)Σ\", \"ς\")"
+  query: "x = regex.match(\"(?i)Σ\", \"ς\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.find_n(\"a|ab\", \"ab\", -1)"
+  query: "x = regex.find_n(\"a|ab\", \"ab\", -1)"
+  want_result: [{"x": ["a"]}]
+- note: "regex/regex.find_all_string_submatch_n(\"(a)(x)?\", \"a\", -1)"
+  query: "x = regex.find_all_string_submatch_n(\"(a)(x)?\", \"a\", -1)"
+  want_result: [{"x": [["a", "a", ""]]}]
+- note: "regex/regex.find_all_string_submatch_n(\"(?P<first>a)(?P<second>b)?\", \"ab\", -1)"
+  query: "x = regex.find_all_string_submatch_n(\"(?P<first>a)(?P<second>b)?\", \"ab\", -1)"
+  want_result: [{"x": [["ab", "a", "b"]]}]
+- note: "regex/regex.match(\"[[:alpha:]-z]\", \"-\")"
+  query: "x = regex.match(\"[[:alpha:]-z]\", \"-\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[\\\\w-]+$\", \"a-b\")"
+  query: "x = regex.match(\"^[\\\\w-]+$\", \"a-b\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\p{Lu}$\", \"A\")"
+  query: "x = regex.match(\"^\\\\p{Lu}$\", \"A\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^\\\\p{Cs}$\", \"a\")"
+  query: "x = regex.match(\"^\\\\p{Cs}$\", \"a\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"(?i)\\\\x{212A}\", \"k\")"
+  query: "x = regex.match(\"(?i)\\\\x{212A}\", \"k\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"a{1000}\", \"a\")"
+  query: "x = regex.match(\"a{1000}\", \"a\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"(?s:.)\", \"\\n\")"
+  query: "x = regex.match(\"(?s:.)\", \"\\n\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?U:a+)\", \"a\")"
+  query: "x = regex.match(\"(?U:a+)\", \"a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?sm)a\", \"a\")"
+  query: "x = regex.match(\"(?sm)a\", \"a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i-s)a\", \"A\")"
+  query: "x = regex.match(\"(?i-s)a\", \"A\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?)a\", \"a\")"
+  query: "x = regex.match(\"(?)a\", \"a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)(?-i)a\", \"A\")"
+  query: "x = regex.match(\"(?i)(?-i)a\", \"A\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"(?:a)\", \"a\")"
+  query: "x = regex.match(\"(?:a)\", \"a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"\\\\Q\\\\E\", \"a\")"
+  query: "x = regex.match(\"\\\\Q\\\\E\", \"a\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"\\\\Qab\", \"ab\")"
+  query: "x = regex.match(\"\\\\Qab\", \"ab\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"[\\\\d-]\", \"-\")"
+  query: "x = regex.match(\"[\\\\d-]\", \"-\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^[\\\\-]$\", \"-\")"
+  query: "x = regex.match(\"^[\\\\-]$\", \"-\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"((((((((((a))))))))))\", \"a\")"
+  query: "x = regex.match(\"((((((((((a))))))))))\", \"a\")"
+  want_result: [{"x": true}]
+- note: "regex/json.verify_schema({\"type\":\"string\",\"pattern\":\"a(b\"})"
+  query: "x = json.verify_schema({\"type\":\"string\",\"pattern\":\"a(b\"})"
+  want_result: [{"x": [false, "jsonschema: pattern must be a valid regex"]}]
+- note: "regex/json.verify_schema({\"type\":\"string\",\"pattern\":\"[[:alpha:]]\"})"
+  query: "x = json.verify_schema({\"type\":\"string\",\"pattern\":\"[[:alpha:]]\"})"
+  want_result: [{"x": [true, null]}]
+- note: "regex/json.match_schema({\"a\": \"ab\"}, {\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"^a$\"}}})"
+  query: "x = json.match_schema({\"a\": \"ab\"}, {\"properties\":{\"a\":{\"type\":\"string\",\"pattern\":\"^a$\"}}})"
+  want_result: [{"x": [false, [{"desc": "Does not match pattern '^a$'", "error": "a: Does not match pattern '^a$'", "field": "a", "type": "pattern"}]]}]
+- note: "regex/regex.template_match(\"{a}\", \"a\", \"{\", \"}}}\")"
+  query: "x = regex.template_match(\"{a}\", \"a\", \"{\", \"}}}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: end delimiter has to be exactly one character long but is 1 long"
+- note: "regex/regex.template_match(\"{a}\", \"a\", \"é\", \"}\")"
+  query: "x = regex.template_match(\"{a}\", \"a\", \"é\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: start delimiter has to be exactly one character long but is 2 long"
+- note: "regex/regex.template_match(\"{a}\", \"a\", \"\", \"}\")"
+  query: "x = regex.template_match(\"{a}\", \"a\", \"\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: start delimiter has to be exactly one character long but is 0 long"
+- note: "regex/regex.template_match(\"{a\\\"}\", \"a\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{a\\\"}\", \"a\", \"{\", \"}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.template_match(\"{a\", \"a\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{a\", \"a\", \"{\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: unbalanced braces in \"{a\""
+- note: "regex/regex.template_match(\"{a}é\\\"\\n{\", \"a\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{a}é\\\"\\n{\", \"a\", \"{\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: unbalanced braces in \"{a}é\\\"\\n{\""
+- note: "regex/regex.template_match(\"{a}\", \"A\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{a}\", \"A\", \"{\", \"}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.template_match(\"{}\", \"\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{}\", \"\", \"{\", \"}\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.template_match(\"{a}\", \"ab\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{a}\", \"ab\", \"{\", \"}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.template_match(\"{a$}b\", \"ab\", \"{\", \"}\")"
+  query: "x = regex.template_match(\"{a$}b\", \"ab\", \"{\", \"}\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.find_all_string_submatch_n(\"a(b$)?\", \"abc\", -1)"
+  query: "x = regex.find_all_string_submatch_n(\"a(b$)?\", \"abc\", -1)"
+  want_result: [{"x": [["a", ""]]}]
+- note: "regex/regex.find_all_string_submatch_n(\"(a)(\\\\b)?\", \"ab\", -1)"
+  query: "x = regex.find_all_string_submatch_n(\"(a)(\\\\b)?\", \"ab\", -1)"
+  want_result: [{"x": [["a", "a", ""]]}]
+- note: "regex/regex.replace(\"abc\", \"a(b$)?\", \"[$1]\")"
+  query: "x = regex.replace(\"abc\", \"a(b$)?\", \"[$1]\")"
+  want_result: [{"x": "[]bc"}]
+- note: "regex/regex.find_all_string_submatch_n(\"(a)(\\\\B)?\", \"a b\", -1)"
+  query: "x = regex.find_all_string_submatch_n(\"(a)(\\\\B)?\", \"a b\", -1)"
+  want_result: [{"x": [["a", "a", ""]]}]
+- note: "regex/regex.find_all_string_submatch_n(\"(a)(\\\\B)?\", \"a😀\", -1)"
+  query: "x = regex.find_all_string_submatch_n(\"(a)(\\\\B)?\", \"a😀\", -1)"
+  want_result: [{"x": [["a", "a", ""]]}]
+- note: "regex/regex.match(\"(?i)é\", \"É\")"
+  query: "x = regex.match(\"(?i)é\", \"É\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)ꭰ\", \"Ꭰ\")"
+  query: "x = regex.match(\"(?i)ꭰ\", \"Ꭰ\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"(?i)𐐀\", \"𐐨\")"
+  query: "x = regex.match(\"(?i)𐐀\", \"𐐨\")"
+  want_result: [{"x": true}]
+- note: "regex/regex.match(\"^(.*a){3}$\", \"aaaab\")"
+  query: "x = regex.match(\"^(.*a){3}$\", \"aaaab\")"
+  want_result: [{"x": false}]
+- note: "regex/regex.match(\"^(.*a){3}$\", \"aaaa\")"
+  query: "x = regex.match(\"^(.*a){3}$\", \"aaaa\")"
+  want_result: [{"x": true}]

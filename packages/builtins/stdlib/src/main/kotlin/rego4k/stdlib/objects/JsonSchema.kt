@@ -7,10 +7,13 @@ import rego4k.builtins.*
 import rego4k.encodings.*
 import java.math.BigDecimal
 import rego4k.values.*
-import rego4k.stdlib.regex.Regex
+import rego4k.stdlib.regex.RegexCache
 
-/** A JSON Schema validator for drafts 4 to 7. It reports errors in the same shape as gojsonschema. */
-internal object JsonSchema {
+/**
+ * A JSON Schema validator for drafts 4 to 7. It reports errors in the same shape as gojsonschema.
+ * It compiles the `pattern` and `patternProperties` regexes with [regexes].
+ */
+internal class JsonSchema(private val regexes: RegexCache) {
     class SchemaError(msg: String) : Exception(msg)
 
     private val primitive = listOf("array", "boolean", "integer", "number", "null", "object", "string")
@@ -26,7 +29,13 @@ internal object JsonSchema {
                 }
                 for ((k, v) in s.entries) {
                     when ((k as? Str)?.value) {
-                        "properties", "patternProperties", "definitions", "\$defs", "dependencies" -> (v as? Obj)?.entries?.forEach { checkSchema(it.value) }
+                        "pattern" -> if (v is Str && !isValidRegex(v.value)) throw SchemaError("pattern must be a valid regex")
+                        "patternProperties" -> (v as? Obj)?.entries?.forEach {
+                            val regex = (it.key as Str).value
+                            if (!isValidRegex(regex)) throw SchemaError("Invalid regex pattern '$regex'")
+                            checkSchema(it.value)
+                        }
+                        "properties", "definitions", "\$defs", "dependencies" -> (v as? Obj)?.entries?.forEach { checkSchema(it.value) }
                         "items" -> if (v is Arr) v.items.forEach { checkSchema(it) } else checkSchema(v)
                         "allOf", "anyOf", "oneOf" -> (v as? Arr)?.items?.forEach { checkSchema(it) }
                         "not", "additionalProperties", "additionalItems", "if", "then", "else", "contains", "propertyNames" -> checkSchema(v)
@@ -37,6 +46,8 @@ internal object JsonSchema {
             else -> throw SchemaError("Invalid type. Expected: object, given: ${s.typeName}")
         }
     }
+
+    private fun isValidRegex(pattern: String) = try { regexes.compile(pattern); true } catch (e: BuiltinException) { false }
 
     private fun checkType(t: String) {
         if (t !in primitive) throw SchemaError("has a primitive type that is NOT VALID -- given: /$t/ Expected valid values are:[array boolean integer number null object string]")
@@ -87,12 +98,12 @@ internal object JsonSchema {
                 is Obj -> {
                     (s["required"] as? Arr)?.items?.forEach { r -> val n = (r as Str).value; if (v[n] == null) out += Err(field, "required", "$n is required") }
                     val props = s["properties"] as? Obj
-                    val patterns = (s["patternProperties"] as? Obj)?.entries?.map { Regex.compile((it.key as Str).value) to it.value } ?: emptyList()
+                    val patterns = (s["patternProperties"] as? Obj)?.entries?.map { regexes.compile((it.key as Str).value) to it.value } ?: emptyList()
                     for ((k, x) in v.entries) {
                         val name = (k as? Str)?.value ?: k.toString()
                         var matched = false
                         props?.get(name)?.let { matched = true; go(it, x, sub(name), out) }
-                        for ((p, ps) in patterns) if (p.matcher(name).find()) { matched = true; go(ps, x, sub(name), out) }
+                        for ((p, ps) in patterns) if (p.find(name, 0) != null) { matched = true; go(ps, x, sub(name), out) }
                         if (!matched) when (val ap = s["additionalProperties"]) {
                             Bool.FALSE -> out += Err(field, "additional_property_not_allowed", "Additional property $name is not allowed")
                             is Obj -> go(ap, x, sub(name), out)
@@ -120,7 +131,7 @@ internal object JsonSchema {
                     val len = v.value.codePointCount(0, v.value.length)
                     (s["minLength"] as? Num)?.let { if (len < it.value.toInt()) out += Err(field, "string_gte", "String length must be greater than or equal to $it") }
                     (s["maxLength"] as? Num)?.let { if (len > it.value.toInt()) out += Err(field, "string_lte", "String length must be less than or equal to $it") }
-                    (s["pattern"] as? Str)?.let { if (!Regex.compile(it.value).matcher(v.value).find()) out += Err(field, "pattern", "Does not match pattern '${it.value}'") }
+                    (s["pattern"] as? Str)?.let { if (regexes.compile(it.value).find(v.value, 0) == null) out += Err(field, "pattern", "Does not match pattern '${it.value}'") }
                 }
                 is Num -> {
                     val n = v.value

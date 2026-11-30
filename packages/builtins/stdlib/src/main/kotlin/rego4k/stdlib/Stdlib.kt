@@ -14,10 +14,15 @@ import rego4k.stdlib.graphs.Graphs
 import rego4k.stdlib.http.Http
 import rego4k.stdlib.net.Net
 import rego4k.stdlib.numbers.Numbers
+import rego4k.stdlib.objects.JsonSchema
 import rego4k.stdlib.objects.Objects
 import rego4k.stdlib.opa.Opa
 import rego4k.stdlib.providers.Providers
+import rego4k.stdlib.regex.GlobsMatch
+import rego4k.stdlib.regex.JavaRegexEngine
 import rego4k.stdlib.regex.Regex
+import rego4k.stdlib.regex.RegexCache
+import rego4k.stdlib.regex.RegexEngine
 import rego4k.stdlib.rego.Rego
 import rego4k.stdlib.semver.Semver
 import rego4k.stdlib.sets.Sets
@@ -40,7 +45,7 @@ private val stdlib by lazy {
             Sets.all +
             Objects.all +
             Strings.all +
-            Regex.all +
+            GlobsMatch.all +
             Globs.all +
             Bits.all +
             Conversions.all +
@@ -61,8 +66,21 @@ private val stdlib by lazy {
             Rego.all +
             Opa.all +
             Tracing.all
-    )
+    ) + Builtins.regex(JavaRegexEngine)
 }
 
+/**
+ * OPA's standard library, without the `yaml.*` builtins. The builtins that compile a regex use `java.util.regex`,
+ * which is not RE2. To use a different engine, add `Builtins.regex(engine)` after it.
+ */
 val Builtins.Companion.stdlib
     get() = rego4k.stdlib.stdlib
+
+/**
+ * The builtins that compile a regex, with [engine]: the `regex.*` builtins except `regex.globs_match`, and
+ * `json.verify_schema` and `json.match_schema`. Add them after `Builtins.stdlib` to replace its builtins with the same names.
+ */
+fun Builtins.Companion.regex(engine: RegexEngine): Builtins {
+    val regexes = RegexCache(engine)
+    return Builtins.of(Regex.all(regexes) + JsonSchema(regexes).all)
+}
