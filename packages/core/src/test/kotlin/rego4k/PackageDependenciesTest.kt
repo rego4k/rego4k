@@ -4,7 +4,6 @@ import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.library.Architectures.layeredArchitecture
 import org.junit.jupiter.api.Test
-import rego4k.parser.grammar.parser
 
 /**
  * The packages of core are layers. A layer uses only the layers that this test permits, so the packages have no cycles.
