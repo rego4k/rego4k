@@ -9,7 +9,7 @@ import rego4k.values.*
 
 // Terms: variables, collections, comprehensions, template strings and lists of terms.
 
-internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: KV): Boolean = when (t) {
+internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuation): Boolean = when (t) {
     is Scalar -> k(t.value)
     is Var -> {
         val v = env[t.name]
@@ -56,7 +56,7 @@ internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: KV): Boolean = w
     is TemplateString -> evalTemplate(t, 0, StringBuilder(), ctx, env, k)
 }
 
-internal fun Evaluator.evalTemplate(t: TemplateString, i: Int, sb: StringBuilder, ctx: Ctx, env: Env, k: KV): Boolean {
+internal fun Evaluator.evalTemplate(t: TemplateString, i: Int, sb: StringBuilder, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
     if (i == t.parts.size) return k(Str(sb.toString()))
     val part = t.parts[i]
     if (part is String) {

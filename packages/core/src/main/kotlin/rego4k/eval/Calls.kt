@@ -18,7 +18,7 @@ internal fun Evaluator.arityOf(name: String): Int? {
 }
 
 /** Evaluates the first [arity] args of [call] and calls the function. Then gives the result to [k]. */
-internal fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: KV): Boolean {
+internal fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
     val name = call.opName
     if (name == "print") {
         // `print` never fails. It prints an undefined arg as `<undefined>`.
@@ -28,7 +28,7 @@ internal fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: K
     return evalList(args, ctx, env) { values -> invoke(name, values, call, ctx, k) }
 }
 
-internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call?, ctx: Ctx, k: KV): Boolean {
+internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call?, ctx: Ctx, k: ValueContinuation): Boolean {
     when (val o = ctx.functionOverrides[name]) {
         is FunctionOverride.Constant -> return k(o.value)
         is FunctionOverride.Function -> if (o.name != name) {
@@ -98,7 +98,7 @@ internal fun Evaluator.computeFunction(path: List<String>, node: RuleNode, args:
     return result
 }
 
-internal fun Evaluator.unifyArgs(terms: List<Term>, args: List<Value>, i: Int, ctx: Ctx, env: Env, k: K): Boolean {
+internal fun Evaluator.unifyArgs(terms: List<Term>, args: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (i == terms.size) return k()
     return unifyValue(terms[i], args[i], ctx, env) { unifyArgs(terms, args, i + 1, ctx, env, k) }
 }

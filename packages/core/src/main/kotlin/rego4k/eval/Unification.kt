@@ -21,7 +21,7 @@ internal fun Evaluator.canEval(t: Term, env: Env): Boolean = when (t) {
     is ArrayCompr, is SetCompr, is ObjectCompr, is TemplateString -> true
 }
 
-internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: K): Boolean {
+internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (a is ArrayTerm && b is ArrayTerm && !(canEval(a, env) && canEval(b, env))) {
         if (a.items.size != b.items.size) return true
         return unifyPairs(a.items.zip(b.items), ctx, env, k)
@@ -41,7 +41,7 @@ internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: K): Boolea
     throw RegoException(RegoException.UNSAFE_VAR, "cannot unify ${a} with ${b}")
 }
 
-internal fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: K): Boolean {
+internal fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (pairs.isEmpty()) return k()
     val idx = pairs.indexOfFirst { (x, y) -> canEval(x, env) || canEval(y, env) }.let { if (it < 0) 0 else it }
     val (x, y) = pairs[idx]
@@ -50,7 +50,7 @@ internal fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: 
 }
 
 /** Matches [t] as a pattern against [v]. Binds the unbound vars. */
-internal fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: K): Boolean = when (t) {
+internal fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Continuation): Boolean = when (t) {
     is Var -> {
         val cur = env[t.name]
         when {
@@ -80,7 +80,7 @@ internal fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: K): 
     else -> evalTerm(t, ctx, env) { tv -> if (tv == v) k() else true }
 }
 
-internal fun Evaluator.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: K): Boolean {
+internal fun Evaluator.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (i == terms.size) return k()
     return unifyValue(terms[i], values[i], ctx, env) { unifyItems(terms, values, i + 1, ctx, env, k) }
 }

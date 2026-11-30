@@ -8,7 +8,7 @@ import rego4k.values.*
 
 // Refs and the data document: base data, virtual documents from rules, and `with` overrides of data.
 
-internal fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: KV): Boolean {
+internal fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
     val head = ref.head
     if (head is Var) {
         val bound = env[head.name]
@@ -29,11 +29,11 @@ internal fun Evaluator.isPattern(t: Term, env: Env): Boolean = when (t) {
     else -> false
 }
 
-internal fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: KV, storeKeys: Boolean = false): Boolean {
+internal fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation, storeKeys: Boolean = false): Boolean {
     if (i == path.size) return k(v)
     val p = path[i]
     if (isPattern(p, env)) {
-        return iterate(v) { key, child -> unifyValue(p, key, ctx, env) { walkPath(child, path, i + 1, ctx, env, k, storeKeys) } }
+        return forEachKeyValue(v) { key, child -> unifyValue(p, key, ctx, env) { walkPath(child, path, i + 1, ctx, env, k, storeKeys) } }
     }
     return evalTerm(p, ctx, env) { key ->
         val child = if (storeKeys) storeIndex(v, key) else v.index(key)
@@ -41,7 +41,7 @@ internal fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, en
     }
 }
 
-internal fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode, prefix: ArrayList<Value>, i: Int, ctx: Ctx, env: Env, k: KV): Boolean {
+internal fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode, prefix: ArrayList<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
     if (i == path.size || node.rules.any { it.kind != RuleKind.FUNCTION } || overrideCovers(prefix, ctx) || isPattern(path[i], env)) {
         val v = docValue(prefix.toList(), ctx) ?: return true
         return walkPath(v, path, i, ctx, env, k, storeKeys = true)
@@ -105,11 +105,11 @@ internal fun Evaluator.virtualTree(prefix: List<Value>, node: RuleNode, ctx: Ctx
     val hasRules = node.rules.any { it.kind != RuleKind.FUNCTION }
     var t: Any? = if (hasRules) ruleValue(node, prefix, ctx) else null
     for ((name, child) in node.children) {
-        if (!exists(child)) continue
+        if (!appearsInData(child)) continue
         val ct = virtualTree(prefix + Str(name), child, ctx) ?: continue
         t = mergeTree(t ?: LinkedHashMap<Value, Any>(), LinkedHashMap<Value, Any>().apply { put(Str(name), ct) })
     }
-    if (t == null && !hasRules && exists(node)) t = LinkedHashMap<Value, Any>()
+    if (t == null && !hasRules && appearsInData(node)) t = LinkedHashMap<Value, Any>()
     return t
 }
 
@@ -147,7 +147,7 @@ internal fun Evaluator.mergeBase(base: Value?, virtual: Value?): Value? = when {
 
 
 /** Returns true if a node appears in the data document. Packages, value rules and the parents of functions appear in it. */
-internal fun Evaluator.exists(node: RuleNode): Boolean = existsMemo.getOrPut(node) {
+internal fun Evaluator.appearsInData(node: RuleNode): Boolean = appearsInDataMemo.getOrPut(node) {
     node.isPackage || node.rules.any { it.kind != RuleKind.FUNCTION } ||
-        node.children.values.any { exists(it) || it.rules.any { r -> r.kind == RuleKind.FUNCTION } }
+        node.children.values.any { appearsInData(it) || it.rules.any { r -> r.kind == RuleKind.FUNCTION } }
 }

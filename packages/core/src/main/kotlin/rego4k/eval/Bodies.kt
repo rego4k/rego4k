@@ -7,17 +7,17 @@ import rego4k.values.*
 
 // Bodies and expressions: the order of evaluation, `with`, `not`, `every`, `and` and `or`.
 
-internal fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: K): Boolean {
+internal fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (i == body.size) return k()
     return evalExpr(body[i], ctx, env) { evalBody(body, i + 1, ctx, env, k) }
 }
 
-internal fun Evaluator.evalExpr(e: Expr, ctx: Ctx, env: Env, k: K): Boolean {
+internal fun Evaluator.evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (e.with.isNotEmpty()) return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalExprNoWith(e, c, env, k) }
     return evalExprNoWith(e, ctx, env, k)
 }
 
-internal fun Evaluator.evalExprNoWith(e: Expr, ctx: Ctx, env: Env, k: K): Boolean {
+internal fun Evaluator.evalExprNoWith(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (e.negated) {
         var found = false
         evalExprKind(e, ctx, env) { found = true; false }
@@ -78,10 +78,10 @@ internal fun Evaluator.functionReference(t: Term, env: Env): String? = when {
     else -> null
 }
 
-internal fun Evaluator.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: K): Boolean = when (val kind = e.kind) {
+internal fun Evaluator.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = when (val kind = e.kind) {
     is SomeDecl -> k()
     is SomeIn -> evalTerm(kind.collection, ctx, env) { coll ->
-        iterate(coll) { key, value ->
+        forEachKeyValue(coll) { key, value ->
             val kk = kind.key
             if (kk != null) unifyValue(kk, key, ctx, env) { unifyValue(kind.value, value, ctx, env, k) }
             else unifyValue(kind.value, value, ctx, env, k)
@@ -101,21 +101,21 @@ internal fun Evaluator.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: K): Boolean 
 }
 
 /** Returns true if [f] reaches its continuation at least one time. It stops at the first success. */
-internal inline fun Evaluator.succeeds(f: (K) -> Boolean): Boolean {
+internal inline fun Evaluator.succeeds(f: (Continuation) -> Boolean): Boolean {
     var found = false
     f { found = true; false }
     return found
 }
 
-internal fun Evaluator.evalEvery(every: Every, ctx: Ctx, env: Env, k: K): Boolean {
+internal fun Evaluator.evalEvery(every: Every, ctx: Ctx, env: Env, k: Continuation): Boolean {
     var result = true
     var defined = false
     evalTerm(every.domain, ctx, env) { domain ->
         defined = true
         if (domain !is Arr && domain !is Obj && domain !is SetV) { result = false; return@evalTerm false }
-        iterate(domain) { key, value ->
+        forEachKeyValue(domain) { key, value ->
             var ok = false
-            val step: K = { evalBody(every.body, 0, ctx, env) { ok = true; false } }
+            val step: Continuation = { evalBody(every.body, 0, ctx, env) { ok = true; false } }
             val kk = every.key
             if (kk != null) unifyValue(kk, key, ctx, env) { unifyValue(every.value, value, ctx, env, step) }
             else unifyValue(every.value, value, ctx, env, step)
@@ -127,17 +127,7 @@ internal fun Evaluator.evalEvery(every: Every, ctx: Ctx, env: Env, k: K): Boolea
     return if (defined && result) k() else true
 }
 
-internal fun Evaluator.iterate(coll: Value, f: (Value, Value) -> Boolean): Boolean {
-    when (coll) {
-        is Arr -> coll.items.forEachIndexed { i, v -> if (!f(Num(i), v)) return false }
-        is Obj -> for ((key, v) in coll.entries.toList()) if (!f(key, v)) return false
-        is SetV -> for (v in coll.toList()) if (!f(v, v)) return false
-        else -> {}
-    }
-    return true
-}
-
-internal fun Evaluator.evalTermExpr(t: Term, ctx: Ctx, env: Env, k: K): Boolean {
+internal fun Evaluator.evalTermExpr(t: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (t is Call) {
         when (t.opName) {
             "eq" -> return unify(t.args[0], t.args[1], ctx, env, k)
