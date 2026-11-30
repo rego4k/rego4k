@@ -6,37 +6,62 @@ import java.math.BigInteger
 import rego4k.builtins.*
 import rego4k.values.*
 
-/** IP address and CIDR functions with the semantics of Go's `net` package. Literals do not cause DNS lookups. */
+/**
+ * IP address and CIDR builtins, ports of `cidr.go` in OPA with the semantics of Go's `net` package. As in Go, an IP
+ * address has 4 or 16 bytes, and an IPv4-mapped IPv6 address (`::ffff:10.0.0.1`) is the same as its IPv4 address.
+ * Literals do not cause DNS lookups.
+ */
 internal object Net {
-    class Ip(val bytes: ByteArray) {
-        val isV4: Boolean get() = bytes.size == 4
-        val bits: Int get() = bytes.size * 8
-        fun toBig() = BigInteger(1, bytes)
-        override fun toString(): String = format(bytes)
+    private val v4InV6Prefix = ByteArray(12) { if (it >= 10) 0xff.toByte() else 0 }
+
+    /** Go's `net.IPNet`: an IP address and a mask. Their lengths can differ, as in the networks of `net.cidr_merge`. */
+    class IpNet(val ip: ByteArray, val mask: ByteArray)
+
+    /** Go's `IP.To4`: the 4 bytes of an IPv4 address, also of an IPv4-mapped IPv6 address, or null. */
+    private fun to4(ip: ByteArray): ByteArray? = when {
+        ip.size == 4 -> ip
+        ip.size == 16 && ip.copyOfRange(0, 12).contentEquals(v4InV6Prefix) -> ip.copyOfRange(12, 16)
+        else -> null
     }
 
-    class Cidr(val ip: Ip, val prefix: Int) {
-        val network: BigInteger get() = ip.toBig().and(mask())
-        val last: BigInteger get() = network.or(mask().not().and(all()))
-        private fun all() = BigInteger.ONE.shiftLeft(ip.bits).subtract(BigInteger.ONE)
-        fun mask(): BigInteger = all().xor(BigInteger.ONE.shiftLeft(ip.bits - prefix).subtract(BigInteger.ONE))
-        fun contains(x: BigInteger) = x >= network && x <= last
-        override fun toString() = format(toBytes(network, ip.bytes.size)) + "/" + prefix
+    private fun prefixMask(ones: Int, bytes: Int) = ByteArray(bytes) { i -> (0xff00 shr minOf(8, maxOf(0, ones - 8 * i))).toByte() }
+
+    private fun onesOf(mask: ByteArray): Int = mask.sumOf { Integer.bitCount(it.toInt() and 0xff) }
+
+    /** Go's `IP.Mask`. Returns null if the lengths of the address and the mask do not fit. */
+    private fun maskIp(ip0: ByteArray, mask0: ByteArray): ByteArray? {
+        var ip = ip0
+        var mask = mask0
+        if (mask.size == 16 && ip.size == 4 && mask.copyOfRange(0, 12).all { it == 0xff.toByte() }) mask = mask.copyOfRange(12, 16)
+        if (mask.size == 4 && ip.size == 16 && ip.copyOfRange(0, 12).contentEquals(v4InV6Prefix)) ip = ip.copyOfRange(12, 16)
+        if (ip.size != mask.size) return null
+        return ByteArray(ip.size) { (ip[it].toInt() and mask[it].toInt()).toByte() }
     }
 
-    fun toBytes(v: BigInteger, size: Int): ByteArray {
-        val raw = v.toByteArray()
-        val out = ByteArray(size)
-        val n = minOf(raw.size, size)
-        System.arraycopy(raw, raw.size - n, out, size - n, n)
-        return out
+    /** Go's `networkNumberAndMask`: the address and the mask of [n] with the same length, or null. */
+    private fun networkNumberAndMask(n: IpNet): Pair<ByteArray, ByteArray>? {
+        val ip = to4(n.ip) ?: n.ip.takeIf { it.size == 16 } ?: return null
+        val mask = when (n.mask.size) {
+            4 -> if (ip.size != 4) return null else n.mask
+            16 -> if (ip.size == 4) n.mask.copyOfRange(12, 16) else n.mask
+            else -> return null
+        }
+        return ip to mask
     }
 
-    /** Like Go's `IP.String()`. */
-    fun format(b: ByteArray): String {
-        if (b.size == 4) return b.joinToString(".") { (it.toInt() and 0xff).toString() }
-        val groups = IntArray(8) { ((b[2 * it].toInt() and 0xff) shl 8) or (b[2 * it + 1].toInt() and 0xff) }
-        // Find the longest run of zero groups, with a length of 2 or more.
+    /** Go's `IPNet.Contains`. */
+    private fun contains(n: IpNet, ip0: ByteArray): Boolean {
+        val (nn, m) = networkNumberAndMask(n) ?: return false
+        val ip = to4(ip0) ?: ip0
+        if (ip.size != nn.size) return false
+        return nn.indices.all { (nn[it].toInt() and m[it].toInt()) == (ip[it].toInt() and m[it].toInt()) }
+    }
+
+    /** Go's `IP.String`. */
+    fun format(ip: ByteArray): String {
+        to4(ip)?.let { b -> return b.joinToString(".") { (it.toInt() and 0xff).toString() } }
+        val groups = IntArray(8) { ((ip[2 * it].toInt() and 0xff) shl 8) or (ip[2 * it + 1].toInt() and 0xff) }
+        // The longest run of zero groups, with a length of 2 or more, becomes "::". The first run wins a tie.
         var bestStart = -1; var bestLen = 0
         var i = 0
         while (i < 8) {
@@ -56,6 +81,12 @@ internal object Net {
             i++
         }
         return sb.toString()
+    }
+
+    /** Go's `IPNet.String`. */
+    private fun format(n: IpNet): String {
+        val (nn, m) = networkNumberAndMask(n) ?: return "<nil>"
+        return format(nn) + "/" + onesOf(m)
     }
 
     private fun parseV4(s: String): ByteArray? {
@@ -103,124 +134,157 @@ internal object Net {
         return out
     }
 
-    fun parseIp(s: String): Ip? = if (s.contains(':')) parseV6(s.substringBefore('%'))?.let { Ip(it) } else parseV4(s)?.let { Ip(it) }
+    /**
+     * Go's `netip.ParseAddr` without a zone: 4 bytes for IPv4, 16 bytes for IPv6. `net.ParseIP` and `net.ParseCIDR`
+     * reject an address with a zone such as `%eth0`.
+     */
+    private fun parseAddr(s: String): ByteArray? = when {
+        s.contains('%') -> null
+        s.contains(':') -> parseV6(s)
+        else -> parseV4(s)
+    }
 
-    private fun isV4Mapped(b: ByteArray): Boolean = b.size == 16 && (0 until 10).all { b[it].toInt() == 0 } && b[10] == 0xff.toByte() && b[11] == 0xff.toByte()
+    /** Go's `net.ParseIP`: the address with 16 bytes, or null. */
+    fun parseIp(s: String): ByteArray? = parseAddr(s)?.let { if (it.size == 4) v4InV6Prefix + it else it }
 
-    fun parseCidr(s: String): Cidr? {
+    /** Go's `net.ParseCIDR`: the network, with its address masked. The prefix length has decimal digits. */
+    private fun parseCidr(s: String): IpNet? {
         val slash = s.indexOf('/')
         if (slash < 0) return null
-        val ip = parseIp(s.substring(0, slash)) ?: return null
-        val ps = s.substring(slash + 1)
-        if (ps.isEmpty() || !ps.all { it in '0'..'9' } || ps.length > 3) return null
-        val prefix = ps.toInt()
-        if (prefix > ip.bits) return null
-        return Cidr(ip, prefix)
+        val ip = parseAddr(s.substring(0, slash)) ?: return null
+        val prefix = s.substring(slash + 1)
+        if (prefix.isEmpty() || !prefix.all { it in '0'..'9' } || prefix.length > 8) return null
+        val ones = prefix.toInt()
+        if (ones > ip.size * 8) return null
+        val mask = prefixMask(ones, ip.size)
+        return IpNet(maskIp(ip, mask)!!, mask)
     }
 
-    /** Treats IPv4-mapped IPv6 networks as IPv4. OPA does the same when it merges networks. */
-    private fun normalize(c: Cidr): Cidr =
-        if (isV4Mapped(c.ip.bytes) && c.prefix >= 96) Cidr(Ip(c.ip.bytes.copyOfRange(12, 16)), c.prefix - 96) else c
+    private fun cidrOrFail(s: String): IpNet = parseCidr(s) ?: throw BuiltinException("invalid CIDR address: $s")
 
-    private fun cidrOrFail(s: String): Cidr = parseCidr(s) ?: throw BuiltinException("invalid CIDR address: $s")
+    /** OPA's `getNetFromOperand`. As in OPA, the message of a wrong type names operand 1 also for operand 2. */
+    private fun netOperand(v: Value): IpNet = cidrOrFail((v as? Str)?.value ?: throw typeError(1, v, "string"))
 
-    /** A CIDR, or a bare IP as a network with a single address. */
-    private fun cidrOrIp(s: String): Cidr {
-        parseIp(s)?.let { return Cidr(it, it.bits) }
-        return cidrOrFail(s)
+    /** OPA's `getLastIP`: the last address of the network. */
+    private fun lastIp(n: IpNet): ByteArray =
+        ByteArray(n.ip.size) { (n.ip[it].toInt() or n.mask[it].toInt().inv()).toByte() }
+
+    private fun isPlainIpv6(n: IpNet) = n.ip.size == 16 && n.mask.size == 16 && to4(n.ip) == null
+
+    /** OPA's `builtinNetCIDRContains`: [b] is an IP address or a network. */
+    private fun cidrContains(aValue: Value, bValue: Value): Boolean {
+        val a = netOperand(aValue)
+        val b = (bValue as? Str)?.value ?: throw typeError(1, bValue, "string")
+        parseIp(b)?.let { return contains(a, it) }
+        val bNet = parseCidr(b) ?: throw BuiltinException("not a valid textual representation of an IP address or CIDR: $b")
+        if (isPlainIpv6(a) && isPlainIpv6(bNet)) return onesOf(a.mask) <= onesOf(bNet.mask) && maskIp(bNet.ip, a.mask).contentEquals(a.ip)
+        return contains(a, bNet.ip) && contains(a, lastIp(bNet))
     }
 
-    private fun containsNet(a: Cidr, b: Cidr): Boolean =
-        a.ip.isV4 == b.ip.isV4 && a.prefix <= b.prefix && a.contains(b.network)
-
-    private fun intersects(a: Cidr, b: Cidr): Boolean {
-        if (a.ip.isV4 != b.ip.isV4) return false
-        return if (a.prefix <= b.prefix) a.contains(b.network) else b.contains(a.network)
-    }
-
-    /** Like Go's `IP.DefaultMask`. Returns the classful prefix for a bare IPv4 address. */
-    private fun defaultPrefix(ip: Ip): Int {
-        val first = ip.bytes[0].toInt() and 0xff
-        return when {
-            first < 0x80 -> 8
-            first < 0xC0 -> 16
-            else -> 24
+    /** OPA's `evalNetCIDRContainsMatchesOperand`: the CIDRs of an operand, each with its key. The elements are read lazily. */
+    private fun cidrMatchTerms(v: Value, operand: Int): Sequence<Pair<Value, Value>> {
+        fun cidr(x: Value): Value = when {
+            x is Str -> x
+            x is Arr && x.size > 0 -> x[0]
+            else -> throw BuiltinException("operand $operand: element must be string or non-empty array")
+        }
+        return when (v) {
+            is Str -> sequenceOf(v to v)
+            is Arr -> v.items.asSequence().mapIndexed { i, x -> cidr(x) to Num(i) }
+            is SetV -> v.asSequence().map { cidr(it) to it }
+            is Obj -> v.entries.asSequence().map { (k, x) -> cidr(x) to k }
+            else -> emptySequence()
         }
     }
 
-    private fun merge(cidrs: List<Cidr>): List<Cidr> {
-        val out = ArrayList<Cidr>()
-        for ((v4, group) in cidrs.groupBy { it.ip.isV4 }) {
-            val bits = if (v4) 32 else 128
-            val size = bits / 8
-            val ranges = group.map { it.network to it.last }.sortedBy { it.first }
-            val merged = ArrayList<Pair<BigInteger, BigInteger>>()
-            for (r in ranges) {
-                val last = merged.lastOrNull()
-                if (last != null && r.first <= last.second.add(BigInteger.ONE)) {
-                    if (r.second > last.second) merged[merged.size - 1] = last.first to r.second
-                } else merged += r
+    /** OPA's `generateIPNet`: a network, or an IPv4 address with its classful mask (Go's `IP.DefaultMask`). */
+    private fun mergeNetwork(v: Value): IpNet {
+        val s = (v as? Str)?.value ?: throw BuiltinException("element must be string")
+        val ip = parseIp(s) ?: return cidrOrFail(s)
+        val v4 = to4(ip) ?: throw BuiltinException("IPv6 invalid: needs prefix length")
+        val first = v4[0].toInt() and 0xff
+        return IpNet(ip, prefixMask(if (first < 0x80) 8 else if (first < 0xC0) 16 else 24, 4))
+    }
+
+    /** The first and the last address of [n] as 128-bit numbers, with IPv4 as IPv4-mapped IPv6 (OPA's `GetAddressRange`). */
+    private fun addressRange(n: IpNet): Pair<BigInteger, BigInteger> {
+        val (nn, m) = networkNumberAndMask(n)!!
+        val first = maskIp(nn, m)!!.let { if (it.size == 4) v4InV6Prefix + it else it }
+        val last = ByteArray(16) { i -> (first[i].toInt() or (m.getOrNull(i - (16 - m.size))?.toInt()?.inv() ?: 0)).toByte() }
+        return BigInteger(1, first) to BigInteger(1, last)
+    }
+
+    /**
+     * OPA's `evalNetCIDRMerge`: the ranges of the networks that touch or overlap become one range. A range of one
+     * network keeps that network. Another range becomes the fewest CIDR blocks that cover it.
+     */
+    private fun merge(networks: List<IpNet>): List<String> {
+        val merged = networks.map { addressRange(it).let { (first, last) -> Triple(first, last, it as IpNet?) } }
+            .sortedWith(compareBy({ it.second }, { it.first })).toMutableList()
+        // As OPA's `mergeCIDRs`: from the last range to the first, a range that starts at most 1 after the end of
+        // the range before it joins that range.
+        for (i in merged.size - 1 downTo 1) {
+            val (first, last, _) = merged[i]
+            val before = merged[i - 1]
+            if (previousIp(first) <= before.second) {
+                merged[i - 1] = Triple(minOf(before.first, first), last, null)
+                merged.removeAt(i)
             }
-            for ((start0, end) in merged) {
-                var start = start0
-                while (start <= end) {
-                    var prefix = bits
-                    // Make the block larger while it stays aligned and in the range.
-                    while (prefix > 0) {
-                        val p = prefix - 1
-                        val blockSize = BigInteger.ONE.shiftLeft(bits - p)
-                        if (start.mod(blockSize).signum() != 0) break
-                        if (start.add(blockSize).subtract(BigInteger.ONE) > end) break
-                        prefix = p
-                    }
-                    out += Cidr(Ip(toBytes(start, size)), prefix)
-                    start = start.add(BigInteger.ONE.shiftLeft(bits - prefix))
-                }
+        }
+        return merged.flatMap { (first, last, network) -> if (network != null) listOf(format(network)) else rangeToCidrs(first, last) }
+    }
+
+    /** OPA's `GetPreviousIP`: the address before [ip], but the first IPv4 and the first IPv6 address stay the same. */
+    private fun previousIp(ip: BigInteger): BigInteger =
+        if (ip.signum() == 0 || ip == BigInteger(1, v4InV6Prefix + ByteArray(4))) ip else ip.subtract(BigInteger.ONE)
+
+    /** The [size] bytes of the number [v], big-endian. */
+    private fun toBytes(v: BigInteger, size: Int): ByteArray {
+        val raw = v.toByteArray()
+        val n = minOf(raw.size, size)
+        return ByteArray(size).also { System.arraycopy(raw, raw.size - n, it, size - n, n) }
+    }
+
+    /** The fewest CIDR blocks that cover the range. A block of IPv4-mapped addresses is an IPv4 block. */
+    private fun rangeToCidrs(first: BigInteger, last: BigInteger): List<String> {
+        val out = ArrayList<String>()
+        var start = first
+        while (start <= last) {
+            var prefix = 128
+            while (prefix > 0) {
+                val size = BigInteger.ONE.shiftLeft(128 - (prefix - 1))
+                if (start.mod(size).signum() != 0 || start.add(size).subtract(BigInteger.ONE) > last) break
+                prefix--
             }
+            out += format(IpNet(toBytes(start, 16), prefixMask(prefix, 16)))
+            start = start.add(BigInteger.ONE.shiftLeft(128 - prefix))
         }
         return out
     }
 
-    private fun elements(v: Value, operand: Int): List<Pair<Value, String>> {
-        fun addr(x: Value): String = when {
-            x is Str -> x.value
-            x is Arr && x.size > 0 && x[0] is Str -> (x[0] as Str).value
-            else -> throw BuiltinException("operand $operand: element must be string or non-empty array")
-        }
-        return when (v) {
-            is Str -> listOf(v to v.value)
-            is Arr -> v.items.mapIndexed { i, x -> Num(i) as Value to addr(x) }
-            is SetV -> v.map { x -> x to addr(x) }
-            is Obj -> v.entries.map { (k, x) -> k to addr(x) }
-            else -> throw typeError(operand, v, "string", "array", "set", "object")
-        }
-    }
-
     val all = listOf(
-        Builtin("net.cidr_contains", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args ->
-            val a = cidrOrFail(args.str(0))
-            Bool(containsNet(a, cidrOrIp(args.str(1))))
-        },
+        Builtin("net.cidr_contains", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args -> Bool(cidrContains(args[0], args[1])) },
         Builtin("net.cidr_intersects", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args ->
-            Bool(intersects(cidrOrFail(args.str(0)), cidrOrFail(args.str(1))))
+            val a = netOperand(args[0])
+            val b = netOperand(args[1])
+            Bool(contains(a, b.ip) || contains(b, a.ip))
         },
         Builtin("net.cidr_is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args -> Bool(parseCidr(args.str(0)) != null) },
         Builtin("net.cidr_expand", Type.function(Type.STRING, result = Type.setOf(Type.STRING))) { args ->
-            val s = args.str(0)
-            val c = parseCidr(s) ?: throw BuiltinException("invalid CIDR address: $s")
-            val size = c.ip.bytes.size
+            val n = cidrOrFail(args.str(0))
             val out = ArrayList<Value>()
-            var x = c.network
-            while (x <= c.last) { out += Str(format(toBytes(x, size))); x = x.add(BigInteger.ONE) }
+            var x = BigInteger(1, n.ip)
+            val last = BigInteger(1, lastIp(n))
+            while (x <= last) {
+                out += Str(format(toBytes(x, n.ip.size)))
+                x = x.add(BigInteger.ONE)
+            }
             SetV(out)
         },
         Builtin("net.cidr_contains_matches", Type.function(Type.anyOf(Type.STRING, Type.arrayOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(Type.STRING, Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY)))), Type.anyOf(Type.STRING, Type.arrayOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(Type.STRING, Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY)))), result = Type.setOf(ArrayType(listOf(Type.ANY, Type.ANY), null)))) { args ->
-            val a = elements(args[0], 1)
-            val bs = elements(args[1], 2)
             val out = ArrayList<Value>()
-            for ((ka, sa) in a) {
-                val ca = cidrOrFail(sa)
-                for ((kb, sb) in bs) if (containsNet(ca, cidrOrIp(sb))) out.add(Arr(listOf(ka, kb)))
+            for ((cidr1, key1) in cidrMatchTerms(args[0], 1)) for ((cidr2, key2) in cidrMatchTerms(args[1], 2)) {
+                if (cidrContains(cidr1, cidr2)) out.add(Arr(listOf(key1, key2)))
             }
             SetV(out)
         },
@@ -228,23 +292,13 @@ internal object Net {
             val items: List<Value> = when (val v = args[0]) {
                 is Arr -> v.items
                 is SetV -> v.toList()
-                else -> throw typeError(1, v, "array", "set")
+                else -> throw BuiltinException("operand must be an array")
             }
-            val cidrs: List<Cidr> = items.map { x: Value ->
-                val s = (x as? Str)?.value ?: throw OperandTypeException("operand 1 must be array of strings but got array containing ${x.typeName}")
-                if (s.contains('/')) normalize(parseCidr(s) ?: throw BuiltinException("invalid CIDR address: $s"))
-                else {
-                    val ip: Ip = parseIp(s) ?: throw BuiltinException("IPv4 invalid: $s")
-                    if (!ip.isV4 && !isV4Mapped(ip.bytes)) throw BuiltinException("IPv6 invalid: needs prefix length")
-                    val v4 = if (ip.isV4) ip else Ip(ip.bytes.copyOfRange(12, 16))
-                    Cidr(v4, defaultPrefix(v4))
-                }
-            }
-            SetV(merge(cidrs).map { Str(it.toString()) })
+            SetV(merge(items.map(::mergeNetwork)).map(::Str))
         },
         Builtin("net.lookup_ip_addr", Type.function(Type.STRING, result = Type.setOf(Type.STRING))) { args ->
             val s = args.str(0)
-            parseIp(s)?.let { return@Builtin SetV.of(Str(it.toString())) }
+            parseIp(s)?.let { return@Builtin SetV.of(Str(format(it))) }
             val addrs = try { java.net.InetAddress.getAllByName(s) } catch (e: Exception) { throw BuiltinException("lookup $s: no such host") }
             SetV(addrs.map { Str(format(it.address)) })
         },

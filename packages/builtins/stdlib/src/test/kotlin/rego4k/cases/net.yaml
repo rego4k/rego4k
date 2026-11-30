@@ -1,0 +1,50 @@
+# The net.cidr_* builtins (`cidr.go` in OPA and Go's `net` package). The expected results come from OPA 1.23.0.
+cases:
+- note: "net/an IPv4-mapped IPv6 network contains IPv4 addresses"
+  query: "a := net.cidr_contains(\"::ffff:10.0.0.0/104\", \"10.1.2.3\"); b := net.cidr_contains(\"10.0.0.0/8\", \"::ffff:10.1.2.0/120\"); c := net.cidr_intersects(\"::ffff:10.0.0.0/104\", \"10.0.0.0/8\"); d := net.cidr_contains(\"::/0\", \"10.1.2.3\")"
+  want_result:
+  - a: true
+    b: true
+    c: true
+    d: false
+- note: "net/an address with a zone is not valid"
+  query: "x := net.cidr_contains(\"fe80::/10\", \"fe80::1%eth0\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "net.cidr_contains: not a valid textual representation of an IP address or CIDR: fe80::1%eth0"
+- note: "net/a network with a zone is not valid"
+  query: "a := net.cidr_is_valid(\"fe80::%eth0/64\"); b := net.cidr_is_valid(\"10.0.0.0/0008\")"
+  want_result:
+  - a: false
+    b: true
+- note: "net/cidr_contains of text that is not an address"
+  query: "x := net.cidr_contains(\"10.0.0.0/8\", \"q\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "net.cidr_contains: not a valid textual representation of an IP address or CIDR: q"
+- note: "net/cidr_merge of an address that is not valid"
+  query: "x := net.cidr_merge([\"a.b\"])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "net.cidr_merge: invalid CIDR address: a.b"
+- note: "net/cidr_merge keeps a network that it does not join"
+  query: "a := net.cidr_merge([\"10.1.2.3\"]); b := net.cidr_merge([\"10.1.2.3\", \"10.1.2.4/32\"]); c := net.cidr_merge([\"::ffff:10.0.0.0/104\"]); d := net.cidr_merge([\"::ffff:10.0.0.0/90\"])"
+  want_result:
+  - a: ["10.1.2.3/8"]
+    b: ["10.0.0.0/8"]
+    c: ["10.0.0.0/8"]
+    d: ["::ffc0:0:0/90"]
+- note: "net/cidr_merge joins ranges from the last to the first"
+  query: "a := net.cidr_merge([\"1.2.3.1/32\", \"1.2.3.2/31\", \"1.2.3.4/30\"]); b := net.cidr_merge([\"1.2.3.0/24\", \"1.2.4.0/24\", \"1.2.5.0/24\", \"1.2.6.0/23\"])"
+  want_result:
+  - a: ["1.2.3.1/32", "1.2.3.2/31", "1.2.3.4/30"]
+    b: ["1.2.3.0/24", "1.2.4.0/22"]
+- note: "net/cidr_expand of an IPv4-mapped network gives IPv4 addresses"
+  query: "x := net.cidr_expand(\"::ffff:10.0.0.0/126\")"
+  want_result:
+  - x: ["10.0.0.0", "10.0.0.1", "10.0.0.2", "10.0.0.3"]
+- note: "net/cidr_contains_matches reads the elements one at a time"
+  query: "x := net.cidr_contains_matches([\"q\"], \"1.2.3.4\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "net.cidr_contains_matches: invalid CIDR address: q"
