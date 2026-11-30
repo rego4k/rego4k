@@ -97,3 +97,37 @@ internal fun refPathVars(t: Term): Set<String> = when (t) {
     is Call -> t.args.flatMap { refPathVars(it) }.toSet()
     else -> emptySet()
 }
+
+/**
+ * The parts of the array or object [t] that the evaluator evaluates when it unifies the unbound var [v] with [t],
+ * if [t] refers to [v] only in object keys. If not, null.
+ *
+ * OPA's safety check does not examine object keys in a unification. Thus `v = {v: 1}` binds `v` to a cyclic term.
+ * OPA evaluates the other parts of the term, and binds `v`. If OPA reads `v` later, it crashes.
+ * The evaluator evaluates the parts, and does not bind `v`.
+ *
+ * ```rego
+ * v = {"a": data.d.a, v: 1}     # ["a", data.d.a, 1]: the key `v` is not a part
+ * v = [{v: 1}, 2]               # [1, 2]
+ * v = {"a": v}                  # null: a value refers to v
+ * ```
+ */
+internal fun cyclicParts(v: String, t: Term): List<Term>? {
+    if (t !is ArrayTerm && t !is ObjectTerm) return null
+    var inKey = false
+    val parts = mutableListOf<Term>()
+    fun collect(t: Term) {
+        when (t) {
+            is ArrayTerm -> t.items.forEach(::collect)
+            is ObjectTerm -> t.entries.forEach { (key, value) ->
+                if (v in vars(key)) inKey = true else parts += key
+                collect(value)
+            }
+            else -> parts += t
+        }
+    }
+    collect(t)
+    return parts.takeIf { inKey && parts.none { v in vars(it) } }
+}
+
+private fun vars(t: Term) = mutableSetOf<String>().also { collectVars(t, it, includeClosures = true) }

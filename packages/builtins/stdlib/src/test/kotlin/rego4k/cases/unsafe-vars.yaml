@@ -198,3 +198,30 @@ cases:
     f(x) := 0
   query: "x := data.p.f(1) with data.p.f as count"
   want_result: []
+# OPA binds a var to an object whose key refers to the var: a cyclic term. OPA crashes if it reads the var.
+- note: "unsafevars/an object key refers to the var that the object binds"
+  query: "x := [1 | v = {v: 1}]"
+  want_result: [{"x": [1]}]
+- note: "unsafevars/an object key refers to the var, and a value is undefined"
+  data: {"d":{"a":1}}
+  query: "x := [1 | z := 2; v = {\"xs\": data.d.xs[0], v: z, \"c\": \"p\"}]"
+  want_result: [{"x": []}]
+- note: "unsafevars/an object key refers to the var, on the right side"
+  query: "x := [1 | z := 2; {\"c\": \"p\", v: z} = v]"
+  want_result: [{"x": [1]}]
+- note: "unsafevars/an object key in an array refers to the var"
+  input: {"a":1}
+  query: "x := [1 | v = [{v: input.a}]]"
+  want_result: [{"x": [1]}]
+- note: "unsafevars/an object key refers to the var in a rule"
+  modules:
+  - |
+    package p
+
+    r if { v = {v: 1} }
+  query: "data.p.r = x"
+  want_result: [{"x": true}]
+- note: "unsafevars/an object value refers to the var"
+  query: "x := [1 | v = {\"a\": v}]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var v is unsafe"

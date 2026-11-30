@@ -1,6 +1,7 @@
 package rego4k.compiler.safety
 
 import rego4k.ast.terms.*
+import rego4k.ast.traversals.cyclicParts
 import rego4k.ast.traversals.refPathVars
 
 // The vars that a term binds when the evaluator evaluates it.
@@ -33,6 +34,7 @@ internal fun Safety.termOutputs(t: Term, bound: Set<String>): Set<String>? {
 /**
  * Unifies [a] and [b], and adds the vars that this binds to [out]. This succeeds if at least one side is evaluable
  * and the other side is a pattern. Arrays and objects can also unify element by element, in any safe order.
+ * A var also unifies with an array or object that refers to the var only in object keys (see [cyclicParts]).
  */
 private fun Safety.unifySafe(a: Term, b: Term, bound: Set<String>, out: MutableSet<String>): Boolean {
     val cur = bound + out
@@ -61,6 +63,10 @@ private fun Safety.unifySafe(a: Term, b: Term, bound: Set<String>, out: MutableS
         val bm = b.entries.toMap()
         val pairs = a.entries.map { (k, v) -> v to (bm[k] ?: return false) }
         return unifySafe(ArrayTerm(pairs.map { it.first }), ArrayTerm(pairs.map { it.second }), bound + out, out)
+    }
+    for ((v, t) in listOf(a to b, b to a)) {
+        val parts = (v as? Var)?.takeIf { it.name !in cur }?.let { cyclicParts(it.name, t) } ?: continue
+        if (evaluableAll(parts, cur)) { out += v.name; out += parts.flatMap { refOutputs(it, cur) }; return true }
     }
     return false
 }

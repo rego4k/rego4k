@@ -1,5 +1,6 @@
 package rego4k.evaluator
 
+import rego4k.ast.traversals.cyclicParts
 import rego4k.ast.traversals.refPathVars
 import rego4k.ast.terms.*
 import rego4k.errors.RegoException
@@ -23,6 +24,8 @@ internal fun canEval(t: Term, env: Env): Boolean = evaluable(t, env::isBound) { 
  * - If [a] and [b] are both arrays or both objects, and one of them cannot be evaluated, unify them element by element.
  *   See [unifyPairs].
  * - If not, evaluate a side that can be evaluated, and match the other side against each of its values. See [unifyValue].
+ * - If a side is an unbound var, and the other side refers to it only in object keys, evaluate the other parts of that
+ *   side, and do not bind the var. See [cyclicParts].
  *
  * ```rego
  * x := [1, 2]                              # The right side can be evaluated. Match x against [1, 2]: x = [1, 2].
@@ -47,6 +50,10 @@ internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuati
     }
     if (canEval(a, env)) return evalTerm(a, ctx, env) { v -> unifyValue(b, v, ctx, env, k) }
     if (canEval(b, env)) return evalTerm(b, ctx, env) { v -> unifyValue(a, v, ctx, env, k) }
+    for ((v, t) in listOf(a to b, b to a)) {
+        val parts = (v as? Var)?.takeIf { !env.isBound(it.name) }?.let { cyclicParts(it.name, t) } ?: continue
+        return evalList(parts, ctx, env) { k() }
+    }
     throw RegoException(RegoException.UNSAFE_VAR, "cannot unify ${a} with ${b}")
 }
 
