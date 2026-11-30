@@ -9,6 +9,15 @@ import rego4k.values.*
 
 // Calls: builtins, user functions and `with` overrides of functions.
 
+/**
+ * The number of input args of the function [name], or null if there is no such function.
+ * A call with one more arg gives its result to that arg. See [evalTermExpr].
+ *
+ * ```rego
+ * count                  # 1: the builtin `count` has arity 1
+ * data.example.f         # 2, for `f(x, y) := x + y` in `package example`
+ * ```
+ */
 internal fun Evaluator.arityOf(name: String): Int? {
     if (name.startsWith("data.")) {
         val node = root.find(name.removePrefix("data.").split('.'))
@@ -17,23 +26,35 @@ internal fun Evaluator.arityOf(name: String): Int? {
     return builtins[name]?.arity
 }
 
-/** Evaluates the first [arity] args of [call] and calls the function. Then gives the result to [k]. */
+/**
+ * Evaluates the first [arity] args of [call] and calls the function with each combination of their values.
+ * Then gives each result to [k].
+ *
+ * The evaluator does not print. It does not evaluate the args of `print`, and `print` always gives `true`.
+ */
 internal fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
     val name = call.opName
-    if (name == "print") {
-        // `print` never fails. It prints an undefined arg as `<undefined>`.
-        return k(Bool.TRUE)
-    }
+    if (name == "print") return k(Bool.TRUE)
     val args = if (call.args.size > arity) call.args.subList(0, arity) else call.args
     return evalList(args, ctx, env) { values -> invoke(name, values, call, ctx, k) }
 }
 
-internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call?, ctx: Ctx, k: ValueContinuation): Boolean {
+/**
+ * Calls the function [name] with the values [args]. First it applies a `with` override of [name], if there is one.
+ * Then it calls a user function (a name that starts with `data.`), or else a builtin.
+ *
+ * ```rego
+ * count([1, 2]) with count as 7         # Constant override: k(7)
+ * count([1, 2]) with count as sum       # Function override: invoke("sum", [[1, 2]]) with no overrides. k(3)
+ * data.example.f(1)                     # callUserFunction
+ * count([1, 2])                         # callBuiltin
+ * ```
+ */
+internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: Ctx, k: ValueContinuation): Boolean {
     when (val o = ctx.functionOverrides[name]) {
         is FunctionOverride.Constant -> return k(o.value)
         is FunctionOverride.Function -> if (o.name != name) {
-            val inner = ctx.child(functionOverrides = emptyMap())
-            return invoke(o.name, args, call, inner, k)
+            return invoke(o.name, args, call, ctx.child(functionOverrides = emptyMap()), k)
         }
         null -> {}
     }
@@ -41,11 +62,27 @@ internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call?, ctx:
         val path = name.removePrefix("data.").split('.')
         val node = root.find(path)
         if (node != null && node.hasFunctions) {
-            val v = callFunction(path, node, args, ctx) ?: return true
+            val v = callUserFunction(path, node, args, ctx) ?: return true
             return k(v)
         }
     }
-    val builtin = builtins[name] ?: throw RegoException(RegoException.TYPE, "undefined function $name", call?.location)
+    return callBuiltin(name, args, call, ctx, k)
+}
+
+/**
+ * Calls the builtin [name] and gives each of its results to [k]. A generative builtin, for example `walk`,
+ * can give more than one result.
+ *
+ * If the builtin throws a [BuiltinException] or an [ArithmeticException], the result depends on [QueryState.strict].
+ * If strict, the query stops with an error. If not, the call is undefined, and [k] is not called.
+ *
+ * ```rego
+ * x := to_number("abc")
+ * # Not strict: x is undefined. Strict: the query stops with "to_number: ..." (eval_builtin_error).
+ * ```
+ */
+private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, ctx: Ctx, k: ValueContinuation): Boolean {
+    val builtin = builtins[name] ?: throw RegoException(RegoException.TYPE, "undefined function $name", call.location)
     val results: List<Value> = try {
         builtin.impl(ctx.query.builtinContext, args)
     } catch (e: BuiltinHalt) {
@@ -54,50 +91,72 @@ internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call?, ctx:
         throw e
     } catch (e: BuiltinException) {
         if (ctx.query.strict) {
-            throw RegoException(if (e.isTypeError) RegoException.EVAL_TYPE else RegoException.BUILTIN, "$name: ${e.message}", call?.location)
+            throw RegoException(if (e.isTypeError) RegoException.EVAL_TYPE else RegoException.BUILTIN, "$name: ${e.message}", call.location)
         }
         return true
     } catch (e: ArithmeticException) {
-        if (ctx.query.strict) throw RegoException(RegoException.BUILTIN, "$name: ${e.message}", call?.location)
+        if (ctx.query.strict) throw RegoException(RegoException.BUILTIN, "$name: ${e.message}", call.location)
         return true
     }
     for (r in results) if (!k(r)) return false
     return true
 }
 
-internal fun Evaluator.callFunction(path: List<String>, node: RuleNode, args: List<Value>, ctx: Ctx): Value? =
-    ctx.functionResults.getOrCompute(path to args) { computeFunction(path, node, args, ctx) }
-
-internal fun Evaluator.computeFunction(path: List<String>, node: RuleNode, args: List<Value>, ctx: Ctx): Value? {
-    val rules = node.rules.filter { it.kind == RuleKind.FUNCTION }
-    var result: Value? = null
-    val fname = "data." + path.joinToString(".")
-    for (r in rules.filter { !it.isDefault }) {
-        for (rule in r.elseChain) {
-            var any = false
-            val env = Env()
-            unifyArgs(rule.head.args!!, args, 0, ctx, env) {
-                evalBody(rule.body, 0, ctx, env) {
-                    any = true
-                    evalTerm(rule.head.value ?: Scalar(Bool.TRUE), ctx, env) { v ->
-                        if (result != null && result != v)
-                            throw RegoException.conflict(r.rule.location, "function $fname produced conflicting values for the same inputs")
-                        result = v
-                        true
+/**
+ * Calls the user function at the data [path] with [args]. Returns its value, or null if it is undefined.
+ * The result is cached in [ctx] for each (path, args).
+ *
+ * For each function rule, the evaluator unifies the arg terms of the head with [args], then evaluates the body.
+ * The `else` chain of each rule works as for other rules (see [evalRuleChain]).
+ * All the solutions of all the rules must give the same value. If not, it is a conflict.
+ * If there is no solution, the value comes from the `default` function, if there is one.
+ *
+ * ```rego
+ * f(x) := x + 1
+ * f(x) := x + 2 if x > 10
+ * # f(1): the first rule gives 2. The second rule has no solution. The result is 2.
+ * # f(11): the rules give 12 and 13. It is a conflict.
+ *
+ * first([a, _]) := a
+ * # first([1, 2]): the arg pattern [a, _] binds a = 1. The result is 1. first(5) is undefined.
+ *
+ * default limit(_) := 10
+ * limit(x) := 20 if x == "big"
+ * # limit("small"): the rule has no solution, so the result is the default, 10.
+ * ```
+ */
+internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, ctx: Ctx): Value? =
+    ctx.functionResults.getOrCompute(path to args) {
+        val rules = node.rules.filter { it.kind == RuleKind.FUNCTION }
+        var result: Value? = null
+        for (r in rules.filter { !it.isDefault }) {
+            for (branch in r.elseChain) {
+                var any = false
+                val env = Env()
+                unifyArgs(branch.head.args!!, args, 0, ctx, env) {
+                    evalBody(branch.body, 0, ctx, env) {
+                        any = true
+                        evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env) { v ->
+                            if (result != null && result != v) throw RegoException.conflict(
+                                r.rule.location, "function data.${path.joinToString(".")} produced conflicting values for the same inputs",
+                            )
+                            result = v
+                            true
+                        }
                     }
                 }
+                if (any) break
             }
-            if (any) break
         }
-    }
-    if (result == null) {
-        rules.firstOrNull { it.isDefault }?.let { d ->
-            evalTerm(d.rule.head.value ?: Scalar(Bool.TRUE), ctx, Env()) { result = it; false }
+        if (result == null) {
+            rules.firstOrNull { it.isDefault }?.let { d ->
+                evalTerm(d.rule.head.value ?: Scalar(Bool.TRUE), ctx, Env()) { result = it; false }
+            }
         }
+        result
     }
-    return result
-}
 
+/** Unifies each arg term of a function head, from index [i], with the value of the same arg. Then calls [k]. */
 internal fun Evaluator.unifyArgs(terms: List<Term>, args: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (i == terms.size) return k()
     return unifyValue(terms[i], args[i], ctx, env) { unifyArgs(terms, args, i + 1, ctx, env, k) }
