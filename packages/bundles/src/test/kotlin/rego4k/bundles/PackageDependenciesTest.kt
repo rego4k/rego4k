@@ -17,13 +17,14 @@ class PackageDependenciesTest {
      * - `values` and `encodings`: the data documents, and the JSON files.
      * - `ast` and `compilation`: tree shaking reads the spans and the imports of the parsed modules,
      *   and the resolved refs in the rule tree of the compiled policy.
+     * - `errors`: tree shaking compiles its result, and reports a `RegoException` as a `BundleException`.
      */
     @Test
     fun `the module uses only these packages of core`() {
         classes().that().resideInAPackage("rego4k.bundles..")
             .should().onlyDependOnClassesThat(
                 resideOutsideOfPackage("rego4k..").or(
-                    resideInAnyPackage("rego4k.bundles..", "rego4k", "rego4k.values..", "rego4k.encodings..", "rego4k.ast..", "rego4k.compilation.."),
+                    resideInAnyPackage("rego4k.bundles..", "rego4k", "rego4k.values..", "rego4k.encodings..", "rego4k.ast..", "rego4k.compilation..", "rego4k.errors.."),
                 ),
             )
             .check(module)

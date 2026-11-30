@@ -1,6 +1,7 @@
 package rego4k.bundles.shaking
 
 import rego4k.Rego
+import rego4k.errors.RegoException
 import rego4k.RegoFileName
 import rego4k.ast.Span
 import rego4k.bundles.Bundle
@@ -35,6 +36,7 @@ import rego4k.bundles.files.DataFileName
  * does not change the bytes of the shaken bundle, and its hash shows only changes to the behaviour of the [entrypoints].
  *
  * If an entrypoint has no rules and no data, this function throws a [BundleException].
+ * The function compiles the shaken bundle before it returns it. If it does not compile, the function throws a [BundleException].
  *
  * Use the builtins of [rego] for the bundle: the parser needs `yaml.unmarshal` for `# METADATA` blocks,
  * and YAML data files need `yaml.unmarshal` and `yaml.marshal`.
@@ -59,7 +61,20 @@ fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
         shakenSource(modules.getValue(name), module, kept[name].orEmpty())?.let { name to it }
     }.toMap()
     val shakenDataFiles = dataFiles.mapNotNull { (name, file) -> shakenDataFile(rego, name, file, reachability.dataPaths)?.let { name to it } }.toMap()
-    return Bundle(shakenModules, shakenDataFiles, manifest)
+    return Bundle(shakenModules, shakenDataFiles, manifest).also { it.check(rego) }
+}
+
+/**
+ * Compiles the shaken bundle and reads its data, so that a fault in tree shaking stops the build at once,
+ * and does not stop the deployment later.
+ */
+private fun Bundle.check(rego: Rego) {
+    try {
+        compile(rego)
+        data(rego)
+    } catch (e: RegoException) {
+        throw BundleException("the shaken bundle is not valid. This is a fault in rego4k: ${e.message}", e)
+    }
 }
 
 private fun List<String>.startsWith(prefix: List<String>) = size >= prefix.size && subList(0, prefix.size) == prefix
