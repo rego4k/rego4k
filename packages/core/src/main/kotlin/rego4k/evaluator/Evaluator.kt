@@ -67,7 +67,12 @@ class Evaluator internal constructor(
      * ```
      */
     fun query(query: CompiledQuery, input: Value?, strict: Boolean = false): List<Map<String, Value>> {
-        val ctx = Ctx(input, emptyList(), emptyMap(), QueryState(strict, BuiltinContext(builtins)))
+        val ctx = Ctx(
+            input = input,
+            dataOverrides = emptyList(),
+            functionOverrides = emptyMap(),
+            query = QueryState(strict, BuiltinContext(builtins))
+        )
         val env = Env()
         val results = LinkedHashSet<Map<String, Value>>()
         evalBody(query.body, 0, ctx, env) {
