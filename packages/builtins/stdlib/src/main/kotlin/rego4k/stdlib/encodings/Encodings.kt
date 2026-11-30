@@ -109,10 +109,10 @@ internal object Encodings {
             else Str(JsonWriter.pretty(args[0], prefix, indent))
         },
         Builtin("json.unmarshal", Type.function(ScalarType.STRING, result = Type.ANY)) { args ->
-            try { JsonReader.parse(args.str(0)) } catch (e: JsonReader.JsonError) { throw BuiltinException(e.message ?: "invalid json") }
+            try { JsonReader.unmarshal(args.str(0)) } catch (e: JsonReader.JsonError) { throw BuiltinException(e.message ?: "invalid json") }
         },
         Builtin("json.is_valid", Type.function(ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
-            Bool(try { JsonReader.parse(args.str(0)); true } catch (e: Exception) { false })
+            Bool((args[0] as? Str)?.let { JsonReader.isValid(it.value) } ?: false)
         },
     )
 }

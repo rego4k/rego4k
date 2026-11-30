@@ -1,6 +1,7 @@
 package rego4k.encodings
 
 import java.math.BigDecimal
+import java.math.BigInteger
 import rego4k.values.*
 
 /**
@@ -14,30 +15,39 @@ import rego4k.values.*
  *
  * The differences from a general JSON library:
  * - **Numbers stay exact.** A number becomes a [Num] with a `BigDecimal`, as OPA keeps the JSON text of a number.
- *   Some libraries change numbers to `Double` (Moshi does this for all numbers). If the exponent of a number is
- *   larger than [MAX_EXPONENT], the reader rejects the number, as OPA does.
- * - **The error messages are Go's.** For example `invalid character 'x' after top-level value` and
- *   `unexpected end of JSON input`. Builtins show these messages in their errors, and the conformance tests examine them.
+ *   Some libraries change numbers to `Double` (Moshi does this for all numbers). If OPA cannot evaluate a number
+ *   (`ast.NumberChecked`), for example `1e40000`, the reader rejects it, as OPA does.
+ * - **The error messages are Go's**, from the decoder of Go 1.27 (`encoding/json/jsontext`). For example
+ *   `invalid character 'x' after object key` and `unexpected end of JSON input`. Builtins show these messages in their
+ *   errors. [parse], [unmarshal], [isValid] and [parseFirst] read the text as different functions of Go and OPA do.
  * - **Strings are valid Unicode.** An unpaired surrogate (in an escape such as `\ud800`, or in the text) becomes
  *   U+FFFD, because a Go string cannot hold it. [sanitize] does the same for strings that come from other sources.
  */
-class JsonReader(private val s: String) {
+class JsonReader private constructor(private val s: String) {
     private var i = 0
+
+    /**
+     * The error of the first number that OPA cannot evaluate (`ast.NumberChecked`), or null. Go reads the syntax of
+     * the whole value before OPA examines the numbers, so the reader throws this error after the value.
+     */
+    private var numberError: String? = null
 
     class JsonError(msg: String) : Exception(msg)
 
-    fun readDocument(): Value {
+    /** The first value. Before it, the text can have only whitespace. Empty text gives Go's `EOF`. */
+    private fun first(): Value {
         ws()
-        val v = value()
-        ws()
-        if (i != s.length) throw JsonError("invalid character '${s[i]}' after top-level value")
-        return v
+        if (i >= s.length) throw JsonError("EOF")
+        return value()
     }
+
+    /** Throws the [numberError] if there is one. Returns [v]. */
+    private fun checked(v: Value): Value = numberError?.let { throw JsonError(it) } ?: v
 
     private fun ws() { while (i < s.length && s[i] in " \t\r\n") i++ }
 
     private fun value(): Value {
-        if (i >= s.length) throw JsonError("unexpected end of JSON input")
+        if (i >= s.length) throw unexpectedEnd()
         return when (val c = s[i]) {
             '{' -> {
                 i++; ws()
@@ -45,13 +55,16 @@ class JsonReader(private val s: String) {
                 if (peek('}')) { i++; return Obj(out) }
                 while (true) {
                     ws()
-                    if (!peek('"')) throw JsonError("invalid character looking for beginning of object key string")
+                    if (!peek('"')) throw invalidCharacter("looking for beginning of object key string")
                     val k = string()
-                    ws(); expect(':'); ws()
+                    ws()
+                    if (!peek(':')) throw invalidCharacter("after object key")
+                    i++; ws()
                     out += Str(k) to value()
                     ws()
                     if (peek(',')) { i++; continue }
-                    expect('}'); break
+                    if (!peek('}')) throw invalidCharacter("after object key:value pair")
+                    i++; break
                 }
                 Obj(out)
             }
@@ -62,68 +75,192 @@ class JsonReader(private val s: String) {
                 while (true) {
                     ws(); out += value(); ws()
                     if (peek(',')) { i++; continue }
-                    expect(']'); break
+                    if (!peek(']')) throw invalidCharacter("after array element")
+                    i++; break
                 }
                 Arr(out)
             }
             '"' -> Str(string())
-            't' -> lit("true", Bool.TRUE)
-            'f' -> lit("false", Bool.FALSE)
-            'n' -> lit("null", Null)
-            else -> if (c == '-' || c.isDigit()) number() else throw JsonError("invalid character '$c' looking for beginning of value")
+            't' -> { literal("true"); Bool.TRUE }
+            'f' -> { literal("false"); Bool.FALSE }
+            'n' -> { literal("null"); Null }
+            else -> if (c == '-' || c in '0'..'9') number() else throw invalidCharacter("looking for beginning of value")
         }
     }
 
+    /**
+     * Reads the token after the first value, as Go's `json.Decoder.Token` does. Returns the text that `fmt` gives the
+     * token for `%s`: the delimiter `[` or `{`, the content of a string, or the text of a number. Go's `fmt` writes
+     * `%!s(bool=true)` for a boolean. A `null` gives null, because `Token` gives nil for it.
+     */
+    private fun token(): String? = when (val c = s[i]) {
+        '[', '{' -> c.toString()
+        '"' -> string()
+        't' -> { literal("true"); "%!s(bool=true)" }
+        'f' -> { literal("false"); "%!s(bool=false)" }
+        'n' -> { literal("null"); null }
+        else -> if (c == '-' || c in '0'..'9') numberText() else throw invalidCharacter("looking for beginning of value")
+    }
+
     private fun peek(c: Char) = i < s.length && s[i] == c
-    private fun expect(c: Char) { if (!peek(c)) throw JsonError(if (i >= s.length) "unexpected end of JSON input" else "invalid character '${s[i]}'"); i++ }
-    private fun lit(w: String, v: Value): Value {
-        if (!s.startsWith(w, i)) throw JsonError("invalid character '${s[i]}' looking for beginning of value")
-        i += w.length; return v
+
+    /** Go's `unexpected end of JSON input`, or an invalid character at [i] with the [where] of Go's message. */
+    private fun invalidCharacter(where: String): JsonError =
+        if (i >= s.length) unexpectedEnd() else JsonError("invalid character ${quoteRune(s.codePointAt(i))} $where")
+
+    private fun literal(w: String) {
+        for (k in w.indices) {
+            if (i >= s.length) throw unexpectedEnd()
+            if (s[i] != w[k]) throw invalidCharacter("in literal $w (expecting '${w[k]}')")
+            i++
+        }
     }
 
     private fun number(): Value {
+        val text = numberText()
+        val d = text.toBigDecimalOrNull()
+        if (numberError == null) numberError = numberCheck(text, d)
+        return Num(d ?: BigDecimal.ZERO, text) // If d is null, the numberError holds an error.
+    }
+
+    private fun numberText(): String {
         val start = i
+        fun digits() {
+            if (i >= s.length) throw unexpectedEnd()
+            if (s[i] !in '0'..'9') throw invalidCharacter("in numeric literal")
+            while (i < s.length && s[i] in '0'..'9') i++
+        }
         if (peek('-')) i++
-        if (peek('0')) i++ else { if (i >= s.length || !s[i].isDigit()) throw JsonError("invalid number"); while (i < s.length && s[i].isDigit()) i++ }
-        if (peek('.')) { i++; if (i >= s.length || !s[i].isDigit()) throw JsonError("invalid number"); while (i < s.length && s[i].isDigit()) i++ }
-        if (peek('e') || peek('E')) { i++; if (peek('+') || peek('-')) i++; if (i >= s.length || !s[i].isDigit()) throw JsonError("invalid number"); while (i < s.length && s[i].isDigit()) i++ }
-        val text = s.substring(start, i)
-        val d = BigDecimal(text)
-        if (Math.abs(d.scale().toLong()) > MAX_EXPONENT) throw JsonError("number exponent out of range")
-        return Num(d, text)
+        if (peek('0')) i++ else digits()
+        if (peek('.')) { i++; digits() }
+        if (peek('e') || peek('E')) { i++; if (peek('+') || peek('-')) i++; digits() }
+        return s.substring(start, i)
     }
 
     private fun string(): String {
-        expect('"')
+        i++ // the quote
         val sb = StringBuilder()
         while (true) {
-            if (i >= s.length) throw JsonError("unexpected end of JSON input")
-            val c = s[i++]
+            if (i >= s.length) throw unexpectedEnd()
+            val c = s[i]
             when {
-                c == '"' -> return sb.toString()
-                c == '\\' -> {
-                    if (i >= s.length) throw JsonError("unexpected end of JSON input")
-                    when (val e = s[i++]) {
-                        '"' -> sb.append('"'); '\\' -> sb.append('\\'); '/' -> sb.append('/')
-                        'b' -> sb.append('\b'); 'f' -> sb.append('\u000c'); 'n' -> sb.append('\n'); 'r' -> sb.append('\r'); 't' -> sb.append('\t')
-                        'u' -> { i = readUnicodeEscape(s, i, sb) }
-                        else -> throw JsonError("invalid escape '\\$e'")
-                    }
-                }
-                c < ' ' -> throw JsonError("invalid character in string literal")
-                else -> sb.append(c)
+                c == '"' -> { i++; return sb.toString() }
+                c == '\\' -> escape(sb)
+                c < ' ' -> throw invalidCharacter("in string")
+                else -> { sb.append(c); i++ }
             }
         }
     }
 
-    companion object {
-        /** The reader rejects a number with an exponent larger than this limit. OPA makes such a number undefined. */
-        const val MAX_EXPONENT = 32768L
+    /** Reads the escape at [i] into [sb], with the messages of Go's `jsonwire.ConsumeString`. */
+    private fun escape(sb: StringBuilder) {
+        if (i + 1 >= s.length) throw unexpectedEnd()
+        when (s[i + 1]) {
+            '"' -> sb.append('"'); '\\' -> sb.append('\\'); '/' -> sb.append('/')
+            'b' -> sb.append('\b'); 'f' -> sb.append('\u000c'); 'n' -> sb.append('\n'); 'r' -> sb.append('\r'); 't' -> sb.append('\t')
+            'u' -> {
+                if (i + 6 <= s.length && (i + 2 until i + 6).all { isHexDigit(s[it]) }) { i = readUnicodeEscape(s, i + 2, sb); return }
+                // Go counts bytes. If fewer than 6 bytes are left and they start an escape, the text is truncated.
+                val rest = s.substring(i).toByteArray()
+                if (rest.size < 6 && (2 until rest.size).all { isHexDigit(rest[it].toInt().toChar()) }) throw unexpectedEnd()
+                throw invalidEscape(rest.copyOf(minOf(6, rest.size)))
+            }
+            else -> throw invalidEscape(s.substring(i, minOf(i + 3, s.length)).toByteArray().copyOf(2))
+        }
+        i += 2
+    }
 
-        fun parse(s: String): Value = JsonReader(s).readDocument()
+    companion object {
+        /**
+         * Reads [s] as Go's `json.Unmarshal` does: one value, with only whitespace after it. A number that OPA cannot
+         * evaluate is an error. Use it for documents, for example a data file of a bundle.
+         */
+        fun parse(s: String): Value = JsonReader(s).run {
+            val v = try { first() } catch (e: JsonError) { throw if (e.message == "EOF") unexpectedEnd() else e }
+            ws()
+            if (i < s.length) throw invalidCharacter("after top-level value")
+            checked(v)
+        }
+
+        /**
+         * Reads [s] as OPA's `util.UnmarshalJSON` does, for `json.unmarshal`. Go's `json.Decoder` reads the first value.
+         * Then OPA reads one more token: any token except `null` is an error. Thus `1 null x` gives 1.
+         */
+        fun unmarshal(s: String): Value = JsonReader(s).run {
+            val v = try { first() } catch (e: JsonError) { throw if (e.message == UNEXPECTED_END) JsonError("unexpected EOF") else e }
+            checked(v)
+            ws()
+            if (i < s.length) {
+                val token = try { token() } catch (e: JsonError) { throw if (e.message == UNEXPECTED_END) JsonError("unexpected EOF") else e }
+                if (token != null) throw JsonError("error: invalid character '$token' after top-level value")
+            }
+            v
+        }
+
+        /** Go's `json.Valid`: [s] has one value, with only whitespace after it. Go does not examine the numbers. */
+        fun isValid(s: String): Boolean = try {
+            JsonReader(s).run { first(); ws(); i == s.length }
+        } catch (e: JsonError) {
+            false
+        }
 
         /** The first JSON value in [s]. As in Go's `json.Decoder.Decode`, the text after the value has no effect. */
-        fun parseFirst(s: String): Value = JsonReader(s).run { ws(); value() }
+        fun parseFirst(s: String): Value = JsonReader(s).run { checked(first()) }
+
+        private const val UNEXPECTED_END = "unexpected end of JSON input"
+        private fun unexpectedEnd() = JsonError(UNEXPECTED_END)
+
+        /** OPA limits the binary exponent of a number to 100000 (`maxNumberExp`). */
+        private val MAX_NUMBER by lazy { BigDecimal(BigInteger.TWO.pow(100_000)) }
+        private val MIN_NUMBER by lazy { BigDecimal(BigInteger.valueOf(5).pow(100_001), 100_001) } // 2^-100001
+
+        /**
+         * The error of OPA's `ast.NumberChecked` for the number [text] with the value [d], or null. OPA examines only a
+         * number with an exponent. If Go's `big.Float` cannot read it, or its absolute value is not between 2^-100001
+         * and 2^100000, OPA cannot evaluate it.
+         */
+        private fun numberCheck(text: String, d: BigDecimal?): String? {
+            if (text.none { it == 'e' || it == 'E' }) return null
+            if (d == null) return "invalid number: invalid float"
+            val exponent = d.precision() - d.scale() - 1 // 10^exponent <= |d| < 10^(exponent + 1)
+            if (d.signum() == 0 || exponent in -30_103..30_101) return null
+            return if (d.abs() >= MAX_NUMBER || d.abs() < MIN_NUMBER) "invalid number: number too big" else null
+        }
+
+        private fun isHexDigit(c: Char) = c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
+
+        /** Go's `strconv.QuoteRune`, as Go's JSON messages quote a character. */
+        private fun quoteRune(c: Int): String = when (c) {
+            '\''.code -> "'\\''"
+            '"'.code -> "'\"'"
+            else -> "'" + RegoText.quote(String(Character.toChars(c))).removeSurrounding("\"") + "'"
+        }
+
+        /**
+         * Go's message for an invalid escape: [what] holds the bytes of the escape, up to the invalid byte. Go writes
+         * them in backquotes, but uses `strconv.Quote` if they have a backquote, a space, a byte that is not UTF-8,
+         * or a character that Go cannot print.
+         */
+        private fun invalidEscape(what: ByteArray): JsonError {
+            val text = String(what)
+            val plain = text.toByteArray().contentEquals(what) &&
+                text.codePoints().noneMatch { it == '`'.code || Character.isWhitespace(it) || Character.isSpaceChar(it) || !RegoText.isGoPrintable(it) }
+            return JsonError("invalid escape sequence ${if (plain) "`$text`" else quote(what)} in string")
+        }
+
+        /** Go's `strconv.Quote` of [bytes]. A byte that does not start a valid UTF-8 sequence becomes `\xNN`. */
+        private fun quote(bytes: ByteArray): String = buildString {
+            append('"')
+            var j = 0
+            while (j < bytes.size) {
+                val n = (1..minOf(4, bytes.size - j)).firstOrNull { n ->
+                    String(bytes, j, n).let { it.codePointCount(0, it.length) == 1 && it.toByteArray().contentEquals(bytes.copyOfRange(j, j + n)) }
+                }
+                if (n == null) append("\\x%02x".format(bytes[j].toInt() and 0xFF)) else append(RegoText.quote(String(bytes, j, n)).removeSurrounding("\""))
+                j += n ?: 1
+            }
+            append('"')
+        }
 
         /**
          * Reads the 4 hex digits of a `\u` escape at [i] and adds the result to [sb].
@@ -131,12 +268,12 @@ class JsonReader(private val s: String) {
          * A lone surrogate becomes U+FFFD, as in Go. Returns the index after the escape or escapes.
          */
         fun readUnicodeEscape(s: String, i: Int, sb: StringBuilder): Int {
-            if (i + 4 > s.length) throw JsonError("invalid unicode escape")
-            val c = s.substring(i, i + 4).toIntOrNull(16) ?: throw JsonError("invalid unicode escape")
+            fun hex(at: Int) = if (at + 4 <= s.length && (at until at + 4).all { isHexDigit(s[it]) }) s.substring(at, at + 4).toInt(16) else null
+            val c = hex(i) ?: throw JsonError("invalid unicode escape")
             val next = i + 4
             if (c in 0xD800..0xDBFF) {
                 if (next + 6 <= s.length && s[next] == '\\' && s[next + 1] == 'u') {
-                    val lo = s.substring(next + 2, next + 6).toIntOrNull(16)
+                    val lo = hex(next + 2)
                     if (lo != null && lo in 0xDC00..0xDFFF) {
                         sb.append(c.toChar()).append(lo.toChar())
                         return next + 6

@@ -1,0 +1,245 @@
+# json.unmarshal and json.is_valid (`util.UnmarshalJSON` in OPA, and Go's JSON decoder of Go 1.27). The expected
+# results come from OPA 1.23.0.
+cases:
+- note: "json-unmarshal/empty text"
+  input: {"s": ""}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: EOF"
+- note: "json-unmarshal/empty text, json.is_valid"
+  input: {"s": ""}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/a control character at the start"
+  input: {"s": "\f"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid character '\\f' looking for beginning of value"
+- note: "json-unmarshal/a control character at the start, json.is_valid"
+  input: {"s": "\f"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/a truncated array"
+  input: {"s": "[1,"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: unexpected EOF"
+- note: "json-unmarshal/a truncated array, json.is_valid"
+  input: {"s": "[1,"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/a truncated literal"
+  input: {"s": "tru"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: unexpected EOF"
+- note: "json-unmarshal/a truncated literal, json.is_valid"
+  input: {"s": "tru"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/a truncated escape"
+  input: {"s": "\"\\u00"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: unexpected EOF"
+- note: "json-unmarshal/a truncated escape, json.is_valid"
+  input: {"s": "\"\\u00"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/after an array element"
+  input: {"s": "[1 2]"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid character '2' after array element"
+- note: "json-unmarshal/after an array element, json.is_valid"
+  input: {"s": "[1 2]"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/after an object key"
+  input: {"s": "{\"a\" 1}"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid character '1' after object key"
+- note: "json-unmarshal/after an object key, json.is_valid"
+  input: {"s": "{\"a\" 1}"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/after an object value"
+  input: {"s": "{\"a\":1]"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid character ']' after object key:value pair"
+- note: "json-unmarshal/after an object value, json.is_valid"
+  input: {"s": "{\"a\":1]"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/an object key that is not a string"
+  input: {"s": "{1:2}"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid character '1' looking for beginning of object key string"
+- note: "json-unmarshal/an object key that is not a string, json.is_valid"
+  input: {"s": "{1:2}"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/in a literal"
+  input: {"s": "nulx"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid character 'x' in literal null (expecting 'l')"
+- note: "json-unmarshal/in a literal, json.is_valid"
+  input: {"s": "nulx"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/in a number"
+  input: {"s": "1.a"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid character 'a' in numeric literal"
+- note: "json-unmarshal/in a number, json.is_valid"
+  input: {"s": "1.a"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/a control character in a string"
+  input: {"s": "\"a\tb\""}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid character '\\t' in string"
+- note: "json-unmarshal/a control character in a string, json.is_valid"
+  input: {"s": "\"a\tb\""}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/an invalid escape"
+  input: {"s": "\"a\\x\""}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid escape sequence `\\x` in string"
+- note: "json-unmarshal/an invalid escape, json.is_valid"
+  input: {"s": "\"a\\x\""}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/an invalid unicode escape"
+  input: {"s": "\"a\\u12g4\""}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid escape sequence `\\u12g4` in string"
+- note: "json-unmarshal/an invalid unicode escape, json.is_valid"
+  input: {"s": "\"a\\u12g4\""}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/an invalid escape with a space"
+  input: {"s": "\"\\ \""}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid escape sequence \"\\\\ \" in string"
+- note: "json-unmarshal/an invalid escape with a space, json.is_valid"
+  input: {"s": "\"\\ \""}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/an invalid escape before a character that is not ASCII"
+  input: {"s": "\"a\\\u00e9\""}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid escape sequence \"\\\\\\xc3\" in string"
+- note: "json-unmarshal/an invalid escape before a character that is not ASCII, json.is_valid"
+  input: {"s": "\"a\\\u00e9\""}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/a second number after the value"
+  input: {"s": "1 2.50"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: error: invalid character '2.50' after top-level value"
+- note: "json-unmarshal/a second number after the value, json.is_valid"
+  input: {"s": "1 2.50"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/a second string after the value"
+  input: {"s": "1 \"x y\""}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: error: invalid character 'x y' after top-level value"
+- note: "json-unmarshal/a second string after the value, json.is_valid"
+  input: {"s": "1 \"x y\""}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/a second boolean after the value"
+  input: {"s": "1 true"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: error: invalid character '%!s(bool=true)' after top-level value"
+- note: "json-unmarshal/a second boolean after the value, json.is_valid"
+  input: {"s": "1 true"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/an array after the value"
+  input: {"s": "1 [1"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: error: invalid character '[' after top-level value"
+- note: "json-unmarshal/an array after the value, json.is_valid"
+  input: {"s": "1 [1"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/null after the value is not an error"
+  input: {"s": "1 null x"}
+  query: "x := json.unmarshal(input.s); y := json.is_valid(input.s)"
+  want_result: [{"x": 1, "y": false}]
+- note: "json-unmarshal/an invalid character after the value"
+  input: {"s": "123abc"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid character 'a' looking for beginning of value"
+- note: "json-unmarshal/an invalid character after the value, json.is_valid"
+  input: {"s": "123abc"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/a leading zero"
+  input: {"s": "01"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: error: invalid character '1' after top-level value"
+- note: "json-unmarshal/a leading zero, json.is_valid"
+  input: {"s": "01"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": false}]
+- note: "json-unmarshal/a number that OPA cannot evaluate"
+  input: {"s": "1e30103"}
+  query: "x := json.unmarshal(input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid number: number too big"
+- note: "json-unmarshal/a number that OPA cannot evaluate, json.is_valid"
+  input: {"s": "1e30103"}
+  query: "y := json.is_valid(input.s)"
+  want_result: [{"y": true}]
+- note: "json-unmarshal/the largest exponent that OPA accepts"
+  input: {"s": "1e30102"}
+  query: "x := json.marshal(json.unmarshal(input.s)); y := json.is_valid(input.s)"
+  want_result: [{"x": "1e30102", "y": true}]
+- note: "json-unmarshal/a lone surrogate escape"
+  input: {"s": "\"\\uD800\\u0041\""}
+  query: "x := json.unmarshal(input.s); y := json.is_valid(input.s)"
+  want_result: [{"x": "\ufffdA", "y": true}]

@@ -52,7 +52,7 @@ object RegoText {
     }
 
     /** Go's `strconv.IsPrint`: letters, marks, numbers, punctuation, symbols and the ASCII space. */
-    private fun isGoPrintable(c: Int) = c == ' '.code || Character.getType(c).toByte() !in notPrintable
+    internal fun isGoPrintable(c: Int) = c == ' '.code || Character.getType(c).toByte() !in notPrintable
 
     private val notPrintable = setOf(
         Character.SPACE_SEPARATOR, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.CONTROL,
