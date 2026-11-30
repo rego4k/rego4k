@@ -1,9 +1,10 @@
 package rego4k.builtins
 
-import rego4k.*
 import rego4k.ast.*
 import rego4k.ast.term.*
 import rego4k.ast.exprkind.*
+import rego4k.builtin.*
+import rego4k.error.RegoException
 import rego4k.parse.RegoParser
 import rego4k.value.*
 

@@ -1,8 +1,8 @@
 package rego4k.builtins
 
-import rego4k.encoding.RegoText
+import rego4k.builtin.*
+import rego4k.value.RegoText
 import rego4k.encoding.*
-import rego4k.*
 import java.math.BigDecimal
 import java.net.URLDecoder
 import java.net.URLEncoder

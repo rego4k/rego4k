@@ -1,6 +1,5 @@
 package rego4k.bench
 
-
 /**
  * Diagnostic: it shows how fast the wasm policy of one case becomes on GraalWasm, and where the time goes.
  *

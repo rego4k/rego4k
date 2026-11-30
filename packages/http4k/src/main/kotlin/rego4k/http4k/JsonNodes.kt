@@ -2,7 +2,6 @@ package rego4k.http4k
 
 import org.http4k.format.Json
 import org.http4k.format.JsonType
-import rego4k.*
 import rego4k.encoding.JsonReader
 import rego4k.encoding.JsonWriter
 import rego4k.value.*

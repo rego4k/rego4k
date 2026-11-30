@@ -53,8 +53,8 @@ val fetchOpaTests by tasks.registering {
 
 tasks.test {
     useJUnitPlatform()
-    // Only modules with tests need the suite.
-    if (!sourceSets.test.get().allSource.isEmpty) dependsOn(fetchOpaTests)
+    // Only the module with the conformance tests needs the suite.
+    if (file("src/test/kotlin/rego4k/OpaConformanceTest.kt").exists()) dependsOn(fetchOpaTests)
     systemProperty("opa.tests.dir", opaTestsDir.get().asFile.absolutePath)
     maxHeapSize = "2g"
     testLogging { events("failed"); exceptionFormat = TestExceptionFormat.SHORT }

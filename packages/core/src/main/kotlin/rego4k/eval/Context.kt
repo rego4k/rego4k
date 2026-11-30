@@ -1,6 +1,6 @@
 package rego4k.eval
 
-import rego4k.*
+import rego4k.builtin.*
 import rego4k.compile.RuleNode
 import java.util.IdentityHashMap
 import rego4k.value.*

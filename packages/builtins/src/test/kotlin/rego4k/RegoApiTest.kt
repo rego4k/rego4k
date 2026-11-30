@@ -1,10 +1,12 @@
 package rego4k
 
+import rego4k.builtin.*
 import rego4k.builtins.StandardBuiltins
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import rego4k.error.RegoException
 import rego4k.value.*
 
 class RegoApiTest {

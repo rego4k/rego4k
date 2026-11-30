@@ -1,4 +1,4 @@
-package rego4k
+package rego4k.builtin
 
 /**
  * The builtins that an engine can call, by name. The engine has no other builtins: operators such as `==` and `+`

@@ -5,7 +5,7 @@ import parser4k.Output
 import parser4k.Parser
 import parser4k.inOrder
 import parser4k.zeroOrMore
-import rego4k.RegoException
+import rego4k.error.RegoException
 import rego4k.ast.Expr
 import rego4k.ast.exprkind.TermExpr
 import rego4k.ast.term.TemplateString

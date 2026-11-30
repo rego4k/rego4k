@@ -1,7 +1,7 @@
 package rego4k.builtins
 
+import rego4k.builtin.*
 import rego4k.encoding.*
-import rego4k.*
 import java.math.BigInteger
 import java.security.AlgorithmParameters
 import java.security.Key

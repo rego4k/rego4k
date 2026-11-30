@@ -1,6 +1,6 @@
 package rego4k.yaml
 
-import rego4k.*
+import rego4k.builtin.*
 import rego4k.value.*
 
 /**

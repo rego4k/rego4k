@@ -1,6 +1,7 @@
 package rego4k
 
 import rego4k.builtins.StandardBuiltins
+import rego4k.error.RegoException
 import rego4k.yaml.YamlBuiltins
 
 /** Evaluates a query without modules and prints each solution. */

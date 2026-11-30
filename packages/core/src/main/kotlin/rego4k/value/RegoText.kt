@@ -1,7 +1,4 @@
-package rego4k.encoding
-
-import rego4k.*
-import rego4k.value.*
+package rego4k.value
 
 /** Values and strings as Rego source text. [Value.toString] uses this form, and so do error messages. */
 object RegoText {

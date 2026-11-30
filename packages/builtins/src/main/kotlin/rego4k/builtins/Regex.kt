@@ -1,9 +1,9 @@
 package rego4k.builtins
 
-import rego4k.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
+import rego4k.builtin.*
 import rego4k.value.*
 
 internal object Regex {

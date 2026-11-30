@@ -1,6 +1,5 @@
 package rego4k.bench
 
-import rego4k.*
 import java.io.File
 import java.util.zip.ZipFile
 import kotlin.math.*

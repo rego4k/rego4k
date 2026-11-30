@@ -5,7 +5,7 @@ import parser4k.Parser
 import parser4k.char
 import parser4k.inOrder
 import parser4k.str
-import rego4k.RegoException
+import rego4k.error.RegoException
 
 // The lexical level: whitespace, comments, tokens, keywords and identifiers.
 

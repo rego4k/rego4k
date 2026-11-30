@@ -82,9 +82,20 @@ The modules are:
 
 `./gradlew check` runs the tests and the unused-code check. The compiler treats all warnings as errors.
 
+Each module has a `PackageDependenciesTest` (ArchUnit). It is the documentation of the package dependencies:
+- In core, the packages are layers. From the bottom up, they are `value`, `encoding`, `ast`, `error`, `builtin`,
+  `parse`, `compile`, `eval` and `rego4k`. The KDoc of the test tells what each layer may use.
+- The test of each other module lists the packages of core that the module may use.
+- If you add a dependency between packages, change the test and tell why in its KDoc.
+
 These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins/src/main/kotlin/rego4k`:
 - `value/`: The Rego values. `Value.kt` holds the sealed class, the OPA order and `index`. Each subclass
-  (`Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj`, `SetV`) has its own file.
+  (`Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj`, `SetV`) has its own file. `RegoText.kt` writes values as Rego source text.
+- `error/`: `RegoException`, the error of a parse, a compile or an evaluation. It uses the OPA error codes.
+- `builtin/`: The API that a builtin uses. There is one file for each class: `Builtin`, `Builtins` (the builtins of
+  an engine, by name), `BuiltinContext`, `BuiltinException`, `OperandTypeException` and `BuiltinHalt`.
+  `Arguments.kt` holds the functions that read the arguments of a builtin, for example `args.str(0)`.
+  - A later builtin in `Builtins` replaces an earlier builtin with the same name.
 - `parse/`: The parser4k grammar. `RegoParser` has the entry points.
   - `parse/`, `parse/term/` and `parse/exprkind/` have the same structure as the AST packages. The parser for an
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
@@ -123,10 +134,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - GoTime implements Go time layouts.
   - GoUrl is a port of net/url.Parse.
 - `Rego.kt`: The public API on Values (`Rego(StandardBuiltins.all + Builtin(...)).compile(...).query(...)`).
-- `Builtins.kt`: The builtins of an engine, by name. A later builtin replaces an earlier builtin with the same name.
-- `encoding/`: `JsonReader`/`JsonWriter` in `Json.kt`
-  (JSON text, as Go's `encoding/json`), and `RegoText.kt` (values as Rego source text).
+  It is the only file in the root package `rego4k`.
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
+- `encoding/`: `JsonReader`/`JsonWriter` in `Json.kt` (JSON text, as Go's `encoding/json`).
 - `bench/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
   - See `bench/README.md`.
   - The tools are in `.bench-tools/`. Git ignores this directory.
@@ -163,7 +173,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - **`every`:** If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
 - **Builtin API (public):** `Builtin(name, arity) { ctx, args -> Value? }`.
   - There is also a generative variant for `walk`.
-  - `BuiltinException` and `OperandTypeException` are in `RegoException.kt`.
+  - `BuiltinException` and `OperandTypeException` are in the package `rego4k.builtin`.
 - **Arithmetic must give the same results as OPA** (see `v1/topdown/arithmetic.go`):
   - Int operations are exact.
   - Division is exact only when the divisor divides the dividend. If not, the result is a big.Float quotient.

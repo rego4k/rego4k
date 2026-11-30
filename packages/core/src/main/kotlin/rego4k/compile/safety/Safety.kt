@@ -1,6 +1,6 @@
 package rego4k.compile.safety
 
-import rego4k.RegoException
+import rego4k.error.RegoException
 import rego4k.ast.Body
 import rego4k.ast.Expr
 import rego4k.ast.exprkind.Block

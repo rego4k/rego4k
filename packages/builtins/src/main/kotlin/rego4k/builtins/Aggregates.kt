@@ -1,7 +1,7 @@
 package rego4k.builtins
 
-import rego4k.encoding.RegoText
-import rego4k.*
+import rego4k.builtin.*
+import rego4k.value.RegoText
 import rego4k.value.*
 
 internal object Aggregates {

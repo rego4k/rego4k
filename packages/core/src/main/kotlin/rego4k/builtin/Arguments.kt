@@ -1,0 +1,21 @@
+package rego4k.builtin
+
+import rego4k.value.*
+
+// The functions that a builtin uses to read its arguments. If an argument has the wrong type, they throw `OperandTypeException`.
+
+fun typeError(pos: Int, got: Value, vararg expected: String): OperandTypeException =
+    OperandTypeException(
+        "operand $pos must be ${if (expected.size == 1) expected[0] else "one of {${expected.joinToString(", ")}}"} but got ${got.typeName}"
+    )
+
+fun List<Value>.num(i: Int): Num = this[i] as? Num ?: throw typeError(i + 1, this[i], "number")
+fun List<Value>.str(i: Int): String = (this[i] as? Str)?.value ?: throw typeError(i + 1, this[i], "string")
+fun List<Value>.bool(i: Int): Boolean = (this[i] as? Bool)?.value ?: throw typeError(i + 1, this[i], "boolean")
+fun List<Value>.arr(i: Int): Arr = this[i] as? Arr ?: throw typeError(i + 1, this[i], "array")
+fun List<Value>.obj(i: Int): Obj = this[i] as? Obj ?: throw typeError(i + 1, this[i], "object")
+fun List<Value>.set(i: Int): SetV = this[i] as? SetV ?: throw typeError(i + 1, this[i], "set")
+fun List<Value>.int(i: Int): Int {
+    val n = num(i)
+    return n.toIntOrNull() ?: throw OperandTypeException("operand ${i + 1} must be integer number but got floating-point number")
+}

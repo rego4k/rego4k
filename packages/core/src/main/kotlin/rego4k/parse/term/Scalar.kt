@@ -7,7 +7,7 @@ import parser4k.oneOf
 import rego4k.value.Bool
 import rego4k.value.Null
 import rego4k.value.Num
-import rego4k.RegoException
+import rego4k.error.RegoException
 import rego4k.value.Str
 import rego4k.ast.term.Scalar
 import rego4k.ast.term.Term

@@ -1,6 +1,5 @@
 package rego4k.bench
 
-import rego4k.*
 import java.io.File
 import java.net.URI
 import java.net.http.HttpClient

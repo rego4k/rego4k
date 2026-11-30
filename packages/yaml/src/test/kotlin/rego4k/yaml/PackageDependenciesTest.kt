@@ -1,0 +1,22 @@
+package rego4k.yaml
+
+import com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage
+import com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.core.importer.ImportOption
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
+import org.junit.jupiter.api.Test
+
+/**
+ * The `yaml.*` builtins use only the builtin API, the values and JSON.
+ */
+class PackageDependenciesTest {
+    private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.yaml")
+
+    @Test
+    fun `the module uses only these packages of core`() {
+        classes().that().resideInAPackage("rego4k.yaml..")
+            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.yaml..", "rego4k.builtin..", "rego4k.value..", "rego4k.encoding..")))
+            .check(module)
+    }
+}

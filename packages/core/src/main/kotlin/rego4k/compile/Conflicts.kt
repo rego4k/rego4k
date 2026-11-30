@@ -1,6 +1,6 @@
 package rego4k.compile
 
-import rego4k.RegoException
+import rego4k.error.RegoException
 import rego4k.ast.RuleKind
 
 /**

@@ -5,4 +5,5 @@ dependencies {
 
     testImplementation(project(":yaml"))
     testImplementation(libs.snakeyaml.engine)
+    testImplementation(libs.archunit)
 }

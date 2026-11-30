@@ -4,7 +4,7 @@ import parser4k.Input
 import parser4k.Output
 import parser4k.Parser
 import parser4k.inOrder
-import rego4k.RegoException
+import rego4k.error.RegoException
 import rego4k.ast.Location
 import rego4k.ast.term.Var
 import java.util.IdentityHashMap

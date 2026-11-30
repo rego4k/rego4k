@@ -1,6 +1,5 @@
 package rego4k.encoding
 
-import rego4k.*
 import java.math.BigDecimal
 import rego4k.value.*
 

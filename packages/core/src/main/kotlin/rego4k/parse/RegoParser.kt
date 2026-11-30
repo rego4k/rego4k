@@ -1,6 +1,6 @@
 package rego4k.parse
 
-import rego4k.Builtins
+import rego4k.builtin.Builtins
 import rego4k.ast.Body
 import rego4k.ast.Module
 

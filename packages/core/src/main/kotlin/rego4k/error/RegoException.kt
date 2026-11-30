@@ -1,4 +1,4 @@
-package rego4k
+package rego4k.error
 
 import rego4k.ast.Location
 
@@ -26,16 +26,3 @@ open class RegoException(val code: String, override val message: String, val loc
         fun conflict(location: Location?, message: String) = RegoException(CONFLICT, message, location)
     }
 }
-
-/**
- * A builtin implementation throws this exception. In non-strict mode, the exception makes the call undefined.
- * In strict mode, the exception stops the evaluation with [RegoException.BUILTIN].
- * For an operand type error, it uses [RegoException.EVAL_TYPE].
- */
-open class BuiltinException(message: String, val isTypeError: Boolean = false) : RuntimeException(message)
-
-/** The exception for an operand of the wrong type, for example `count(1)`. */
-class OperandTypeException(message: String) : BuiltinException(message, isTypeError = true)
-
-/** A builtin error that always stops the evaluation, in strict mode and in non-strict mode. */
-class BuiltinHalt(val error: RegoException) : RuntimeException(error.message)

@@ -1,7 +1,5 @@
 package rego4k.value
 
-import rego4k.encoding.RegoText
-
 /**
  * A Rego value. Values are immutable. They have a total order, which is the same as the OPA order:
  * null < boolean < number < string < array < object < set.
