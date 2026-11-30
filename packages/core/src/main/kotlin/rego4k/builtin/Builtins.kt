@@ -4,10 +4,15 @@ package rego4k.builtin
  * The builtins that an engine can call, by name. The engine has no other builtins: operators such as `==` and `+`
  * are builtins too. If two builtins have the same name, the later builtin replaces the earlier builtin.
  *
+ * Core has no builtins. The other modules supply them:
+ * - `Builtins.stdlib` is OPA's standard library. It is an extension property in the `rego4k-stdlib` module.
+ *   To use it, `import rego4k.stdlib.stdlib`.
+ * - `YamlBuiltins.all` holds the `yaml.*` builtins. It is in the `rego4k-yaml` module, in the package `rego4k.yaml`.
+ *
  * ```
- * StandardBuiltins.all                                                  // OPA's standard library (rego4k-builtins)
- * StandardBuiltins.all + YamlBuiltins.all                               // and the yaml.* builtins (rego4k-yaml)
- * StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }   // and a builtin of your own
+ * Builtins.stdlib                                                       // OPA's standard library
+ * Builtins.stdlib + YamlBuiltins.all                                    // and the yaml.* builtins
+ * Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }   // and a builtin of your own
  * Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] })  // only your own
  * ```
  */

@@ -1,0 +1,149 @@
+package rego4k
+
+import rego4k.encoding.JsonWriter
+import rego4k.error.RegoException
+import rego4k.value.*
+import rego4k.yaml.YamlBuiltins
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.DynamicContainer
+import org.junit.jupiter.api.DynamicNode
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.TestFactory
+import org.junit.jupiter.api.TestInstance
+import org.snakeyaml.engine.v2.api.Load
+import org.snakeyaml.engine.v2.api.LoadSettings
+import rego4k.builtin.Builtins
+import rego4k.stdlib.stdlib
+import java.io.File
+import java.math.BigDecimal
+import java.math.BigInteger
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+/**
+ * Runs the OPA YAML conformance suite (`v1/test/cases/testdata/v1`). The `fetchOpaTests` task downloads the suite.
+ * The semantics follow `v1/topdown/exported_test.go` in OPA.
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class OpaConformanceTest {
+
+    /** The cases that rego4k does not support on purpose, by note or by `dir/` prefix. Keep this list short. */
+    private val excluded: Set<String> = emptySet()
+
+    private val engine = Rego(Builtins.stdlib + YamlBuiltins.all)
+    private val results = ConcurrentLinkedQueue<Triple<String, String, String>>() // note, status, detail
+    private val executor = Executors.newCachedThreadPool { r -> Thread(null, r, "opa-case", 512L * 1024 * 1024).apply { isDaemon = true } }
+
+    @TestFactory
+    fun opa(): List<DynamicNode> {
+        val root = File(System.getProperty("opa.tests.dir") ?: "build/opa-tests/v1.23.0")
+        require(root.isDirectory) { "OPA test cases not found at $root; run ./gradlew fetchOpaTests" }
+        val only = System.getProperty("opa.only")?.takeIf { it.isNotBlank() }
+        return root.listFiles()!!.filter { it.isDirectory }.sortedBy { it.name }
+            .filter { only == null || it.name.matches(Regex(only)) }
+            .map { dir ->
+                val cases = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".yaml") }.sortedBy { it.name }.flatMap { loadCases(it) }.toList()
+                DynamicContainer.dynamicContainer(dir.name, cases.map { c ->
+                    DynamicTest.dynamicTest(c["note"] as String) { runCase(c) }
+                })
+            }
+    }
+
+    @AfterAll
+    fun report() {
+        val out = File(System.getProperty("opa.report") ?: "build/opa-report.tsv")
+        out.parentFile.mkdirs()
+        out.writeText(results.joinToString("\n") { (n, s, d) -> "$s\t$n\t${d.replace('\n', ' ').take(400)}" } + "\n")
+        val byStatus = results.groupingBy { it.second }.eachCount()
+        println("OPA conformance: $byStatus (report: $out)")
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun loadCases(f: File): List<Map<String, Any?>> {
+        val doc = Load(LoadSettings.builder().build()).loadFromString(f.readText()) as Map<String, Any?>
+        return ((doc["cases"] as List<Map<String, Any?>>?) ?: emptyList()).mapIndexed { i, c -> c + ("__id" to "${f.parentFile.name}/${f.name}#$i") }
+    }
+
+    private fun runCase(c: Map<String, Any?>) {
+        val note = c["note"] as String
+        val id = c["__id"] as String
+        if (note in excluded || excluded.any { it.endsWith("/") && note.startsWith(it) }) {
+            results += Triple("$id\t$note", "SKIP", "excluded")
+            org.junit.jupiter.api.Assumptions.abort<Unit>("excluded")
+        }
+        val future = executor.submit<Unit> { check(c) }
+        try {
+            future.get(20, TimeUnit.SECONDS)
+            results += Triple("$id\t$note", "PASS", "")
+        } catch (e: TimeoutException) {
+            future.cancel(true)
+            results += Triple("$id\t$note", "FAIL", "timeout")
+            throw AssertionError("timed out")
+        } catch (e: java.util.concurrent.ExecutionException) {
+            val cause = e.cause!!
+            results += Triple("$id\t$note", "FAIL", "${cause.javaClass.simpleName}: ${cause.message}")
+            throw cause
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun check(c: Map<String, Any?>) {
+        val modules = (c["modules"] as List<String>?) ?: emptyList()
+        val compiled = engine.compile(modules.mapIndexed { i, m -> "test-$i.rego" to m }.toMap())
+        val data = c["data"]?.let { toValue(it) } ?: Obj.EMPTY
+        val input: Value? = when {
+            c["input_term"] != null -> engine.evalTerm(c["input_term"] as String)
+            c.containsKey("input") -> toValue(c["input"])
+            else -> null
+        }
+        val strict = c["strict_error"] == true
+        val wantCode = c["want_error_code"] as String?
+        val wantError = c["want_error"] as String?
+        val result = try {
+            compiled.query(c["query"] as String, input, data, strict)
+        } catch (e: RegoException) {
+            if (wantCode == null && wantError == null) throw e
+            if (wantCode != null && e.code != wantCode) throw AssertionError("expected error code $wantCode but got ${e.code}: ${e.message}", e)
+            if (wantError != null && !e.message.contains(wantError) && !e.toString().contains(wantError))
+                throw AssertionError("expected error containing '$wantError' but got: ${e.message}", e)
+            return
+        }
+        if (wantCode != null || wantError != null) throw AssertionError("expected error $wantCode '$wantError' but got result $result")
+        val want = c["want_result"] as List<Map<String, Any?>>? ?: throw AssertionError("case has no expectation")
+        val sortBindings = c["sort_bindings"] == true
+        val expected = want.map { row -> Obj(row.map { (k, v) -> Str(k) to toValue(v) }) }.toSet()
+        val actual = result.map { row ->
+            Obj(row.filterKeys { !it.startsWith("__localq") && !it.startsWith("$") }.map { (k, v) ->
+                var j = viaJson(v)
+                if (sortBindings && j is Arr) j = Arr(j.items.sorted())
+                Str(k) to j
+            })
+        }.toSet()
+        if (expected != actual) throw AssertionError("expected:\n  ${expected.joinToString("\n  ")}\nbut got:\n  ${actual.joinToString("\n  ")}")
+    }
+
+    /** Sends a value through JSON semantics and back, as the OPA test harness does. */
+    private fun viaJson(v: Value): Value = when (v) {
+        is SetV -> Arr(v.map { viaJson(it) })
+        is Arr -> Arr(v.items.map { viaJson(it) })
+        is Obj -> Obj(v.entries.map { (k, x) -> Str(if (k is Str) k.value else JsonWriter.write(k).toString()) to viaJson(x) })
+        else -> v
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun toValue(o: Any?): Value = when (o) {
+        null -> Null
+        is Boolean -> Bool(o)
+        is Int -> Num(o)
+        is Long -> Num(o)
+        is BigInteger -> Num(o)
+        is Double -> Num(BigDecimal(o.toString()))
+        is Float -> Num(BigDecimal(o.toString()))
+        is String -> Str(rego4k.encoding.JsonReader.sanitize(o))
+        is List<*> -> Arr(o.map { toValue(it) })
+        is Map<*, *> -> Obj(o.map { (k, v) -> Str(k.toString()) to toValue(v) })
+        else -> throw IllegalArgumentException("unsupported YAML value ${o.javaClass}")
+    }
+}

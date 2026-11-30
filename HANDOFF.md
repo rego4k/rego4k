@@ -39,7 +39,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 - `./gradlew test` passes:
   - **All 2538 OPA v1.23.0 cases pass** in approximately 3 s.
   - `RegoApiTest` passes. It has round trips with Jackson, Gson and Moshi, and a custom builtin.
-  - Each run writes `packages/builtins/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
+  - Each run writes `packages/stdlib/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
 - Debug helpers:
   - `./gradlew -q opaCase -Pnote='<regex on note>'` shows the compiled rules and the failure for each case whose note matches the regex.
   - `./gradlew -q regoEval -Pq='<query>'` evaluates a query with strict errors.
@@ -64,9 +64,10 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 
 The modules are:
 - `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encoding`). It has no dependency on http4k or snakeyaml.
-  - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `StandardBuiltins.all + Builtin(...)`.
+  - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `Builtins.stdlib + Builtin(...)`.
   - The evaluator itself handles only `=`, `:=`, `print` and `rego.metadata.*`.
-- `packages/builtins` (`rego4k-builtins`): The OPA standard library, `StandardBuiltins.all`.
+- `packages/stdlib` (`rego4k-stdlib`): The OPA standard library, `Builtins.stdlib`.
+  - `Builtins.stdlib` is an extension property in `Stdlib.kt`. To use it, `import rego4k.stdlib.stdlib`.
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
   - This module holds the conformance tests, because these tests need both modules.
 - `packages/http4k` (`rego4k-http4k`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
@@ -74,7 +75,7 @@ The modules are:
 - `packages/yaml` (`rego4k-yaml`): `YamlBuiltins.all` (`yaml.unmarshal`, `yaml.marshal`, `yaml.is_valid`), with snakeyaml.
   - Other code uses `yaml.unmarshal` through `BuiltinContext.call` if the engine has it: the parser for `# METADATA`
     (without it, a block is a parse error), `rego.parse_module`, and `http.send` for YAML responses (without it, no decode).
-  - The full OPA library is `StandardBuiltins.all + YamlBuiltins.all`. The conformance tests and the bench use it.
+  - The full OPA library is `Builtins.stdlib + YamlBuiltins.all`. The conformance tests and the bench use it.
 - `bench`: The benchmark (see below).
 - `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
@@ -88,7 +89,7 @@ Each module has a `PackageDependenciesTest` (ArchUnit). It is the documentation 
 - The test of each other module lists the packages of core that the module may use.
 - If you add a dependency between packages, change the test and tell why in its KDoc.
 
-These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins/src/main/kotlin/rego4k`:
+These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/src/main/kotlin/rego4k`:
 - `value/`: The Rego values. `Value.kt` holds the sealed class, the OPA order and `index`. Each subclass
   (`Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj`, `SetV`) has its own file. `RegoText.kt` writes values as Rego source text.
 - `error/`: `RegoException`, the error of a parse, a compile or an evaluation. It uses the OPA error codes.
@@ -128,12 +129,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - Virtual documents are trees that know their leaves. A rule value is an opaque leaf. Sets merge.
   - If base data and rules have the same path, the base data wins.
   - Packages and the parents of functions exist as `{}`.
-- `builtins/*`: The standard library.
+- `stdlib/`: The standard library.
   - GoFloat emulates big.Float for arithmetic.
   - GoFmt implements sprintf.
   - GoTime implements Go time layouts.
   - GoUrl is a port of net/url.Parse.
-- `Rego.kt`: The public API on Values (`Rego(StandardBuiltins.all + Builtin(...)).compile(...).query(...)`).
+- `Rego.kt`: The public API on Values (`Rego(Builtins.stdlib + Builtin(...)).compile(...).query(...)`).
   It is the only file in the root package `rego4k`.
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
 - `encoding/`: `JsonReader`/`JsonWriter` in `Json.kt` (JSON text, as Go's `encoding/json`).

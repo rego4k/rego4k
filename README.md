@@ -5,7 +5,7 @@ language of the Open Policy Agent (OPA), in Kotlin. It runs Rego (v1 syntax) in 
 sidecar process and no WebAssembly runtime. It passes all 2538 cases of OPA's v1 conformance suite (OPA v1.23.0).
 
 ```kotlin
-val rego = Rego(StandardBuiltins.all + YamlBuiltins.all)
+val rego = Rego(Builtins.stdlib + YamlBuiltins.all)
 val policy = rego.compile(mapOf("authz.rego" to source))
 
 val input = Jackson.toValue(Jackson.parse(requestBody))        // rego4k-http4k
@@ -30,7 +30,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | Module | Artifact | Contents |
 |---|---|---|
 | `packages/core` | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
-| `packages/builtins` | `rego4k-builtins` | OPA's standard library: `StandardBuiltins.all`. |
+| `packages/stdlib` | `rego4k-stdlib` | OPA's standard library: `Builtins.stdlib`. |
 | `packages/yaml` | `rego4k-yaml` | The `yaml.*` builtins: `YamlBuiltins.all`. The only module that uses snakeyaml. |
 | `packages/http4k` | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
 | `bench` | | The benchmark against native OPA and OPA's WebAssembly build. See [bench/README.md](bench/README.md). |
@@ -44,12 +44,12 @@ Core has no builtins, not even `==` or `+`. In Rego, operators are calls of buil
 and the engine treats all of them in the same way. You give an engine its builtins as a `Builtins` value:
 
 ```kotlin
-Rego(StandardBuiltins.all)                                               // OPA's library
-Rego(StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })   // and one of your own
+Rego(Builtins.stdlib)                                                    // OPA's library
+Rego(Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })   // and one of your own
 Rego(Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))   // only your own
 ```
 
-The standard library is not privileged. `rego4k-builtins` uses only the public API of core. Thus a builtin that you
+The standard library is not privileged. `rego4k-stdlib` uses only the public API of core. Thus a builtin that you
 write can do everything that a standard builtin can do. To change a standard builtin, add one with the same name:
 the later builtin replaces the earlier one.
 

@@ -11,7 +11,7 @@ import rego4k.value.*
  * (without it, such a block is a parse error), and `http.send` decodes YAML responses with it.
  *
  * ```
- * Rego(StandardBuiltins.all + YamlBuiltins.all)
+ * Rego(Builtins.stdlib + YamlBuiltins.all)
  * ```
  */
 object YamlBuiltins {

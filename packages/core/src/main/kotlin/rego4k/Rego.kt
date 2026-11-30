@@ -15,11 +15,11 @@ import rego4k.value.*
  * http4k `Json` (Jackson, Gson, Moshi, ...).
  *
  * The engine has only the [builtins] that you give it. Operators such as `==` and `+` are builtins too.
- * The OPA standard library is one set of builtins (`StandardBuiltins.all`, in the `rego4k-builtins` module).
+ * The OPA standard library is one set of builtins (`Builtins.stdlib`, in the `rego4k-stdlib` module).
  * Your own builtins are the same as the standard ones. You can use them together with the standard library or in its place.
  *
  * ```
- * val rego = Rego(StandardBuiltins.all + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })
+ * val rego = Rego(Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })
  * val policy = rego.compile(mapOf("policy.rego" to source))
  * val allowed = policy.eval("data.example.allow", input = Obj.of("user" to Str("bob")))
  * ```

@@ -1,10 +1,11 @@
 package rego4k.bench
 
-import rego4k.builtins.StandardBuiltins
 import rego4k.error.RegoException
 import rego4k.value.*
 import rego4k.yaml.YamlBuiltins
 import rego4k.*
+import rego4k.builtin.Builtins
+import rego4k.stdlib.stdlib
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -23,7 +24,7 @@ fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
     val opa = File(args.toolsDir, "opa").absolutePath
     val casesDir = File(args.benchDir, "cases").apply { deleteRecursively(); mkdirs() }
-    val engine = Rego(StandardBuiltins.all + YamlBuiltins.all)
+    val engine = Rego(Builtins.stdlib + YamlBuiltins.all)
 
     val suite = loadSuite(args.suiteDir)
     val skipped = HashMap<String, Int>()
