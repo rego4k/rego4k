@@ -21,7 +21,8 @@ import rego4k.values.Value
 /**
  * The value of the partial rules of [node] at the data path [prefix], for a ref whose keys after the node are [keys].
  * The value is cached in [ctx]. As in OPA (`evalVirtualPartial`), the evaluator first unifies the [keys] with the
- * head ref of each rule (see [nodeRules]). Then it evaluates the body of the rules that match. Thus a ref evaluates
+ * head ref of each rule (see [nodeRules]). Then it evaluates the body of the rules that match and that OPA's rule
+ * index keeps (see [indexKeeps]). Thus a ref evaluates
  * only the rules that can give its keys. A null key, or no keys, matches all rules. If the value of all keys is cached
  * already, the evaluator uses it.
  *
@@ -51,7 +52,7 @@ internal fun Evaluator.partialValue(node: RuleNode, prefix: List<Value>, keys: L
 /** Evaluates the partial [rules] for the [keys] of a ref, and builds their value. See [partialValue]. */
 private fun Evaluator.evalPartialRules(rules: List<NodeRule>, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
     val builder = PartialDocBuilder(ruleName(prefix), isSet = rules.all { it.rule.kind == RuleKind.MULTI && it.ref.isEmpty() })
-    for (r in rules) {
+    for (r in rules.filter { indexKeeps(it.branch, null, ctx) }) {
         val env = Env()
         unifyKeys(r, keys, 0, ctx, env) {
             evalBody(r.branch.body, 0, ctx, env) {

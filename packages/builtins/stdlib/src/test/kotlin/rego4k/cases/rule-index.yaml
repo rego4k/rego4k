@@ -1,0 +1,550 @@
+# OPA's rule index (v1/ast/index.go) excludes the rules whose conditions on the input, the base data or the args of a
+# function cannot hold. OPA does not evaluate them, so their errors and conflicts do not occur.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "rule-index/an input condition excludes a rule"
+  modules:
+  - |
+    package p
+    allow if {
+      1 / 0 == 1
+      input.role == "admin"
+    }
+  input: {"role": "user"}
+  query: "y := data.p.allow"
+  strict_error: true
+  want_result: []
+- note: "rule-index/an excluded rule does not report a conflict"
+  modules:
+  - |
+    package p
+    c := x if some x in [1, 2]
+    allow if {
+      c == 1
+      input.role == "admin"
+    }
+  input: {"role": "user"}
+  query: "y := data.p.allow"
+  want_result: []
+- note: "rule-index/an arg condition excludes a function rule"
+  modules:
+  - |
+    package p
+    f(x) := 1 if {
+      1 / 0 == 1
+      x == "a"
+    }
+  query: "y := data.p.f(\"b\")"
+  strict_error: true
+  want_result: []
+- note: "rule-index/a path after an arg is not indexed"
+  modules:
+  - |
+    package p
+
+    a1 if {
+    	1 / 0 == 1
+    	x := input.a
+    	x == "b"
+    }
+
+    a2 if {
+    	1 / 0 == 1
+    	input.nope
+    }
+
+    a3 if {
+    	1 / 0 == 1
+    	input.a == input.b
+    }
+
+    a4 if {
+    	x := 1
+    	1 / 0 == 1
+    	input.n == x
+    }
+
+    a5 if {
+    	1 / 0 == 1
+    	data.d.a == 1
+    }
+
+    a6 if {
+    	1 / 0 == 1
+    	input.a == "c"
+    }
+
+    a7 if {
+    	1 / 0 == 1
+    	"b" = input.a
+    }
+
+    f(x) := 1 if {
+    	1 / 0 == 1
+    	x.k == 1
+    }
+
+    a8 if {
+    	1 / 0 == 1
+    	y := input.o
+    	y.k == 2
+    }
+  query: "x := data.p.f({\"k\": 2})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+- note: "rule-index/a local name of an input ref"
+  modules:
+  - |
+    package p
+
+    a1 if {
+    	1 / 0 == 1
+    	x := input.a
+    	x == "b"
+    }
+
+    a2 if {
+    	1 / 0 == 1
+    	input.nope
+    }
+
+    a3 if {
+    	1 / 0 == 1
+    	input.a == input.b
+    }
+
+    a4 if {
+    	x := 1
+    	1 / 0 == 1
+    	input.n == x
+    }
+
+    a5 if {
+    	1 / 0 == 1
+    	data.d.a == 1
+    }
+
+    a6 if {
+    	1 / 0 == 1
+    	input.a == "c"
+    }
+
+    a7 if {
+    	1 / 0 == 1
+    	"b" = input.a
+    }
+
+    f(x) := 1 if {
+    	1 / 0 == 1
+    	x.k == 1
+    }
+
+    a8 if {
+    	1 / 0 == 1
+    	y := input.o
+    	y.k == 2
+    }
+  data: {"d": {"a": 2}}
+  input: {"a": "c", "b": "d", "n": 2, "o": {"k": 1}}
+  query: "x := data.p.a1"
+  strict_error: true
+  want_result: []
+- note: "rule-index/an undefined ref alone"
+  modules:
+  - |
+    package p
+
+    a1 if {
+    	1 / 0 == 1
+    	x := input.a
+    	x == "b"
+    }
+
+    a2 if {
+    	1 / 0 == 1
+    	input.nope
+    }
+
+    a3 if {
+    	1 / 0 == 1
+    	input.a == input.b
+    }
+
+    a4 if {
+    	x := 1
+    	1 / 0 == 1
+    	input.n == x
+    }
+
+    a5 if {
+    	1 / 0 == 1
+    	data.d.a == 1
+    }
+
+    a6 if {
+    	1 / 0 == 1
+    	input.a == "c"
+    }
+
+    a7 if {
+    	1 / 0 == 1
+    	"b" = input.a
+    }
+
+    f(x) := 1 if {
+    	1 / 0 == 1
+    	x.k == 1
+    }
+
+    a8 if {
+    	1 / 0 == 1
+    	y := input.o
+    	y.k == 2
+    }
+  data: {"d": {"a": 2}}
+  input: {"a": "c", "b": "d", "n": 2, "o": {"k": 1}}
+  query: "x := data.p.a2"
+  strict_error: true
+  want_result: []
+- note: "rule-index/two refs are not indexed"
+  modules:
+  - |
+    package p
+
+    a1 if {
+    	1 / 0 == 1
+    	x := input.a
+    	x == "b"
+    }
+
+    a2 if {
+    	1 / 0 == 1
+    	input.nope
+    }
+
+    a3 if {
+    	1 / 0 == 1
+    	input.a == input.b
+    }
+
+    a4 if {
+    	x := 1
+    	1 / 0 == 1
+    	input.n == x
+    }
+
+    a5 if {
+    	1 / 0 == 1
+    	data.d.a == 1
+    }
+
+    a6 if {
+    	1 / 0 == 1
+    	input.a == "c"
+    }
+
+    a7 if {
+    	1 / 0 == 1
+    	"b" = input.a
+    }
+
+    f(x) := 1 if {
+    	1 / 0 == 1
+    	x.k == 1
+    }
+
+    a8 if {
+    	1 / 0 == 1
+    	y := input.o
+    	y.k == 2
+    }
+  data: {"d": {"a": 2}}
+  input: {"a": "c", "b": "d", "n": 2, "o": {"k": 1}}
+  query: "x := data.p.a3"
+  strict_error: true
+  want_error_code: eval_builtin_error
+- note: "rule-index/a local name of a constant"
+  modules:
+  - |
+    package p
+
+    a1 if {
+    	1 / 0 == 1
+    	x := input.a
+    	x == "b"
+    }
+
+    a2 if {
+    	1 / 0 == 1
+    	input.nope
+    }
+
+    a3 if {
+    	1 / 0 == 1
+    	input.a == input.b
+    }
+
+    a4 if {
+    	x := 1
+    	1 / 0 == 1
+    	input.n == x
+    }
+
+    a5 if {
+    	1 / 0 == 1
+    	data.d.a == 1
+    }
+
+    a6 if {
+    	1 / 0 == 1
+    	input.a == "c"
+    }
+
+    a7 if {
+    	1 / 0 == 1
+    	"b" = input.a
+    }
+
+    f(x) := 1 if {
+    	1 / 0 == 1
+    	x.k == 1
+    }
+
+    a8 if {
+    	1 / 0 == 1
+    	y := input.o
+    	y.k == 2
+    }
+  data: {"d": {"a": 2}}
+  input: {"a": "c", "b": "d", "n": 2, "o": {"k": 1}}
+  query: "x := data.p.a4"
+  strict_error: true
+  want_result: []
+- note: "rule-index/a base data ref"
+  modules:
+  - |
+    package p
+
+    a1 if {
+    	1 / 0 == 1
+    	x := input.a
+    	x == "b"
+    }
+
+    a2 if {
+    	1 / 0 == 1
+    	input.nope
+    }
+
+    a3 if {
+    	1 / 0 == 1
+    	input.a == input.b
+    }
+
+    a4 if {
+    	x := 1
+    	1 / 0 == 1
+    	input.n == x
+    }
+
+    a5 if {
+    	1 / 0 == 1
+    	data.d.a == 1
+    }
+
+    a6 if {
+    	1 / 0 == 1
+    	input.a == "c"
+    }
+
+    a7 if {
+    	1 / 0 == 1
+    	"b" = input.a
+    }
+
+    f(x) := 1 if {
+    	1 / 0 == 1
+    	x.k == 1
+    }
+
+    a8 if {
+    	1 / 0 == 1
+    	y := input.o
+    	y.k == 2
+    }
+  data: {"d": {"a": 2}}
+  input: {"a": "c", "b": "d", "n": 2, "o": {"k": 1}}
+  query: "x := data.p.a5"
+  strict_error: true
+  want_result: []
+- note: "rule-index/the condition holds, so the rule is evaluated"
+  modules:
+  - |
+    package p
+
+    a1 if {
+    	1 / 0 == 1
+    	x := input.a
+    	x == "b"
+    }
+
+    a2 if {
+    	1 / 0 == 1
+    	input.nope
+    }
+
+    a3 if {
+    	1 / 0 == 1
+    	input.a == input.b
+    }
+
+    a4 if {
+    	x := 1
+    	1 / 0 == 1
+    	input.n == x
+    }
+
+    a5 if {
+    	1 / 0 == 1
+    	data.d.a == 1
+    }
+
+    a6 if {
+    	1 / 0 == 1
+    	input.a == "c"
+    }
+
+    a7 if {
+    	1 / 0 == 1
+    	"b" = input.a
+    }
+
+    f(x) := 1 if {
+    	1 / 0 == 1
+    	x.k == 1
+    }
+
+    a8 if {
+    	1 / 0 == 1
+    	y := input.o
+    	y.k == 2
+    }
+  data: {"d": {"a": 2}}
+  input: {"a": "c", "b": "d", "n": 2, "o": {"k": 1}}
+  query: "x := data.p.a6"
+  strict_error: true
+  want_error_code: eval_builtin_error
+- note: "rule-index/a constant on the left"
+  modules:
+  - |
+    package p
+
+    a1 if {
+    	1 / 0 == 1
+    	x := input.a
+    	x == "b"
+    }
+
+    a2 if {
+    	1 / 0 == 1
+    	input.nope
+    }
+
+    a3 if {
+    	1 / 0 == 1
+    	input.a == input.b
+    }
+
+    a4 if {
+    	x := 1
+    	1 / 0 == 1
+    	input.n == x
+    }
+
+    a5 if {
+    	1 / 0 == 1
+    	data.d.a == 1
+    }
+
+    a6 if {
+    	1 / 0 == 1
+    	input.a == "c"
+    }
+
+    a7 if {
+    	1 / 0 == 1
+    	"b" = input.a
+    }
+
+    f(x) := 1 if {
+    	1 / 0 == 1
+    	x.k == 1
+    }
+
+    a8 if {
+    	1 / 0 == 1
+    	y := input.o
+    	y.k == 2
+    }
+  data: {"d": {"a": 2}}
+  input: {"a": "c", "b": "d", "n": 2, "o": {"k": 1}}
+  query: "x := data.p.a7"
+  strict_error: true
+  want_result: []
+- note: "rule-index/a path after a local name of an input ref"
+  modules:
+  - |
+    package p
+
+    a1 if {
+    	1 / 0 == 1
+    	x := input.a
+    	x == "b"
+    }
+
+    a2 if {
+    	1 / 0 == 1
+    	input.nope
+    }
+
+    a3 if {
+    	1 / 0 == 1
+    	input.a == input.b
+    }
+
+    a4 if {
+    	x := 1
+    	1 / 0 == 1
+    	input.n == x
+    }
+
+    a5 if {
+    	1 / 0 == 1
+    	data.d.a == 1
+    }
+
+    a6 if {
+    	1 / 0 == 1
+    	input.a == "c"
+    }
+
+    a7 if {
+    	1 / 0 == 1
+    	"b" = input.a
+    }
+
+    f(x) := 1 if {
+    	1 / 0 == 1
+    	x.k == 1
+    }
+
+    a8 if {
+    	1 / 0 == 1
+    	y := input.o
+    	y.k == 2
+    }
+  data: {"d": {"a": 2}}
+  input: {"a": "c", "b": "d", "n": 2, "o": {"k": 1}}
+  query: "x := data.p.a8"
+  strict_error: true
+  want_result: []

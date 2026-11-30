@@ -235,6 +235,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - Complete rules and functions call the continuation at their first solution, and cache its value. Then they
     evaluate the other solutions to find conflicts (`evalVirtualComplete`, `evalFunc`). If all the rules have the same
     constant value, the evaluator stops after the first solution (`IndexResult.EarlyExit`, `rules/EarlyExit.kt`).
+  - `rules/RuleIndex.kt` copies the effect of OPA's rule index: a rule or a function rule whose conditions on the
+    input, the base data or the args cannot hold is not evaluated, so its errors do not occur. It supports only the
+    equality conditions and the refs alone of OPA's index, not `glob.match`, `in`, `startswith` and the others.
   - The cache key of a function call has the args, not the output argument. The output argument is unified with the
     head value before the body, as in OPA.
   - Each `Ctx` has its own recursion check. A function mock runs with no mocks, as in OPA.

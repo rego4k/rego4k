@@ -12,6 +12,7 @@ import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.rules.evaluateOnce
 import rego4k.evaluator.rules.earlyExit
+import rego4k.evaluator.rules.candidates
 import rego4k.evaluator.contexts.RuleEvaluation
 import rego4k.ast.sources.Location
 import rego4k.parser.body
@@ -127,6 +128,7 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
 /**
  * Calls the user function at the data [path] with [args], and gives its value to [k]. If the value is undefined, [k] is
  * not called. The value is cached in [ctx] for each (function, args), as in OPA (`evalFunc`):
+ * - OPA's rule index excludes the rules that cannot hold for [args] (see [candidates]).
  * - For each function rule, the evaluator unifies the arg terms of the head with [args]. If the call has an output
  *   argument with the value [output], the evaluator also unifies the value of the head with it. Then it evaluates the body.
  *   The `else` chain of each rule works as for other rules.
@@ -154,7 +156,7 @@ internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args
     val evaluation: RuleEvaluation = node to args
     ctx.ruleValues[evaluation]?.let { return k(it) }
     return evaluateOnce(evaluation, ctx, { "function data.${path.joinToString(".")}" }) {
-        val rules = node.rules.filter { it.kind == RuleKind.FUNCTION && !it.isDefault }
+        val rules = candidates(node.rules.filter { it.kind == RuleKind.FUNCTION && !it.isDefault }, args, ctx)
         val stopAtFirst = earlyExit(rules)
         var first: Value? = null
         var more = true
@@ -168,10 +170,10 @@ internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args
             }
             return !stopAtFirst
         }
-        for (r in rules) {
-            for (branch in r.elseChain) {
+        for (branches in rules) {
+            for (branch in branches) {
                 var any = false
-                evalFunctionBranch(branch.head, branch.body, args, output, ctx) { v -> any = true; solution(v, r.rule.location) }
+                evalFunctionBranch(branch.head, branch.body, args, output, ctx) { v -> any = true; solution(v, branch.location) }
                 if (any) break
             }
             if (stopAtFirst && first != null) break

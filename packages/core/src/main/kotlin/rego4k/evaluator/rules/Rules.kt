@@ -20,6 +20,7 @@ import rego4k.parser.body
 /**
  * Evaluates the complete rules of [node] at the data path [prefix], and calls [k] with their value. If the value is
  * undefined, [k] is not called. The value is cached in [ctx]. As in OPA (`evalVirtualComplete`):
+ * - OPA's rule index excludes the rules that cannot hold (see [candidates]).
  * - The evaluator calls [k] at the first solution of the rules, and caches its value. Then it evaluates the other
  *   solutions. Each one must give the same value. If not, it is a conflict. Thus an error in [k] comes before a conflict.
  * - If the rules can only give one value (see [earlyExit]), the evaluator stops after the first solution.
@@ -43,18 +44,18 @@ internal fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Value>, ct
     val evaluation: RuleEvaluation = node to emptyList()
     if (evaluation in ctx.ruleValues) return ctx.ruleValues[evaluation]?.let(k) ?: true
     return evaluateOnce(evaluation, ctx, { "rule ${ruleName(prefix)}" }) {
-        val rules = node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }
+        val rules = candidates(node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }, null, ctx)
         val stopAtFirst = earlyExit(rules)
         var first: Value? = null
         var more = true
-        for (r in rules) {
-            evalRuleChain(r, ctx) { v ->
+        for (branches in rules) {
+            evalRuleChain(branches, ctx) { v ->
                 if (first == null) {
                     first = v
                     ctx.ruleValues.put(evaluation, v)
                     more = k(v)
                 } else if (first != v) {
-                    throw RegoException.conflict(r.rule.location, "rule ${ruleName(prefix)} produced conflicting values")
+                    throw RegoException.conflict(branches.first().location, "rule ${ruleName(prefix)} produced conflicting values")
                 }
                 !stopAtFirst
             }
@@ -62,7 +63,7 @@ internal fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Value>, ct
         }
         if (first == null) {
             node.rules.firstOrNull { it.isDefault }?.let { d ->
-                evalRuleChain(d, ctx) { v -> first = v; ctx.ruleValues.put(evaluation, v); more = k(v); false }
+                evalTerm(d.rule.head.value!!, ctx, Env()) { v -> first = v; ctx.ruleValues.put(evaluation, v); more = k(v); false }
             }
         }
         if (first == null) ctx.ruleValues.put(evaluation, null)
@@ -100,7 +101,7 @@ internal inline fun <V> evaluateOnce(evaluation: RuleEvaluation, ctx: Ctx, name:
 internal fun ruleName(prefix: List<Value>) = "data." + prefix.joinToString(".") { (it as Str).value }
 
 /**
- * Evaluates the complete rule [r] with its `else` chain. For each solution, calls [emit] with the value.
+ * Evaluates the [branches] of a complete rule: the rule and its `else` branches. For each solution, calls [emit] with the value.
  * If [emit] returns false, the evaluation stops.
  * The evaluator tries the next `else` branch only if the branch before it has no solution.
  *
@@ -112,13 +113,11 @@ internal fun ruleName(prefix: List<Value>) = "data." + prefix.joinToString(".") 
  * # The evaluator does not try the third branch.
  * ```
  */
-private fun Evaluator.evalRuleChain(r: CompiledRule, ctx: Ctx, emit: (value: Value) -> Boolean) {
-    fun emitHead(head: Head, env: Env) = evalTerm(head.value ?: Scalar(Bool.TRUE), ctx, env, emit)
-    if (r.rule is Rule.Default) { emitHead(r.rule.head, Env()); return }
-    for (branch in r.elseChain) {
+private fun Evaluator.evalRuleChain(branches: List<Rule.Defined>, ctx: Ctx, emit: (value: Value) -> Boolean) {
+    for (branch in branches) {
         var any = false
         val env = Env()
-        evalBody(branch.body, 0, ctx, env) { any = true; emitHead(branch.head, env) }
+        evalBody(branch.body, 0, ctx, env) { any = true; evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env, emit) }
         if (any) return
     }
 }
