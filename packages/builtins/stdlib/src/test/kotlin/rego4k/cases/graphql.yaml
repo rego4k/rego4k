@@ -1,0 +1,635 @@
+# The validation of the graphql.* builtins: gqlparser's rules, their messages and the order of the errors.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "graphql/an unknown field gets the fields with a similar name"
+  query: "x := graphql.parse(\"{ nme }\", \"type Query { name: String, age: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"nme\" on type \"Query\". Did you mean \"name\" or \"age\"?\n in GraphQL string at location 1:3"
+- note: "graphql/an unknown field gets the fields with a similar name (is_valid)"
+  query: "x := graphql.is_valid(\"{ nme }\", \"type Query { name: String, age: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an unknown field without a similar name gets no suggestion"
+  query: "x := graphql.parse(\"{ x }\", \"type Query { name: String, age: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"x\" on type \"Query\" in GraphQL string at location 1:3"
+- note: "graphql/an unknown field without a similar name gets no suggestion (is_valid)"
+  query: "x := graphql.is_valid(\"{ x }\", \"type Query { name: String, age: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/the suggestions have a maximum of 5 names"
+  query: "x := graphql.parse(\"{ nam }\", \"type Query { name: String names: String nme: String naam: String namae: String nami: String nam2: String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"nam\" on type \"Query\". Did you mean \"name\", \"naam\", \"nami\", \"nam2\", or \"names\"?\n in GraphQL string at location 1:3"
+- note: "graphql/the suggestions have a maximum of 5 names (is_valid)"
+  query: "x := graphql.is_valid(\"{ nam }\", \"type Query { name: String names: String nme: String naam: String namae: String nami: String nam2: String }\")"
+  want_result:
+  - x: false
+- note: "graphql/an unknown field of an interface gets the implementations that have the field"
+  query: "x := graphql.parse(\"{ pet { bark } }\", \"interface Pet { name: String } type Dog implements Pet { name: String bark: String } type Cat implements Pet { name: String bark: String } type Query { pet: Pet }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"bark\" on type \"Pet\". Did you mean to use an inline fragment on \"Cat\" or \"Dog\"?\n in GraphQL string at location 1:9"
+- note: "graphql/an unknown field of an interface gets the implementations that have the field (is_valid)"
+  query: "x := graphql.is_valid(\"{ pet { bark } }\", \"interface Pet { name: String } type Dog implements Pet { name: String bark: String } type Cat implements Pet { name: String bark: String } type Query { pet: Pet }\")"
+  want_result:
+  - x: false
+- note: "graphql/the interfaces that more types implement come first in the suggestions"
+  query: "x := graphql.parse(\"{ pet { bark } }\", \"interface Pet { name: String } interface Canine implements Pet { name: String bark: String } type Dog implements Pet & Canine { name: String bark: String } type Wolf implements Pet & Canine { name: String bark: String } type Fox implements Pet { name: String bark: String } type Query { pet: Pet }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"bark\" on type \"Pet\". Did you mean to use an inline fragment on \"Canine\", \"Canine\", \"Dog\", \"Fox\", or \"Wolf\"?\n in GraphQL string at location 1:9"
+- note: "graphql/the interfaces that more types implement come first in the suggestions (is_valid)"
+  query: "x := graphql.is_valid(\"{ pet { bark } }\", \"interface Pet { name: String } interface Canine implements Pet { name: String bark: String } type Dog implements Pet & Canine { name: String bark: String } type Wolf implements Pet & Canine { name: String bark: String } type Fox implements Pet { name: String bark: String } type Query { pet: Pet }\")"
+  want_result:
+  - x: false
+- note: "graphql/an unknown field of a union gets the members that have the field"
+  query: "x := graphql.parse(\"{ u { name } }\", \"type A { name: String } type B { name: String } union U = A | B type Query { u: U }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"name\" on type \"U\". Did you mean to use an inline fragment on \"A\" or \"B\"?\n in GraphQL string at location 1:7"
+- note: "graphql/an unknown field of a union gets the members that have the field (is_valid)"
+  query: "x := graphql.is_valid(\"{ u { name } }\", \"type A { name: String } type B { name: String } union U = A | B type Query { u: U }\")"
+  want_result:
+  - x: false
+- note: "graphql/an unknown field of an interface gets its fields if no type has the field"
+  query: "x := graphql.parse(\"{ pet { nam } }\", \"interface Pet { name: String } type Dog implements Pet { name: String } type Query { pet: Pet }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"nam\" on type \"Pet\". Did you mean \"name\"?\n in GraphQL string at location 1:9"
+- note: "graphql/an unknown field of an interface gets its fields if no type has the field (is_valid)"
+  query: "x := graphql.is_valid(\"{ pet { nam } }\", \"interface Pet { name: String } type Dog implements Pet { name: String } type Query { pet: Pet }\")"
+  want_result:
+  - x: false
+- note: "graphql/the introspection fields of the query type are suggestions"
+  query: "x := graphql.parse(\"{ __schem }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"__schem\" on type \"Query\". Did you mean \"__schema\"?\n in GraphQL string at location 1:3"
+- note: "graphql/the introspection fields of the query type are suggestions (is_valid)"
+  query: "x := graphql.is_valid(\"{ __schem }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an unknown argument of a field gets the arguments with a similar name"
+  query: "x := graphql.parse(\"{ name(fist: 1) }\", \"type Query { name(first: Int): String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Unknown argument \"fist\" on field \"Query.name\". Did you mean \"first\"?\n in GraphQL string at location 1:3"
+- note: "graphql/an unknown argument of a field gets the arguments with a similar name (is_valid)"
+  query: "x := graphql.is_valid(\"{ name(fist: 1) }\", \"type Query { name(first: Int): String }\")"
+  want_result:
+  - x: false
+- note: "graphql/an unknown argument of a directive gets the arguments with a similar name"
+  query: "x := graphql.parse(\"{ a @include(iff: true) }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Unknown argument \"iff\" on directive \"@include\". Did you mean \"if\"?\ninput:1:6: Directive \"@include\" argument \"if\" of type \"Boolean!\" is required, but it was not provided in GraphQL string at location 1:6"
+- note: "graphql/an unknown argument of a directive gets the arguments with a similar name (is_valid)"
+  query: "x := graphql.is_valid(\"{ a @include(iff: true) }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a value that is not in the enum gets the enum values with a similar name"
+  query: "x := graphql.parse(\"{ e(v: GREE) }\", \"enum C { RED GREEN BLUE GRAY } type Query { e(v: C): String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Value \"GREE\" does not exist in \"C\" enum. Did you mean the enum value \"GREEN\", \"RED\", or \"GRAY\"?\n in GraphQL string at location 1:8"
+- note: "graphql/a value that is not in the enum gets the enum values with a similar name (is_valid)"
+  query: "x := graphql.is_valid(\"{ e(v: GREE) }\", \"enum C { RED GREEN BLUE GRAY } type Query { e(v: C): String }\")"
+  want_result:
+  - x: false
+- note: "graphql/a string for an enum gets the enum values with a similar name"
+  query: "x := graphql.parse(\"{ e(v: \\\"red\\\") }\", \"enum C { RED GREEN BLUE } type Query { e(v: C): String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Enum \"C\" cannot represent non-enum value: \"red\". Did you mean the enum value \"RED\"?\n in GraphQL string at location 1:9"
+- note: "graphql/a string for an enum gets the enum values with a similar name (is_valid)"
+  query: "x := graphql.is_valid(\"{ e(v: \\\"red\\\") }\", \"enum C { RED GREEN BLUE } type Query { e(v: C): String }\")"
+  want_result:
+  - x: false
+- note: "graphql/an unknown field of an input object gets the fields with a similar name"
+  query: "x := graphql.parse(\"{ i(v: {nme: \\\"a\\\"}) }\", \"input In { name: String } type Query { i(v: In): String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Field \"nme\" is not defined by type \"In\". Did you mean \"name\"?\n in GraphQL string at location 1:9"
+- note: "graphql/an unknown field of an input object gets the fields with a similar name (is_valid)"
+  query: "x := graphql.is_valid(\"{ i(v: {nme: \\\"a\\\"}) }\", \"input In { name: String } type Query { i(v: In): String }\")"
+  want_result:
+  - x: false
+- note: "graphql/an unknown type of a fragment definition gets the types with a similar name"
+  query: "x := graphql.parse(\"fragment F on Strin { a } { ...F }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Unknown type \"Strin\". Did you mean \"String\"?\n in GraphQL string at location 1:1"
+- note: "graphql/an unknown type of a fragment definition gets the types with a similar name (is_valid)"
+  query: "x := graphql.is_valid(\"fragment F on Strin { a } { ...F }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an unknown type of an inline fragment gets no suggestion"
+  query: "x := graphql.parse(\"{ ... on Quer { name } }\", \"type Query { name: String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Unknown type \"Quer\" in GraphQL string at location 1:7"
+- note: "graphql/an unknown type of an inline fragment gets no suggestion (is_valid)"
+  query: "x := graphql.is_valid(\"{ ... on Quer { name } }\", \"type Query { name: String }\")"
+  want_result:
+  - x: false
+- note: "graphql/each unknown field is an error"
+  query: "x := graphql.parse(\"{ x y z }\", \"type Query { name: String, age: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"x\" on type \"Query\".\ninput:1:5: Cannot query field \"y\" on type \"Query\".\ninput:1:7: Cannot query field \"z\" on type \"Query\" in GraphQL string at location 1:3"
+- note: "graphql/each unknown field is an error (is_valid)"
+  query: "x := graphql.is_valid(\"{ x y z }\", \"type Query { name: String, age: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/the errors of two fields come in the order of the fields"
+  query: "x := graphql.parse(\"{ nme agee }\", \"type Query { name: String, age: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"nme\" on type \"Query\". Did you mean \"name\" or \"age\"?\ninput:1:7: Cannot query field \"agee\" on type \"Query\". Did you mean \"age\"?\n in GraphQL string at location 1:3"
+- note: "graphql/the errors of two fields come in the order of the fields (is_valid)"
+  query: "x := graphql.is_valid(\"{ nme agee }\", \"type Query { name: String, age: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a rule reports each duplicate argument name one time"
+  query: "x := graphql.parse(\"{ a(x: 1, x: 2, x: 3, y: 1, y: 2) }\", \"type Query { a(x: Int, y: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: There can be only one argument named \"x\".\ninput:1:29: There can be only one argument named \"y\" in GraphQL string at location 1:11"
+- note: "graphql/a rule reports each duplicate argument name one time (is_valid)"
+  query: "x := graphql.is_valid(\"{ a(x: 1, x: 2, x: 3, y: 1, y: 2) }\", \"type Query { a(x: Int, y: Int): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/each required argument that is missing is an error"
+  query: "x := graphql.parse(\"{ a(y: 1) }\", \"type Query { a(x: Int!, y: Int, z: String!): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Field \"a\" argument \"x\" of type \"Int!\" is required, but it was not provided.\ninput:1:3: Field \"a\" argument \"z\" of type \"String!\" is required, but it was not provided in GraphQL string at location 1:3"
+- note: "graphql/each required argument that is missing is an error (is_valid)"
+  query: "x := graphql.is_valid(\"{ a(y: 1) }\", \"type Query { a(x: Int!, y: Int, z: String!): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/the errors of the rules come in the order of the rule names"
+  query: "x := graphql.parse(\"{ a @include(iff: true) }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Unknown argument \"iff\" on directive \"@include\". Did you mean \"if\"?\ninput:1:6: Directive \"@include\" argument \"if\" of type \"Boolean!\" is required, but it was not provided in GraphQL string at location 1:6"
+- note: "graphql/the errors of the rules come in the order of the rule names (is_valid)"
+  query: "x := graphql.is_valid(\"{ a @include(iff: true) }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/the errors of the subfields come before the error of the field"
+  query: "x := graphql.parse(\"{ name { x } age }\", \"type Query { name: String, age: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"x\" on type \"String\".\ninput:1:3: Field \"name\" must not have a selection since type \"String\" has no subfields in GraphQL string at location 1:10"
+- note: "graphql/the errors of the subfields come before the error of the field (is_valid)"
+  query: "x := graphql.is_valid(\"{ name { x } age }\", \"type Query { name: String, age: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/the errors of the variables come after the errors of the selections"
+  query: "x := graphql.parse(\"query Q($a: Strin) { name }\", \"type Query { name: String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Unknown type \"Strin\".\ninput:1:9: Variable \"$a\" is never used in operation \"Q\" in GraphQL string at location 1:9"
+- note: "graphql/the errors of the variables come after the errors of the selections (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($a: Strin) { name }\", \"type Query { name: String }\")"
+  want_result:
+  - x: false
+- note: "graphql/the errors of each operation come in the order of the operations"
+  query: "x := graphql.parse(\"query A { a } query A { a } { a }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: There can be only one operation named \"A\".\ninput:1:29: This anonymous operation must be the only defined operation in GraphQL string at location 1:15"
+- note: "graphql/the errors of each operation come in the order of the operations (is_valid)"
+  query: "x := graphql.is_valid(\"query A { a } query A { a } { a }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/two anonymous operations have the same name"
+  query: "x := graphql.parse(\"query { name } query { age }\", \"type Query { name: String, age: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: This anonymous operation must be the only defined operation.\ninput:1:16: This anonymous operation must be the only defined operation.\ninput:1:16: There can be only one operation named \"\" in GraphQL string at location 1:1"
+- note: "graphql/two anonymous operations have the same name (is_valid)"
+  query: "x := graphql.is_valid(\"query { name } query { age }\", \"type Query { name: String, age: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an operation type without a root type is an error"
+  query: "x := graphql.parse(\"mutation { a }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Schema does not support operation type \"mutation\"\n in GraphQL string at location 1:1"
+- note: "graphql/an operation type without a root type is an error (is_valid)"
+  query: "x := graphql.is_valid(\"mutation { a }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a subscription selects one top level field that is not an introspection field"
+  query: "x := graphql.parse(\"subscription S { a b __typename }\", \"type Query { a: Int } type Subscription { a: Int b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Subscription \"S\" must select only one top level field.\ninput:1:22: Subscription \"S\" must not select an introspection top level field in GraphQL string at location 1:20"
+- note: "graphql/a subscription selects one top level field that is not an introspection field (is_valid)"
+  query: "x := graphql.is_valid(\"subscription S { a b __typename }\", \"type Query { a: Int } type Subscription { a: Int b: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/the top level fields of a subscription include the fields of its fragments"
+  query: "x := graphql.parse(\"subscription { ...F } fragment F on Subscription { a b }\", \"type Query { a: Int } type Subscription { a: Int b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Anonymous Subscription must select only one top level field in GraphQL string at location 1:54"
+- note: "graphql/the top level fields of a subscription include the fields of its fragments (is_valid)"
+  query: "x := graphql.is_valid(\"subscription { ...F } fragment F on Subscription { a b }\", \"type Query { a: Int } type Subscription { a: Int b: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a fragment on a type that is not composite is an error in the operation and in the fragment"
+  query: "x := graphql.parse(\"{ ...F } fragment F on Int { a }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot query field \"a\" on type \"Int\".\ninput:1:30: Cannot query field \"a\" on type \"Int\".\ninput:1:10: Fragment \"F\" cannot condition on non composite type \"Int\" in GraphQL string at location 1:30"
+- note: "graphql/a fragment on a type that is not composite is an error in the operation and in the fragment (is_valid)"
+  query: "x := graphql.is_valid(\"{ ...F } fragment F on Int { a }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a fragment cycle names the fragments of the cycle"
+  query: "x := graphql.parse(\"{ ...F } fragment F on Query { ...G } fragment G on Query { ...H } fragment H on Query { ...F ...G }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot spread fragment \"F\" within itself via \"G\", \"H\".\ninput:1:98: Cannot spread fragment \"G\" within itself via \"H\" in GraphQL string at location 1:93"
+- note: "graphql/a fragment cycle names the fragments of the cycle (is_valid)"
+  query: "x := graphql.is_valid(\"{ ...F } fragment F on Query { ...G } fragment G on Query { ...H } fragment H on Query { ...F ...G }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a fragment that spreads itself is an error"
+  query: "x := graphql.parse(\"{ ...F } fragment F on Query { ...F }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Cannot spread fragment \"F\" within itself in GraphQL string at location 1:35"
+- note: "graphql/a fragment that spreads itself is an error (is_valid)"
+  query: "x := graphql.is_valid(\"{ ...F } fragment F on Query { ...F }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an unused fragment and a duplicate fragment name are errors"
+  query: "x := graphql.parse(\"{ a } fragment F on Query { a } fragment F on Query { a }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Fragment \"F\" is never used.\ninput:1:33: Fragment \"F\" is never used.\ninput:1:33: There can be only one fragment named \"F\" in GraphQL string at location 1:7"
+- note: "graphql/an unused fragment and a duplicate fragment name are errors (is_valid)"
+  query: "x := graphql.is_valid(\"{ a } fragment F on Query { a } fragment F on Query { a }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a fragment spread with an impossible type is an error"
+  query: "x := graphql.parse(\"{ dog { ...F } } fragment F on Cat { a }\", \"type Dog { a: Int } type Cat { a: Int } type Query { dog: Dog }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Fragment \"F\" cannot be spread here as objects of type \"Dog\" can never be of type \"Cat\" in GraphQL string at location 1:12"
+- note: "graphql/a fragment spread with an impossible type is an error (is_valid)"
+  query: "x := graphql.is_valid(\"{ dog { ...F } } fragment F on Cat { a }\", \"type Dog { a: Int } type Cat { a: Int } type Query { dog: Dog }\")"
+  want_result:
+  - x: false
+- note: "graphql/an inline fragment with an impossible type is an error"
+  query: "x := graphql.parse(\"{ u { __typename ... on A { name } ... on C { x } } }\", \"type A { name: String } type B { name: String } type C { x: Int } union U = A | B type Query { u: U }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Fragment cannot be spread here as objects of type \"U\" can never be of type \"C\" in GraphQL string at location 1:40"
+- note: "graphql/an inline fragment with an impossible type is an error (is_valid)"
+  query: "x := graphql.is_valid(\"{ u { __typename ... on A { name } ... on C { x } } }\", \"type A { name: String } type B { name: String } type C { x: Int } union U = A | B type Query { u: U }\")"
+  want_result:
+  - x: false
+- note: "graphql/a variable of a fragment is not defined by the second operation"
+  query: "x := graphql.parse(\"query Q($v: Int) { a(x: $v) } query R { ...F } fragment F on Query { a(x: $v) }\", \"type Query { a(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Variable \"$v\" is not defined by operation \"R\" in GraphQL string at location 1:75"
+- note: "graphql/a variable of a fragment is not defined by the second operation (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($v: Int) { a(x: $v) } query R { ...F } fragment F on Query { a(x: $v) }\", \"type Query { a(x: Int): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/the variables of an operation are used in its fragments"
+  query: "x := graphql.parse(\"query Q($v: Int) { ...F } fragment F on Query { a(x: $v) b(x: $w) }\", \"type Query { a(x: Int): Int b(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Variable \"$w\" is not defined by operation \"Q\" in GraphQL string at location 1:63"
+- note: "graphql/the variables of an operation are used in its fragments (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($v: Int) { ...F } fragment F on Query { a(x: $v) b(x: $w) }\", \"type Query { a(x: Int): Int b(x: Int): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/each unused variable is an error"
+  query: "x := graphql.parse(\"query Q($a: Int, $b: Int) { a }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Variable \"$a\" is never used in operation \"Q\".\ninput:1:18: Variable \"$b\" is never used in operation \"Q\" in GraphQL string at location 1:9"
+- note: "graphql/each unused variable is an error (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($a: Int, $b: Int) { a }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a duplicate variable is an error after the unused variables"
+  query: "x := graphql.parse(\"query Q($x: Int, $x: Int, $x: String) { a(x: $x) }\", \"type Query { a(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Variable \"$x\" is never used in operation \"Q\".\ninput:1:27: Variable \"$x\" is never used in operation \"Q\".\ninput:1:18: There can be only one variable named \"$x\" in GraphQL string at location 1:18"
+- note: "graphql/a duplicate variable is an error after the unused variables (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($x: Int, $x: Int, $x: String) { a(x: $x) }\", \"type Query { a(x: Int): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a variable of an output type is an error"
+  query: "x := graphql.parse(\"query Q($x: Dog) { a }\", \"type Dog { n: Int } type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Variable \"$x\" is never used in operation \"Q\".\ninput:1:9: Variable \"$x\" cannot be non-input type \"Dog\" in GraphQL string at location 1:9"
+- note: "graphql/a variable of an output type is an error (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($x: Dog) { a }\", \"type Dog { n: Int } type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a nullable variable in a non-null position is an error"
+  query: "x := graphql.parse(\"query Q($x: Int) { a(x: $x) }\", \"type Query { a(x: Int!): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Variable \"$x\" of type \"Int\" used in position expecting type \"Int!\" in GraphQL string at location 1:25"
+- note: "graphql/a nullable variable in a non-null position is an error (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($x: Int) { a(x: $x) }\", \"type Query { a(x: Int!): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a default value of the variable permits a non-null position"
+  query: "x := count(graphql.parse(\"query Q($x: Int = 3) { a(x: $x) }\", \"type Query { a(x: Int!): Int }\"))"
+  want_result:
+  - x: 2
+- note: "graphql/a default value of the variable permits a non-null position (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($x: Int = 3) { a(x: $x) }\", \"type Query { a(x: Int!): Int }\")"
+  want_result:
+  - x: true
+- note: "graphql/a list variable with nullable items in a position of non-null items is an error"
+  query: "x := graphql.parse(\"query Q($x: [Int]) { a(x: $x) }\", \"type Query { a(x: [Int!]): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Variable \"$x\" of type \"[Int]\" used in position expecting type \"[Int!]\" in GraphQL string at location 1:27"
+- note: "graphql/a list variable with nullable items in a position of non-null items is an error (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($x: [Int]) { a(x: $x) }\", \"type Query { a(x: [Int!]): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an int that is not a 32-bit integer is an error"
+  query: "x := graphql.parse(\"{ a(x: 99999999999999999999) }\", \"type Query { a(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Int cannot represent non 32-bit signed integer value: 99999999999999999999\n in GraphQL string at location 1:8"
+- note: "graphql/an int that is not a 32-bit integer is an error (is_valid)"
+  query: "x := graphql.is_valid(\"{ a(x: 99999999999999999999) }\", \"type Query { a(x: Int): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an int that is not a 64-bit integer in a list is also an error of the list"
+  query: "x := graphql.parse(\"{ a(x: [99999999999999999999]) }\", \"type Query { a(x: [Int]) : Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Int cannot represent non 32-bit signed integer value: 99999999999999999999\ninput:1:8: Expected value of type \"[Int]\", found [99999999999999999999] in GraphQL string at location 1:9"
+- note: "graphql/an int that is not a 64-bit integer in a list is also an error of the list (is_valid)"
+  query: "x := graphql.is_valid(\"{ a(x: [99999999999999999999]) }\", \"type Query { a(x: [Int]) : Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/each item of a list value is examined"
+  query: "x := graphql.parse(\"{ a(x: [1, \\\"b\\\", 2.5]) }\", \"type Query { a(x: [Int]): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Int cannot represent non-integer value: \"b\"\ninput:1:17: Int cannot represent non-integer value: 2.5\n in GraphQL string at location 1:13"
+- note: "graphql/each item of a list value is examined (is_valid)"
+  query: "x := graphql.is_valid(\"{ a(x: [1, \\\"b\\\", 2.5]) }\", \"type Query { a(x: [Int]): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a float out of range is an error"
+  query: "x := graphql.parse(\"{ a(x: 1e400) }\", \"type Query { a(x: Float): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Float cannot represent non numeric value: 1e400\n in GraphQL string at location 1:8"
+- note: "graphql/a float out of range is an error (is_valid)"
+  query: "x := graphql.is_valid(\"{ a(x: 1e400) }\", \"type Query { a(x: Float): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a string for an int shows the string with its escapes"
+  query: "x := graphql.parse(\"{ a(x: \\\"\\\\u0001\\\\\\\"q\\\\\\\\\\\") }\", \"type Query { a(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Int cannot represent non-integer value: \"\\u0001\\\"q\\\\\"\n in GraphQL string at location 1:9"
+- note: "graphql/a string for an int shows the string with its escapes (is_valid)"
+  query: "x := graphql.is_valid(\"{ a(x: \\\"\\\\u0001\\\\\\\"q\\\\\\\\\\\") }\", \"type Query { a(x: Int): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an object value for a scalar has fields that the scalar does not define"
+  query: "x := graphql.parse(\"{ a(x: {b: 1}) }\", \"type Query { a(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Field \"b\" is not defined by type \"Int\" in GraphQL string at location 1:9"
+- note: "graphql/an object value for a scalar has fields that the scalar does not define (is_valid)"
+  query: "x := graphql.is_valid(\"{ a(x: {b: 1}) }\", \"type Query { a(x: Int): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an input object with duplicate, unknown and missing fields"
+  query: "x := graphql.parse(\"{ i(v: {a: 1, a: 2, d: 3, bb: 4}) }\", \"input In { a: Int! b: String c: Int! = 3 } type Query { i(v: In): String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: There can be only one input field named \"a\".\ninput:1:21: Field \"d\" is not defined by type \"In\". Did you mean \"a\", \"b\", or \"c\"?\ninput:1:27: Field \"bb\" is not defined by type \"In\". Did you mean \"b\"?\n in GraphQL string at location 1:15"
+- note: "graphql/an input object with duplicate, unknown and missing fields (is_valid)"
+  query: "x := graphql.is_valid(\"{ i(v: {a: 1, a: 2, d: 3, bb: 4}) }\", \"input In { a: Int! b: String c: Int! = 3 } type Query { i(v: In): String }\")"
+  want_result:
+  - x: false
+- note: "graphql/a oneOf input object must have one field"
+  query: "x := graphql.parse(\"{ i(v: {a: 1, b: 2}) }\", \"input In @oneOf { a: Int b: String } type Query { i(v: In): String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: String cannot represent a non string value: 2\ninput:1:8: OneOf Input Object \"In\" must specify exactly one key in GraphQL string at location 1:18"
+- note: "graphql/a oneOf input object must have one field (is_valid)"
+  query: "x := graphql.is_valid(\"{ i(v: {a: 1, b: 2}) }\", \"input In @oneOf { a: Int b: String } type Query { i(v: In): String }\")"
+  want_result:
+  - x: false
+- note: "graphql/a variable for a field of a oneOf input object must be non-null"
+  query: "x := graphql.parse(\"query Q($x: Int) { i(v: {a: $x}) }\", \"input In @oneOf { a: Int b: String } type Query { i(v: In): String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Variable \"$x\" is of type \"Int\" but must be non-nullable to be used for OneOf Input Object \"In\" in GraphQL string at location 1:9"
+- note: "graphql/a variable for a field of a oneOf input object must be non-null (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($x: Int) { i(v: {a: $x}) }\", \"input In @oneOf { a: Int b: String } type Query { i(v: In): String }\")"
+  want_result:
+  - x: false
+- note: "graphql/a bad default value of a variable is also an error where the variable is used"
+  query: "x := graphql.parse(\"query Q($a: Int = 99999999999999999999) { a(x: $a) }\", \"type Query { a(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Int cannot represent non 32-bit signed integer value: 99999999999999999999\ninput:1:48: Int cannot represent non-integer value: $a\n in GraphQL string at location 1:19"
+- note: "graphql/a bad default value of a variable is also an error where the variable is used (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($a: Int = 99999999999999999999) { a(x: $a) }\", \"type Query { a(x: Int): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a custom scalar accepts each value"
+  query: "x := count(graphql.parse(\"{ s(x: {a: 1}) }\", \"scalar Date type Query { s(x: Date): Int }\"))"
+  want_result:
+  - x: 2
+- note: "graphql/a custom scalar accepts each value (is_valid)"
+  query: "x := graphql.is_valid(\"{ s(x: {a: 1}) }\", \"scalar Date type Query { s(x: Date): Int }\")"
+  want_result:
+  - x: true
+- note: "graphql/a directive at a wrong location is an error"
+  query: "x := graphql.parse(\"query Q($v: Int @skip(if: true)) { a(x: $v) }\", \"type Query { a(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Directive \"@skip\" may not be used on VARIABLE_DEFINITION in GraphQL string at location 1:18"
+- note: "graphql/a directive at a wrong location is an error (is_valid)"
+  query: "x := graphql.is_valid(\"query Q($v: Int @skip(if: true)) { a(x: $v) }\", \"type Query { a(x: Int): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/each unknown directive is an error"
+  query: "x := graphql.parse(\"{ a @foo @bar }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Unknown directive \"@foo\".\ninput:1:11: Unknown directive \"@bar\" in GraphQL string at location 1:6"
+- note: "graphql/each unknown directive is an error (is_valid)"
+  query: "x := graphql.is_valid(\"{ a @foo @bar }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a directive that is not repeatable can occur one time"
+  query: "x := graphql.parse(\"{ a @skip(if: true) @skip(if: false) }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: The directive \"@skip\" can only be used once at this location in GraphQL string at location 1:22"
+- note: "graphql/a directive that is not repeatable can occur one time (is_valid)"
+  query: "x := graphql.is_valid(\"{ a @skip(if: true) @skip(if: false) }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/two fields with one response name must be the same field"
+  query: "x := graphql.parse(\"{ a b: a c: b a: b }\", \"type Query { a: Int b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Fields \"a\" conflict because \"a\" and \"b\" are different fields. Use different aliases on the fields to fetch both if this was intentional in GraphQL string at location 1:15"
+- note: "graphql/two fields with one response name must be the same field (is_valid)"
+  query: "x := graphql.is_valid(\"{ a b: a c: b a: b }\", \"type Query { a: Int b: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/two fields with one response name must have the same arguments"
+  query: "x := graphql.parse(\"{ a(x: 1) a(x: 2) }\", \"type Query { a(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Fields \"a\" conflict because they have differing arguments. Use different aliases on the fields to fetch both if this was intentional in GraphQL string at location 1:11"
+- note: "graphql/two fields with one response name must have the same arguments (is_valid)"
+  query: "x := graphql.is_valid(\"{ a(x: 1) a(x: 2) }\", \"type Query { a(x: Int): Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/the fields of an object argument can be in a different order"
+  query: "x := count(graphql.parse(\"{ a(x: {p: 1, q: 2}) a(x: {q: 2, p: 1}) }\", \"input I { p: Int q: Int } type Query { a(x: I): Int }\"))"
+  want_result:
+  - x: 2
+- note: "graphql/the fields of an object argument can be in a different order (is_valid)"
+  query: "x := graphql.is_valid(\"{ a(x: {p: 1, q: 2}) a(x: {q: 2, p: 1}) }\", \"input I { p: Int q: Int } type Query { a(x: I): Int }\")"
+  want_result:
+  - x: true
+- note: "graphql/the conflicts of the subfields are in one message"
+  query: "x := graphql.parse(\"{ d { x: a y: a } d { x: b y: b } }\", \"type D { a: Int b: Int } type Query { d: D }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Fields \"d\" conflict because subfields \"x\" conflict because \"a\" and \"b\" are different fields and subfields \"y\" conflict because \"a\" and \"b\" are different fields. Use different aliases on the fields to fetch both if this was intentional in GraphQL string at location 1:19"
+- note: "graphql/the conflicts of the subfields are in one message (is_valid)"
+  query: "x := graphql.is_valid(\"{ d { x: a y: a } d { x: b y: b } }\", \"type D { a: Int b: Int } type Query { d: D }\")"
+  want_result:
+  - x: false
+- note: "graphql/fields of different object types must not return conflicting types"
+  query: "x := graphql.parse(\"{ u { ... on A { x } ... on B { x } } }\", \"type A { x: Int } type B { x: String } union U = A | B type Query { u: U }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Fields \"x\" conflict because they return conflicting types \"Int\" and \"String\". Use different aliases on the fields to fetch both if this was intentional in GraphQL string at location 1:33"
+- note: "graphql/fields of different object types must not return conflicting types (is_valid)"
+  query: "x := graphql.is_valid(\"{ u { ... on A { x } ... on B { x } } }\", \"type A { x: Int } type B { x: String } union U = A | B type Query { u: U }\")"
+  want_result:
+  - x: false
+- note: "graphql/the fields of two fragments must merge"
+  query: "x := graphql.parse(\"{ ...F ...G } fragment F on Query { x: a } fragment G on Query { x: b }\", \"type Query { a: Int b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Fields \"x\" conflict because \"a\" and \"b\" are different fields. Use different aliases on the fields to fetch both if this was intentional in GraphQL string at location 1:66"
+- note: "graphql/the fields of two fragments must merge (is_valid)"
+  query: "x := graphql.is_valid(\"{ ...F ...G } fragment F on Query { x: a } fragment G on Query { x: b }\", \"type Query { a: Int b: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/the fields of a fragment are examined at each spread"
+  query: "x := graphql.parse(\"{ d { ...F ...F } } fragment F on D { x(a: 1) x(a: 2) }\", \"type D { x(a: Int): Int } type Query { d: D }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Fields \"x\" conflict because they have differing arguments. Use different aliases on the fields to fetch both if this was intentional in GraphQL string at location 1:47"
+- note: "graphql/the fields of a fragment are examined at each spread (is_valid)"
+  query: "x := graphql.is_valid(\"{ d { ...F ...F } } fragment F on D { x(a: 1) x(a: 2) }\", \"type D { x(a: Int): Int } type Query { d: D }\")"
+  want_result:
+  - x: false
+- note: "graphql/introspection must not nest the lists of types 3 times"
+  query: "x := graphql.parse(\"{ __schema { types { fields { type { fields { type { fields { name } } } } } } } }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Maximum introspection depth exceeded\n in GraphQL string at location 1:3"
+- note: "graphql/introspection must not nest the lists of types 3 times (is_valid)"
+  query: "x := graphql.is_valid(\"{ __schema { types { fields { type { fields { type { fields { name } } } } } } } }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/the introspection field __type needs its argument"
+  query: "x := graphql.parse(\"{ __schema { types { name } } __type { name } }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Field \"__type\" argument \"name\" of type \"String!\" is required, but it was not provided in GraphQL string at location 1:31"
+- note: "graphql/the introspection field __type needs its argument (is_valid)"
+  query: "x := graphql.is_valid(\"{ __schema { types { name } } __type { name } }\", \"type Query { a: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/a field of an object type without a selection gets a suggestion"
+  query: "x := graphql.parse(\"{ d }\", \"type D { a: Int } type Query { d: D }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Field \"d\" of type \"D\" must have a selection of subfields. Did you mean \"d { ... }\"?\n in GraphQL string at location 1:3"
+- note: "graphql/a field of an object type without a selection gets a suggestion (is_valid)"
+  query: "x := graphql.is_valid(\"{ d }\", \"type D { a: Int } type Query { d: D }\")"
+  want_result:
+  - x: false
+- note: "graphql/an AST object has no locations, so the message has the prefix of OPA"
+  query: "x := graphql.parse(graphql.parse_query(\"{ x y }\"), \"type Query { name: String, age: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: GraphQL parse error: input: Cannot query field \"x\" on type \"Query\".\ninput: Cannot query field \"y\" on type \"Query\".\n"
+- note: "graphql/an AST object has no locations, so the message has the prefix of OPA (is_valid)"
+  query: "x := graphql.is_valid(graphql.parse_query(\"{ x y }\"), \"type Query { name: String, age: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/each selection of an AST object is a field"
+  query: "x := graphql.parse(graphql.parse_query(\"{ ...F } fragment F on Query { name }\"), \"type Query { name: String, age: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: GraphQL parse error: input: Cannot query field \"F\" on type \"Query\".\ninput: Fragment \"F\" is never used.\n"
+- note: "graphql/each selection of an AST object is a field (is_valid)"
+  query: "x := graphql.is_valid(graphql.parse_query(\"{ ...F } fragment F on Query { name }\"), \"type Query { name: String, age: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an AST object without errors is valid"
+  query: "x := count(graphql.parse(graphql.parse_query(\"{ name }\"), \"type Query { name: String, age: Int }\"))"
+  want_result:
+  - x: 2
+- note: "graphql/an AST object without errors is valid (is_valid)"
+  query: "x := graphql.is_valid(graphql.parse_query(\"{ name }\"), \"type Query { name: String, age: Int }\")"
+  want_result:
+  - x: true
+- note: "graphql/an error of the schema has the prefix of OPA and the location of the type name"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int } type Query { b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:28: Cannot redeclare type Query."
+- note: "graphql/an error of the schema has the prefix of OPA and the location of the type name (is_valid)"
+  query: "x := graphql.is_valid(\"{ a }\", \"type Query { a: Int } type Query { b: Int }\")"
+  want_result:
+  - x: false
+- note: "graphql/an AST object loses the descriptions of operations and the type conditions of selections"
+  query: "x := graphql.parse({\"Operations\": [{\"Description\": \"d\", \"Operation\": \"query\", \"SelectionSet\": [{\"Name\": \"a\", \"TypeCondition\": \"T\"}]}]}, \"type Query { a: Int }\")[0]"
+  want_result:
+  - x: {"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "", "Name": "a"}]}]}
+- note: "graphql/a type error of parse counts the operands from 0"
+  query: "x := graphql.parse(input.q, \"type Query { a: Int }\")"
+  input: {"q": 1}
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "graphql.parse: operand 0 must be one of {string, object} but got number"
+- note: "graphql/is_valid of an operand of a wrong type is false"
+  query: "x := graphql.is_valid(input.q, \"type Query { a: Int }\")"
+  input: {"q": 1}
+  want_result:
+  - x: false
