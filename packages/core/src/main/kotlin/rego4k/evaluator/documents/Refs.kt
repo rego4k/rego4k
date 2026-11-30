@@ -10,7 +10,7 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.evalTerm
 import rego4k.evaluator.unifyValue
-import rego4k.evaluator.rules.completeValue
+import rego4k.evaluator.rules.evalCompleteRules
 import rego4k.evaluator.rules.hasCompleteRules
 import rego4k.evaluator.rules.hasValueRules
 import rego4k.evaluator.rules.nodeRules
@@ -90,11 +90,12 @@ internal fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, en
  * Evaluates a ref into `data`, as OPA does (`evalTree`). The walk follows the rule tree and the base data together.
  * [node] is the node of the rule tree at the data path [prefix], or null if there is none, and [i] is the index of
  * the next key in [path]:
+ * - At a node with value rules, the rules give the value. See [evalRules].
  * - At the end of the path, or at a path that a `with` override replaces, the value is the whole document at [prefix]
  *   (see [docValue]). The walk continues in it. Where the rule tree has no node, the walk does the same, if no `with`
  *   override of data applies. If one applies, the walk continues to the end of the path, because an override at a
- *   longer path has priority over the merged value at [prefix].
- * - At a node with value rules, the rules give the value. See [evalRules].
+ *   longer path has priority over the merged value at [prefix]. In the value of an override, a key must be equal
+ *   to a key of the value, because OPA does not read the value from the data store.
  * - A key that is a pattern takes the keys of the base data first, and then the keys of the child nodes that the base
  *   data does not have, in their order.
  * - Any other key selects the child node with that key, or else the base data at that key.
@@ -118,11 +119,11 @@ internal fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, en
  * ```
  */
 internal fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode?, prefix: ArrayList<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
+    if (node != null && node.hasValueRules && !isOverridden(prefix, ctx)) return evalRules(path, node, prefix.toList(), i, ctx, env, k)
     if (i == path.size || isOverridden(prefix, ctx) || (node == null && ctx.dataOverrides.isEmpty())) {
         val v = docValue(prefix.toList(), ctx) ?: return true
-        return walkPath(v, path, i, ctx, env, k, dataKeys = true)
+        return walkPath(v, path, i, ctx, env, k, dataKeys = !isOverridden(prefix, ctx))
     }
-    if (node != null && node.hasValueRules) return evalRules(path, node, prefix.toList(), i, ctx, env, k)
     fun descend(key: Value): Boolean {
         prefix.add(key)
         try {
@@ -142,7 +143,7 @@ internal fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode?, prefix: Ar
 /**
  * Evaluates the rest of a data ref at [node], which has value rules at the data path [prefix], as OPA does
  * (`evalVirtual`). [i] is the index of the next key in [path].
- * - Complete rules give one value (see [completeValue]). The walk continues in it.
+ * - Complete rules give one value (see [evalCompleteRules]). The walk continues in it.
  * - Partial rules: if the path ends or the next key is a pattern, the value of all the rules. If not, for each value of
  *   the next key, the value of the rules that can give the keys of the ref (see [partialValue]).
  * - If the base data or a `with` override has a value at [prefix] too, the value is the whole document, and the base
@@ -159,7 +160,7 @@ internal fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode?, prefix: Ar
  */
 private fun Evaluator.evalRules(path: List<Term>, node: RuleNode, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
     if (baseDoc(prefix, ctx) != null) return docValue(prefix, ctx)?.let { walkPath(it, path, i, ctx, env, k, dataKeys = true) } ?: true
-    if (node.hasCompleteRules) return completeValue(node, prefix, ctx)?.let { walkPath(it, path, i, ctx, env, k) } ?: true
+    if (node.hasCompleteRules) return evalCompleteRules(node, prefix, ctx) { walkPath(it, path, i, ctx, env, k) }
     val p = path.getOrNull(i)
     if (p == null || isPattern(p, env)) return walkPath(partialValue(node, prefix, emptyList(), ctx), path, i, ctx, env, k)
     val length = nodeRules(node).maxOf { it.ref.size + if (it.rule.kind == RuleKind.MULTI) 1 else 0 }

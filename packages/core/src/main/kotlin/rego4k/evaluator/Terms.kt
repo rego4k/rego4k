@@ -130,8 +130,10 @@ internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<
      * Evaluates the terms that are not evaluated yet. A term that binds no var and gives one value is evaluated in a
      * loop, not in a nested call, so a long list does not use the stack: `[1, 2, ..., 100000]` needs one call.
      * A term that binds vars, or that gives more than one value (for example `walk(x)`), needs a nested call for each
-     * value, so that the next terms see its bindings. While the loop runs, the bindings do not change, so a term that
-     * cannot be evaluated stays so, and the search for the next term continues from [from].
+     * value, so that the next terms see its bindings. A term that reads rules needs a nested call too, so that the
+     * rest of the evaluation continues at the first value of the rules, as in OPA (see [readsRules]).
+     * While the loop runs, the bindings do not change, so a term that cannot be evaluated stays so, and the search for
+     * the next term continues from [from].
      */
     fun evalRemaining(remaining: Int): Boolean {
         val done = ArrayList<Int>()
@@ -143,7 +145,7 @@ internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<
                 if (idx < 0) idx = evaluated.indexOfFirst { !it } else from = idx + 1
                 evaluated[idx] = true
                 done += idx
-                if (refPathVars(terms[idx]).any { !env.isBound(it) }) {
+                if (refPathVars(terms[idx]).any { !env.isBound(it) } || readsRules(terms[idx])) {
                     return evalTerm(terms[idx], ctx, env) { values[idx] = it; evalRemaining(left - 1) }
                 }
                 val found = ArrayList<Value>(1)
@@ -161,4 +163,26 @@ internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<
         }
     }
     return evalRemaining(terms.size)
+}
+
+/**
+ * Returns true if the evaluation of [t] can evaluate rules: [t] has a ref into `data` or a call of a user function,
+ * outside a comprehension. OPA continues the evaluation at the first value of complete rules and functions, before it
+ * evaluates their other solutions. Thus the errors of the continuation come before a conflict of the rules.
+ *
+ * ```rego
+ * [data.example.r, 1]       # true
+ * count(input.xs)           # false
+ * [x | x := data.p.r]       # false: OPA evaluates a comprehension in full before it continues
+ * ```
+ */
+internal fun readsRules(t: Term): Boolean = when (t) {
+    is Var -> t.name == "data"
+    is Ref -> readsRules(t.head) || t.path.any(::readsRules)
+    is Call -> t.opName.startsWith("data.") || t.args.any(::readsRules)
+    is ArrayTerm -> t.items.any(::readsRules)
+    is SetTerm -> t.items.any(::readsRules)
+    is ObjectTerm -> t.entries.any { readsRules(it.first) || readsRules(it.second) }
+    is TemplateString -> t.parts.any { it is Term && readsRules(it) }
+    is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr -> false
 }

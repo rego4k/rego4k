@@ -7,6 +7,7 @@ import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.values.*
 import rego4k.evaluator.Evaluator
+import rego4k.evaluator.ValueContinuation
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.RuleEvaluation
@@ -17,9 +18,12 @@ import rego4k.parser.body
 // Complete rules, the `else` chain, and the recursion check of each evaluation of rules.
 
 /**
- * The value of the complete rules of [node] at the data path [prefix], or null if it is undefined. The value is cached
- * in [ctx]. All the solutions of all the rules must give the same value. If not, it is a conflict.
- * If there is no solution, the value comes from the `default` rule, if there is one.
+ * Evaluates the complete rules of [node] at the data path [prefix], and calls [k] with their value. If the value is
+ * undefined, [k] is not called. The value is cached in [ctx]. As in OPA (`evalVirtualComplete`):
+ * - The evaluator calls [k] at the first solution of the rules, and caches its value. Then it evaluates the other
+ *   solutions. Each one must give the same value. If not, it is a conflict. Thus an error in [k] comes before a conflict.
+ * - If the rules can only give one value (see [earlyExit]), the evaluator stops after the first solution.
+ * - If there is no solution, the value comes from the `default` rule, if there is one.
  *
  * ```rego
  * p := 1
@@ -28,28 +32,49 @@ import rego4k.parser.body
  * q := 1
  * q := 2                # conflict: "rule data.example.q produced conflicting values"
  *
+ * allow if true
+ * allow if 1 / 0 == 1   # allow is true: the evaluator stops after the first rule, so the error does not occur
+ *
  * default allow := false
  * allow if input.admin  # allow is false if input.admin is not true
  * ```
  */
-internal fun Evaluator.completeValue(node: RuleNode, prefix: List<Value>, ctx: Ctx): Value? {
+internal fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Value>, ctx: Ctx, k: ValueContinuation): Boolean {
     val evaluation: RuleEvaluation = node to emptyList()
-    return ctx.ruleValues.getOrCompute(evaluation) {
-        evaluateOnce(evaluation, ctx, { "rule ${ruleName(prefix)}" }) {
-            var result: Value? = null
-            for (r in node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }) {
-                evalRuleChain(r, ctx) { v ->
-                    if (result != null && result != v) throw RegoException.conflict(r.rule.location, "rule ${ruleName(prefix)} produced conflicting values")
-                    result = v
-                    true
+    if (evaluation in ctx.ruleValues) return ctx.ruleValues[evaluation]?.let(k) ?: true
+    return evaluateOnce(evaluation, ctx, { "rule ${ruleName(prefix)}" }) {
+        val rules = node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }
+        val stopAtFirst = earlyExit(rules)
+        var first: Value? = null
+        var more = true
+        for (r in rules) {
+            evalRuleChain(r, ctx) { v ->
+                if (first == null) {
+                    first = v
+                    ctx.ruleValues.put(evaluation, v)
+                    more = k(v)
+                } else if (first != v) {
+                    throw RegoException.conflict(r.rule.location, "rule ${ruleName(prefix)} produced conflicting values")
                 }
+                !stopAtFirst
             }
-            if (result == null) {
-                for (d in node.rules.filter { it.isDefault }) evalRuleChain(d, ctx) { v -> result = v; false }
-            }
-            result
+            if (stopAtFirst && first != null) break
         }
+        if (first == null) {
+            node.rules.firstOrNull { it.isDefault }?.let { d ->
+                evalRuleChain(d, ctx) { v -> first = v; ctx.ruleValues.put(evaluation, v); more = k(v); false }
+            }
+        }
+        if (first == null) ctx.ruleValues.put(evaluation, null)
+        more
     }
+}
+
+/** The value of the complete rules of [node] at the data path [prefix], or null if it is undefined. See [evalCompleteRules]. */
+internal fun Evaluator.completeValue(node: RuleNode, prefix: List<Value>, ctx: Ctx): Value? {
+    var value: Value? = null
+    evalCompleteRules(node, prefix, ctx) { value = it; true }
+    return value
 }
 
 /**
@@ -63,11 +88,11 @@ internal fun Evaluator.completeValue(node: RuleNode, prefix: List<Value>, ctx: C
  * ```
  */
 internal inline fun <V> evaluateOnce(evaluation: RuleEvaluation, ctx: Ctx, name: () -> String, compute: () -> V): V {
-    if (!ctx.query.inProgress.add(evaluation)) throw RegoException(RegoException.RECURSION, "${name()} is recursive")
+    if (!ctx.inProgress.add(evaluation)) throw RegoException(RegoException.RECURSION, "${name()} is recursive")
     try {
         return compute()
     } finally {
-        ctx.query.inProgress.remove(evaluation)
+        ctx.inProgress.remove(evaluation)
     }
 }
 

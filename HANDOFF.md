@@ -232,6 +232,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     A partial rule with a var in its head ref includes the rules of the nodes below it. OPA ignores the `default`
     rules and the `else` branches there.
   - A ref with a pattern takes the keys of the base data first, then the keys of the rules.
+  - Complete rules and functions call the continuation at their first solution, and cache its value. Then they
+    evaluate the other solutions to find conflicts (`evalVirtualComplete`, `evalFunc`). If all the rules have the same
+    constant value, the evaluator stops after the first solution (`IndexResult.EarlyExit`, `rules/EarlyExit.kt`).
+  - The cache key of a function call has the args, not the output argument. The output argument is unified with the
+    head value before the body, as in OPA.
+  - Each `Ctx` has its own recursion check. A function mock runs with no mocks, as in OPA.
   - If base data and rules have the same path, the base data wins. OPA rejects such a policy.
   - Packages and the parents of functions exist as `{}`.
 - `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib` from the builtins of the categories.

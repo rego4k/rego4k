@@ -44,15 +44,22 @@ internal class Ctx(
     /** The values of data documents by path, for example `["example", "allow"]`. See [docValue]. */
     val docValues = Cache<List<Value>, Value>()
 
-    /** The value of each evaluation of rules. See [rego4k.evaluator.rules.completeValue] and [rego4k.evaluator.rules.partialValue]. */
+    /** The value of each evaluation of rules. See [rego4k.evaluator.rules.evalCompleteRules] and [rego4k.evaluator.rules.partialValue]. */
     val ruleValues = Cache<RuleEvaluation, Value>()
 
     /** The virtual document of each node that has no rules. See [rego4k.evaluator.documents.virtualDoc]. */
     val virtualDocs = Cache<RuleNode, Value>()
 
     /**
-     * The result of each user function call, by (function path, args, expected output). The expected output is null if
-     * the call has no output argument that can be evaluated. See [callUserFunction].
+     * The evaluations of rules and functions that the evaluator computes now in this context. If an evaluation needs
+     * itself, it is in this set already. Then the evaluator stops with a recursion error (see [rego4k.evaluator.rules.evaluateOnce]).
+     * A `with` context has its own set, as OPA has no recursion check at run time: the compiler rejects recursion.
+     *
+     * ```rego
+     * q := input.x
+     * p := [q, q with input.x as 2]
+     * # The second q is not a recursion: it is a new evaluation of q in a child context.
+     * ```
      */
-    val functionResults = Cache<Triple<List<String>, List<Value>, Value?>, Value>()
+    val inProgress = HashSet<RuleEvaluation>()
 }

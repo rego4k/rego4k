@@ -71,8 +71,8 @@ internal fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: 
         for ((i, pair) in pairs.withIndex()) {
             val (x, y) = pair
             val simple = when {
-                isSimplePattern(x) && canEval(y, env) && bindsNoVar(y, env) -> y to x
-                isSimplePattern(y) && canEval(x, env) && bindsNoVar(x, env) -> x to y
+                isSimplePattern(x) && canEval(y, env) && evaluatesInLoop(y, env) -> y to x
+                isSimplePattern(y) && canEval(x, env) && evaluatesInLoop(x, env) -> x to y
                 else -> null
             }
             if (simple == null) {
@@ -107,8 +107,12 @@ private fun Evaluator.unifyPairsInOrder(pairs: List<Pair<Term, Term>>, ctx: Ctx,
 /** A constant, or a var that is not `input` or `data`. It matches a value in at most one way. See [matchSimple]. */
 private fun isSimplePattern(t: Term) = t is Scalar || (t is Var && t.name != "input" && t.name != "data")
 
-/** True if the evaluation of [t] binds no var: each var in a ref path of [t] is bound. */
-private fun bindsNoVar(t: Term, env: Env) = refPathVars(t).all { env.isBound(it) }
+/**
+ * True if the unification can evaluate [t] in its loop: the evaluation of [t] binds no var (each var in a ref path of
+ * [t] is bound), and does not read rules.
+ * A term that reads rules continues the unification at the first value of the rules, as in OPA (see [readsRules]).
+ */
+private fun evaluatesInLoop(t: Term, env: Env) = refPathVars(t).all { env.isBound(it) } && !readsRules(t)
 
 /** Matches the simple pattern [t] against [v]. Binds [t] if it is an unbound var. Returns false if they do not match. */
 private fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {

@@ -1,4 +1,4 @@
-# A query binds the output argument of a user function.
+# User functions: the output argument, early exit, and the cache of the values.
 # The expected results come from OPA 1.23.0.
 cases:
 - note: "functions/output argument in a query"
@@ -86,3 +86,32 @@ cases:
     f(x) := 1 if x > 0
   query: "data.p.f(5, 0)"
   want_result: [{}]
+- note: "functions/early exit skips the error of the next rule"
+  modules:
+  - |
+    package p
+    f(x) := true if x > 0
+    f(x) := true if 1 / 0 == x
+  query: "y := data.p.f(1)"
+  strict_error: true
+  want_result: [{"y": true}]
+- note: "functions/the cache key has no output argument"
+  modules:
+  - |
+    package p
+    f(x) := y if some y in x
+    r if {
+      f([1, 2], 1)
+      f([1, 2]) == 1
+    }
+  query: "y := data.p.r"
+  want_result: [{"y": true}]
+- note: "functions/a mock function reads the rule that calls the mocked function"
+  modules:
+  - |
+    package p
+    f(x) := 1
+    g(x) := r + 10
+    r := f(0)
+  query: "y := data.p.r with data.p.f as data.p.g"
+  want_result: [{"y": 11}]

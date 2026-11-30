@@ -11,6 +11,9 @@ import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.rules.evaluateOnce
+import rego4k.evaluator.rules.earlyExit
+import rego4k.evaluator.contexts.RuleEvaluation
+import rego4k.ast.sources.Location
 import rego4k.parser.body
 
 // Calls: builtins, user functions and `with` overrides of functions.
@@ -67,8 +70,7 @@ internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: 
         val path = name.removePrefix("data.").split('.')
         val node = root.find(path)
         if (node != null && node.hasFunctions) {
-            val v = callUserFunction(path, node, args, expected, ctx) ?: return true
-            return k(v)
+            return callUserFunction(path, node, args, expected, ctx, k)
         }
     }
     return callBuiltin(name, args, call, ctx, k)
@@ -114,14 +116,16 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
 }
 
 /**
- * Calls the user function at the data [path] with [args]. Returns its value, or null if it is undefined.
- * The result is cached in [ctx] for each (path, args).
- *
- * For each function rule, the evaluator unifies the arg terms of the head with [args], then evaluates the body.
- * The `else` chain of each rule works as for other rules (see [evalRuleChain]).
- * All the solutions of all the rules must give the same value. If not, it is a conflict.
- * If there is no solution, the value comes from the `default` function, if there is one.
- * If the function needs itself, also in a `with` context, the evaluator stops with a recursion error.
+ * Calls the user function at the data [path] with [args], and gives its value to [k]. If the value is undefined, [k] is
+ * not called. The value is cached in [ctx] for each (function, args), as in OPA (`evalFunc`):
+ * - For each function rule, the evaluator unifies the arg terms of the head with [args]. If the call has an output
+ *   argument with the value [output], the evaluator also unifies the value of the head with it. Then it evaluates the body.
+ *   The `else` chain of each rule works as for other rules.
+ * - At the first solution, the evaluator calls [k]. Each other solution must give the same value. If not, it is a conflict.
+ * - If all the rules have the same constant value (see [earlyExit]), the evaluator stops after the first solution.
+ * - If there is no solution, the value comes from the `default` function, if there is one.
+ * - The cache key does not have the output argument, as in OPA. Thus a call with an output argument can cache a value
+ *   that another call then uses.
  *
  * ```rego
  * f(x) := x + 1
@@ -129,59 +133,56 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
  * # f(1): the first rule gives 2. The second rule has no solution. The result is 2.
  * # f(11): the rules give 12 and 13. It is a conflict.
  *
- * first([a, _]) := a
- * # first([1, 2]): the arg pattern [a, _] binds a = 1. The result is 1. first(5) is undefined.
+ * g(x) := input.values[_]
+ * # g(1, 3): the head value is 3 before the body runs. Thus only the item 3 is a solution, and there is no conflict.
  *
  * default limit(_) := 10
  * limit(x) := 20 if x == "big"
  * # limit("small"): the rule has no solution, so the result is the default, 10.
  * ```
  */
-internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, expected: Value?, ctx: Ctx): Value? =
-    ctx.functionResults.getOrCompute(Triple(path, args, expected)) {
-        evaluateOnce(node to args, ctx, { "function data.${path.joinToString(".")}" }) { functionValue(path, node, args, expected, ctx) }
+internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, output: Value?, ctx: Ctx, k: ValueContinuation): Boolean {
+    val evaluation: RuleEvaluation = node to args
+    ctx.ruleValues[evaluation]?.let { return k(it) }
+    return evaluateOnce(evaluation, ctx, { "function data.${path.joinToString(".")}" }) {
+        val rules = node.rules.filter { it.kind == RuleKind.FUNCTION && !it.isDefault }
+        val stopAtFirst = earlyExit(rules)
+        var first: Value? = null
+        var more = true
+        fun solution(v: Value, location: Location?): Boolean {
+            ctx.ruleValues.put(evaluation, v)
+            if (first == null) {
+                first = v
+                more = k(v)
+            } else if (first != v) {
+                throw RegoException.conflict(location, "function data.${path.joinToString(".")} produced conflicting values for the same inputs")
+            }
+            return !stopAtFirst
+        }
+        for (r in rules) {
+            for (branch in r.elseChain) {
+                var any = false
+                evalFunctionBranch(branch.head, branch.body, args, output, ctx) { v -> any = true; solution(v, r.rule.location) }
+                if (any) break
+            }
+            if (stopAtFirst && first != null) break
+        }
+        if (first == null) {
+            node.rules.firstOrNull { it.kind == RuleKind.FUNCTION && it.isDefault }?.let { d ->
+                evalFunctionBranch(d.rule.head, emptyList(), args, output, ctx) { v -> solution(v, d.rule.location); false }
+            }
+        }
+        more
     }
+}
 
 /**
- * The value of the function at [path] for [args], or null. See [callUserFunction].
- *
- * If the call has an output argument with the value [expected], a branch gives a value only if it is [expected], as in OPA.
- * OPA unifies the output argument with the value of the head before it evaluates the body. Thus a function that
- * gives more than one value is not a conflict, if only one of its values is [expected]:
- * ```rego
- * f(x) := input.values[_]                 # one value for each item
- * data.p.f(1, 3)                          # true if 3 is an item: no conflict, as in OPA
- * data.p.f(1, y)                          # y is unbound: a conflict if input.values has two different items
- * ```
- * A branch whose value is not [expected] gives no result, so the next `else` branch or the `default` rule can apply.
+ * Evaluates one branch of a function with [args]: unifies the arg terms of the [head] with [args], and the value of the
+ * [head] with the [output], if the call has one. Then it evaluates the [body], and calls [emit] with each value of the head.
  */
-private fun Evaluator.functionValue(path: List<String>, node: RuleNode, args: List<Value>, expected: Value?, ctx: Ctx): Value? {
-    val rules = node.rules.filter { it.kind == RuleKind.FUNCTION }
-    var result: Value? = null
-    for (r in rules.filter { !it.isDefault }) {
-        for (branch in r.elseChain) {
-            var any = false
-            val env = Env()
-            unifyItems(branch.head.args!!, args, 0, ctx, env) {
-                evalBody(branch.body, 0, ctx, env) {
-                    evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env) { v ->
-                        if (expected != null && v != expected) return@evalTerm true
-                        any = true
-                        if (result != null && result != v) throw RegoException.conflict(
-                            r.rule.location, "function data.${path.joinToString(".")} produced conflicting values for the same inputs",
-                        )
-                        result = v
-                        true
-                    }
-                }
-            }
-            if (any) break
-        }
-    }
-    if (result == null) {
-        rules.firstOrNull { it.isDefault }?.let { d ->
-            evalTerm(d.rule.head.value ?: Scalar(Bool.TRUE), ctx, Env()) { v -> if (expected == null || v == expected) result = v; false }
-        }
-    }
-    return result
+private fun Evaluator.evalFunctionBranch(head: Head, body: Body, args: List<Value>, output: Value?, ctx: Ctx, emit: ValueContinuation): Boolean {
+    val env = Env()
+    val value = head.value ?: Scalar(Bool.TRUE)
+    val evalBranch = { evalBody(body, 0, ctx, env) { evalTerm(value, ctx, env, emit) } }
+    return unifyItems(head.args!!, args, 0, ctx, env) { if (output == null) evalBranch() else unifyValue(value, output, ctx, env, evalBranch) }
 }

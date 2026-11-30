@@ -91,3 +91,6 @@ cases:
   data: {"d": {"a": {"a": "b", "c": true}}}
   query: "x := data.d.a.a with data.d.a as {\"e\": 0}"
   want_result: []
+- note: "data-refs/a number key does not find a string key in the value of a with override"
+  query: "x := data.q[1] with data.q as {\"1\": \"a\"}"
+  want_result: []

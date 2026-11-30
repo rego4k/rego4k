@@ -1,0 +1,70 @@
+# Complete rules, as OPA evaluates them (`evalVirtualComplete`):
+# - The rest of the query continues at the first solution of the rules. Thus its errors come before a conflict.
+# - If all the rules have the same constant value, OPA stops after the first solution, and the errors of the other
+#   rules do not occur (early exit).
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "complete-rules/early exit skips the error of the next rule"
+  modules:
+  - |
+    package p
+    allow if true
+    allow if 1 / 0 == 1
+  query: "y := data.p.allow"
+  strict_error: true
+  want_result: [{"y": true}]
+- note: "complete-rules/early exit skips a conflict"
+  modules:
+  - |
+    package p
+    c := x if some x in [1, 2]
+    allow if true
+    allow if c == 1
+  query: "y := data.p.allow"
+  want_result: [{"y": true}]
+- note: "complete-rules/early exit with equal constant collections"
+  modules:
+  - |
+    package p
+    r := [1] if true
+    r := [1] if 1 / 0 == 1
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: [{"x": [1]}]
+- note: "complete-rules/no early exit if an else branch has another value"
+  modules:
+  - |
+    package p
+    s := 1 if false
+    else := 2
+    s := 2 if 1 / 0 == 1
+  query: "y := data.p.s"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "complete-rules/an error of the query comes before a conflict"
+  modules:
+  - |
+    package p
+    r := "a"
+    r := "b"
+  query: "x := to_number(data.p.r)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "to_number: strconv.ParseFloat: parsing \"a\": invalid syntax"
+- note: "complete-rules/a conflict after an undefined query"
+  modules:
+  - |
+    package p
+    r := "a"
+    r := "b"
+  query: "x := to_number(data.p.r)"
+  want_error_code: eval_conflict_error
+- note: "complete-rules/a conflict under not"
+  modules:
+  - |
+    package p
+    r := "a"
+    r := "b"
+  query: "not data.p.r"
+  want_error_code: eval_conflict_error
