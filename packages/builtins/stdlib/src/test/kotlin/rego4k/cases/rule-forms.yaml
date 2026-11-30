@@ -1,0 +1,137 @@
+# The forms of rules that the parser accepts and rejects. The expected results come from OPA 1.23.0.
+cases:
+- note: "ruleforms/a body in braces without if is a parse error"
+  modules:
+  - |
+    package p
+    r := 1 { true }
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "`if` keyword is required before rule body"
+- note: "ruleforms/a function body in braces without if is a parse error"
+  modules:
+  - |
+    package p
+    f(x) { true }
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "`if` keyword is required before function body"
+- note: "ruleforms/a body in braces on the next line without if is a parse error"
+  modules:
+  - |
+    package p
+    r
+    { true }
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "`if` keyword is required before rule body"
+- note: "ruleforms/an else body in braces without if is a parse error"
+  modules:
+  - |
+    package p
+    r := 1 if false else = 2 { true }
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "`if` keyword is required before rule body"
+- note: "ruleforms/more bodies after a body make rules with the same head"
+  modules:
+  - |
+    package p
+    a if { false } { true }
+    b := 1 if { false } { true }
+    f(_) := 1 if { false } { true }
+    s contains 1 if { true } { true }
+  query: "r := [data.p.a, data.p.b, data.p.f(1), data.p.s]"
+  want_result: [{"r":[true,1,1,[1]]}]
+- note: "ruleforms/an else branch needs a body before it"
+  modules:
+  - |
+    package p
+    r := 1 else := 2
+  query: "true"
+  want_error_code: rego_parse_error
+- note: "ruleforms/an else branch on a multi-value rule is a parse error"
+  modules:
+  - |
+    package p
+    s contains 1 if false else := 2
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "else keyword cannot be used on multi-value rules"
+- note: "ruleforms/an else branch on a rule with a var in the head is a parse error"
+  modules:
+  - |
+    package p
+    a[x] := 1 if { x := "y"; false } else := 2
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "else keyword cannot be used on rules with variables in head"
+- note: "ruleforms/an else branch without a value and a body is a parse error"
+  modules:
+  - |
+    package p
+    r if false else
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "expected else value term or rule body"
+- note: "ruleforms/a default value with a call is a parse error"
+  modules:
+  - |
+    package p
+    default r := 1 + 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "illegal default rule (value cannot contain call)"
+- note: "ruleforms/a default value with a ref is a parse error"
+  modules:
+  - |
+    package p
+    default r := [input.x]
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "illegal default rule (value cannot contain ref)"
+- note: "ruleforms/a default argument that is not a var is a parse error"
+  modules:
+  - |
+    package p
+    default f(1) := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "illegal default rule (arguments cannot contain number)"
+- note: "ruleforms/a repeated default argument is a parse error"
+  modules:
+  - |
+    package p
+    default f(x, x) := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "illegal default rule (arguments cannot be repeated x)"
+- note: "ruleforms/a default rule without a value is true"
+  modules:
+  - |
+    package p
+    default r
+  query: "r := data.p.r"
+  want_result: [{"r":true}]
+- note: "ruleforms/a default rule for a contains rule is a parse error"
+  modules:
+  - |
+    package p
+    default s contains 1
+  query: "true"
+  want_error_code: rego_parse_error
+- note: "ruleforms/contains in a function head is a parse error"
+  modules:
+  - |
+    package p
+    f(x) contains 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "the contains keyword can only be used with multi-value rule definitions"
+- note: "ruleforms/a contains rule with a value is a parse error"
+  modules:
+  - |
+    package p
+    s contains 1 := 2
+  query: "true"
+  want_error_code: rego_parse_error

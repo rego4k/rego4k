@@ -24,7 +24,10 @@ sealed interface Rule {
     val head: Head
     val location: Location?
 
-    /** The source text of the rule, with its `else` branches. An `else` branch has no span of its own. */
+    /**
+     * The source text of the rule, with its `else` branches. An `else` branch has no span of its own.
+     * A rule of a more body (`p if { a } { b }`) has no span: the span of the first rule holds all the bodies.
+     */
     val span: Span?
     /**
      * The normalised `# METADATA` annotations of the rule, if it has them.

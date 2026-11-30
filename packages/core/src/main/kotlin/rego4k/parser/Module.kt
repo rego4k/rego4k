@@ -35,8 +35,9 @@ internal fun Grammar.parseModule(builtins: Builtins): Module {
     val pkg = Parser { input ->
         packageDecl.parse(input)?.also { packageSpan = Span(input.offset, it.nextInput.offset) }
     }
-    val (ref, statements) = parseAll(inOrder(pkg, zeroOrMore(inOrder(space, statement).map { (_, s) -> s })))
-    val annotations = annotations(listOf(packageSpan!!) + statements, builtins)
+    val (ref, statements) = parseAll(inOrder(pkg, zeroOrMore(inOrder(space, statement).map { (_, s) -> s }))).let { (ref, s) -> ref to s.flatten() }
+    // A rule of a more body has no span and no annotations. The block above the statement belongs to the first rule.
+    val annotations = annotations(listOf(packageSpan!!) + statements.filter { it !is Rule || it.span != null }, builtins)
     return Module(
         pkg = ref,
         imports = statements.filterIsInstance<Import>(),
@@ -94,8 +95,8 @@ private val Grammar.packageKey: Parser<Term> by parser {
     )
 }
 
-/** An [Import] or a [Rule]. */
-private val Grammar.statement: Parser<Any> by parser { oneOf(importDecl, defaultRule, definedRule) }
+/** An [Import], a default [Rule], or the rules of [definedRules]. */
+private val Grammar.statement: Parser<List<Any>> by parser { oneOf(importDecl.map { listOf(it) }, defaultRule.map { listOf(it) }, definedRules) }
 
 private fun withAnnotations(r: Rule, a: Value): Rule = when (r) {
     is Rule.Default -> r.copy(annotations = a)

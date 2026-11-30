@@ -2,11 +2,11 @@ package rego4k.parser
 
 import rego4k.ast.sources.Location
 
+import parser4k.Input
 import parser4k.Output
 import parser4k.Parser
 import parser4k.inOrder
 import parser4k.map
-import parser4k.oneOf
 import parser4k.optional
 import rego4k.values.Bool
 import rego4k.errors.RegoException
@@ -14,80 +14,135 @@ import rego4k.ast.Body
 import rego4k.ast.Head
 import rego4k.ast.Rule
 import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.ArrayTerm
+import rego4k.ast.terms.Call
+import rego4k.ast.terms.ObjectTerm
+import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.Term
+import rego4k.ast.terms.Var
+import rego4k.ast.terms.typeName
+import rego4k.ast.traversals.collectVars
 import rego4k.parser.terms.term
 import rego4k.ast.sources.Span
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.keyword
-import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 
-/** `default p := value`, or `default f(x) := value`. */
+/**
+ * `default p := value`, `default f(x) := value`, or `default p` (the value is true).
+ * As in OPA, the value cannot contain a var, a ref or a call, and the arguments must be different vars.
+ */
 internal val Grammar.defaultRule: Parser<Rule> by parser {
     Parser { input ->
-        val out = inOrder(keyword("default"), space, headRef, optional(functionArgs), headValue).parse(input) ?: return@Parser null
-        val (_, _, ref, args, value) = out.payload
-        val (assign, v) = value
-        val span = Span(input.offset, out.nextInput.offset)
-        val head = Head(ref, args?.let(::functionArgsOrNull), key = null, value = v, assign = assign)
-        Output(Rule.Default(head, location = location(input.offset), span = span), out.nextInput)
+        val out = inOrder(keyword("default"), space, headRef, optional(functionArgs), optional(headValue)).parse(input) ?: return@Parser null
+        val (_, _, ref, parens, value) = out.payload
+        val loc = location(input.offset)
+        val args = parens?.let(::functionArgsOrNull)
+        val (assign, v) = value ?: (false to Scalar(Bool.TRUE).takeIf { ref.path.size != 1 || args != null })
+        if (v == null) throw RegoException.parse(loc, "illegal default rule (must have a value)")
+        notConstant(v)?.let { throw RegoException.parse(loc, "illegal default rule (value cannot contain ${it.typeName})") }
+        val names = HashSet<String>()
+        for (arg in args.orEmpty()) {
+            if (arg !is Var) throw RegoException.parse(loc, "illegal default rule (arguments cannot contain ${arg.typeName})")
+            if (!names.add(arg.name)) throw RegoException.parse(loc, "illegal default rule (arguments cannot be repeated ${arg.name})")
+        }
+        val head = Head(ref, args, key = null, value = v, assign = assign)
+        Output(Rule.Default(head, location = loc, span = Span(input.offset, out.nextInput.offset)), out.nextInput)
     }
 }
 
 /** The arguments of a function, or null if the rule is not a function. As in OPA, `f() := 1` is not a function. */
 private fun functionArgsOrNull(args: List<Term>): List<Term>? = args.ifEmpty { null }
 
+/** The first var, ref or call in [t], outside comprehensions. */
+private fun notConstant(t: Term): Term? = when (t) {
+    is Var, is Ref, is Call -> t
+    is ArrayTerm -> t.items.firstNotNullOfOrNull(::notConstant)
+    is SetTerm -> t.items.firstNotNullOfOrNull(::notConstant)
+    is ObjectTerm -> t.entries.firstNotNullOfOrNull { (k, v) -> notConstant(k) ?: notConstant(v) }
+    else -> null
+}
+
 /**
- * A rule with a body: `p := v if { ... }`, `p contains x if { ... }`, `f(x) := y if { ... }`, `p if { ... }`, ...
+ * A rule that is not a default: `p := v if { ... }`, `p contains x if { ... }`, `f(x) := y if { ... }`, `p if { ... }`, ...
  * Each part of the head is optional, but the rule must have at least one of: arguments, `contains`, a value, a body.
- * `else` branches can come after the rule.
+ *
+ * After a body, `else` branches or more bodies can come. Each more body makes a rule with the same head:
+ * `p if { a } { b }` is the same as `p if { a }` and `p if { b }`. Thus this parser gives a list of rules.
+ * As in OPA, a body in braces must come after `if`, except a body that comes after a body.
  */
-internal val Grammar.definedRule: Parser<Rule> by parser {
+internal val Grammar.definedRules: Parser<List<Rule>> by parser {
     Parser { input ->
         val loc = location(input.offset)
         val ref = headRef.parse(input) ?: return@Parser null
         var cur = ref.nextInput
         val parens = functionArgs.parse(cur)?.also { cur = it.nextInput }
-        val contains = inOrder(space, keyword("contains"), space, term).parse(cur)?.also { cur = it.nextInput }
-        val value = headValue.parse(cur)?.also { cur = it.nextInput }
-        val body = ruleBody.parse(cur)?.also { cur = it.nextInput }
-        if (contains == null && value == null && body == null) {
-            if (parens == null) return@Parser fail(cur, "rule")
-            if (parens.payload.isEmpty()) throw RegoException.parse(loc, "rule argument list must take at least one argument")
-        }
         val args = parens?.payload?.let(::functionArgsOrNull)
+        val contains = inOrder(space, keyword("contains")).parse(cur)?.let { keyword ->
+            if (parens != null) throw RegoException.parse(
+                location(space.parse(cur)!!.nextInput.offset),
+                "unexpected contains keyword: the contains keyword can only be used with multi-value rule definitions " +
+                    "(e.g., ${src.substring(input.offset, ref.nextInput.offset)} contains <VALUE> { ... })",
+            )
+            inOrder(space, term).parse(keyword.nextInput)?.also { cur = it.nextInput }?.payload?.second
+        }
+        val value = (if (contains == null) headValue.parse(cur) else null)?.also { cur = it.nextInput }?.payload
+        val head = Head(ref.payload, args, key = contains, value = value?.second, assign = value?.first ?: false)
+        val kind = if (args != null) "function" else "rule"
+
+        val body = ruleBody(kind, loc).parse(cur)?.also { cur = it.nextInput }?.payload
+        if (body == null) {
+            if (contains == null && value == null) {
+                if (parens == null) return@Parser fail(cur, "rule")
+                if (parens.payload.isEmpty()) throw RegoException.parse(loc, "rule argument list must take at least one argument")
+            }
+            return@Parser Output(listOf(Rule.Defined(head, emptyList(), location = loc, span = Span(input.offset, cur.offset))), cur)
+        }
+
         val elses = mutableListOf<Else>()
         while (true) {
-            val e = elseClause.parse(cur) ?: break
+            val at = space.parse(cur)!!.nextInput
+            if (keyword("else").parse(at) == null) break
+            if (head.ref.path.any { hasVars(it) }) throw RegoException.parse(location(at.offset), "else keyword cannot be used on rules with variables in head")
+            if (contains != null) throw RegoException.parse(location(at.offset), "else keyword cannot be used on multi-value rules")
+            val e = elseClause(kind).parse(at)!!
             elses += e.payload
             cur = e.nextInput
         }
-
-        val head = Head(
-            ref = ref.payload,
-            args = args,
-            key = contains?.payload?.let { (_, _, _, key) -> key },
-            value = value?.payload?.second,
-            assign = value?.payload?.first ?: false,
-        )
         // Each `else` branch is a rule with the same head and its own value (true if it has none) and body.
         val elseRule = elses.foldRight(null as Rule.Defined?) { branch, next ->
             val (assign, v) = branch.value ?: (false to Scalar(Bool.TRUE))
             Rule.Defined(head.copy(value = v, assign = assign), branch.body, elseRule = next, location = branch.location)
         }
-        Output(Rule.Defined(head, body?.payload ?: emptyList(), elseRule = elseRule, location = loc, span = Span(input.offset, cur.offset)), cur)
+        val chained = mutableListOf<Rule>()
+        while (true) {
+            val at = space.parse(cur)!!.nextInput
+            val more = braceBody.parse(at) ?: break
+            if (elseRule != null) throw RegoException.parse(location(at.offset), "expected else keyword")
+            // The span of the first rule holds the source text of all the bodies.
+            chained += Rule.Defined(head, more.payload, location = location(at.offset))
+            cur = more.nextInput
+        }
+        val first = Rule.Defined(head, body, elseRule = elseRule, location = loc, span = Span(input.offset, cur.offset))
+        Output(listOf(first) + chained, cur)
     }
 }
 
-/** `if { ... }`, `if expression`, or `{ ... }` on the same line. */
-private val Grammar.ruleBody: Parser<Body> by parser {
-    oneOf(
-        inOrder(space, keyword("if"), space, ifBody).map { (_, _, _, body) -> body },
-        inOrder(lineSpace, braceBody).map { (_, body) -> body },
-    )
+/** True if [t] has a var. */
+private fun hasVars(t: Term): Boolean = HashSet<String>().also { collectVars(t, it, true) }.isNotEmpty()
+
+/**
+ * `if { ... }` or `if expression`. A body in braces without `if` is the error of OPA, at [location].
+ * [kind] is `rule` or `function`, for the message.
+ */
+private fun Grammar.ruleBody(kind: String, location: Location): Parser<Body> = Parser { input ->
+    val at = space.parse(input)!!.nextInput
+    keyword("if").parse(at)?.let { kw -> return@Parser inOrder(space, ifBody).map { (_, body) -> body }.parse(kw.nextInput) }
+    braceBody.parse(at)?.let { throw RegoException.parse(location, "`if` keyword is required before $kind body") }
+    null
 }
 
 /**
@@ -101,17 +156,19 @@ private val Grammar.ifBody: Parser<Body> by parser {
     }
 }
 
-/** An `else` branch: an optional value (`:=` or `=`) and an optional body. */
-/** An `else` branch. [location] is the location of the `else` keyword, as in OPA. */
+/** An `else` branch: an optional value (`:=` or `=`) and an optional body. [location] is the location of the `else` keyword, as in OPA. */
 private class Else(val value: Pair<Boolean, Term>?, val body: Body, val location: Location)
 
-private val Grammar.elseClause: Parser<Else> by parser {
-    Parser { input ->
-        val e = inOrder(space, keyword("else")).parse(input) ?: return@Parser null
-        var cur = e.nextInput
-        val value = headValue.parse(cur)?.also { cur = it.nextInput }
-        val body = ruleBody.parse(cur)?.also { cur = it.nextInput }
-        val at = space.parse(input)!!.nextInput.offset
-        Output(Else(value?.payload, body?.payload ?: emptyList(), location(at)), cur)
+/** An `else` branch at [input], which starts with the `else` keyword. As in OPA, it has a value, a body or both. */
+private fun Grammar.elseClause(kind: String): Parser<Else> = Parser { input ->
+    val loc = location(input.offset)
+    var cur: Input = keyword("else").parse(input)!!.nextInput
+    val value = headValue.parse(cur)?.also { cur = it.nextInput }
+    val body = ruleBody(kind, loc).parse(cur)?.also { cur = it.nextInput }
+    if (value == null && body == null) {
+        val at = space.parse(cur)!!.nextInput
+        val found = if (at.offset >= src.length) "eof" else src.substring(at.offset).takeWhile { !it.isWhitespace() }
+        throw RegoException.parse(location(at.offset), "unexpected $found token: expected else value term or rule body")
     }
+    Output(Else(value?.payload, body?.payload ?: emptyList(), loc), cur)
 }
