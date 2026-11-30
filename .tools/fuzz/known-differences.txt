@@ -90,10 +90,9 @@ g1-1307/original	VALUES	19fb19cdf7e1
 g1-1307/reversed	VALUES	19fb19cdf7e1
 g1-1307/strict	OPA_ERROR	cbe5e18b2c1c
 g1-1307/withs-reversed	VALUES	19fb19cdf7e1
-g1-1313/in-rule	VALUES	f72ce0ca985b
-g1-1313/original	VALUES	fdaa0443d31f
-g1-1313/strict	OPA_ERROR	2c1c281c5354
-g1-1313/swapped	VALUES	fdaa0443d31f
+g1-1313/original	VALUES	8fd7100d8bd0
+g1-1313/strict	OPA_ERROR	e92de5072c09
+g1-1313/swapped	VALUES	8fd7100d8bd0
 g1-1315/strict	OPA_ERROR	afeee3c6b997
 g1-1318/in-rule	OPA_ERROR	c1d96f56600e
 g1-1318/original	OPA_ERROR	c1d96f56600e

@@ -19,6 +19,12 @@ cases:
 - note: "json-text/a number key keeps its text, and the first of two equal keys stays"
   query: "x := json.marshal([{1.0: 1}, object.remove({-0.0: 2}, [\"a\"]), {1.0: 2, 1: 3}])"
   want_result: [{"x":"[{\"1.0\":1},{\"-0.0\":2},{\"1.0\":3}]"}]
+- note: "json-text/a composite key is compact JSON, and of two equal JSON keys the later key in the order of values wins"
+  query: "x := json.marshal([{1: 2, \"1\": 3}, {{1,2}: 1}, {{\"a\": [1.0, \"b\"]}: 1}, {[set()]: 1}, {[\"a<b\"]: 1}, {null: 1, true: 2}])"
+  want_result: [{"x":"[{\"1\":3},{\"[1,2]\":1},{\"{\\\"a\\\":[1.0,\\\"b\\\"]}\":1},{\"[[]]\":1},{\"[\\\"a\\\\u003cb\\\"]\":1},{\"null\":1,\"true\":2}]"}]
+- note: "json-text/json.marshal_with_options writes the keys as json.marshal does"
+  query: "x := json.marshal_with_options({[{\"b\": 1, \"a\": \"<\"}]: 1, \"1\": 2, 1: 3}, {\"pretty\": true, \"indent\": \" \"})"
+  want_result: [{"x":"{\n \"1\": 2,\n \"[{\\\"a\\\":\\\"\\\\u003c\\\",\\\"b\\\":1}]\": 1\n}"}]
 - note: "json-text/sprintf converts a number from its text"
   query: "x := sprintf(\"%d %v %s\", [1e2, 1e-400 * 2, 1e2000])"
   want_result: [{"x":"%!d(float64=100) 0 1e2000"}]

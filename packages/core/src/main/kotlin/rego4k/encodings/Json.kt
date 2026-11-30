@@ -178,7 +178,7 @@ class JsonReader(private val s: String) {
  * The output:
  * - It is compact: there are no spaces. [pretty] gives the indented form of `json.MarshalIndent`.
  * - Object keys are in order of their code points, as Go sorts map keys. A key that is not a string
- *   becomes its Rego text, for example `{1: "a"}` becomes `{"1":"a"}`.
+ *   becomes its JSON text ([keyString]), for example `{1.0: "a", [1]: "b"}` becomes `{"1.0":"a","[1]":"b"}`.
  * - Sets become arrays, in the order of the set.
  * - `<`, `>` and `&` become `\u003c`, `\u003e` and `\u0026` if `escapeHtml` is true, as in Go's `json.Marshal`.
  *   U+2028 and U+2029 always become escapes. Backspace and form feed become `\b` and `\f`, as in Go 1.22 and later.
@@ -196,15 +196,25 @@ object JsonWriter {
             is SetV -> { sb.append('['); v.forEachIndexed { i, x -> if (i > 0) sb.append(','); write(x, sb, escapeHtml) }; sb.append(']') }
             is Obj -> {
                 sb.append('{')
-                v.entries.map { (k, x) -> keyString(k) to x }.sortedWith { a, b -> Str.compareCodePoints(a.first, b.first) }
-                    .forEachIndexed { i, (k, x) -> if (i > 0) sb.append(','); quote(k, sb, escapeHtml); sb.append(':'); write(x, sb, escapeHtml) }
+                jsonEntries(v).entries.forEachIndexed { i, (k, x) -> if (i > 0) sb.append(','); quote(k, sb, escapeHtml); sb.append(':'); write(x, sb, escapeHtml) }
                 sb.append('}')
             }
         }
         return sb
     }
 
-    fun keyString(k: Value) = if (k is Str) k.value else RegoText.format(k)
+    /**
+     * The JSON key of the object key [k], as OPA makes it: a string stays the same, and another value becomes its
+     * compact JSON text, for example `1.0`, `null` or `[1,"a"]`.
+     */
+    fun keyString(k: Value) = if (k is Str) k.value else write(k).toString()
+
+    /**
+     * The entries of [o] with their JSON keys, in the order of the code points of the keys. If two keys have the same
+     * JSON key, for example `1` and `"1"`, the key that is later in the order of values wins, as in OPA.
+     */
+    private fun jsonEntries(o: Obj): Map<String, Value> =
+        o.entries.associate { (k, x) -> keyString(k) to x }.toSortedMap(Str::compareCodePoints)
 
     fun quote(s: String, sb: StringBuilder, escapeHtml: Boolean = true) {
         sb.append('"')
@@ -239,8 +249,7 @@ object JsonWriter {
                 is Obj -> {
                     if (v.isEmpty()) { sb.append("{}"); return }
                     sb.append('{')
-                    v.entries.map { (k, x) -> keyString(k) to x }.sortedWith { a, b -> Str.compareCodePoints(a.first, b.first) }
-                        .forEachIndexed { i, (k, x) -> if (i > 0) sb.append(','); nl(depth + 1); quote(k, sb); sb.append(": "); go(x, depth + 1) }
+                    jsonEntries(v).entries.forEachIndexed { i, (k, x) -> if (i > 0) sb.append(','); nl(depth + 1); quote(k, sb); sb.append(": "); go(x, depth + 1) }
                     nl(depth); sb.append('}')
                 }
                 else -> write(v, sb)
