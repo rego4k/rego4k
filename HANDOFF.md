@@ -133,15 +133,20 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
   - `safety/`: `Safety.kt` orders each body so that an expression comes after the expressions that bind its vars.
     `Outputs.kt` gives the vars that an expression binds. `Evaluable.kt` tells if a term can be evaluated.
 - `eval/`: A CPS evaluator over a mutable Env with undo.
-  - `Evaluator.kt` holds the state and `query`. The other files hold the evaluation as extension functions
-    on `Evaluator`, one file for each part:
-    - `Bodies.kt`: bodies and expressions, `with`, `not`, `every`, `and` and `or`.
+  - `Evaluator.kt` holds the state and `query`. Its KDoc tells how the continuations work. The other files hold
+    the evaluation as extension functions on `Evaluator`, one file for each part:
+    - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`.
+    - `With.kt`: `with` modifiers.
     - `Terms.kt`: terms, comprehensions and template strings.
-    - `Documents.kt`: refs and the data document.
-    - `Rules.kt`: rule values and the `else` chain.
+    - `Refs.kt`: refs, and the walk of a data ref along the rule tree.
+    - `Documents.kt`: the data document, with the base data and the overrides.
+    - `VirtualDocuments.kt`: the documents that the rules make (`DocTree`).
+    - `Rules.kt`: rule values and the `else` chain. `PartialDocBuilder.kt` collects the solutions of partial rules.
     - `Calls.kt`: builtins and user functions.
     - `Unification.kt`: unification.
-  - `Context.kt`: `Env`, and `Ctx`. `Ctx` holds the input, the `with` overrides and the caches.
+  - `Env.kt` holds the bindings with the undo trail. `Ctx.kt` holds the input, the `with` overrides and the caches.
+    `QueryState.kt`, `FunctionOverride.kt` and `Cache.kt` hold the parts of `Ctx`.
+  - `Values.kt` and `RuleNodes.kt` hold small helpers on values and rule nodes.
   - Virtual documents are trees that know their leaves. A rule value is an opaque leaf. Sets merge.
   - If base data and rules have the same path, the base data wins.
   - Packages and the parents of functions exist as `{}`.
@@ -166,7 +171,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
   - The input.
   - The data overrides (path → value).
   - The function overrides (name → value or function).
-  - A cache for document values.
+  - The caches for document values, rule values, virtual documents and function results.
 - `with` makes a child Ctx. The continuation (the remaining part of the body) still runs in the *original* ctx.
 - **Data refs** walk the RuleNode tree and the base data together:
   1. Walk until a node has rules, or until the path ends.
