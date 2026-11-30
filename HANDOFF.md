@@ -72,10 +72,10 @@ The modules are:
   - This module holds the conformance tests, because these tests need both modules.
 - `packages/http4k` (`rego4k-http4k`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
   documents of an application that uses an http4k `Json`. It holds the Jackson, Gson and Moshi round-trip tests.
-- `packages/yaml` (`rego4k-yaml`): `YamlBuiltins.all` (`yaml.unmarshal`, `yaml.marshal`, `yaml.is_valid`), with snakeyaml.
+- `packages/yaml` (`rego4k-yaml`): `Builtins.yaml` (`yaml.unmarshal`, `yaml.marshal`, `yaml.is_valid`), with snakeyaml.
   - Other code uses `yaml.unmarshal` through `BuiltinContext.call` if the engine has it: the parser for `# METADATA`
     (without it, a block is a parse error), `rego.parse_module`, and `http.send` for YAML responses (without it, no decode).
-  - The full OPA library is `Builtins.stdlib + YamlBuiltins.all`. The conformance tests and the bench use it.
+  - The full OPA library is `Builtins.stdlib + Builtins.yaml`. The conformance tests and the bench use it.
 - `bench`: The benchmark (see below).
 - `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.

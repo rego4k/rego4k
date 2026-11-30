@@ -6,7 +6,7 @@ import rego4k.builtin.BuiltinException
 import rego4k.builtin.Builtins
 import rego4k.value.Value
 
-val stdlib by lazy {
+private val stdlib by lazy {
     Builtins.of(
         Operators.all +
                 Aggregates.all +

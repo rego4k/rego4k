@@ -3,6 +3,15 @@ package rego4k.yaml
 import rego4k.builtin.*
 import rego4k.value.*
 
+private val yamlBuiltins = Builtins.of(
+    Builtin("yaml.unmarshal", 1) { args -> Yaml.parse(args.str(0)) },
+    Builtin("yaml.marshal", 1) { args -> Str(Yaml.dump(args[0])) },
+    Builtin("yaml.is_valid", 1) { args ->
+        val s = args[0] as? Str ?: return@Builtin Bool.FALSE
+        Bool(try { Yaml.parse(s.value); true } catch (e: Exception) { false })
+    },
+)
+
 /**
  * The `yaml.*` builtins of OPA: `yaml.unmarshal`, `yaml.marshal` and `yaml.is_valid`. They use snakeyaml, so they
  * are in their own module: an application that does not need YAML does not get the dependency.
@@ -11,16 +20,7 @@ import rego4k.value.*
  * (without it, such a block is a parse error), and `http.send` decodes YAML responses with it.
  *
  * ```
- * Rego(Builtins.stdlib + YamlBuiltins.all)
+ * Rego(Builtins.stdlib + Builtins.yaml)
  * ```
  */
-object YamlBuiltins {
-    val all: Builtins = Builtins.of(
-        Builtin("yaml.unmarshal", 1) { args -> Yaml.parse(args.str(0)) },
-        Builtin("yaml.marshal", 1) { args -> Str(Yaml.dump(args[0])) },
-        Builtin("yaml.is_valid", 1) { args ->
-            val s = args[0] as? Str ?: return@Builtin Bool.FALSE
-            Bool(try { Yaml.parse(s.value); true } catch (e: Exception) { false })
-        },
-    )
-}
+val Builtins.Companion.yaml: Builtins get() = yamlBuiltins

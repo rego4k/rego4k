@@ -5,7 +5,7 @@ language of the Open Policy Agent (OPA), in Kotlin. It runs Rego (v1 syntax) in 
 sidecar process and no WebAssembly runtime. It passes all 2538 cases of OPA's v1 conformance suite (OPA v1.23.0).
 
 ```kotlin
-val rego = Rego(Builtins.stdlib + YamlBuiltins.all)
+val rego = Rego(Builtins.stdlib + Builtins.yaml)
 val policy = rego.compile(mapOf("authz.rego" to source))
 
 val input = Jackson.toValue(Jackson.parse(requestBody))        // rego4k-http4k
@@ -31,7 +31,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 |---|---|---|
 | `packages/core` | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
 | `packages/stdlib` | `rego4k-stdlib` | OPA's standard library: `Builtins.stdlib`. |
-| `packages/yaml` | `rego4k-yaml` | The `yaml.*` builtins: `YamlBuiltins.all`. The only module that uses snakeyaml. |
+| `packages/yaml` | `rego4k-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | `packages/http4k` | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
 | `bench` | | The benchmark against native OPA and OPA's WebAssembly build. See [bench/README.md](bench/README.md). |
 | `.tools/unused-code` | | The check that fails the build if a declaration has no use. |

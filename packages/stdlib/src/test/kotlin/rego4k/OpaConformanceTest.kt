@@ -3,7 +3,7 @@ package rego4k
 import rego4k.encoding.JsonWriter
 import rego4k.error.RegoException
 import rego4k.value.*
-import rego4k.yaml.YamlBuiltins
+import rego4k.yaml.yaml
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.DynamicContainer
 import org.junit.jupiter.api.DynamicNode
@@ -32,7 +32,7 @@ class OpaConformanceTest {
     /** The cases that rego4k does not support on purpose, by note or by `dir/` prefix. Keep this list short. */
     private val excluded: Set<String> = emptySet()
 
-    private val engine = Rego(Builtins.stdlib + YamlBuiltins.all)
+    private val engine = Rego(Builtins.stdlib + Builtins.yaml)
     private val results = ConcurrentLinkedQueue<Triple<String, String, String>>() // note, status, detail
     private val executor = Executors.newCachedThreadPool { r -> Thread(null, r, "opa-case", 512L * 1024 * 1024).apply { isDaemon = true } }
 

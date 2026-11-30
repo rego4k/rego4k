@@ -19,7 +19,7 @@ class YamlBuiltinsTest {
 
     @Test
     fun `the parser reads METADATA with yaml unmarshal`() {
-        val policy = Rego(YamlBuiltins.all + Builtin("equal", 2) { args -> Bool(args[0] == args[1]) }).compile(mapOf("p.rego" to module))
+        val policy = Rego(Builtins.yaml + Builtin("equal", 2) { args -> Bool(args[0] == args[1]) }).compile(mapOf("p.rego" to module))
         assertEquals(Bool.TRUE, policy.eval("data.p.allow"))
     }
 
@@ -32,6 +32,6 @@ class YamlBuiltinsTest {
     @Test
     fun `yaml unmarshal keeps numbers exact`() {
         assertEquals(Obj.of("n" to Num(java.math.BigInteger("12345678901234567890"))),
-            Rego(YamlBuiltins.all).evalTerm("yaml.unmarshal(\"n: 12345678901234567890\")"))
+            Rego(Builtins.yaml).evalTerm("yaml.unmarshal(\"n: 12345678901234567890\")"))
     }
 }
