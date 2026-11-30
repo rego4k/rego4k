@@ -491,19 +491,25 @@ internal object GoTime {
         else -> fixedZones[name] ?: try { ZoneId.of(name) } catch (e: Exception) { throw BuiltinException("unknown time zone $name") }
     }
 
-    /** A timestamp operand: `ns` or `[ns, tz]`. If [allowLayout] is true, it can also be `[ns, tz, layout]`. */
-    fun timeArg(v: Value, pos: Int, allowLayout: Boolean = false): Triple<ZonedDateTime, Long, String?> {
-        val (nsV, tz, layout) = when (v) {
-            is Num -> Triple(v, "", null)
+    /**
+     * A timestamp operand (OPA's `tzTime`): `ns`, `[ns, tz]` or `[ns, tz, layout]`, for each time builtin. As in OPA,
+     * an error names operand 1, also for the second operand of `time.diff`, and the checks come in OPA's order.
+     */
+    fun timeArg(v: Value): Triple<ZonedDateTime, Long, String?> {
+        fun wrongType(): Nothing = throw typeError(1, v, "either number (ns) or [number (ns), string (tz)]")
+        val nsV: Num
+        var zone: ZoneId = ZoneOffset.UTC
+        var layout: String? = null
+        when (v) {
+            is Num -> nsV = v
             is Arr -> {
-                if (v.size < 1 || v.size > (if (allowLayout) 3 else 2)) throw OperandTypeException("operand $pos must be an array of length ${if (allowLayout) "2 or 3" else "2"}")
-                Triple(v[0] as? Num ?: throw typeError(pos, v[0], "number"),
-                    (v.items.getOrNull(1) as? Str)?.value ?: if (v.size > 1) throw typeError(pos, v[1], "string") else "",
-                    (v.items.getOrNull(2) as? Str)?.value)
+                if (v.size == 0) wrongType()
+                nsV = v[0] as? Num ?: throw typeError(1, v[0], "number")
+                if (v.size > 1) zone = zone((v[1] as? Str)?.value ?: throw typeError(1, v[1], "string"))
+                if (v.size > 2) layout = (v[2] as? Str)?.value ?: throw typeError(1, v[2], "string")
             }
-            else -> throw typeError(pos, v, "number", "array")
+            else -> wrongType()
         }
-        val zone = zone(tz) // As in OPA, an unknown zone is an error before a timestamp that is too big.
         // OPA reads the timestamp as an exact int64, so a number with a fraction is "too big" too.
         val ns = nsV.toBigIntegerOrNull()
         if (ns == null || ns < MIN_NS || ns > MAX_NS) throw BuiltinException("timestamp too big")

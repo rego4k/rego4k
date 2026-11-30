@@ -103,3 +103,22 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "time.parse_duration_ns: time: invalid duration \"1dx\""
+- note: "time/a wrong operand names operand 1, also for operand 2"
+  query: "x := time.diff(0, json.unmarshal(\"[]\"))"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "time.diff: operand 1 must be either number (ns) or [number (ns), string (tz)] but got array"
+- note: "time/an array element that is not a number"
+  query: "x := time.clock(json.unmarshal(\"[null]\"))"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "time.clock: operand 1 must be number but got null"
+- note: "time/a layout in time.date is checked after the zone"
+  query: "x := time.date(json.unmarshal(\"[0, \\\"UTC\\\", \\\"x\\\"]\"))"
+  want_result:
+  - x: [1970, 1, 1]
+- note: "time/add_date reads its timestamp as the other time builtins"
+  query: "x := time.add_date(json.unmarshal(\"\\\"a\\\"\"), 0, 0, 0)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "time.add_date: operand 1 must be either number (ns) or [number (ns), string (tz)] but got string"

@@ -2,7 +2,6 @@ package rego4k.stdlib.time
 
 import rego4k.types.Type
 import rego4k.types.ArrayType
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -35,27 +34,25 @@ internal object Time {
         },
         Builtin("time.parse_duration_ns", Type.function(Type.STRING, result = Type.NUMBER)) { args -> Num(GoTime.parseDuration(args.str(0))) },
         Builtin("time.date", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = ArrayType(listOf(Type.NUMBER, Type.NUMBER, Type.NUMBER), null))) { args ->
-            val (t) = GoTime.timeArg(args[0], 1)
+            val (t) = GoTime.timeArg(args[0])
             Arr(listOf(Num(t.year), Num(t.monthValue), Num(t.dayOfMonth)))
         },
         Builtin("time.clock", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = ArrayType(listOf(Type.NUMBER, Type.NUMBER, Type.NUMBER), null))) { args ->
-            val (t) = GoTime.timeArg(args[0], 1)
+            val (t) = GoTime.timeArg(args[0])
             Arr(listOf(Num(t.hour), Num(t.minute), Num(t.second)))
         },
         Builtin("time.weekday", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = Type.STRING)) { args ->
-            val (t) = GoTime.timeArg(args[0], 1)
+            val (t) = GoTime.timeArg(args[0])
             Str(t.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US))
         },
         Builtin("time.format", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null), ArrayType(listOf(Type.NUMBER, Type.STRING, Type.STRING), null)), result = Type.STRING)) { args ->
-            val (t, _, layout) = GoTime.timeArg(args[0], 1, allowLayout = true)
+            val (t, _, layout) = GoTime.timeArg(args[0])
             val l = layout?.takeIf { it.isNotEmpty() }?.let { GoTime.namedLayouts[it] ?: it } ?: GoTime.namedLayouts["RFC3339Nano"]!!
             Str(GoTime.format(t, l))
         },
         Builtin("time.add_date", Type.function(Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER, result = Type.NUMBER)) { args ->
-            val ns = args.num(0).toLongOrNull() ?: throw BuiltinException("timestamp too big")
+            val (t) = GoTime.timeArg(args[0])
             val years = intArg(args, 1); val months = intArg(args, 2); val days = intArg(args, 3)
-            val inst = Instant.ofEpochSecond(Math.floorDiv(ns, 1_000_000_000L), Math.floorMod(ns, 1_000_000_000L))
-            val t = ZonedDateTime.ofInstant(inst, ZoneOffset.UTC)
             // Go's `AddDate` normalises months and days that overflow (Jan 31 + 1 month = Mar 3).
             val m0 = t.monthValue - 1 + months
             val y = t.year + years + Math.floorDiv(m0, 12)
@@ -66,8 +63,8 @@ internal object Time {
             GoTime.checkRange(GoTime.toNanos(r))
         },
         Builtin("time.diff", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = ArrayType(listOf(Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER), null))) { args ->
-            var (t1, n1) = GoTime.timeArg(args[0], 1)
-            var (t2, n2) = GoTime.timeArg(args[1], 2)
+            var (t1, n1) = GoTime.timeArg(args[0])
+            var (t2, n2) = GoTime.timeArg(args[1])
             if (n1 > n2) { val tt = t1; t1 = t2; t2 = tt }
             t2 = t2.withZoneSameInstant(t1.zone)
             var year = t2.year - t1.year
