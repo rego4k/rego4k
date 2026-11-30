@@ -159,6 +159,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `not not x`, `not some ...` and `not every ...` are parse errors, as in OPA.
   - If no body comes after the `|` in `[a | b, c]` or `{a | b, c}`, the `|` is a set union, as in OPA.
   - `some x` without `in` cannot have `with` modifiers, as in OPA.
+  - The whitespace parsers keep each comment in `Grammar.comments`. Thus a `#` in a string is not a comment.
+    `Annotations.kt` finds the `# METADATA` blocks in the comments as OPA does. A block belongs to the first
+    statement below its first row, and its scope must fit that statement.
 - `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with
   `CompiledRule`s), and queries into a `CompiledQuery`.
   - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`),

@@ -1,0 +1,157 @@
+# Cases for `# METADATA` blocks. The expected results come from OPA 1.23.0.
+cases:
+- note: "annotations/a blank line and a plain comment can come between a block and its rule"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # title: T
+
+    # A plain comment.
+    r := rego.metadata.rule().title
+  query: "x := data.p.r"
+  want_result: [{"x":"T"}]
+- note: "annotations/a METADATA line in a raw string is not a block"
+  modules:
+  - |
+    package p
+
+    x := `a
+    # METADATA
+    # title: T`
+    r := rego.metadata.rule()
+  query: "x := data.p.r"
+  want_result: [{"x":{}}]
+- note: "annotations/a block in the body of a rule belongs to the next statement"
+  modules:
+  - |
+    package p
+
+    r if {
+    # METADATA
+    # title: T
+    	true
+    }
+
+    s := rego.metadata.rule().title
+  query: "x := data.p.s"
+  want_result: [{"x":"T"}]
+- note: "annotations/a comment that is not in column 1 does not start a block"
+  modules:
+  - |
+    package p
+
+     # METADATA
+     # title: T
+    r := rego.metadata.rule()
+  query: "x := data.p.r"
+  want_result: [{"x":{}}]
+- note: "annotations/a comment that is not in column 1 ends a block"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # title: T
+     # description: D
+    r := rego.metadata.rule()
+  query: "x := data.p.r"
+  want_result: [{"x":{"scope":"rule","title":"T"}}]
+- note: "annotations/if two blocks belong to one rule, rego.metadata.rule gives the first"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # title: T
+    # METADATA
+    # description: D
+    r := rego.metadata.rule()
+  query: "x := data.p.r"
+  want_result: [{"x":{"scope":"rule","title":"T"}}]
+- note: "annotations/a block on an import is an error"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # scope: document
+    import rego.v1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "annotation scope 'document' must be applied to rule (have import)"
+- note: "annotations/a block with no statement below it is an error"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # scope: rule
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "annotation scope 'rule' must be applied to rule"
+- note: "annotations/a block with no scope and no statement below it is an error"
+  modules:
+  - |
+    package p
+
+    r := 1
+    # METADATA
+    # title: T
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "invalid annotation scope ''. Use one of 'rule', 'document', 'package', or 'subpackages'"
+- note: "annotations/scope rule on a package is an error"
+  modules:
+  - |
+    # METADATA
+    # scope: rule
+    package p
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "annotation scope 'rule' must be applied to rule (have package)"
+- note: "annotations/scope package on a rule is an error"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # scope: package
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "annotation scope 'package' must be applied to package (have rule)"
+- note: "annotations/scope subpackages on a rule is an error"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # scope: subpackages
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "annotation scope 'subpackages' must be applied to package (have rule)"
+- note: "annotations/an unknown scope is an error"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # scope: other
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "invalid annotation scope 'other'. Use one of 'rule', 'document', 'package', or 'subpackages'"
+- note: "annotations/an empty block is an error"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    #
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "expected METADATA block, found whitespace"

@@ -28,6 +28,12 @@ internal class Grammar(val file: String, val src: String) {
 
     private var wildcards = 0
 
+    /**
+     * The comments of the source text: the offset of each `#`, mapped to the offset after the comment.
+     * A comment is a `#` that the whitespace parsers read, so a `#` in a string is not a comment.
+     */
+    val comments = sortedMapOf<Int, Int>()
+
     /** `import future.keywords.and|or|not` or `import rego.v2` sets this value. It enables the grammar of `and` and `or`. */
     var logicOps = false
 

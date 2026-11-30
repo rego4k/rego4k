@@ -23,12 +23,9 @@ internal class Metadata(modules: List<Module>) {
         for (m in modules) {
             val pkg = packagePath(m.pkg)
             m.annotations?.let { a -> if (scopeOf(a) == "subpackages") subpackages.putIfAbsent(pkg, a) else packages.putIfAbsent(pkg, a) }
-            for (r in m.rules) r.annotations?.let { a ->
-                when (scopeOf(a)) {
-                    "document" -> documents.putIfAbsent(pkg + headPath(r.head.ref).first, a)
-                    "package" -> packages.putIfAbsent(pkg, a)
-                    "subpackages" -> subpackages.putIfAbsent(pkg, a)
-                }
+            // The parser permits only the scopes `rule` and `document` on a rule.
+            for (r in m.rules) r.annotations?.takeIf { scopeOf(it) == "document" }?.let { a ->
+                documents.putIfAbsent(pkg + headPath(r.head.ref).first, a)
             }
         }
     }

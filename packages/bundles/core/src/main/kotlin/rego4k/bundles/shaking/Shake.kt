@@ -41,7 +41,7 @@ import rego4k.bundles.files.DataFileName
  * and YAML data files need `yaml.unmarshal` and `yaml.marshal`.
  *
  * If a kept rule calls `rego.metadata.chain()`, the shaken bundle also keeps the package annotations that the chain
- * can include. See [reachMetadataChains].
+ * can include. See [chainPackageDeclarations].
  */
 fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
     val parsed = parse(rego)
@@ -54,9 +54,8 @@ fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
         reachability.reach(path)
     }
 
-    val packageDeclarations = reachability.reachMetadataChains(parsed)
-
     val kept = reachability.keptSpans()
+    val packageDeclarations = chainPackageDeclarations(parsed, kept)
     val shakenModules = parsed.mapNotNull { (name, module) ->
         shakenSource(modules.getValue(name), module, kept[name].orEmpty(), keepPackage = name in packageDeclarations)?.let { name to it }
     }.toMap()

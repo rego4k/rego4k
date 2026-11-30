@@ -13,19 +13,23 @@ internal fun isIdentStart(c: Char) = c == '_' || c.isLetter()
 internal fun isIdentPart(c: Char) = c == '_' || c.isLetterOrDigit()
 
 /** Whitespace and comments on the same line. This never includes a newline. */
-internal val lineSpace: Parser<Unit> = spaceParser(newlines = false)
+internal val Grammar.lineSpace: Parser<Unit> by parser { spaceParser(newlines = false) }
 
 /** Any whitespace and comments, including newlines. */
-internal val space: Parser<Unit> = spaceParser(newlines = true)
+internal val Grammar.space: Parser<Unit> by parser { spaceParser(newlines = true) }
 
-private fun spaceParser(newlines: Boolean): Parser<Unit> = Parser { input ->
+/** Whitespace and comments. The parser keeps each comment in [Grammar.comments]. */
+private fun Grammar.spaceParser(newlines: Boolean): Parser<Unit> = Parser { input ->
     var i = input.offset
     val s = input.value
     while (i < s.length) {
         val c = s[i]
         if (c == ' ' || c == '\t' || c == '\r' || (newlines && c == '\n')) i++
-        else if (c == '#') { while (i < s.length && s[i] != '\n') i++ }
-        else break
+        else if (c == '#') {
+            val start = i
+            while (i < s.length && s[i] != '\n') i++
+            comments[start] = i
+        } else break
     }
     Output(Unit, input.copy(offset = i))
 }
@@ -101,7 +105,7 @@ internal fun Grammar.readEscape(s: String, i: Int, sb: StringBuilder): Int {
 }
 
 /** Zero or more [item]s with commas between them. A comma after the last item is allowed. */
-internal fun <T> commaList(item: Parser<T>): Parser<List<T>> = Parser { input ->
+internal fun <T> Grammar.commaList(item: Parser<T>): Parser<List<T>> = Parser { input ->
     val out = mutableListOf<T>()
     val first = item.parse(input) ?: return@Parser Output(out, input)
     out += first.payload

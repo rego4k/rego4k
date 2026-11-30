@@ -13,6 +13,7 @@ import parser4k.map
 import parser4k.oneOf
 import parser4k.zeroOrMore
 import rego4k.builtins.Builtins
+import rego4k.values.Obj
 import rego4k.values.Value
 import rego4k.ast.Import
 import rego4k.ast.Module
@@ -30,25 +31,48 @@ import rego4k.parser.grammar.token
 
 /** Parses the source text as a module: `package`, then imports and rules. `# METADATA` blocks become annotations. */
 internal fun Grammar.parseModule(builtins: Builtins): Module {
-    val annotations = Annotations.scan(src, file, builtins)
-    var packageRow = 0
     var packageSpan: Span? = null
     val pkg = Parser { input ->
-        packageDecl.parse(input)?.also {
-            packageRow = location(input.offset).row
-            packageSpan = Span(input.offset, it.nextInput.offset)
-        }
+        packageDecl.parse(input)?.also { packageSpan = Span(input.offset, it.nextInput.offset) }
     }
     val (ref, statements) = parseAll(inOrder(pkg, zeroOrMore(inOrder(space, statement).map { (_, s) -> s })))
+    val annotations = annotations(listOf(packageSpan!!) + statements, builtins)
     return Module(
         pkg = ref,
         imports = statements.filterIsInstance<Import>(),
-        rules = statements.filterIsInstance<Rule>().map { r ->
-            annotations[r.location?.row]?.let { withAnnotations(r, Annotations.normalize(it, "rule")) } ?: r
-        },
-        annotations = annotations[packageRow]?.let { Annotations.normalize(it, "package") },
+        rules = statements.filterIsInstance<Rule>().map { r -> annotations[r]?.let { withAnnotations(r, Annotations.normalize(it, "rule")) } ?: r },
+        annotations = annotations[packageSpan]?.let { Annotations.normalize(it, "package") },
         packageSpan = packageSpan,
     )
+}
+
+/**
+ * The annotations of each statement: the package [Span], an [Import] or a [Rule].
+ * As in OPA, a `# METADATA` block belongs to the first statement below its first row.
+ * If two blocks belong to one statement, the first block counts, as in `rego.metadata.rule()` of OPA.
+ */
+private fun Grammar.annotations(statements: List<Any>, builtins: Builtins): Map<Any, Obj> {
+    val comments = comments.map { (start, end) -> Annotations.Comment(location(start), src.substring(start + 1, end)) }
+    val rows = statements.map { location(it.start()).row }
+    val out = HashMap<Any, Obj>()
+    for (block in Annotations.blocks(comments, builtins)) {
+        val statement = statements.getOrNull(rows.indexOfFirst { it > block.location.row })
+        Annotations.checkScope(block, statement?.let { statementName(it) })
+        out.putIfAbsent(statement!!, block.annotations)
+    }
+    return out
+}
+
+private fun Any.start(): Int = when (this) {
+    is Span -> start
+    is Import -> span!!.start
+    else -> (this as Rule).span!!.start
+}
+
+private fun statementName(statement: Any) = when (statement) {
+    is Span -> "package"
+    is Import -> "import"
+    else -> "rule"
 }
 
 /** `package a.b.c` or `package a["b"].c`. */
