@@ -18,13 +18,13 @@ import java.io.OutputStream
  *
  * ```
  * val shaken = bundle.shake(rego, "authz/allow")
- * if (shaken.hash(Revision.EXCLUDED) != lastDeployed) deploy(shaken)   // deploy only if the behaviour can change
+ * if (shaken.hash(RevisionHashTreatment.EXCLUDED) != lastDeployed) deploy(shaken)   // deploy only if the behaviour can change
  * ```
  */
-fun Bundle.hash(revision: Revision): BundleHash {
+fun Bundle.hash(revision: RevisionHashTreatment): BundleHash {
     val bundle = when (revision) {
-        Revision.INCLUDED -> this
-        Revision.EXCLUDED -> copy(manifest = manifest?.withoutRevision())
+        RevisionHashTreatment.INCLUDED -> this
+        RevisionHashTreatment.EXCLUDED -> copy(manifest = manifest?.withoutRevision())
     }
     val digest = MessageDigest.getInstance("SHA-256")
     DigestOutputStream(OutputStream.nullOutputStream(), digest).use { bundle.writeTar(it) }

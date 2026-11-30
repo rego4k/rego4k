@@ -1,7 +1,7 @@
 package rego4k.bundles.hashing
 
 /** Tells [hash] if the `revision` of the manifest is part of the hash. */
-enum class Revision {
+enum class RevisionHashTreatment {
     /** A change to the revision changes the hash. */
     INCLUDED,
 

@@ -90,7 +90,7 @@ The modules are:
     - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
     - `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its comments, and the imports that it uses.
     - `ShakenData.kt` keeps only the reachable data.
-  - `Bundle.hash(Revision.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
+  - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
     A golden test fixes the hash of one bundle, because users keep these hashes.
 - `.tools/bench`: The benchmark (see below).
