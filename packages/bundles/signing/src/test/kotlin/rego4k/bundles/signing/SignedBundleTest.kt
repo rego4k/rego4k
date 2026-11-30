@@ -129,6 +129,13 @@ class SignedBundleTest {
     }
 
     @Test
+    fun `a bad exclude_files pattern excludes no file`() {
+        val files = files("RS256") + ("-x" to byteArrayOf(0))
+        val config = verification("RS256").copy(excludeFiles = listOf("[a-]*", "["))
+        assertEquals("file -x not included in bundle signature", assertThrows<BundleException> { SignedBundle.verify(files, config, rego) }.message)
+    }
+
+    @Test
     fun `each file in the signature must be in the bundle`() {
         val e = assertThrows<BundleException> { SignedBundle.verify(files("RS256") - "data.json", verification("RS256"), rego) }
         assertEquals("file(s) [data.json] specified in bundle signatures but not found in the target bundle", e.message)
