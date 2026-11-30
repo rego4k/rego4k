@@ -3,12 +3,21 @@ package rego4k.stdlib
 import rego4k.builtins.Builtins
 import rego4k.stdlib.cryptography.Cryptography
 import rego4k.stdlib.tokens.Tokens
+import rego4k.stdlib.aggregates.Aggregates
+import rego4k.stdlib.comparisons.Comparisons
+import rego4k.stdlib.conversions.Conversions
+import rego4k.stdlib.numbers.Numbers
+import rego4k.stdlib.sets.Sets
+import rego4k.stdlib.types.Types
 
 private val stdlib by lazy {
     Builtins.of(
-        Operators.all +
+        Comparisons.all +
+                Numbers.all +
                 Aggregates.all +
+                Sets.all +
                 Types.all +
+                Conversions.all +
                 Strings.all +
                 Collections.all +
                 Encoding.all +

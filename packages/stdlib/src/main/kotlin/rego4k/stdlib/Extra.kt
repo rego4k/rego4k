@@ -144,13 +144,6 @@ internal object Extra {
             val patches = args.arr(1).items
             try { JsonPatch.apply(args[0], patches) } catch (e: JsonPatch.PatchError) { throw BuiltinException(e.message ?: "invalid patch") }
         },
-        Builtin("rand.intn", 2) { args ->
-            val key = args.str(0)
-            val n = args.int(1)
-            memo.getOrPut(Triple("rand.intn", key, n)) {
-                Num(if (n == 0) 0 else java.util.concurrent.ThreadLocalRandom.current().nextInt(Math.abs(n)))
-            }
-        },
         Builtin("test.sleep", 1) { args ->
             val ns = GoTime.parseDuration(args.str(0))
             Thread.sleep(ns.toLong() / 1_000_000)

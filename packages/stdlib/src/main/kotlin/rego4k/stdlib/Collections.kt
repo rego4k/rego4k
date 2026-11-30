@@ -129,14 +129,6 @@ internal object Collections {
             if (start >= stop) Arr.EMPTY else Arr(a.items.subList(start, stop))
         },
         Builtin("array.reverse", 1) { args -> Arr(args.arr(0).items.reversed()) },
-        Builtin("intersection", 1) { args ->
-            val sets = args.set(0).map { it as? SetV ?: throw OperandTypeException("operand 1 must be set of sets but got set containing ${it.typeName}") }
-            if (sets.isEmpty()) SetV.EMPTY else SetV(sets.first().filter { x -> sets.all { x in it } })
-        },
-        Builtin("union", 1) { args ->
-            val sets = args.set(0).map { it as? SetV ?: throw OperandTypeException("operand 1 must be set of sets but got set containing ${it.typeName}") }
-            SetV(sets.flatten())
-        },
         Builtin("object.get", 3) { args ->
             val o = args.obj(0)
             val key = args[1]

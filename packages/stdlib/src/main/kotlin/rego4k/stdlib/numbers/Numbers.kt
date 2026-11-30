@@ -1,14 +1,13 @@
-package rego4k.stdlib
+package rego4k.stdlib.numbers
 
-import java.math.BigDecimal
 import java.math.BigInteger
-import java.math.MathContext
 import java.math.RoundingMode
 import rego4k.builtins.*
-import rego4k.values.*
 import rego4k.stdlib.go.GoFloat
+import rego4k.values.*
 
-internal object Operators {
+/** The number builtins: arithmetic, rounding, ranges and `rand.intn`. `minus` also gives the difference of two sets, as in OPA. */
+internal object Numbers {
     /** For integers, the result is exact. For other numbers, this uses Go's float64 arithmetic, as OPA does. */
     private fun arith(intOp: (BigInteger, BigInteger) -> BigInteger, floatOp: (GoFloat.F, GoFloat.F) -> GoFloat.F): (Num, Num) -> Num = { x, y ->
         val xi = x.toBigIntegerOrNull()
@@ -55,19 +54,8 @@ internal object Operators {
         Num(xi.rem(yi))
     }
 
-    private fun cmp(name: String, f: (Int) -> Boolean) = Builtin(name, 2) { args -> Bool(f(args[0].compareTo(args[1]))) }
-
-    private fun setOp(name: String, f: (SetV, SetV) -> SetV) = Builtin(name, 2) { args -> f(args.set(0), args.set(1)) }
-
     private fun round(name: String, mode: RoundingMode) = Builtin(name, 1) { args ->
         Num(args.num(0).value.setScale(0, mode))
-    }
-
-    private fun memberOf(x: Value, coll: Value): Boolean = when (coll) {
-        is Arr -> coll.items.contains(x)
-        is SetV -> x in coll
-        is Obj -> coll.entries.any { it.value == x }
-        else -> false
     }
 
     val all = listOf(
@@ -76,19 +64,6 @@ internal object Operators {
         Builtin("mul", 2) { args -> times(args.num(0), args.num(1)) },
         divide(),
         rem(),
-        Builtin("equal", 2) { args -> Bool(args[0] == args[1]) },
-        Builtin("neq", 2) { args -> Bool(args[0] != args[1]) },
-        cmp("lt") { it < 0 },
-        cmp("lte") { it <= 0 },
-        cmp("gt") { it > 0 },
-        cmp("gte") { it >= 0 },
-        setOp("and") { a, c -> SetV(a.filter { it in c }) },
-        setOp("or") { a, c -> SetV(a + c) },
-        Builtin("internal.member_2", 2) { args -> Bool(memberOf(args[0], args[1])) },
-        Builtin("internal.member_3", 3) { args ->
-            val coll = args[2]
-            Bool(coll.index(args[0])?.let { it == args[1] } ?: false)
-        },
         Builtin("abs", 1) { args -> Num(args.num(0).value.abs()) },
         round("round", RoundingMode.HALF_UP),
         round("ceil", RoundingMode.CEILING),
@@ -112,5 +87,12 @@ internal object Operators {
             else { var i = a; while (i >= c) { out += Num(i); i -= s } }
             Arr(out)
         },
-    ).associateBy { it.name }.values.toList()
+        Builtin("rand.intn", 2) { args ->
+            val key = args.str(0)
+            val n = args.int(1)
+            memo.getOrPut(Triple("rand.intn", key, n)) {
+                Num(if (n == 0) 0 else java.util.concurrent.ThreadLocalRandom.current().nextInt(Math.abs(n)))
+            }
+        },
+    )
 }
