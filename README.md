@@ -75,8 +75,9 @@ same result each time. Thus each builtin is pure or impure:
   `regex.match`, `time.now_ns`, the expiry checks of `io.jwt.decode_verify` and of x509 certificates, and the `time.*`
   builtins in UTC. Also `print`, `trace` and `test.sleep`: they write output or wait, but they do not change a result.
 - **`Builtin.Impure`** depends on something more:
-  - **randomness:** `rand.intn`, `uuid.rfc4122`, and `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`, because their
-    `ES*` and `PS*` signatures use a random value;
+  - **randomness:** `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of `io.jwt.encode_sign` and
+    `io.jwt.encode_sign_raw`, because these signatures use a random value. The `HS*`, `RS*` and `EdDSA` signatures are
+    the same each time, so they are pure;
   - **the network:** `http.send` and `net.lookup_ip_addr`;
   - **the host:** `opa.runtime`;
   - **the time zone data:** the `time.*` builtins with a named zone, with `"Local"`, or with a zone abbreviation such
@@ -230,6 +231,9 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    - Make the two kinds types: `Builtin.Pure` and `Builtin.Impure`. A pure builtin gets a supertype of
      `BuiltinContext` that has the timestamp of the query, and that can call only pure builtins. Give each builtin of
      `Builtins.stdlib` its kind, and put the impure builtins in a separate `Builtins` value.
+   - Divide `io.jwt.encode_sign` and `io.jwt.encode_sign_raw` in the same way as the `time.*` builtins below. The pure
+     builtins sign with `HS*`, `RS*` and `EdDSA`. With `ES*` or `PS*`, they fail with a clear message. An impure set
+     replaces them, and adds the `ES*` and `PS*` signatures.
    - Divide the `time.*` builtins. The pure builtins compute in UTC, and with the fixed offsets that the text of a
      timestamp gives, such as `+02:00`. With a named zone, `"Local"` or a zone abbreviation, they fail with a clear
      message. An impure set (for example `Builtins.timeZones`) replaces them with the full support of the time zone
