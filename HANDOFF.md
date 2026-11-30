@@ -130,6 +130,9 @@ Each module has a `PackageDependenciesTest` (ArchUnit). It is the documentation 
 These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins/stdlib/src/main/kotlin/rego4k`:
 - `values/`: The Rego values. `Value.kt` holds the sealed class, the OPA order and `index`. Each subclass
   (`Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj`, `SetV`) has its own file. `RegoText.kt` writes values as Rego source text.
+  - `Num.text` is the text of a number, as OPA writes it. A number from source or JSON keeps its literal text
+    (`1.0`, `1E2`, `-0`). A computed number gets the text of Go's `big.Float` (`Num.format`). Equality stays numeric.
+  - `JsonWriter` and `RegoText` write `Num.text`. An object key that is not a string becomes its compact JSON text.
 - `errors/`: `RegoException`, the error of a parse, a compile or an evaluation. It uses the OPA error codes.
 - `types/`: The types of values, as OPA's type checker sees them (`v1/types` in OPA). `Type.kt` has the scalar types and
   the functions that make types (`Type.function`, `Type.arrayOf`, ...). Each composite type has its own file. `Types.kt` has
