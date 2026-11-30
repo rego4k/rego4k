@@ -1,0 +1,88 @@
+package rego4k.bundles.signing.jwt
+
+import rego4k.bundles.errors.BundleException
+import rego4k.bundles.signing.keys.Der
+import rego4k.bundles.signing.keys.Pem
+import java.math.BigInteger
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.SignatureException
+import java.security.spec.MGF1ParameterSpec
+import java.security.spec.PSSParameterSpec
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * The JWS algorithms that OPA supports for bundle signatures. Each one uses the JDK:
+ * - `RS*`: RSA with PKCS#1 v1.5 padding.
+ * - `PS*`: RSA with PSS padding. The salt has the length of the hash.
+ * - `ES*`: ECDSA. A JWS holds `r` and `s` as two numbers of fixed length ([ecSize] bytes each), not as DER.
+ * - `HS*`: HMAC with a secret. The key text is the secret.
+ */
+enum class SignatureAlgorithm(private val bits: Int, private val family: Char, private val ecSize: Int = 0) {
+    RS256(256, 'R'), RS384(384, 'R'), RS512(512, 'R'),
+    PS256(256, 'P'), PS384(384, 'P'), PS512(512, 'P'),
+    ES256(256, 'E', 32), ES384(384, 'E', 48), ES512(512, 'E', 66),
+    HS256(256, 'H'), HS384(384, 'H'), HS512(512, 'H');
+
+    /** The signature of [data] with the private key or the secret [key]. */
+    fun sign(key: String, data: ByteArray): ByteArray = when (family) {
+        'H' -> hmac(key, data)
+        else -> signature().run {
+            initSign(Pem.privateKey(key))
+            update(data)
+            val bytes = sign()
+            if (family == 'E') derToRaw(bytes) else bytes
+        }
+    }
+
+    /**
+     * True if [signature] is the signature of [data] for the public key, private key or secret [key].
+     * A signature that is not valid for the algorithm, for example an ECDSA signature with the wrong length, gives false.
+     */
+    fun verify(key: String, data: ByteArray, signature: ByteArray): Boolean = when (family) {
+        'H' -> MessageDigest.isEqual(hmac(key, data), signature)
+        'E' -> signature.size == 2 * ecSize && jdkVerify(key, data, rawToDer(signature))
+        else -> jdkVerify(key, data, signature)
+    }
+
+    private fun jdkVerify(key: String, data: ByteArray, signature: ByteArray): Boolean = try {
+        signature().run {
+            initVerify(Pem.publicKey(key))
+            update(data)
+            verify(signature)
+        }
+    } catch (e: SignatureException) {
+        false
+    }
+
+    private fun hmac(key: String, data: ByteArray): ByteArray =
+        Mac.getInstance("HmacSHA$bits").run { init(SecretKeySpec(key.toByteArray(), "HmacSHA$bits")); doFinal(data) }
+
+    private fun signature(): Signature = when (family) {
+        'R' -> Signature.getInstance("SHA${bits}withRSA")
+        'E' -> Signature.getInstance("SHA${bits}withECDSA")
+        else -> Signature.getInstance("RSASSA-PSS").apply {
+            setParameter(PSSParameterSpec("SHA-$bits", "MGF1", MGF1ParameterSpec("SHA-$bits"), bits / 8, 1))
+        }
+    }
+
+    /** The JWS form of an ECDSA signature: `r` and `s`, each with [ecSize] bytes. */
+    private fun derToRaw(der: ByteArray): ByteArray =
+        Der.read(der).children().map { fixed(BigInteger(1, it.content).toByteArray()) }.reduce { r, s -> r + s }
+
+    /** The DER form of an ECDSA signature: a SEQUENCE of the INTEGERs `r` and `s`. */
+    private fun rawToDer(raw: ByteArray): ByteArray {
+        val (r, s) = listOf(raw.copyOfRange(0, ecSize), raw.copyOfRange(ecSize, raw.size)).map { BigInteger(1, it).toByteArray() }
+        return Der.sequence(Der.encode(Der.INTEGER, r), Der.encode(Der.INTEGER, s))
+    }
+
+    private fun fixed(n: ByteArray): ByteArray {
+        val digits = n.dropWhile { it == 0.toByte() }.toByteArray()
+        return ByteArray(ecSize - digits.size) + digits
+    }
+
+    companion object {
+        fun of(name: String): SignatureAlgorithm = entries.firstOrNull { it.name == name } ?: throw BundleException("unknown signature algorithm: $name")
+    }
+}

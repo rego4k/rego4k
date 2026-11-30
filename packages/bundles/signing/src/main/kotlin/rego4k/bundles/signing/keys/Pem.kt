@@ -1,0 +1,93 @@
+package rego4k.bundles.signing.keys
+
+import rego4k.bundles.errors.BundleException
+import java.security.KeyFactory
+import java.security.PrivateKey
+import java.security.PublicKey
+import java.security.cert.CertificateFactory
+import java.security.interfaces.RSAPrivateCrtKey
+import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.RSAPublicKeySpec
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
+
+/**
+ * Reads the PEM keys that OPA reads for bundle signatures. A PEM block has a type, for example:
+ * ```
+ * -----BEGIN PUBLIC KEY-----
+ * MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...
+ * -----END PUBLIC KEY-----
+ * ```
+ * - Public keys: `PUBLIC KEY` (X.509), `RSA PUBLIC KEY` (PKCS#1) and `CERTIFICATE`.
+ *   OPA also verifies with a private key, so [publicKey] reads private keys too.
+ * - Private keys: `PRIVATE KEY` (PKCS#8), `RSA PRIVATE KEY` (PKCS#1) and `EC PRIVATE KEY` (SEC1).
+ */
+object Pem {
+    private val RSA_ENCRYPTION = oid("2a864886f70d010101") // 1.2.840.113549.1.1.1
+    private val EC_PUBLIC_KEY = oid("2a8648ce3d0201") // 1.2.840.10045.2.1
+
+    /** The public key in [pem], for signature verification. */
+    fun publicKey(pem: String): PublicKey {
+        val (type, der) = block(pem)
+        return when (type) {
+            "PUBLIC KEY" -> x509(der)
+            "RSA PUBLIC KEY" -> x509(Der.sequence(Der.sequence(RSA_ENCRYPTION, Der.encode(Der.NULL, ByteArray(0))), Der.encode(Der.BIT_STRING, byteArrayOf(0) + der)))
+            "CERTIFICATE" -> CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()).publicKey
+            "RSA PRIVATE KEY", "PRIVATE KEY", "EC PRIVATE KEY" -> publicKeyOf(privateKey(pem), der, type)
+            else -> throw BundleException("failed to parse PEM block containing the key")
+        }
+    }
+
+    /** The private key in [pem], for signing. */
+    fun privateKey(pem: String): PrivateKey {
+        val (type, der) = block(pem)
+        return when (type) {
+            "PRIVATE KEY" -> pkcs8(der)
+            "RSA PRIVATE KEY" -> pkcs8(pkcs8Of(Der.sequence(RSA_ENCRYPTION, Der.encode(Der.NULL, ByteArray(0))), der))
+            "EC PRIVATE KEY" -> {
+                val curve = Der.read(der).children().first { it.tag == 0xa0 }.children().single()
+                pkcs8(pkcs8Of(Der.sequence(EC_PUBLIC_KEY, Der.encode(curve.tag, curve.content)), der))
+            }
+            else -> throw BundleException("unsupported key type: $type")
+        }
+    }
+
+    /** The type and the DER bytes of the first PEM block in [pem]. */
+    private fun block(pem: String): Pair<String, ByteArray> {
+        val match = Regex("-----BEGIN ([A-Z ]+)-----([^-]*)-----END \\1-----").find(pem)
+            ?: throw BundleException("failed to parse PEM block containing the key")
+        return match.groupValues[1] to Base64.getMimeDecoder().decode(match.groupValues[2].trim())
+    }
+
+    private fun x509(der: ByteArray): PublicKey = keyFactories().firstNotNullOfOrNull { f ->
+        runCatching { f.generatePublic(X509EncodedKeySpec(der)) }.getOrNull()
+    } ?: throw BundleException("failed to parse the public key")
+
+    private fun pkcs8(der: ByteArray): PrivateKey = keyFactories().firstNotNullOfOrNull { f ->
+        runCatching { f.generatePrivate(PKCS8EncodedKeySpec(der)) }.getOrNull()
+    } ?: throw BundleException("failed to parse the private key")
+
+    private fun keyFactories() = listOf(KeyFactory.getInstance("RSA"), KeyFactory.getInstance("EC"))
+
+    /** A PKCS#8 structure with version 0, the [algorithm] identifier and the [key] in an OCTET STRING. */
+    private fun pkcs8Of(algorithm: ByteArray, key: ByteArray) =
+        Der.sequence(Der.encode(Der.INTEGER, byteArrayOf(0)), algorithm, Der.encode(Der.OCTET_STRING, key))
+
+    /**
+     * The public key of a private key. An RSA private key holds the modulus and the public exponent.
+     * An EC private key in SEC1 form can hold its public key in the field `[1]`.
+     */
+    private fun publicKeyOf(key: PrivateKey, der: ByteArray, type: String): PublicKey = when {
+        key is RSAPrivateCrtKey -> KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(key.modulus, key.publicExponent))
+        type == "EC PRIVATE KEY" -> {
+            val fields = Der.read(der).children()
+            val curve = fields.first { it.tag == 0xa0 }.children().single()
+            val point = fields.firstOrNull { it.tag == 0xa1 }?.children()?.single()?.content
+                ?: throw BundleException("the EC private key does not hold its public key")
+            x509(Der.sequence(Der.sequence(EC_PUBLIC_KEY, Der.encode(curve.tag, curve.content)), Der.encode(Der.BIT_STRING, point)))
+        }
+        else -> throw BundleException("use a public key to verify an EC signature")
+    }
+
+    private fun oid(hex: String) = Der.encode(Der.OBJECT_ID, java.util.HexFormat.of().parseHex(hex))
+}

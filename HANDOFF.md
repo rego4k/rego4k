@@ -82,7 +82,11 @@ The modules are:
     reader and writer), `files` (the kinds of file), `bundles` (`Bundle`), and `shaking` (tree shaking) and `hashing` at the top.
   - `Bundle.read` reads a `.tar.gz` or a directory.
   - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
-  - It does not support v0 Rego, signed bundles or delta bundles. These cause a `BundleException`.
+  - It does not support v0 Rego or delta bundles (see "Gaps" in `README.md`). These cause a `BundleException`.
+  - `Bundle.read` rejects a signed bundle. `rego4k-bundles-signing` verifies it.
+- `packages/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 12 algorithms,
+  the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files` and `keys`, `config`, `jwt`, then the API.
+  - The tests verify bundles that `opa build` signed. OPA 1.23.0 verifies bundles that `writeSigned` signs.
   - `Bundle.compile(rego)` and `Bundle.data(rego)` check the manifest `roots` as OPA does (`files/Roots.kt`).
   - The test resources have a bundle that `opa build` wrote.
   - `Bundle.shake(rego, "authz/allow")` (in `shaking`) gives a bundle with only the rules and the data that the entrypoint can reach.

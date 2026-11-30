@@ -1,0 +1,143 @@
+package rego4k.bundles.signing
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import rego4k.Rego
+import rego4k.builtins.Builtins
+import rego4k.bundles.Bundle
+import rego4k.bundles.archives.BundleArchive
+import rego4k.bundles.errors.BundleException
+import rego4k.bundles.signing.config.KeyConfig
+import rego4k.bundles.signing.config.SigningConfig
+import rego4k.bundles.signing.config.VerificationConfig
+import rego4k.stdlib.stdlib
+import rego4k.values.*
+import rego4k.yaml.yaml
+import java.io.ByteArrayOutputStream
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.inputStream
+import kotlin.io.path.readText
+import kotlin.io.path.writeBytes
+
+class SignedBundleTest {
+    private val rego = Rego(Builtins.stdlib + Builtins.yaml)
+
+    /** The example bundles and keys. See `examples/README.md`. Gradle runs the tests in the directory of the module. */
+    private val examples = Path.of("src/test/kotlin/rego4k/bundles/signing/examples")
+
+    private fun key(name: String) = examples.resolve("keys/$name").readText()
+    private fun files(algorithm: String) = examples.resolve("signed/$algorithm.tar.gz").inputStream().use { BundleArchive.read(it) }
+
+    /** The public key (or the secret) for each algorithm, and the key ID that `opa build` uses. */
+    private fun verification(algorithm: String, scope: String = "") = VerificationConfig(
+        mapOf(
+            "default" to KeyConfig(
+                when (algorithm.take(2)) {
+                    "HS" -> key("hmac-secret.txt")
+                    "ES" -> key("ec${algorithm.drop(2)}-public.pem")
+                    else -> key("rsa-public.pem")
+                },
+                algorithm,
+                scope,
+            ),
+        ),
+    )
+
+    private fun allowed(bundle: Bundle) = bundle.compile(rego).eval("data.authz.allow", Obj.of("user" to Str("alice")), bundle.data(rego))
+
+    @ParameterizedTest
+    @ValueSource(strings = ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "HS256", "HS384", "HS512"])
+    fun `verifies a bundle that opa build signed`(algorithm: String) {
+        assertEquals(Bool.TRUE, allowed(SignedBundle.verify(files(algorithm), verification(algorithm), rego)))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["RS256", "PS512", "ES256", "ES384", "ES512", "HS256"])
+    fun `verifies a bundle that it signed`(algorithm: String) {
+        val privateKey = when (algorithm.take(2)) {
+            "HS" -> key("hmac-secret.txt")
+            "ES" -> key("ec${algorithm.drop(2)}-private.pem")
+            else -> key("rsa-private.pem")
+        }
+        val bundle = SignedBundle.verify(files("RS256"), verification("RS256"), rego)
+        val out = ByteArrayOutputStream().also { bundle.writeSigned(it, SigningConfig(privateKey, algorithm, keyId = "default"), rego) }
+        assertEquals(bundle, SignedBundle.read(out.toByteArray().inputStream(), verification(algorithm), rego))
+    }
+
+    @Test
+    fun `verifies a signed bundle directory`(@TempDir dir: Path) {
+        for ((path, content) in files("RS256")) dir.resolve(path).apply { parent.createDirectories() }.writeBytes(content)
+        assertEquals(Bool.TRUE, allowed(SignedBundle.read(dir, verification("RS256"), rego)))
+    }
+
+    @Test
+    fun `verifies with each kind of public key that OPA reads`() {
+        for (pem in listOf("rsa-public-pkcs1.pem", "rsa-cert.pem", "rsa-private.pem", "rsa-private-pkcs1.pem")) {
+            SignedBundle.verify(files("RS256"), VerificationConfig(mapOf("default" to KeyConfig(key(pem)))), rego)
+        }
+        SignedBundle.verify(files("ES384"), VerificationConfig(mapOf("default" to KeyConfig(key("ec384-private-sec1.pem"), "ES384"))), rego)
+    }
+
+    @Test
+    fun `signs with each kind of private key that OPA reads`() {
+        val bundle = Bundle.of(mapOf("a.rego" to "package a\n"))
+        for ((pem, algorithm, public) in listOf(
+            Triple("rsa-private-pkcs1.pem", "RS256", "rsa-public.pem"),
+            Triple("ec256-private-sec1.pem", "ES256", "ec256-public.pem"),
+        )) {
+            val out = ByteArrayOutputStream().also { bundle.writeSigned(it, SigningConfig(key(pem), algorithm, keyId = "k"), rego) }
+            SignedBundle.read(out.toByteArray().inputStream(), VerificationConfig(mapOf("k" to KeyConfig(key(public), algorithm))), rego)
+        }
+    }
+
+    @Test
+    fun `the scope of the signature must be the scope of the config or the key`() {
+        val config = VerificationConfig(mapOf("global_key" to KeyConfig(key("rsa-public.pem"), scope = "read")))
+        SignedBundle.verify(files("RS256-scope"), config, rego)
+        assertEquals("scope mismatch", assertThrows<BundleException> { SignedBundle.verify(files("RS256-scope"), config.copy(scope = "write"), rego) }.message)
+    }
+
+    @Test
+    fun `a signature with the wrong key fails`() {
+        val e = assertThrows<BundleException> { SignedBundle.verify(files("RS256"), verification("PS256").copy(publicKeys = mapOf("default" to KeyConfig(key("ec256-public.pem"), "ES256"))), rego) }
+        assertEquals("failed to verify JWT signature", e.message)
+    }
+
+    @Test
+    fun `a file that changed after the signature fails`() {
+        val files = files("RS256") + ("authz/policy.rego" to "package authz\n\nallow := true\n".toByteArray())
+        val e = assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }
+        assertEquals(true, e.message!!.startsWith("authz/policy.rego: digest mismatch"))
+    }
+
+    @Test
+    fun `a JSON file keeps its digest when only its whitespace and key order change`() {
+        val files = files("RS256").let { it + ("data.json" to "{ \"roles\" : {\"admin\": {\"users\": [\"alice\"]}}, \"limits\": {\"max\": 3} }".toByteArray()) }
+        SignedBundle.verify(files, verification("RS256"), rego)
+    }
+
+    @Test
+    fun `each file must be in the signature, unless the config excludes it`() {
+        val files = files("RS256") + ("policy.wasm" to byteArrayOf(0, 97, 115, 109))
+        assertEquals("file policy.wasm not included in bundle signature", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
+        SignedBundle.verify(files, verification("RS256").copy(excludeFiles = listOf("*.wasm")), rego)
+    }
+
+    @Test
+    fun `each file in the signature must be in the bundle`() {
+        val e = assertThrows<BundleException> { SignedBundle.verify(files("RS256") - "data.json", verification("RS256"), rego) }
+        assertEquals("file(s) [data.json] specified in bundle signatures but not found in the target bundle", e.message)
+    }
+
+    @Test
+    fun `a bundle with no signature fails, unless the signature is optional`() {
+        val files = files("RS256") - SignedBundle.SIGNATURES_FILE
+        assertEquals("bundle missing .signatures.json file", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
+        SignedBundle.verify(files, verification("RS256").copy(signatureRequired = false), rego)
+    }
+}

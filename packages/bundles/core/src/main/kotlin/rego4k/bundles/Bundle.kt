@@ -26,8 +26,10 @@ import java.nio.file.Path
  *   For example, the document in `roles/admin/data.json` is `data.roles.admin`.
  * - `.manifest`, at the root: a JSON object, for example with the `revision` and the `roots` of the bundle.
  *
- * [read] ignores all other files, for example `policy.wasm`. These bundles are not supported, and they cause a
- * [BundleException]: a bundle with v0 Rego, a signed bundle (`.signatures.json`), and a delta bundle (`patch.json`).
+ * [read] ignores all other files, for example `policy.wasm`. These bundles cause a [BundleException]:
+ * - A bundle with v0 Rego. rego4k reads only Rego v1.
+ * - A signed bundle (`.signatures.json`), because [read] cannot verify it. Use `SignedBundle.read` of `rego4k-bundles-signing`.
+ * - A delta bundle (`patch.json`). It is a change to the data of a bundle that a running OPA has. rego4k has no such state.
  *
  * The bundle keeps the original text of each file. [write] writes it with no change.
  *
@@ -106,11 +108,17 @@ data class Bundle(
             )
         }
 
-        /** The text of the files that a [Bundle] uses. Other files can be binary, for example `policy.wasm`. */
-        private fun text(files: Map<String, ByteArray>): Map<String, String> = files.filter { (path, _) ->
+        /** The text of the files that [of] reads. Other files can be binary, for example `policy.wasm`. */
+        private fun text(files: Map<String, ByteArray>): Map<String, String> = files.filterKeys { isBundleFile(it) }.mapValues { String(it.value) }
+
+        /**
+         * True if [of] reads the file at [path]: a module, a data file or the manifest. Also true for `.signatures.json`
+         * and `patch.json`, so that [of] can reject them.
+         */
+        fun isBundleFile(path: String): Boolean {
             val name = path.substringAfterLast('/')
-            path == Manifest.FILE_NAME || name.endsWith(".rego") || DataFileName.isDataFile(path) || name == ".signatures.json" || name == "patch.json"
-        }.mapValues { String(it.value) }
+            return path == Manifest.FILE_NAME || name.endsWith(".rego") || DataFileName.isDataFile(path) || name == ".signatures.json" || name == "patch.json"
+        }
 
         /** [data] with the document of [name] at the path of its directory. Two objects merge. Other values at the same path are a conflict. */
         private fun merge(data: Obj, name: DataFileName, document: Value): Obj =
