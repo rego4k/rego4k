@@ -4,8 +4,6 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ArrayType
 import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.ZonedDateTime
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.go.GoTime
@@ -15,11 +13,6 @@ import rego4k.stdlib.go.GoTime
  * This object also has `test.sleep`. OPA uses it in its tests, and its documentation does not show it.
  */
 internal object Time {
-    private fun intArg(args: List<Value>, i: Int): Long {
-        val n = args.num(i)
-        return n.toLongOrNull() ?: throw OperandTypeException("operand ${i + 1} must be integer number but got floating-point number")
-    }
-
     val all = listOf(
         Builtin("time.now_ns", Type.function(result = ScalarType.NUMBER)) { Num(nowNanos) },
         Builtin("time.parse_ns", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.NUMBER)) { args ->
@@ -53,15 +46,7 @@ internal object Time {
         },
         Builtin("time.add_date", Type.function(ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER, result = ScalarType.NUMBER)) { args ->
             val (t) = GoTime.timeArg(args[0])
-            val years = intArg(args, 1); val months = intArg(args, 2); val days = intArg(args, 3)
-            // Go's `AddDate` normalises months and days that overflow (Jan 31 + 1 month = Mar 3).
-            val m0 = t.monthValue - 1 + months
-            val y = t.year + years + Math.floorDiv(m0, 12)
-            val m = Math.floorMod(m0, 12) + 1
-            val date = try { LocalDate.of(y.toInt(), m, 1).plusDays(t.dayOfMonth - 1 + days) }
-                catch (e: java.time.DateTimeException) { throw BuiltinException("time outside of valid range") }
-            val r = ZonedDateTime.of(date, t.toLocalTime(), ZoneOffset.UTC)
-            GoTime.checkRange(GoTime.toNanos(r))
+            GoTime.addDate(t, args.int(1), args.int(2), args.int(3))
         },
         Builtin("time.diff", Type.function(Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING), null)), Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING), null)), result = ArrayType(listOf(ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER), null))) { args ->
             var (t1, n1) = GoTime.timeArg(args[0])

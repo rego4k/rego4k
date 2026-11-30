@@ -7,7 +7,7 @@ package rego4k.stdlib.regex
  */
 
 /** Go's `FindAllStringSubmatchIndex(input, n)`. If [n] is negative, it finds all matches. */
-internal fun CompiledRegex.findAll(input: String, n: Int): List<IntArray> {
+internal fun CompiledRegex.findAll(input: String, n: Long): List<IntArray> {
     val matches = ArrayList<IntArray>()
     var pos = 0
     var prevMatchEnd = -1

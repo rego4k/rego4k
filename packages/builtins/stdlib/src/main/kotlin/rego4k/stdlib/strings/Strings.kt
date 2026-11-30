@@ -137,8 +137,8 @@ internal object Strings {
             val len = args.int(2)
             if (start < 0) throw BuiltinException("negative offset")
             if (start >= s.size) Str("")
-            else if (len < 0) Str(s.str(start))
-            else Str(s.str(start, minOf(s.size, start + len)))
+            else if (len < 0) Str(s.str(start.toInt()))
+            else Str(s.str(start.toInt(), (start + minOf(len, s.size - start)).toInt()))
         },
         Builtin("trim", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(trimRightCut(trimLeftCut(args.str(0), args.str(1)), args.str(1))) },
         Builtin("trim_left", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(trimLeftCut(args.str(0), args.str(1))) },
@@ -168,9 +168,10 @@ internal object Strings {
         },
         Builtin("format_int", Type.function(ScalarType.NUMBER, ScalarType.NUMBER, result = ScalarType.STRING)) { args ->
             val n = args.num(0)
-            val base = args.num(1).toIntOrNull()
-            if (base !in setOf(2, 8, 10, 16)) throw OperandTypeException("operand 2 must be one of {2, 8, 10, 16}")
-            Str(formatInt(n, base!!))
+            // OPA compares the text of the base, so `2.0` is not a base.
+            val base = when (args.num(1).text) { "2" -> 2; "8" -> 8; "10" -> 10; "16" -> 16
+                else -> throw OperandTypeException("operand 2 must be one of {2, 8, 10, 16}") }
+            Str(formatInt(n, base))
         },
         Builtin("sprintf", Type.function(ScalarType.STRING, Type.arrayOf(Type.ANY), result = ScalarType.STRING)) { args ->
             val fmt = args.str(0)
@@ -183,9 +184,9 @@ internal object Strings {
             val n = args.int(2)
             val parts = if (d.isEmpty()) s.cps().map { String(Character.toChars(it)) } else s.split(d)
             val sel = when {
-                n == 0 -> emptyList()
-                n > 0 -> parts.take(n)
-                else -> parts.takeLast(-n)
+                n == 0L -> emptyList()
+                n > 0 -> parts.take(minOf(n, parts.size.toLong()).toInt())
+                else -> parts.drop(maxOf(parts.size + n, 0L).toInt())
             }
             Arr(sel.map { Str(it) })
         },

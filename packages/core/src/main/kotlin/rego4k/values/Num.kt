@@ -27,7 +27,18 @@ class Num(value: BigDecimal, private val literal: String? = null) : Value() {
 
     fun toBigIntegerOrNull(): BigInteger? = if (isInteger) value.toBigIntegerExact() else null
     fun toIntOrNull(): Int? = toBigIntegerOrNull()?.takeIf { it.bitLength() < 32 }?.toInt()
-    fun toLongOrNull(): Long? = toBigIntegerOrNull()?.takeIf { it.bitLength() < 64 }?.toLong()
+
+    /**
+     * The int64 that OPA's `ast.Number.Int64` reads from the [text] (`util.Atoi64`), or null. The text can have a sign
+     * and a fraction of zeros (`1.0`), but no exponent (`1e0`). It can have a maximum of 19 characters after the sign.
+     */
+    fun toInt64OrNull(): Long? {
+        val negative = text.startsWith('-')
+        val unsigned = if (negative || text.startsWith('+')) text.substring(1) else text
+        if (unsigned.length !in 1..19 || !unsigned.matches(INT64_TEXT)) return null
+        val whole = unsigned.substringBefore('.').ifEmpty { "0" }
+        return (if (negative) "-$whole" else whole).toLongOrNull()
+    }
 
     override fun compareSameType(other: Value) = value.compareTo((other as Num).value)
     override fun equals(other: Any?) = other is Num && other.value.compareTo(value) == 0
@@ -36,6 +47,7 @@ class Num(value: BigDecimal, private val literal: String? = null) : Value() {
     companion object {
         val ZERO = Num(0)
         val ONE = Num(1)
+        private val INT64_TEXT = Regex("""[0-9]*(\.0*)?""")
 
         /**
          * The text that OPA gives a computed number. OPA computes with Go's `big.Float` and writes the result with

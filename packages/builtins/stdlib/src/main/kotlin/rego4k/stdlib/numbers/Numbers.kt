@@ -91,9 +91,11 @@ internal object Numbers {
         },
         Builtin("rand.intn", Type.function(ScalarType.STRING, ScalarType.NUMBER, result = ScalarType.NUMBER)) { args ->
             val key = args.str(0)
-            val n = args.int(1)
+            val n = Math.abs(args.int(1))
+            // The absolute value of the smallest int64 is negative. Go's `rand.Intn` panics for it.
+            if (n < 0) throw BuiltinException("invalid argument to Intn")
             memo.getOrPut(Triple("rand.intn", key, n)) {
-                Num(if (n == 0) 0 else java.util.concurrent.ThreadLocalRandom.current().nextInt(Math.abs(n)))
+                Num(if (n == 0L) 0 else java.util.concurrent.ThreadLocalRandom.current().nextLong(n))
             }
         },
     )

@@ -35,8 +35,8 @@ internal object Providers {
             val badCfg = requiredConfig.filter { cfg[it] !is Str }
             if (badCfg.isNotEmpty()) throw OperandTypeException("operand 2 invalid values for required AWS config parameters(s): ${stringSet(badCfg)}")
             val ts = args[2] as? Num ?: throw typeError(1, args[2], "number")
-            // OPA reads the number text as an int64, so "-1e9" is not a timestamp.
-            val nanos = ts.text.toLongOrNull() ?: throw OperandTypeException("operand 3 could not convert time_ns value into a unix timestamp")
+            // OPA reads the text of the number as an int64 (`Number.Int64`), so "-1e9" is not a timestamp.
+            val nanos = ts.toInt64OrNull() ?: throw OperandTypeException("operand 3 could not convert time_ns value into a unix timestamp")
             Http.validateRequestOperand(req)
             req["headers"]?.let { if (it !is Obj) throw typeError(0, it, "object") }
             val badReq = listOf("url", "method").filter { req[it] !is Str }

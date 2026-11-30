@@ -42,12 +42,12 @@ internal class VerifyOptions(val dnsName: String, val currentTime: Date?, val ke
                     "DNSName" -> dnsName = (value as? Str ?: throw BuiltinException("'DNSName' should be a string")).value.trim('"')
                     "CurrentTime" -> {
                         val n = value as? Num ?: throw BuiltinException("'CurrentTime' should be a number")
-                        val nanos = n.text.toLongOrNull() ?: throw BuiltinException("'CurrentTime' should be a valid int64 number")
+                        val nanos = n.toInt64OrNull() ?: throw BuiltinException("'CurrentTime' should be a valid int64 number")
                         currentTime = Date(Math.floorDiv(nanos, 1_000_000L))
                     }
                     "MaxConstraintComparisons" -> {
                         val n = value as? Num ?: throw BuiltinException("'MaxConstraintComparisons' should be a number")
-                        n.text.toIntOrNull() ?: throw BuiltinException("'MaxConstraintComparisons' should be a valid number")
+                        n.toInt64OrNull() ?: throw BuiltinException("'MaxConstraintComparisons' should be a valid number")
                     }
                     "KeyUsages" -> {
                         val items = when (value) {

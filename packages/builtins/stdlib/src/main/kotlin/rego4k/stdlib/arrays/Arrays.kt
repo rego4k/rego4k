@@ -11,11 +11,11 @@ internal object Arrays {
         Builtin("array.concat", Type.function(Type.arrayOf(Type.ANY), Type.arrayOf(Type.ANY), result = Type.arrayOf(Type.ANY))) { args -> Arr(args.arr(0).items + args.arr(1).items) },
         Builtin("array.slice", Type.function(Type.arrayOf(Type.ANY), ScalarType.NUMBER, ScalarType.NUMBER, result = Type.arrayOf(Type.ANY))) { args ->
             val a = args.arr(0)
-            var start = args.int(1)
-            var stop = args.int(2)
-            if (start < 0) start = 0
-            if (stop > a.size) stop = a.size
-            if (start >= stop) Arr.EMPTY else Arr(a.items.subList(start, stop))
+            val start = args.int(1)
+            // As OPA does, a start after the end gives an empty array before the stop is read.
+            if (start >= a.size) return@Builtin Arr.EMPTY
+            val stop = args.int(2).coerceIn(0, a.size.toLong())
+            if (start >= stop) Arr.EMPTY else Arr(a.items.subList(start.coerceAtLeast(0).toInt(), stop.toInt()))
         },
         Builtin("array.reverse", Type.function(Type.arrayOf(Type.ANY), result = Type.arrayOf(Type.ANY))) { args -> Arr(args.arr(0).items.reversed()) },
         Builtin("array.flatten", Type.function(Type.arrayOf(Type.ANY), result = Type.arrayOf(Type.ANY))) { args ->

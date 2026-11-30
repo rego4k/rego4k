@@ -15,7 +15,7 @@ fun List<Value>.bool(i: Int): Boolean = (this[i] as? Bool)?.value ?: throw typeE
 fun List<Value>.arr(i: Int): Arr = this[i] as? Arr ?: throw typeError(i + 1, this[i], "array")
 fun List<Value>.obj(i: Int): Obj = this[i] as? Obj ?: throw typeError(i + 1, this[i], "object")
 fun List<Value>.set(i: Int): SetV = this[i] as? SetV ?: throw typeError(i + 1, this[i], "set")
-fun List<Value>.int(i: Int): Int {
-    val n = num(i)
-    return n.toIntOrNull() ?: throw OperandTypeException("operand ${i + 1} must be integer number but got floating-point number")
-}
+
+/** An integer operand, as OPA's `builtins.IntOperand` reads it: a Go `int` of 64 bits, from the text of the number. */
+fun List<Value>.int(i: Int): Long =
+    num(i).toInt64OrNull() ?: throw OperandTypeException("operand ${i + 1} must be integer number but got floating-point number")

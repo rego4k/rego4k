@@ -1,0 +1,79 @@
+# The integer operands of builtins (`builtins.IntOperand` in OPA). OPA reads the text of the number into a Go `int`
+# of 64 bits (`util.Atoi64`): a fraction of zeros is permitted, an exponent is not. The expected results come from
+# OPA 1.23.0.
+cases:
+- note: "integers/regex.find_n and regex.find_all_string_submatch_n read 64-bit counts"
+  query: "a := regex.find_n(\"b\", \"bbb\", 9007199254740993); b := regex.find_all_string_submatch_n(\"b\", \"bb\", -9223372036854775808); c := regex.find_n(\"b\", \"bbb\", 1.0); d := regex.find_n(\"b\", \"bbb\", -1.000)"
+  want_result:
+  - a: ["b", "b", "b"]
+    b: [["b"], ["b"]]
+    c: ["b"]
+    d: ["b", "b", "b"]
+- note: "integers/a number above the range of int64 is not an integer"
+  query: "x := regex.find_n(\"b\", \"bbb\", 9223372036854775808)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "regex.find_n: operand 3 must be integer number but got floating-point number"
+- note: "integers/a number with an exponent is not an integer"
+  query: "x := regex.find_n(\"b\", \"bbb\", 1e0)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "regex.find_n: operand 3 must be integer number but got floating-point number"
+- note: "integers/a number with more than 19 characters after the sign is not an integer"
+  query: "x := regex.find_n(\"b\", \"bbb\", 1.00000000000000000000)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "regex.find_n: operand 3 must be integer number but got floating-point number"
+- note: "integers/substring with 64-bit offsets and lengths"
+  query: "a := substring(\"abc\", 1, 9223372036854775807); b := substring(\"abc\", 4294967297, 1); c := substring(\"aé\", 1, 9223372036854775807); d := substring(\"abc\", 1, -9223372036854775808); e := substring(\"aéb\", 1, 9223372036854775806)"
+  want_result:
+  - a: "bc"
+    b: ""
+    c: "é"
+    d: "bc"
+    e: "éb"
+- note: "integers/array.slice with 64-bit indices, and a start after the end does not read the stop"
+  query: "a := array.slice([1, 2, 3], -4294967296, 4294967297); b := array.slice([1], 5, input.s); c := array.slice([1, 2, 3], 1, 9223372036854775807)"
+  input: {"s": "x"}
+  want_result:
+  - a: [1, 2, 3]
+    b: []
+    c: [2, 3]
+- note: "integers/strings.split_n with 64-bit counts"
+  query: "a := strings.split_n(\"a,b,c\", \",\", 9223372036854775807); b := strings.split_n(\"a,b,c\", \",\", -9223372036854775808); c := strings.split_n(\"a,b,c\", \",\", -2)"
+  want_result:
+  - a: ["a", "b", "c"]
+    b: ["a", "b", "c"]
+    c: ["b", "c"]
+- note: "integers/time.add_date wraps around as Go's int arithmetic does"
+  query: "a := time.add_date(0, 0, 0, 9223372036854775807); b := time.add_date(0, 9223372036854775807, 0, 0); c := time.add_date(0, 0, 9223372036854775807, 0); d := time.add_date(1, -9223372036854775808, -9223372036854775808, -9223372036854775808); e := time.add_date(input.t, 0, 0, 106751)"
+  input: {"t": [0, "Europe/Paris"]}
+  want_result:
+  - a: -86400000000000
+    b: -31487616000000000
+    c: -2688768000000000
+    d: -200447999999999
+    e: 9223282800000000000
+- note: "integers/time.add_date out of the range of nanoseconds"
+  query: "x := time.add_date(0, 4294967296, 0, 0)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.add_date: time outside of valid range"
+- note: "integers/time.add_date with an exponent"
+  query: "x := time.add_date(0, 0, 0, 1e0)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "time.add_date: operand 4 must be integer number but got floating-point number"
+- note: "integers/format_int compares the text of the base"
+  query: "x := format_int(5, 2.0)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "format_int: operand 2 must be one of {2, 8, 10, 16}"
+- note: "integers/rand.intn with the largest int64"
+  query: "x := rand.intn(\"a\", 9223372036854775807) >= 0"
+  want_result:
+  - x: true
+- note: "integers/providers.aws.sign_req reads a time with a fraction of zeros"
+  query: "x := providers.aws.sign_req({\"method\": \"GET\", \"url\": \"https://a.example/\"}, {\"aws_access_key\": \"k\", \"aws_secret_access_key\": \"s\", \"aws_service\": \"s3\", \"aws_region\": \"r\"}, 1.0).headers.Authorization"
+  want_result:
+  - x: "AWS4-HMAC-SHA256 Credential=k/19700101/r/s3/aws4_request,SignedHeaders=host;x-amz-content-sha256;x-amz-date,Signature=a77833d88b47d0b89f18153aaf794a10d4b02eef4a075c7d27600f8720118883"
