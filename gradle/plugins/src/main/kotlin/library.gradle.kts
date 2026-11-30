@@ -57,6 +57,8 @@ tasks.test {
     // sources, so Gradle does not see them as inputs unless this line declares them. Without it, a test can stay up to date
     // after one of these files changes.
     inputs.files(fileTree("src/test/kotlin") { exclude("**/*.kt") }).withPropertyName("testFiles")
+    // A test can compare the README of the module with the code, for example a diagram of the package dependencies.
+    inputs.files(fileTree(".") { include("README.md") }).withPropertyName("readme")
     // Only the module with the conformance tests needs the suite.
     if (file("src/test/kotlin/rego4k/OpaConformanceTest.kt").exists()) dependsOn(fetchOpaTests)
     systemProperty("opa.tests.dir", opaTestsDir.get().asFile.absolutePath)

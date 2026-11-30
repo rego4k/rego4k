@@ -18,9 +18,9 @@ val greeting = policy.eval("data.example.greeting", input = Obj.of("user" to Str
 
 ## Package dependencies
 
-The packages of core are layers. An arrow shows a dependency that is permitted: a package uses only the packages that
-its arrows point to, so the packages have no cycles. `PackageDependenciesTest` checks these rules. If you change the
-test, change this diagram too. `rego4k` (the package of `Rego`) can use all the packages, and no package uses it.
+The packages of core are layers. An arrow shows a direct dependency. A package can use each package that it can reach
+through the arrows, and no other package. Thus the packages have no cycles. `PackageDependenciesTest` checks these rules,
+and it fails if the arrows here are not the same as its rules.
 
 ```mermaid
 graph TD
@@ -29,27 +29,18 @@ graph TD
     rego4k --> parser
     evaluator --> compiled
     evaluator --> builtins
-    evaluator --> errors
-    evaluator --> ast
-    evaluator --> values
     compiler --> compiled
     compiler --> errors
-    compiler --> ast
-    compiler --> values
     compiled --> ast
-    compiled --> values
     parser --> builtins
-    parser --> errors
-    parser --> ast
     parser --> encodings
-    parser --> values
     builtins --> errors
-    builtins --> values
     errors --> ast
     ast --> values
     encodings --> values
 ```
 
+- `rego4k` is the package of `Rego`, the entry point. No package uses it.
 - `compiled` is `compiler/compiled/`: the output of the compiler. The evaluator uses it, and not the compiler itself.
 - The parser uses `builtins` to call `yaml.unmarshal` for a `# METADATA` block.
 - The compiler does not call builtins. The evaluator does.

@@ -3,11 +3,12 @@ package rego4k
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.library.Architectures.layeredArchitecture
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.io.File
 
 /**
- * The packages of core are layers. A layer uses only the layers that this test permits, so the packages have no cycles.
- * From the bottom up, the layers are these:
+ * The packages of core are layers. From the bottom up, the layers are these:
  * - `values`: the Rego values.
  * - `encodings`: Values as JSON text.
  * - `ast`: the syntax tree. A literal in the tree holds a Value.
@@ -18,33 +19,59 @@ import org.junit.jupiter.api.Test
  * - `compiler`: the compiler. It does not call builtins.
  * - `evaluator`: the evaluator. It evaluates the output of the compiler, not the compiler itself. It calls builtins.
  * - `rego4k`: `Rego`, the entry point. No other layer uses it.
+ *
+ * [uses] holds the direct dependencies. A layer can use each layer that it can reach through them, and no other layer.
+ * Thus the packages have no cycles. The Mermaid diagram in `README.md` shows [uses], and a test keeps them the same.
  */
 class PackageDependenciesTest {
     private val core = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k")
 
+    private val packages = mapOf(
+        "rego4k" to arrayOf("rego4k"),
+        "evaluator" to arrayOf("rego4k.evaluator.."),
+        "compiler" to arrayOf("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety.."),
+        "compiled" to arrayOf("rego4k.compiler.compiled.."),
+        "parser" to arrayOf("rego4k.parser.."),
+        "builtins" to arrayOf("rego4k.builtins.."),
+        "errors" to arrayOf("rego4k.errors.."),
+        "ast" to arrayOf("rego4k.ast.."),
+        "encodings" to arrayOf("rego4k.encodings.."),
+        "values" to arrayOf("rego4k.values.."),
+    )
+
+    private val uses = mapOf(
+        "rego4k" to listOf("evaluator", "compiler", "parser"),
+        "evaluator" to listOf("compiled", "builtins"),
+        "compiler" to listOf("compiled", "errors"),
+        "compiled" to listOf("ast"),
+        "parser" to listOf("builtins", "encodings"),
+        "builtins" to listOf("errors"),
+        "errors" to listOf("ast"),
+        "ast" to listOf("values"),
+        "encodings" to listOf("values"),
+        "values" to listOf(),
+    )
+
+    /** The layers that [layer] can reach through [uses]. */
+    private fun reachable(layer: String): Set<String> = uses.getValue(layer).flatMap { reachable(it) + it }.toSet()
+
     @Test
     fun `the packages of core are layers`() {
-        layeredArchitecture().consideringOnlyDependenciesInLayers()
-            .layer("rego4k").definedBy("rego4k")
-            .layer("evaluator").definedBy("rego4k.evaluator..")
-            .layer("compiler").definedBy("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety..")
-            .layer("compiled").definedBy("rego4k.compiler.compiled..")
-            .layer("parser").definedBy("rego4k.parser..")
-            .layer("builtins").definedBy("rego4k.builtins..")
-            .layer("errors").definedBy("rego4k.errors..")
-            .layer("ast").definedBy("rego4k.ast..")
-            .layer("encodings").definedBy("rego4k.encodings..")
-            .layer("values").definedBy("rego4k.values..")
-            .whereLayer("rego4k").mayNotBeAccessedByAnyLayer()
-            .whereLayer("evaluator").mayOnlyAccessLayers("compiled", "builtins", "errors", "ast", "values")
-            .whereLayer("compiler").mayOnlyAccessLayers("compiled", "errors", "ast", "values")
-            .whereLayer("compiled").mayOnlyAccessLayers("ast", "values")
-            .whereLayer("parser").mayOnlyAccessLayers("builtins", "errors", "ast", "encodings", "values")
-            .whereLayer("builtins").mayOnlyAccessLayers("errors", "values")
-            .whereLayer("errors").mayOnlyAccessLayers("ast")
-            .whereLayer("ast").mayOnlyAccessLayers("values")
-            .whereLayer("encodings").mayOnlyAccessLayers("values")
-            .whereLayer("values").mayNotAccessAnyLayer()
-            .check(core)
+        var rule = packages.entries.fold(layeredArchitecture().consideringOnlyDependenciesInLayers()) { r, (name, pkgs) ->
+            r.layer(name).definedBy(*pkgs)
+        }.whereLayer("rego4k").mayNotBeAccessedByAnyLayer()
+        for (layer in uses.keys) {
+            val allowed = reachable(layer)
+            rule = if (allowed.isEmpty()) rule.whereLayer(layer).mayNotAccessAnyLayer()
+            else rule.whereLayer(layer).mayOnlyAccessLayers(*allowed.toTypedArray())
+        }
+        rule.check(core)
+    }
+
+    @Test
+    fun `the diagram in the README shows the direct dependencies`() {
+        val arrows = Regex("""^ {4}(\w+) --> (\w+)$""", RegexOption.MULTILINE).findAll(File("README.md").readText())
+            .map { it.groupValues[1] to it.groupValues[2] }.toSet()
+        assertEquals(uses.flatMap { (from, to) -> to.map { from to it } }.toSet(), arrows)
     }
 }
