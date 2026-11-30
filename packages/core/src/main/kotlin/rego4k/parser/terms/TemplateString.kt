@@ -29,21 +29,34 @@ internal val Grammar.templateString: Parser<Term> by parser {
         val parts = mutableListOf<Any>()
         val text = StringBuilder()
         var i = o + 2
+        // As in OPA, a part with an escape must be valid JSON, and JSON does not allow a control character.
+        var partStart = o + 1
+        var escapes = false
+        var controls = false
+        fun endPart(end: Int) {
+            if (!raw && escapes && controls)
+                throw RegoException.parse(location(partStart), "illegal template-string part: ${s.substring(partStart, end + 1)}")
+        }
         while (true) {
             if (i >= s.length) throw RegoException.parse(location(o), "non-terminated template string")
             val c = s[i]
+            if (c < ' ') controls = true
             when {
-                c == close -> { i++; break }
+                c == close -> { endPart(i); i++; break }
                 c == '\\' && i + 1 < s.length && s[i + 1] == '{' -> { text.append('{'); i += 2 }
-                c == '\\' && !raw -> i = readEscape(s, i + 1, text)
+                c == '\\' && !raw -> { escapes = true; i = readEscape(s, i + 1, text) }
                 c == '\n' && !raw -> throw RegoException.parse(location(i), "non-terminated template string")
                 c == '{' -> {
+                    endPart(i)
                     if (text.isNotEmpty()) { parts += text.toString(); text.clear() }
                     val inner = inOrder(space, term, zeroOrMore(withClause), space, token("}")).parse(Input(s, i + 1))
                         ?: throw RegoException.parse(location(furthest), "invalid template expression")
                     val (_, t, withs, _, _) = inner.payload
                     parts += if (withs.isEmpty()) t else Expr(TermExpr(t), with = withs, location = location(i))
                     i = inner.nextInput.offset
+                    partStart = i - 1
+                    escapes = false
+                    controls = false
                 }
                 else -> { text.append(c); i++ }
             }

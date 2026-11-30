@@ -87,14 +87,18 @@ private val Grammar.doubleQuoted: Parser<String> by parser {
         if (input.offset >= s.length || s[input.offset] != '"') return@Parser fail(input, "string")
         val sb = StringBuilder()
         var i = input.offset + 1
+        var escapes = false
+        var controls = false
         while (i < s.length && s[i] != '"') {
             when (s[i]) {
-                '\\' -> i = readEscape(s, i + 1, sb)
+                '\\' -> { escapes = true; i = readEscape(s, i + 1, sb) }
                 '\n' -> throw RegoException.parse(location(i), "non-terminated string")
-                else -> sb.append(s[i++])
+                else -> { if (s[i] < ' ') controls = true; sb.append(s[i++]) }
             }
         }
         if (i >= s.length) throw RegoException.parse(location(input.offset), "non-terminated string")
+        // As in OPA, a string with an escape must be valid JSON, and JSON does not allow a control character.
+        if (escapes && controls) throw RegoException.parse(location(input.offset), "illegal string literal: ${s.substring(input.offset, i + 1)}")
         Output(sb.toString(), input.copy(offset = i + 1))
     }
 }

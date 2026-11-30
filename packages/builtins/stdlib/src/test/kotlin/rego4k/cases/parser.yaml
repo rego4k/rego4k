@@ -264,3 +264,44 @@ cases:
   query: "x := 1.e5"
   want_error_code: rego_parse_error
   want_error: "expected fraction"
+- note: "parser/an identifier cannot have a letter that is not ASCII"
+  query: "café := 1"
+  want_error_code: rego_parse_error
+- note: "parser/an identifier can have a digit of a different script after the first character"
+  query: "x١ := 1"
+  want_result: [{"x١":1}]
+- note: "parser/a control character in a string without escapes"
+  query: "x := \"a\tb\""
+  want_result: [{"x":"a\tb"}]
+- note: "parser/a control character in a string with an escape is a parse error"
+  query: "x := \"a\tb\\n\""
+  want_error_code: rego_parse_error
+  want_error: "illegal string literal"
+- note: "parser/a carriage return in a string with an escaped newline is a parse error"
+  query: "x := \"a\r\\nb\""
+  want_error_code: rego_parse_error
+  want_error: "illegal string literal"
+- note: "parser/a control character in a template part with an escape is a parse error"
+  query: "x := $\"{1}a\tb\\n\""
+  want_error_code: rego_parse_error
+  want_error: "illegal template-string part"
+- note: "parser/a control character in a raw template part with an escape"
+  query: "x := $`a\tb\\n{1}`"
+  want_result: [{"x":"a\tb\\n1"}]
+- note: "parser/a null character is a parse error"
+  modules:
+  - "package p\n# a\0b\nr := 1\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "illegal null character"
+- note: "parser/a byte-order mark at the start of a module"
+  modules:
+  - "﻿package p\nr := 1\n"
+  query: "x := data.p.r"
+  want_result: [{"x":1}]
+- note: "parser/a byte-order mark after the start of a module is a parse error"
+  modules:
+  - "package p\nr := \"a﻿b\"\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "illegal byte-order mark"

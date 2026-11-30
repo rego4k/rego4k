@@ -9,8 +9,9 @@ import rego4k.errors.RegoException
 
 // The lexical level: whitespace, comments, tokens, keywords and identifiers.
 
-internal fun isIdentStart(c: Char) = c == '_' || c.isLetter()
-internal fun isIdentPart(c: Char) = c == '_' || c.isLetterOrDigit()
+/** As in OPA, an identifier starts with an ASCII letter or `_`. After the first character, it can have digits of any script. */
+internal fun isIdentStart(c: Char) = c == '_' || c in 'a'..'z' || c in 'A'..'Z'
+internal fun isIdentPart(c: Char) = isIdentStart(c) || c.isDigit()
 
 /** Whitespace and comments on the same line. This never includes a newline. */
 internal val Grammar.lineSpace: Parser<Unit> by parser { spaceParser(newlines = false) }

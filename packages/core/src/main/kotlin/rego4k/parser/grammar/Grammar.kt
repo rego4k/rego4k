@@ -64,9 +64,14 @@ internal class Grammar(val file: String, val src: String) {
     /** A new name for `_`. Each `_` is a different variable: `$_0`, `$_1`, ... */
     fun newWildcard() = Var("\$_${wildcards++}")
 
-    /** Parses all of the source text with [parser]. Whitespace and comments can come before and after it. */
+    /**
+     * Parses all of the source text with [parser]. Whitespace and comments can come before and after it.
+     * As in OPA, a byte-order mark can start the text. A null character, or a byte-order mark at a different place, is an error.
+     */
     fun <T> parseAll(parser: Parser<T>): T {
-        val out = inOrder(space, parser, space).parse(Input(src))
+        src.indexOf('\u0000').takeIf { it >= 0 }?.let { throw RegoException.parse(location(it), "illegal null character") }
+        src.indexOf('﻿', 1).takeIf { it >= 0 }?.let { throw RegoException.parse(location(it), "illegal byte-order mark") }
+        val out = inOrder(space, parser, space).parse(Input(src, if (src.startsWith('﻿')) 1 else 0))
         if (out == null || out.nextInput.offset < src.length) {
             val at = maxOf(furthest, out?.nextInput?.offset ?: 0)
             val near = src.substring(at).takeWhile { it != '\n' }.take(30)
