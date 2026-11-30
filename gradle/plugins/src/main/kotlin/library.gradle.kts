@@ -78,6 +78,44 @@ val unusedCode by tasks.registering(JavaExec::class) {
 }
 tasks.check { dependsOn(unusedCode) }
 
+// --- Package size --------------------------------------------------------------------------------
+// A package with many files hides its concepts. This check fails if a package has more than 7 Kotlin files,
+// unless `large-packages.txt` in the root allows it. It counts the main and the test sources separately.
+val maxPackageFiles = 7
+val packageSize by tasks.registering {
+    group = "verification"
+    description = "Fails if a package has more than $maxPackageFiles Kotlin files, unless large-packages.txt allows it"
+    val sourceRoots = file("src").listFiles().orEmpty().map { it.resolve("kotlin") }.filter { it.isDirectory }
+    val allowList = rootProject.file("large-packages.txt")
+    inputs.files(sourceRoots)
+    inputs.file(allowList)
+    doLast {
+        val allowed = allowList.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.associate { line ->
+            val reason = line.substringAfter(':', "").trim()
+            check(reason.isNotEmpty()) { "large-packages.txt: give the reason after a colon: $line" }
+            line.substringBefore(':').trim() to reason
+        }
+        val tooLarge = sourceRoots.flatMap { root ->
+            root.walkTopDown().filter { it.isDirectory }.map { dir ->
+                val files = dir.listFiles().orEmpty().count { it.extension == "kt" }
+                Triple(dir.relativeTo(root).invariantSeparatorsPath.replace('/', '.'), root.parentFile.name, files)
+            }.filter { (pkg, _, files) -> files > maxPackageFiles && pkg !in allowed }.toList()
+        }
+        if (tooLarge.isNotEmpty()) throw GradleException(
+            tooLarge.joinToString("\n") { (pkg, set, files) -> "Package $pkg (src/$set) has $files Kotlin files. The maximum is $maxPackageFiles." } + """
+
+            Divide the package into packages for its concepts. See "A structure that shows the domain" in AGENTS.md.
+
+            Only if each file is an example of the same kind of thing, add the package to large-packages.txt in the root,
+            with the reason after a colon. For example, each file of rego4k.values is one kind of Value:
+                rego4k.values: one file for each kind of Value.
+            Do not add a package that holds different concepts. Divide it.
+            """.trimIndent(),
+        )
+    }
+}
+tasks.check { dependsOn(packageSize) }
+
 // --- Debug helpers, for modules whose tests define them -------------------------------------------
 fun testMain(name: String, mainClass: String, source: String, description: String, args: () -> List<String>) {
     if (!file("src/test/kotlin/$source").exists()) return

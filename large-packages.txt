@@ -1,0 +1,6 @@
+# The packages that can have more than 7 Kotlin files. The `packageSize` task of `./gradlew check` reads this file.
+# Add a package only if each of its files is an example of the same kind of thing. Give the reason after the colon.
+# A package that holds different concepts must not be here. Divide it into packages for its concepts.
+rego4k.values: one file for each kind of Value.
+rego4k.ast.terms: one file for each kind of term in the AST.
+rego4k.parser.terms: one parser for each kind of term, with the same structure as rego4k.ast.terms.

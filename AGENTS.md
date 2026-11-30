@@ -25,6 +25,10 @@ reader can see that it is correct. We care about these qualities:
    - Give a package a plural name, for example `values`, `builtins` and `bundles`. A package that holds a tool has the
      name of the tool: `parser`, `compiler`, `evaluator`. An abbreviation, such as `ast`, keeps its name.
    - If a file gets long, or if it holds more than one concept, divide it.
+   - A package has a maximum of 7 Kotlin files. If you divide a file, also examine the size of its package.
+     If the package gets too large, divide it into packages for its concepts. `./gradlew check` fails for a package
+     with more than 7 files (task `packageSize`), unless `large-packages.txt` allows it. Allow a package only if each
+     of its files is an example of the same kind of thing, as in `rego4k.values`.
    - Do not use a `resources` source set. Put a file that code or a test reads next to the Kotlin file that reads it,
      and read it by its path. Gradle runs tests and `JavaExec` tasks in the directory of the module.
 4. **No dead code.** Delete code that nothing uses. Do not keep code "in case". The git history keeps it.
