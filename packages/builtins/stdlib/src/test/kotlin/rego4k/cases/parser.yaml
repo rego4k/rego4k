@@ -75,3 +75,45 @@ cases:
   input: {"x": false}
   query: "x := data.p"
   want_result: [{"x":{}}]
+- note: "parser/an operator in the head of an array comprehension makes an array with a set union"
+  modules:
+  - |
+    package p
+    x := {1}
+    y := {2}
+    r := [x & x | y]
+  query: "r := data.p.r"
+  want_result: [{"r":[[1,2]]}]
+- note: "parser/an operator in the head of a set comprehension makes a set with a set union"
+  modules:
+  - |
+    package p
+    x := {1, 2}
+    y := {3}
+    r := {x - y | y}
+  query: "r := data.p.r"
+  want_result: [{"r":[[1,2,3]]}]
+- note: "parser/an operator in the value of an object comprehension makes an object with a set union"
+  modules:
+  - |
+    package p
+    x := {1, 2}
+    y := {3}
+    r := {"k": x - y | y}
+  query: "r := data.p.r"
+  want_result: [{"r":{"k":[1,2,3]}}]
+- note: "parser/an operator in the head of an array comprehension with a body is a parse error"
+  query: "r := [x == 1 | some x in [1]]"
+  want_error_code: rego_parse_error
+- note: "parser/an operator in the value of an object comprehension with a body is a parse error"
+  query: "r := {x + 1: x * 2 | some x in [1]}"
+  want_error_code: rego_parse_error
+- note: "parser/an operator in the key of an object comprehension"
+  query: "r := {x + 1: x | some x in [1]}"
+  want_result: [{"r":{"2":1}}]
+- note: "parser/the head of a comprehension can be a negative ref, a call or a group"
+  query: "r := [[-x | some x in [1]], {abs(x) | some x in [-1]}, [(x + 1) | some x in [1]]]"
+  want_result: [{"r":[[-1],[1],[2]]}]
+- note: "parser/an in term as the key of an object"
+  query: "r := {1 in [1]: 2}"
+  want_result: [{"r":{"true":2}}]
