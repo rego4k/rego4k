@@ -34,6 +34,6 @@ tasks.register<JavaExec>("fuzzGate") {
     val update = if (providers.gradleProperty("update").isPresent) listOf("--update") else emptyList()
     args(
         listOf(opa, opaTestsDir.get().asFile.absolutePath, rootProject.layout.buildDirectory.dir("fuzz-gate").get().asFile.absolutePath) +
-            listOf("--seed=1", "--count=1000", "--known=${file("known-differences.txt").absolutePath}") + update,
+            listOf("--seed=1", "--count=10000", "--known=${file("known-differences.txt").absolutePath}") + update,
     )
 }

@@ -26,8 +26,9 @@ Thus the fuzzer makes random combinations and compares rego4k with OPA.
 
 ## The fuzz gate
 
-`./gradlew fuzzGate` runs 1000 generated programs (seed 1, about 3700 cases), and compares the differences with
-`known-differences.txt`. It takes about 1 minute. The pre-commit hook (`.githooks/pre-commit`) runs it in the devcontainer.
+`./gradlew fuzzGate` runs 10000 generated programs (seed 1, about 37000 cases), and compares the differences with
+`known-differences.txt`. It takes about 20 s. The pre-commit hook (`.githooks/pre-commit`) runs it in the devcontainer,
+together with `./gradlew check`.
 - A new difference fails the gate. It is a regression.
 - A known difference that is gone also fails the gate. If a fix removed it, do these steps:
   1. Add a regression case to `packages/builtins/stdlib/src/test/kotlin/rego4k/cases/`, with the result of OPA.
