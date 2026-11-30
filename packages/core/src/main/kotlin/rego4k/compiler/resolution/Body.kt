@@ -10,10 +10,7 @@ import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
-import rego4k.ast.terms.ArrayTerm
 import rego4k.ast.terms.Call
-import rego4k.ast.terms.ObjectTerm
-import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Scalar
@@ -49,7 +46,7 @@ internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
     direct.removeAll(declared)
     direct.filter { it !in globals && scope.lookup(it) == null && !it.startsWith("$") && it != "input" && it != "data" }
         .forEach { scope.names[it] = if (scope.parent != null) "$it\$${names.next()}" else it }
-    return exprs.flatMap { moveWithValues(resolveExpr(it, scope)) }.flatMap { expandNot(it) }.flatMap { moveEveryDomain(it) }
+    return exprs.flatMap { moveWithValues(resolveExpr(it, scope), scope) }.flatMap { expandNot(it) }.flatMap { moveEveryDomain(it) }
 }
 
 internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
@@ -94,7 +91,7 @@ internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
 /**
  * If [e] is a call of `rego.metadata.*`, returns its replacement (see [rego4k.compiler.RuleMetadata.replace]).
  * The replacement has no `with` modifiers. But as in OPA, each call in a `with` value of [e] stays: it moves into
- * an expression of its own before the replacement.
+ * an expression of its own before the replacement (see [MovedTerms.moveCalls]).
  *
  * ```rego
  * rego.metadata.rule() with input as count(x)     # $term0 = count(x); {}
@@ -103,27 +100,28 @@ internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
 private fun Resolver.replaceMetadata(e: Expr): Body {
     val replaced = metadata?.replace(e) ?: return listOf(e)
     val moved = MovedTerms(names, e.location)
-    e.with.forEach { w -> outerCalls(w.value).forEach { moved.move(it) } }
+    e.with.forEach { moved.moveCalls(it.value) }
     return moved.body + replaced
-}
-
-/** The calls in [t] that are not in other calls or in closures. */
-private fun outerCalls(t: Term): List<Call> = when (t) {
-    is Call -> listOf(t)
-    is Ref -> outerCalls(t.head) + t.path.flatMap(::outerCalls)
-    is ArrayTerm -> t.items.flatMap(::outerCalls)
-    is SetTerm -> t.items.flatMap(::outerCalls)
-    is ObjectTerm -> t.entries.flatMap { outerCalls(it.first) + outerCalls(it.second) }
-    else -> emptyList()
 }
 
 /**
  * Moves each `with` value of [e] that needs an evaluation into an expression before [e], as OPA does
  * (`rewriteWithModifiers`). A value that replaces a function stays. See [MovedTerms].
+ *
+ * OPA does this in each body of a rule, but only in the top-level body of a query. In a nested body of a query
+ * ([scope] has a parent), only the calls of a value move (see [MovedTerms.moveCalls]). The evaluator evaluates
+ * the other parts of the value only when a ref reads the target (see [rego4k.evaluator.applyWiths]).
  */
-private fun Resolver.moveWithValues(e: Expr): Body {
+private fun Resolver.moveWithValues(e: Expr, scope: Scope): Body {
     val moved = MovedTerms(names, e.location)
-    val with = e.with.map { w -> if (replacesFunction(w.target)) w else w.copy(value = moved.moveIfEvaluated(w.value)) }
+    val lazy = pkg == null && scope.parent != null
+    val with = e.with.map { w ->
+        when {
+            replacesFunction(w.target) -> w
+            lazy -> w.copy(value = moved.moveCalls(w.value))
+            else -> w.copy(value = moved.moveIfEvaluated(w.value))
+        }
+    }
     return moved.body + e.copy(with = with)
 }
 

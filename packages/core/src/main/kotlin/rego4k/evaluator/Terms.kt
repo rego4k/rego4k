@@ -12,6 +12,7 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.documents.docValue
 import rego4k.evaluator.documents.evalRef
+import rego4k.evaluator.documents.readLazy
 import rego4k.parser.body
 
 // Terms: variables, collections, comprehensions, template strings and lists of terms.
@@ -36,8 +37,8 @@ internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuatio
         val v = env[t.name]
         when {
             v != null -> k(v)
-            t.name == "input" -> ctx.input?.let(k) ?: true
-            t.name == "data" -> docValue(emptyList(), ctx)?.let(k) ?: true
+            t.name == "input" -> !readLazy("input", emptyList(), ctx) || ctx.input?.let(k) ?: true
+            t.name == "data" -> !readLazy("data", emptyList(), ctx) || docValue(emptyList(), ctx)?.let(k) ?: true
             else -> throw RegoException(RegoException.INTERNAL, "var ${t.name} is unbound")
         }
     }

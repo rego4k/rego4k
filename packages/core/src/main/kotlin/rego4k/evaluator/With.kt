@@ -9,6 +9,9 @@ import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.documents.setPath
+import rego4k.evaluator.documents.isLazy
+import rego4k.evaluator.documents.readLazy
+import rego4k.evaluator.contexts.LazyOverride
 import rego4k.parser.body
 import rego4k.parser.withs
 
@@ -19,6 +22,9 @@ import rego4k.parser.withs
  * The evaluator evaluates each `with` value in [outer], the context of the expression. Thus the value does not see
  * the earlier modifiers of the same expression. If a value has more than one solution, [body] runs for each solution.
  * A target in `input` or `data` with a key that is not a string is a conflict ("bad document path"), as in OPA.
+ * A value with a ref or a comprehension is lazy: the evaluator evaluates it only when a ref reads the target
+ * (see [LazyOverride]). Only a nested body of a query has such values: the compiler moves the others into expressions.
+ * Before a `with` changes `input` or `data`, the evaluator puts the lazy values of that document into [inner] (see [readLazy]).
  *
  * ```rego
  * allow with input.user as "bob" with data.roles.bob as "admin"
@@ -46,9 +52,12 @@ internal fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: 
     }
     val path = w.target.path.map { (it as Scalar).value }
     if (path.any { it !is Str }) throw RegoException.conflict(null, "bad document path")
+    val root = w.target.headVar!!.name
+    readLazy(root, emptyList(), inner)
+    if (isLazy(w.value)) return next(inner.child(lazyOverrides = inner.lazyOverrides + LazyOverride(root, path, w.value, env)))
     return evalTerm(w.value, outer, env) { v ->
         next(
-            if (w.target.headVar!!.name == "input") inner.child(input = setPath(inner.input, path, v))
+            if (root == "input") inner.child(input = setPath(inner.input, path, v))
             else inner.child(dataOverrides = inner.dataOverrides + (path to v))
         )
     }

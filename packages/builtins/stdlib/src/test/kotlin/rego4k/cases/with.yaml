@@ -186,3 +186,72 @@ cases:
     r := [count([]), s]
   query: "y := data.p.r with count as data.p.g"
   want_result: [{"y": [10, 0]}]
+# OPA moves a with value into an expression in each body of a rule, but only in the top-level body of a query.
+# In a nested body of a query, OPA evaluates a ref or a comprehension of a with value only when a ref reads the target.
+- note: "with/a lazy value in a comprehension of a query is not evaluated without a read"
+  query: "x := [1 | true with input as data.nope]"
+  want_result: [{"x": [1]}]
+- note: "with/a lazy value in every of a query is not evaluated without a read"
+  query: "every x in [1] { true with input as x.a }"
+  want_result: [{}]
+- note: "with/a lazy value is evaluated when a ref reads the target"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := input with input as data.d]"
+  want_result: [{"y": [{"a": 1}]}]
+- note: "with/a read below a lazy ref is undefined"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := input.a with input as data.d]"
+  want_result: [{"y": []}]
+- note: "with/a read below a lazy data ref is undefined"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := data.q.a with data.q as data.d]"
+  want_result: [{"y": []}]
+- note: "with/a read of a lazy ref in an object"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := input.a with input as {\"a\": data.d.a}]"
+  want_result: [{"y": [1]}]
+- note: "with/a lazy value sees the later with modifiers"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := input with input as data.d with data.d as 7]"
+  want_result: [{"y": [7]}]
+- note: "with/a lazy comprehension"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := input with input as [z | z := data.d.a]]"
+  want_result: [{"y": [[1]]}]
+- note: "with/a lazy undefined value at the target"
+  data: {"d":{"a":1}}
+  query: "y := [1 | input with input as data.nope]"
+  want_result: [{"y": []}]
+- note: "with/a call in a lazy value is not lazy"
+  data: {"d":{"a":1}}
+  query: "y := [1 | true with input as [to_number(\"a\"), data.nope]]"
+  want_result: [{"y": []}]
+- note: "with/a lazy value in a rule is not lazy"
+  modules:
+  - |
+    package p
+
+    r := [1 | true with input as data.nope]
+  query: "x := data.p.r"
+  want_result: [{"x": []}]
+- note: "with/a read below a lazy ref in a function body is undefined"
+  modules:
+  - |
+    package p
+
+    f(x) := input.a + x
+  data: {"d":{"a":1}}
+  query: "y := [x | x := data.p.f(1) with input as data.d]"
+  want_result: [{"y": []}]
+- note: "with/a read of a lazy object finds only a key term that is equal to the key"
+  modules:
+  - |
+    package p
+
+    r := input.c
+  data: {"d":{"k":"c"}}
+  query: "y := [x | x := data.p.r with input as {data.d.k: data.p.r}]"
+  want_result: [{"y": []}]
+- note: "with/an undefined lazy value in a comprehension"
+  query: "x := [k | k := 1 with input.a as data.q.r]"
+  want_result: [{"x": [1]}]

@@ -2,6 +2,8 @@ package rego4k.evaluator.contexts
 
 import rego4k.compiler.compiled.RuleNode
 import rego4k.values.Value
+import java.util.IdentityHashMap
+import rego4k.evaluator.documents.setPath
 
 /**
  * The evaluation context: the documents that a query sees, and the caches of the values that it computed from them.
@@ -23,16 +25,12 @@ import rego4k.values.Value
  * ```
  */
 internal class Ctx(
-    /** The input document, or null if the query has no input. Then `input` is undefined. */
-    val input: Value?,
-    /**
-     * The `with` overrides of data, as (path, value), the oldest first.
-     * For `with data.roles.alice as "admin"`, the path is `["roles", "alice"]`.
-     */
-    val dataOverrides: List<Pair<List<Value>, Value>>,
+    input: Value?,
+    dataOverrides: List<Pair<List<Value>, Value>>,
     /** The `with` overrides of functions and builtins, by function name, for example `count` or `data.example.check`. */
     val functionOverrides: Map<String, FunctionOverride>,
     val query: QueryState,
+    lazyOverrides: List<LazyOverride> = emptyList(),
     /** The values of data documents by path, for example `["example", "allow"]`. See [rego4k.evaluator.documents.docValue]. */
     val docValues: Cache<List<Value>, Value> = Cache(),
     /** The value of each evaluation of rules. See [rego4k.evaluator.rules.evalCompleteRules] and [rego4k.evaluator.rules.partialValue]. */
@@ -40,12 +38,40 @@ internal class Ctx(
     /** The virtual document of each node that has no rules. See [rego4k.evaluator.documents.virtualDoc]. */
     val virtualDocs: Cache<RuleNode, Value> = Cache(),
 ) {
+    /** The input document, or null if the query has no input. Then `input` is undefined. */
+    var input = input
+        private set
+
+    /**
+     * The `with` overrides of data, as (path, value), the oldest first.
+     * For `with data.roles.alice as "admin"`, the path is `["roles", "alice"]`.
+     */
+    var dataOverrides = dataOverrides
+        private set
+
+    /** The lazy `with` overrides of `input` and `data` that are not in [input] and [dataOverrides] yet, the oldest first. */
+    var lazyOverrides = lazyOverrides
+        private set
+
+    /** The value of each lazy override that a read evaluated in this context, or null if the value is undefined. */
+    val lazyValues = IdentityHashMap<LazyOverride, Value?>()
+
+    /**
+     * Puts the value of the lazy override [lazy] into the documents: into [input] or into [dataOverrides].
+     * A ref reads the documents only after this. Thus the caches do not hold a value that the override changes.
+     */
+    fun resolve(lazy: LazyOverride, value: Value) {
+        lazyOverrides = lazyOverrides - lazy
+        if (lazy.root == "input") input = setPath(input, lazy.path, value) else dataOverrides = dataOverrides + (lazy.path to value)
+    }
+
     /** A context with other documents and empty caches. It has the same [query]. */
     fun child(
         input: Value? = this.input,
         dataOverrides: List<Pair<List<Value>, Value>> = this.dataOverrides,
         functionOverrides: Map<String, FunctionOverride> = this.functionOverrides,
-    ) = Ctx(input, dataOverrides, functionOverrides, query)
+        lazyOverrides: List<LazyOverride> = this.lazyOverrides,
+    ) = Ctx(input, dataOverrides, functionOverrides, query, lazyOverrides)
 
     /**
      * The context of a call of a function mock: no function overrides, but the same documents and the same caches.
@@ -61,7 +87,7 @@ internal class Ctx(
      * # Thus the second element of r is 0, and r is [10, 0].
      * ```
      */
-    fun withoutFunctionOverrides() = Ctx(input, dataOverrides, emptyMap(), query, docValues, ruleValues, virtualDocs)
+    fun withoutFunctionOverrides() = Ctx(input, dataOverrides, emptyMap(), query, lazyOverrides, docValues, ruleValues, virtualDocs)
 
     /**
      * The evaluations of rules and functions that the evaluator computes now in this context. If an evaluation needs

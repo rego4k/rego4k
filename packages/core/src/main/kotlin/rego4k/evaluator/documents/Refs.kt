@@ -36,8 +36,10 @@ internal fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueContinuatio
         val bound = env[head.name]
         return when {
             bound != null -> walkPath(bound, ref.path, 0, ctx, env, k)
-            head.name == "input" -> ctx.input?.let { walkPath(it, ref.path, 0, ctx, env, k) } ?: true
-            head.name == "data" -> evalDataRef(ref.path, root, ArrayList(), 0, ctx, env, k)
+            head.name == "input" -> !readLazy("input", ref.path.map { knownKey(it, env) }, ctx) ||
+                ctx.input?.let { walkPath(it, ref.path, 0, ctx, env, k) } ?: true
+            head.name == "data" -> !readLazy("data", ref.path.map { knownKey(it, env) }, ctx) ||
+                evalDataRef(ref.path, root, ArrayList(), 0, ctx, env, k)
             else -> throw RegoException(RegoException.INTERNAL, "var ${head.name} is unbound")
         }
     }

@@ -8,6 +8,7 @@ import rego4k.ast.traversals.terms
 import rego4k.evaluator.Evaluator
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.documents.baseDoc
+import rego4k.evaluator.documents.readLazy
 import rego4k.parser.body
 import rego4k.values.Num
 import rego4k.values.Str
@@ -97,8 +98,8 @@ private class IndexRef(val root: String, val path: List<Value>)
 
 /** The value of [ref] in [ctx], for a function call with [args], as OPA's index reads it, or null if it is undefined. */
 private fun Evaluator.resolve(ref: IndexRef, args: List<Value>?, ctx: Ctx): Value? = when (ref.root) {
-    "data" -> baseDoc(ref.path, ctx)
-    "input" -> ref.path.fold(ctx.input) { v, key -> v?.index(key) }
+    "data" -> if (readLazy("data", ref.path, ctx)) baseDoc(ref.path, ctx) else null
+    "input" -> if (readLazy("input", ref.path, ctx)) ref.path.fold(ctx.input) { v, key -> v?.index(key) } else null
     else -> ref.path.drop(1).fold(args?.get(ref.path.first().toString().toInt())) { v, key -> v?.index(key) }
 }
 
