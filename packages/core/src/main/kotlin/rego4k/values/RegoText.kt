@@ -26,12 +26,36 @@ object RegoText {
         }
     }
 
+    /** Writes [s] with the escapes of Go's `strconv.Quote`, as OPA does. A code point that Go cannot print gets an escape. */
     private fun quote(s: String, sb: StringBuilder) {
         sb.append('"')
-        for (c in s) when (c) {
-            '"' -> sb.append("\\\""); '\\' -> sb.append("\\\\"); '\n' -> sb.append("\\n"); '\r' -> sb.append("\\r"); '\t' -> sb.append("\\t")
-            else -> if (c < ' ') sb.append(String.format("\\u%04x", c.code)) else sb.append(c)
+        s.codePoints().forEach { c ->
+            when (c) {
+                '"'.code -> sb.append("\\\"")
+                '\\'.code -> sb.append("\\\\")
+                0x07 -> sb.append("\\a")
+                '\b'.code -> sb.append("\\b")
+                0x0c -> sb.append("\\f")
+                '\n'.code -> sb.append("\\n")
+                '\r'.code -> sb.append("\\r")
+                '\t'.code -> sb.append("\\t")
+                0x0b -> sb.append("\\v")
+                else -> when {
+                    isGoPrintable(c) -> sb.appendCodePoint(c)
+                    c < 0x80 -> sb.append(String.format("\\x%02x", c))
+                    c < 0x10000 -> sb.append(String.format("\\u%04x", c))
+                    else -> sb.append(String.format("\\U%08x", c))
+                }
+            }
         }
         sb.append('"')
     }
+
+    /** Go's `strconv.IsPrint`: letters, marks, numbers, punctuation, symbols and the ASCII space. */
+    private fun isGoPrintable(c: Int) = c == ' '.code || Character.getType(c).toByte() !in notPrintable
+
+    private val notPrintable = setOf(
+        Character.SPACE_SEPARATOR, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.CONTROL,
+        Character.FORMAT, Character.SURROGATE, Character.PRIVATE_USE, Character.UNASSIGNED,
+    )
 }

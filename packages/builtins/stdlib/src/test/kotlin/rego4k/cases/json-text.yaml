@@ -25,6 +25,9 @@ cases:
 - note: "json-text/json.marshal_with_options writes the keys as json.marshal does"
   query: "x := json.marshal_with_options({[{\"b\": 1, \"a\": \"<\"}]: 1, \"1\": 2, 1: 3}, {\"pretty\": true, \"indent\": \" \"})"
   want_result: [{"x":"{\n \"1\": 2,\n \"[{\\\"a\\\":\\\"\\\\u003c\\\",\\\"b\\\":1}]\": 1\n}"}]
+- note: "json-text/a string in Rego text has the escapes of Go's strconv.Quote"
+  query: "y := [\"\\u2028\", \"\\u0001\", \"\\u007f\", \"é\", \"\\b\\f\\u0007\\u000b\", \"😀\", \"\\u00a0\", \"\\u200b\", \"<&>\", \"\\ue000\", \"\\udb40\\udc01\"]; x := sprintf(\"%v\", [y]); z := $\"{y}\""
+  want_result: [{"x":"[\"\\u2028\", \"\\x01\", \"\\x7f\", \"é\", \"\\b\\f\\a\\v\", \"😀\", \"\\u00a0\", \"\\u200b\", \"<&>\", \"\\ue000\", \"\\U000e0001\"]","y":["\u2028","\u0001","\u007f","é","\b\f\u0007\u000b","😀","\u00a0","\u200b","<&>","\ue000","\U000E0001"],"z":"[\"\\u2028\", \"\\x01\", \"\\x7f\", \"é\", \"\\b\\f\\a\\v\", \"😀\", \"\\u00a0\", \"\\u200b\", \"<&>\", \"\\ue000\", \"\\U000e0001\"]"}]
 - note: "json-text/sprintf converts a number from its text"
   query: "x := sprintf(\"%d %v %s\", [1e2, 1e-400 * 2, 1e2000])"
   want_result: [{"x":"%!d(float64=100) 0 1e2000"}]
