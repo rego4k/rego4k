@@ -35,25 +35,28 @@ internal val Grammar.braces: Parser<Term> by parser {
         val bar = inOrder(space, char('|'), space)
         val colon = inOrder(space, char(':'), space)
         val bodyToEnd = inOrder(body, space, token("}")).map { (body, _, _) -> body }
+        // As in OPA, a comma can come after the `{`. Then the braces hold a set or an object: `{, 1}` is `{1}`.
+        val comma = inOrder(char(','), space).parse(open.nextInput)
+        val first = comma?.nextInput ?: open.nextInput
 
-        val head = unary.parse(open.nextInput) ?: return@Parser fail(open.nextInput, "term")
-        bar.parse(head.nextInput)?.let { b ->
+        val head = unary.parse(first) ?: return@Parser fail(first, "term")
+        if (comma == null) bar.parse(head.nextInput)?.let { b ->
             bodyToEnd.parse(b.nextInput)?.let { body -> return@Parser Output(SetCompr(head.payload, body.payload), body.nextInput) }
         }
-        val key = if (oneOf(bar, colon).parse(head.nextInput) != null) head else term.parse(open.nextInput) ?: return@Parser null
+        val key = if (oneOf(bar, colon).parse(head.nextInput) != null) head else term.parse(first) ?: return@Parser null
         colon.parse(key.nextInput)?.let { afterColon ->
             val value = unary.parse(afterColon.nextInput) ?: return@Parser fail(afterColon.nextInput, "term")
-            bar.parse(value.nextInput)?.let { b ->
+            if (comma == null) bar.parse(value.nextInput)?.let { b ->
                 bodyToEnd.parse(b.nextInput)?.let { body -> return@Parser Output(ObjectCompr(key.payload, value.payload, body.payload), body.nextInput) }
             }
             val entry = inOrder(term, colon, term).map { (key, _, value) -> key to value }
-            val items = inOrder(commaList(entry), space, token("}")).parse(open.nextInput) ?: return@Parser null
+            val items = inOrder(commaList(entry), space, token("}")).parse(first) ?: return@Parser null
             val (entries, _, _) = items.payload
             // As in OPA, if two keys are the same term, the later value replaces the earlier value.
             val unique = LinkedHashMap<Term, Term>().apply { entries.forEach { (key, value) -> put(key, value) } }
             return@Parser Output(ObjectTerm(unique.toList()), items.nextInput)
         }
-        val items = inOrder(commaList(term), space, token("}")).parse(open.nextInput) ?: return@Parser null
+        val items = inOrder(commaList(term), space, token("}")).parse(first) ?: return@Parser null
         val (terms, _, _) = items.payload
         Output(SetTerm(terms), items.nextInput)
     }

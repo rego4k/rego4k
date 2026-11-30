@@ -22,6 +22,12 @@ import rego4k.parser.grammar.token
 internal val Grammar.brackets: Parser<Term> by parser {
     Parser { input ->
         val open = inOrder(char('['), space).parse(input) ?: return@Parser fail(input, "'['")
+        // As in OPA, a comma can come after the `[`. Then the brackets hold an array: `[, 1]` is `[1]`.
+        inOrder(char(','), space).parse(open.nextInput)?.let { comma ->
+            val items = inOrder(commaList(term), space, token("]")).parse(comma.nextInput)
+            val (terms, _, _) = items?.payload?.takeIf { (terms, _, _) -> terms.isNotEmpty() } ?: return@Parser fail(comma.nextInput, "term")
+            return@Parser Output(ArrayTerm(terms), items.nextInput)
+        }
         // As in OPA, the head of a comprehension is a term without operators. After an operator, the brackets hold
         // an array, and a `|` is a set union: `[x & y | z]` is an array with one item.
         // If no body comes after the `|`, the `|` is a set union in the first item, as in OPA: `[a | b, c]`.

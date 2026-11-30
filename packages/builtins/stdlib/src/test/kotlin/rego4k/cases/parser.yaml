@@ -114,6 +114,17 @@ cases:
 - note: "parser/the head of a comprehension can be a negative ref, a call or a group"
   query: "r := [[-x | some x in [1]], {abs(x) | some x in [-1]}, [(x + 1) | some x in [1]]]"
   want_result: [{"r":[[-1],[1],[2]]}]
+- note: "parser/a comma after the opening bracket or brace"
+  modules:
+  - |
+    package p
+    x := {1}
+    r := [[, 1, 2], {, 1}, {, "a": 1}, {, x | x}]
+  query: "r := data.p.r"
+  want_result: [{"r":[[1,2],[1],{"a":1},[[1]]]}]
+- note: "parser/only a comma in brackets is a parse error"
+  query: "r := [,]"
+  want_error_code: rego_parse_error
 - note: "parser/an in term as the key of an object"
   query: "r := {1 in [1]: 2}"
   want_result: [{"r":{"true":2}}]
