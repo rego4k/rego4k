@@ -197,6 +197,7 @@ private fun Generator.comprehension(scope: Scope, want: Type, depth: Int): Term?
         is ArrayType, is SetType, is ObjectType -> want
         else -> return null
     }
+    if (chance(0.3)) union(scope, kind, depth)?.let { return it }
     val inner = scope.child()
     val body = render(body(inner, 1, 2))
     val head = inner.closed()
@@ -208,6 +209,38 @@ private fun Generator.comprehension(scope: Scope, want: Type, depth: Int): Term?
             val v = term(head, values(kind) ?: Type.ANY, depth)
             Term("{${k.text}: ${v.text} | $body}", Type.objectOf(k.type, v.type))
         }
+    }
+}
+
+/**
+ * A collection of the [kind] of a comprehension, whose element looks like the head of a comprehension with an operator,
+ * for example `[x & y | z]` or `{"a": n + 1 == y | z}`. OPA reads the head of a comprehension as a term without
+ * operators. Thus after an operator, the brackets or braces hold a collection, and `|` is a set union.
+ * The element is one of these:
+ * - a set operation and a union: `a & b | c` or `a - b | c`, with sets `a`, `b` and `c`. `a | b | c` is not a collection:
+ *   it is a comprehension with the head `a` and the body `b | c`.
+ * - a comparison with a union: `a == b | c`, with sets `b` and `c`. `a` is a set or an arithmetic operation, for example `n + 1`.
+ * Returns null if the element type of [kind] cannot be a set or a boolean.
+ */
+private fun Generator.union(scope: Scope, kind: Type, depth: Int): Term? {
+    val want = (if (kind is SetType) kind.of else values(kind)) ?: Type.ANY
+    val sets = if (want is SetType) want else Type.setOf(Type.ANY)
+    val (element, type) = when {
+        fits(want, sets) && chance(0.5) -> {
+            val (a, b, c) = List(3) { term(scope, sets, depth).text }
+            "$a ${listOf("&", "|", "-").random(random)} $b | $c" to sets
+        }
+        fits(want, Type.BOOLEAN) -> {
+            val a = if (chance(0.5)) term(scope, sets, depth).text
+            else "${term(scope, Type.NUMBER, depth).text} ${listOf("+", "-", "*", "/", "%").random(random)} ${term(scope, Type.NUMBER, depth).text}"
+            "$a ${listOf("==", "!=", "<", "<=", ">", ">=").random(random)} ${term(scope, sets, depth).text} | ${term(scope, sets, depth).text}" to Type.BOOLEAN
+        }
+        else -> return null
+    }
+    return when (kind) {
+        is ArrayType -> Term("[$element]", ArrayType(listOf(type), null))
+        is SetType -> Term("{$element}", Type.setOf(type))
+        else -> objectTerm(listOf(term(scope.closed(), keys(kind) ?: Type.STRING, 0) to Term(element, type)))
     }
 }
 

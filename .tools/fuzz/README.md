@@ -71,6 +71,11 @@ The grammar prefers the parts of Rego where the compiler must find an order or e
 - `some ... in`, `every`, comprehensions and `not`,
 - chains of `with` modifiers on `input`, `data`, builtins and functions, also functions of another package,
 - `x in xs` and `k, x in xs` as expressions,
+- collections that look like a comprehension with an operator in its head, for example `[x & y | z]` and
+  `{"a": n + 1 == y | z}`. OPA reads the head of a comprehension as a term without operators. Thus after an
+  operator, the brackets hold a collection, and `|` is a set union. The operands of `|` are sets, so that OPA can
+  compile the program. `[x | y | z]` is a comprehension with the body `y | z`. In 5000 programs of seed 1,
+  430 programs (8.6%) have such a collection.
 - `print` (rarely),
 - `else`, `default`, ref heads, partial rules and functions with patterns.
 
@@ -83,9 +88,9 @@ the compiler. These rules make this possible:
 - A later expression uses each var that `some` or `every` declares.
 
 With a probability of 0.2% (`Generator.FAULT`), a term breaks these rules on purpose. Thus some programs have a compile error.
-The fuzzer prints the share of each outcome of OPA. For 1000 programs of seed 1 (4699 cases), OPA gives solutions for
-33.0% of the cases and no solution for 47.2%. A compile error occurs in 11.6% (`rego_type_error` 7.7%,
-`rego_unsafe_var_error` 3.0%, others 0.9%). An error at evaluation time occurs in 8.2%, mostly builtin errors in the
+The fuzzer prints the share of each outcome of OPA. For 1000 programs of seed 1 (5709 cases), OPA gives solutions for
+37.0% of the cases and no solution for 45.9%. A compile error occurs in 10.2% (`rego_type_error` 5.6%,
+`rego_unsafe_var_error` 3.5%, others 1.1%). An error at evaluation time occurs in 6.9%, mostly builtin errors in the
 transformation `strict`. The old generator, without types, gave solutions for 2.9% of the cases and a compile error for 85.2%.
 
 #### Builtins
