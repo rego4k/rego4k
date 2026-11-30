@@ -42,4 +42,6 @@ data class Module(
     val rules: List<Rule>,
     /** The annotations on the package declaration. */
     val annotations: Value? = null,
+    /** The source text of the package declaration. */
+    val packageSpan: Span? = null,
 )

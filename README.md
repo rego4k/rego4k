@@ -143,8 +143,8 @@ A module build file has only its dependencies. The convention plugins in `gradle
 1. **Bundles and tree shaking.** Build a bundle that holds only the rules that an entrypoint can reach, and only the
    builtins that those rules call. A small bundle is faster to load, and it shows what a decision depends on.
 2. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
-   for rules, imports and builtins. The AST will need source spans (start and end columns) again for this. The parser
-   now records only the row, because nothing used the column.
+   for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
+   declaration. The LSP will also need spans for expressions and terms.
 3. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.

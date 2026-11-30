@@ -10,6 +10,7 @@ import rego4k.value.Bool
 import rego4k.ast.Body
 import rego4k.ast.Head
 import rego4k.ast.Rule
+import rego4k.ast.Span
 import rego4k.ast.term.Scalar
 import rego4k.ast.term.Term
 import rego4k.parse.term.term
@@ -20,7 +21,8 @@ internal val Grammar.defaultRule: Parser<Rule> by parser {
         val out = inOrder(keyword("default"), space, headRef, optional(functionArgs), headValue).parse(input) ?: return@Parser null
         val (_, _, ref, args, value) = out.payload
         val (assign, v) = value
-        Output(Rule.Default(Head(ref, args, key = null, value = v, assign = assign), location = location(input.offset)), out.nextInput)
+        val span = Span(input.offset, out.nextInput.offset)
+        Output(Rule.Default(Head(ref, args, key = null, value = v, assign = assign), location = location(input.offset), span = span), out.nextInput)
     }
 }
 
@@ -58,7 +60,7 @@ internal val Grammar.definedRule: Parser<Rule> by parser {
             val (assign, v) = branch.value ?: (false to Scalar(Bool.TRUE))
             Rule.Defined(head.copy(value = v, assign = assign), branch.body, elseRule = next, location = loc)
         }
-        Output(Rule.Defined(head, body?.payload ?: emptyList(), elseRule = elseRule, location = loc), cur)
+        Output(Rule.Defined(head, body?.payload ?: emptyList(), elseRule = elseRule, location = loc, span = Span(input.offset, cur.offset)), cur)
     }
 }
 

@@ -11,13 +11,20 @@ import rego4k.value.Value
 import rego4k.ast.Import
 import rego4k.ast.Module
 import rego4k.ast.Rule
+import rego4k.ast.Span
 import rego4k.parse.term.refTerm
 
 /** Parses the source text as a module: `package`, then imports and rules. `# METADATA` blocks become annotations. */
 internal fun Grammar.parseModule(builtins: Builtins): Module {
     val annotations = Annotations.scan(src, file, builtins)
     var packageRow = 0
-    val pkg = Parser { input -> packageDecl.parse(input)?.also { packageRow = location(input.offset).row } }
+    var packageSpan: Span? = null
+    val pkg = Parser { input ->
+        packageDecl.parse(input)?.also {
+            packageRow = location(input.offset).row
+            packageSpan = Span(input.offset, it.nextInput.offset)
+        }
+    }
     val (ref, statements) = parseAll(inOrder(pkg, zeroOrMore(inOrder(space, statement).map { (_, s) -> s })))
     return Module(
         pkg = ref,
@@ -26,6 +33,7 @@ internal fun Grammar.parseModule(builtins: Builtins): Module {
             annotations[r.location?.row]?.let { withAnnotations(r, Annotations.normalize(it, "rule")) } ?: r
         },
         annotations = annotations[packageRow]?.let { Annotations.normalize(it, "package") },
+        packageSpan = packageSpan,
     )
 }
 

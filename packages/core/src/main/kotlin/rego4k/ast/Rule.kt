@@ -20,6 +20,9 @@ import rego4k.value.Value
 sealed interface Rule {
     val head: Head
     val location: Location?
+
+    /** The source text of the rule, with its `else` branches. An `else` branch has no span of its own. */
+    val span: Span?
     /**
      * The normalised `# METADATA` annotations of the rule, if it has them.
      * They are an object that includes `scope`.
@@ -56,6 +59,7 @@ sealed interface Rule {
         override val head: Head,
         override val location: Location? = null,
         override val annotations: Value? = null,
+        override val span: Span? = null,
     ) : Rule
 
     /**
@@ -83,5 +87,6 @@ sealed interface Rule {
         val elseRule: Defined? = null,
         override val location: Location? = null,
         override val annotations: Value? = null,
+        override val span: Span? = null,
     ) : Rule
 }

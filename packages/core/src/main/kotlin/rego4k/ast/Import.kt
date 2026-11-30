@@ -13,4 +13,9 @@ import rego4k.ast.term.*
  * import future.keywords.in           # Import(future.keywords.in, alias = null)
  * ```
  */
-data class Import(val path: Ref, val alias: String?)
+data class Import(
+    val path: Ref,
+    val alias: String?,
+    /** The source text of the declaration. */
+    val span: Span? = null,
+)
