@@ -1,4 +1,4 @@
-package rego4k.value
+package rego4k.values
 
 data object Null : Value() {
     override val sortOrder = 0

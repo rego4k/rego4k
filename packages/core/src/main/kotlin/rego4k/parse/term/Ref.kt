@@ -7,7 +7,7 @@ import parser4k.inOrder
 import parser4k.map
 import parser4k.oneOf
 import parser4k.ref
-import rego4k.value.Str
+import rego4k.values.Str
 import rego4k.ast.term.Call
 import rego4k.ast.term.Ref
 import rego4k.ast.term.Scalar

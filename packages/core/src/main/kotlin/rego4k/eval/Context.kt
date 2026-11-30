@@ -3,7 +3,7 @@ package rego4k.eval
 import rego4k.builtin.*
 import rego4k.compile.RuleNode
 import java.util.IdentityHashMap
-import rego4k.value.*
+import rego4k.values.*
 
 /** Variable bindings with an undo trail. */
 internal class Env {

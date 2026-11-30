@@ -1,8 +1,8 @@
 package rego4k.stdlib
 
 import rego4k.builtin.*
-import rego4k.value.RegoText
-import rego4k.value.*
+import rego4k.values.RegoText
+import rego4k.values.*
 
 internal object Aggregates {
     private fun numbers(args: List<Value>): List<Num> {

@@ -1,6 +1,6 @@
 package rego4k.bench
 
-import rego4k.value.*
+import rego4k.values.*
 import rego4k.yaml.yaml
 import rego4k.*
 import rego4k.builtin.Builtins

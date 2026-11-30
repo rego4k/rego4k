@@ -1,6 +1,6 @@
 package rego4k.builtin
 
-import rego4k.value.*
+import rego4k.values.*
 
 // The functions that a builtin uses to read its arguments. If an argument has the wrong type, they throw `OperandTypeException`.
 

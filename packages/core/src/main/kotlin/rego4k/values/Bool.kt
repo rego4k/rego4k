@@ -1,4 +1,4 @@
-package rego4k.value
+package rego4k.values
 
 class Bool private constructor(val value: Boolean) : Value() {
     override val sortOrder = 1

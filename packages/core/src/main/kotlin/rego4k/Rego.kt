@@ -7,7 +7,7 @@ import rego4k.compile.CompiledQuery
 import rego4k.compile.Compiler
 import rego4k.eval.Evaluator
 import rego4k.parse.RegoParser
-import rego4k.value.*
+import rego4k.values.*
 
 /**
  * The entry point. It parses, compiles and evaluates Rego. The documents (input, data and results) are [Value]s.

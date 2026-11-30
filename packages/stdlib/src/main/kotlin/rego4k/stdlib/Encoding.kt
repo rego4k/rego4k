@@ -1,14 +1,14 @@
 package rego4k.stdlib
 
 import rego4k.builtin.*
-import rego4k.value.RegoText
+import rego4k.values.RegoText
 import rego4k.encoding.*
 import java.math.BigDecimal
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Base64
-import rego4k.value.*
+import rego4k.values.*
 
 internal object Encoding {
     private val b64 = Base64.getEncoder()

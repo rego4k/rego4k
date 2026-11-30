@@ -1,6 +1,6 @@
 package rego4k.builtin
 
-import rego4k.value.Value
+import rego4k.values.Value
 
 /** The facilities that a builtin can use during one query. The engine makes one context for each query. */
 class BuiltinContext internal constructor(

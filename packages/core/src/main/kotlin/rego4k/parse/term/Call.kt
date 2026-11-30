@@ -6,7 +6,7 @@ import parser4k.char
 import parser4k.inOrder
 import parser4k.oneOf
 import parser4k.str
-import rego4k.value.Num
+import rego4k.values.Num
 import rego4k.ast.Location
 import rego4k.ast.term.Call
 import rego4k.ast.term.Ref

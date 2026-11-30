@@ -1,7 +1,7 @@
 package rego4k.yaml
 
 import rego4k.builtin.*
-import rego4k.value.*
+import rego4k.values.*
 
 private val yamlBuiltins = Builtins.of(
     Builtin("yaml.unmarshal", 1) { args -> Yaml.parse(args.str(0)) },

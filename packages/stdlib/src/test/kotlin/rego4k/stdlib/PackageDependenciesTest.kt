@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * The standard library uses the API of core that a builtin of a user can use. It does not use the compiler or the evaluator.
- * - `builtin`, `error`, `value` and `encoding`: the builtin API, the errors, the values and JSON.
+ * - `builtin`, `error`, `values` and `encoding`: the builtin API, the errors, the values and JSON.
  * - `parse` and `ast`: `rego.parse_module` parses a module and gives its AST as a Value.
  */
 class PackageDependenciesTest {
@@ -18,7 +18,7 @@ class PackageDependenciesTest {
     @Test
     fun `the module uses only these packages of core`() {
         classes().that().resideInAPackage("rego4k.stdlib..")
-            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.stdlib..", "rego4k.builtin..", "rego4k.error..", "rego4k.value..", "rego4k.encoding..", "rego4k.parse..", "rego4k.ast..")))
+            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.stdlib..", "rego4k.builtin..", "rego4k.error..", "rego4k.values..", "rego4k.encoding..", "rego4k.parse..", "rego4k.ast..")))
             .check(module)
     }
 }

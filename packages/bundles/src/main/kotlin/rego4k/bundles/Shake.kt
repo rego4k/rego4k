@@ -3,7 +3,7 @@ package rego4k.bundles
 import rego4k.Rego
 import rego4k.encoding.JsonReader
 import rego4k.encoding.JsonWriter
-import rego4k.value.*
+import rego4k.values.*
 
 /**
  * A bundle with only the rules and the data that [entrypoint] can reach. [entrypoint] is a path in the data document,

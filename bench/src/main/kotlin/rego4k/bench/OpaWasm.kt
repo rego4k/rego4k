@@ -117,8 +117,8 @@ class OpaWasm private constructor(private val context: Context, private val expo
                 fun dump(addr: Int) = readString(memory, exports.getMember("opa_json_dump").execute(addr).asInt())
                 val builtins = dump(exports.getMember("builtins").execute().asInt())
                 if (builtins != "{}") throw UnsupportedPolicy("needs host builtins $builtins")
-                val eps = parseJson(dump(exports.getMember("entrypoints").execute().asInt())) as rego4k.value.Obj
-                val ep = (eps[rego4k.value.Str(ENTRYPOINT)] as? rego4k.value.Num)?.value?.toInt() ?: throw UnsupportedPolicy("no entrypoint $ENTRYPOINT")
+                val eps = parseJson(dump(exports.getMember("entrypoints").execute().asInt())) as rego4k.values.Obj
+                val ep = (eps[rego4k.values.Str(ENTRYPOINT)] as? rego4k.values.Num)?.value?.toInt() ?: throw UnsupportedPolicy("no entrypoint $ENTRYPOINT")
                 return OpaWasm(ctx, exports, memory, ep, dataJson)
             } catch (e: Throwable) {
                 ctx.close(true); throw e

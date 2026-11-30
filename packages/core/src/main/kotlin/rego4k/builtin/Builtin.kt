@@ -1,6 +1,6 @@
 package rego4k.builtin
 
-import rego4k.value.Value
+import rego4k.values.Value
 
 /**
  * A builtin function. To create a builtin, use [Builtin.invoke] or [Builtin.generative].

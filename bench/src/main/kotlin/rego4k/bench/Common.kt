@@ -9,7 +9,7 @@ import rego4k.encoding.JsonWriter
 import java.io.File
 import java.math.BigDecimal
 import java.math.BigInteger
-import rego4k.value.*
+import rego4k.values.*
 
 /** The wrapper rule that each engine evaluates. Its value is the set of the query bindings of the case. */
 const val ENTRYPOINT = "__bench/__q"

@@ -5,7 +5,7 @@ import java.math.BigInteger
 import java.math.MathContext
 import java.math.RoundingMode
 import rego4k.builtin.*
-import rego4k.value.*
+import rego4k.values.*
 
 /**
  * Emulates Go's `big.Float` with the 64-bit mantissa that OPA uses for non-integer arithmetic.

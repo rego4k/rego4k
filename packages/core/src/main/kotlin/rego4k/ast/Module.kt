@@ -1,6 +1,6 @@
 package rego4k.ast
 
-import rego4k.value.Value
+import rego4k.values.Value
 import rego4k.ast.term.*
 
 /**

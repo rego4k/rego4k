@@ -4,7 +4,7 @@ import org.http4k.format.Json
 import org.http4k.format.JsonType
 import rego4k.encoding.JsonReader
 import rego4k.encoding.JsonWriter
-import rego4k.value.*
+import rego4k.values.*
 
 // The conversion between the nodes of an http4k [Json] (Jackson, Gson, Moshi, ...) and [Value]s.
 // Use it at the edge of the application: convert the input and data to Values for [Rego], and the results back.

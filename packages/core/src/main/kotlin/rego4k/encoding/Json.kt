@@ -1,7 +1,7 @@
 package rego4k.encoding
 
 import java.math.BigDecimal
-import rego4k.value.*
+import rego4k.values.*
 
 /**
  * Reads JSON text into a [Value], with the same results as Go's `encoding/json` gives in OPA.

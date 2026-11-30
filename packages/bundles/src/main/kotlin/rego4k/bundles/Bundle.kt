@@ -4,7 +4,7 @@ import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.encoding.JsonReader
-import rego4k.value.*
+import rego4k.values.*
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files

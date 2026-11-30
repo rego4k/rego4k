@@ -4,7 +4,7 @@ import rego4k.builtin.Builtin
 import rego4k.builtin.BuiltinContext
 import rego4k.builtin.BuiltinException
 import rego4k.builtin.Builtins
-import rego4k.value.Value
+import rego4k.values.Value
 
 private val stdlib by lazy {
     Builtins.of(

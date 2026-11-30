@@ -1,4 +1,4 @@
-package rego4k.value
+package rego4k.values
 
 class Str(val value: String) : Value() {
     override val sortOrder = 3

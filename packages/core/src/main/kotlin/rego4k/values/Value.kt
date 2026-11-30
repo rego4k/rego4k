@@ -1,4 +1,4 @@
-package rego4k.value
+package rego4k.values
 
 /**
  * A Rego value. Values are immutable. They have a total order, which is the same as the OPA order:

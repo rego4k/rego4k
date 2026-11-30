@@ -8,7 +8,7 @@ import org.junit.jupiter.api.assertThrows
 import rego4k.builtin.Builtins
 import rego4k.error.RegoException
 import rego4k.stdlib.stdlib
-import rego4k.value.*
+import rego4k.values.*
 
 class RegoApiTest {
     private val policy = Rego(Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }).compile(

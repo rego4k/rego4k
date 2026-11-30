@@ -5,7 +5,7 @@ import rego4k.ast.term.*
 import rego4k.compile.CompiledRule
 import rego4k.compile.RuleNode
 import rego4k.error.RegoException
-import rego4k.value.*
+import rego4k.values.*
 
 // Rule values: complete, partial and default rules, and the `else` chain.
 

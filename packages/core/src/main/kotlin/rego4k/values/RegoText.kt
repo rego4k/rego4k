@@ -1,4 +1,4 @@
-package rego4k.value
+package rego4k.values
 
 /** Values and strings as Rego source text. [Value.toString] uses this form, and so do error messages. */
 object RegoText {

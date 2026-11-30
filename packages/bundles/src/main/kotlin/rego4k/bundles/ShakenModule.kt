@@ -6,7 +6,7 @@ import rego4k.ast.Span
 import rego4k.ast.term.Scalar
 import rego4k.ast.term.Var
 import rego4k.ast.terms
-import rego4k.value.Str
+import rego4k.values.Str
 
 /**
  * The source text of [module] with only the rules whose spans are in [kept]. If no rule is in [kept], returns null.

@@ -3,7 +3,7 @@ package rego4k.stdlib
 import rego4k.builtin.*
 import rego4k.encoding.*
 import java.math.BigDecimal
-import rego4k.value.*
+import rego4k.values.*
 
 /** A JSON Schema validator for drafts 4 to 7. It reports errors in the same shape as gojsonschema. */
 internal object JsonSchema {

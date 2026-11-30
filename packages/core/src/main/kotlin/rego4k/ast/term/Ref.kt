@@ -28,5 +28,5 @@ data class Ref(val head: Term, val path: List<Term>) : Term {
  */
 fun refToName(ref: Ref): String = buildString {
     append((ref.head as Var).name)
-    ref.path.forEach { append('.').append(((it as Scalar).value as rego4k.value.Str).value) }
+    ref.path.forEach { append('.').append(((it as Scalar).value as rego4k.values.Str).value) }
 }

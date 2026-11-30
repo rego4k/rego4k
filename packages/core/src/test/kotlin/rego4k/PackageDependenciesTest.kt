@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 /**
  * The packages of core are layers. A layer uses only the layers that this test permits, so the packages have no cycles.
  * From the bottom up, the layers are these:
- * - `value`: the Rego values.
+ * - `values`: the Rego values.
  * - `encoding`: Values as JSON text.
  * - `ast`: the syntax tree. A literal in the tree holds a Value.
  * - `error`: `RegoException`. It holds the location of the error in the source.
@@ -32,16 +32,16 @@ class PackageDependenciesTest {
             .layer("error").definedBy("rego4k.error..")
             .layer("ast").definedBy("rego4k.ast..")
             .layer("encoding").definedBy("rego4k.encoding..")
-            .layer("value").definedBy("rego4k.value..")
+            .layer("values").definedBy("rego4k.values..")
             .whereLayer("rego4k").mayNotBeAccessedByAnyLayer()
-            .whereLayer("eval").mayOnlyAccessLayers("compile", "builtin", "error", "ast", "value")
-            .whereLayer("compile").mayOnlyAccessLayers("error", "ast", "value")
-            .whereLayer("parse").mayOnlyAccessLayers("builtin", "error", "ast", "encoding", "value")
-            .whereLayer("builtin").mayOnlyAccessLayers("error", "value")
+            .whereLayer("eval").mayOnlyAccessLayers("compile", "builtin", "error", "ast", "values")
+            .whereLayer("compile").mayOnlyAccessLayers("error", "ast", "values")
+            .whereLayer("parse").mayOnlyAccessLayers("builtin", "error", "ast", "encoding", "values")
+            .whereLayer("builtin").mayOnlyAccessLayers("error", "values")
             .whereLayer("error").mayOnlyAccessLayers("ast")
-            .whereLayer("ast").mayOnlyAccessLayers("value")
-            .whereLayer("encoding").mayOnlyAccessLayers("value")
-            .whereLayer("value").mayNotAccessAnyLayer()
+            .whereLayer("ast").mayOnlyAccessLayers("values")
+            .whereLayer("encoding").mayOnlyAccessLayers("values")
+            .whereLayer("values").mayNotAccessAnyLayer()
             .check(core)
     }
 }

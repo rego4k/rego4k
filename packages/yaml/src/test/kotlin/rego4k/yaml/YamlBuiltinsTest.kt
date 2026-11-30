@@ -6,7 +6,7 @@ import org.junit.jupiter.api.assertThrows
 import rego4k.*
 import rego4k.builtin.*
 import rego4k.error.RegoException
-import rego4k.value.*
+import rego4k.values.*
 
 class YamlBuiltinsTest {
     private val module = """

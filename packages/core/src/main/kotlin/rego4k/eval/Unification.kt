@@ -2,7 +2,7 @@ package rego4k.eval
 
 import rego4k.ast.term.*
 import rego4k.error.RegoException
-import rego4k.value.*
+import rego4k.values.*
 
 // Unification of terms with terms and with values.
 

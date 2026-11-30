@@ -4,7 +4,7 @@ import java.io.File
 import java.util.zip.ZipFile
 import kotlin.math.*
 import kotlin.random.Random
-import rego4k.value.*
+import rego4k.values.*
 
 /**
  * Merges native.json, jvm.json and jvm-hotspot.json (if it exists) into build/bench/report.html.

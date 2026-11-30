@@ -1,6 +1,6 @@
 package rego4k.ast
 
-import rego4k.value.Value
+import rego4k.values.Value
 
 /**
  * A rule. It is a [Default] value or a [Defined] rule. The [head] of a [Defined] rule holds when its body succeeds.

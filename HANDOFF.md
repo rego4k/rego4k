@@ -94,13 +94,13 @@ The modules are:
 `./gradlew check` runs the tests and the unused-code check. The compiler treats all warnings as errors.
 
 Each module has a `PackageDependenciesTest` (ArchUnit). It is the documentation of the package dependencies:
-- In core, the packages are layers. From the bottom up, they are `value`, `encoding`, `ast`, `error`, `builtin`,
+- In core, the packages are layers. From the bottom up, they are `values`, `encoding`, `ast`, `error`, `builtin`,
   `parse`, `compile`, `eval` and `rego4k`. The KDoc of the test tells what each layer may use.
 - The test of each other module lists the packages of core that the module may use.
 - If you add a dependency between packages, change the test and tell why in its KDoc.
 
 These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/src/main/kotlin/rego4k`:
-- `value/`: The Rego values. `Value.kt` holds the sealed class, the OPA order and `index`. Each subclass
+- `values/`: The Rego values. `Value.kt` holds the sealed class, the OPA order and `index`. Each subclass
   (`Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj`, `SetV`) has its own file. `RegoText.kt` writes values as Rego source text.
 - `error/`: `RegoException`, the error of a parse, a compile or an evaluation. It uses the OPA error codes.
 - `builtin/`: The API that a builtin uses. There is one file for each class: `Builtin`, `Builtins` (the builtins of

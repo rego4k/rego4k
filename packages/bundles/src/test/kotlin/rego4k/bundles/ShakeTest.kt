@@ -8,7 +8,7 @@ import org.junit.jupiter.api.assertThrows
 import rego4k.Rego
 import rego4k.builtin.Builtins
 import rego4k.stdlib.stdlib
-import rego4k.value.*
+import rego4k.values.*
 import rego4k.yaml.yaml
 import java.io.ByteArrayOutputStream
 

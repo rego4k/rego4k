@@ -7,7 +7,7 @@ import rego4k.ast.term.Term
 import rego4k.ast.term.Var
 import rego4k.compile.CompiledRule
 import rego4k.compile.RuleNode
-import rego4k.value.Str
+import rego4k.values.Str
 import java.util.Collections
 import java.util.IdentityHashMap
 

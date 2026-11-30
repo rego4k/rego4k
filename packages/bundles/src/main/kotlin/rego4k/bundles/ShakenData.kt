@@ -1,6 +1,6 @@
 package rego4k.bundles
 
-import rego4k.value.*
+import rego4k.values.*
 
 /**
  * The parts of [value] at [paths], and the values below them. [paths] are relative to [value].

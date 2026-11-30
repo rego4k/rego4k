@@ -2,7 +2,7 @@ package rego4k
 
 import rego4k.encoding.JsonWriter
 import rego4k.error.RegoException
-import rego4k.value.*
+import rego4k.values.*
 import rego4k.yaml.yaml
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.DynamicContainer

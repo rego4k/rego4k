@@ -1,14 +1,14 @@
 package rego4k.stdlib
 
 import rego4k.builtin.*
-import rego4k.value.RegoText
+import rego4k.values.RegoText
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.util.regex.Pattern
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
-import rego4k.value.*
+import rego4k.values.*
 
 internal object Glob {
     /** Translates a gobwas/glob pattern into a regex. */

@@ -1,4 +1,4 @@
-package rego4k.value
+package rego4k.values
 
 class Arr(val items: List<Value>) : Value(), Iterable<Value> by items {
     constructor(vararg items: Value) : this(items.toList())

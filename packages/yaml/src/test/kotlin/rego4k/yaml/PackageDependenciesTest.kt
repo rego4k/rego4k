@@ -16,7 +16,7 @@ class PackageDependenciesTest {
     @Test
     fun `the module uses only these packages of core`() {
         classes().that().resideInAPackage("rego4k.yaml..")
-            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.yaml..", "rego4k.builtin..", "rego4k.value..", "rego4k.encoding..")))
+            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.yaml..", "rego4k.builtin..", "rego4k.values..", "rego4k.encoding..")))
             .check(module)
     }
 }

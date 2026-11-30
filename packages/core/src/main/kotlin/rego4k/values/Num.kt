@@ -1,4 +1,4 @@
-package rego4k.value
+package rego4k.values
 
 import java.math.BigDecimal
 import java.math.BigInteger

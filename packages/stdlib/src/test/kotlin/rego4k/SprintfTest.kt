@@ -5,7 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import rego4k.builtin.Builtins
 import rego4k.stdlib.stdlib
-import rego4k.value.*
+import rego4k.values.*
 
 /** `sprintf` cases that are not in the OPA suite. The expected values are the output of Go's `fmt`. */
 class SprintfTest {

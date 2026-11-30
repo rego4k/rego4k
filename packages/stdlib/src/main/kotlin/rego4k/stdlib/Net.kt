@@ -2,7 +2,7 @@ package rego4k.stdlib
 
 import java.math.BigInteger
 import rego4k.builtin.*
-import rego4k.value.*
+import rego4k.values.*
 
 /** IP address and CIDR functions with the semantics of Go's `net` package. Literals do not cause DNS lookups. */
 internal object Net {
