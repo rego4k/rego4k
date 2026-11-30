@@ -1,5 +1,6 @@
 package rego4k.evaluator
 
+import rego4k.ast.traversals.refPathVars
 import rego4k.ast.terms.*
 import rego4k.errors.RegoException
 import rego4k.values.*
@@ -52,6 +53,8 @@ internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuati
 /**
  * Unifies each pair of terms, with deferral. First the evaluator unifies a pair that has a side that can be evaluated.
  * The bindings of that pair can make other pairs evaluable. A pair that cannot be evaluated waits for them.
+ * A simple pair (a constant or a var against a term that binds no var) matches in at most one way, so a loop matches it,
+ * not a nested call. Thus `[x0, ..., x99999] = [0, ..., 99999]` does not use the stack in proportion to its size.
  *
  * ```rego
  * [x, y] = [y, 1]
@@ -62,11 +65,56 @@ internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuati
  * ```
  */
 internal fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    if (pairs.isEmpty()) return k()
+    val mark = env.mark()
+    try {
+        val waiting = ArrayList<Pair<Term, Term>>()
+        for ((i, pair) in pairs.withIndex()) {
+            val (x, y) = pair
+            val simple = when {
+                isSimplePattern(x) && canEval(y, env) && bindsNoVar(y, env) -> y to x
+                isSimplePattern(y) && canEval(x, env) && bindsNoVar(x, env) -> x to y
+                else -> null
+            }
+            if (simple == null) {
+                if (canEval(x, env) || canEval(y, env)) return unifyPairsInOrder(waiting + pairs.subList(i, pairs.size), ctx, env, k)
+                waiting += pair
+                continue
+            }
+            val (evaluable, pattern) = simple
+            val found = ArrayList<Value>(1)
+            evalTerm(evaluable, ctx, env) { found += it; true }
+            when (found.size) {
+                0 -> return true
+                1 -> if (!matchSimple(pattern, found[0], env)) return true
+                else -> return found.all { v ->
+                    unifyValue(pattern, v, ctx, env) { unifyPairs(waiting + pairs.subList(i + 1, pairs.size), ctx, env, k) }
+                }
+            }
+        }
+        return if (waiting.isEmpty()) k() else unifyPairsInOrder(waiting, ctx, env, k)
+    } finally {
+        env.undo(mark)
+    }
+}
+
+/** The order of [unifyPairs], for the pairs that are not simple: each time, the first pair that has a side that can be evaluated. */
+private fun Evaluator.unifyPairsInOrder(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
     val idx = pairs.indexOfFirst { (x, y) -> canEval(x, env) || canEval(y, env) }.let { if (it < 0) 0 else it }
     val (x, y) = pairs[idx]
-    val rest = pairs.filterIndexed { i, _ -> i != idx }
-    return unify(x, y, ctx, env) { unifyPairs(rest, ctx, env, k) }
+    return unify(x, y, ctx, env) { unifyPairs(pairs.filterIndexed { i, _ -> i != idx }, ctx, env, k) }
+}
+
+/** A constant, or a var that is not `input` or `data`. It matches a value in at most one way. See [matchSimple]. */
+private fun isSimplePattern(t: Term) = t is Scalar || (t is Var && t.name != "input" && t.name != "data")
+
+/** True if the evaluation of [t] binds no var: each var in a ref path of [t] is bound. */
+private fun bindsNoVar(t: Term, env: Env) = refPathVars(t).all { env.isBound(it) }
+
+/** Matches the simple pattern [t] against [v]. Binds [t] if it is an unbound var. Returns false if they do not match. */
+private fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {
+    is Scalar -> t.value == v
+    is Var -> env[t.name]?.let { it == v } ?: true.also { env.bind(t.name, v) }
+    else -> error("not a simple pattern: $t")
 }
 
 /**
@@ -110,8 +158,22 @@ internal fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Cont
     else -> evalTerm(t, ctx, env) { tv -> if (tv == v) k() else true }
 }
 
-/** Matches each term of [terms], from index [i], against the value at the same index of [values]. Then calls [k]. */
+/**
+ * Matches each term of [terms], from index [i], against the value at the same index of [values]. Then calls [k].
+ *
+ * A constant, a bound var and an unbound var match a value in at most one way, so a loop matches them, not a nested
+ * call. Thus a long pattern does not use the stack: `[x0, x1, ..., x99999] = a` needs one call. Each other term (a ref,
+ * a call or a collection) needs a nested call, because it can match in more than one way.
+ */
 internal fun Evaluator.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    if (i == terms.size) return k()
-    return unifyValue(terms[i], values[i], ctx, env) { unifyItems(terms, values, i + 1, ctx, env, k) }
+    val mark = env.mark()
+    try {
+        for (j in i until terms.size) {
+            if (!isSimplePattern(terms[j])) return unifyValue(terms[j], values[j], ctx, env) { unifyItems(terms, values, j + 1, ctx, env, k) }
+            if (!matchSimple(terms[j], values[j], env)) return true
+        }
+        return k()
+    } finally {
+        env.undo(mark)
+    }
 }

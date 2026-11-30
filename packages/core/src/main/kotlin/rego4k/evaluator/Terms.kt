@@ -6,6 +6,7 @@ import rego4k.ast.*
 import rego4k.ast.terms.*
 import rego4k.ast.exprkinds.*
 import rego4k.values.*
+import rego4k.ast.traversals.refPathVars
 import rego4k.ast.traversals.terms
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
@@ -124,15 +125,40 @@ private fun Evaluator.placeholderText(part: Any, ctx: Ctx, env: Env): String {
 internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<Value>) -> Boolean): Boolean {
     val values = arrayOfNulls<Value>(terms.size)
     val evaluated = BooleanArray(terms.size)
+
+    /**
+     * Evaluates the terms that are not evaluated yet. A term that binds no var and gives one value is evaluated in a
+     * loop, not in a nested call, so a long list does not use the stack: `[1, 2, ..., 100000]` needs one call.
+     * A term that binds vars, or that gives more than one value (for example `walk(x)`), needs a nested call for each
+     * value, so that the next terms see its bindings. While the loop runs, the bindings do not change, so a term that
+     * cannot be evaluated stays so, and the search for the next term continues from [from].
+     */
     fun evalRemaining(remaining: Int): Boolean {
-        if (remaining == 0) return k(values.map { it!! })
-        var idx = -1
-        for (i in terms.indices) if (!evaluated[i] && canEval(terms[i], env)) { idx = i; break }
-        if (idx < 0) idx = evaluated.indexOfFirst { !it }
-        evaluated[idx] = true
-        val r = evalTerm(terms[idx], ctx, env) { values[idx] = it; evalRemaining(remaining - 1) }
-        evaluated[idx] = false
-        return r
+        val done = ArrayList<Int>()
+        try {
+            var left = remaining
+            var from = 0
+            while (left > 0) {
+                var idx = (from until terms.size).firstOrNull { !evaluated[it] && canEval(terms[it], env) } ?: -1
+                if (idx < 0) idx = evaluated.indexOfFirst { !it } else from = idx + 1
+                evaluated[idx] = true
+                done += idx
+                if (refPathVars(terms[idx]).any { !env.isBound(it) }) {
+                    return evalTerm(terms[idx], ctx, env) { values[idx] = it; evalRemaining(left - 1) }
+                }
+                val found = ArrayList<Value>(1)
+                evalTerm(terms[idx], ctx, env) { found += it; true }
+                when (found.size) {
+                    0 -> return true
+                    1 -> values[idx] = found[0]
+                    else -> return found.all { values[idx] = it; evalRemaining(left - 1) }
+                }
+                left--
+            }
+            return k(values.map { it!! })
+        } finally {
+            done.forEach { evaluated[it] = false }
+        }
     }
     return evalRemaining(terms.size)
 }
