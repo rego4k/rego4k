@@ -62,12 +62,13 @@ class Evaluator internal constructor(
     internal val nodeRulesMemo = IdentityHashMap<RuleNode, List<NodeRule>>()
 
     /**
-     * Evaluates [query] and returns one map of bindings for each distinct solution, in the order of the solutions.
-     * A map holds only the result vars that the solution binds.
+     * Evaluates [query] and returns one map of bindings for each solution, in the order of the solutions.
+     * A map holds only the result vars that the solution binds. As in OPA, two solutions with the same bindings give
+     * two maps.
      *
      * ```rego
      * x := [1, 2, 2][_]
-     * # The solutions are {x: 1}, {x: 2} and {x: 2}. The result is [{x: 1}, {x: 2}].
+     * # The solutions are {x: 1}, {x: 2} and {x: 2}. The result is [{x: 1}, {x: 2}, {x: 2}].
      * ```
      */
     fun query(query: CompiledQuery, input: Value?, strict: Boolean = false): List<Map<String, Value>> {
@@ -78,13 +79,13 @@ class Evaluator internal constructor(
             query = QueryState(strict, BuiltinContext(builtins))
         )
         val env = Env()
-        val results = LinkedHashSet<Map<String, Value>>()
+        val results = ArrayList<Map<String, Value>>()
         evalBody(query.body, 0, ctx, env) {
             val row = LinkedHashMap<String, Value>()
             for (v in query.resultVars) env[v]?.let { row[v] = it }
             results += row
             true
         }
-        return results.toList()
+        return results
     }
 }
