@@ -1,6 +1,16 @@
 # The checks of the declarations of local vars (`rewriteLocalVars` in OPA's compiler).
 # The expected results come from OPA 1.23.0.
 cases:
+- note: "localvars/a var two times in some in is one var"
+  modules:
+  - |
+    package p
+    r contains x if { some x, x in [1] }
+    s contains x if { some x, x in {"a": "a", "b": 1} }
+    t contains x if { some [x, x] in [[1, 1], [1, 2]] }
+    u := [x | some x, x in [0, 5]]
+  query: "r := [data.p.r, data.p.s, data.p.t, data.p.u]"
+  want_result: [{"r":[[],["a"],[1],[0]]}]
 - note: "localvars/referenced above"
   query: "x; x := 3"
   want_error_code: rego_compile_error

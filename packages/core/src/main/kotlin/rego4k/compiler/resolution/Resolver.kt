@@ -35,11 +35,25 @@ internal class Resolver(
         if (scope.parent != null || scope.lookup(name) != null) "$name\$${names.next()}" else name
 
     /** Declares the vars of [term] in [scope] (`some x`, `x := ...`, `some k, v in ...`). Other parts of [term] are resolved. */
-    fun declare(term: Term, scope: Scope): Term = when (term) {
-        is Var -> if (term.isWildcard) term else Var(fresh(term.name, scope).also { scope.names[term.name] = it })
-        is ArrayTerm -> ArrayTerm(term.items.map { declare(it, scope) })
-        is ObjectTerm -> ObjectTerm(term.entries.map { (k, v) -> resolveTerm(k, scope) to declare(v, scope) })
-        else -> resolveTerm(term, scope)
+    fun declare(term: Term, scope: Scope): Term = declare(listOf(term), scope).single()
+
+    /**
+     * Declares the vars of [terms] in [scope], as one declaration. As in OPA, a var that occurs more than one time
+     * is one var: `some x, x in xs` enumerates only the items whose key and value are equal.
+     */
+    fun declare(terms: List<Term>, scope: Scope): List<Term> {
+        val declared = HashSet<String>()
+        fun declare(term: Term): Term = when (term) {
+            is Var -> when {
+                term.isWildcard -> term
+                !declared.add(term.name) -> Var(scope.names.getValue(term.name))
+                else -> Var(fresh(term.name, scope).also { scope.names[term.name] = it })
+            }
+            is ArrayTerm -> ArrayTerm(term.items.map(::declare))
+            is ObjectTerm -> ObjectTerm(term.entries.map { (k, v) -> resolveTerm(k, scope) to declare(v) })
+            else -> resolveTerm(term, scope)
+        }
+        return terms.map(::declare)
     }
 
     /** Declares the vars of a function parameter in [scope]. Parameters keep their names. */

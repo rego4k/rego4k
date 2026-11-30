@@ -61,7 +61,8 @@ internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
         }
         is SomeIn -> {
             val coll = resolveTerm(k.collection, scope)
-            SomeIn(k.key?.let { declare(it, scope) }, declare(k.value, scope), coll)
+            val declared = declare(listOfNotNull(k.key, k.value), scope)
+            SomeIn(declared.first().takeIf { k.key != null }, declared.last(), coll)
         }
         is Every -> {
             val domain = resolveTerm(k.domain, scope)
