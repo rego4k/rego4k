@@ -41,7 +41,7 @@ import rego4k.bundles.files.DataFileName
  * that has no reachable rule, the shaken bundle does not include it.
  */
 fun Bundle.shake(rego: Rego, entrypoint: String): Bundle {
-    val parsed = modules.mapValues { (name, file) -> rego.parse(name, file) }
+    val parsed = parse(rego)
     val reachability = Reachability(rego.compileModules(parsed.values.toList()).compiled.root)
     reachability.reach(entrypoint.split('/').filter { it.isNotEmpty() })
 

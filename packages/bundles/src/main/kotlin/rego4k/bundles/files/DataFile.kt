@@ -14,7 +14,7 @@ value class DataFile(val text: String) {
         if (name.isJson) JsonReader.parse(text)
         else rego.compileModules(emptyList()).eval("yaml.unmarshal(input)", Str(text)) ?: throw BundleException("$name is not valid YAML")
     } catch (e: JsonReader.JsonError) {
-        throw BundleException("$name is not valid JSON: ${e.message}")
+        throw BundleException("$name is not valid JSON: ${e.message}", e)
     }
 
     companion object {

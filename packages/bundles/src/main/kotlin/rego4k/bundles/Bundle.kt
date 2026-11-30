@@ -1,5 +1,18 @@
 package rego4k.bundles
 
+import rego4k.Rego
+import rego4k.RegoFile
+import rego4k.RegoFileName
+import rego4k.ast.Module
+import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Var
+import rego4k.bundles.archives.Tar
+import rego4k.bundles.errors.BundleException
+import rego4k.bundles.files.DataFile
+import rego4k.bundles.files.DataFileName
+import rego4k.bundles.files.Manifest
+import rego4k.bundles.files.Roots
+import rego4k.values.*
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
@@ -9,15 +22,6 @@ import java.util.zip.GZIPOutputStream
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
-import rego4k.Rego
-import rego4k.RegoFile
-import rego4k.RegoFileName
-import rego4k.bundles.archives.Tar
-import rego4k.bundles.errors.BundleException
-import rego4k.bundles.files.DataFile
-import rego4k.bundles.files.DataFileName
-import rego4k.bundles.files.Manifest
-import rego4k.values.*
 
 /**
  * An OPA bundle: the policy and the data of one deployment. A bundle is a `.tar.gz` file or a directory.
@@ -35,12 +39,12 @@ import rego4k.values.*
  * ```
  * val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
  * val rego = Rego(Builtins.stdlib)
- * val policy = rego.compile(bundle.modules)
+ * val policy = bundle.compile(rego)
  * val allowed = policy.eval("data.authz.allow", input, bundle.data(rego))
  * ```
  */
 data class Bundle(
-    /** The `*.rego` files. Give them to [Rego.compile]. */
+    /** The `*.rego` files. To compile them, use [compile]. */
     val modules: Map<RegoFileName, RegoFile> = emptyMap(),
     val dataFiles: Map<DataFileName, DataFile> = emptyMap(),
     val manifest: Manifest? = null,
@@ -50,8 +54,25 @@ data class Bundle(
      * If two files give different values at the same path, this function throws a [BundleException].
      * A YAML file needs the `yaml.unmarshal` builtin in [rego] (`Builtins.yaml`, in `rego4k-yaml`).
      */
-    fun data(rego: Rego): Obj = dataFiles.toSortedMap(compareBy { it.value })
-        .entries.fold(Obj.EMPTY) { data, (name, file) -> merge(data, name, file.document(name, rego)) }
+    fun data(rego: Rego): Obj = dataFiles.toSortedMap(compareBy { it.value }).entries.fold(Obj.EMPTY) { data, (name, file) ->
+        val document = file.document(name, rego)
+        roots.checkData(name.dataPath, document)
+        merge(data, name, document)
+    }
+
+    /**
+     * Parses and compiles the modules with [rego]. If the package of a module is not under a root of the manifest,
+     * this function throws a [BundleException].
+     */
+    fun compile(rego: Rego): Rego.Policy = rego.compileModules(parse(rego).values.toList())
+
+    /** Parses each module, and checks that its package is under a root of the manifest. */
+    internal fun parse(rego: Rego): Map<RegoFileName, Module> = modules.mapValues { (name, file) ->
+        rego.parse(name, file).also { module -> roots.checkPackage(name.value, listOf((module.pkg.head as Var).name) + module.pkg.path.map { ((it as Scalar).value as Str).value }) }
+    }
+
+    /** The roots of the manifest. A bundle with no manifest owns the whole data document. */
+    val roots: Roots get() = manifest?.roots ?: Roots.ALL
 
     /** Writes the bundle as a `.tar.gz` file. The same bundle always gives the same bytes. */
     fun write(out: OutputStream) {

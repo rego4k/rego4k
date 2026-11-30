@@ -18,10 +18,22 @@ value class Manifest(val text: String) {
         }
     }
 
+    /** The `roots` of the manifest. If it has none, the bundle owns the whole data document: [Roots.ALL]. */
+    val roots: Roots
+        get() = (value["roots"] as? Arr)?.let { roots ->
+            Roots(roots.map { root -> ((root as? Str)?.value ?: throw BundleException("a manifest root must be a string")).split('/').filter { it.isNotEmpty() } })
+        } ?: Roots.ALL
+
     /** The manifest as a JSON object. */
     val value: Obj
-        get() = (try { JsonReader.parse(text) } catch (e: JsonReader.JsonError) { null }) as? Obj
-            ?: throw BundleException("$FILE_NAME is not a JSON object")
+        get() {
+            val value = try {
+                JsonReader.parse(text)
+            } catch (e: JsonReader.JsonError) {
+                throw BundleException("$FILE_NAME is not valid JSON: ${e.message}", e)
+            }
+            return value as? Obj ?: throw BundleException("$FILE_NAME is not a JSON object")
+        }
 
     companion object {
         const val FILE_NAME = ".manifest"

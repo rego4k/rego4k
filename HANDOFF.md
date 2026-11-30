@@ -83,6 +83,7 @@ The modules are:
   - `Bundle.read` reads a `.tar.gz` or a directory.
   - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
   - It does not support v0 Rego, signed bundles or delta bundles. These cause a `BundleException`.
+  - `Bundle.compile(rego)` and `Bundle.data(rego)` check the manifest `roots` as OPA does (`files/Roots.kt`).
   - The test resources have a bundle that `opa build` wrote.
   - `Bundle.shake(rego, "authz/allow")` (in `shaking`) gives a bundle with only the rules and the data that the entrypoint can reach.
     The users hash the shaken bundles, so a change to unreachable code must not change the bytes.
