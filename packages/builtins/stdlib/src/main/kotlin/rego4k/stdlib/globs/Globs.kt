@@ -1,5 +1,6 @@
 package rego4k.stdlib.globs
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
@@ -19,12 +20,12 @@ internal object Globs {
     }
 
     val all = listOf(
-        Builtin("glob.match", Type.function(Type.STRING, Type.anyOf(Type.NULL, Type.arrayOf(Type.STRING)), Type.STRING, result = Type.BOOLEAN)) { args ->
+        Builtin("glob.match", Type.function(ScalarType.STRING, Type.anyOf(ScalarType.NULL, Type.arrayOf(ScalarType.STRING)), ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
             val pattern = args.str(0)
             val delimiters = delimiters(args[1])
             Bool(cache.getOrPut(pattern to delimiters) { GlobPattern(pattern, delimiters) }.matches(args.str(2)))
         },
-        Builtin("glob.quote_meta", Type.function(Type.STRING, result = Type.STRING)) { args ->
+        Builtin("glob.quote_meta", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args ->
             val s = args.str(0)
             val sb = StringBuilder()
             for (c in s) { if (c in "*?\\[]{}") sb.append('\\'); sb.append(c) }

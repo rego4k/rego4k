@@ -1,5 +1,6 @@
 package rego4k.stdlib.objects
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
@@ -73,7 +74,7 @@ internal object JsonPaths {
         }
     }
 
-    private val pathsType = Type.anyOf(Type.arrayOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))))
+    private val pathsType = Type.anyOf(Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))))
 
     val all = listOf(
         Builtin("json.filter", Type.function(Type.objectOf(Type.ANY, Type.ANY), pathsType, result = Type.objectOf(Type.ANY, Type.ANY))) { args ->

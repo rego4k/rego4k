@@ -5,6 +5,7 @@ import rego4k.fuzz.generation.builtins.BuiltinSignature
 import rego4k.fuzz.generation.values.Document
 import rego4k.fuzz.generation.values.Literals
 import rego4k.types.ObjectType
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.values.Str
 import kotlin.random.Random
@@ -45,7 +46,7 @@ class Generator(internal val random: Random, internal val builtins: List<Builtin
         val input = when (random.nextInt(20)) {
             in 0..13 -> Document.obj(random, literals, 2)
             in 14..15 -> null
-            16 -> Document("null", Type.NULL)
+            16 -> Document("null", ScalarType.NULL)
             else -> Document.value(random, literals, 2)
         }
         roots = listOfNotNull("data.d" to data, "data.${Program.PACKAGE}.base" to base, input?.let { "input" to it })
@@ -67,7 +68,7 @@ class Generator(internal val random: Random, internal val builtins: List<Builtin
     /** Returns one or more definitions of the rule [name] in the package [pkg], and sometimes a default rule. */
     private fun rules(pkg: String, name: String): List<Rule> {
         val kind = Kind.entries.random(random)
-        val type = if (kind == Kind.BOOLEAN) Type.BOOLEAN else valueType()
+        val type = if (kind == Kind.BOOLEAN) ScalarType.BOOLEAN else valueType()
         val params = if (kind == Kind.FUNCTION) List(random.nextInt(1, 3)) { valueType() } else null
         val refHead = REF_HEADS.random(random)
         val definitions = (0 until if (chance(0.3)) 2 else 1).map { definition(pkg, name, kind, type, params, refHead.first) }
@@ -91,8 +92,8 @@ class Generator(internal val random: Random, internal val builtins: List<Builtin
             Kind.VALUE -> "$name := $value"
             Kind.BOOLEAN -> name
             Kind.SET -> "$name contains $value"
-            Kind.OBJECT -> "$name[${term(head, Type.STRING, 0).text}] := $value"
-            Kind.REF_HEAD -> name + refHead.replace("K", term(head, Type.STRING, 0).text) + " := $value"
+            Kind.OBJECT -> "$name[${term(head, ScalarType.STRING, 0).text}] := $value"
+            Kind.REF_HEAD -> name + refHead.replace("K", term(head, ScalarType.STRING, 0).text) + " := $value"
             Kind.FUNCTION -> "$name(${args!!.joinToString(", ")}) := $value"
         }
         val elses = if (kind in setOf(Kind.VALUE, Kind.BOOLEAN, Kind.FUNCTION) && body.isNotEmpty() && chance(0.3))
@@ -108,7 +109,7 @@ class Generator(internal val random: Random, internal val builtins: List<Builtin
     /** The type of the ref to a rule of [kind] with values of [type]. A ref head rule makes an object of type [refHead]. */
     private fun refType(kind: Kind, type: Type, refHead: (Type) -> Type): Type = when (kind) {
         Kind.SET -> Type.setOf(type)
-        Kind.OBJECT -> Type.objectOf(Type.STRING, type)
+        Kind.OBJECT -> Type.objectOf(ScalarType.STRING, type)
         Kind.REF_HEAD -> refHead(type)
         else -> type
     }
@@ -140,18 +141,18 @@ class Generator(internal val random: Random, internal val builtins: List<Builtin
         /** The packages of the rules. The first one is the main package. */
         val PACKAGES = listOf(Program.PACKAGE, "lib.util", "lib.helpers")
 
-        val SCALARS = listOf(Type.NUMBER, Type.STRING, Type.BOOLEAN, Type.NULL)
+        val SCALARS = listOf(ScalarType.NUMBER, ScalarType.STRING, ScalarType.BOOLEAN, ScalarType.NULL)
 
-        val VALUE_TYPES = SCALARS + listOf(Type.NUMBER, Type.STRING, Type.arrayOf(Type.NUMBER), Type.arrayOf(Type.STRING),
-            Type.setOf(Type.STRING), Type.objectOf(Type.STRING, Type.NUMBER), Type.ANY)
+        val VALUE_TYPES = SCALARS + listOf(ScalarType.NUMBER, ScalarType.STRING, Type.arrayOf(ScalarType.NUMBER), Type.arrayOf(ScalarType.STRING),
+            Type.setOf(ScalarType.STRING), Type.objectOf(ScalarType.STRING, ScalarType.NUMBER), Type.ANY)
 
         val VARS = listOf("x", "y", "z", "k", "v", "i", "j", "n", "m", "e", "s", "t")
 
         /** The forms of a ref head. `K` is a key. Each form has the type of the object that it makes. */
         val REF_HEADS: List<Pair<String, (Type) -> Type>> = listOf(
             ".a.b" to { t -> ObjectType(listOf(Str("a") to ObjectType(listOf(Str("b") to t), null)), null) },
-            "[K].c" to { t -> Type.objectOf(Type.STRING, ObjectType(listOf(Str("c") to t), null)) },
-            ".a[K]" to { t -> ObjectType(listOf(Str("a") to Type.objectOf(Type.STRING, t)), null) },
+            "[K].c" to { t -> Type.objectOf(ScalarType.STRING, ObjectType(listOf(Str("c") to t), null)) },
+            ".a[K]" to { t -> ObjectType(listOf(Str("a") to Type.objectOf(ScalarType.STRING, t)), null) },
             ".b" to { t -> ObjectType(listOf(Str("b") to t), null) },
         )
     }

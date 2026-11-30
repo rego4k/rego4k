@@ -1,5 +1,6 @@
 package rego4k.stdlib.arrays
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
@@ -8,7 +9,7 @@ import rego4k.values.*
 internal object Arrays {
     val all = listOf(
         Builtin("array.concat", Type.function(Type.arrayOf(Type.ANY), Type.arrayOf(Type.ANY), result = Type.arrayOf(Type.ANY))) { args -> Arr(args.arr(0).items + args.arr(1).items) },
-        Builtin("array.slice", Type.function(Type.arrayOf(Type.ANY), Type.NUMBER, Type.NUMBER, result = Type.arrayOf(Type.ANY))) { args ->
+        Builtin("array.slice", Type.function(Type.arrayOf(Type.ANY), ScalarType.NUMBER, ScalarType.NUMBER, result = Type.arrayOf(Type.ANY))) { args ->
             val a = args.arr(0)
             var start = args.int(1)
             var stop = args.int(2)

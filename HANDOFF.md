@@ -305,7 +305,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - **Unification:** If one side can be evaluated, the evaluator evaluates it and matches the other side as a pattern. If not, the evaluator unifies arrays or objects element by element, with deferral.
 - **`every`:** As OPA does, the compiler binds the domain to a new var in an expression before `every`. Thus a ref in the domain can bind vars. If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
 - **Builtin API (public):** `Builtin(name, type) { ctx, args -> Value? }`, with a `FunctionType` from `rego4k.types`,
-  for example `Type.function(Type.STRING, result = Type.NUMBER)`. The compiler examines each call with the type.
+  for example `Type.function(ScalarType.STRING, result = ScalarType.NUMBER)`. The compiler examines each call with the type.
   - `Builtin(name, arity)` makes a builtin with arguments and a result of any type.
   - Each builtin of the standard library has the type of OPA's `capabilities/v1.23.0.json`.
   - There is also a generative variant for `walk`.

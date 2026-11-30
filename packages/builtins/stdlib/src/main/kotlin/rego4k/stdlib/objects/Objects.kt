@@ -1,5 +1,6 @@
 package rego4k.stdlib.objects
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
@@ -69,7 +70,7 @@ internal object Objects {
             val list = args.arr(0).items.map { it as? Obj ?: throw OperandTypeException("operand 1 must be array of objects but got array containing ${it.typeName}") }
             list.fold(Obj.EMPTY) { acc, o -> unionObjects(acc, o) }
         },
-        Builtin("object.subset", Type.function(Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = Type.BOOLEAN)) { args ->
+        Builtin("object.subset", Type.function(Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = ScalarType.BOOLEAN)) { args ->
             val sup = args[0]; val sub = args[1]
             val sameKind = (sup is Obj && sub is Obj) || (sup is SetV && sub is SetV) || (sup is Arr && (sub is Arr || sub is SetV))
             if (!sameKind) throw OperandTypeException("both arguments object.subset must be of the same type or array and set")

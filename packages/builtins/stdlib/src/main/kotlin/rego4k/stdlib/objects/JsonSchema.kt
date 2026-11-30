@@ -1,5 +1,6 @@
 package rego4k.stdlib.objects
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ArrayType
 import rego4k.types.ObjectType
@@ -161,10 +162,10 @@ internal class JsonSchema(private val regexes: RegexCache) {
     }
 
     val all = listOf(
-        Builtin("json.verify_schema", Type.function(Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = ArrayType(listOf(Type.BOOLEAN, Type.anyOf(Type.NULL, Type.STRING)), null))) { args ->
+        Builtin("json.verify_schema", Type.function(Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = ArrayType(listOf(ScalarType.BOOLEAN, Type.anyOf(ScalarType.NULL, ScalarType.STRING)), null))) { args ->
             try { checkSchema(asValue(args[0])); Arr(listOf(Bool.TRUE, Null)) } catch (e: SchemaError) { Arr(listOf(Bool.FALSE, Str("jsonschema: ${e.message}"))) }
         },
-        Builtin("json.match_schema", Type.function(Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = ArrayType(listOf(Type.BOOLEAN, Type.arrayOf(ObjectType(listOf(Str("desc") to Type.STRING, Str("error") to Type.STRING, Str("field") to Type.STRING, Str("type") to Type.STRING), null))), null))) { args ->
+        Builtin("json.match_schema", Type.function(Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(ObjectType(listOf(Str("desc") to ScalarType.STRING, Str("error") to ScalarType.STRING, Str("field") to ScalarType.STRING, Str("type") to ScalarType.STRING), null))), null))) { args ->
             val errs = try {
                 val doc = asValue(args[0])
                 val schema = asValue(args[1])

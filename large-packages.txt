@@ -5,3 +5,4 @@ rego4k.values: one file for each kind of Value.
 rego4k.ast.terms: one file for each kind of term in the AST.
 rego4k.parser.terms: one parser for each kind of term, with the same structure as rego4k.ast.terms.
 rego4k.ast.exprkinds: one file for each kind of expression in the AST.
+rego4k.types: one file for each kind of Type, with the Type interface and the functions over types.

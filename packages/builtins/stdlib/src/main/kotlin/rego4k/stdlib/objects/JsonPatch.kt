@@ -1,5 +1,6 @@
 package rego4k.stdlib.objects
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ObjectType
 import rego4k.builtins.*
@@ -46,8 +47,8 @@ internal object JsonPatch {
     }
 
     val all = listOf(
-        Builtin("json.pointer_escape", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
-        Builtin("json.patch", Type.function(Type.ANY, Type.arrayOf(ObjectType(listOf(Str("op") to Type.STRING, Str("path") to Type.ANY), (Type.ANY to Type.ANY))), result = Type.ANY)) { args ->
+        Builtin("json.pointer_escape", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
+        Builtin("json.patch", Type.function(Type.ANY, Type.arrayOf(ObjectType(listOf(Str("op") to ScalarType.STRING, Str("path") to Type.ANY), (Type.ANY to Type.ANY))), result = Type.ANY)) { args ->
             try { apply(args[0], args.arr(1).items) } catch (e: EditTree.EditError) { throw BuiltinException(e.message!!) }
         },
     )

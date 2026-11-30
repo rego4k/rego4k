@@ -1,5 +1,6 @@
 package rego4k.stdlib.time
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ArrayType
 import java.time.LocalDate
@@ -20,37 +21,37 @@ internal object Time {
     }
 
     val all = listOf(
-        Builtin("time.now_ns", Type.function(result = Type.NUMBER)) { Num(nowNanos) },
-        Builtin("time.parse_ns", Type.function(Type.STRING, Type.STRING, result = Type.NUMBER)) { args ->
+        Builtin("time.now_ns", Type.function(result = ScalarType.NUMBER)) { Num(nowNanos) },
+        Builtin("time.parse_ns", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.NUMBER)) { args ->
             val layout = args.str(0).let { GoTime.namedLayouts[it] ?: it }
             val ns = try { GoTime.parse(layout, args.str(1)) } catch (e: GoTime.ParseError) { throw BuiltinException(e.message!!) }
                 catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
             GoTime.checkRange(ns)
         },
-        Builtin("time.parse_rfc3339_ns", Type.function(Type.STRING, result = Type.NUMBER)) { args ->
+        Builtin("time.parse_rfc3339_ns", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args ->
             val ns = try { GoTime.parse(GoTime.namedLayouts["RFC3339"]!!, args.str(0)) } catch (e: GoTime.ParseError) { throw BuiltinException(e.message!!) }
                 catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
             GoTime.checkRange(ns)
         },
-        Builtin("time.parse_duration_ns", Type.function(Type.STRING, result = Type.NUMBER)) { args -> Num(GoTime.parseDuration(args.str(0))) },
-        Builtin("time.date", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = ArrayType(listOf(Type.NUMBER, Type.NUMBER, Type.NUMBER), null))) { args ->
+        Builtin("time.parse_duration_ns", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args -> Num(GoTime.parseDuration(args.str(0))) },
+        Builtin("time.date", Type.function(Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING), null)), result = ArrayType(listOf(ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER), null))) { args ->
             val (t) = GoTime.timeArg(args[0])
             Arr(listOf(Num(t.year), Num(t.monthValue), Num(t.dayOfMonth)))
         },
-        Builtin("time.clock", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = ArrayType(listOf(Type.NUMBER, Type.NUMBER, Type.NUMBER), null))) { args ->
+        Builtin("time.clock", Type.function(Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING), null)), result = ArrayType(listOf(ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER), null))) { args ->
             val (t) = GoTime.timeArg(args[0])
             Arr(listOf(Num(t.hour), Num(t.minute), Num(t.second)))
         },
-        Builtin("time.weekday", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = Type.STRING)) { args ->
+        Builtin("time.weekday", Type.function(Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING), null)), result = ScalarType.STRING)) { args ->
             val (t) = GoTime.timeArg(args[0])
             Str(t.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US))
         },
-        Builtin("time.format", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null), ArrayType(listOf(Type.NUMBER, Type.STRING, Type.STRING), null)), result = Type.STRING)) { args ->
+        Builtin("time.format", Type.function(Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING), null), ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING, ScalarType.STRING), null)), result = ScalarType.STRING)) { args ->
             val (t, _, layout) = GoTime.timeArg(args[0])
             val l = layout?.takeIf { it.isNotEmpty() }?.let { GoTime.namedLayouts[it] ?: it } ?: GoTime.namedLayouts["RFC3339Nano"]!!
             Str(GoTime.format(t, l))
         },
-        Builtin("time.add_date", Type.function(Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER, result = Type.NUMBER)) { args ->
+        Builtin("time.add_date", Type.function(ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER, result = ScalarType.NUMBER)) { args ->
             val (t) = GoTime.timeArg(args[0])
             val years = intArg(args, 1); val months = intArg(args, 2); val days = intArg(args, 3)
             // Go's `AddDate` normalises months and days that overflow (Jan 31 + 1 month = Mar 3).
@@ -62,7 +63,7 @@ internal object Time {
             val r = ZonedDateTime.of(date, t.toLocalTime(), ZoneOffset.UTC)
             GoTime.checkRange(GoTime.toNanos(r))
         },
-        Builtin("time.diff", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = ArrayType(listOf(Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER), null))) { args ->
+        Builtin("time.diff", Type.function(Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING), null)), Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING), null)), result = ArrayType(listOf(ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER), null))) { args ->
             var (t1, n1) = GoTime.timeArg(args[0])
             var (t2, n2) = GoTime.timeArg(args[1])
             if (n1 > n2) { val tt = t1; t1 = t2; t2 = tt }
@@ -83,7 +84,7 @@ internal object Time {
             if (month < 0) { month += 12; year-- }
             Arr(listOf(year, month, day, hour, min, sec).map { Num(it) })
         },
-        Builtin("test.sleep", Type.function(Type.STRING, result = Type.NULL)) { args ->
+        Builtin("test.sleep", Type.function(ScalarType.STRING, result = ScalarType.NULL)) { args ->
             val ns = GoTime.parseDuration(args.str(0))
             Thread.sleep(ns.toLong() / 1_000_000)
             Null

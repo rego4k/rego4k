@@ -6,12 +6,12 @@ import rego4k.values.Value
  * The type of a Rego value, as OPA's type checker sees it (`v1/types` in OPA). The compiler examines the types of the terms
  * of each expression, and a builtin declares the types of its arguments and its result ([FunctionType]).
  *
- * The scalar types are [NULL], [BOOLEAN], [NUMBER] and [STRING]. The composite types are [ArrayType], [ObjectType] and [SetType].
+ * The scalar types are [ScalarType.NULL], [ScalarType.BOOLEAN], [ScalarType.NUMBER] and [ScalarType.STRING]. The composite types are [ArrayType], [ObjectType] and [SetType].
  * [AnyType] is a union of types, and [ANY] is the union of all types.
  *
  * ```
- * Type.function(Type.arrayOf(Type.NUMBER), result = Type.NUMBER)   // the type of `sum` for arrays: (array[number]) => number
- * Type.anyOf(Type.STRING, Type.NUMBER)                             // any<number, string>
+ * Type.function(Type.arrayOf(ScalarType.NUMBER), result = ScalarType.NUMBER)   // the type of `sum` for arrays: (array[number]) => number
+ * Type.anyOf(ScalarType.STRING, ScalarType.NUMBER)                             // any<number, string>
  * ```
  */
 sealed interface Type : Comparable<Type> {
@@ -22,11 +22,6 @@ sealed interface Type : Comparable<Type> {
     override fun compareTo(other: Type): Int = compareTypes(this, other)
 
     companion object {
-        val NULL: Type = ScalarType("null", 0)
-        val BOOLEAN: Type = ScalarType("boolean", 1)
-        val NUMBER: Type = ScalarType("number", 2)
-        val STRING: Type = ScalarType("string", 3)
-
         /** The union of all types. */
         val ANY: Type = AnyType(emptyList())
 
@@ -53,7 +48,3 @@ sealed interface Type : Comparable<Type> {
     }
 }
 
-/** `null`, `boolean`, `number` or `string`. */
-internal class ScalarType(private val name: String, override val order: Int) : Type {
-    override fun toString() = name
-}

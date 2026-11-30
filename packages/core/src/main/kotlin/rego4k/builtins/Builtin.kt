@@ -1,5 +1,6 @@
 package rego4k.builtins
 
+import rego4k.types.ScalarType
 import rego4k.values.Value
 import rego4k.evaluator.invoke
 import rego4k.types.FunctionType
@@ -14,7 +15,7 @@ import rego4k.types.Type
  * of the builtin with it, as OPA's type checker does. A builtin that you make with an arity accepts arguments of
  * any type and gives a result of any type:
  * ```
- * Builtin("hello", Type.function(Type.STRING, result = Type.STRING)) { args -> Str("hello ${args.str(0)}") }
+ * Builtin("hello", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str("hello ${args.str(0)}") }
  * Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }   // (any, any, any) => any
  * ```
  *

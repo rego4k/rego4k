@@ -1,5 +1,6 @@
 package rego4k.stdlib.regex
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.stdlib.codepoints.cps
@@ -92,6 +93,6 @@ internal object GlobsMatch {
     }
 
     val all = listOf(
-        Builtin("regex.globs_match", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args -> Bool(intersect(parse(args.str(0)), parse(args.str(1)))) },
+        Builtin("regex.globs_match", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(intersect(parse(args.str(0)), parse(args.str(1)))) },
     )
 }

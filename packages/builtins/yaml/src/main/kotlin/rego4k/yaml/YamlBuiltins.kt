@@ -1,5 +1,6 @@
 package rego4k.yaml
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
@@ -10,9 +11,9 @@ import rego4k.yaml.encoding.marshal
 import rego4k.yaml.nodes.firstDocument
 
 private val yamlBuiltins = Builtins.of(
-    Builtin("yaml.unmarshal", Type.function(Type.STRING, result = Type.ANY)) { args -> unmarshal(args.str(0)) },
-    Builtin("yaml.marshal", Type.function(Type.ANY, result = Type.STRING)) { args -> Str(marshal(args[0])) },
-    Builtin("yaml.is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args ->
+    Builtin("yaml.unmarshal", Type.function(ScalarType.STRING, result = Type.ANY)) { args -> unmarshal(args.str(0)) },
+    Builtin("yaml.marshal", Type.function(Type.ANY, result = ScalarType.STRING)) { args -> Str(marshal(args[0])) },
+    Builtin("yaml.is_valid", Type.function(ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
         val s = args[0] as? Str ?: return@Builtin Bool.FALSE
         Bool(try { unmarshal(s.value); true } catch (_: BuiltinException) { false })
     },

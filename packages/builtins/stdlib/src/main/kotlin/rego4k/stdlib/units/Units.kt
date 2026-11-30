@@ -1,5 +1,6 @@
 package rego4k.stdlib.units
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -117,7 +118,7 @@ internal object Units {
     private fun integer(i: BigInteger) = Num(BigDecimal(i), i.toString())
 
     val all = listOf(
-        Builtin("units.parse", Type.function(Type.STRING, result = Type.NUMBER)) { args -> parse(args.str(0)) },
-        Builtin("units.parse_bytes", Type.function(Type.STRING, result = Type.NUMBER)) { args -> parseBytes(args.str(0)) },
+        Builtin("units.parse", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args -> parse(args.str(0)) },
+        Builtin("units.parse_bytes", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args -> parseBytes(args.str(0)) },
     )
 }

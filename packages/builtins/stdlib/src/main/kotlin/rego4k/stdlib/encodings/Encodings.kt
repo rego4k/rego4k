@@ -1,5 +1,6 @@
 package rego4k.stdlib.encodings
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ObjectType
 import rego4k.builtins.*
@@ -50,19 +51,19 @@ internal object Encodings {
         try { GoUrl.queryUnescape(s) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message!!) }
 
     val all = listOf(
-        Builtin("base64.encode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(base64Encoder.encodeToString(args.str(0).toByteArray())) },
-        Builtin("base64.decode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(decodeBase64(Base64.std, args.str(0))) },
-        Builtin("base64.is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args ->
+        Builtin("base64.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64Encoder.encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(decodeBase64(Base64.std, args.str(0))) },
+        Builtin("base64.is_valid", Type.function(ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
             Bool(try { Base64.std.decode(args.str(0)); true } catch (e: Base64.CorruptInputException) { false })
         },
-        Builtin("base64url.encode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(base64UrlEncoder.encodeToString(args.str(0).toByteArray())) },
-        Builtin("base64url.encode_no_pad", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(base64UrlEncoder.withoutPadding().encodeToString(args.str(0).toByteArray())) },
-        Builtin("base64url.decode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(decodeBase64(Base64.url, padBase64Url(args.str(0)))) },
-        Builtin("hex.encode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(args.str(0).toByteArray().joinToString("") { "%02x".format(it) }) },
-        Builtin("hex.decode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(hexDecode(args.str(0))) },
-        Builtin("urlquery.encode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(queryEscape(args.str(0))) },
-        Builtin("urlquery.decode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(queryUnescape(args.str(0))) },
-        Builtin("urlquery.encode_object", Type.function(Type.objectOf(Type.STRING, Type.anyOf(Type.STRING, Type.arrayOf(Type.STRING), Type.setOf(Type.STRING))), result = Type.STRING)) { args ->
+        Builtin("base64url.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64UrlEncoder.encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64url.encode_no_pad", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64UrlEncoder.withoutPadding().encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64url.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(decodeBase64(Base64.url, padBase64Url(args.str(0)))) },
+        Builtin("hex.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.str(0).toByteArray().joinToString("") { "%02x".format(it) }) },
+        Builtin("hex.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(hexDecode(args.str(0))) },
+        Builtin("urlquery.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(queryEscape(args.str(0))) },
+        Builtin("urlquery.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(queryUnescape(args.str(0))) },
+        Builtin("urlquery.encode_object", Type.function(Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING))), result = ScalarType.STRING)) { args ->
             val o = args.obj(0)
             val parts = ArrayList<String>()
             for ((k, v) in o.entries) {
@@ -77,12 +78,12 @@ internal object Encodings {
             }
             Str(parts.joinToString("&"))
         },
-        Builtin("urlquery.decode_object", Type.function(Type.STRING, result = Type.objectOf(Type.STRING, Type.arrayOf(Type.STRING)))) { args ->
+        Builtin("urlquery.decode_object", Type.function(ScalarType.STRING, result = Type.objectOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING)))) { args ->
             val query = try { GoUrl.parseQuery(args.str(0)) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message!!) }
             Obj(query.map { (k, v) -> Str(k) to Arr(v.map(::Str)) })
         },
-        Builtin("json.marshal", Type.function(Type.ANY, result = Type.STRING)) { args -> Str(JsonWriter.write(args[0]).toString()) },
-        Builtin("json.marshal_with_options", Type.function(Type.ANY, ObjectType(listOf(Str("indent") to Type.STRING, Str("prefix") to Type.STRING, Str("pretty") to Type.BOOLEAN), (Type.STRING to Type.ANY)), result = Type.STRING)) { args ->
+        Builtin("json.marshal", Type.function(Type.ANY, result = ScalarType.STRING)) { args -> Str(JsonWriter.write(args[0]).toString()) },
+        Builtin("json.marshal_with_options", Type.function(Type.ANY, ObjectType(listOf(Str("indent") to ScalarType.STRING, Str("prefix") to ScalarType.STRING, Str("pretty") to ScalarType.BOOLEAN), (ScalarType.STRING to Type.ANY)), result = ScalarType.STRING)) { args ->
             val opts = args.obj(1)
             var pretty = false
             var prefix = ""
@@ -107,10 +108,10 @@ internal object Encodings {
             if (!pretty && !(opts["pretty"] == null && hasLayout)) Str(JsonWriter.write(args[0]).toString())
             else Str(JsonWriter.pretty(args[0], prefix, indent))
         },
-        Builtin("json.unmarshal", Type.function(Type.STRING, result = Type.ANY)) { args ->
+        Builtin("json.unmarshal", Type.function(ScalarType.STRING, result = Type.ANY)) { args ->
             try { JsonReader.parse(args.str(0)) } catch (e: JsonReader.JsonError) { throw BuiltinException(e.message ?: "invalid json") }
         },
-        Builtin("json.is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args ->
+        Builtin("json.is_valid", Type.function(ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
             Bool(try { JsonReader.parse(args.str(0)); true } catch (e: Exception) { false })
         },
     )

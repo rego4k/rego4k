@@ -3,6 +3,7 @@ package rego4k.fuzz.generation
 import rego4k.fuzz.generation.values.quote
 import rego4k.types.ArrayType
 import rego4k.types.ObjectType
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.keys
 import rego4k.types.values
@@ -49,10 +50,10 @@ private fun Generator.simple(scope: Scope): Expr = when (random.nextInt(18)) {
     6 -> term(scope, Generator.SCALARS.random(random), 1).let { a -> Expr.Unification(a.text, term(scope, a.type, 1).text) }
     in 7..8 -> Expr.Text(comparison(scope))
     9 -> Expr.Text(if (chance(0.25)) print(scope) else membership(scope, withKey = chance(0.3)))
-    10 -> Expr.Text(term(scope, Type.BOOLEAN, 1).text)
+    10 -> Expr.Text(term(scope, ScalarType.BOOLEAN, 1).text)
     in 11..13 -> Expr.Text(callWithOutput(scope))
     14 -> Expr.Text("not " + negatable(scope.closed()))
-    else -> Expr.Text((call(scope, Type.BOOLEAN, 1) ?: term(scope, Type.BOOLEAN, 1)).text)
+    else -> Expr.Text((call(scope, ScalarType.BOOLEAN, 1) ?: term(scope, ScalarType.BOOLEAN, 1)).text)
 }
 
 /** Two terms of one type and a comparison, for example `x < 2`. */
@@ -75,8 +76,8 @@ private fun Generator.print(scope: Scope): String = "print(${List(random.nextInt
 private fun Generator.negatable(scope: Scope): String = when (random.nextInt(4)) {
     0 -> comparison(scope)
     1 -> membership(scope)
-    2 -> term(scope, Type.BOOLEAN, 1).text
-    else -> (call(scope, Type.BOOLEAN, 1) ?: term(scope, Type.BOOLEAN, 1)).text
+    2 -> term(scope, ScalarType.BOOLEAN, 1).text
+    else -> (call(scope, ScalarType.BOOLEAN, 1) ?: term(scope, ScalarType.BOOLEAN, 1)).text
 } + if (chance(0.2)) " with ${with(scope)}" else ""
 
 /**
@@ -119,7 +120,7 @@ private fun Generator.someVars(scope: Scope, type: Type): List<String> =
 private fun Generator.collectionType(): Type = when (random.nextInt(4)) {
     0 -> Type.arrayOf(valueType())
     1 -> Type.setOf(valueType())
-    2 -> Type.objectOf(Type.STRING, valueType())
+    2 -> Type.objectOf(ScalarType.STRING, valueType())
     else -> Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY))
 }
 

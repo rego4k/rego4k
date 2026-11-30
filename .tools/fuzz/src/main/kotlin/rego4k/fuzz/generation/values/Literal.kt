@@ -1,5 +1,6 @@
 package rego4k.fuzz.generation.values
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 
 /** A scalar value of the generator. It has the same value in Rego text ([rego]) and in JSON text ([json]). */
@@ -10,21 +11,21 @@ sealed interface Literal {
 
     /** A number. Its [text] is the same in Rego and in JSON, for example `1.0` or `1e2`. */
     data class Number(val text: String) : Literal {
-        override val type get() = Type.NUMBER
+        override val type get() = ScalarType.NUMBER
         override val rego get() = text
         override val json get() = text
     }
 
     /** A string. The [form] tells how the text writes the string. */
     data class Text(val value: String, val form: Form = Form.QUOTED) : Literal {
-        override val type get() = Type.STRING
+        override val type get() = ScalarType.STRING
         override val rego get() = if (form == Form.RAW) "`$value`" else quote(value, form == Form.ESCAPED)
         override val json get() = quote(value, form == Form.ESCAPED)
     }
 
     /** `true`, `false` or `null`. */
     data class Keyword(val text: String) : Literal {
-        override val type get() = if (text == "null") Type.NULL else Type.BOOLEAN
+        override val type get() = if (text == "null") ScalarType.NULL else ScalarType.BOOLEAN
         override val rego get() = text
         override val json get() = text
     }

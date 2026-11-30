@@ -3,6 +3,7 @@ package rego4k.compiler.typecheck
 import rego4k.ast.terms.*
 import rego4k.types.ArrayType
 import rego4k.types.ObjectType
+import rego4k.types.ScalarType
 import rego4k.types.SetType
 import rego4k.types.Type
 import rego4k.types.or
@@ -100,7 +101,7 @@ internal class TypeEnv(val next: TypeEnv?, val checker: TypeChecker) {
     /** The type of the term [t], or null if it is unknown. */
     fun type(t: Term): Type? = when (t) {
         is Scalar -> Type.of(t.value)
-        is TemplateString -> Type.STRING
+        is TemplateString -> ScalarType.STRING
         is ArrayTerm -> ArrayType(t.items.map(::type), null)
         is ObjectTerm -> {
             var dynamic: Pair<Type?, Type?>? = null
@@ -144,7 +145,7 @@ internal class TypeEnv(val next: TypeEnv?, val checker: TypeChecker) {
     fun extent(node: TypeTree): Type? {
         if (node.isLeaf) return node.type
         val static = node.children.filterKeys { it is Str || it is Num || it is Bool }.map { (k, c) -> k to extent(c) }
-        return ObjectType(static, Type.STRING to Type.ANY)
+        return ObjectType(static, ScalarType.STRING to Type.ANY)
     }
 
     companion object {

@@ -1,5 +1,6 @@
 package rego4k.stdlib.http
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.encodings.*
@@ -30,7 +31,7 @@ internal object Http {
     }
 
     val all = listOf(
-        Builtin("http.send", Type.function(Type.objectOf(Type.STRING, Type.ANY), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin("http.send", Type.function(Type.objectOf(ScalarType.STRING, Type.ANY), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val req = args.obj(0)
             validateRequestOperand(req)
             val raiseError = (req["raise_error"] as? Bool)?.value ?: true

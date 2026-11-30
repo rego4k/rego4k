@@ -1,5 +1,6 @@
 package rego4k.stdlib.uuid
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
@@ -66,11 +67,11 @@ internal object Uuid {
     }
 
     val all = listOf(
-        Builtin("uuid.parse", Type.function(Type.STRING, result = Type.objectOf(Type.STRING, Type.ANY))) { args ->
+        Builtin("uuid.parse", Type.function(ScalarType.STRING, result = Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
             val s = args[0] as? Str ?: throw typeError(1, args[0], "string")
             parseUuid(s.value)?.let { uuidProperties(it) } // As in OPA, a string that is not a UUID gives no result, also with strict errors.
         },
-        Builtin("uuid.rfc4122", Type.function(Type.STRING, result = Type.STRING)) { args ->
+        Builtin("uuid.rfc4122", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args ->
             val key = args.str(0)
             memo.getOrPut("uuid.rfc4122" to key) { Str(java.util.UUID.randomUUID().toString()) }
         },

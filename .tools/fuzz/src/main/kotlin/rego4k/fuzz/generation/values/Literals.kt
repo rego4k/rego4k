@@ -1,5 +1,6 @@
 package rego4k.fuzz.generation.values
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import kotlin.random.Random
 
@@ -16,11 +17,11 @@ class Literals(private val random: Random) {
     /** A key of an object in a document. */
     fun key(): String = if (adversarial()) STRINGS.random(random) else KEYS.random(random)
 
-    /** A scalar of [type]: [Type.NUMBER], [Type.STRING], [Type.BOOLEAN] or [Type.NULL]. */
+    /** A scalar of [type]: [ScalarType.NUMBER], [ScalarType.STRING], [ScalarType.BOOLEAN] or [ScalarType.NULL]. */
     fun of(type: Type): Literal = when (type) {
-        Type.NUMBER -> number()
-        Type.STRING -> string()
-        Type.BOOLEAN -> Literal.Keyword(random.nextBoolean().toString())
+        ScalarType.NUMBER -> number()
+        ScalarType.STRING -> string()
+        ScalarType.BOOLEAN -> Literal.Keyword(random.nextBoolean().toString())
         else -> Literal.Keyword("null")
     }
 

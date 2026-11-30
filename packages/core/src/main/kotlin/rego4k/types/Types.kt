@@ -76,7 +76,7 @@ fun select(t: Type?, key: Value): Type? = when (t) {
 
 /** The type of the keys of a value of type [t]: numbers for an array, the keys of an object, the elements of a set. */
 fun keys(t: Type?): Type? = when (t) {
-    is ArrayType -> Type.NUMBER
+    is ArrayType -> ScalarType.NUMBER
     is ObjectType -> or(t.static.fold(null as Type?) { r, (k, _) -> or(r, Type.of(k)) }, t.dynamic?.first)
     is SetType -> t.of
     is AnyType -> if (t.of.isEmpty()) t else t.of.fold(null as Type?) { r, x -> or(keys(x), r) }
@@ -103,10 +103,10 @@ fun isNil(t: Type?): Boolean = when (t) {
 }
 
 internal fun typeOf(v: Value): Type = when (v) {
-    is Null -> Type.NULL
-    is Bool -> Type.BOOLEAN
-    is Num -> Type.NUMBER
-    is Str -> Type.STRING
+    is Null -> ScalarType.NULL
+    is Bool -> ScalarType.BOOLEAN
+    is Num -> ScalarType.NUMBER
+    is Str -> ScalarType.STRING
     is Arr -> ArrayType(v.items.map(::typeOf), null)
     is Obj -> ObjectType(v.entries.map { (k, x) -> k to typeOf(x) }, null)
     is SetV -> SetType(v.fold(null as Type?) { r, x -> or(r, typeOf(x)) })

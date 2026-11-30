@@ -1,6 +1,7 @@
 package rego4k.stdlib.conversions
 
 import java.math.BigDecimal
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.stdlib.codepoints.mapCodePoints
@@ -25,7 +26,7 @@ internal object Conversions {
     }
 
     val all = listOf(
-        Builtin("to_number", Type.function(Type.anyOf(Type.NULL, Type.BOOLEAN, Type.NUMBER, Type.STRING), result = Type.NUMBER)) { args ->
+        Builtin("to_number", Type.function(Type.anyOf(ScalarType.NULL, ScalarType.BOOLEAN, ScalarType.NUMBER, ScalarType.STRING), result = ScalarType.NUMBER)) { args ->
             when (val v = args[0]) {
                 is Null -> Num.ZERO
                 is Bool -> if (v.value) Num.ONE else Num.ZERO

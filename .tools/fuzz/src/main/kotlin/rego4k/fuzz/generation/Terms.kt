@@ -7,6 +7,7 @@ import rego4k.fuzz.generation.values.quote
 import rego4k.types.AnyType
 import rego4k.types.ArrayType
 import rego4k.types.ObjectType
+import rego4k.types.ScalarType
 import rego4k.types.SetType
 import rego4k.types.Type
 import rego4k.types.keys
@@ -47,7 +48,7 @@ internal fun Generator.constant(want: Type): Term = when (want) {
         else Term(items.joinToString(", ", "{", "}") { it.text }, SetType(union(items.map { it.type })))
     }
     is ObjectType -> objectTerm(want.static.map { (k, t) -> key(k) to constant(t ?: Type.ANY) } +
-        few(want.dynamic) { (k, v) -> constant(k ?: Type.STRING) to constant(v ?: Type.ANY) }.distinctBy { it.first.text })
+        few(want.dynamic) { (k, v) -> constant(k ?: ScalarType.STRING) to constant(v ?: Type.ANY) }.distinctBy { it.first.text })
     else -> Term(literal(want), want)
 }
 
@@ -59,7 +60,7 @@ private fun <T : Any, R> Generator.few(type: T?, item: (T) -> R): List<R> =
     if (type == null || chance(0.1)) emptyList() else List(random.nextInt(1, 3)) { item(type) }
 
 /** The key of a static member of an object type. The generator makes only string keys in a static object type. */
-private fun key(k: Value) = Term(quote((k as Str).value), Type.STRING)
+private fun key(k: Value) = Term(quote((k as Str).value), ScalarType.STRING)
 
 /** An object of the [members]. Its type has a dynamic key type and value type, because a key can be a var. */
 private fun objectTerm(members: List<Pair<Term, Term>>) = Term(
@@ -112,9 +113,9 @@ private fun selections(type: Type?, levels: Int): List<Pair<List<Segment>, Type>
     val steps: List<Pair<Segment, Type?>> = when (type) {
         is ObjectType -> type.static.map { (k, t) -> Segment.Key((k as Str).value.let { if (IDENTIFIER.matches(it)) ".$it" else "[${quote(it)}]" }) to t } +
             listOfNotNull(type.dynamic?.let { (k, v) -> Segment.Iteration(k ?: Type.ANY) to v }) +
-            listOfNotNull(values(type)?.takeIf { type.static.isNotEmpty() }?.let { Segment.Iteration(keys(type) ?: Type.STRING) to it })
+            listOfNotNull(values(type)?.takeIf { type.static.isNotEmpty() }?.let { Segment.Iteration(keys(type) ?: ScalarType.STRING) to it })
         is ArrayType -> type.static.mapIndexed { i, t -> Segment.Key("[$i]") to t } +
-            listOfNotNull(values(type)?.let { Segment.Iteration(Type.NUMBER) to it })
+            listOfNotNull(values(type)?.let { Segment.Iteration(ScalarType.NUMBER) to it })
         is SetType -> listOfNotNull(type.of?.let { Segment.Iteration(it) to it })
         else -> emptyList()
     }
@@ -177,8 +178,8 @@ private fun Generator.composite(scope: Scope, want: Type, depth: Int): Term? = w
     is SetType -> List(random.nextInt(1, 3)) { term(scope, want.of ?: Type.ANY, depth) }
         .let { items -> Term(items.joinToString(", ", "{", "}") { it.text }, SetType(union(items.map { it.type }))) }
     is ObjectType -> objectTerm(want.static.map { (k, t) -> key(k) to term(scope, t ?: Type.ANY, depth) } +
-        few(want.dynamic) { (k, v) -> term(scope.closed(), k ?: Type.STRING, 0) to term(scope, v ?: Type.ANY, depth) })
-    Type.STRING -> template(scope, depth)
+        few(want.dynamic) { (k, v) -> term(scope.closed(), k ?: ScalarType.STRING, 0) to term(scope, v ?: Type.ANY, depth) })
+    ScalarType.STRING -> template(scope, depth)
     else -> null
 }
 
@@ -187,7 +188,7 @@ private fun Generator.template(scope: Scope, depth: Int): Term {
     val parts = List(random.nextInt(1, 4)) {
         if (chance(0.5)) "{${term(scope.closed(), Type.ANY, depth).text}}" else quote(literals.string().value).drop(1).dropLast(1).replace("{", "\\{")
     }
-    return Term("\$\"${parts.joinToString("")}\"", Type.STRING)
+    return Term("\$\"${parts.joinToString("")}\"", ScalarType.STRING)
 }
 
 /** An array, set or object comprehension whose type fits [want], or null if [want] is not a collection. */
@@ -205,7 +206,7 @@ private fun Generator.comprehension(scope: Scope, want: Type, depth: Int): Term?
         is ArrayType -> term(head, values(kind) ?: Type.ANY, depth).let { Term("[${it.text} | $body]", Type.arrayOf(it.type)) }
         is SetType -> term(head, kind.of ?: Type.ANY, depth).let { Term("{${it.text} | $body}", Type.setOf(it.type)) }
         else -> {
-            val k = term(head, keys(kind) ?: Type.STRING, 0)
+            val k = term(head, keys(kind) ?: ScalarType.STRING, 0)
             val v = term(head, values(kind) ?: Type.ANY, depth)
             Term("{${k.text}: ${v.text} | $body}", Type.objectOf(k.type, v.type))
         }
@@ -230,21 +231,21 @@ private fun Generator.union(scope: Scope, kind: Type, depth: Int): Term? {
             val (a, b, c) = List(3) { term(scope, sets, depth).text }
             "$a ${listOf("&", "|", "-").random(random)} $b | $c" to sets
         }
-        fits(want, Type.BOOLEAN) -> {
+        fits(want, ScalarType.BOOLEAN) -> {
             val a = if (chance(0.5)) term(scope, sets, depth).text
-            else "${term(scope, Type.NUMBER, depth).text} ${listOf("+", "-", "*", "/", "%").random(random)} ${term(scope, Type.NUMBER, depth).text}"
-            "$a ${listOf("==", "!=", "<", "<=", ">", ">=").random(random)} ${term(scope, sets, depth).text} | ${term(scope, sets, depth).text}" to Type.BOOLEAN
+            else "${term(scope, ScalarType.NUMBER, depth).text} ${listOf("+", "-", "*", "/", "%").random(random)} ${term(scope, ScalarType.NUMBER, depth).text}"
+            "$a ${listOf("==", "!=", "<", "<=", ">", ">=").random(random)} ${term(scope, sets, depth).text} | ${term(scope, sets, depth).text}" to ScalarType.BOOLEAN
         }
         else -> return null
     }
     return when (kind) {
         is ArrayType -> Term("[$element]", ArrayType(listOf(type), null))
         is SetType -> Term("{$element}", Type.setOf(type))
-        else -> objectTerm(listOf(term(scope.closed(), keys(kind) ?: Type.STRING, 0) to Term(element, type)))
+        else -> objectTerm(listOf(term(scope.closed(), keys(kind) ?: ScalarType.STRING, 0) to Term(element, type)))
     }
 }
 
-private val COLLECTIONS = listOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(Type.STRING, Type.ANY), Type.objectOf(Type.ANY, Type.ANY))
+private val COLLECTIONS = listOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(ScalarType.STRING, Type.ANY), Type.objectOf(Type.ANY, Type.ANY))
 
 /** The builtins that have an operator. A call of them is often the operator between the two arguments, for example `(a + b)`. */
 private val OPERATORS = mapOf("plus" to "+", "minus" to "-", "mul" to "*", "div" to "/", "rem" to "%", "and" to "&", "or" to "|",

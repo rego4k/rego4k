@@ -1,5 +1,6 @@
 package rego4k.stdlib.tokens
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ArrayType
 import java.security.MessageDigest
@@ -204,16 +205,16 @@ internal object Tokens {
         return signingInput + "." + enc.encodeToString(sig)
     }
 
-    private fun verifyBuiltin(name: String, alg: String) = Builtin(name, Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args -> Bool(verifyWithKeys(args.str(0), args.str(1), alg)) }
+    private fun verifyBuiltin(name: String, alg: String) = Builtin(name, Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyWithKeys(args.str(0), args.str(1), alg)) }
 
     val all: List<Builtin> = listOf(
-        Builtin("io.jwt.decode", Type.function(Type.STRING, result = ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.STRING), null))) { args -> decode(args.str(0)) },
-        Builtin("io.jwt.decode_verify", Type.function(Type.STRING, Type.objectOf(Type.STRING, Type.ANY), result = ArrayType(listOf(Type.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args -> decodeVerify(args.str(0), args.obj(1), nowNanos) },
-        Builtin("io.jwt.verify_hs256", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS256")) },
-        Builtin("io.jwt.verify_hs384", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS384")) },
-        Builtin("io.jwt.verify_hs512", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS512")) },
-        Builtin("io.jwt.encode_sign_raw", Type.function(Type.STRING, Type.STRING, Type.STRING, result = Type.STRING)) { args -> Str(encodeSign(args.str(0), args.str(1), args.str(2))) },
-        Builtin("io.jwt.encode_sign", Type.function(Type.objectOf(Type.STRING, Type.ANY), Type.objectOf(Type.STRING, Type.ANY), Type.objectOf(Type.STRING, Type.ANY), result = Type.STRING)) { args ->
+        Builtin("io.jwt.decode", Type.function(ScalarType.STRING, result = ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), ScalarType.STRING), null))) { args -> decode(args.str(0)) },
+        Builtin("io.jwt.decode_verify", Type.function(ScalarType.STRING, Type.objectOf(ScalarType.STRING, Type.ANY), result = ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args -> decodeVerify(args.str(0), args.obj(1), nowNanos) },
+        Builtin("io.jwt.verify_hs256", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS256")) },
+        Builtin("io.jwt.verify_hs384", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS384")) },
+        Builtin("io.jwt.verify_hs512", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS512")) },
+        Builtin("io.jwt.encode_sign_raw", Type.function(ScalarType.STRING, ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(encodeSign(args.str(0), args.str(1), args.str(2))) },
+        Builtin("io.jwt.encode_sign", Type.function(Type.objectOf(ScalarType.STRING, Type.ANY), Type.objectOf(ScalarType.STRING, Type.ANY), Type.objectOf(ScalarType.STRING, Type.ANY), result = ScalarType.STRING)) { args ->
             Str(encodeSign(JsonWriter.write(args.obj(0)).toString(), JsonWriter.write(args.obj(1)).toString(), JsonWriter.write(args.obj(2)).toString()))
         },
     ) + listOf("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512").map { verifyBuiltin("io.jwt.verify_${it.lowercase()}", it) } +

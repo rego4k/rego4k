@@ -4,6 +4,7 @@ import rego4k.encodings.JsonReader
 import rego4k.types.AnyType
 import rego4k.types.ArrayType
 import rego4k.types.ObjectType
+import rego4k.types.ScalarType
 import rego4k.types.SetType
 import rego4k.types.Type
 import rego4k.values.Arr
@@ -54,10 +55,10 @@ private fun type(json: rego4k.values.Value): Type {
     val t = json as Obj
     fun list(key: String) = (t[key] as Arr?)?.items ?: emptyList()
     return when ((t["type"] as Str).value) {
-        "null" -> Type.NULL
-        "boolean" -> Type.BOOLEAN
-        "number" -> Type.NUMBER
-        "string" -> Type.STRING
+        "null" -> ScalarType.NULL
+        "boolean" -> ScalarType.BOOLEAN
+        "number" -> ScalarType.NUMBER
+        "string" -> ScalarType.STRING
         "array" -> ArrayType(list("static").map(::type), t["dynamic"]?.let(::type))
         "set" -> SetType(t["of"]?.let(::type))
         "object" -> ObjectType(

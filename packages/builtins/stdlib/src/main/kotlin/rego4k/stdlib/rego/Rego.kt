@@ -1,5 +1,6 @@
 package rego4k.stdlib.rego
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.errors.RegoException
@@ -9,7 +10,7 @@ import rego4k.parser.grammar.RegoParser
 /** `rego.parse_module` returns the parsed module as OPA AST JSON. This object also has the query-level fallbacks for `rego.metadata.*`. */
 internal object Rego {
     val all = listOf(
-        Builtin("rego.parse_module", Type.function(Type.STRING, Type.STRING, result = Type.objectOf(Type.STRING, Type.ANY))) { args ->
+        Builtin("rego.parse_module", Type.function(ScalarType.STRING, ScalarType.STRING, result = Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
             val m = try { RegoParser.parseModule(args.str(1), args.str(0), builtins) } catch (e: RegoException) { throw BuiltinException(e.fullMessage) }
             AstJson(m.imports.any { it.enablesNotBodies }).module(m)
         },

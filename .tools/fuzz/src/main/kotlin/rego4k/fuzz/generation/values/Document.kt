@@ -2,6 +2,7 @@ package rego4k.fuzz.generation.values
 
 import rego4k.types.ArrayType
 import rego4k.types.ObjectType
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.values.Str
 import kotlin.random.Random
@@ -30,10 +31,10 @@ data class Document(val json: String, val type: Type) {
         }
 
         fun value(depth: Int): Document = when (random.nextInt(if (depth > 0) 7 else 5)) {
-            0, 1 -> scalar(Type.NUMBER)
-            2 -> scalar(Type.STRING)
-            3 -> scalar(if (random.nextInt(5) == 0) Type.NULL else Type.BOOLEAN)
-            4 -> array(List(random.nextInt(0, 4)) { scalar(Type.NUMBER) })
+            0, 1 -> scalar(ScalarType.NUMBER)
+            2 -> scalar(ScalarType.STRING)
+            3 -> scalar(if (random.nextInt(5) == 0) ScalarType.NULL else ScalarType.BOOLEAN)
+            4 -> array(List(random.nextInt(0, 4)) { scalar(ScalarType.NUMBER) })
             5 -> array(List(random.nextInt(1, 3)) { value(depth - 1) })
             else -> obj(depth)
         }

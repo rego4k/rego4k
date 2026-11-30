@@ -12,6 +12,7 @@ import rego4k.types.AnyType
 import rego4k.types.ArrayType
 import rego4k.types.FunctionType
 import rego4k.types.ObjectType
+import rego4k.types.ScalarType
 import rego4k.types.SetType
 import rego4k.types.Type
 import rego4k.values.Str
@@ -103,7 +104,7 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
     }
 
     /** The type of the value of a head. A head without a value has the value `true`. */
-    private fun value(env: TypeEnv, head: Head): Type? = head.value?.let(env::type) ?: Type.BOOLEAN
+    private fun value(env: TypeEnv, head: Head): Type? = head.value?.let(env::type) ?: ScalarType.BOOLEAN
 
     private fun argVars(t: Term): List<String> = when (t) {
         is Var -> listOf(t.name)

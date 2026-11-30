@@ -1,5 +1,6 @@
 package rego4k.stdlib.semver
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
@@ -59,8 +60,8 @@ internal object Semver {
     }
 
     val all = listOf(
-        Builtin("semver.is_valid", Type.function(Type.ANY, result = Type.BOOLEAN)) { args -> Bool((args[0] as? Str)?.value?.let(::parse) != null) },
-        Builtin("semver.compare", Type.function(Type.STRING, Type.STRING, result = Type.NUMBER)) { args ->
+        Builtin("semver.is_valid", Type.function(Type.ANY, result = ScalarType.BOOLEAN)) { args -> Bool((args[0] as? Str)?.value?.let(::parse) != null) },
+        Builtin("semver.compare", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.NUMBER)) { args ->
             val a = args.str(0)
             val b = args.str(1)
             val va = parse(a) ?: throw BuiltinException("operand 1: string ${RegoText.quote(a)} is not a valid SemVer")

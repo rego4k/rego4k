@@ -1,16 +1,17 @@
 package rego4k.stdlib.comparisons
 
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
 
 /** The comparison builtins: `==`, `!=`, `<`, `<=`, `>` and `>=`. They use the order of Rego values. */
 internal object Comparisons {
-    private fun cmp(name: String, f: (Int) -> Boolean) = Builtin(name, Type.function(Type.ANY, Type.ANY, result = Type.BOOLEAN)) { args -> Bool(f(args[0].compareTo(args[1]))) }
+    private fun cmp(name: String, f: (Int) -> Boolean) = Builtin(name, Type.function(Type.ANY, Type.ANY, result = ScalarType.BOOLEAN)) { args -> Bool(f(args[0].compareTo(args[1]))) }
 
     val all = listOf(
-        Builtin("equal", Type.function(Type.ANY, Type.ANY, result = Type.BOOLEAN)) { args -> Bool(args[0] == args[1]) },
-        Builtin("neq", Type.function(Type.ANY, Type.ANY, result = Type.BOOLEAN)) { args -> Bool(args[0] != args[1]) },
+        Builtin("equal", Type.function(Type.ANY, Type.ANY, result = ScalarType.BOOLEAN)) { args -> Bool(args[0] == args[1]) },
+        Builtin("neq", Type.function(Type.ANY, Type.ANY, result = ScalarType.BOOLEAN)) { args -> Bool(args[0] != args[1]) },
         cmp("lt") { it < 0 },
         cmp("lte") { it <= 0 },
         cmp("gt") { it > 0 },
