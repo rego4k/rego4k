@@ -1,5 +1,7 @@
 package rego4k.fuzz.generation
 
+import rego4k.fuzz.generation.builtins.Arguments
+import rego4k.fuzz.generation.builtins.BuiltinSignature
 import rego4k.fuzz.generation.values.fits
 import rego4k.fuzz.generation.values.quote
 import rego4k.types.AnyType
@@ -127,16 +129,24 @@ internal fun Generator.ruleRef(scope: Scope, rule: RuleSignature) =
 
 /** A call of a builtin or of a function whose result fits [want], or null if there is none. */
 internal fun Generator.call(scope: Scope, want: Type, depth: Int): Term? {
-    val builtins = BUILTINS.filter { fits(want, it.result) }
+    val builtins = builtins().filter { fits(want, it.result) }
     val functions = scope.functions.filter { fits(want, it.type) }
     if (functions.isNotEmpty() && (builtins.isEmpty() || chance(0.4))) {
         val f = functions.random(random)
         return Term("${ruleRef(scope, f)}(${f.params!!.joinToString(", ") { term(scope, it, depth).text }})", f.type)
     }
     val b = builtins.randomOrNull(random) ?: return null
-    val args = b.args.map { term(scope, it, depth).text }
-    return Term(OPERATORS[b.name]?.let { "(${args[0]} $it ${args[1]})" } ?: "${b.name}(${args.joinToString(", ")})", b.result)
+    val args = arguments(scope, b, depth)
+    val operator = OPERATORS[b.name]?.takeIf { chance(0.7) }
+    return Term(if (operator != null) "(${args[0]} $operator ${args[1]})" else "${b.name}(${args.joinToString(", ")})", b.result)
 }
+
+/** The arguments of a call of [builtin]: a good argument of [Arguments] or a random term of the type of the argument. */
+private fun Generator.arguments(scope: Scope, builtin: BuiltinSignature, depth: Int): List<String> =
+    builtin.args.mapIndexed { i, type ->
+        val good = arguments[builtin.name, i]
+        if (good.isNotEmpty() && (arguments.required(builtin.name, i) || chance(0.5))) good.random(random) else term(scope, type, depth).text
+    }
 
 /** A call with its result in a new var, for example `count(x, n)`. */
 internal fun Generator.callWithOutput(scope: Scope): String {
@@ -145,8 +155,8 @@ internal fun Generator.callWithOutput(scope: Scope): String {
         val f = functions.random(random)
         return "${ruleRef(scope, f)}(${f.params!!.joinToString("") { term(scope, it, 1).text + ", " }}${declare(scope, f.type)})"
     }
-    val b = BUILTINS.random(random)
-    return "${b.name}(${b.args.joinToString("") { term(scope, it, 1).text + ", " }}${declare(scope, b.result)})"
+    val b = builtins().random(random)
+    return "${b.name}(${arguments(scope, b, 1).joinToString("") { "$it, " }}${declare(scope, b.result)})"
 }
 
 /** An array, set or object of terms, whose type fits [want], or null if [want] is not a collection. */
@@ -185,17 +195,12 @@ private fun Generator.comprehension(scope: Scope, want: Type, depth: Int): Term?
 
 private val COLLECTIONS = listOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(Type.STRING, Type.ANY))
 
-/** The builtins of the generator. */
-private val BUILTINS = listOf(
-    BuiltinSignature("plus", listOf(Type.NUMBER, Type.NUMBER), Type.NUMBER),
-    BuiltinSignature("minus", listOf(Type.NUMBER, Type.NUMBER), Type.NUMBER),
-    BuiltinSignature("count", listOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY))), Type.NUMBER),
-    BuiltinSignature("object.get", listOf(Type.objectOf(Type.ANY, Type.ANY), Type.ANY, Type.ANY), Type.ANY),
-    BuiltinSignature("array.concat", listOf(Type.arrayOf(Type.ANY), Type.arrayOf(Type.ANY)), Type.arrayOf(Type.ANY)),
-    BuiltinSignature("sum", listOf(Type.arrayOf(Type.NUMBER)), Type.NUMBER),
-    BuiltinSignature("or", listOf(Type.setOf(Type.ANY), Type.setOf(Type.ANY)), Type.setOf(Type.ANY)),
-    BuiltinSignature("is_number", listOf(Type.ANY), Type.BOOLEAN),
-)
+/**
+ * The builtins that a call can use. A deprecated builtin is rare, because it gives a compile error in a module
+ * and thus hides the other parts of the program.
+ */
+internal fun Generator.builtins(): List<BuiltinSignature> = builtins.filter { !it.deprecated || chance(0.05) }
 
-/** The builtins that have an operator. A call of them is the operator between the two arguments. */
-private val OPERATORS = mapOf("plus" to "+", "minus" to "-", "or" to "|")
+/** The builtins that have an operator. A call of them is often the operator between the two arguments, for example `(a + b)`. */
+private val OPERATORS = mapOf("plus" to "+", "minus" to "-", "mul" to "*", "div" to "/", "rem" to "%", "and" to "&", "or" to "|",
+    "equal" to "==", "neq" to "!=", "lt" to "<", "lte" to "<=", "gt" to ">", "gte" to ">=")

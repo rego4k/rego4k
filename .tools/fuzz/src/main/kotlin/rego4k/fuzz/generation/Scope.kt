@@ -11,9 +11,6 @@ internal data class Term(val text: String, val type: Type)
  */
 internal data class RuleSignature(val pkg: String, val name: String, val type: Type, val params: List<Type>?)
 
-/** A builtin function: the types of its [args] and of its [result]. */
-data class BuiltinSignature(val name: String, val args: List<Type>, val result: Type)
-
 /**
  * The names that a body can use: the bound [vars] with their types, and the [rules] before the current rule.
  * [pkg] is the package of the module, or null in the query.

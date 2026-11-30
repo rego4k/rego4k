@@ -56,6 +56,8 @@ class Rego4kEngine : Engine {
         Outcome.Failure("rego4k_crash", e.toString())
     } catch (e: StackOverflowError) {
         Outcome.Failure("rego4k_crash", e.toString())
+    } catch (e: OutOfMemoryError) {
+        Outcome.Failure("rego4k_crash", e.toString())
     }
 
     private companion object {

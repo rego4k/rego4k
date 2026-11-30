@@ -136,7 +136,9 @@ private fun Generator.with(scope: Scope): String {
         in 0..3 -> "${listOf("input", "input.a", "input.a.b").random(random)} as ${term(value, Type.ANY, 1).text}"
         in 4..6 -> "${listOf("data.d", "data.d.a", "data.d.a.b").random(random)} as ${term(value, Type.ANY, 1).text}"
         7 -> scope.values.randomOrNull(random)?.let { "data.${it.pkg}.${it.name} as ${term(value, it.type, 1).text}" } ?: "data.d.a as {}"
-        8 -> "count as " + (functions.firstOrNull { it.params!!.size == 1 }?.let { "data.${it.pkg}.${it.name}" } ?: constant(Type.NUMBER).text)
+        8 -> builtins().random(random).let { b ->
+            "${b.name} as " + (functions.filter { it.params!!.size == b.args.size }.randomOrNull(random)?.let { "data.${it.pkg}.${it.name}" } ?: constant(b.result).text)
+        }
         else -> functions.random(random).let { f ->
             "data.${f.pkg}.${f.name} as " + (functions.firstOrNull { it.params!!.size == f.params!!.size && it != f }?.let { "data.${it.pkg}.${it.name}" }
                 ?: constant(f.type).text)

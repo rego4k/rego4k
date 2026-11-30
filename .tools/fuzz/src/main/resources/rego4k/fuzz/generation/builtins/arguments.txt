@@ -1,0 +1,226 @@
+# Good arguments for builtins. Each line is `<builtin> <index of the argument> <Rego term>`. See Arguments.kt.
+# The generator uses a term of this list for about half of the arguments that have one, and a random term of the right
+# type for the others. If the index ends with `!`, the generator always uses a term of this list for the argument,
+# because a large random value can make a result that uses all the memory.
+
+regex.match 0 "^a+$"
+regex.match 0 "a|b"
+regex.match 0 "\\d+"
+regex.match 1 "aaa"
+regex.match 1 "a1b2"
+regex.is_valid 0 "^a+$"
+regex.is_valid 0 "(a"
+regex.split 0 ","
+regex.split 0 "a*"
+regex.split 1 "a,b,,c"
+regex.find_n 0 "a."
+regex.find_n 1 "abacad"
+regex.find_n 2 -1
+regex.find_n 2 2
+regex.find_all_string_submatch_n 0 "(a)(b)?"
+regex.find_all_string_submatch_n 1 "abaab"
+regex.find_all_string_submatch_n 2 -1
+regex.replace 0 "a(b)"
+regex.replace 1 "abab"
+regex.replace 2 "$1x"
+regex.replace 2 "${1}"
+regex.template_match 0 "urn:foo:{.*}"
+regex.template_match 1 "urn:foo:bar"
+regex.template_match 2 "{"
+regex.template_match 3 "}"
+regex.globs_match 0 "a.*"
+regex.globs_match 1 "[a-c]+"
+re_match 0 "^a"
+glob.match 0 "*.github.com"
+glob.match 0 "a*"
+glob.match 0 "{a,b}c"
+glob.match 1 ["."]
+glob.match 1 []
+glob.match 1 null
+glob.match 2 "api.github.com"
+glob.match 2 "ac"
+glob.quote_meta 0 "*.a[b]{c}"
+
+time.parse_rfc3339_ns 0 "2017-06-02T19:00:00-07:00"
+time.parse_rfc3339_ns 0 "2017-06-02T19:00:00.123456789Z"
+time.parse_ns 0 "2006-01-02"
+time.parse_ns 0 "2006-01-02T15:04:05Z07:00"
+time.parse_ns 1 "2017-06-02"
+time.parse_ns 1 "2017-06-02T19:00:00+01:00"
+time.parse_duration_ns 0 "1h"
+time.parse_duration_ns 0 "-1m30s"
+time.parse_duration_ns 0 "300ms"
+time.date 0 1500000000000000000
+time.date 0 [1500000000000000000, "America/New_York"]
+time.clock 0 1500000000000000000
+time.clock 0 [0, "Asia/Kolkata"]
+time.weekday 0 1500000000000000000
+time.weekday 0 [0, "UTC"]
+time.format 0 1500000000000000000
+time.format 0 [1500000000000000000, "Europe/Paris", "2006-01-02T15:04:05Z07:00"]
+time.add_date 0 1500000000000000000
+time.add_date 1 1
+time.add_date 2 -13
+time.add_date 3 31
+time.diff 0 1500000000000000000
+time.diff 1 [0, "UTC"]
+
+semver.is_valid 0 "1.0.0"
+semver.is_valid 0 "1.0.0-alpha+001"
+semver.compare 0 "1.0.0"
+semver.compare 0 "1.0.0-rc.1"
+semver.compare 1 "1.0.0"
+semver.compare 1 "1.10.0"
+
+net.cidr_contains 0 "10.0.0.0/8"
+net.cidr_contains 0 "2001:db8::/32"
+net.cidr_contains 1 "10.1.2.3"
+net.cidr_contains 1 "10.1.0.0/16"
+net.cidr_intersects 0 "10.0.0.0/8"
+net.cidr_intersects 1 "10.1.0.0/16"
+net.cidr_contains_matches 0 ["10.0.0.0/8", "192.168.0.0/16"]
+net.cidr_contains_matches 0 {"a": "10.0.0.0/8"}
+net.cidr_contains_matches 1 ["10.1.2.3", "8.8.8.8"]
+net.cidr_contains_matches 1 "192.168.1.1"
+net.cidr_expand 0! "10.0.0.0/30"
+net.cidr_expand 0! "2001:db8::/126"
+net.cidr_is_valid 0 "10.0.0.0/8"
+net.cidr_is_valid 0 "10.0.0.0/33"
+net.cidr_merge 0 ["10.0.0.0/24", "10.0.1.0/24"]
+net.cidr_merge 0 {"192.168.1.1", "192.168.1.0/31"}
+net.cidr_overlap 0 "10.0.0.0/8"
+net.cidr_overlap 1 "10.1.2.3"
+
+units.parse 0 "10Ki"
+units.parse 0 "1.5M"
+units.parse 0 "100m"
+units.parse_bytes 0 "10KB"
+units.parse_bytes 0 "1KiB"
+units.parse_bytes 0 "1.5"
+to_number 0 "1.0"
+to_number 0 "-1e2"
+to_number 0 "12345678901234567890123"
+
+json.unmarshal 0 "{\"a\": 1.0, \"b\": [1e2]}"
+json.unmarshal 0 "[12345678901234567890123, -0]"
+json.unmarshal 0 "\"\\u00e9\""
+json.is_valid 0 "{\"a\": 1}"
+json.is_valid 0 "{a: 1}"
+json.marshal_with_options 1 {"pretty": true}
+json.marshal_with_options 1 {"indent": "\t", "prefix": "> "}
+json.patch 0 {"a": {"b": [1, 2]}}
+json.patch 1 [{"op": "add", "path": "/a/c", "value": 1}]
+json.patch 1 [{"op": "remove", "path": "/a/b/0"}]
+json.patch 1 [{"op": "replace", "path": "/a/b", "value": [3]}]
+json.patch 1 [{"op": "copy", "from": "/a", "path": "/c"}]
+json.patch 1 [{"op": "move", "from": "/a/b", "path": "/b"}]
+json.patch 1 [{"op": "test", "path": "/a/b/1", "value": 2}]
+json.patch 1 [{"op": "add", "path": "/a/b/-", "value": 3}]
+json.filter 0 {"a": {"b": 1, "c": [1, 2]}, "d": 2}
+json.filter 1 ["a/b", "d"]
+json.filter 1 ["a/c/0"]
+json.filter 1 {["a", "c"]}
+json.remove 0 {"a": {"b": 1, "c": [1, 2]}, "d": 2}
+json.remove 1 ["a/b", "d"]
+json.remove 1 ["a/c/1"]
+json.remove 1 {["a"]}
+json.match_schema 1 {"type": "object", "properties": {"a": {"type": "number"}}, "required": ["a"]}
+json.match_schema 1 "{\"type\": \"string\"}"
+json.verify_schema 0 {"type": "object", "properties": {"a": {"type": "number"}}}
+json.verify_schema 0 "{\"type\": 1}"
+yaml.unmarshal 0 "a: 1"
+yaml.unmarshal 0 "- a\n- b: [1, 2.0]"
+yaml.is_valid 0 "a: [1"
+yaml.is_valid 0 "a: 1"
+
+base64.decode 0 "YWI="
+base64.is_valid 0 "YWI="
+base64url.decode 0 "YWI_"
+hex.decode 0 "6162"
+urlquery.decode 0 "a%20b+c"
+urlquery.decode_object 0 "a=1&a=2&b=3"
+urlquery.encode_object 0 {"a": ["1", "2"], "b": "c", "d": {"e"}}
+uri.parse 0 "https://user@host:80/a?b=c#d"
+uri.is_valid 0 "https://host/a"
+uuid.parse 0 "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+uuid.parse 0 "urn:uuid:6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+
+sprintf 0 "%d"
+sprintf 0 "%v"
+sprintf 0 "%s and %v"
+sprintf 0 "%.2f"
+sprintf 0 "%x"
+sprintf 1 [1]
+sprintf 1 [1.5]
+sprintf 1 ["a"]
+sprintf 1 [[1, "a"], {"a": 1}]
+format_int 1 2
+format_int 1 16
+strings.render_template 0 "{{.a}} and {{range .xs}}{{.}}{{end}}"
+strings.render_template 1 {"a": 1, "xs": [1, "b"]}
+strings.replace_n 0 {"a": "b", "b": "c"}
+numbers.range 0! 1
+numbers.range 0! -2.5
+numbers.range 1! 3
+numbers.range 1! -1
+numbers.range_step 0! 1
+numbers.range_step 1! 4
+numbers.range_step 2! 2
+numbers.range_step 2! 0.5
+numbers.range_step 2! 0
+bits.lsh 1! 3
+bits.lsh 1! 64
+bits.lsh 1! -1
+array.slice 1 1
+array.slice 2 3
+substring 1 1
+substring 2 2
+format_int 0 255
+
+io.jwt.decode 0 "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJuIjoxLjAsInN1YiI6ImEifQ.-6YB6NAVffZywMEHlCiMyk9IK_Xkps-ZXXRqoHatScw"
+io.jwt.decode_verify 0 "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJuIjoxLjAsInN1YiI6ImEifQ.-6YB6NAVffZywMEHlCiMyk9IK_Xkps-ZXXRqoHatScw"
+io.jwt.decode_verify 0 "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJ5IiwiZXhwIjoyLCJpc3MiOiJ4IiwibmJmIjoxfQ.Bd0gruKa2axCXVS9CdlGihYKmjy_pJ45xwRAWD6MZV0"
+io.jwt.decode_verify 1 {"secret": "secret"}
+io.jwt.decode_verify 1 {"secret": "secret", "alg": "HS256", "time": 1500000000}
+io.jwt.decode_verify 1 {"secret": "secret", "iss": "x", "aud": "y", "time": 1500000000}
+io.jwt.verify_hs256 0 "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJuIjoxLjAsInN1YiI6ImEifQ.-6YB6NAVffZywMEHlCiMyk9IK_Xkps-ZXXRqoHatScw"
+io.jwt.verify_hs256 1 "secret"
+io.jwt.encode_sign 0 {"alg": "HS256", "typ": "JWT"}
+io.jwt.encode_sign 1 {"sub": "a", "n": 1.0}
+io.jwt.encode_sign 2 {"kty": "oct", "k": "c2VjcmV0"}
+io.jwt.encode_sign_raw 0 "{\"alg\": \"HS256\"}"
+io.jwt.encode_sign_raw 1 "{\"sub\": \"a\"}"
+io.jwt.encode_sign_raw 2 "{\"kty\": \"oct\", \"k\": \"c2VjcmV0\"}"
+crypto.hmac.sha256 1 "secret"
+crypto.hmac.equal 0 "a"
+crypto.x509.parse_certificates 0 "-----BEGIN CERTIFICATE-----\nMIIBdTCCARugAwIBAgIUFFAvBsW2Fz4AqX1Q8rAcCiSEAlMwCgYIKoZIzj0EAwIw\nDzENMAsGA1UEAwwEZnV6ejAgFw0yNjExMzAxNTE5NTlaGA8yMTI2MTEwNjE1MTk1\nOVowDzENMAsGA1UEAwwEZnV6ejBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABM9R\ncZVEuB6/k9oDd15hyU8ay8GHqu4zx3b7BkI1cAWlIs7g9BJlf+aXp9FWjDXNdZcF\nLYqVWr2yM/s5J+WWGhujUzBRMB0GA1UdDgQWBBQRpbhbijDX6rw4hA3ShtvR0JnG\nDjAfBgNVHSMEGDAWgBQRpbhbijDX6rw4hA3ShtvR0JnGDjAPBgNVHRMBAf8EBTAD\nAQH/MAoGCCqGSM49BAMCA0gAMEUCIDYAyX5EkNbu1icPEXrSFb46sdT2byQ0S81z\ntp8MnW7jAiEAvVvpshhmla4nLZo79rcqYVfGw4ZSN9jPS7QY+33GC9s=\n-----END CERTIFICATE-----\n"
+crypto.x509.parse_certificate_request 0 "-----BEGIN CERTIFICATE REQUEST-----\nMIHKMHECAQAwDzENMAsGA1UEAwwEZnV6ejBZMBMGByqGSM49AgEGCCqGSM49AwEH\nA0IABM9RcZVEuB6/k9oDd15hyU8ay8GHqu4zx3b7BkI1cAWlIs7g9BJlf+aXp9FW\njDXNdZcFLYqVWr2yM/s5J+WWGhugADAKBggqhkjOPQQDAgNJADBGAiEA2yxoMGhw\nkoPHzYtlEfbnssKzCJf3+Ffwv4myf37bcDgCIQDWTUPk3g/6WkUKO04kc7Ba/D+d\nACvQxwzMxJWGzQKbfw==\n-----END CERTIFICATE REQUEST-----\n"
+crypto.x509.parse_keypair 0 "-----BEGIN CERTIFICATE-----\nMIIBdTCCARugAwIBAgIUFFAvBsW2Fz4AqX1Q8rAcCiSEAlMwCgYIKoZIzj0EAwIw\nDzENMAsGA1UEAwwEZnV6ejAgFw0yNjExMzAxNTE5NTlaGA8yMTI2MTEwNjE1MTk1\nOVowDzENMAsGA1UEAwwEZnV6ejBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABM9R\ncZVEuB6/k9oDd15hyU8ay8GHqu4zx3b7BkI1cAWlIs7g9BJlf+aXp9FWjDXNdZcF\nLYqVWr2yM/s5J+WWGhujUzBRMB0GA1UdDgQWBBQRpbhbijDX6rw4hA3ShtvR0JnG\nDjAfBgNVHSMEGDAWgBQRpbhbijDX6rw4hA3ShtvR0JnGDjAPBgNVHRMBAf8EBTAD\nAQH/MAoGCCqGSM49BAMCA0gAMEUCIDYAyX5EkNbu1icPEXrSFb46sdT2byQ0S81z\ntp8MnW7jAiEAvVvpshhmla4nLZo79rcqYVfGw4ZSN9jPS7QY+33GC9s=\n-----END CERTIFICATE-----\n"
+crypto.x509.parse_keypair 1 "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIMu0g+DIKZSd0qEkiGcuzTFMQG0fKKqY5HUPUOQeODTyoAoGCCqGSM49\nAwEHoUQDQgAEz1FxlUS4Hr+T2gN3XmHJTxrLwYeq7jPHdvsGQjVwBaUizuD0EmV/\n5pen0VaMNc11lwUtipVavbIz+zkn5ZYaGw==\n-----END EC PRIVATE KEY-----\n"
+crypto.x509.parse_rsa_private_key 0 "-----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBANZcJb+wO4EzYpcluKqiv4mR2mFfxGMgyRbN1uktuO9JPh4m0CaS\ntbyQVyffxuvKs6Rvy7PBGvEv84xsKFHqdasCAwEAAQJAIMOK3YaxQak5+4I/fI1N\nm1hYuaNqoAAl3D9wBsn/R0tx/ZyL7aWSz70zBKBjl5ZydNwFRP9O5vx+1WRzfBZQ\nCQIhAO3cLlTduHE7Ag0az2usGjw2YQmRf9QlDELj3CmrG1QNAiEA5rUqdNbiE4GU\nwuMJ3AdjIZppYOqNcAnFi1lHXbvY6pcCIQCGSMLjaJVDX6Pl0Bf/2papHa4k377B\n/vRwIwHdiFsSVQIgQWDdozax4m06RvAn/x5ozUEA0+IkKrfaL18hhkKRegkCIBVv\nSr2Gw31fRgivzv0e1uZ9Axd1tpFyT1QYsOL06ttF\n-----END RSA PRIVATE KEY-----\n"
+crypto.parse_private_keys 0 "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIMu0g+DIKZSd0qEkiGcuzTFMQG0fKKqY5HUPUOQeODTyoAoGCCqGSM49\nAwEHoUQDQgAEz1FxlUS4Hr+T2gN3XmHJTxrLwYeq7jPHdvsGQjVwBaUizuD0EmV/\n5pen0VaMNc11lwUtipVavbIz+zkn5ZYaGw==\n-----END EC PRIVATE KEY-----\n"
+
+graphql.parse 0 "{ a }"
+graphql.parse 1 "type Query { a: Int }"
+graphql.parse_and_verify 0 "{ a }"
+graphql.parse_and_verify 0 "{ b }"
+graphql.parse_and_verify 1 "type Query { a: Int }"
+graphql.parse_query 0 "query Q($x: Int) { a(x: $x) }"
+graphql.parse_schema 0 "type Query { a: Int }"
+graphql.is_valid 0 "{ a }"
+graphql.is_valid 1 "type Query { a: Int }"
+graphql.schema_is_valid 0 "type Query { a: Int }"
+graph.reachable 0 {"a": ["b"], "b": ["c"], "c": []}
+graph.reachable 1 ["a"]
+graph.reachable_paths 0 {"a": ["b"], "b": ["c", "a"], "c": []}
+graph.reachable_paths 1 {"a"}
+providers.aws.sign_req 0 {"method": "GET", "url": "https://example.com/a?b=c", "headers": {"x": "y"}}
+providers.aws.sign_req 1 {"aws_access_key": "AKIA", "aws_secret_access_key": "s", "aws_service": "s3", "aws_region": "us-east-1"}
+providers.aws.sign_req 2 1500000000000000000
+rego.parse_module 0 "a.rego"
+rego.parse_module 1 "package a\n\nr := 1 if input.x"
+object.union_n 0 [{"a": 1}, {"a": {"b": 2}}, {"c": 3}]
+object.filter 1 ["a"]
+object.remove 1 {"a"}
+object.subset 0 {"a": {"b": 1, "c": 2}}
+object.subset 1 {"a": {"b": 1}}

@@ -60,9 +60,27 @@ the compiler. These rules make this possible:
 - A later expression uses each var that `some` or `every` declares.
 
 With a probability of 0.2% (`Generator.FAULT`), a term breaks these rules on purpose. Thus some programs have a compile error.
-The fuzzer prints the share of each outcome of OPA. For 1000 programs of seed 1 (3623 cases), OPA gives solutions for
-42.5% of the cases, no solution for 44.7%, and an error for 12.8% (`eval_conflict_error` 4.4%, `rego_unsafe_var_error` 4.3%,
-`rego_type_error` 4.2%). The old generator, without types, gave solutions for 2.9% and a compile error for 85.2%.
+The fuzzer prints the share of each outcome of OPA. For 1000 programs of seed 1 (3586 cases), OPA gives solutions for
+36.1% of the cases, no solution for 54.3%, and an error for 9.6% (`rego_type_error` 5.1%, `rego_unsafe_var_error` 2.6%,
+`eval_conflict_error` 1.6%). The old generator, without types, gave solutions for 2.9% and a compile error for 85.2%.
+
+#### Builtins
+
+The generator calls the builtins of `opa capabilities --current` (`builtins/Capabilities.kt`), with the argument types
+and the result type that OPA declares. Thus it also calls the builtins that rego4k does not have.
+`Capabilities.kt` excludes these builtins, with the reason for each one:
+- `http.send` and `net.lookup_ip_addr` need the network.
+- `time.now_ns` and `crypto.x509.parse_and_verify_certificates*` depend on the clock.
+- `rand.intn` and `uuid.rfc4122` give random results. `opa.runtime` depends on the OPA process.
+- `assign` and `eq` are the calls of `:=` and `=`. `internal.*` are calls that only the compiler makes.
+- The OPA server removes the calls of `print`.
+
+OPA rejects a deprecated builtin in a module. Thus a call uses a deprecated builtin only rarely.
+OPA has 207 builtins. In 10000 programs of seed 1, the generator calls each of the 191 builtins that it can call, and 186 of them in a
+program that gives solutions. The operator `equal` occurs only as `==`.
+
+A random string is rarely a valid regex, JWT or JSON patch. Thus `builtins/arguments.txt` has good arguments for some
+builtins, for example a certificate for `crypto.x509.parse_certificates`. The generator uses one of them for about half of these arguments.
 
 The seed of program N is (`seed`, N). Thus `-Pseed=S -Pcase=N` makes the same program again.
 
@@ -92,7 +110,7 @@ OPA evaluates each transformed program too. Thus a transformation can also chang
   - `REGO4K_ERROR`: only rego4k gives an error.
   - `OPA_ERROR`: only OPA gives an error.
   - `ERROR_CODES`: both engines give an error, but the codes are not the same.
-- If rego4k throws an exception that is not a `RegoException`, the code is `rego4k_crash`.
+- If rego4k throws an exception that is not a `RegoException`, or has no more memory or stack, the code is `rego4k_crash`.
 - If rego4k takes more than 5 s, the code is `rego4k_timeout`.
 - The OPA query API has no strict mode. Thus, in both engines, a builtin error makes the call undefined.
 - If OPA cannot run a case (for example, a conflict of data and rules, or a time-out), the fuzzer counts the case as unsupported.
@@ -115,8 +133,7 @@ the input while the signature stays the same. The summary on stdout shows the fi
 
 ## Limits
 
-- The generator makes only the core language. It does not make builtins with complex semantics, template strings,
-  imports, more than one package, or `# METADATA`.
+- The generator does not make template strings, imports, more than one package, or `# METADATA`.
 - The fuzzer does not compare error messages, and it does not compare strict builtin errors.
 - rego4k has the static checks of OPA (`compiler/checks/` and `compiler/typecheck/`), but some edge cases of the safety check and of
   the type checker are not the same. These make `ERROR_CODES` and `OPA_ERROR` groups.

@@ -6,6 +6,9 @@ import rego4k.fuzz.engines.Engine
 import rego4k.fuzz.engines.OpaServer
 import rego4k.fuzz.engines.Rego4kEngine
 import rego4k.fuzz.generation.Generator
+import rego4k.fuzz.generation.builtins.Arguments
+import rego4k.fuzz.generation.builtins.BuiltinSignature
+import rego4k.fuzz.generation.builtins.capabilities
 import rego4k.fuzz.generation.Program
 import rego4k.fuzz.generation.shrink
 import rego4k.fuzz.generation.transformations
@@ -38,7 +41,11 @@ fun main(argv: Array<String>) {
     val seed = flags["seed"]?.toLong() ?: 1
     val count = flags["count"]?.toInt()
     val batches: List<() -> List<Item>> = when (val mode = flags["mode"] ?: "generate") {
-        "generate" -> (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i -> { generated(seed, i) } }
+        "generate" -> {
+            val builtins = capabilities(opa)
+            val arguments = Arguments.read()
+            (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i -> { generated(seed, i, builtins, arguments) } }
+        }
         "suite" -> suiteCases(File(argv[1]), Rego(Builtins.stdlib + Builtins.yaml)).let { if (count == null) it else it.take(count) }
             .map { c -> { listOf(Item(c, null)) } }
         else -> throw IllegalArgumentException("unknown mode $mode")
@@ -79,8 +86,8 @@ private data class Item(val case: FuzzCase, val program: Program?) {
 }
 
 /** Returns the transformations of the generated program [index]. The seed of the program is ([seed], [index]). */
-private fun generated(seed: Long, index: Int): List<Item> {
-    val program = Generator(Random(seed * 1_000_003 + index)).program()
+private fun generated(seed: Long, index: Int, builtins: List<BuiltinSignature>, arguments: Arguments): List<Item> {
+    val program = Generator(Random(seed * 1_000_003 + index), builtins, arguments).program()
     return transformations.mapNotNull { (name, transform) -> transform(program)?.let { Item(it.case("g$seed-$index/$name"), it) } }
 }
 

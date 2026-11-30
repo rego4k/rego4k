@@ -1,5 +1,7 @@
 package rego4k.fuzz.generation
 
+import rego4k.fuzz.generation.builtins.Arguments
+import rego4k.fuzz.generation.builtins.BuiltinSignature
 import rego4k.fuzz.generation.values.Document
 import rego4k.fuzz.generation.values.Literals
 import rego4k.types.ObjectType
@@ -12,6 +14,7 @@ import kotlin.random.Random
  *
  * The generator knows the type of each term and the vars that each body binds. Thus most programs pass the
  * compiler of OPA: a term uses only bound vars, and the argument of a builtin has the type that the builtin declares.
+ * The calls use the [builtins] of OPA (see `builtins/Capabilities.kt`), with good [arguments] for some of them.
  * With the small probability [FAULT], a term breaks these rules on purpose, so that some programs have a compile error.
  *
  * The grammar prefers the constructs where the compiler must decide the order of the expressions and the safety of
@@ -22,7 +25,7 @@ import kotlin.random.Random
  *
  * `Expressions.kt` makes the bodies, and `Terms.kt` makes the terms.
  */
-class Generator(internal val random: Random) {
+class Generator(internal val random: Random, internal val builtins: List<BuiltinSignature>, internal val arguments: Arguments) {
     internal val literals = Literals(random)
 
     /** The documents that a ref can start at, for example `data.d` and `input`. */
