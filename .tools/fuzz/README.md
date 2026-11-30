@@ -1,0 +1,94 @@
+# Fuzz: differential testing of rego4k against OPA
+
+The fuzzer makes many cases and evaluates each case in rego4k and in native OPA. OPA is the oracle.
+If the two engines do not agree, the fuzzer records a difference.
+
+```sh
+./gradlew fuzz -Pseed=1 -Pcount=10000           # 10000 generated programs and their transformations
+./gradlew fuzz -Pseed=1 -Pcase=42               # only program 42 of seed 1, to examine a difference again
+./gradlew fuzz -Pmode=suite                     # the mutated cases of the OPA conformance suite
+```
+
+The fuzzer needs the `opa` binary of the same version as the conformance suite (`opaVersion` in `gradle.properties`).
+It uses `OPA_BIN` if it is set. If not, it uses `.bench-tools/opa`. To download the binary, run `./gradlew fetchBenchTools`.
+`./gradlew check` does not run the fuzzer.
+
+## Why differential testing
+
+The conformance suite gives a fixed list of cases. Each case examines one feature with a small policy.
+Some bugs occur only when two features meet, for example:
+- a composite with a ref that binds a var (`y := [a[x], x]`),
+- two `with` modifiers on overlapping paths (`with data.a.b as 1 with data.a as {}`),
+- a call of a user function with an output argument in a query (`data.example.g(2, 3, z)`).
+
+The number of such combinations is too large for a list of cases. But OPA can give the correct result for each one.
+Thus the fuzzer makes random combinations and compares rego4k with OPA.
+
+## Modes
+
+### `generate` (default)
+
+`Generator.kt` makes a random program from a grammar of the core language. A program is one module (`package p`)
+with the rules `r0`, `r1`, ..., a query, random base data below `data.d`, and random input.
+The grammar prefers the parts of Rego where the compiler must find an order or examine safety:
+- refs with unbound vars, in composites and in patterns,
+- calls with an output argument, to builtins and to user functions,
+- `some ... in`, `every`, comprehensions and `not`,
+- chains of `with` modifiers on `input`, `data` and functions,
+- `else`, `default`, ref heads, partial rules and functions with patterns.
+
+The seed of program N is (`seed`, N). Thus `-Pseed=S -Pcase=N` makes the same program again.
+
+`Transformations.kt` makes related programs from each program (metamorphic testing):
+- `reversed`: the query expressions in the opposite order.
+- `swapped`: `a = b` becomes `b = a`.
+- `withs-reversed`: the `with` modifiers of each expression in the opposite order.
+- `in-rule`: the query moves into the body of a rule. The rule compiler and the query compiler must agree.
+
+OPA evaluates each transformed program too. Thus a transformation can also change the result.
+
+### `suite`
+
+`SuiteCases.kt` reads the cases of the OPA conformance suite and makes these mutations:
+- `original`: no change. This mutation examines the harness.
+- `reversed`: the query expressions in the opposite order.
+- `swapped`: `a = b` becomes `b = a` in the query.
+
+## Comparison
+
+`Outcome.kt` compares the outcomes:
+- The solutions are a set of binding objects in JSON form. The order of the solutions has no effect.
+- If both engines give an error with the same code, they agree. The fuzzer does not compare the messages.
+- The fuzzer gives each difference one of these kinds:
+  - `VALUES`: the solutions are not the same.
+  - `REGO4K_ERROR`: only rego4k gives an error.
+  - `OPA_ERROR`: only OPA gives an error.
+  - `ERROR_CODES`: both engines give an error, but the codes are not the same.
+- If rego4k throws an exception that is not a `RegoException`, the code is `rego4k_crash`.
+- If rego4k takes more than 5 s, the code is `rego4k_timeout`.
+- The OPA query API has no strict mode. Thus, in both engines, a builtin error makes the call undefined.
+- If OPA cannot run a case (for example, a conflict of data and rules, or a time-out), the fuzzer counts the case as unsupported.
+
+## Output
+
+The fuzzer groups the differences by their signature: the kind, the error codes and the rego4k message without names.
+A group probably has one cause. But two causes can have the same signature, and one cause can make more than one signature.
+
+For each group, the fuzzer writes `build/fuzz/<N>-<kind>.yaml`. The file has the format of the conformance suite.
+The expectation is the outcome of OPA, and a comment gives the outcome of rego4k. Thus you can copy a case into a test.
+The first cases of a file are shrunk: `Shrinker.kt` removes rules, expressions, `with` modifiers, `else` branches and
+the input while the signature stays the same. The summary on stdout shows the first case of each group.
+
+## Engines
+
+- `Rego4kEngine.kt`: rego4k with `Builtins.stdlib + Builtins.yaml`.
+- `OpaServer.kt`: one `opa run --server` process for each worker thread. For each case, the engine replaces the data,
+  adds the modules, evaluates the query with `POST /v1/query`, and deletes the modules.
+
+## Limits
+
+- The generator makes only the core language. It does not make builtins with complex semantics, template strings,
+  imports, more than one package, or `# METADATA`.
+- The fuzzer does not compare error messages, and it does not compare strict builtin errors.
+- OPA has static checks that rego4k does not have, for example the type checker and the check for unused `some` vars.
+  These checks make `OPA_ERROR` groups.

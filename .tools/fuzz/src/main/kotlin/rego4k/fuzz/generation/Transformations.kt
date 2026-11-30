@@ -1,0 +1,27 @@
+package rego4k.fuzz.generation
+
+/**
+ * The metamorphic transformations of a [Program]. Each transformation makes a related program. Most of them must
+ * not change the result. But OPA is the oracle for each program, thus a transformation can also change the result.
+ * A transformation returns null if it does not apply to the program.
+ *
+ * - `original`: no change.
+ * - `reversed`: the query expressions in the opposite order. The compiler must find the same order of evaluation.
+ * - `swapped`: `a = b` becomes `b = a` in the query and in the rules.
+ * - `withs-reversed`: the `with` modifiers of each expression in the opposite order. Modifiers on the same path
+ *   must keep the last modifier, so this can change the result.
+ * - `in-rule`: the query moves into the body of a rule `q`. The rule compiler and the query compiler must agree.
+ */
+val transformations: Map<String, (Program) -> Program?> = mapOf(
+    "original" to { p -> p },
+    "reversed" to { p -> if (p.query.size < 2) null else p.copy(query = p.query.reversed()) },
+    "swapped" to { p -> p.mapExprs { e -> if (e is Expr.Unification) e.copy(left = e.right, right = e.left) else e }.takeIf { it != p } },
+    "withs-reversed" to { p -> p.mapExprs { it.withWiths(it.withs.reversed()) }.takeIf { it != p } },
+    "in-rule" to { p ->
+        val output = "[${p.queryVars.joinToString(", ")}]"
+        p.copy(rules = p.rules + Rule("q contains $output", p.query), query = listOf(Expr.Unification(output, "data.p.q[_]")))
+    },
+)
+
+private fun Program.mapExprs(f: (Expr) -> Expr) =
+    copy(query = query.map(f), rules = rules.map { r -> r.copy(body = r.body?.map(f), elses = r.elses.map { e -> e.copy(body = e.body.map(f)) }) })
