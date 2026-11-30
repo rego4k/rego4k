@@ -1,9 +1,8 @@
 package rego4k.bundles
 
 import rego4k.Rego
-import rego4k.encoding.JsonReader
-import rego4k.encoding.JsonWriter
-import rego4k.values.*
+import rego4k.RegoFileName
+import rego4k.ast.Span
 
 /**
  * A bundle with only the rules and the data that [entrypoint] can reach. [entrypoint] is a path in the data document,
@@ -38,27 +37,25 @@ import rego4k.values.*
  * that has no reachable rule, the shaken bundle does not include it.
  */
 fun Bundle.shake(rego: Rego, entrypoint: String): Bundle {
-    val modules = modules.mapValues { (name, file) -> rego.parse(name, file) }
-    val reachability = Reachability(rego.compileModules(modules.values.toList()).compiled.root)
+    val parsed = modules.mapValues { (name, file) -> rego.parse(name, file) }
+    val reachability = Reachability(rego.compileModules(parsed.values.toList()).compiled.root)
     reachability.reach(entrypoint.split('/').filter { it.isNotEmpty() })
 
-    val kept = reachability.rules.mapNotNull { r -> r.rule.span?.let { span -> r.rule.location?.file to span } }
-        .groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
-    val shaken = sortedMapOf<String, String>()
-    for ((name, module) in modules) shakenSource(files.getValue(name.value), module, kept[name.value].orEmpty())?.let { shaken[name.value] = it }
-    for ((path, text) in dataFiles()) shakenDataFile(rego, path, text, reachability.dataPaths)?.let { shaken[path] = it }
-    if (shaken.isEmpty()) throw BundleException("the bundle has no rules and no data at the entrypoint $entrypoint")
-    files[".manifest"]?.let { shaken[".manifest"] = it }
-    return Bundle(shaken)
+    val kept: Map<RegoFileName, Set<Span>> = reachability.rules.map { it.rule }
+        .groupBy { RegoFileName(it.location!!.file) }.mapValues { (_, rules) -> rules.mapNotNull { it.span }.toSet() }
+    val shakenModules = parsed.mapNotNull { (name, module) ->
+        shakenSource(modules.getValue(name), module, kept[name].orEmpty())?.let { name to it }
+    }.toMap()
+    val shakenDataFiles = dataFiles.mapNotNull { (name, file) -> shakenDataFile(rego, name, file, reachability.dataPaths)?.let { name to it } }.toMap()
+    if (shakenModules.isEmpty() && shakenDataFiles.isEmpty()) throw BundleException("the bundle has no rules and no data at the entrypoint $entrypoint")
+    return Bundle(shakenModules, shakenDataFiles, manifest)
 }
-
-private fun Bundle.dataFiles() = files.filterKeys { Bundle.isDataFile(it) }
 
 private fun List<String>.startsWith(prefix: List<String>) = size >= prefix.size && subList(0, prefix.size) == prefix
 
-/** The text of a data file with only the data at [dataPaths], or null if it has none. */
-private fun shakenDataFile(rego: Rego, path: String, text: String, dataPaths: Set<List<String>>): String? {
-    val dir = Bundle.dataPath(path)
+/** The data file with only the data at [dataPaths], or null if it has none. */
+private fun shakenDataFile(rego: Rego, name: DataFileName, file: DataFile, dataPaths: Set<List<String>>): DataFile? {
+    val dir = name.dataPath
     val relative = dataPaths.mapNotNull { p ->
         when {
             dir.startsWith(p) -> emptyList()
@@ -67,12 +64,6 @@ private fun shakenDataFile(rego: Rego, path: String, text: String, dataPaths: Se
         }
     }
     if (relative.isEmpty()) return null
-    if (relative.any { it.isEmpty() }) return text
-    val policy = rego.compileModules(emptyList())
-    return if (path.endsWith(".json")) {
-        shakenData(JsonReader.parse(text), relative)?.let { JsonWriter.pretty(it, "", "  ") + "\n" }
-    } else {
-        val value = policy.eval("yaml.unmarshal(input)", Str(text)) ?: throw BundleException("$path is not valid YAML")
-        shakenData(value, relative)?.let { (policy.eval("yaml.marshal(input)", it) as Str).value }
-    }
+    if (relative.any { it.isEmpty() }) return file
+    return shakenData(file.document(name, rego), relative)?.let { DataFile.of(name, it, rego) }
 }

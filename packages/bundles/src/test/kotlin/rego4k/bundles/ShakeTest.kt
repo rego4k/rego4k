@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import rego4k.Rego
+import rego4k.RegoFile
+import rego4k.RegoFileName
 import rego4k.builtin.Builtins
 import rego4k.stdlib.stdlib
 import rego4k.values.*
@@ -61,9 +63,9 @@ class ShakeTest {
 
     @Test
     fun `keeps only the rules, imports and data that the entrypoint can reach`() {
-        val shaken = Bundle(files).shake(rego, "authz/allow")
+        val shaken = Bundle.of(files).shake(rego, "authz/allow")
         assertEquals(
-            mapOf(
+            Bundle.of(mapOf(
                 ".manifest" to """{"revision": "r1"}""",
                 "authz/policy.rego" to """
                     package authz
@@ -83,15 +85,15 @@ class ShakeTest {
                     is_admin(user) if user in data.roles.admins
                 """.trimIndent() + "\n",
                 "roles/data.json" to "{\n  \"admins\": [\n    \"alice\"\n  ]\n}\n",
-            ),
-            shaken.files,
+            )),
+            shaken,
         )
     }
 
     @Test
     fun `the shaken bundle gives the same decision`() {
-        val shaken = Bundle(files).shake(rego, "authz/allow")
-        for (user in listOf("alice", "bob")) assertEquals(allowed(Bundle(files), user), allowed(shaken, user))
+        val shaken = Bundle.of(files).shake(rego, "authz/allow")
+        for (user in listOf("alice", "bob")) assertEquals(allowed(Bundle.of(files), user), allowed(shaken, user))
     }
 
     @Test
@@ -102,38 +104,38 @@ class ShakeTest {
             "roles/data.json" to """{"admins": ["alice"], "auditors": ["bob", "carol"]}""",
             "limits/data.yaml" to "max: 4\n",
         )
-        assertArrayEquals(bytes(Bundle(files).shake(rego, "authz/allow")), bytes(Bundle(changed).shake(rego, "authz/allow")))
+        assertArrayEquals(bytes(Bundle.of(files).shake(rego, "authz/allow")), bytes(Bundle.of(changed).shake(rego, "authz/allow")))
     }
 
     @Test
     fun `a change to reachable code changes the shaken bundle`() {
         val changed = files + ("lib/roles.rego" to roles.replace("# Admins can do anything.", "# Admins can do all things."))
-        assertFalse(bytes(Bundle(files).shake(rego, "authz/allow")).contentEquals(bytes(Bundle(changed).shake(rego, "authz/allow"))))
+        assertFalse(bytes(Bundle.of(files).shake(rego, "authz/allow")).contentEquals(bytes(Bundle.of(changed).shake(rego, "authz/allow"))))
     }
 
     @Test
     fun `a ref with a variable part keeps all the data below its constant part`() {
         val policy = "package authz\n\nallow if data.roles[input.role][_] == input.user\n"
-        val shaken = Bundle(files + ("authz/policy.rego" to policy)).shake(rego, "authz/allow")
-        assertEquals(files["roles/data.json"], shaken.files["roles/data.json"])
+        val shaken = Bundle.of(files + ("authz/policy.rego" to policy)).shake(rego, "authz/allow")
+        assertEquals(DataFile(files.getValue("roles/data.json")), shaken.dataFiles[DataFileName("roles/data.json")])
     }
 
     @Test
     fun `a rule at a node above the entrypoint is reachable, because it can define the entrypoint`() {
         val policy = "package authz\n\nlimits[name] := 1 if some name in [\"a\", \"b\"]\n\nother := 2\n"
-        val shaken = Bundle(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/limits/a")
-        assertEquals("package authz\n\nlimits[name] := 1 if some name in [\"a\", \"b\"]\n", shaken.files["authz/policy.rego"])
+        val shaken = Bundle.of(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/limits/a")
+        assertEquals(RegoFile("package authz\n\nlimits[name] := 1 if some name in [\"a\", \"b\"]\n"), shaken.modules[RegoFileName("authz/policy.rego")])
     }
 
     @Test
     fun `a YAML data file keeps only the reachable data, as YAML`() {
         val policy = "package authz\n\nallow if input.n < data.limits.max\n"
-        val bundle = Bundle(mapOf("authz/policy.rego" to policy, "limits/data.yaml" to "max: 3\nmin: 1\n"))
-        assertEquals("max: 3\n", bundle.shake(rego, "authz/allow").files["limits/data.yaml"])
+        val bundle = Bundle.of(mapOf("authz/policy.rego" to policy, "limits/data.yaml" to "max: 3\nmin: 1\n"))
+        assertEquals(DataFile("max: 3\n"), bundle.shake(rego, "authz/allow").dataFiles[DataFileName("limits/data.yaml")])
     }
 
     @Test
     fun `an entrypoint with no rules and no data is an error`() {
-        assertThrows<BundleException> { Bundle(files).shake(rego, "authz/nothing") }
+        assertThrows<BundleException> { Bundle.of(files).shake(rego, "authz/nothing") }
     }
 }

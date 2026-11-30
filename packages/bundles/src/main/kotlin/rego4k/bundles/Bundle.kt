@@ -3,7 +3,6 @@ package rego4k.bundles
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
-import rego4k.encoding.JsonReader
 import rego4k.values.*
 import java.io.InputStream
 import java.io.OutputStream
@@ -23,8 +22,10 @@ import kotlin.io.path.readText
  *   For example, the document in `roles/admin/data.json` is `data.roles.admin`.
  * - `.manifest`, at the root: a JSON object, for example with the `revision` and the `roots` of the bundle.
  *
- * rego4k ignores all other files, for example `policy.wasm`. These bundles are not supported, and they cause a
+ * [read] ignores all other files, for example `policy.wasm`. These bundles are not supported, and they cause a
  * [BundleException]: a bundle with v0 Rego, a signed bundle (`.signatures.json`), and a delta bundle (`patch.json`).
+ *
+ * The bundle keeps the original text of each file. [write] writes it with no change.
  *
  * ```
  * val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
@@ -33,50 +34,32 @@ import kotlin.io.path.readText
  * val allowed = policy.eval("data.authz.allow", input, bundle.data(rego))
  * ```
  */
-class Bundle(files: Map<String, String>) {
-    /** The text of each file, by path, in the order of the paths. A path has no `/` at the start. */
-    val files: Map<String, String> = files.toSortedMap()
-
-    init {
-        for (path in this.files.keys) {
-            if (path.substringAfterLast('/') == ".signatures.json") throw BundleException("signed bundles are not supported: $path")
-            if (path.substringAfterLast('/') == "patch.json") throw BundleException("delta bundles are not supported: $path")
-        }
-        if (manifest["rego_version"] == Num.ZERO || (manifest["file_rego_versions"] as? Obj)?.entries?.any { it.value == Num.ZERO } == true) {
-            throw BundleException("v0 Rego is not supported. rego4k supports only Rego v1")
-        }
-    }
-
-    /** The `.manifest` file. If the bundle has no manifest, this is an empty object. */
-    val manifest: Obj get() = files[MANIFEST]?.let { JsonReader.parse(it) as? Obj ?: throw BundleException("$MANIFEST is not a JSON object") } ?: Obj.EMPTY
-
-    /** The `*.rego` files, by path. Give them to [Rego.compile]. */
-    val modules: Map<RegoFileName, RegoFile>
-        get() = files.filterKeys { it.endsWith(".rego") }.entries.associate { (path, text) -> RegoFileName(path) to RegoFile(text) }
-
+data class Bundle(
+    /** The `*.rego` files. Give them to [Rego.compile]. */
+    val modules: Map<RegoFileName, RegoFile> = emptyMap(),
+    val dataFiles: Map<DataFileName, DataFile> = emptyMap(),
+    val manifest: Manifest? = null,
+) {
     /**
      * The data document: the data files, each at the path of its directory.
      * If two files give different values at the same path, this function throws a [BundleException].
      * A YAML file needs the `yaml.unmarshal` builtin in [rego] (`Builtins.yaml`, in `rego4k-yaml`).
      */
-    fun data(rego: Rego): Obj = files.entries.filter { isDataFile(it.key) }
-        .fold(Obj.EMPTY) { data, (path, text) -> merge(data, dataPath(path), parseData(path, text, rego), path) }
+    fun data(rego: Rego): Obj = dataFiles.toSortedMap(compareBy { it.value })
+        .entries.fold(Obj.EMPTY) { data, (name, file) -> merge(data, name, file.document(name, rego)) }
 
     /** Writes the bundle as a `.tar.gz` file. The same bundle always gives the same bytes. */
     fun write(out: OutputStream) {
+        val files = modules.entries.associate { (name, file) -> name.value to file.source } +
+            dataFiles.entries.associate { (name, file) -> name.value to file.text } +
+            listOfNotNull(manifest?.let { Manifest.FILE_NAME to it.text })
         GZIPOutputStream(out).let { gzip ->
             Tar.write(files.mapValues { it.value.toByteArray() }, gzip)
             gzip.finish()
         }
     }
 
-    override fun equals(other: Any?) = other is Bundle && other.files == files
-    override fun hashCode() = files.hashCode()
-
     companion object {
-        private const val MANIFEST = ".manifest"
-        private val DATA_FILES = setOf("data.json", "data.yaml", "data.yml")
-
         /** Reads a bundle from a `.tar.gz` file. */
         fun read(input: InputStream): Bundle =
             of(Tar.read(GZIPInputStream(input)).mapKeys { normalize(it.key) }.mapValues { String(it.value) })
@@ -86,36 +69,32 @@ class Bundle(files: Map<String, String>) {
             of(paths.filter { it.isRegularFile() }.toList().associate { dir.relativize(it).invariantSeparatorsPathString to it.readText() })
         }
 
-        /** The bundle of the files that rego4k reads, and the files that it does not support. */
-        private fun of(files: Map<String, String>) = Bundle(files.filterKeys { path ->
-            val name = path.substringAfterLast('/')
-            path == MANIFEST || name.endsWith(".rego") || name in DATA_FILES || name == ".signatures.json" || name == "patch.json"
-        })
+        /** The bundle of the files at their paths. It ignores the files that are not part of a bundle for rego4k. */
+        internal fun of(files: Map<String, String>): Bundle {
+            for (path in files.keys) {
+                val name = path.substringAfterLast('/')
+                if (name == ".signatures.json") throw BundleException("signed bundles are not supported: $path")
+                if (name == "patch.json") throw BundleException("delta bundles are not supported: $path")
+            }
+            return Bundle(
+                modules = files.filterKeys { it.endsWith(".rego") }.entries.associate { (path, text) -> RegoFileName(path) to RegoFile(text) },
+                dataFiles = files.filterKeys { DataFileName.isDataFile(it) }.entries.associate { (path, text) -> DataFileName(path) to DataFile(text) },
+                manifest = files[Manifest.FILE_NAME]?.let { Manifest(it) },
+            )
+        }
 
         /** Removes `/` and `./` at the start of a path in a tar archive. OPA writes paths such as `/data.json`. */
         private fun normalize(path: String) = path.removePrefix("./").removePrefix("/")
 
-        internal fun isDataFile(path: String) = path.substringAfterLast('/') in DATA_FILES
+        /** [data] with the document of [name] at the path of its directory. Two objects merge. Other values at the same path are a conflict. */
+        private fun merge(data: Obj, name: DataFileName, document: Value): Obj =
+            mergeValues(data, name.dataPath.foldRight(document) { key, v -> Obj.of(key to v) }, name, emptyList()) as? Obj
+                ?: throw BundleException("$name must hold a JSON object")
 
-        /** The path in `data` of a data file: the path of its directory. */
-        internal fun dataPath(path: String): List<String> = path.split('/').dropLast(1)
-
-        private fun parseData(path: String, text: String, rego: Rego): Value = try {
-            if (path.endsWith(".json")) JsonReader.parse(text)
-            else rego.evalTerm("yaml.unmarshal(${RegoText.quote(text)})") ?: throw BundleException("$path is not valid YAML")
-        } catch (e: JsonReader.JsonError) {
-            throw BundleException("$path is not valid JSON: ${e.message}")
-        }
-
-        /** [data] with [value] at [path]. Two objects merge. Other values at the same path are a conflict. */
-        private fun merge(data: Obj, path: List<String>, value: Value, file: String): Obj =
-            mergeValues(data, path.foldRight(value) { key, v -> Obj.of(key to v) }, file, emptyList()) as? Obj
-                ?: throw BundleException("$file must hold a JSON object")
-
-        private fun mergeValues(a: Value?, b: Value, file: String, at: List<Value>): Value = when {
+        private fun mergeValues(a: Value?, b: Value, name: DataFileName, at: List<Value>): Value = when {
             a == null -> b
-            a is Obj && b is Obj -> b.entries.fold(a) { acc, (k, v) -> acc.with(k, mergeValues(acc[k], v, file, at + k)) }
-            else -> throw BundleException("$file conflicts with other data at ${(listOf<Value>(Str("data")) + at).joinToString(".") { (it as? Str)?.value ?: it.toString() }}")
+            a is Obj && b is Obj -> b.entries.fold(a) { acc, (k, v) -> acc.with(k, mergeValues(acc[k], v, name, at + k)) }
+            else -> throw BundleException("$name conflicts with other data at ${(listOf<Value>(Str("data")) + at).joinToString(".") { (it as? Str)?.value ?: it.toString() }}")
         }
     }
 }

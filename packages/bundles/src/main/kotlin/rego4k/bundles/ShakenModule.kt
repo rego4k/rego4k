@@ -1,5 +1,6 @@
 package rego4k.bundles
 
+import rego4k.RegoFile
 import rego4k.ast.Import
 import rego4k.ast.Module
 import rego4k.ast.Span
@@ -9,7 +10,7 @@ import rego4k.ast.terms
 import rego4k.values.Str
 
 /**
- * The source text of [module] with only the rules whose spans are in [kept]. If no rule is in [kept], returns null.
+ * The source text of [file] (parsed as [module]) with only the rules whose spans are in [kept]. If no rule is in [kept], returns null.
  *
  * The text has these parts, with a blank line between them:
  * 1. The text from the start of the file to the end of the `package` declaration.
@@ -18,7 +19,8 @@ import rego4k.values.Str
  *
  * The text does not depend on the rules that are not kept. Thus a change to an unreachable rule does not change it.
  */
-internal fun shakenSource(source: String, module: Module, kept: Set<Span>): String? {
+internal fun shakenSource(file: RegoFile, module: Module, kept: Set<Span>): RegoFile? {
+    val source = file.source
     val rules = module.rules.filter { it.span in kept }
     if (rules.isEmpty()) return null
     val names = rules.flatMap { rule -> rule.terms().filterIsInstance<Var>().map { it.name } }.toSet()
@@ -26,7 +28,7 @@ internal fun shakenSource(source: String, module: Module, kept: Set<Span>): Stri
     val parts = listOf(source.substring(0, module.packageSpan!!.end)) +
         listOfNotNull(imports.joinToString("\n") { source.substring(it.span!!) }.ifEmpty { null }) +
         rules.map { source.substring(commentsBefore(source, it.span!!.start), it.span!!.end) }
-    return parts.joinToString("\n\n") + "\n"
+    return RegoFile(parts.joinToString("\n\n") + "\n")
 }
 
 private fun String.substring(span: Span) = substring(span.start, span.end)
