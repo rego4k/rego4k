@@ -1,0 +1,77 @@
+package rego4k.bundles
+
+import rego4k.ast.terms
+import rego4k.ast.term.Ref
+import rego4k.ast.term.Scalar
+import rego4k.ast.term.Term
+import rego4k.ast.term.Var
+import rego4k.compile.CompiledRule
+import rego4k.compile.RuleNode
+import rego4k.value.Str
+import java.util.Collections
+import java.util.IdentityHashMap
+
+/**
+ * Finds the rules and the data paths that a path of the data document depends on.
+ * [root] is the rule tree of the compiled policy. The compiler resolves each name in a rule to a full ref,
+ * so a rule refers to other rules and to the data only with refs that start with `data`.
+ *
+ * ```rego
+ * package authz
+ *
+ * import data.roles
+ *
+ * allow if is_admin                         # reach(["authz", "allow"]) reaches this rule.
+ * is_admin if input.user in roles.admins    # `is_admin` is data.authz.is_admin, and `roles.admins` is data.roles.admins.
+ * deny if input.blocked                     # Nothing refers to data.authz.deny, so it is not reachable.
+ * ```
+ *
+ * The result is conservative. If a ref has a part that is not a constant string, for example `data.roles[x]`,
+ * the result includes all of `data.roles`. A bare `data` includes the whole data document.
+ */
+internal class Reachability(private val root: RuleNode) {
+    /** The reachable rules. */
+    val rules: MutableSet<CompiledRule> = Collections.newSetFromMap(IdentityHashMap())
+
+    /** The reachable paths of the data document. The data at a path and below it is reachable. */
+    val dataPaths = mutableSetOf<List<String>>()
+
+    /**
+     * Reaches [path] and all that it depends on:
+     * - the rules at each node from the root to [path], because a rule at a node above [path] can define [path]
+     *   (for example `p[x] := ...` at `p` defines `p.a`);
+     * - all the rules below [path], because the value of [path] includes them.
+     */
+    fun reach(path: List<String>) {
+        if (!dataPaths.add(path)) return
+        var node = root
+        for (name in path) {
+            node.rules.forEach { reach(it) }
+            node = node.children[name] ?: return
+        }
+        reachAll(node)
+    }
+
+    private fun reachAll(node: RuleNode) {
+        node.rules.forEach { reach(it) }
+        node.children.values.forEach { reachAll(it) }
+    }
+
+    private fun reach(rule: CompiledRule) {
+        if (!rules.add(rule)) return
+        // A ref comes before its head in terms(). Thus a `data` var that is not the head of a ref is a bare `data`.
+        val refHeads: MutableSet<Term> = Collections.newSetFromMap(IdentityHashMap())
+        for (term in rule.elseChain.ifEmpty { listOf(rule.rule) }.flatMap { it.terms() }) {
+            if (term is Ref && term.head == DATA) {
+                refHeads += term.head
+                reach(term.path.takeWhile { (it as? Scalar)?.value is Str }.map { ((it as Scalar).value as Str).value })
+            } else if (term == DATA && term !in refHeads) {
+                reach(emptyList())
+            }
+        }
+    }
+
+    private companion object {
+        val DATA = Var("data")
+    }
+}

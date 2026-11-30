@@ -1,0 +1,50 @@
+package rego4k.bundles
+
+import rego4k.ast.Import
+import rego4k.ast.Module
+import rego4k.ast.Span
+import rego4k.ast.term.Scalar
+import rego4k.ast.term.Var
+import rego4k.ast.terms
+import rego4k.value.Str
+
+/**
+ * The source text of [module] with only the rules whose spans are in [kept]. If no rule is in [kept], returns null.
+ *
+ * The text has these parts, with a blank line between them:
+ * 1. The text from the start of the file to the end of the `package` declaration.
+ * 2. The imports that the kept rules use, and the imports of `future` and `rego`, which change the language.
+ * 3. Each kept rule, with the comment lines directly above it (for example a `# METADATA` block), in the order of the file.
+ *
+ * The text does not depend on the rules that are not kept. Thus a change to an unreachable rule does not change it.
+ */
+internal fun shakenSource(source: String, module: Module, kept: Set<Span>): String? {
+    val rules = module.rules.filter { it.span in kept }
+    if (rules.isEmpty()) return null
+    val names = rules.flatMap { rule -> rule.terms().filterIsInstance<Var>().map { it.name } }.toSet()
+    val imports = module.imports.filter { it.changesLanguage() || it.name() in names }
+    val parts = listOf(source.substring(0, module.packageSpan!!.end)) +
+        listOfNotNull(imports.joinToString("\n") { source.substring(it.span!!) }.ifEmpty { null }) +
+        rules.map { source.substring(commentsBefore(source, it.span!!.start), it.span!!.end) }
+    return parts.joinToString("\n\n") + "\n"
+}
+
+private fun String.substring(span: Span) = substring(span.start, span.end)
+
+/** `import future.keywords...` and `import rego.v1` change the language of the module. */
+private fun Import.changesLanguage() = (path.head as? Var)?.name in setOf("future", "rego")
+
+/** The name that the module uses for the import: the alias, or the last part of the path. */
+private fun Import.name(): String? = alias ?: ((path.path.lastOrNull() as? Scalar)?.value as? Str)?.value ?: (path.head as? Var)?.name
+
+/** The start of the comment lines directly above [start]. If there are none, returns [start]. */
+private fun commentsBefore(source: String, start: Int): Int {
+    var begin = source.lastIndexOf('\n', start - 1) + 1
+    if (source.substring(begin, start).isNotBlank()) return start
+    while (begin > 0) {
+        val previous = source.lastIndexOf('\n', begin - 2) + 1
+        if (!source.substring(previous, begin - 1).trimStart().startsWith("#")) break
+        begin = previous
+    }
+    return begin
+}

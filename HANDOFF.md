@@ -81,6 +81,11 @@ The modules are:
   - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
   - It does not support v0 Rego, signed bundles or delta bundles. These cause a `BundleException`.
   - The test resources have a bundle that `opa build` wrote.
+  - `Bundle.shake(rego, "authz/allow")` gives a bundle with only the rules and the data that the entrypoint can reach.
+    The users hash the shaken bundles, so a change to unreachable code must not change the bytes.
+    - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
+    - `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its comments, and the imports that it uses.
+    - `ShakenData.kt` keeps only the reachable data.
 - `bench`: The benchmark (see below).
 - `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.

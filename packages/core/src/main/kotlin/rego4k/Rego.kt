@@ -27,7 +27,10 @@ import rego4k.value.*
 class Rego(private val builtins: Builtins = Builtins.NONE) {
 
     /** Parses and compiles [modules] (file name to source). `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-yaml`). */
-    fun compile(modules: Map<String, String>): Policy = compileModules(modules.map { (file, src) -> RegoParser.parseModule(src, file, builtins) })
+    fun compile(modules: Map<String, String>): Policy = compileModules(modules.map { (file, source) -> parse(file, source) })
+
+    /** Parses one module. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-yaml`). */
+    fun parse(file: String, source: String): Module = RegoParser.parseModule(source, file, builtins)
 
     fun compileModules(modules: List<Module>): Policy = Policy(Compiler(::arity).compile(modules))
 

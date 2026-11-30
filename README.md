@@ -33,7 +33,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | `packages/stdlib` | `rego4k-stdlib` | OPA's standard library: `Builtins.stdlib`. |
 | `packages/yaml` | `rego4k-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | `packages/http4k` | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
-| `packages/bundles` | `rego4k-bundles` | OPA bundles: read a `.tar.gz` or a directory, and write a deterministic `.tar.gz`. |
+| `packages/bundles` | `rego4k-bundles` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`). |
 | `bench` | | The benchmark against native OPA and OPA's WebAssembly build. See [bench/README.md](bench/README.md). |
 | `.tools/unused-code` | | The check that fails the build if a declaration has no use. |
 
@@ -141,8 +141,8 @@ A module build file has only its dependencies. The convention plugins in `gradle
 
 ## Next
 
-1. **Bundles and tree shaking.** Build a bundle that holds only the rules that an entrypoint can reach, and only the
-   builtins that those rules call. A small bundle is faster to load, and it shows what a decision depends on.
+1. **The builtins of a shaken bundle.** `Bundle.shake` keeps only the rules that an entrypoint can reach. It could also
+   list the builtins that those rules call, so that an engine gets only those builtins.
 2. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
