@@ -43,8 +43,9 @@ internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuatio
     is Ref -> evalRef(t, ctx, env, k)
     is ArrayTerm -> evalList(t.items, ctx, env) { k(Arr(it)) }
     is SetTerm -> evalList(t.items, ctx, env) { k(SetV(it)) }
+    // As in OPA, if two keys have the same value, the first entry wins.
     is ObjectTerm -> evalList(t.entries.flatMap { listOf(it.first, it.second) }, ctx, env) { vs ->
-        k(Obj((vs.indices step 2).map { vs[it] to vs[it + 1] }))
+        k(Obj((vs.indices step 2).map { vs[it] to vs[it + 1] }.distinctBy { it.first }))
     }
     is ArrayCompr -> {
         val out = ArrayList<Value>()

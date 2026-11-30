@@ -32,3 +32,17 @@ cases:
     r contains y if y := [a[x], x]
   query: "y := data.p.r"
   want_result: [{"y":[["p",0],["q",1]]}]
+# Duplicate keys in an object. If two keys are the same term, the parser keeps the later value.
+# If two keys have the same value when the evaluator evaluates them, the first entry wins.
+- note: "composites/duplicate key, and the first value is undefined"
+  query: "x := {\"a\": 1 - input.nope, \"a\": \"a\"}"
+  want_result: [{"x":{"a":"a"}}]
+- note: "composites/duplicate key, and the second value is undefined"
+  query: "x := {\"a\": \"a\", \"a\": 1 - input.nope}"
+  want_result: []
+- note: "composites/duplicate var key"
+  query: "y := \"a\"; x := {y: 1, y: 2}"
+  want_result: [{"x":{"a":2},"y":"a"}]
+- note: "composites/duplicate key value"
+  query: "y := \"a\"; x := {y: 1, \"a\": 2}"
+  want_result: [{"x":{"a":1},"y":"a"}]

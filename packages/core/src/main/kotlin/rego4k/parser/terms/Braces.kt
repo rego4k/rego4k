@@ -41,7 +41,9 @@ internal val Grammar.braces: Parser<Term> by parser {
             val entry = inOrder(term, space, char(':'), space, term).map { (key, _, _, _, value) -> key to value }
             val items = inOrder(commaList(entry), space, token("}")).parse(open.nextInput) ?: return@Parser null
             val (entries, _, _) = items.payload
-            return@Parser Output(ObjectTerm(entries), items.nextInput)
+            // As in OPA, if two keys are the same term, the later value replaces the earlier value.
+            val unique = LinkedHashMap<Term, Term>().apply { entries.forEach { (key, value) -> put(key, value) } }
+            return@Parser Output(ObjectTerm(unique.toList()), items.nextInput)
         }
         bar.parse(first.nextInput)?.let { b ->
             bodyToEnd.parse(b.nextInput)?.let { body -> return@Parser Output(SetCompr(first.payload, body.payload), body.nextInput) }
