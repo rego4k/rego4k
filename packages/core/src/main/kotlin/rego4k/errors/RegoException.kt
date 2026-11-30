@@ -2,12 +2,19 @@ package rego4k.errors
 
 import rego4k.ast.sources.Location
 
-/** An error that occurs when rego4k parses, compiles or evaluates Rego. [code] uses the OPA error codes. */
-open class RegoException(val code: String, override val message: String, val location: Location? = null) :
-    RuntimeException(if (location != null) "$location: $code: $message" else "$code: $message") {
+/**
+ * An error that occurs when rego4k parses, compiles or evaluates Rego. [code] uses the OPA error codes.
+ * [details] are the lines that OPA prints after the message, for example the types of a type error.
+ */
+open class RegoException(
+    val code: String,
+    override val message: String,
+    val location: Location? = null,
+    val details: String? = null,
+) : RuntimeException(format(code, message, location, details)) {
 
-    /** The error in the format `file:row: code: message`. OPA prints errors in this format. */
-    val fullMessage: String get() = if (location != null) "$location: $code: $message" else "$code: $message"
+    /** The error in the format `file:row: code: message`, and the [details] on the next lines. OPA prints errors in this format. */
+    val fullMessage: String get() = format(code, message, location, details)
 
     override fun toString() = fullMessage
 
@@ -21,6 +28,9 @@ open class RegoException(val code: String, override val message: String, val loc
         const val EVAL_TYPE = "eval_type_error"
         const val BUILTIN = "eval_builtin_error"
         const val INTERNAL = "eval_internal_error"
+
+        private fun format(code: String, message: String, location: Location?, details: String?) =
+            (if (location != null) "$location: $code: $message" else "$code: $message") + (details?.let { "\n$it" } ?: "")
 
         fun parse(location: Location?, message: String) = RegoException(PARSE, message, location)
         fun conflict(location: Location?, message: String) = RegoException(CONFLICT, message, location)

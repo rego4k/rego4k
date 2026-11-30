@@ -18,12 +18,12 @@ import rego4k.values.Str
 internal class TypeError(val error: RegoException, val nilType: Boolean)
 
 internal fun argError(location: Location?, name: String, message: String, have: List<Type?>, want: List<Type?>) = TypeError(
-    RegoException(RegoException.TYPE, "$name: $message\n\thave: ${types(have)}\n\twant: ${types(want)}", location),
+    RegoException(RegoException.TYPE, "$name: $message", location, "\thave: ${types(have)}\n\twant: ${types(want)}"),
     have.any { rego4k.types.isNil(it) },
 )
 
 internal fun matchError(location: Location?, left: Type?, right: Type?) = TypeError(
-    RegoException(RegoException.TYPE, "match error\n\tleft  : ${left ?: "???"}\n\tright : ${right ?: "???"}", location),
+    RegoException(RegoException.TYPE, "match error", location, "\tleft  : ${left ?: "???"}\n\tright : ${right ?: "???"}"),
     rego4k.types.isNil(left) || rego4k.types.isNil(right),
 )
 

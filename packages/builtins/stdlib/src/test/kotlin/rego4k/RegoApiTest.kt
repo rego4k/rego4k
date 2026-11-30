@@ -65,4 +65,12 @@ class RegoApiTest {
             assertEquals("crash: java.lang.IllegalStateException: bug", e.message)
         }
     }
+
+    @Test
+    fun `a type error has the message of OPA, and the types in its details`() {
+        val e = assertThrows<RegoException> { policy.query("1 = \"a\"") }
+        assertEquals("match error", e.message)
+        assertEquals("\tleft  : number\n\tright : string", e.details)
+        assertEquals("query:1: rego_type_error: match error\n\tleft  : number\n\tright : string", e.fullMessage)
+    }
 }

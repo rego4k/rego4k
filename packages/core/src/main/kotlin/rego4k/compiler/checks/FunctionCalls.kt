@@ -76,6 +76,6 @@ internal class FunctionCalls(
             ?: return RegoException(RegoException.TYPE, "function $name has arity $n, got $count argument${if (count == 1) "" else "s"}", at)
         // A call in a term has an output var after OPA's rewrite. The message shows it as an unknown type.
         val have = call.args.map { (it as? Scalar)?.let { s -> Type.of(s.value).toString() } ?: "???" } + if (expression) emptyList() else listOf("???")
-        return RegoException(RegoException.TYPE, "$name: arity mismatch\n\thave: (${have.joinToString(", ")})\n\twant: (${type.args.joinToString(", ")})", at)
+        return RegoException(RegoException.TYPE, "$name: arity mismatch", at, "\thave: (${have.joinToString(", ")})\n\twant: (${type.args.joinToString(", ")})")
     }
 }
