@@ -27,11 +27,11 @@ internal object Annotations {
                 }
                 while (i < lines.size && lines[i].isBlank()) i++
                 if ("yaml.unmarshal" !in builtins)
-                    throw RegoException.parse(Location(file, start + 1), "METADATA needs the yaml.unmarshal builtin (rego4k-builtins-yaml)")
+                    throw RegoException.parse(Location(file, start + 1, 1), "METADATA needs the yaml.unmarshal builtin (rego4k-builtins-yaml)")
                 val parsed = try {
                     BuiltinContext(builtins).call("yaml.unmarshal", Str(yaml.toString()))
                 } catch (e: BuiltinException) {
-                    throw RegoException.parse(Location(file, start + 1), e.message ?: "yaml: invalid")
+                    throw RegoException.parse(Location(file, start + 1, 1), e.message ?: "yaml: invalid")
                 }
                 out[i + 1] = parsed as? Obj ?: Obj.EMPTY
                 continue

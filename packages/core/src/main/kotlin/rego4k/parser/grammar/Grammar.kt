@@ -43,7 +43,7 @@ internal class Grammar(val file: String, val src: String) {
     fun location(offset: Int): Location {
         var idx = lineStarts.binarySearch(offset)
         if (idx < 0) idx = -idx - 2
-        return Location(file, idx + 1)
+        return Location(file, idx + 1, offset - lineStarts[idx] + 1)
     }
 
     /** Records a failure at [input] for the error message, and returns no output. */

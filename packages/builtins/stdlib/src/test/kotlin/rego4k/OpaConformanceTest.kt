@@ -95,8 +95,6 @@ class OpaConformanceTest {
 
     @Suppress("UNCHECKED_CAST")
     private fun check(c: Map<String, Any?>) {
-        val modules = (c["modules"] as List<String>?) ?: emptyList()
-        val compiled = engine.compile(modules.mapIndexed { i, m -> RegoFileName("test-$i.rego") to RegoFile(m) }.toMap())
         val data = c["data"]?.let { toValue(it) } ?: Obj.EMPTY
         val input: Value? = when {
             c["input_term"] != null -> engine.evalTerm(c["input_term"] as String)
@@ -106,7 +104,10 @@ class OpaConformanceTest {
         val strict = c["strict_error"] == true
         val wantCode = c["want_error_code"] as String?
         val wantError = c["want_error"] as String?
+        // A case of rego4k can expect a compile error of its modules. The cases of OPA always compile.
         val result = try {
+            val modules = (c["modules"] as List<String>?) ?: emptyList()
+            val compiled = engine.compile(modules.mapIndexed { i, m -> RegoFileName("test-$i.rego") to RegoFile(m) }.toMap())
             compiled.query(c["query"] as String, input, data, strict)
         } catch (e: RegoException) {
             if (wantCode == null && wantError == null) throw e

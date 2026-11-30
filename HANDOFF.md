@@ -26,7 +26,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - The harness compares the results as a **set** of binding objects.
   - If `sort_bindings` is set, the harness sorts the array values of the bindings before it compares them.
   - If `ignore_generated_vars` is set, the harness removes the bindings whose names start with `__localq`. The compiler gives the `:=` vars and the `some` vars of a query the new names `__localqN__`, as OPA does.
-  - All modules must compile, because OPA uses MustCompile. Thus no case expects a compile error.
+  - All modules of the OPA cases compile, because OPA uses MustCompile. A case of rego4k in `cases/` can expect a compile error.
   - If a builtin gives an error, the result is **undefined**. But if `strict_error` is set, the error stays:
     - For an operand type error, the code is `eval_type_error`. For all other builtin errors, the code is `eval_builtin_error`.
     - The message is `"<name>: <msg>"`.
@@ -144,8 +144,15 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `some x` without `in` cannot have `with` modifiers, as in OPA.
 - `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with
   `CompiledRule`s), and queries into a `CompiledQuery`.
-  - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`), `Conflicts.kt`,
+  - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`),
     `Paths.kt` (data paths of packages and heads).
+  - The compiler has stages in the order of the stages of OPA. A stage with an error stops the compile. Thus a program
+    with more than one error gets the error code of OPA. The KDoc of `Compiler` lists the stages.
+  - `checks/`: the static checks of OPA. Each check gives a list of errors.
+    - `Errors.kt`: `CompileErrors` collects the errors of the stages. OPA sorts the errors by location (row, then column).
+      rego4k throws the first error. Some errors (for example "declared var x unused") do not stop the compile.
+    - `LocalVars.kt`: the declarations of local vars ("var x referenced above", "declared var x unused", ...).
+    - `RuleConflicts.kt`: rules at one path that conflict.
   - `compiled/`: the output of the compiler. The evaluator and tree shaking use only this package.
   - `resolution/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
     The compiler gives each local in a nested scope a unique name `name$N`.

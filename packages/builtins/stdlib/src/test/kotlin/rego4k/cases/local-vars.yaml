@@ -1,0 +1,158 @@
+# The checks of the declarations of local vars (`rewriteLocalVars` in OPA's compiler).
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "localvars/referenced above"
+  query: "x; x := 3"
+  want_error_code: rego_compile_error
+  want_error: "var x referenced above"
+- note: "localvars/referenced above in a with value"
+  query: "x := 0 with input as x"
+  want_error_code: rego_compile_error
+  want_error: "var x referenced above"
+- note: "localvars/assigned above"
+  query: "x := 1; x := 2"
+  want_error_code: rego_compile_error
+  want_error: "var x assigned above"
+- note: "localvars/declared above"
+  query: "some x; x := 2"
+  want_error_code: rego_compile_error
+  want_error: "var x declared above"
+- note: "localvars/declared var unused"
+  query: "some x"
+  want_error_code: rego_compile_error
+  want_error: "declared var x unused"
+- note: "localvars/declared var unused in a comprehension"
+  query: "y := [1 | some x]"
+  want_error_code: rego_compile_error
+  want_error: "declared var x unused"
+- note: "localvars/declared var used in the head of a comprehension"
+  query: "y := [x | some x; x = 1]"
+  want_result: [{"y":[1]}]
+- note: "localvars/unused every key"
+  query: "every x, y in [1] { y }"
+  want_error_code: rego_compile_error
+  want_error: "declared var x unused"
+- note: "localvars/unused every value"
+  query: "every y in [1] { true }"
+  want_error_code: rego_compile_error
+  want_error: "declared var y unused"
+- note: "localvars/some in declares its vars"
+  query: "some x in [1]"
+  want_result: [{"x":1}]
+- note: "localvars/some in, var assigned before"
+  query: "some x in x"
+  want_error_code: rego_compile_error
+  want_error: "var x assigned before"
+- note: "localvars/some in, var of the domain in a closure"
+  query: "m := 2; some {\"a\": m} in [{\"a\": 2} | m]"
+  want_result: [{"m":2}]
+- note: "localvars/some in, var of a pattern assigned above"
+  query: "m := 2; some {\"a\": m} in [1]"
+  want_error_code: rego_compile_error
+  want_error: "var m assigned above"
+- note: "localvars/assignment in not"
+  query: "not x := 1"
+  want_error_code: rego_compile_error
+  want_error: "cannot assign vars inside negated expression"
+- note: "localvars/cannot assign to a number"
+  query: "[x, 1] := [1, 1]"
+  want_error_code: rego_compile_error
+  want_error: "cannot assign to number"
+- note: "localvars/a comprehension var is local"
+  query: "y := [z | z = 1]; z := 2"
+  want_result: [{"y":[1],"z":2}]
+- note: "localvars/a not body var is local"
+  modules:
+  - |
+    package p
+    import rego.v2
+
+    r if {
+    	not { z = 1 }
+    	z := 2
+    }
+  query: "data.p.r"
+  want_result: []
+- note: "localvars/an or operand block var is seen outside"
+  modules:
+  - |
+    package p
+    import rego.v2
+
+    r if {
+    	{ z = 1 } or input.a
+    	z := 2
+    }
+  query: "data.p.r"
+  want_error_code: rego_compile_error
+  want_error: "var z referenced above"
+- note: "localvars/assignment in an implicit or operand"
+  modules:
+  - |
+    package p
+    import rego.v2
+
+    r if {
+    	z := 1 or input.a
+    }
+  query: "data.p.r"
+  want_error_code: rego_compile_error
+  want_error: "cannot assign vars inside implicit or operand"
+- note: "localvars/arg redeclared"
+  modules:
+  - |
+    package p
+
+    f(x) := y if {
+    	x := 1
+    	y := 2
+    }
+  query: "data.p.f(1)"
+  want_error_code: rego_compile_error
+  want_error: "arg x redeclared"
+- note: "localvars/declared var used in the head"
+  modules:
+  - |
+    package p
+
+    r contains x if {
+    	some x
+    	x = 1
+    }
+  query: "data.p.r"
+  want_result: [{}]
+- note: "localvars/declared var used in a comprehension of the head"
+  modules:
+  - |
+    package p
+
+    r := [x | x := y] if {
+    	some y
+    	y = 1
+    }
+  query: "data.p.r"
+  want_result: [{}]
+- note: "localvars/declared var unused in a rule"
+  modules:
+  - |
+    package p
+
+    r if {
+    	some x
+    }
+  query: "data.p.r"
+  want_error_code: rego_compile_error
+  want_error: "declared var x unused"
+- note: "localvars/declared var unused in an else branch"
+  modules:
+  - |
+    package p
+
+    r := 1 if {
+    	false
+    } else := 2 if {
+    	some x
+    }
+  query: "data.p.r"
+  want_error_code: rego_compile_error
+  want_error: "declared var x unused"

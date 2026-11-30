@@ -29,7 +29,7 @@ class PackageDependenciesTest {
     private val packages = mapOf(
         "rego4k" to arrayOf("rego4k"),
         "evaluator" to arrayOf("rego4k.evaluator.."),
-        "compiler" to arrayOf("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety.."),
+        "compiler" to arrayOf("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety..", "rego4k.compiler.checks.."),
         "compiled" to arrayOf("rego4k.compiler.compiled.."),
         "parser" to arrayOf("rego4k.parser.."),
         "builtins" to arrayOf("rego4k.builtins.."),
