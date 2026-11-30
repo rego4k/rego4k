@@ -66,6 +66,28 @@ must prove something about production. Thus rego4k copies the behaviour of Go an
 
 The conformance suite is the test of this. `./gradlew test` downloads it and runs all of its cases.
 
+### A query is a deterministic function of its inputs
+
+A policy decides. A test must prove that it decides correctly, and the proof must give the same result each time.
+Thus a query must depend only on what the application gives it: the input, the data, and the sources of the impure
+builtins. The application injects each source, so a test can replace it:
+
+| Source | Builtins that read it | What a test injects |
+|---|---|---|
+| The clock | `time.now_ns`, the expiry checks of `io.jwt.decode_verify` and of x509 certificates | a fixed `InstantSource` |
+| Randomness | `rand.intn`, `uuid.rfc4122`, ECDSA and PSS signatures | a random source with a fixed seed |
+| The network | `http.send`, `net.lookup_ip_addr`, remote JSON schemas | an in-memory http4k `HttpHandler`, a resolver |
+| The host | `opa.runtime`, the time zone `"Local"` | a fixed environment and `ZoneId` |
+
+As in OPA, each source is read one time for each query. All calls of `time.now_ns` in one query give the same value,
+and `http.send` gives the same response for the same request. Thus the current time is an input like `input` itself,
+and a query is a pure function of its input, its data and its sources. A policy cannot measure time inside one query,
+for example the time of an `http.send`. That is correct: a policy decides, and the application measures.
+
+The builtins are divided in the same way. A pure builtin (`Builtin.Pure`) gets only its arguments, so the compiler
+guarantees that it cannot read a source. An impure builtin (`Builtin.Impure`) gets the injected sources. An
+application can use only pure builtins, and then a query is a function of its input and data alone. See [Next](#next).
+
 ### Documents are Values. JSON is at the edge
 
 The engine works on `Value`s: `Null`, `Bool`, `Num` (an exact `BigDecimal`), `Str`, `Arr`, `Obj` and `SetV`.
@@ -190,31 +212,29 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    that calls `http.send` runs in the same process with no network. A production engine can give an http4k client,
    with its own filters for authentication, time-outs and metrics. Because a later builtin replaces an earlier one
    with the same name, the application adds it after `Builtins.stdlib`.
-6. **Pure and impure builtins.** Mark each builtin as pure or impure, and divide `Builtins.stdlib` in the same way,
-   so that an application can make Rego a fully deterministic function of its input and data. These builtins are
-   impure:
-   - **The clock:** `time.now_ns`, `io.jwt.decode_verify` without a `time` constraint, and
-     `crypto.x509.parse_and_verify_certificates`. The last one reads the JVM clock directly, not the clock of
-     `BuiltinContext`, so it must use that clock first.
-   - **The network:** `http.send`, `net.lookup_ip_addr`, and `json.verify_schema` and `json.match_schema` (a schema can
-     refer to a remote document).
-   - **Randomness:** `rand.intn`, `uuid.rfc4122`, and `io.jwt.encode_sign` and `io.jwt.encode_sign_raw` with `ES*` and
-     `PS*`, because ECDSA and PSS signatures use a random value. With `RS*`, `HS*` and `EdDSA` the signature is the same
-     each time.
-   - **The host:** `opa.runtime` (the environment and the config), and the `time.*` builtins with the zone `"Local"`
-     (the time zone of the host). The rules of named zones also come from the time zone data of the JVM.
-   - **Side effects only:** `print`, `trace` and `test.sleep` do not change a result, but they write output or wait.
-     A deterministic engine can keep them.
-
-   OPA marks 11 builtins as `Nondeterministic` in `v1/ast/builtins.go`. All of them are in this list.
-7. **An injectable clock.** `BuiltinContext` reads the time from `System.currentTimeMillis()`, one time for each query.
-   Make it a `java.time.InstantSource` that the application gives to `Rego`, with `InstantSource.system()` as the
-   default. A test can then give a fixed clock, so a policy that uses `time.now_ns` or checks the `exp` and `nbf` of a
-   token with `io.jwt.decode_verify` gives the same result in each run. The value also gets nanosecond precision.
-8. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
+6. **Pure and impure builtins, and injected sources.** See "A query is a deterministic function of its inputs".
+   - Divide `Builtin` into `Builtin.Pure`, which gets only its arguments, and `Builtin.Impure`, which gets the injected
+     sources. A pure builtin can call other pure builtins (for example `rego.parse_module` calls `yaml.unmarshal`),
+     but it cannot read a source. Divide `Builtins.stdlib` in the same way.
+   - Give each source to `Rego`, with a default for production: an `InstantSource` (`InstantSource.system()`), a random
+     source, an `HttpHandler` (see the item on `http.send`), a resolver, an environment and a `ZoneId`. Today
+     `BuiltinContext` reads `System.currentTimeMillis()`, and `crypto.x509.parse_and_verify_certificates` reads the JVM
+     clock directly, so it ignores the time of the query.
+   - These builtins are impure. OPA marks 11 of them as `Nondeterministic` in `v1/ast/builtins.go`, and all 11 are here:
+     - **The clock:** `time.now_ns`, `io.jwt.decode_verify` without a `time` constraint, and
+       `crypto.x509.parse_and_verify_certificates`.
+     - **The network:** `http.send`, `net.lookup_ip_addr`, and `json.verify_schema` and `json.match_schema` (a schema can
+       refer to a remote document).
+     - **Randomness:** `rand.intn`, `uuid.rfc4122`, and `io.jwt.encode_sign` and `io.jwt.encode_sign_raw` with `ES*` and
+       `PS*`. With `RS*`, `HS*` and `EdDSA` the signature is the same each time.
+     - **The host:** `opa.runtime`, and the `time.*` builtins with the zone `"Local"`. The rules of named zones also come
+       from the time zone data of the JVM.
+     - **Side effects only:** `print`, `trace` and `test.sleep` do not change a result. A deterministic engine can keep
+       them.
+7. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
-9. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+8. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 
