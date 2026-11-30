@@ -31,10 +31,14 @@ graph TD
     evaluator --> builtins
     compiler --> compiled
     compiler --> errors
+    compiler --> types
     compiled --> ast
+    compiled --> types
     parser --> builtins
     parser --> encodings
     builtins --> errors
+    builtins --> types
+    types --> values
     errors --> ast
     ast --> values
     encodings --> values
@@ -43,7 +47,7 @@ graph TD
 - `rego4k` is the package of `Rego`, the entry point. No package uses it.
 - `compiled` is `compiler/compiled/`: the output of the compiler. The evaluator uses it, and not the compiler itself.
 - The parser uses `builtins` to call `yaml.unmarshal` for a `# METADATA` block.
-- The compiler does not call builtins. The evaluator does.
+- The compiler does not call builtins. The evaluator does. The compiler examines the calls of builtins with their `types`.
 
 ## Why it is a separate module
 

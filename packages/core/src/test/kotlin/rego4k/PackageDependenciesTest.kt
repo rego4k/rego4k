@@ -13,10 +13,12 @@ import java.io.File
  * - `encodings`: Values as JSON text.
  * - `ast`: the syntax tree. A literal in the tree holds a Value.
  * - `errors`: `RegoException`. It holds the location of the error in the source.
+ * - `types`: the types of values, as OPA's type checker sees them. The type of a builtin uses them.
  * - `builtins`: the API that a builtin uses.
  * - `parser`: the parser. It calls the `yaml.unmarshal` builtin to read a `# METADATA` block.
  * - `compiled`: the output of the compiler: `CompiledPolicy`, `CompiledQuery`, `CompiledRule` and `RuleNode`.
- * - `compiler`: the compiler. It does not call builtins.
+ *   A `CompiledPolicy` holds the types of its rules, for the type check of a query.
+ * - `compiler`: the compiler. It does not call builtins, but it examines the calls of builtins with their types.
  * - `evaluator`: the evaluator. It evaluates the output of the compiler, not the compiler itself. It calls builtins.
  * - `rego4k`: `Rego`, the entry point. No other layer uses it.
  *
@@ -29,11 +31,12 @@ class PackageDependenciesTest {
     private val packages = mapOf(
         "rego4k" to arrayOf("rego4k"),
         "evaluator" to arrayOf("rego4k.evaluator.."),
-        "compiler" to arrayOf("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety..", "rego4k.compiler.checks.."),
+        "compiler" to arrayOf("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety..", "rego4k.compiler.checks..", "rego4k.compiler.typecheck.."),
         "compiled" to arrayOf("rego4k.compiler.compiled.."),
         "parser" to arrayOf("rego4k.parser.."),
         "builtins" to arrayOf("rego4k.builtins.."),
         "errors" to arrayOf("rego4k.errors.."),
+        "types" to arrayOf("rego4k.types.."),
         "ast" to arrayOf("rego4k.ast.."),
         "encodings" to arrayOf("rego4k.encodings.."),
         "values" to arrayOf("rego4k.values.."),
@@ -42,10 +45,11 @@ class PackageDependenciesTest {
     private val uses = mapOf(
         "rego4k" to listOf("evaluator", "compiler", "parser"),
         "evaluator" to listOf("compiled", "builtins"),
-        "compiler" to listOf("compiled", "errors"),
-        "compiled" to listOf("ast"),
+        "compiler" to listOf("compiled", "errors", "types"),
+        "compiled" to listOf("ast", "types"),
         "parser" to listOf("builtins", "encodings"),
-        "builtins" to listOf("errors"),
+        "builtins" to listOf("errors", "types"),
+        "types" to listOf("values"),
         "errors" to listOf("ast"),
         "ast" to listOf("values"),
         "encodings" to listOf("values"),

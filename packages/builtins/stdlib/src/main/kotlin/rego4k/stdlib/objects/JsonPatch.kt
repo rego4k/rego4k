@@ -1,5 +1,7 @@
 package rego4k.stdlib.objects
 
+import rego4k.types.Type
+import rego4k.types.ObjectType
 import java.math.BigInteger
 import rego4k.builtins.*
 import rego4k.values.*
@@ -118,8 +120,8 @@ internal object JsonPatch {
     }
 
     val all = listOf(
-        Builtin("json.pointer_escape", 1) { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
-        Builtin("json.patch", 2) { args ->
+        Builtin("json.pointer_escape", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
+        Builtin("json.patch", Type.function(Type.ANY, Type.arrayOf(ObjectType(listOf(Str("op") to Type.STRING, Str("path") to Type.ANY), (Type.ANY to Type.ANY))), result = Type.ANY)) { args ->
             val patches = args.arr(1).items
             try { JsonPatch.apply(args[0], patches) } catch (e: JsonPatch.PatchError) { throw BuiltinException(e.message ?: "invalid patch") }
         },

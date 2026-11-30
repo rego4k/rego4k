@@ -1,5 +1,8 @@
 package rego4k.stdlib.objects
 
+import rego4k.types.Type
+import rego4k.types.ArrayType
+import rego4k.types.ObjectType
 import rego4k.builtins.*
 import rego4k.encodings.*
 import java.math.BigDecimal
@@ -145,11 +148,11 @@ internal object JsonSchema {
     }
 
     val all = listOf(
-        Builtin("json.verify_schema", 1) { args ->
+        Builtin("json.verify_schema", Type.function(Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = ArrayType(listOf(Type.BOOLEAN, Type.anyOf(Type.NULL, Type.STRING)), null))) { args ->
             val s = asValue(args[0], 1)
             try { checkSchema(s); Arr(listOf(Bool.TRUE, Null)) } catch (e: SchemaError) { Arr(listOf(Bool.FALSE, Str("jsonschema: ${e.message}"))) }
         },
-        Builtin("json.match_schema", 2) { args ->
+        Builtin("json.match_schema", Type.function(Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = ArrayType(listOf(Type.BOOLEAN, Type.arrayOf(ObjectType(listOf(Str("desc") to Type.STRING, Str("error") to Type.STRING, Str("field") to Type.STRING, Str("type") to Type.STRING), null))), null))) { args ->
             val doc = asValue(args[0], 1)
             val schema = asValue(args[1], 2)
             try { checkSchema(schema) } catch (e: SchemaError) { throw BuiltinException(e.message ?: "invalid schema") }

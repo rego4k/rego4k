@@ -1,5 +1,6 @@
 package rego4k.stdlib.conversions
 
+import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.RegoText
 import rego4k.values.*
@@ -7,7 +8,7 @@ import rego4k.values.*
 /** The conversion builtin `to_number`. */
 internal object Conversions {
     val all = listOf(
-        Builtin("to_number", 1) { args ->
+        Builtin("to_number", Type.function(Type.anyOf(Type.NULL, Type.BOOLEAN, Type.NUMBER, Type.STRING), result = Type.NUMBER)) { args ->
             when (val v = args[0]) {
                 is Null -> Num.ZERO
                 is Bool -> if (v.value) Num.ONE else Num.ZERO

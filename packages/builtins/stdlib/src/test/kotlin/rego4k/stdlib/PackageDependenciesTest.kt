@@ -15,13 +15,13 @@ class PackageDependenciesTest {
 
     /**
      * The standard library uses the API of core that a builtin of a user can use. It does not use the compiler or the evaluator.
-     * - `builtins`, `errors`, `values` and `encodings`: the builtin API, the errors, the values and JSON.
+     * - `builtins`, `types`, `errors`, `values` and `encodings`: the builtin API, the types of the builtins, the errors, the values and JSON.
      * - `parser` and `ast`: `rego.parse_module` parses a module and gives its AST as a Value.
      */
     @Test
     fun `the module uses only these packages of core`() {
         classes().that().resideInAPackage("rego4k.stdlib..")
-            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.stdlib..", "rego4k.builtins..", "rego4k.errors..", "rego4k.values..", "rego4k.encodings..", "rego4k.parser..", "rego4k.ast..")))
+            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.stdlib..", "rego4k.builtins..", "rego4k.types..", "rego4k.errors..", "rego4k.values..", "rego4k.encodings..", "rego4k.parser..", "rego4k.ast..")))
             .check(module)
     }
 

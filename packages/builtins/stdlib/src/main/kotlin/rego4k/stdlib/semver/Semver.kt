@@ -1,5 +1,6 @@
 package rego4k.stdlib.semver
 
+import rego4k.types.Type
 import java.math.BigInteger
 import rego4k.builtins.*
 import rego4k.values.*
@@ -37,8 +38,8 @@ internal object Semver {
     }
 
     val all = listOf(
-        Builtin("semver.is_valid", 1) { args -> Bool((args[0] as? Str)?.value?.let { semverRe.matches(it) } ?: false) },
-        Builtin("semver.compare", 2) { args ->
+        Builtin("semver.is_valid", Type.function(Type.ANY, result = Type.BOOLEAN)) { args -> Bool((args[0] as? Str)?.value?.let { semverRe.matches(it) } ?: false) },
+        Builtin("semver.compare", Type.function(Type.STRING, Type.STRING, result = Type.NUMBER)) { args ->
             val a = args.str(0); val c = args.str(1)
             if (!semverRe.matches(a)) throw BuiltinException("operand 1: string ${RegoText.quote(a)} is not a valid SemVer")
             if (!semverRe.matches(c)) throw BuiltinException("operand 2: string ${RegoText.quote(c)} is not a valid SemVer")

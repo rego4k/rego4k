@@ -1,0 +1,151 @@
+# OPA's type checker (`check.go` in OPA): the types of the arguments of builtins, unification, refs and rule types.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "types/builtin argument"
+  query: "count(1, z)"
+  want_error_code: rego_type_error
+  want_error: "count: invalid argument(s)"
+- note: "types/builtin argument of a var"
+  query: "x := 3; count(x)"
+  want_error_code: rego_type_error
+  want_error: "count: invalid argument(s)"
+- note: "types/builtin result"
+  query: "x := count([1]); x = \"a\""
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "types/match error"
+  query: "[\"a\"] = \"a\""
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "types/match error in not"
+  query: "not 2 = \"p\""
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "types/equal in a query is not unification"
+  query: "1 == \"a\""
+  want_result: []
+- note: "types/equal in a rule is unification"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 == "a"
+    }
+  query: "data.p.r"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "types/undefined ref of a local array"
+  query: "x := [1]; x.a"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: x.a"
+- note: "types/undefined ref of a local object"
+  query: "x := {\"a\": 1}; x.b"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: x.b"
+- note: "types/ref into input has any type"
+  query: "x := input.a.b[0]; count(x)"
+  want_result: []
+- note: "types/rule type"
+  modules:
+  - |
+    package p
+
+    r := "a"
+  query: "data.p.r + 1 = x"
+  want_error_code: rego_type_error
+  want_error: "plus: invalid argument(s)"
+- note: "types/ref into a rule"
+  modules:
+  - |
+    package p
+
+    r := {"a": 1}
+  query: "data.p.r.b = x"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: data.p.r.b"
+- note: "types/function result"
+  modules:
+  - |
+    package p
+
+    f(x) := concat(",", x)
+  query: "data.p.f([\"a\"]) + 1 = y"
+  want_error_code: rego_type_error
+  want_error: "plus: invalid argument(s)"
+- note: "types/function argument"
+  modules:
+  - |
+    package p
+
+    f(x) := y if {
+    	y := x + 1
+    }
+  query: "data.p.f(\"a\", y)"
+  want_error_code: rego_type_error
+  want_error: "data.p.f: invalid argument(s)"
+- note: "types/a rule with an error has any type"
+  modules:
+  - |
+    package p
+
+    r := x if {
+    	x := count(1)
+    }
+
+    s if {
+    	data.p.r + 1
+    }
+  query: "data.p.s"
+  want_error_code: rego_type_error
+  want_error: "count: invalid argument(s)"
+- note: "types/comprehension type"
+  query: "x := [y | y := \"a\"]; x[0] + 1"
+  want_error_code: rego_type_error
+  want_error: "plus: invalid argument(s)"
+- note: "types/set element"
+  query: "{1} = {x}; count(x)"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "types/member"
+  query: "\"a\" in [1, 2]"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "types/with input"
+  query: "input.a + 1 with input as {\"a\": \"b\"}"
+  want_result: []
+- note: "types/every body is not examined"
+  query: "every x in [1] { x; null = 1 }"
+  want_result: []
+- note: "types/function used as a ref"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+  query: "data.p.f = y"
+  want_error_code: rego_type_error
+  want_error: "function data.p.f used as reference, not called"
+- note: "types/arity mismatch of a with function"
+  query: "count([1]) with count as object.get"
+  want_error_code: rego_type_error
+  want_error: "count: arity mismatch"
+- note: "types/sprintf with any"
+  query: "x := sprintf(\"%v\", [input.a])"
+  want_result: []
+- note: "types/ref into a rule with a scalar key"
+  modules:
+  - |
+    package p
+
+    r[null] := 1
+  query: "x := data.p.r.a"
+  want_result: []
+- note: "types/a ref into data without rules has any type"
+  modules:
+  - |
+    package p
+
+    r := {null: true | true}
+  query: "data.d.c[y]; count([], y)"
+  want_result: []

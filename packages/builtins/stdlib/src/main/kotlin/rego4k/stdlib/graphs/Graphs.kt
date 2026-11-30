@@ -1,5 +1,7 @@
 package rego4k.stdlib.graphs
 
+import rego4k.types.Type
+import rego4k.types.ArrayType
 import rego4k.builtins.*
 import rego4k.values.*
 
@@ -28,12 +30,12 @@ internal object Graphs {
     }
 
     val all = listOf(
-        Builtin.generative("walk", 1) { args ->
+        Builtin.generative("walk", Type.function(Type.ANY, result = ArrayType(listOf(Type.arrayOf(Type.ANY), Type.ANY), null))) { args ->
             val out = ArrayList<Value>()
             walk(emptyList(), args[0], out, true)
             out
         },
-        Builtin("graph.reachable", 2) { args ->
+        Builtin("graph.reachable", Type.function(Type.objectOf(Type.ANY, Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY))), Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = Type.setOf(Type.ANY))) { args ->
             val g = args.obj(0)
             val initial = items(args[1]) ?: throw typeError(2, args[1], "set", "array")
             val seen = LinkedHashSet<Value>()
@@ -45,7 +47,7 @@ internal object Graphs {
             }
             SetV(seen)
         },
-        Builtin("graph.reachable_paths", 2) { args ->
+        Builtin("graph.reachable_paths", Type.function(Type.objectOf(Type.ANY, Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY))), Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = Type.setOf(Type.arrayOf(Type.ANY)))) { args ->
             val g = args.obj(0)
             val initial = items(args[1]) ?: throw typeError(2, args[1], "set", "array")
             val paths = LinkedHashSet<Value>()

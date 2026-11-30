@@ -1,5 +1,6 @@
 package rego4k.stdlib.rego
 
+import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.errors.RegoException
 import rego4k.values.*
@@ -8,12 +9,12 @@ import rego4k.parser.grammar.RegoParser
 /** `rego.parse_module` returns the parsed module as OPA AST JSON. This object also has the query-level fallbacks for `rego.metadata.*`. */
 internal object Rego {
     val all = listOf(
-        Builtin("rego.parse_module", 2) { args ->
+        Builtin("rego.parse_module", Type.function(Type.STRING, Type.STRING, result = Type.objectOf(Type.STRING, Type.ANY))) { args ->
             val m = try { RegoParser.parseModule(args.str(1), args.str(0), builtins) } catch (e: RegoException) { throw BuiltinException(e.fullMessage) }
             AstJson(m.imports.any { it.enablesNotBodies }).module(m)
         },
         // In rules, the compiler replaces these calls with constants at compile time. Queries have no metadata.
-        Builtin("rego.metadata.chain", 0) { Arr.EMPTY },
-        Builtin("rego.metadata.rule", 0) { Obj.EMPTY },
+        Builtin("rego.metadata.chain", Type.function(result = Type.arrayOf(Type.ANY))) { Arr.EMPTY },
+        Builtin("rego.metadata.rule", Type.function(result = Type.ANY)) { Obj.EMPTY },
     )
 }

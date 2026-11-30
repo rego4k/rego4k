@@ -1,5 +1,6 @@
 package rego4k.stdlib.objects
 
+import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
 
@@ -33,7 +34,7 @@ internal object Objects {
     }
 
     val all = listOf(
-        Builtin("object.get", 3) { args ->
+        Builtin("object.get", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.ANY, Type.ANY, result = Type.ANY)) { args ->
             val o = args.obj(0)
             val key = args[1]
             if (key is Arr) {
@@ -42,8 +43,8 @@ internal object Objects {
                 cur ?: args[2]
             } else o[key] ?: args[2]
         },
-        Builtin("object.keys", 1) { args -> SetV(args.obj(0).keys) },
-        Builtin("object.remove", 2) { args ->
+        Builtin("object.keys", Type.function(Type.objectOf(Type.ANY, Type.ANY), result = Type.setOf(Type.ANY))) { args -> SetV(args.obj(0).keys) },
+        Builtin("object.remove", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val o = args.obj(0)
             val keys: Collection<Value> = when (val k = args[1]) {
                 is Arr -> k.items
@@ -53,7 +54,7 @@ internal object Objects {
             }
             Obj(o.entries.filter { it.key !in keys }.map { it.key to it.value })
         },
-        Builtin("object.filter", 2) { args ->
+        Builtin("object.filter", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val o = args.obj(0)
             val keys: Collection<Value> = when (val k = args[1]) {
                 is Arr -> k.items
@@ -63,12 +64,12 @@ internal object Objects {
             }
             Obj(o.entries.filter { it.key in keys }.map { it.key to it.value })
         },
-        Builtin("object.union", 2) { args -> unionObjects(args.obj(0), args.obj(1)) },
-        Builtin("object.union_n", 1) { args ->
+        Builtin("object.union", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), result = Type.objectOf(Type.ANY, Type.ANY))) { args -> unionObjects(args.obj(0), args.obj(1)) },
+        Builtin("object.union_n", Type.function(Type.arrayOf(Type.objectOf(Type.ANY, Type.ANY)), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val list = args.arr(0).items.map { it as? Obj ?: throw OperandTypeException("operand 1 must be array of objects but got array containing ${it.typeName}") }
             list.fold(Obj.EMPTY) { acc, o -> unionObjects(acc, o) }
         },
-        Builtin("object.subset", 2) { args ->
+        Builtin("object.subset", Type.function(Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = Type.BOOLEAN)) { args ->
             val sup = args[0]; val sub = args[1]
             if (sup !is Obj && sup !is SetV && sup !is Arr) throw typeError(1, sup, "object", "set", "array")
             if (sub !is Obj && sub !is SetV && sub !is Arr) throw typeError(2, sub, "object", "set", "array")

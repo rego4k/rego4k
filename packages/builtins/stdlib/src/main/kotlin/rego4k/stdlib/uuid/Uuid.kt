@@ -1,5 +1,6 @@
 package rego4k.stdlib.uuid
 
+import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
 
@@ -65,11 +66,11 @@ internal object Uuid {
     }
 
     val all = listOf(
-        Builtin("uuid.parse", 1) { args ->
+        Builtin("uuid.parse", Type.function(Type.STRING, result = Type.objectOf(Type.STRING, Type.ANY))) { args ->
             val s = args[0] as? Str ?: throw typeError(1, args[0], "string")
             parseUuid(s.value)?.let { uuidProperties(it) } ?: throw BuiltinException("invalid UUID")
         },
-        Builtin("uuid.rfc4122", 1) { args ->
+        Builtin("uuid.rfc4122", Type.function(Type.STRING, result = Type.STRING)) { args ->
             val key = args.str(0)
             memo.getOrPut("uuid.rfc4122" to key) { Str(java.util.UUID.randomUUID().toString()) }
         },

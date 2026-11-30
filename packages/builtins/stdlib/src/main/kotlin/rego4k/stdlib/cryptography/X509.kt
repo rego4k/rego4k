@@ -1,5 +1,7 @@
 package rego4k.stdlib.cryptography
 
+import rego4k.types.Type
+import rego4k.types.ArrayType
 import java.math.BigInteger
 import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.RSAPrivateCrtKey
@@ -181,14 +183,14 @@ internal object X509 {
     }
 
     val all = listOf(
-        Builtin("crypto.x509.parse_certificates", 1) { args -> Arr(parseCerts(args.str(0)).map { certToValue(it) }) },
-        Builtin("crypto.x509.parse_and_verify_certificates", 1) { args ->
+        Builtin("crypto.x509.parse_certificates", Type.function(Type.STRING, result = Type.arrayOf(Type.objectOf(Type.STRING, Type.ANY)))) { args -> Arr(parseCerts(args.str(0)).map { certToValue(it) }) },
+        Builtin("crypto.x509.parse_and_verify_certificates", Type.function(Type.STRING, result = ArrayType(listOf(Type.BOOLEAN, Type.arrayOf(Type.objectOf(Type.STRING, Type.ANY))), null))) { args ->
             val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@Builtin Arr(listOf(Bool.FALSE, Arr.EMPTY)) }
             // The input has the root first and the leaf last. The builtin reports the verified chain with the leaf first, as Go's `Verify` does.
             val chain = certs.reversed()
             if (verifyChain(chain)) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) }))) else Arr(listOf(Bool.FALSE, Arr.EMPTY))
         },
-        Builtin("crypto.x509.parse_certificate_request", 1) { args ->
+        Builtin("crypto.x509.parse_certificate_request", Type.function(Type.STRING, result = Type.objectOf(Type.STRING, Type.ANY))) { args ->
             val (pem, der0) = pemOrDer(args.str(0))
             val der = if (pem != null) Keys.pemBlocks(pem).firstOrNull { it.type == "CERTIFICATE REQUEST" }?.bytes ?: throw BuiltinException("invalid PEM-encoded certificate signing request")
             else der0!!
@@ -201,7 +203,7 @@ internal object X509 {
                 Str("Subject") to name(info.children[1]),
             ))
         },
-        Builtin("crypto.x509.parse_keypair", 2) { args ->
+        Builtin("crypto.x509.parse_keypair", Type.function(Type.STRING, Type.STRING, result = Type.objectOf(Type.STRING, Type.ANY))) { args ->
             fun pemText(s: String) = if (s.startsWith("-----BEGIN")) s else String(goStdDecode(s), Charsets.ISO_8859_1)
             val certBlocks = Keys.pemBlocks(pemText(args.str(0))).filter { it.type == "CERTIFICATE" }
             if (certBlocks.isEmpty()) throw BuiltinException("tls: failed to find any PEM data in certificate input")
@@ -214,13 +216,13 @@ internal object X509 {
                 Str("Leaf") to certToValue(leaf),
             ))
         },
-        Builtin("crypto.x509.parse_rsa_private_key", 1) { args ->
+        Builtin("crypto.x509.parse_rsa_private_key", Type.function(Type.STRING, result = Type.objectOf(Type.STRING, Type.ANY))) { args ->
             val s = args.str(0)
             val pem = if (s.startsWith("-----BEGIN")) s else String(goStdDecode(s), Charsets.ISO_8859_1)
             val key = privateKeysFromPem(pem).firstOrNull() as? RSAPrivateCrtKey ?: throw BuiltinException("failed to parse PEM block containing the key")
             privateKeyJwk(key)
         },
-        Builtin("crypto.parse_private_keys", 1) { args ->
+        Builtin("crypto.parse_private_keys", Type.function(Type.STRING, result = Type.arrayOf(Type.objectOf(Type.STRING, Type.ANY)))) { args ->
             val s = args.str(0)
             if (s.isEmpty()) return@Builtin Null
             val pem = if (s.startsWith("-----BEGIN")) s else try { String(goStdDecode(s), Charsets.ISO_8859_1) } catch (e: BuiltinException) { return@Builtin Arr.EMPTY }

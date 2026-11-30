@@ -10,6 +10,7 @@ import rego4k.values.*
 import rego4k.evaluator.evalTerm
 import rego4k.parser.grammar.RegoParser
 import rego4k.parser.parseModule
+import rego4k.types.Type
 
 /**
  * The entry point. It parses, compiles and evaluates Rego. The documents (input, data and results) are [Value]s.
@@ -34,17 +35,16 @@ class Rego(private val builtins: Builtins = Builtins.NONE) {
     /** Parses one module. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-builtins-yaml`). */
     fun parse(name: RegoFileName, file: RegoFile): Module = RegoParser.parseModule(file.source, name.value, builtins)
 
-    fun compileModules(modules: List<Module>): Policy = Policy(Compiler(::arity).compile(modules))
+    fun compileModules(modules: List<Module>): Policy = Policy(Compiler(types).compile(modules))
 
     /** Evaluates a constant term, for example an `input_term`. */
     fun evalTerm(source: String): Value? = compileModules(emptyList()).eval(source)
 
-    /** The arity of a builtin. The evaluator itself handles `print` (any number of args) and `rego.metadata.*` (no args). */
-    private fun arity(name: String): Int? = builtins[name]?.arity ?: when (name) {
-        "print" -> -1
-        "rego.metadata.chain", "rego.metadata.rule" -> 0
-        else -> null
-    }
+    /** The types of the builtins. The evaluator itself handles `rego.metadata.*`, so they are not builtins of an engine. */
+    private val types = builtins.types + mapOf(
+        "rego.metadata.chain" to Type.function(result = Type.arrayOf(Type.ANY)),
+        "rego.metadata.rule" to Type.function(result = Type.ANY),
+    )
 
     /** Compiled modules. Run queries against them with [query], [eval] or [prepare]. */
     inner class Policy internal constructor(val compiled: CompiledPolicy) {
@@ -60,7 +60,7 @@ class Rego(private val builtins: Builtins = Builtins.NONE) {
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
 
         /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
-        fun prepare(query: String): Prepared = Prepared(Compiler(::arity).compileQuery(RegoParser.parseQuery(query), compiled))
+        fun prepare(query: String): Prepared = Prepared(Compiler(types).compileQuery(RegoParser.parseQuery(query), compiled))
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
             fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false): List<Map<String, Value>> =

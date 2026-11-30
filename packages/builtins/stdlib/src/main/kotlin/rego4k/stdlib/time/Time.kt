@@ -1,5 +1,7 @@
 package rego4k.stdlib.time
 
+import rego4k.types.Type
+import rego4k.types.ArrayType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -19,37 +21,37 @@ internal object Time {
     }
 
     val all = listOf(
-        Builtin("time.now_ns", 0) { Num(nowNanos) },
-        Builtin("time.parse_ns", 2) { args ->
+        Builtin("time.now_ns", Type.function(result = Type.NUMBER)) { Num(nowNanos) },
+        Builtin("time.parse_ns", Type.function(Type.STRING, Type.STRING, result = Type.NUMBER)) { args ->
             val layout = args.str(0).let { GoTime.namedLayouts[it] ?: it }
             val ns = try { GoTime.parse(layout, args.str(1)) } catch (e: GoTime.ParseError) { throw BuiltinException("parsing time ${e.message}") }
                 catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
             GoTime.checkRange(ns)
         },
-        Builtin("time.parse_rfc3339_ns", 1) { args ->
+        Builtin("time.parse_rfc3339_ns", Type.function(Type.STRING, result = Type.NUMBER)) { args ->
             val ns = try { GoTime.parse(GoTime.namedLayouts["RFC3339"]!!, args.str(0)) } catch (e: GoTime.ParseError) { throw BuiltinException("parsing time ${e.message}") }
                 catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
             GoTime.checkRange(ns)
         },
-        Builtin("time.parse_duration_ns", 1) { args -> Num(GoTime.parseDuration(args.str(0))) },
-        Builtin("time.date", 1) { args ->
+        Builtin("time.parse_duration_ns", Type.function(Type.STRING, result = Type.NUMBER)) { args -> Num(GoTime.parseDuration(args.str(0))) },
+        Builtin("time.date", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = ArrayType(listOf(Type.NUMBER, Type.NUMBER, Type.NUMBER), null))) { args ->
             val (t) = GoTime.timeArg(args[0], 1)
             Arr(listOf(Num(t.year), Num(t.monthValue), Num(t.dayOfMonth)))
         },
-        Builtin("time.clock", 1) { args ->
+        Builtin("time.clock", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = ArrayType(listOf(Type.NUMBER, Type.NUMBER, Type.NUMBER), null))) { args ->
             val (t) = GoTime.timeArg(args[0], 1)
             Arr(listOf(Num(t.hour), Num(t.minute), Num(t.second)))
         },
-        Builtin("time.weekday", 1) { args ->
+        Builtin("time.weekday", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = Type.STRING)) { args ->
             val (t) = GoTime.timeArg(args[0], 1)
             Str(t.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US))
         },
-        Builtin("time.format", 1) { args ->
+        Builtin("time.format", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null), ArrayType(listOf(Type.NUMBER, Type.STRING, Type.STRING), null)), result = Type.STRING)) { args ->
             val (t, _, layout) = GoTime.timeArg(args[0], 1, allowLayout = true)
             val l = layout?.let { GoTime.namedLayouts[it] ?: it } ?: GoTime.namedLayouts["RFC3339Nano"]!!
             Str(GoTime.format(t, l))
         },
-        Builtin("time.add_date", 4) { args ->
+        Builtin("time.add_date", Type.function(Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER, result = Type.NUMBER)) { args ->
             val ns = args.num(0).toLongOrNull() ?: throw BuiltinException("timestamp too big")
             val years = intArg(args, 1); val months = intArg(args, 2); val days = intArg(args, 3)
             val inst = Instant.ofEpochSecond(Math.floorDiv(ns, 1_000_000_000L), Math.floorMod(ns, 1_000_000_000L))
@@ -63,7 +65,7 @@ internal object Time {
             val r = ZonedDateTime.of(date, t.toLocalTime(), ZoneOffset.UTC)
             GoTime.checkRange(GoTime.toNanos(r))
         },
-        Builtin("time.diff", 2) { args ->
+        Builtin("time.diff", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null)), result = ArrayType(listOf(Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER), null))) { args ->
             var (t1, n1) = GoTime.timeArg(args[0], 1)
             var (t2, n2) = GoTime.timeArg(args[1], 2)
             if (n1 > n2) { val tt = t1; t1 = t2; t2 = tt }
@@ -84,7 +86,7 @@ internal object Time {
             if (month < 0) { month += 12; year-- }
             Arr(listOf(year, month, day, hour, min, sec).map { Num(it) })
         },
-        Builtin("test.sleep", 1) { args ->
+        Builtin("test.sleep", Type.function(Type.STRING, result = Type.NULL)) { args ->
             val ns = GoTime.parseDuration(args.str(0))
             Thread.sleep(ns.toLong() / 1_000_000)
             Null

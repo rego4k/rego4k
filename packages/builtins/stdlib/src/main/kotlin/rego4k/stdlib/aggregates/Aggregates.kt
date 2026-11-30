@@ -1,5 +1,6 @@
 package rego4k.stdlib.aggregates
 
+import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.stdlib.numbers.Numbers
 import rego4k.values.*
@@ -42,7 +43,7 @@ internal object Aggregates {
     }
 
     val all = listOf(
-        Builtin("count", 1) { args ->
+        Builtin("count", Type.function(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = Type.NUMBER)) { args ->
             when (val c = args[0]) {
                 is Arr -> Num(c.size)
                 is Obj -> Num(c.size)
@@ -51,13 +52,13 @@ internal object Aggregates {
                 else -> throw typeError(1, c, "array", "object", "set", "string")
             }
         },
-        Builtin("sum", 1) { args -> sumOf(numbers(args)) },
-        Builtin("product", 1) { args -> productOf(numbers(args)) },
-        Builtin("max", 1) { args -> collection(args, 0).maxOrNull() },
-        Builtin("min", 1) { args -> collection(args, 0).minOrNull() },
-        Builtin("sort", 1) { args -> Arr(collection(args, 0).sorted()) },
-        Builtin("internal.member_2", 2) { args -> Bool(memberOf(args[0], args[1])) },
-        Builtin("internal.member_3", 3) { args ->
+        Builtin("sum", Type.function(Type.anyOf(Type.arrayOf(Type.NUMBER), Type.setOf(Type.NUMBER)), result = Type.NUMBER)) { args -> sumOf(numbers(args)) },
+        Builtin("product", Type.function(Type.anyOf(Type.arrayOf(Type.NUMBER), Type.setOf(Type.NUMBER)), result = Type.NUMBER)) { args -> productOf(numbers(args)) },
+        Builtin("max", Type.function(Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = Type.ANY)) { args -> collection(args, 0).maxOrNull() },
+        Builtin("min", Type.function(Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = Type.ANY)) { args -> collection(args, 0).minOrNull() },
+        Builtin("sort", Type.function(Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = Type.arrayOf(Type.ANY))) { args -> Arr(collection(args, 0).sorted()) },
+        Builtin("internal.member_2", Type.function(Type.ANY, Type.ANY, result = Type.BOOLEAN)) { args -> Bool(memberOf(args[0], args[1])) },
+        Builtin("internal.member_3", Type.function(Type.ANY, Type.ANY, Type.ANY, result = Type.BOOLEAN)) { args ->
             val coll = args[2]
             Bool(coll.index(args[0])?.let { it == args[1] } ?: false)
         },

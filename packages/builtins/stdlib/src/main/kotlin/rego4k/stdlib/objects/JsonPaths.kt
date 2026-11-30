@@ -1,5 +1,6 @@
 package rego4k.stdlib.objects
 
+import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
 
@@ -69,13 +70,13 @@ internal object JsonPaths {
     }
 
     val all = listOf(
-        Builtin("json.filter", 2) { args ->
+        Builtin("json.filter", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.anyOf(Type.arrayOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY)))), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val o = args.obj(0)
             val t = PathTree()
             parsePaths(args[1]).forEach { t.add(it) }
             filter(o, t)
         },
-        Builtin("json.remove", 2) { args ->
+        Builtin("json.remove", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.anyOf(Type.arrayOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY)))), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val o = args.obj(0)
             val t = PathTree()
             parsePaths(args[1]).forEach { t.add(it) }

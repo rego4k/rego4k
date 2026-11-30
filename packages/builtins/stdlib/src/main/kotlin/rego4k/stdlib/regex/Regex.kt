@@ -1,5 +1,6 @@
 package rego4k.stdlib.regex
 
+import rego4k.types.Type
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
@@ -65,25 +66,25 @@ internal object Regex {
     }
 
     val all = listOf(
-        Builtin("regex.match", 2) { args -> Bool(compile(args.str(0)).matcher(args.str(1)).find()) },
-        Builtin("regex.is_valid", 1) { args ->
+        Builtin("regex.match", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args -> Bool(compile(args.str(0)).matcher(args.str(1)).find()) },
+        Builtin("regex.is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args ->
             val s = args[0] as? Str ?: return@Builtin Bool.FALSE
             Bool(try { compile(s.value); true } catch (e: BuiltinException) { false })
         },
-        Builtin("regex.split", 2) { args ->
+        Builtin("regex.split", Type.function(Type.STRING, Type.STRING, result = Type.arrayOf(Type.STRING))) { args ->
             val p = compile(args.str(0))
             val s = args.str(1)
             Arr(p.split(s, -1).map { Str(it) })
         },
-        Builtin("regex.find_n", 3) { args ->
+        Builtin("regex.find_n", Type.function(Type.STRING, Type.STRING, Type.NUMBER, result = Type.arrayOf(Type.STRING))) { args ->
             val p = compile(args.str(0))
             Arr(findAll(p, args.str(1), args.int(2)).map { Str(it.group()) })
         },
-        Builtin("regex.find_all_string_submatch_n", 3) { args ->
+        Builtin("regex.find_all_string_submatch_n", Type.function(Type.STRING, Type.STRING, Type.NUMBER, result = Type.arrayOf(Type.arrayOf(Type.STRING)))) { args ->
             val p = compile(args.str(0))
             Arr(findAll(p, args.str(1), args.int(2)).map { m -> Arr((0..m.groupCount()).map { Str(m.group(it) ?: "") }) })
         },
-        Builtin("regex.replace", 3) { args ->
+        Builtin("regex.replace", Type.function(Type.STRING, Type.STRING, Type.STRING, result = Type.STRING)) { args ->
             val s = args.str(0)
             val p = compile(args.str(1))
             val repl = args.str(2)
@@ -104,7 +105,7 @@ internal object Regex {
             if (last <= s.length) sb.append(s, minOf(last, s.length), s.length)
             Str(sb.toString())
         },
-        Builtin("regex.template_match", 4) { args ->
+        Builtin("regex.template_match", Type.function(Type.STRING, Type.STRING, Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args ->
             val template = args.str(0)
             val value = args.str(1)
             val open = args.str(2)

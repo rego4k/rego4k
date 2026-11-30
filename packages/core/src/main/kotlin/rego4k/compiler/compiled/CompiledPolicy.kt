@@ -1,12 +1,18 @@
 package rego4k.compiler.compiled
 
 import rego4k.ast.RuleKind
+import rego4k.types.Type
+import rego4k.values.Value
 
 /**
  * The result of a compile: the rules of all the modules, in a tree that has the shape of the data document.
  * For example, the rule `allow` in `package authz` is at `root.children["authz"].children["allow"]`.
  */
-class CompiledPolicy(val root: RuleNode) {
+class CompiledPolicy(
+    val root: RuleNode,
+    /** The types of the rules, by their paths in the data document. The compiler examines the types of a query with them. */
+    val ruleTypes: Map<List<Value>, Type>,
+) {
 
     /**
      * The number of args of the user function [name], for example 2 for `data.example.f` with `f(x, y) := x + y`

@@ -1,0 +1,169 @@
+package rego4k.compiler.typecheck
+
+import rego4k.ast.terms.*
+import rego4k.types.ArrayType
+import rego4k.types.ObjectType
+import rego4k.types.SetType
+import rego4k.types.Type
+import rego4k.types.or
+import rego4k.types.select
+import rego4k.types.values
+import rego4k.values.Bool
+import rego4k.values.Num
+import rego4k.values.Str
+import rego4k.values.Value
+
+/**
+ * A tree of types, by the path of a ref (`TypeTree` in OPA). The children of the root have the names of the root vars:
+ * `data`, `input`, the first part of the name of each builtin, and the local vars. A node with a type is a leaf.
+ */
+internal class TypeTree {
+    var type: Type? = null
+    val children = LinkedHashMap<Value, TypeTree>()
+
+    val isLeaf get() = type != null
+
+    fun childOrNew(key: Value): TypeTree = children.getOrPut(key) { TypeTree() }
+
+    fun put(path: List<Value>, t: Type?) {
+        path.fold(this) { node, key -> node.childOrNew(key) }.type = t
+    }
+
+    /**
+     * Puts [t] at [path], and merges it with the types that are there. If a node on the path is an object type,
+     * [t] goes into the dynamic part of that object type (OPA's `Insert`).
+     */
+    fun insert(path: List<Term>, t: Type, env: TypeEnv) {
+        var node = this
+        path.forEachIndexed { i, term ->
+            val key = (term as Scalar).value
+            val child = node.children[key]
+            if (child == null) node = node.childOrNew(key) else {
+                val cv = child.type
+                if (cv is ObjectType && i + 1 < path.size) child.type = insertIntoObject(cv, path.drop(i + 1), t, env)
+                node = child
+            }
+        }
+        node.type = mergeTypes(node.type, t)
+        val merged = node.type
+        if (t is ObjectType && node.children.isNotEmpty() && merged is ObjectType) {
+            node.type = node.leaves().fold(merged) { o, (p, lt) -> insertIntoObject(o, p, lt, env) }
+        }
+    }
+
+    /** The paths below this node to the leaves, with their types. */
+    private fun leaves(): List<Pair<List<Term>, Type>> = children.flatMap { (k, c) ->
+        if (c.isLeaf) listOf(listOf<Term>(Scalar(k)) to c.type!!) else c.leaves().map { (p, t) -> (listOf<Term>(Scalar(k)) + p) to t }
+    }
+}
+
+private fun insertIntoObject(o: ObjectType, path: List<Term>, t: Type, env: TypeEnv): ObjectType {
+    if (path.isEmpty()) return o
+    val key = env.type(path[0])
+    val value: Type = if (path.size == 1) t else insertIntoObject(ObjectType(emptyList(), null), path.drop(1), t, env)
+    val dynamic = o.dynamic?.let { (k, v) -> or(k, key) to or(v, value) } ?: (key to value)
+    return ObjectType(o.static, dynamic)
+}
+
+/** The union of the types of two rules at one path (`mergeTypes` in OPA). */
+internal fun mergeTypes(a: Type?, b: Type?): Type? {
+    if (a == null) return b
+    if (b == null) return a
+    if (a is ObjectType && b is ObjectType && a.static.isEmpty() && b.static.isEmpty()) {
+        val ad = a.dynamic ?: return b
+        val bd = b.dynamic ?: return a
+        return ObjectType(emptyList(), or(ad.first, bd.first) to mergeTypes(ad.second, bd.second))
+    }
+    if (a is SetType && b is SetType) return SetType(or(a.of, b.of))
+    if (a is rego4k.types.AnyType && b !is rego4k.types.AnyType) return mergeTypes(b, a)
+    return or(a, b)
+}
+
+/**
+ * The types of the vars and the refs in one body (`TypeEnv` in OPA). A body of a closure wraps the environment of the
+ * body around it ([next]). [checker] examines the bodies of comprehensions to get their types.
+ */
+internal class TypeEnv(val next: TypeEnv?, val checker: TypeChecker) {
+    var tree = TypeTree()
+
+    /** The node that holds the types of the vars. A `with` modifier makes an environment that shares the vars of [next]. */
+    var vars = tree
+
+    fun wrap() = TypeEnv(this, checker)
+
+    fun wrapWith() = TypeEnv(this, checker).also { it.vars = vars }
+
+    fun putVar(name: String, t: Type?) {
+        vars.childOrNew(Str(name)).type = t
+    }
+
+    /** The type of the term [t], or null if it is unknown. */
+    fun type(t: Term): Type? = when (t) {
+        is Scalar -> Type.of(t.value)
+        is TemplateString -> Type.STRING
+        is ArrayTerm -> ArrayType(t.items.map(::type), null)
+        is ObjectTerm -> {
+            var dynamic: Pair<Type?, Type?>? = null
+            val static = t.entries.mapNotNull { (k, v) ->
+                if (k is Scalar) k.value to type(v) else { dynamic = type(k) to type(v); null }
+            }
+            ObjectType(static, dynamic)
+        }
+        is SetTerm -> SetType(t.items.fold(null as Type?) { r, x -> or(r, type(x)) })
+        is ArrayCompr -> checker.closure(this, t.body)?.let { ArrayType(emptyList(), it.type(t.head)) }
+        is SetCompr -> checker.closure(this, t.body)?.let { SetType(it.type(t.head)) }
+        is ObjectCompr -> checker.closure(this, t.body)?.let { ObjectType(emptyList(), it.type(t.key) to it.type(t.value)) }
+        is Ref -> refType(t)
+        is Var -> tree.children[Str(t.name)]?.type ?: next?.type(t)
+        is Call -> null
+    }
+
+    /** The type of the value of [ref]. A ref into `data` or `input` that this environment does not know has any type. */
+    fun refType(ref: Ref): Type? {
+        val head = ref.head as? Var ?: return selectRef(type(ref.head), ref.path)
+        val node = tree.children[Str(head.name)] ?: return fallback(ref)
+        return refType(node, ref, ref.path)
+    }
+
+    private fun fallback(ref: Ref): Type? = next?.refType(ref) ?: if (ref.headVar?.name in ROOTS) Type.ANY else null
+
+    private fun refType(node: TypeTree, ref: Ref, tail: List<Term>): Type? {
+        if (tail.isEmpty()) return extent(node)
+        val key = (tail[0] as? Scalar)?.value
+        if (node.isLeaf) {
+            key?.let { node.children[it] }?.let { return refType(it, ref, tail.drop(1)) }
+            return selectRef(node.type, tail)
+        }
+        if (key == null) return selectRef(extent(node), tail)
+        val child = node.children[key] ?: return fallback(ref)
+        return refType(child, ref, tail.drop(1))
+    }
+
+    /** The type of the whole document at [node]: its type if it is a leaf, or else an object of the types of its children. */
+    fun extent(node: TypeTree): Type? {
+        if (node.isLeaf) return node.type
+        val static = node.children.filterKeys { it is Str || it is Num || it is Bool }.map { (k, c) -> k to extent(c) }
+        return ObjectType(static, Type.STRING to Type.ANY)
+    }
+
+    companion object {
+        val ROOTS = setOf("data", "input")
+    }
+}
+
+/** The type at the end of the ref path [path] in a value of type [t]. A var in the path selects any element. */
+internal fun selectRef(t: Type?, path: List<Term>): Type? {
+    if (t == null || path.isEmpty()) return t
+    val head = path[0]
+    return if (head is Scalar) selectRef(select(t, head.value), path.drop(1))
+    else if (isEmptyCollection(t)) Type.ANY
+    else selectRef(values(t), path.drop(1))
+}
+
+/** True if [t] is the type of a collection that can hold nothing: `{}`, `[]` or `set()`. */
+internal fun isEmptyCollection(t: Type?): Boolean = when (t) {
+    is ObjectType -> t.static.isEmpty() && t.dynamic == null
+    is ArrayType -> t.static.isEmpty() && t.dynamic == null
+    is SetType -> t.of == null
+    else -> false
+}

@@ -2,24 +2,40 @@ package rego4k.builtins
 
 import rego4k.values.Value
 import rego4k.evaluator.invoke
+import rego4k.types.FunctionType
+import rego4k.types.Type
 
 /**
  * A builtin function. To create a builtin, use [Builtin.invoke] or [Builtin.generative].
  * A [Builtin.invoke] builtin gives one result or is undefined.
  * A [Builtin.generative] builtin gives any number of results, for example `walk`.
  *
+ * The [type] of a builtin declares the types of its arguments and of its result. The compiler examines each call
+ * of the builtin with it, as OPA's type checker does. A builtin that you make with an arity accepts arguments of
+ * any type and gives a result of any type:
+ * ```
+ * Builtin("hello", Type.function(Type.STRING, result = Type.STRING)) { args -> Str("hello ${args.str(0)}") }
+ * Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }   // (any, any, any) => any
+ * ```
+ *
  * To signal an error, an implementation throws [BuiltinException] or [OperandTypeException].
  * If strict builtin errors are not enabled, these errors make the call undefined.
  */
 class Builtin private constructor(
     val name: String,
-    /** The number of input arguments. A call can pass one more argument. The evaluator unifies that argument with the result. */
-    val arity: Int,
+    val type: FunctionType,
     internal val impl: (BuiltinContext, List<Value>) -> List<Value>,
 ) {
+    /** The number of input arguments. A call can pass one more argument. The evaluator unifies that argument with the result. */
+    val arity: Int get() = type.args.size
+
     companion object {
+        operator fun invoke(name: String, type: FunctionType, fn: BuiltinContext.(List<Value>) -> Value?): Builtin =
+            Builtin(name, type) { ctx, args -> listOfNotNull(ctx.fn(args)) }
+
+        /** A builtin with [arity] arguments of any type, and a result of any type. */
         operator fun invoke(name: String, arity: Int, fn: BuiltinContext.(List<Value>) -> Value?): Builtin =
-            Builtin(name, arity) { ctx, args -> listOfNotNull(ctx.fn(args)) }
+            invoke(name, Type.anyFunction(arity), fn)
 
         /**
          * Creates a builtin that gives any number of results. [fn] returns all the results of one call as a list.
@@ -29,10 +45,10 @@ class Builtin private constructor(
          *
          * For example, `walk(x, [path, value])` gives one result for each node of `x`:
          * ```
-         * Builtin.generative("walk", 1) { args -> nodesOf(args[0]) }
+         * Builtin.generative("walk", Type.function(Type.ANY, result = ArrayType(listOf(Type.arrayOf(Type.ANY), Type.ANY), null))) { args -> nodesOf(args[0]) }
          * ```
          */
-        fun generative(name: String, arity: Int, fn: BuiltinContext.(List<Value>) -> List<Value>): Builtin =
-            Builtin(name, arity) { ctx, args -> ctx.fn(args) }
+        fun generative(name: String, type: FunctionType, fn: BuiltinContext.(List<Value>) -> List<Value>): Builtin =
+            Builtin(name, type) { ctx, args -> ctx.fn(args) }
     }
 }

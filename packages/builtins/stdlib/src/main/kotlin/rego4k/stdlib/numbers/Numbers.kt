@@ -1,5 +1,6 @@
 package rego4k.stdlib.numbers
 
+import rego4k.types.Type
 import java.math.BigInteger
 import java.math.RoundingMode
 import rego4k.builtins.*
@@ -18,7 +19,7 @@ internal object Numbers {
     val plus = arith(BigInteger::add, GoFloat::add)
     val times = arith(BigInteger::multiply, GoFloat::mul)
 
-    private fun minus() = Builtin("minus", 2) { args ->
+    private fun minus() = Builtin("minus", Type.function(Type.anyOf(Type.NUMBER, Type.setOf(Type.ANY)), Type.anyOf(Type.NUMBER, Type.setOf(Type.ANY)), result = Type.anyOf(Type.NUMBER, Type.setOf(Type.ANY)))) { args ->
         val x = args[0]
         val y = args[1]
         when {
@@ -34,7 +35,7 @@ internal object Numbers {
         }
     }
 
-    private fun divide() = Builtin("div", 2) { args ->
+    private fun divide() = Builtin("div", Type.function(Type.NUMBER, Type.NUMBER, result = Type.NUMBER)) { args ->
         val x = args.num(0)
         val y = args.num(1)
         if (y.value.signum() == 0) throw BuiltinException("divide by zero")
@@ -44,7 +45,7 @@ internal object Numbers {
         else Num(GoFloat.toDecimal(GoFloat.quo(GoFloat.of(x.value), GoFloat.of(y.value))))
     }
 
-    private fun rem() = Builtin("rem", 2) { args ->
+    private fun rem() = Builtin("rem", Type.function(Type.NUMBER, Type.NUMBER, result = Type.NUMBER)) { args ->
         val x = args.num(0)
         val y = args.num(1)
         val xi = x.toBigIntegerOrNull()
@@ -54,21 +55,21 @@ internal object Numbers {
         Num(xi.rem(yi))
     }
 
-    private fun round(name: String, mode: RoundingMode) = Builtin(name, 1) { args ->
+    private fun round(name: String, mode: RoundingMode) = Builtin(name, Type.function(Type.NUMBER, result = Type.NUMBER)) { args ->
         Num(args.num(0).value.setScale(0, mode))
     }
 
     val all = listOf(
-        Builtin("plus", 2) { args -> plus(args.num(0), args.num(1)) },
+        Builtin("plus", Type.function(Type.NUMBER, Type.NUMBER, result = Type.NUMBER)) { args -> plus(args.num(0), args.num(1)) },
         minus(),
-        Builtin("mul", 2) { args -> times(args.num(0), args.num(1)) },
+        Builtin("mul", Type.function(Type.NUMBER, Type.NUMBER, result = Type.NUMBER)) { args -> times(args.num(0), args.num(1)) },
         divide(),
         rem(),
-        Builtin("abs", 1) { args -> Num(args.num(0).value.abs()) },
+        Builtin("abs", Type.function(Type.NUMBER, result = Type.NUMBER)) { args -> Num(args.num(0).value.abs()) },
         round("round", RoundingMode.HALF_UP),
         round("ceil", RoundingMode.CEILING),
         round("floor", RoundingMode.FLOOR),
-        Builtin("numbers.range", 2) { args ->
+        Builtin("numbers.range", Type.function(Type.NUMBER, Type.NUMBER, result = Type.arrayOf(Type.NUMBER))) { args ->
             val a = args.num(0).toBigIntegerOrNull() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number")
             val c = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
             val step = if (a <= c) BigInteger.ONE else BigInteger.ONE.negate()
@@ -77,7 +78,7 @@ internal object Numbers {
             while (if (step.signum() > 0) i <= c else i >= c) { out += Num(i); i += step }
             Arr(out)
         },
-        Builtin("numbers.range_step", 3) { args ->
+        Builtin("numbers.range_step", Type.function(Type.NUMBER, Type.NUMBER, Type.NUMBER, result = Type.arrayOf(Type.NUMBER))) { args ->
             val a = args.num(0).toBigIntegerOrNull() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number")
             val c = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
             val s = args.num(2).toBigIntegerOrNull() ?: throw OperandTypeException("operand 3 must be integer number but got floating-point number")
@@ -87,7 +88,7 @@ internal object Numbers {
             else { var i = a; while (i >= c) { out += Num(i); i -= s } }
             Arr(out)
         },
-        Builtin("rand.intn", 2) { args ->
+        Builtin("rand.intn", Type.function(Type.STRING, Type.NUMBER, result = Type.NUMBER)) { args ->
             val key = args.str(0)
             val n = args.int(1)
             memo.getOrPut(Triple("rand.intn", key, n)) {

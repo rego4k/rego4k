@@ -14,6 +14,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.collectVars
+import rego4k.compiler.resolution.UniqueNames
 
 /**
  * The rewrites that OPA does before its safety check, on a rule or a query as the parser gives it. The safety check
@@ -31,32 +32,32 @@ import rego4k.ast.traversals.collectVars
  * - The head of a comprehension with a ref or a closure moves into the body of the comprehension.
  *
  * The new vars start with `$`, so that no error shows them. For `not expr`, the new expressions come before the negated expression,
- * as in OPA. An operand of `and` or `or` without braces only gets the new names of its vars.
+ * as in OPA. An operand of `and` or `or` without braces that expands to more than one expression becomes a block.
  */
-internal class Expansion(private val globals: Map<String, Ref>) {
-    private var next = 0
+internal class Expansion(private val globals: Map<String, Ref>, private val names: UniqueNames) {
 
     /** For each enclosing body, its local vars and their unique names. A body adds each declaration when it comes to it. */
     private val scopes = ArrayDeque<MutableMap<String, String>>()
 
-    private fun fresh() = Var("\$e${next++}")
+    /** For each new var, the term that it stands for. An error shows the term in place of the var. */
+    val subjects = HashMap<String, Term>()
 
-    private fun unique(name: String) = "$name\$e${next++}"
+    private fun fresh(subject: Term) = Var("\$e${names.next()}").also { subjects[it.name] = subject }
 
-    /** The body of a branch of a rule with the terms of its head that OPA moves into the body, and the head terms that stay. */
-    fun rule(rule: Rule.Defined): Pair<Body, List<Term>> {
+    private fun unique(name: String) = "$name\$e${names.next()}"
+
+    /** A branch of a rule with the terms of its head that OPA moves into the body. The head keeps the name of the rule. */
+    fun rule(rule: Rule.Defined): Rule.Defined {
         val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { collectVars(it, s, includeClosures = false) } }
         scopes.addLast(args.associateWithTo(mutableMapOf()) { it })
         val body = exprs(rule.body).toMutableList()
         val head = rule.head
         val location = rule.location
+        fun evaluated(t: Term) = term(t, location, body).let { if (requiresEval(it)) hoist(it, location, body) else it }
         val path = head.ref.path.map { t -> term(t, location, body).let { if (it is Var || it is Scalar) it else hoist(it, location, body) } }
-        val keyValue = listOfNotNull(head.key, head.value).map { t ->
-            val out = term(t, location, body)
-            if (requiresEval(out)) hoist(out, location, body) else out
-        }
+        val expanded = head.copy(ref = Ref(head.ref.head, path), key = head.key?.let(::evaluated), value = head.value?.let(::evaluated))
         scopes.removeLast()
-        return body to path + keyValue
+        return rule.copy(head = expanded, body = body, elseRule = null)
     }
 
     /** A query: a body at the top level. */
@@ -122,7 +123,7 @@ internal class Expansion(private val globals: Map<String, Ref>) {
             }
             is SomeIn -> TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(term(k.value, e.location, extras), term(someInRef(k), e.location, extras)), e.location))
             is Every -> {
-                val domain = fresh()
+                val domain = fresh(k.domain)
                 expr(eq(domain, k.domain, e.location).copy(with = withs)).forEach { extras += it }
                 val keyValue = mutableSetOf<String>().also { s -> listOfNotNull(k.key, k.value).forEach { patternVars(it, s) } }
                 scopes.addLast(keyValue.associateWithTo(mutableMapOf()) { unique(it) })
@@ -135,7 +136,8 @@ internal class Expansion(private val globals: Map<String, Ref>) {
                 else -> expr(k.expr).let { exprs -> extras += exprs.dropLast(1); Not(exprs.last()) }
             }
             is Logic -> {
-                fun operand(op: Expr) = (op.kind as? Block)?.let { op.copy(kind = Block(body(it.body))) } ?: renamed(op)
+                fun operand(op: Expr) = (op.kind as? Block)?.let { op.copy(kind = Block(body(it.body))) }
+                    ?: expr(op).let { if (it.size == 1) it.single() else Expr(Block(it), location = op.location) }
                 when (k) {
                     is Logic.And -> Logic.And(operand(k.left), operand(k.right))
                     is Logic.Or -> Logic.Or(operand(k.left), operand(k.right))
@@ -160,7 +162,7 @@ internal class Expansion(private val globals: Map<String, Ref>) {
         is Var -> if (t.isWildcard) t else name(t)
         is Call -> {
             val call = Call(operator(t.op), t.args.map { term(it, location, support) }, t.location)
-            val out = fresh()
+            val out = fresh(call)
             support += Expr(TermExpr(Call(call.op, call.args + out, call.location)), location = location)
             out
         }
@@ -184,7 +186,7 @@ internal class Expansion(private val globals: Map<String, Ref>) {
         is Scalar -> t
     }
 
-    /** An operand of `and` or `or` without braces, with the new names of its vars and nothing else. */
+    /** An expression of a template string, with the new names of its vars and nothing else. */
     private fun renamed(e: Expr): Expr = e.copy(
         kind = when (val k = e.kind) {
             is TermExpr -> TermExpr(renamed(k.term))
@@ -220,7 +222,7 @@ internal class Expansion(private val globals: Map<String, Ref>) {
     }
 
     /** A new var, and the expression `var = t` in [support]. */
-    private fun hoist(t: Term, location: Location?, support: MutableList<Expr>): Var = fresh().also { support += eq(it, t, location) }
+    private fun hoist(t: Term, location: Location?, support: MutableList<Expr>): Var = fresh(t).also { support += eq(it, t, location) }
 
     private fun eq(a: Term, b: Term, location: Location?) =
         Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(a, b), location)), location = location)

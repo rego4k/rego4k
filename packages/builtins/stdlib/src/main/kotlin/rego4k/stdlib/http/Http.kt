@@ -1,5 +1,6 @@
 package rego4k.stdlib.http
 
+import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.encodings.*
 import java.net.URI
@@ -23,7 +24,7 @@ internal object Http {
     private fun quoted(names: Collection<String>) = names.sorted().joinToString(", ", "{", "}") { "\"$it\"" }
 
     val all = listOf(
-        Builtin("http.send", 1) { args ->
+        Builtin("http.send", Type.function(Type.objectOf(Type.STRING, Type.ANY), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val req = args.obj(0)
             val keys = req.keys.map { (it as? Str)?.value ?: it.toString() }
             val invalid = keys.filter { it !in allowed }

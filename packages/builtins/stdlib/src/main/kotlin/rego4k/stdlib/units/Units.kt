@@ -1,5 +1,6 @@
 package rego4k.stdlib.units
 
+import rego4k.types.Type
 import java.math.BigDecimal
 import rego4k.builtins.*
 import rego4k.values.*
@@ -53,7 +54,7 @@ internal object Units {
     }
 
     val all = listOf(
-        Builtin("units.parse", 1) { args -> Num(parseUnits(args.str(0), false)) },
-        Builtin("units.parse_bytes", 1) { args -> Num(parseUnits(args.str(0), true)) },
+        Builtin("units.parse", Type.function(Type.STRING, result = Type.NUMBER)) { args -> Num(parseUnits(args.str(0), false)) },
+        Builtin("units.parse_bytes", Type.function(Type.STRING, result = Type.NUMBER)) { args -> Num(parseUnits(args.str(0), true)) },
     )
 }

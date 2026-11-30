@@ -120,6 +120,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - `values/`: The Rego values. `Value.kt` holds the sealed class, the OPA order and `index`. Each subclass
   (`Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj`, `SetV`) has its own file. `RegoText.kt` writes values as Rego source text.
 - `errors/`: `RegoException`, the error of a parse, a compile or an evaluation. It uses the OPA error codes.
+- `types/`: The types of values, as OPA's type checker sees them (`v1/types` in OPA). `Type.kt` has the scalar types and
+  the functions that make types (`Type.function`, `Type.arrayOf`, ...). Each composite type has its own file. `Types.kt` has
+  the operations of OPA on types (`or`, `keys`, `values`, `select`, ...).
 - `builtins/`: The API that a builtin uses. There is one file for each class: `Builtin`, `Builtins` (the builtins of
   an engine, by name), `BuiltinContext`, `BuiltinException`, `OperandTypeException` and `BuiltinHalt`.
   `Arguments.kt` holds the functions that read the arguments of a builtin, for example `args.str(0)`.
@@ -159,6 +162,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       `SafetyVars.kt` gives the vars that an expression reads and binds, as OPA's safety check sees them.
       `Expansion.kt` does the rewrites that OPA does before its safety check (for example, a nested call becomes
       an expression with an output var, and a declared var gets a unique name).
+  - `typecheck/`: OPA's type checker (`check.go` and `env.go` in OPA). It examines the rules after the rewrites of
+    `Expansion` and in the order of `UnsafeVars`, as OPA does.
+    - `RuleTypes.kt`: the types of the rules, in the order of their dependencies. A `CompiledPolicy` keeps them for the queries.
+    - `TypeChecker.kt`: the check of a body: calls, `=`, `in` and `with`. As in OPA, it does not examine the body of `every`.
+    - `TypeEnv.kt`: the types of vars and refs. `RefChecker.kt`: the keys of refs. `Unification.kt`: OPA's `unify1`,
+      `unify2` and `unifies`. `TypeErrors.kt`: the messages.
   - `compiled/`: the output of the compiler. The evaluator and tree shaking use only this package.
   - `resolution/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
     The compiler gives each local in a nested scope a unique name `name$N`.
@@ -242,7 +251,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   An extra arg is an output. The evaluator unifies it.
 - **Unification:** If one side can be evaluated, the evaluator evaluates it and matches the other side as a pattern. If not, the evaluator unifies arrays or objects element by element, with deferral.
 - **`every`:** As OPA does, the compiler binds the domain to a new var in an expression before `every`. Thus a ref in the domain can bind vars. If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
-- **Builtin API (public):** `Builtin(name, arity) { ctx, args -> Value? }`.
+- **Builtin API (public):** `Builtin(name, type) { ctx, args -> Value? }`, with a `FunctionType` from `rego4k.types`,
+  for example `Type.function(Type.STRING, result = Type.NUMBER)`. The compiler examines each call with the type.
+  - `Builtin(name, arity)` makes a builtin with arguments and a result of any type.
+  - Each builtin of the standard library has the type of OPA's `capabilities/v1.23.0.json`.
   - There is also a generative variant for `walk`.
   - `BuiltinException` and `OperandTypeException` are in the package `rego4k.builtins`.
 - **Arithmetic must give the same results as OPA** (see `v1/topdown/arithmetic.go`):

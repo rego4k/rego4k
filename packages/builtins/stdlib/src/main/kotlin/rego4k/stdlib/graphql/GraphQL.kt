@@ -1,5 +1,7 @@
 package rego4k.stdlib.graphql
 
+import rego4k.types.Type
+import rego4k.types.ArrayType
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.go.GoFmt
@@ -902,19 +904,19 @@ internal object GraphQL {
     private inline fun <T> gql(f: () -> T): T = try { f() } catch (e: GqlError) { throw BuiltinException(e.message) }
 
     val all = listOf(
-        Builtin("graphql.parse_query", 1) { args -> gql { toValue(parseQuery(args.str(0))) } },
-        Builtin("graphql.parse_schema", 1) { args -> gql { toValue(parseSchema(args.str(0))) } },
-        Builtin("graphql.schema_is_valid", 1) { args ->
+        Builtin("graphql.parse_query", Type.function(Type.STRING, result = Type.objectOf(Type.ANY, Type.ANY))) { args -> gql { toValue(parseQuery(args.str(0))) } },
+        Builtin("graphql.parse_schema", Type.function(Type.STRING, result = Type.objectOf(Type.ANY, Type.ANY))) { args -> gql { toValue(parseSchema(args.str(0))) } },
+        Builtin("graphql.schema_is_valid", Type.function(Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = Type.BOOLEAN)) { args ->
             Bool(try { loadSchema(schemaArg(args[0], 1)); true } catch (e: GqlError) { false })
         },
-        Builtin("graphql.is_valid", 2) { args ->
+        Builtin("graphql.is_valid", Type.function(Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = Type.BOOLEAN)) { args ->
             Bool(try {
                 val q = queryArg(args[0])
                 validateQuery(loadSchema(schemaArg(args[1], 2)), q)
                 true
             } catch (e: GqlError) { false })
         },
-        Builtin("graphql.parse_and_verify", 2) { args ->
+        Builtin("graphql.parse_and_verify", Type.function(Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = ArrayType(listOf(Type.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args ->
             try {
                 val q = queryArg(args[0])
                 val sd = schemaArg(args[1], 2)
@@ -922,7 +924,7 @@ internal object GraphQL {
                 Arr(listOf(Bool.TRUE, toValue(q), toValue(sd)))
             } catch (e: GqlError) { Arr(listOf(Bool.FALSE, Obj.EMPTY, Obj.EMPTY)) }
         },
-        Builtin("graphql.parse", 2) { args ->
+        Builtin("graphql.parse", Type.function(Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args ->
             gql {
                 val q = queryArg(args[0])
                 val sd = schemaArg(args[1], 2)

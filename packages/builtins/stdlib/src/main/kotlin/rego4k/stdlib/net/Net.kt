@@ -1,5 +1,7 @@
 package rego4k.stdlib.net
 
+import rego4k.types.Type
+import rego4k.types.ArrayType
 import java.math.BigInteger
 import rego4k.builtins.*
 import rego4k.values.*
@@ -195,15 +197,15 @@ internal object Net {
     }
 
     val all = listOf(
-        Builtin("net.cidr_contains", 2) { args ->
+        Builtin("net.cidr_contains", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args ->
             val a = cidrOrFail(args.str(0))
             Bool(containsNet(a, cidrOrIp(args.str(1))))
         },
-        Builtin("net.cidr_intersects", 2) { args ->
+        Builtin("net.cidr_intersects", Type.function(Type.STRING, Type.STRING, result = Type.BOOLEAN)) { args ->
             Bool(intersects(cidrOrFail(args.str(0)), cidrOrFail(args.str(1))))
         },
-        Builtin("net.cidr_is_valid", 1) { args -> Bool(parseCidr(args.str(0)) != null) },
-        Builtin("net.cidr_expand", 1) { args ->
+        Builtin("net.cidr_is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args -> Bool(parseCidr(args.str(0)) != null) },
+        Builtin("net.cidr_expand", Type.function(Type.STRING, result = Type.setOf(Type.STRING))) { args ->
             val s = args.str(0)
             val c = parseCidr(s) ?: throw BuiltinException("invalid CIDR address: $s")
             val size = c.ip.bytes.size
@@ -212,7 +214,7 @@ internal object Net {
             while (x <= c.last) { out += Str(format(toBytes(x, size))); x = x.add(BigInteger.ONE) }
             SetV(out)
         },
-        Builtin("net.cidr_contains_matches", 2) { args ->
+        Builtin("net.cidr_contains_matches", Type.function(Type.anyOf(Type.STRING, Type.arrayOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(Type.STRING, Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY)))), Type.anyOf(Type.STRING, Type.arrayOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(Type.STRING, Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY)))), result = Type.setOf(ArrayType(listOf(Type.ANY, Type.ANY), null)))) { args ->
             val a = elements(args[0], 1)
             val bs = elements(args[1], 2)
             val out = ArrayList<Value>()
@@ -222,7 +224,7 @@ internal object Net {
             }
             SetV(out)
         },
-        Builtin("net.cidr_merge", 1) { args ->
+        Builtin("net.cidr_merge", Type.function(Type.anyOf(Type.arrayOf(Type.anyOf(Type.STRING)), Type.setOf(Type.STRING)), result = Type.setOf(Type.STRING))) { args ->
             val items: List<Value> = when (val v = args[0]) {
                 is Arr -> v.items
                 is SetV -> v.toList()
@@ -240,7 +242,7 @@ internal object Net {
             }
             SetV(merge(cidrs).map { Str(it.toString()) })
         },
-        Builtin("net.lookup_ip_addr", 1) { args ->
+        Builtin("net.lookup_ip_addr", Type.function(Type.STRING, result = Type.setOf(Type.STRING))) { args ->
             val s = args.str(0)
             parseIp(s)?.let { return@Builtin SetV.of(Str(it.toString())) }
             val addrs = try { java.net.InetAddress.getAllByName(s) } catch (e: Exception) { throw BuiltinException("lookup $s: no such host") }

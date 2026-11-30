@@ -1,5 +1,7 @@
 package rego4k.builtins
 
+import rego4k.types.FunctionType
+
 /**
  * The builtins that an engine can call, by name. The engine has no other builtins: operators such as `==` and `+`
  * are builtins too. If two builtins have the same name, the later builtin replaces the earlier builtin.
@@ -24,6 +26,9 @@ package rego4k.builtins
 data class Builtins private constructor(private val byName: Map<String, Builtin>) {
     operator fun get(name: String): Builtin? = byName[name]
     operator fun contains(name: String) = name in byName
+
+    /** The type of each builtin, by name. */
+    val types: Map<String, FunctionType> get() = byName.mapValues { it.value.type }
 
     /** These builtins and [builtin]. If a builtin has the same name as [builtin], [builtin] replaces it. */
     operator fun plus(builtin: Builtin) = Builtins(byName + (builtin.name to builtin))

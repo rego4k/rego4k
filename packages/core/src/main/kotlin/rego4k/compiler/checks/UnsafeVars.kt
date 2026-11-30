@@ -2,6 +2,7 @@ package rego4k.compiler.checks
 
 import rego4k.ast.Body
 import rego4k.ast.Expr
+import rego4k.ast.With
 import rego4k.ast.Rule
 import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Every
@@ -16,42 +17,49 @@ import java.util.IdentityHashMap
 
 /**
  * OPA's safety check of rules and queries (`reorderBodyForSafety` and `checkSafetyRuleHeads` in OPA's compiler).
- * A var is safe if an expression binds it before an expression reads it. The check gives OPA's errors, but it does not order
- * the body: the resolution orders it later (`compiler/resolution/` and `compiler/safety/`). The check examines a rule as
- * the parser gives it, after the rewrites of [Expansion]. [globals] are the names of the rules and the imports of the module.
+ * A var is safe if an expression binds it before an expression reads it. The check examines a rule or a query after
+ * the rewrites of [Expansion]. It gives OPA's errors and OPA's order of the expressions. The type checker uses this order.
+ * rego4k evaluates another form of the rule, which the resolution orders (`compiler/resolution/` and `compiler/safety/`).
  *
  * The check finds an order in passes. In each pass, it adds each expression whose vars are safe, and the vars that
  * the expression binds become safe. When a pass adds nothing, the vars of the remaining expressions are unsafe.
  * Then the check examines each closure with the vars of the expressions before it.
  * [arity] gives the number of args of a function by its full name, or null for an unknown function.
  */
-internal class UnsafeVars(private val globals: Map<String, Ref>, private val arity: (String) -> Int?) {
+internal class UnsafeVars(private val arity: (String) -> Int?) {
+
+    /** A body in OPA's order, with its closures in order too, and the [errors] for its unsafe vars. */
+    class Checked(val body: Body, val errors: List<RegoException>)
+
+    /** The result of [reorder]: the expressions in order, and the unsafe vars of each expression. */
+    private class Ordered(val body: Body, val unsafe: IdentityHashMap<Expr, MutableSet<String>>)
 
     /**
-     * The errors of the vars in the head of one branch of [rule]: each var of the head must occur in the body
+     * The errors of the vars in the head of an expanded branch of a rule: each var of the head must occur in the body
      * outside closures and outside `not`, `and` and `or`, or in the parameters.
      */
     fun checkHead(rule: Rule.Defined): List<RegoException> {
-        val (body, headTerms) = Expansion(globals).rule(rule)
         val known = mutableSetOf<String>()
         rule.head.args?.forEach { allVars(it, known) }
-        body.forEach { e -> if (e.kind is Not || e.kind is Logic) e.with.forEach { withVars(it, arity, known) } else safetyVars(e, arity, known) }
-        val headVars = mutableSetOf<String>().also { s -> headTerms.forEach { headVars(it, s) } }
+        rule.body.forEach { e -> if (e.kind is Not || e.kind is Logic) e.with.forEach { withVars(it, arity, known) } else safetyVars(e, arity, known) }
+        val headVars = mutableSetOf<String>().also { s -> (rule.head.ref.path + listOfNotNull(rule.head.key, rule.head.value)).forEach { headVars(it, s) } }
         return (headVars - known - RESERVED).filterNot { isGenerated(it) }.sorted()
             .map { RegoException(RegoException.UNSAFE_VAR, "var ${displayName(it)} is unsafe", rule.location) }
     }
 
-    /** The errors of the body of one branch of [rule]: the vars of its parameters are safe. */
-    fun check(rule: Rule.Defined): List<RegoException> {
+    /** The body of an expanded branch of a rule: the vars of its parameters are safe. */
+    fun check(rule: Rule.Defined): Checked {
         val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { allVars(it, s) } }.filterNot { isWildcard(it) }
-        return errors(reorder(RESERVED + args, Expansion(globals).rule(rule).first))
+        return checked(reorder(RESERVED + args, rule.body))
     }
 
-    /** The errors of a query. */
-    fun check(query: Body): List<RegoException> = errors(reorder(RESERVED, Expansion(globals).query(query)))
+    /** An expanded query. */
+    fun check(query: Body): Checked = checked(reorder(RESERVED, query))
 
-    /** The unsafe vars of each expression of [body], and of the expressions of its closures. */
-    private fun reorder(globals: Set<String>, body: Body): IdentityHashMap<Expr, MutableSet<String>> {
+    private fun checked(ordered: Ordered) = Checked(ordered.body, errors(ordered.unsafe))
+
+    /** The expressions of [body] in a safe order, and the unsafe vars of each expression and of the expressions of its closures. */
+    private fun reorder(globals: Set<String>, body: Body): Ordered {
         val bodyVars = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, arity, s) } }
         val safe = bodyVars.filterTo(mutableSetOf()) { it in globals }
         val unsafe = IdentityHashMap<Expr, MutableSet<String>>()
@@ -85,52 +93,62 @@ internal class UnsafeVars(private val globals: Map<String, Ref>, private val ari
         } while (reordered.size > n)
 
         val closureGlobals = globals.toMutableSet()
-        reordered.forEachIndexed { i, e ->
+        val ordered = reordered.mapIndexed { i, e ->
             if (i > 0) safetyVars(reordered[i - 1], arity, closureGlobals)
-            Closures(e, closureGlobals, unsafe).visit(e)
+            Closures(e, closureGlobals, unsafe).expr(e)
         }
-        return unsafe
+        return Ordered(ordered + body.filter { it !in added }, unsafe)
     }
 
-    /** The check of the closures of [current], the expression of a body. The vars of [globals] are safe in them. */
+    /**
+     * The check of the closures of [current], the expression of a body. The vars of [globals] are safe in them.
+     * It gives the expression with its closures in order.
+     */
     private inner class Closures(val current: Expr, val globals: MutableSet<String>, val unsafe: IdentityHashMap<Expr, MutableSet<String>>) {
-        fun visit(e: Expr) {
-            val k = e.kind
-            when {
-                k is Every -> { listOfNotNull(k.key, k.value).forEach { allVars(it, globals) }; nested(emptySet(), k.body) }
-                k is Block -> nested(emptySet(), k.body)
-                k is Not -> k.expr.kind.let { inner -> if (inner is Block) nested(emptySet(), inner.body) else visit(k.expr) }
-                k is Logic -> listOf(k.left, k.right).forEach { op ->
-                    val kind = op.kind
-                    nested(emptySet(), if (kind is Block) kind.body else listOf(op))
+        fun expr(e: Expr): Expr = when (val k = e.kind) {
+            is Every -> {
+                listOfNotNull(k.key, k.value).forEach { allVars(it, globals) }
+                e.copy(kind = k.copy(body = nested(emptySet(), k.body)))
+            }
+            is Block -> e.copy(kind = Block(nested(emptySet(), k.body)))
+            is Not -> when (val inner = k.expr.kind) {
+                is Block -> e.copy(kind = Not(k.expr.copy(kind = Block(nested(emptySet(), inner.body)))))
+                else -> e.copy(kind = Not(expr(k.expr)))
+            }
+            is Logic -> {
+                fun operand(op: Expr) = when (val kind = op.kind) {
+                    is Block -> op.copy(kind = Block(nested(emptySet(), kind.body)))
+                    else -> nested(emptySet(), listOf(op)).single()
                 }
-                k is TermExpr -> visit(k.term)
-                k is SomeIn -> listOfNotNull(k.key, k.value, k.collection).forEach(::visit)
-                k is SomeDecl -> {}
+                e.copy(kind = when (k) {
+                    is Logic.And -> Logic.And(operand(k.left), operand(k.right))
+                    is Logic.Or -> Logic.Or(operand(k.left), operand(k.right))
+                })
             }
-            if (k !is Every && k !is Logic) e.with.forEach { visit(it.target); visit(it.value) }
+            is TermExpr -> e.copy(kind = TermExpr(term(k.term)), with = e.with.map { With(it.target, term(it.value)) })
+            is SomeIn, is SomeDecl -> e
         }
 
-        private fun visit(t: Term) {
-            when (t) {
-                is Var, is Scalar -> {}
-                is Ref -> { visit(t.head); t.path.forEach(::visit) }
-                is ArrayTerm -> t.items.forEach(::visit)
-                is SetTerm -> t.items.forEach(::visit)
-                is ObjectTerm -> t.entries.forEach { visit(it.first); visit(it.second) }
-                is Call -> { visit(t.op); t.args.forEach(::visit) }
-                is TemplateString -> t.parts.forEach { if (it is Term) visit(it); if (it is Expr) visit(it) }
-                is ArrayCompr -> nested(allVars(t.head), t.body)
-                is SetCompr -> nested(allVars(t.head), t.body)
-                is ObjectCompr -> nested(allVars(t.key) + allVars(t.value), t.body)
-            }
+        private fun term(t: Term): Term = when (t) {
+            is Var, is Scalar -> t
+            is Ref -> Ref(term(t.head), t.path.map(::term))
+            is ArrayTerm -> ArrayTerm(t.items.map(::term))
+            is SetTerm -> SetTerm(t.items.map(::term))
+            is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> term(k) to term(v) })
+            is Call -> Call(t.op, t.args.map(::term), t.location)
+            is TemplateString -> TemplateString(t.parts.map { if (it is Term) term(it) else if (it is Expr) expr(it) else it })
+            is ArrayCompr -> t.copy(body = nested(allVars(t.head), t.body))
+            is SetCompr -> t.copy(body = nested(allVars(t.head), t.body))
+            is ObjectCompr -> t.copy(body = nested(allVars(t.key) + allVars(t.value), t.body))
         }
 
-        /** Examines a closure [body]. The vars of its head [headVars] must occur in the body or be safe outside it. */
-        private fun nested(headVars: Set<String>, body: Body) {
+        /** Examines and orders a closure [body]. The vars of its head [headVars] must occur in the body or be safe outside it. */
+        private fun nested(headVars: Set<String>, body: Body): Body {
             val known = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, arity, s) } } + globals
             (headVars - known).takeIf { it.isNotEmpty() }?.let { unsafe.getOrPut(current) { mutableSetOf() } += it }
-            reorder(globals.toSet(), body).forEach { (e, vs) -> unsafe.getOrPut(e) { mutableSetOf() } += vs }
+            val ordered = reorder(globals.toSet(), body)
+            ordered.unsafe.forEach { (e, vs) -> unsafe.getOrPut(e) { mutableSetOf() } += vs }
+            return ordered.body
         }
     }
 

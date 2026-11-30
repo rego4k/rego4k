@@ -1,12 +1,13 @@
 package rego4k.yaml
 
+import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
 
 private val yamlBuiltins = Builtins.of(
-    Builtin("yaml.unmarshal", 1) { args -> Yaml.parse(args.str(0)) },
-    Builtin("yaml.marshal", 1) { args -> Str(Yaml.dump(args[0])) },
-    Builtin("yaml.is_valid", 1) { args ->
+    Builtin("yaml.unmarshal", Type.function(Type.STRING, result = Type.ANY)) { args -> Yaml.parse(args.str(0)) },
+    Builtin("yaml.marshal", Type.function(Type.ANY, result = Type.STRING)) { args -> Str(Yaml.dump(args[0])) },
+    Builtin("yaml.is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args ->
         val s = args[0] as? Str ?: return@Builtin Bool.FALSE
         Bool(try { Yaml.parse(s.value); true } catch (e: Exception) { false })
     },

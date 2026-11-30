@@ -1,5 +1,6 @@
 package rego4k.stdlib.providers
 
+import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.encodings.*
 import java.security.MessageDigest
@@ -23,7 +24,7 @@ internal object Providers {
     private val requiredConfig = listOf("aws_access_key", "aws_secret_access_key", "aws_service", "aws_region")
 
     val all = listOf(
-        Builtin("providers.aws.sign_req", 3) { args ->
+        Builtin("providers.aws.sign_req", Type.function(Type.objectOf(Type.STRING, Type.ANY), Type.objectOf(Type.STRING, Type.ANY), Type.NUMBER, result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val req = args.obj(0)
             val cfg = args.obj(1)
             val ts = args.num(2)
