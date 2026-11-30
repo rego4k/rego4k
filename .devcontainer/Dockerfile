@@ -54,5 +54,9 @@ COPY --from=go /usr/local/go /usr/local/go
 ENV PATH=/usr/local/go/bin:/home/${USERNAME}/go/bin:$PATH
 RUN mkdir -p /home/${USERNAME}/go && chown ${USERNAME}:${USERNAME} /home/${USERNAME}/go
 
+# Stop `git push` in the container. Push from the host. See block-git-push.sh.
+COPY block-git-push.sh /tmp/block-git-push.sh
+RUN /tmp/block-git-push.sh && rm /tmp/block-git-push.sh
+
 USER ${USERNAME}
 ENV DEVCONTAINER=true
