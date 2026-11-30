@@ -19,8 +19,7 @@ internal typealias ValueContinuation = (Value) -> Boolean
 /**
  * Evaluates compiled queries against a [CompiledPolicy], its base data and the given builtins.
  * The class holds the state. The other files of this package hold the evaluation as extension functions, one file
- * for each part: `Bodies.kt`, `Terms.kt`, `Documents.kt`, `Rules.kt`,
- * `Calls.kt` and `Unification.kt`.
+ * for each part: `Bodies.kt`, `With.kt`, `Terms.kt`, `Documents.kt`, `Rules.kt`, `Calls.kt` and `Unification.kt`.
  *
  * The evaluator uses continuation-passing style (CPS). An evaluation function does not return a list of solutions.
  * It calls a continuation `k` one time for each solution, then returns. For a body, `k` is a [Continuation], and the

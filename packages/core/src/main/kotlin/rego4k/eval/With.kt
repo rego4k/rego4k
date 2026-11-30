@@ -1,0 +1,91 @@
+package rego4k.eval
+
+import rego4k.ast.*
+import rego4k.ast.term.*
+import rego4k.values.*
+
+// `with` modifiers: for one expression, they replace part of the input, part of the data, or a function.
+
+/**
+ * Applies the `with` modifiers [withs], from index [i], to the context [inner]. Then calls [body] in the child context.
+ * The evaluator evaluates each `with` value in [outer], the context of the expression. Thus the value does not see
+ * the earlier modifiers of the same expression. If a value has more than one solution, [body] runs for each solution.
+ *
+ * ```rego
+ * allow with input.user as "bob" with data.roles.bob as "admin"
+ * # 1. Evaluate "bob" in outer. Make a child of inner where input.user is "bob".
+ * # 2. Evaluate "admin" in outer. Make a child of that child, with the data override (["roles", "bob"], "admin").
+ * # 3. Evaluate `allow` in the last child context.
+ *
+ * x := count([1, 2]) with count as 7          # x = 7: FunctionOverride.Constant(7)
+ * x := count([1, 2]) with count as sum        # x = 3: FunctionOverride.Function("sum")
+ * ```
+ */
+internal fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: Ctx, env: Env, body: (Ctx) -> Boolean): Boolean {
+    if (i == withs.size) return body(inner)
+    val w = withs[i]
+    val next = { c: Ctx -> applyWiths(withs, i + 1, outer, c, env, body) }
+    val function = overriddenFunction(w.target)
+    if (function != null) {
+        val replacement = functionReference(w.value, env)
+        if (replacement != null) {
+            return next(inner.child(functionOverrides = inner.functionOverrides + (function to FunctionOverride.Function(replacement))))
+        }
+        return evalTerm(w.value, outer, env) { v ->
+            next(inner.child(functionOverrides = inner.functionOverrides + (function to FunctionOverride.Constant(v))))
+        }
+    }
+    val path = w.target.path.map { (it as Scalar).value }
+    return evalTerm(w.value, outer, env) { v ->
+        next(
+            if (w.target.headVar!!.name == "input") inner.child(input = setPath(inner.input, path, v))
+            else inner.child(dataOverrides = inner.dataOverrides + (path to v))
+        )
+    }
+}
+
+/**
+ * The name of the function that a `with` [target] replaces, or null if the target is a part of `input` or `data`.
+ *
+ * ```rego
+ * with count as 7                          # "count": a builtin
+ * with data.example.check as mock_check    # "data.example.check": a user function
+ * with data.roles.bob as "admin"           # null: a part of data
+ * ```
+ */
+internal fun Evaluator.overriddenFunction(target: Ref): String? {
+    val head = (target.head as Var).name
+    val path = target.path.map { (it as Scalar).value }
+    return when {
+        head == "data" && isFunctionPath(path) -> "data." + path.joinToString(".") { (it as Str).value }
+        head != "data" && head != "input" -> refToName(target)
+        else -> null
+    }
+}
+
+/** Returns true if the rules at the data [path] are functions, for example `["example", "check"]` for `data.example.check`. */
+internal fun Evaluator.isFunctionPath(path: List<Value>): Boolean {
+    if (path.any { it !is Str }) return false
+    val node = root.find(path.map { (it as Str).value }) ?: return false
+    return node.rules.any { it.kind == RuleKind.FUNCTION }
+}
+
+/**
+ * If the `with` value [t] names a function (a user function or a builtin), returns its name. If not, returns null,
+ * and the `with` value is a constant.
+ *
+ * ```rego
+ * with data.example.check as mock_check    # "data.example.mock_check": the compiler resolved `mock_check`
+ * with count as sum                        # "sum"
+ * with http.send as custom.send            # "custom.send", if the engine has a builtin with this name
+ * with count as 7                          # null
+ * ```
+ */
+internal fun Evaluator.functionReference(t: Term, env: Env): String? = when {
+    t is Ref && t.headVar?.name == "data" && t.path.all { it is Scalar && it.value is Str } &&
+        isFunctionPath(t.path.map { (it as Scalar).value }) -> refToName(t)
+    t is Var && !env.isBound(t.name) && t.name in builtins -> t.name
+    t is Ref && t.headVar != null && !env.isBound(t.headVar!!.name) && t.path.all { it is Scalar && it.value is Str } &&
+        refToName(t) in builtins -> refToName(t)
+    else -> null
+}
