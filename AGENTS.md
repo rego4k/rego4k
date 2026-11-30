@@ -49,7 +49,7 @@ A small commit is easier to review and to understand. If a change is wrong, a sm
 
 Write all prose in Simplified Technical English (STE, ASD-STE100). This includes:
 - KDoc and code comments.
-- Markdown files, for example `HANDOFF.md` and `bench/README.md`.
+- Markdown files, for example `HANDOFF.md` and `.tools/bench/README.md`.
 - Commit messages.
 - Messages to the user.
 

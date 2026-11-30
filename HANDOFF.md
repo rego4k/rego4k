@@ -89,7 +89,7 @@ The modules are:
     - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
     - `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its comments, and the imports that it uses.
     - `ShakenData.kt` keeps only the reachable data.
-- `bench`: The benchmark (see below).
+- `.tools/bench`: The benchmark (see below).
 - `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
@@ -151,8 +151,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
   It is the only file in the root package `rego4k`.
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
 - `encoding/`: `JsonReader`/`JsonWriter` in `Json.kt` (JSON text, as Go's `encoding/json`).
-- `bench/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
-  - See `bench/README.md`.
+- `.tools/bench/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
+  - See `.tools/bench/README.md`.
   - The tools are in `.bench-tools/`. Git ignores this directory.
 
 ## Evaluator design notes (implemented)

@@ -34,7 +34,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | [`packages/yaml`](packages/yaml/README.md) | `rego4k-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
 | [`packages/bundles`](packages/bundles/README.md) | `rego4k-bundles` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`). |
-| [`bench`](bench/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
+| [`.tools/bench`](.tools/bench/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | `.tools/unused-code` | | The check that fails the build if a declaration has no use. |
 
 ## Decisions
@@ -131,7 +131,7 @@ In the last full run (1135 cases, 4 passes), the geometric mean of rego4k's time
 over the 732 cases that it supports without builtins from the host.
 
 These policies are small (microseconds for each evaluation), so the fixed cost of each evaluation is the largest part
-of the time. The results do not show the performance of large policies. See [bench/README.md](bench/README.md) for the method.
+of the time. The results do not show the performance of large policies. See [.tools/bench/README.md](.tools/bench/README.md) for the method.
 
 ## Build
 
