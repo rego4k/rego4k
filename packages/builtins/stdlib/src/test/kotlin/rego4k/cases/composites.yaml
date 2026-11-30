@@ -52,3 +52,31 @@ cases:
 - note: "composites/equal keys of an object: two constant keys"
   query: "y := {\"a\": 1, \"a\": 2}"
   want_result: [{"y": {"a": 2}}]
+- note: "composites/a set evaluates its items in the order of their terms"
+  modules:
+  - |
+    package p
+    c := x if some x in [1, 2]
+  query: "x := {input.nope, data.p.c}"
+  want_error_code: eval_conflict_error
+- note: "composites/an object evaluates its entries in the order of their keys"
+  modules:
+  - |
+    package p
+    c := x if some x in [1, 2]
+  query: "x := {\"b\": input.nope, \"a\": data.p.c}"
+  want_error_code: eval_conflict_error
+- note: "composites/an object evaluates a key before its value"
+  modules:
+  - |
+    package p
+    c := x if some x in [1, 2]
+  query: "x := {input.nope: data.p.c}"
+  want_result: []
+- note: "composites/an array evaluates its items in order"
+  modules:
+  - |
+    package p
+    c := x if some x in [1, 2]
+  query: "x := [input.nope, data.p.c]"
+  want_result: []
