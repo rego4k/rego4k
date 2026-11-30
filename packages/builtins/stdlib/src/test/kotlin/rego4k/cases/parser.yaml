@@ -198,3 +198,32 @@ cases:
     }
   query: "r := data.p.r"
   want_result: [{"r":[1]}]
+- note: "parser/a rule with empty parentheses is a constant, not a function"
+  modules:
+  - |
+    package p
+    default f() := 1
+    g() := 2
+    h() if true
+    i() := 3 if false
+    else := 4
+    r := [f, g, h, i]
+  query: "r := data.p.r"
+  want_result: [{"r":[1,2,true,4]}]
+- note: "parser/a call of a rule with empty parentheses is an undefined function"
+  modules:
+  - |
+    package p
+    g() := 2
+    r := g()
+  query: "r := data.p.r"
+  want_error_code: rego_type_error
+  want_error: "undefined function data.p.g"
+- note: "parser/a rule with only empty parentheses is a parse error"
+  modules:
+  - |
+    package p
+    f()
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "rule argument list must take at least one argument"

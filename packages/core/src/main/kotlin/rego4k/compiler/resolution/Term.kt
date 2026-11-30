@@ -70,10 +70,8 @@ private fun <T : Term> Resolver.comprehension(scope: Scope, resolve: (Scope) -> 
 
 /** The function that [call] calls: a user function (by its full ref) or a builtin. Throws a type error if there is none. */
 private fun Resolver.resolveOperator(op: Ref, call: Call): Ref {
-    val head = op.headVar!!.name
-    if (head == "data") return op
-    globals[head]?.let { return Ref(it.head, it.path + op.path) }
-    val name = refToName(op)
-    if (name == "eq" || name == "assign" || arity(name) != null) return op
+    val resolved = globals[op.headVar!!.name]?.let { Ref(it.head, it.path + op.path) } ?: op
+    val name = refToName(resolved)
+    if (name == "eq" || name == "assign" || arity(name) != null) return resolved
     throw RegoException(RegoException.TYPE, "undefined function $name", call.location)
 }

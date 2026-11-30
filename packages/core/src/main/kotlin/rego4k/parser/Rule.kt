@@ -9,6 +9,7 @@ import parser4k.map
 import parser4k.oneOf
 import parser4k.optional
 import rego4k.values.Bool
+import rego4k.errors.RegoException
 import rego4k.ast.Body
 import rego4k.ast.Head
 import rego4k.ast.Rule
@@ -31,9 +32,13 @@ internal val Grammar.defaultRule: Parser<Rule> by parser {
         val (_, _, ref, args, value) = out.payload
         val (assign, v) = value
         val span = Span(input.offset, out.nextInput.offset)
-        Output(Rule.Default(Head(ref, args, key = null, value = v, assign = assign), location = location(input.offset), span = span), out.nextInput)
+        val head = Head(ref, args?.let(::functionArgsOrNull), key = null, value = v, assign = assign)
+        Output(Rule.Default(head, location = location(input.offset), span = span), out.nextInput)
     }
 }
+
+/** The arguments of a function, or null if the rule is not a function. As in OPA, `f() := 1` is not a function. */
+private fun functionArgsOrNull(args: List<Term>): List<Term>? = args.ifEmpty { null }
 
 /**
  * A rule with a body: `p := v if { ... }`, `p contains x if { ... }`, `f(x) := y if { ... }`, `p if { ... }`, ...
@@ -45,11 +50,15 @@ internal val Grammar.definedRule: Parser<Rule> by parser {
         val loc = location(input.offset)
         val ref = headRef.parse(input) ?: return@Parser null
         var cur = ref.nextInput
-        val args = functionArgs.parse(cur)?.also { cur = it.nextInput }
+        val parens = functionArgs.parse(cur)?.also { cur = it.nextInput }
         val contains = inOrder(space, keyword("contains"), space, term).parse(cur)?.also { cur = it.nextInput }
         val value = headValue.parse(cur)?.also { cur = it.nextInput }
         val body = ruleBody.parse(cur)?.also { cur = it.nextInput }
-        if (args == null && contains == null && value == null && body == null) return@Parser fail(cur, "rule")
+        if (contains == null && value == null && body == null) {
+            if (parens == null) return@Parser fail(cur, "rule")
+            if (parens.payload.isEmpty()) throw RegoException.parse(loc, "rule argument list must take at least one argument")
+        }
+        val args = parens?.payload?.let(::functionArgsOrNull)
         val elses = mutableListOf<Else>()
         while (true) {
             val e = elseClause.parse(cur) ?: break
@@ -59,7 +68,7 @@ internal val Grammar.definedRule: Parser<Rule> by parser {
 
         val head = Head(
             ref = ref.payload,
-            args = args?.payload,
+            args = args,
             key = contains?.payload?.let { (_, _, _, key) -> key },
             value = value?.payload?.second,
             assign = value?.payload?.first ?: false,
