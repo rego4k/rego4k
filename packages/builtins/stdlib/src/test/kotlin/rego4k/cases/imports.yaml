@@ -23,3 +23,62 @@ cases:
   data: {"q":{"b":5}}
   query: "r := [data.p.r, data.p.s]"
   want_result: [{"r":[5,1]}]
+- note: "imports/an import path must start with data, input, future or rego"
+  modules:
+  - "package p\nimport foo.bar\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "unexpected import path, must begin with one of: {data, future, input, rego}, got: foo"
+- note: "imports/a key of an import path must be a string"
+  modules:
+  - "package p\nimport data.a[x]\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "unexpected var token: expecting string"
+- note: "imports/an import path cannot end with a keyword"
+  modules:
+  - "package p\nimport data.a.not\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "unexpected import path, must not end with a keyword, got: not"
+- note: "imports/an import path that ends with a keyword can have an alias"
+  modules:
+  - "package p\nimport data.a.not as n\nr := 1\n"
+  query: "x := data.p.r"
+  want_result: [{"x":1}]
+- note: "imports/a future import must import future.keywords"
+  modules:
+  - "package p\nimport future.foo\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "invalid import, must be `future.keywords`"
+- note: "imports/a future import of an unknown keyword is a parse error"
+  modules:
+  - "package p\nimport future.keywords.foo\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "unexpected keyword, must be one of [and contains every if in not or]"
+- note: "imports/a future import cannot have an alias"
+  modules:
+  - "package p\nimport future.keywords.in as x\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "`future` imports cannot be aliased"
+- note: "imports/a rego import must be rego.v1 or rego.v2"
+  modules:
+  - "package p\nimport rego.v3\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "invalid import `rego.v3`, must be one of: `rego.v1`, `rego.v2`"
+- note: "imports/a rego import cannot have an alias"
+  modules:
+  - "package p\nimport rego.v1 as v\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "`rego` imports cannot be aliased"
+- note: "imports/two imports with the same name are a compile error"
+  modules:
+  - "package p\nimport data.a as x\nimport data.b as x\n"
+  query: "true"
+  want_error_code: rego_compile_error
+  want_error: "import must not shadow import data.a as x"

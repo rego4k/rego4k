@@ -38,6 +38,7 @@ internal fun Grammar.parseModule(builtins: Builtins): Module {
     val (ref, statements) = parseAll(inOrder(pkg, zeroOrMore(inOrder(space, statement).map { (_, s) -> s }))).let { (ref, s) -> ref to s.flatten() }
     // A rule of a more body has no span and no annotations. The block above the statement belongs to the first rule.
     val annotations = annotations(listOf(packageSpan!!) + statements.filter { it !is Rule || it.span != null }, builtins)
+    checkImportNames(statements.filterIsInstance<Import>())
     return Module(
         pkg = ref,
         imports = statements.filterIsInstance<Import>(),
