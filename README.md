@@ -29,12 +29,12 @@ control, in a language and runtime that we know, is. See [Next](#next).
 
 | Module | Artifact | Contents |
 |---|---|---|
-| `packages/core` | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
-| `packages/stdlib` | `rego4k-stdlib` | OPA's standard library: `Builtins.stdlib`. |
-| `packages/yaml` | `rego4k-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
-| `packages/http4k` | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
-| `packages/bundles` | `rego4k-bundles` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`). |
-| `bench` | | The benchmark against native OPA and OPA's WebAssembly build. See [bench/README.md](bench/README.md). |
+| [`packages/core`](packages/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
+| [`packages/stdlib`](packages/stdlib/README.md) | `rego4k-stdlib` | OPA's standard library: `Builtins.stdlib`. |
+| [`packages/yaml`](packages/yaml/README.md) | `rego4k-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
+| [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
+| [`packages/bundles`](packages/bundles/README.md) | `rego4k-bundles` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`). |
+| [`bench`](bench/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | `.tools/unused-code` | | The check that fails the build if a declaration has no use. |
 
 ## Decisions
@@ -69,6 +69,10 @@ The conformance suite is the test of this. `./gradlew test` downloads it and run
 The engine works on `Value`s: `Null`, `Bool`, `Num` (an exact `BigDecimal`), `Str`, `Arr`, `Obj` and `SetV`.
 It does not read the application's JSON. Convert the documents at the edge of the application. `rego4k-http4k` does
 this for any http4k `Json`, so the application can keep its JSON library.
+
+`rego4k-http4k` takes advantage of http4k, which already abstracts away the JSON implementations. Thus rego4k supports
+all the JSON libraries that http4k supports (Jackson, Gson, Moshi, ...), now and in the future. We do not write the
+same adapter layer again ourselves.
 
 Rego also reads and writes JSON text inside a policy: `json.unmarshal`, `json.marshal`, JWTs, `http.send` and AWS
 signatures. For this text, core has its own `JsonReader` and `JsonWriter`. They copy Go's `encoding/json`: exact
