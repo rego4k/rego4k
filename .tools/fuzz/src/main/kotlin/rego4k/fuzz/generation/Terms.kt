@@ -123,9 +123,18 @@ private fun selections(type: Type?, levels: Int): List<Pair<List<Segment>, Type>
 
 private val IDENTIFIER = Regex("[a-z][a-z0-9_]*")
 
-/** The ref to [rule] from [scope]: its name in the same package, or the full ref `data.<pkg>.<name>`. */
-internal fun Generator.ruleRef(scope: Scope, rule: RuleSignature) =
-    if (scope.pkg == rule.pkg && chance(0.5)) rule.name else "data.${rule.pkg}.${rule.name}"
+/**
+ * The ref to [rule] from [scope]: its name in the same package, the name of an import and its name, or the full ref
+ * `data.<pkg>.<name>`.
+ */
+internal fun Generator.ruleRef(scope: Scope, rule: RuleSignature): String {
+    val import = imports[scope.pkg]?.get(rule.pkg)
+    return when {
+        scope.pkg == rule.pkg && chance(0.5) -> rule.name
+        import != null && chance(0.6) -> "$import.${rule.name}"
+        else -> "data.${rule.pkg}.${rule.name}"
+    }
+}
 
 /** A call of a builtin or of a function whose result fits [want], or null if there is none. */
 internal fun Generator.call(scope: Scope, want: Type, depth: Int): Term? {

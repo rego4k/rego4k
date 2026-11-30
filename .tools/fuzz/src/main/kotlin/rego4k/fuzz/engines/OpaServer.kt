@@ -16,6 +16,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.net.http.HttpTimeoutException
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -23,7 +24,7 @@ import java.util.concurrent.TimeUnit
  * For each case, it does these steps:
  * 1. It replaces the data document (`PUT /v1/data`).
  * 2. It adds the modules (`PUT /v1/policies/mN`). If a module needs a later module, it tries that module again
- *    after the others. If two modules need each other, OPA cannot add them one at a time. Then the case is unsupported.
+ *    after the others. If two modules need each other, OPA cannot add them one at a time. Then the outcome is [NEEDS_EACH_OTHER].
  * 3. It evaluates the query (`POST /v1/query`). The engine adds the expression `true` to the end of the query.
  *    If a query has only one expression, the query API returns the value of that expression, also if it is `false`.
  *    The conformance suite and rego4k do not do this: a `false` expression has no solution.
@@ -42,8 +43,13 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
     private var base = ""
     private var process = start()
 
+    /**
+     * Starts an OPA server on a free port. Two workers must not get the same port: else the server of the second
+     * worker cannot bind it and stops, and both workers send their cases to the first server. Thus each port is
+     * taken only one time in the process, and the server must still run after it is healthy.
+     */
     private fun start(): Process {
-        port = ServerSocket(0).use { it.localPort }
+        do port = ServerSocket(0).use { it.localPort } while (!TAKEN.add(port))
         base = "http://127.0.0.1:$port"
         val started = ProcessBuilder(opa.absolutePath, "run", "--server", "--addr", "127.0.0.1:$port",
             "--log-level", "error", "--disable-telemetry", "--skip-version-check")
@@ -54,6 +60,8 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
             check(System.nanoTime() < deadline) { "opa server did not become healthy" }
             Thread.sleep(10)
         }
+        Thread.sleep(100)
+        check(started.isAlive) { "opa exited with code ${started.exitValue()}" }
         return started
     }
 
@@ -89,29 +97,34 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
                 responses.filterValues { it.ok }.keys.forEach { put += "m${it.index}" }
                 val rejected = responses.filterValues { !it.ok }
                 if (rejected.size == pending.size) {
-                    return if (pending.size == 1) failure(rejected.values.first().body) else Outcome.Unsupported("modules that need each other")
+                    return if (pending.size == 1) opaFailure(rejected.values.first().body) else NEEDS_EACH_OTHER
                 }
                 pending = rejected.keys.toList()
             }
             val request = "{\"query\":${JsonWriter.write(Str(case.query + "\ntrue"), escapeHtml = false)}" + (case.input?.let { ",\"input\":$it" } ?: "") + "}"
             val response = send("POST", "/v1/query", request)
-            if (!response.ok) return failure(response.body)
+            if (!response.ok) return opaFailure(response.body)
             val rows = (JsonReader.parse(response.body) as Obj)["result"] as Arr?
             return Outcome.Solutions(SetV(rows?.items ?: emptyList()))
         } catch (_: HttpTimeoutException) {
             return Outcome.Unsupported("timeout")
         } finally {
-            if (process.isAlive) put.forEach { runCatching { send("DELETE", "/v1/policies/$it", "") } }
+            if (process.isAlive) delete(put)
         }
     }
 
-    /** Reads an error response. If it has no Rego error code, OPA could not run the case. */
-    private fun failure(body: String): Outcome {
-        val response = JsonReader.parse(body) as Obj
-        val error = ((response["errors"] as Arr?)?.items?.firstOrNull() ?: response) as Obj
-        val code = (error["code"] as Str).value
-        val message = (error["message"] as Str).value
-        return if (code.startsWith("rego_") || code.startsWith("eval_")) Outcome.Failure(code, message) else Outcome.Unsupported("$code: $message")
+    /**
+     * Deletes the modules [ids]. OPA rejects the deletion of a module that a remaining module needs. Thus the engine
+     * tries the rejected modules again after the others. If no module can go, the engine starts a new OPA process,
+     * so that no module of this case stays for the next case.
+     */
+    private fun delete(ids: List<String>) {
+        var pending = ids.reversed()
+        while (pending.isNotEmpty()) {
+            val rejected = pending.filter { !send("DELETE", "/v1/policies/$it", "").ok }
+            if (rejected.size == pending.size) return restart()
+            pending = rejected
+        }
     }
 
     private class Response(val status: Int, val body: String) {
@@ -128,5 +141,13 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
     override fun close() {
         process.destroy()
         if (!process.waitFor(5, TimeUnit.SECONDS)) process.destroyForcibly()
+    }
+
+    companion object {
+        /** The ports that the servers of this process use or used. */
+        private val TAKEN = ConcurrentHashMap.newKeySet<Int>()
+
+        /** The outcome of a case whose modules need each other. The server cannot add them one at a time. */
+        val NEEDS_EACH_OTHER = Outcome.Unsupported("modules that need each other")
     }
 }

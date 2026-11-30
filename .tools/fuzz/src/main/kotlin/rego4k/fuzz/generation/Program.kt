@@ -3,18 +3,22 @@ package rego4k.fuzz.generation
 import rego4k.fuzz.FuzzCase
 
 /**
- * A generated case: one module (`package p`) and a query. The terms are Rego text. The expressions, the rules and
- * the `with` modifiers are structured, so that the transformations and the shrinker can change them.
+ * A generated case: some modules and a query. The terms are Rego text. The expressions, the rules and the `with`
+ * modifiers are structured, so that the transformations and the shrinker can change them.
  * [queryVars] are the vars that the query binds at its top level. [input] and [data] are JSON text.
  */
-data class Program(val rules: List<Rule>, val query: List<Expr>, val queryVars: List<String>, val input: String?, val data: String) {
-    fun case(name: String) = FuzzCase(name, if (rules.isEmpty()) emptyList() else listOf(module()), render(query), input, data)
-
-    fun module() = "package $PACKAGE\n\n" + rules.joinToString("\n") { it.render() }
+data class Program(val modules: List<Module>, val query: List<Expr>, val queryVars: List<String>, val input: String?, val data: String) {
+    fun case(name: String) = FuzzCase(name, modules.filter { it.rules.isNotEmpty() }.map { it.render() }, render(query), input, data)
 
     companion object {
+        /** The main package. The transformation `in-rule` adds its rule to this package. */
         const val PACKAGE = "p"
     }
+}
+
+/** A module of the package [pkg]. Each import is the text after `import`, for example `data.lib.util as u`. */
+data class Module(val pkg: String, val imports: List<String>, val rules: List<Rule>) {
+    fun render() = "package $pkg\n\n" + imports.joinToString("") { "import $it\n" } + "\n" + rules.joinToString("\n") { it.render() }
 }
 
 /** A body, as Rego text: `a; b; c`. */

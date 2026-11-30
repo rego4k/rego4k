@@ -20,8 +20,10 @@ import kotlin.random.Random
  * The grammar prefers the constructs where the compiler must decide the order of the expressions and the safety of
  * the vars: refs with vars in composites, calls with an output argument, `some ... in`, `every`, comprehensions,
  * `not`, chains of `with` modifiers on overlapping paths, `else`, ref heads and functions.
- * The module defines the rules `r0`, `r1`, ... in `package p`. A rule uses only the rules before it, thus there is no recursion.
- * The base data is below `data.d`. It does not overlap the rules.
+ * The rules `r0`, `r1`, ... are in the [PACKAGES]. The module of a package imports some other packages, with or
+ * without an alias. A rule uses only the rules before it, thus there is no recursion.
+ * The base data is below `data.d` and `data.p.base`: the main package has both rules and base data.
+ * The input is mostly an object, but it can also be absent, `null`, an array or a scalar.
  *
  * `Expressions.kt` makes the bodies, and `Terms.kt` makes the terms.
  */
@@ -31,31 +33,45 @@ class Generator(internal val random: Random, internal val builtins: List<Builtin
     /** The documents that a ref can start at, for example `data.d` and `input`. */
     internal var roots: List<Pair<String, Document>> = emptyList()
 
+    /** For each package, the packages that its module imports, with the name of each import. */
+    internal var imports: Map<String, Map<String, String>> = emptyMap()
+
     private val signatures = mutableListOf<RuleSignature>()
     private var vars = 0
 
     fun program(): Program {
-        val data = Document.random(random, literals, 2)
-        val input = if (chance(0.8)) Document.random(random, literals, 2) else null
-        roots = listOfNotNull("data.d" to data, input?.let { "input" to it })
-        val rules = (0 until random.nextInt(0, 5)).flatMap { rules("r$it") }
+        val data = Document.obj(random, literals, 2)
+        val base = Document.obj(random, literals, 1)
+        val input = when (random.nextInt(20)) {
+            in 0..13 -> Document.obj(random, literals, 2)
+            in 14..15 -> null
+            16 -> Document("null", Type.NULL)
+            else -> Document.value(random, literals, 2)
+        }
+        roots = listOfNotNull("data.d" to data, "data.${Program.PACKAGE}.base" to base, input?.let { "input" to it })
+        imports = PACKAGES.associateWith { pkg -> PACKAGES.filter { it != pkg && chance(0.5) }.associateWith { it.substringAfterLast('.').let { last -> if (chance(0.5)) last else "l_$last" } } }
+        val rules = (0 until random.nextInt(0, 6)).map { n -> PACKAGES[if (chance(0.5)) 0 else random.nextInt(PACKAGES.size)].let { it to rules(it, "r$n") } }
         val scope = Scope(mutableMapOf(), signatures.toList(), pkg = null)
         val query = body(scope, 1, 3)
-        return Program(rules, query, scope.vars.keys.toList(), input?.json, "{\"d\":${data.json}}")
+        val modules = PACKAGES.map { pkg ->
+            Module(pkg, imports.getValue(pkg).map { (target, name) -> "data.$target" + if (name == target.substringAfterLast('.')) "" else " as $name" },
+                rules.filter { it.first == pkg }.flatMap { it.second })
+        }
+        return Program(modules, query, scope.vars.keys.toList(), input?.json, "{\"d\":${data.json},\"${Program.PACKAGE}\":{\"base\":${base.json}}}")
     }
 
     // --- Rules --------------------------------------------------------------------------------------------
 
     private enum class Kind { VALUE, BOOLEAN, SET, OBJECT, REF_HEAD, FUNCTION }
 
-    /** Returns one or more definitions of the rule [name], and sometimes a default rule. */
-    private fun rules(name: String): List<Rule> {
+    /** Returns one or more definitions of the rule [name] in the package [pkg], and sometimes a default rule. */
+    private fun rules(pkg: String, name: String): List<Rule> {
         val kind = Kind.entries.random(random)
         val type = if (kind == Kind.BOOLEAN) Type.BOOLEAN else valueType()
         val params = if (kind == Kind.FUNCTION) List(random.nextInt(1, 3)) { valueType() } else null
         val refHead = REF_HEADS.random(random)
-        val definitions = (0 until if (chance(0.3)) 2 else 1).map { definition(name, kind, type, params, refHead.first) }
-        signatures += RuleSignature(Program.PACKAGE, name, refType(kind, type, refHead.second), params)
+        val definitions = (0 until if (chance(0.3)) 2 else 1).map { definition(pkg, name, kind, type, params, refHead.first) }
+        signatures += RuleSignature(pkg, name, refType(kind, type, refHead.second), params)
         val default = when {
             kind in setOf(Kind.VALUE, Kind.BOOLEAN) && chance(0.3) -> Rule("default $name := ${constant(type).text}", null)
             kind == Kind.FUNCTION && chance(0.2) -> Rule("default $name(${params!!.joinToString(", ") { "_" }}) := ${constant(type).text}", null)
@@ -64,8 +80,8 @@ class Generator(internal val random: Random, internal val builtins: List<Builtin
         return definitions + listOfNotNull(default)
     }
 
-    private fun definition(name: String, kind: Kind, type: Type, params: List<Type>?, refHead: String): Rule {
-        val parameters = Scope(mutableMapOf(), signatures.toList(), Program.PACKAGE)
+    private fun definition(pkg: String, name: String, kind: Kind, type: Type, params: List<Type>?, refHead: String): Rule {
+        val parameters = Scope(mutableMapOf(), signatures.toList(), pkg)
         val args = params?.map { parameter(parameters, it) }
         val scope = parameters.child()
         val body = body(scope, if (kind == Kind.BOOLEAN) 1 else 0, 2)
@@ -120,6 +136,9 @@ class Generator(internal val random: Random, internal val builtins: List<Builtin
     internal companion object {
         /** The probability that a term breaks the rules of safety or of types on purpose. */
         const val FAULT = 0.002
+
+        /** The packages of the rules. The first one is the main package. */
+        val PACKAGES = listOf(Program.PACKAGE, "lib.util", "lib.helpers")
 
         val SCALARS = listOf(Type.NUMBER, Type.STRING, Type.BOOLEAN, Type.NULL)
 

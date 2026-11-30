@@ -11,7 +11,7 @@ package rego4k.fuzz.generation
  * - `swapped`: `a = b` becomes `b = a` in the query and in the rules.
  * - `withs-reversed`: the `with` modifiers of each expression in the opposite order. Modifiers on the same path
  *   must keep the last modifier, so this can change the result.
- * - `in-rule`: the query moves into the body of a rule `q`. The rule compiler and the query compiler must agree.
+ * - `in-rule`: the query moves into the body of a rule `q` of the main package. The rule compiler and the query compiler must agree.
  */
 val transformations: Map<String, (Program) -> Program?> = mapOf(
     "original" to { p -> p },
@@ -24,9 +24,14 @@ val transformations: Map<String, (Program) -> Program?> = mapOf(
     "withs-reversed" to { p -> p.mapExprs { it.withWiths(it.withs.reversed()) }.takeIf { it != p } },
     "in-rule" to { p ->
         val output = "[${p.queryVars.joinToString(", ")}]"
-        p.copy(rules = p.rules + Rule("q contains $output", p.query), query = listOf(Expr.Unification(output, "data.p.q[_]")))
+        val rule = Rule("q contains $output", p.query)
+        val modules = if (p.modules.any { it.pkg == Program.PACKAGE }) p.modules.map { if (it.pkg == Program.PACKAGE) it.copy(rules = it.rules + rule) else it }
+        else p.modules + Module(Program.PACKAGE, emptyList(), listOf(rule))
+        p.copy(modules = modules, query = listOf(Expr.Unification(output, "data.${Program.PACKAGE}.q[_]")))
     },
 )
 
-private fun Program.mapExprs(f: (Expr) -> Expr) =
-    copy(query = query.map(f), rules = rules.map { r -> r.copy(body = r.body?.map(f), elses = r.elses.map { e -> e.copy(body = e.body.map(f)) }) })
+private fun Program.mapExprs(f: (Expr) -> Expr) = copy(
+    query = query.map(f),
+    modules = modules.map { m -> m.copy(rules = m.rules.map { r -> r.copy(body = r.body?.map(f), elses = r.elses.map { e -> e.copy(body = e.body.map(f)) }) }) },
+)

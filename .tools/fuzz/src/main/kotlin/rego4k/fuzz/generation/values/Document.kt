@@ -14,7 +14,10 @@ import kotlin.random.Random
 data class Document(val json: String, val type: Type) {
     companion object {
         /** Makes a random object, with values of at most [depth] levels. */
-        fun random(random: Random, literals: Literals, depth: Int): Document = Maker(random, literals).obj(depth)
+        fun obj(random: Random, literals: Literals, depth: Int): Document = Maker(random, literals).obj(depth)
+
+        /** Makes a random value: a scalar, an array or an object, with at most [depth] levels. */
+        fun value(random: Random, literals: Literals, depth: Int): Document = Maker(random, literals).value(depth)
     }
 
     private class Maker(private val random: Random, private val literals: Literals) {

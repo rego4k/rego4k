@@ -43,13 +43,21 @@ together with `./gradlew check`.
 
 ### `generate` (default)
 
-`Generator.kt` makes a random program from a grammar of the core language. A program is one module (`package p`)
-with the rules `r0`, `r1`, ..., a query, random base data below `data.d`, and random input.
+`Generator.kt` makes a random program from a grammar of the core language. A program has these parts:
+- The rules `r0`, `r1`, ... in the packages `p`, `lib.util` and `lib.helpers`, with one module for each package.
+  A module imports some of the other packages, with or without an alias (`import data.lib.util as l_util`).
+  A rule can call a function or use a rule of another package, by its import or by its full ref.
+- A query.
+- Random base data below `data.d`, and below `data.p.base`. Thus the package `p` has both rules and base data.
+- A random input. It is mostly an object, but it can also be absent, `null`, an array or a scalar.
+
 The grammar prefers the parts of Rego where the compiler must find an order or examine safety:
 - refs with unbound vars, in composites and in patterns,
 - calls with an output argument, to builtins and to user functions,
 - `some ... in`, `every`, comprehensions and `not`,
-- chains of `with` modifiers on `input`, `data` and functions,
+- chains of `with` modifiers on `input`, `data`, builtins and functions, also functions of another package,
+- `x in xs` and `k, x in xs` as expressions,
+- `print` (rarely),
 - `else`, `default`, ref heads, partial rules and functions with patterns.
 
 The generator makes programs that OPA can compile, because a program with a compile error examines only the checks of
@@ -74,7 +82,7 @@ and the result type that OPA declares. Thus it also calls the builtins that rego
 - `time.now_ns` and `crypto.x509.parse_and_verify_certificates*` depend on the clock.
 - `rand.intn` and `uuid.rfc4122` give random results. `opa.runtime` depends on the OPA process.
 - `assign` and `eq` are the calls of `:=` and `=`. `internal.*` are calls that only the compiler makes.
-- The OPA server removes the calls of `print`.
+- `print`: the generator makes `print` expressions itself (see below).
 
 OPA rejects a deprecated builtin in a module. Thus a call uses a deprecated builtin only rarely.
 OPA has 207 builtins. In 10000 programs of seed 1, the generator calls each of the 191 builtins that it can call, and 186 of them in a
@@ -150,12 +158,18 @@ the input while the signature stays the same. The summary on stdout shows the fi
 ## Engines
 
 - `Rego4kEngine.kt`: rego4k with `Builtins.stdlib + Builtins.yaml`.
-- `OpaServer.kt`: one `opa run --server` process for each worker thread. For each case, the engine replaces the data,
-  adds the modules, evaluates the query with `POST /v1/query`, and deletes the modules.
+- `Opa.kt`: native OPA, the oracle. It uses one of these engines for each case:
+  - `OpaServer.kt`: one `opa run --server` process for each worker thread. For each case, the engine replaces the data,
+    adds the modules, evaluates the query with `POST /v1/query`, and deletes the modules. It is fast.
+    OPA rejects the deletion of a module that another module needs. Thus the engine deletes the modules again until
+    all are gone, or it starts a new server. Else a module of one case can change the outcome of the next case.
+  - `OpaEval.kt`: one `opa eval` process for each case (about 5 ms). `Opa.kt` uses it if the server cannot give the
+    correct outcome: the case calls `print` (the server removes the calls), its input is `null` (the server reads it as
+    no input), or its modules need each other (the server adds them one at a time).
 
 ## Limits
 
-- The generator does not make imports, more than one package, or `# METADATA`.
+- The generator does not make `# METADATA`.
 - The fuzzer does not compare error messages, and it does not compare strict builtin errors.
 - rego4k has the static checks of OPA (`compiler/checks/` and `compiler/typecheck/`), but some edge cases of the safety check and of
   the type checker are not the same. These make `ERROR_CODES` and `OPA_ERROR` groups.

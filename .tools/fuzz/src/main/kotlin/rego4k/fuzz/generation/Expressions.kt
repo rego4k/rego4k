@@ -48,7 +48,7 @@ private fun Generator.simple(scope: Scope): Expr = when (random.nextInt(18)) {
     5 -> term(scope, valueType(), 2).let { t -> pattern(scope, t.type).let { p -> if (chance(0.5)) Expr.Unification(p, t.text) else Expr.Unification(t.text, p) } }
     6 -> term(scope, Generator.SCALARS.random(random), 1).let { a -> Expr.Unification(a.text, term(scope, a.type, 1).text) }
     in 7..8 -> Expr.Text(comparison(scope))
-    9 -> Expr.Text(membership(scope))
+    9 -> Expr.Text(if (chance(0.25)) print(scope) else membership(scope, withKey = chance(0.3)))
     10 -> Expr.Text(term(scope, Type.BOOLEAN, 1).text)
     in 11..13 -> Expr.Text(callWithOutput(scope))
     14 -> Expr.Text("not " + negatable(scope.closed()))
@@ -61,11 +61,15 @@ private fun Generator.comparison(scope: Scope): String {
     return "${a.text} ${listOf("==", "!=", "<", "<=", ">", ">=").random(random)} ${term(scope, a.type, 1).text}"
 }
 
-/** `x in xs`: a term and a collection of terms of its type. */
-private fun Generator.membership(scope: Scope): String {
+/** `x in xs` or `k, x in xs`: terms and a collection of terms of their types. */
+private fun Generator.membership(scope: Scope, withKey: Boolean = false): String {
     val collection = term(scope, collectionType(), 1)
-    return "${term(scope, values(collection.type) ?: Type.ANY, 0).text} in ${collection.text}"
+    val key = if (withKey) "${term(scope, keys(collection.type) ?: Type.ANY, 0).text}, " else ""
+    return "$key${term(scope, values(collection.type) ?: Type.ANY, 0).text} in ${collection.text}"
 }
+
+/** `print` with one or two terms of any type. The OPA server removes `print`, so these cases run in `opa eval`. */
+private fun Generator.print(scope: Scope): String = "print(${List(random.nextInt(1, 3)) { term(scope.closed(), Type.ANY, 1).text }.joinToString(", ")})"
 
 /** An expression after `not`. It does not bind vars, because OPA does not permit it. */
 private fun Generator.negatable(scope: Scope): String = when (random.nextInt(4)) {
