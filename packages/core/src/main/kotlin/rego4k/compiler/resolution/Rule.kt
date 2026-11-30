@@ -8,6 +8,7 @@ import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.values.Str
 import rego4k.ast.traversals.collectVars
 import rego4k.evaluator.documents.isPattern
 import rego4k.parser.body
@@ -39,11 +40,13 @@ private fun Resolver.resolveHead(head: Head, args: List<Term>?, scope: Scope) = 
     value = head.value?.let { resolveTerm(it, scope) },
 )
 
-/** The full ref of a rule head: `p[x]` in `package a` is `data.a.p[x]`. */
+/**
+ * The full ref of a rule head: `p[x]` in `package a` is `data.a.p[x]`.
+ * As in OPA, an import does not change the head: after `import data.q.p`, the rule `p` is still `data.a.p`.
+ */
 private fun Resolver.resolveHeadRef(ref: Ref, scope: Scope): Ref {
-    val head = ref.headVar!!.name
-    val base = globals[head] ?: Ref(Var("data"), emptyList()) // This case does not occur for packages.
-    return Ref(base.head, base.path + ref.path.map { resolveTerm(it, scope) })
+    val base = (pkg!! + ref.headVar!!.name).map { Scalar(Str(it)) }
+    return Ref(Var("data"), base + ref.path.map { resolveTerm(it, scope) })
 }
 
 /**

@@ -15,7 +15,7 @@ import rego4k.compiler.safety.Safety
  *
  * [metadata] gives the values of `rego.metadata.chain()` and `rego.metadata.rule()`. A query has none.
  * [notBodies] is true if the module enables `not { }`. Then the resolver does not rewrite a `not` (see [rewriteNot]).
- * [inModule] is true for a rule of a module, and false for a query. OPA compiles the two in different ways (see [hoistNotRefs]).
+ * [pkg] is the path of the package of a rule of a module, and null for a query. OPA compiles the two in different ways (see [hoistNotRefs]).
  */
 internal class Resolver(
     val globals: Map<String, Ref>,
@@ -23,7 +23,7 @@ internal class Resolver(
     val names: UniqueNames,
     val metadata: RuleMetadata? = null,
     val notBodies: Boolean = false,
-    val inModule: Boolean = false,
+    val pkg: List<String>? = null,
 ) {
     val safety = Safety(arity)
 

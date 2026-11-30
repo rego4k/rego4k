@@ -74,7 +74,7 @@ internal fun Resolver.hoistNotRefs(e: Expr): Body = rewriteNot(e) { term, before
         else -> dynamics(t)
     }
     if (term is Call) {
-        val equality = term.opName == "eq" || term.opName == "assign" || (inModule && term.opName == "equal" && term.args.size == 2)
+        val equality = term.opName == "eq" || term.opName == "assign" || (pkg != null && term.opName == "equal" && term.args.size == 2)
         Call(term.op, term.args.map { if (equality) dynamicsIn(it) else dynamics(it) }, term.location)
     } else dynamicsIn(term)
 }

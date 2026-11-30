@@ -1,0 +1,25 @@
+# Import cases. The expected results come from OPA 1.23.0.
+cases:
+- note: "imports/an import does not change the path of a rule with the same name"
+  modules:
+  - |
+    package p
+    import data.a
+    import input.u
+    import data.q as x
+    a := 1
+    u := 2
+    x.y := 3
+  query: "r := data"
+  want_result: [{"r":{"p":{"a":1,"u":2,"x":{"y":3}}}}]
+- note: "imports/in a body, an import hides a rule with the same name"
+  modules:
+  - |
+    package p
+    import data.q.b
+    b := 1
+    r := b
+    s := data.p.b
+  data: {"q":{"b":5}}
+  query: "r := [data.p.r, data.p.s]"
+  want_result: [{"r":[5,1]}]

@@ -73,7 +73,7 @@ class Compiler(private val builtins: Map<String, FunctionType>) {
             val globals = moduleGlobals(module, globalsByPackage.getValue(pkg))
             val notBodies = module.imports.any { it.enablesNotBodies }
             for (rule in module.rules) {
-                val resolver = Resolver(globals, arity, names, metadata.of(pkg, rule), notBodies, inModule = true)
+                val resolver = Resolver(globals, arity, names, metadata.of(pkg, rule), notBodies, pkg)
                 val (resolved, chain) = try {
                     when (rule) {
                         is Rule.Default -> resolver.resolveDefault(rule) to emptyList()
