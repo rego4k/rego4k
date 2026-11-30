@@ -2,128 +2,53 @@ package rego4k.stdlib.objects
 
 import rego4k.types.Type
 import rego4k.types.ObjectType
-import java.math.BigInteger
 import rego4k.builtins.*
 import rego4k.values.*
 
-/** RFC 6902 JSON Patch for Rego values. Sets can be containers. */
+/** The builtins `json.patch` (RFC 6902, a port of `applyPatches` in OPA's `json.go`) and `json.pointer_escape`. */
 internal object JsonPatch {
-    class PatchError(msg: String) : Exception(msg)
+    private fun Obj.attribute(name: String): Value = this[name] ?: throw BuiltinException("missing required attribute '$name'")
 
-    private fun parsePath(v: Value?): List<String> = when (v) {
-        is Str -> {
-            val s = v.value
-            if (s.isEmpty()) emptyList()
-            else s.removePrefix("/").split('/').map { it.replace("~1", "/").replace("~0", "~") }
-        }
-        is Arr -> v.items.map { (it as? Str)?.value ?: it.toString() }
-        else -> throw PatchError("missing path")
-    }
-
-    private fun arrIndex(seg: String, size: Int, allowEnd: Boolean): Int {
-        if (allowEnd && seg == "-") return size
-        if (seg.isEmpty() || !seg.all { it in '0'..'9' } || (seg.length > 1 && seg[0] == '0')) throw PatchError("invalid index $seg")
-        val i = seg.toBigInteger()
-        if (i > BigInteger.valueOf((if (allowEnd) size else size - 1).toLong())) throw PatchError("index out of range")
-        return i.toInt()
-    }
-
-    private fun child(v: Value, seg: String): Value? = when (v) {
-        is Obj -> v[Str(seg)]
-        is Arr -> try { v[arrIndex(seg, v.size, false)] } catch (e: PatchError) { null }
-        is SetV -> v.firstOrNull { (it is Str && it.value == seg) || it.toString() == seg }
-        else -> null
-    }
-
-    fun get(doc: Value, path: List<String>): Value? {
-        var cur: Value? = doc
-        for (seg in path) cur = cur?.let { child(it, seg) }
-        return cur
-    }
-
-    /** Applies [f] to the parent container of [path]. Replaces the container with the result. */
-    private fun update(doc: Value, path: List<String>, f: (Value, String) -> Value): Value {
-        if (path.size == 1) return f(doc, path[0])
-        val seg = path[0]
-        val c = child(doc, seg) ?: throw PatchError("path does not exist")
-        val updated = update(c, path.subList(1, path.size), f)
-        return when (doc) {
-            is Obj -> doc.with(Str(seg), updated)
-            is Arr -> Arr(doc.items.toMutableList().also { it[arrIndex(seg, doc.size, false)] = updated })
-            is SetV -> SetV(doc.filter { it != c } + updated)
-            else -> throw PatchError("path does not exist")
-        }
-    }
-
-    private fun add(doc: Value, path: List<String>, value: Value): Value {
-        if (path.isEmpty()) return value
-        return update(doc, path) { parent, seg ->
-            when (parent) {
-                is Obj -> parent.with(Str(seg), value)
-                is Arr -> Arr(parent.items.toMutableList().also { it.add(arrIndex(seg, parent.size, true), value) })
-                is SetV -> {
-                    if (!((value is Str && value.value == seg) || value.toString() == seg)) throw PatchError("set key must match value")
-                    SetV(parent + value)
+    /** Applies the [patches] to [doc]. If a patch deletes the root, the result is undefined (OPA crashes). */
+    private fun apply(doc: Value, patches: List<Value>): Value? {
+        val tree = EditTree(doc)
+        for (patch in patches) {
+            if (patch !is Obj) throw BuiltinException("must be an array of JSON-Patch objects, but at least one element is not an object")
+            val pathValue = patch.attribute("path")
+            val op = patch.attribute("op") as? Str
+                ?: throw BuiltinException("attribute 'op' must be a string but found: ${patch.attribute("op").typeName}")
+            val path = JsonPaths.parsePath(pathValue)
+            when (op.value) {
+                "add" -> tree.insertAtPath(path, patch.attribute("value"))
+                "remove" -> tree.deleteAtPath(path)
+                "replace" -> {
+                    tree.deleteAtPath(path)
+                    tree.insertAtPath(path, patch.attribute("value"))
                 }
-                else -> throw PatchError("path does not exist")
-            }
-        }
-    }
-
-    private fun remove(doc: Value, path: List<String>): Value {
-        if (path.isEmpty()) throw PatchError("cannot remove root")
-        return update(doc, path) { parent, seg ->
-            when (parent) {
-                is Obj -> if (Str(seg) in parent) parent.without(Str(seg)) else throw PatchError("path does not exist")
-                is Arr -> Arr(parent.items.toMutableList().also { it.removeAt(arrIndex(seg, parent.size, false)) })
-                is SetV -> { val c = child(parent, seg) ?: throw PatchError("path does not exist"); SetV(parent.filter { it != c }) }
-                else -> throw PatchError("path does not exist")
-            }
-        }
-    }
-
-    fun apply(doc0: Value, patches: List<Value>): Value {
-        var doc = doc0
-        for (p in patches) {
-            val op = (p as? Obj)?.get("op") as? Str ?: throw PatchError("missing op")
-            val path = parsePath(p["path"])
-            doc = when (op.value) {
-                "add" -> add(doc, path, p["value"] ?: throw PatchError("missing value"))
-                "remove" -> remove(doc, path)
-                "replace" -> replace(doc, path, p["value"] ?: throw PatchError("missing value"))
                 "move" -> {
-                    val from = parsePath(p["from"])
-                    if (path.size > from.size && path.subList(0, from.size) == from) throw PatchError("cannot move into child")
-                    val v = get(doc, from) ?: throw PatchError("from does not exist")
-                    add(remove(doc, from), path, v)
+                    val from = JsonPaths.parsePath(patch.attribute("from"))
+                    val chunk = tree.renderAtPath(from)
+                    tree.deleteAtPath(from)
+                    tree.insertAtPath(path, chunk)
                 }
-                "copy" -> add(doc, path, get(doc, parsePath(p["from"])) ?: throw PatchError("from does not exist"))
-                "test" -> { if (get(doc, path) != (p["value"] ?: throw PatchError("missing value"))) throw PatchError("test failed"); doc }
-                else -> throw PatchError("unknown op ${op.value}")
+                "copy" -> tree.insertAtPath(path, tree.renderAtPath(JsonPaths.parsePath(patch.attribute("from"))))
+                "test" -> {
+                    val chunk = tree.renderAtPath(path)
+                    val expected = patch.attribute("value")
+                    if (chunk != expected) throw BuiltinException(
+                        "value from EditTree != patch value.\n\nExpected: ${RegoText.format(expected)}\n\nFound: ${chunk?.let(RegoText::format) ?: "<nil>"}"
+                    )
+                }
+                else -> throw BuiltinException("unrecognized op: '${op.value}'")
             }
         }
-        return doc
-    }
-
-    /** Sets an existing member in place. Unlike [add], it overwrites array elements and does not insert them. */
-    private fun replace(doc: Value, path: List<String>, value: Value): Value {
-        if (get(doc, path) == null) throw PatchError("path does not exist")
-        if (path.isEmpty()) return value
-        return update(doc, path) { parent, seg ->
-            when (parent) {
-                is Obj -> parent.with(Str(seg), value)
-                is Arr -> Arr(parent.items.toMutableList().also { it[arrIndex(seg, parent.size, false)] = value })
-                is SetV -> { val c = child(parent, seg); SetV(parent.filter { it != c } + value) }
-                else -> throw PatchError("path does not exist")
-            }
-        }
+        return tree.render()
     }
 
     val all = listOf(
         Builtin("json.pointer_escape", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
         Builtin("json.patch", Type.function(Type.ANY, Type.arrayOf(ObjectType(listOf(Str("op") to Type.STRING, Str("path") to Type.ANY), (Type.ANY to Type.ANY))), result = Type.ANY)) { args ->
-            val patches = args.arr(1).items
-            try { JsonPatch.apply(args[0], patches) } catch (e: JsonPatch.PatchError) { throw BuiltinException(e.message ?: "invalid patch") }
+            try { apply(args[0], args.arr(1).items) } catch (e: EditTree.EditError) { throw BuiltinException(e.message!!) }
         },
     )
 }

@@ -4,83 +4,83 @@ import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
 
-/** The builtins `json.filter` and `json.remove`. They keep or remove the values at a list of paths. */
+/**
+ * The builtins `json.filter` and `json.remove`, ports of `json.go` in OPA. They keep or remove the values at a list of paths.
+ * As in OPA, an array index in a path must be a string: the path `["a", 1]` does not select an element of an array.
+ */
 internal object JsonPaths {
-    /** Parses a path argument. The argument is "a/b/c" or ["a", "b", "c"]. */
-    private fun parsePaths(v: Value): List<List<Value>> {
-        val list = when (v) {
-            is Arr -> v.items
-            is SetV -> v.toList()
-            else -> throw OperandTypeException("operand 2 must be one of {set, array} but got ${v.typeName}")
-        }
-        return list.map { p ->
-            when (p) {
-                is Str -> p.value.trimStart('/').let { s -> if (s.isEmpty()) emptyList() else s.split('/').map { Str(it.replace("~1", "/").replace("~0", "~")) } }
-                is Arr -> p.items
-                else -> throw OperandTypeException("operand 2 must be one of {set, array} containing string paths or array of path segments but got ${p.typeName}")
-            }
-        }
+    /** The paths of operand 2 (OPA's `getJSONPaths`). */
+    fun parsePaths(v: Value): List<List<Value>> = when (v) {
+        is Arr -> v.items.map(::parsePath)
+        is SetV -> v.map(::parsePath)
+        else -> throw typeError(2, v, "set", "array")
     }
 
+    /** OPA's `parsePath`: a JSON pointer such as "a/b~1c", or an array of path segments. An empty string is the empty path. */
+    fun parsePath(path: Value): List<Value> = when (path) {
+        is Str -> if (path.value.isEmpty()) emptyList()
+        else path.value.trimStart('/').split('/').map { Str(it.replace("~1", "/").replace("~0", "~")) }
+        is Arr -> path.items
+        else -> throw OperandTypeException("operand 2 must be one of {set, array} containing string paths or array of path segments but got ${path.typeName}")
+    }
+
+    /**
+     * The paths as a tree (OPA's `pathsToObject`). A key without a subtree (null) selects the whole value at the key.
+     * A path below a selected key changes nothing, and a shorter path replaces the subtree of a longer path.
+     */
     private class PathTree {
-        val children = LinkedHashMap<Value, PathTree>()
-        var terminal = false
+        val children = LinkedHashMap<Value, PathTree?>()
+
         fun add(path: List<Value>) {
-            var t = this
-            for (p in path) { if (t.terminal) return; t = t.children.getOrPut(p) { PathTree() } }
-            t.terminal = true
-            t.children.clear()
+            if (path.isEmpty()) return
+            var node = this
+            for (key in path.dropLast(1)) {
+                if (node.children.containsKey(key) && node.children[key] == null) return
+                node = node.children.getOrPut(key) { PathTree() }!!
+            }
+            node.children[path.last()] = null
+        }
+
+        companion object {
+            fun of(paths: List<List<Value>>) = PathTree().also { tree -> paths.forEach(tree::add) }
         }
     }
 
-    private fun keyMatches(key: Value, pk: Value): Boolean = key == pk || (pk is Str && key is Num && pk.value == key.toString())
+    /** The key of an array element in a [PathTree]: its index as a string. */
+    private fun indexKey(i: Int) = Str(i.toString())
 
-    private fun filter(v: Value, t: PathTree): Value? {
-        if (t.terminal) return v
+    /** OPA's `jsonRemove`: removes the values that [paths] selects. */
+    private fun remove(v: Value, paths: PathTree): Value {
+        fun removeAt(x: Value, key: Value): Value? =
+            if (!paths.children.containsKey(key)) x else paths.children[key]?.let { remove(x, it) }
         return when (v) {
-            is Obj -> Obj(v.entries.mapNotNull { (k, x) ->
-                t.children.entries.firstOrNull { keyMatches(k, it.key) }?.value?.let { ct -> filter(x, ct)?.let { k to it } }
-            })
-            is Arr -> Arr(v.items.mapIndexedNotNull { i, x ->
-                t.children.entries.firstOrNull { keyMatches(Num(i), it.key) }?.value?.let { filter(x, it) }
-            })
-            is SetV -> SetV(v.mapNotNull { x -> t.children.entries.firstOrNull { keyMatches(x, it.key) }?.value?.let { filter(x, it) } })
-            else -> null
-        }
-    }
-
-    private fun remove(v: Value, t: PathTree): Value? {
-        if (t.terminal) return null
-        if (t.children.isEmpty()) return v
-        return when (v) {
-            is Obj -> Obj(v.entries.mapNotNull { (k, x) ->
-                val ct = t.children.entries.firstOrNull { keyMatches(k, it.key) }?.value
-                if (ct == null) k to x else remove(x, ct)?.let { k to it }
-            })
-            is Arr -> Arr(v.items.mapIndexedNotNull { i, x ->
-                val ct = t.children.entries.firstOrNull { keyMatches(Num(i), it.key) }?.value
-                if (ct == null) x else remove(x, ct)
-            })
-            is SetV -> SetV(v.mapNotNull { x ->
-                val ct = t.children.entries.firstOrNull { keyMatches(x, it.key) }?.value
-                if (ct == null) x else remove(x, ct)
-            })
+            is Obj -> Obj(v.entries.mapNotNull { (k, x) -> removeAt(x, k)?.let { k to it } })
+            is SetV -> SetV(v.mapNotNull { removeAt(it, it) })
+            is Arr -> Arr(v.items.mapIndexedNotNull { i, x -> removeAt(x, indexKey(i)) })
             else -> v
         }
     }
 
+    /** OPA's `filterObject`: keeps only the values that [paths] selects. */
+    private fun filter(v: Value, paths: PathTree?): Value {
+        if (paths == null) return v
+        fun has(key: Value) = paths.children.containsKey(key)
+        return when (v) {
+            is Obj -> Obj(v.entries.filter { has(it.key) }.map { (k, x) -> k to filter(x, paths.children[k]) })
+            is SetV -> SetV(v.filter(::has).map { filter(it, paths.children[it]) })
+            is Arr -> Arr(v.items.withIndex().filter { has(indexKey(it.index)) }.map { (i, x) -> filter(x, paths.children[indexKey(i)]) })
+            else -> v
+        }
+    }
+
+    private val pathsType = Type.anyOf(Type.arrayOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))))
+
     val all = listOf(
-        Builtin("json.filter", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.anyOf(Type.arrayOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY)))), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
-            val o = args.obj(0)
-            val t = PathTree()
-            parsePaths(args[1]).forEach { t.add(it) }
-            filter(o, t)
+        Builtin("json.filter", Type.function(Type.objectOf(Type.ANY, Type.ANY), pathsType, result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
+            filter(args.obj(0), PathTree.of(parsePaths(args[1])))
         },
-        Builtin("json.remove", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.anyOf(Type.arrayOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(Type.STRING, Type.arrayOf(Type.ANY)))), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
-            val o = args.obj(0)
-            val t = PathTree()
-            parsePaths(args[1]).forEach { t.add(it) }
-            remove(o, t)
+        Builtin("json.remove", Type.function(Type.objectOf(Type.ANY, Type.ANY), pathsType, result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
+            remove(args.obj(0), PathTree.of(parsePaths(args[1])))
         },
     )
 }

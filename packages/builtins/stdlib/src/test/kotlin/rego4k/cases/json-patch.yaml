@@ -1,0 +1,241 @@
+# The builtins json.filter, json.remove and json.patch (`json.go` and `internal/edittree` in OPA). The expected results come from OPA 1.23.0.
+cases:
+- note: "json.remove/json.remove({\"a\": [1, 2, 3]}, [[\"a\", 1]])"
+  query: "x := json.remove({\"a\": [1, 2, 3]}, [[\"a\", 1]])"
+  want_result:
+  - x: {"a": [1, 2, 3]}
+- note: "json.remove/json.remove({\"a\": [1, 2, 3]}, [\"a/1\"])"
+  query: "x := json.remove({\"a\": [1, 2, 3]}, [\"a/1\"])"
+  want_result:
+  - x: {"a": [1, 3]}
+- note: "json.remove/json.remove({\"a\": 1}, [\"/\"])"
+  query: "x := json.remove({\"a\": 1}, [\"/\"])"
+  want_result:
+  - x: {"a": 1}
+- note: "json.remove/json.remove({\"a\": {1, 2}}, [[\"a\", 1]])"
+  query: "x := json.remove({\"a\": {1, 2}}, [[\"a\", 1]])"
+  want_result:
+  - x: {"a": [2]}
+- note: "json.remove/json.remove({\"a\": {\"b\": 1, \"c\": 2}}, [\"a\", \"a/b\"])"
+  query: "x := json.remove({\"a\": {\"b\": 1, \"c\": 2}}, [\"a\", \"a/b\"])"
+  want_result:
+  - x: {}
+- note: "json.filter/json.filter({\"a\": [1, 2, 3]}, [[\"a\", 1]])"
+  query: "x := json.filter({\"a\": [1, 2, 3]}, [[\"a\", 1]])"
+  want_result:
+  - x: {"a": []}
+- note: "json.filter/json.filter({\"a\": [1, 2, 3]}, [\"a/1\", \"a/0\"])"
+  query: "x := json.filter({\"a\": [1, 2, 3]}, [\"a/1\", \"a/0\"])"
+  want_result:
+  - x: {"a": [1, 2]}
+- note: "json.filter/json.filter({\"a\": {1, 2}}, [[\"a\", 2]])"
+  query: "x := json.filter({\"a\": {1, 2}}, [[\"a\", 2]])"
+  want_result:
+  - x: {"a": [2]}
+- note: "json.patch/json.patch({\"a\": [1, 2]}, [{\"op\": \"add\", \"path\": \"/a/3\", \"value\": 3}])"
+  query: "x := json.patch({\"a\": [1, 2]}, [{\"op\": \"add\", \"path\": \"/a/3\", \"value\": 3}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: index for array insertion out of bounds"
+- note: "json.patch/json.patch({\"a\": [1, 2]}, [{\"op\": \"add\", \"path\": \"/a/01\", \"value\": 3}])"
+  query: "x := json.patch({\"a\": [1, 2]}, [{\"op\": \"add\", \"path\": \"/a/01\", \"value\": 3}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: leading zeros are not allowed in JSON paths"
+- note: "json.patch/json.patch({\"a\": [1, 2]}, [{\"op\": \"add\", \"path\": \"/a/-1\", \"value\": 3}])"
+  query: "x := json.patch({\"a\": [1, 2]}, [{\"op\": \"add\", \"path\": \"/a/-1\", \"value\": 3}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: index for array insertion out of bounds"
+- note: "json.patch/json.patch({\"a\": [1, 2]}, [{\"op\": \"add\", \"path\": \"/a/-\", \"value\": 3}])"
+  query: "x := json.patch({\"a\": [1, 2]}, [{\"op\": \"add\", \"path\": \"/a/-\", \"value\": 3}])"
+  want_result:
+  - x: {"a": [1, 2, 3]}
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"/b\"}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"/b\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: cannot delete child key \"b\" that does not exist"
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"replace\", \"path\": \"/b\", \"value\": 2}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"replace\", \"path\": \"/b\", \"value\": 2}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: cannot delete child key \"b\" that does not exist"
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"move\", \"from\": \"/a\", \"path\": \"/a/b\"}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"move\", \"from\": \"/a\", \"path\": \"/a/b\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: cannot unfold the already deleted scalar node for key \"a\""
+- note: "json.patch/json.patch({\"a\": {\"b\": 1}}, [{\"op\": \"move\", \"from\": \"/a\", \"path\": \"/a/c\"}])"
+  query: "x := json.patch({\"a\": {\"b\": 1}}, [{\"op\": \"move\", \"from\": \"/a\", \"path\": \"/a/c\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: cannot unfold the already deleted composite node for key \"a\""
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"test\", \"path\": \"/a\", \"value\": 2}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"test\", \"path\": \"/a\", \"value\": 2}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: value from EditTree != patch value.\n\nExpected: 2\n\nFound: 1"
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"bogus\", \"path\": \"/a\"}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"bogus\", \"path\": \"/a\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: unrecognized op: 'bogus'"
+- note: "json.patch/json.patch({\"a\": {1, 2}}, [{\"op\": \"add\", \"path\": \"/a/3\", \"value\": 3}])"
+  query: "x := json.patch({\"a\": {1, 2}}, [{\"op\": \"add\", \"path\": \"/a/3\", \"value\": 3}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: set key \"3\" does not equal value to be inserted 3"
+- note: "json.patch/json.patch({\"a\": {1, 2}}, [{\"op\": \"remove\", \"path\": \"/a/1\"}])"
+  query: "x := json.patch({\"a\": {1, 2}}, [{\"op\": \"remove\", \"path\": \"/a/1\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: cannot delete child key \"1\" that does not exist"
+- note: "json.patch/json.patch({\"a\": {1, 2}}, [{\"op\": \"remove\", \"path\": [\"a\", 1]}])"
+  query: "x := json.patch({\"a\": {1, 2}}, [{\"op\": \"remove\", \"path\": [\"a\", 1]}])"
+  want_result:
+  - x: {"a": [2]}
+- note: "json.patch/json.patch({\"a\": {1, 2}}, [{\"op\": \"add\", \"path\": [\"a\", 3], \"value\": 3}])"
+  query: "x := json.patch({\"a\": {1, 2}}, [{\"op\": \"add\", \"path\": [\"a\", 3], \"value\": 3}])"
+  want_result:
+  - x: {"a": [1, 2, 3]}
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"add\", \"value\": 5}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"add\", \"value\": 5}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: missing required attribute 'path'"
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"/a~\"}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"/a~\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: cannot delete child key \"a~\" that does not exist"
+- note: "json.patch/json.patch({\"a\": 1}, [{\"path\": \"/a\"}])"
+  query: "x := json.patch({\"a\": 1}, [{\"path\": \"/a\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: missing required attribute 'op'"
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"add\", \"path\": \"/b\"}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"add\", \"path\": \"/b\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: missing required attribute 'value'"
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"add\", \"path\": false}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"add\", \"path\": false}])"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "json.patch: operand 2 must be one of {set, array} containing string paths or array of path segments but got boolean"
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"/a\"},{\"op\": \"remove\", \"path\": \"/a\"}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"/a\"},{\"op\": \"remove\", \"path\": \"/a\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: cannot delete the already deleted scalar node for key \"a\""
+- note: "json.patch/json.patch({\"a\": {\"b\": 1}}, [{\"op\": \"remove\", \"path\": \"/a\"},{\"op\": \"remove\", \"path\": \"/a\"}])"
+  query: "x := json.patch({\"a\": {\"b\": 1}}, [{\"op\": \"remove\", \"path\": \"/a\"},{\"op\": \"remove\", \"path\": \"/a\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: cannot delete the already deleted composite node for key \"a\""
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"/a\"},{\"op\": \"add\", \"path\": \"/a\", \"value\": 2}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"remove\", \"path\": \"/a\"},{\"op\": \"add\", \"path\": \"/a\", \"value\": 2}])"
+  want_result:
+  - x: {"a": 2}
+- note: "json.patch/json.patch([1, 2], [{\"op\": \"replace\", \"path\": \"/-\", \"value\": 2}])"
+  query: "x := json.patch([1, 2], [{\"op\": \"replace\", \"path\": \"/-\", \"value\": 2}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: index for array delete out of bounds"
+- note: "json.patch/json.patch([1, 2], [{\"op\": \"replace\", \"path\": \"/0\", \"value\": 5}])"
+  query: "x := json.patch([1, 2], [{\"op\": \"replace\", \"path\": \"/0\", \"value\": 5}])"
+  want_result:
+  - x: [5, 2]
+- note: "json.patch/json.patch({1, 2}, [{\"op\": \"remove\", \"path\": [1]}])"
+  query: "x := json.patch({1, 2}, [{\"op\": \"remove\", \"path\": [1]}])"
+  want_result:
+  - x: [2]
+- note: "json.patch/json.patch({1, 2}, [{\"op\": \"remove\", \"path\": [1]},{\"op\": \"remove\", \"path\": [1]}])"
+  query: "x := json.patch({1, 2}, [{\"op\": \"remove\", \"path\": [1]},{\"op\": \"remove\", \"path\": [1]}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: cannot delete the already deleted scalar node for key 1"
+- note: "json.patch/json.patch({\"a\": {\"b\": 1}}, [{\"op\": \"copy\", \"from\": \"/a\", \"path\": \"/c\"},{\"op\": \"add\", \"path\": \"/c/d\", \"value\": 2}])"
+  query: "x := json.patch({\"a\": {\"b\": 1}}, [{\"op\": \"copy\", \"from\": \"/a\", \"path\": \"/c\"},{\"op\": \"add\", \"path\": \"/c/d\", \"value\": 2}])"
+  want_result:
+  - x: {"a": {"b": 1}, "c": {"b": 1, "d": 2}}
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"add\", \"path\": \"/a/b\", \"value\": 1}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"add\", \"path\": \"/a/b\", \"value\": 1}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: expected composite type, found value: 1 (type: ast.Number)"
+- note: "json.patch/json.patch({\"a\": {1, 2}}, [{\"op\": \"add\", \"path\": \"/a/x\", \"value\": 1}])"
+  query: "x := json.patch({\"a\": {1, 2}}, [{\"op\": \"add\", \"path\": \"/a/x\", \"value\": 1}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: set key \"x\" does not equal value to be inserted 1"
+- note: "json.patch/json.patch({\"a\": [1]}, [{\"op\": \"add\", \"path\": \"/a/x\", \"value\": 1}])"
+  query: "x := json.patch({\"a\": [1]}, [{\"op\": \"add\", \"path\": \"/a/x\", \"value\": 1}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: invalid string for indexing"
+- note: "json.patch/json.patch({\"a\": [1]}, [{\"op\": \"add\", \"path\": [\"a\", 1.5], \"value\": 1}])"
+  query: "x := json.patch({\"a\": [1]}, [{\"op\": \"add\", \"path\": [\"a\", 1.5], \"value\": 1}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: invalid number type for indexing"
+- note: "json.patch/json.patch({\"a\": [1]}, [{\"op\": \"add\", \"path\": [\"a\", true], \"value\": 1}])"
+  query: "x := json.patch({\"a\": [1]}, [{\"op\": \"add\", \"path\": [\"a\", true], \"value\": 1}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: invalid type for indexing"
+- note: "json.patch/json.patch({\"a\": [1]}, [{\"op\": \"add\", \"path\": \"/b/c\", \"value\": 1}])"
+  query: "x := json.patch({\"a\": [1]}, [{\"op\": \"add\", \"path\": \"/b/c\", \"value\": 1}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: path \"b\" does not exist in object term {\"a\": [1]}"
+- note: "json.patch/json.patch({\"a\": {1}}, [{\"op\": \"add\", \"path\": [\"a\", 2, \"c\"], \"value\": 1}])"
+  query: "x := json.patch({\"a\": {1}}, [{\"op\": \"add\", \"path\": [\"a\", 2, \"c\"], \"value\": 1}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: path 2 does not exist in set term {1}"
+- note: "json.patch/json.patch({\"a\": [1]}, [{\"op\": \"add\", \"path\": \"/a/5/c\", \"value\": 1}])"
+  query: "x := json.patch({\"a\": [1]}, [{\"op\": \"add\", \"path\": \"/a/5/c\", \"value\": 1}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: path 5 does not exist in array term [1]"
+- note: "json.patch/json.patch({\"a\": \"s\"}, [{\"op\": \"add\", \"path\": \"/a/5/c\", \"value\": 1}])"
+  query: "x := json.patch({\"a\": \"s\"}, [{\"op\": \"add\", \"path\": \"/a/5/c\", \"value\": 1}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: expected composite type for path \"5\", found value: \"s\" (type: ast.String)"
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"move\", \"path\": \"/b\"}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"move\", \"path\": \"/b\"}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: missing required attribute 'from'"
+- note: "json.patch/json.patch({\"a\": [1, {\"b\": 2}]}, [{\"op\": \"add\", \"path\": \"/a/1/c\", \"value\": 3}, {\"op\": \"remove\", \"path\": \"/a/0\"}])"
+  query: "x := json.patch({\"a\": [1, {\"b\": 2}]}, [{\"op\": \"add\", \"path\": \"/a/1/c\", \"value\": 3}, {\"op\": \"remove\", \"path\": \"/a/0\"}])"
+  want_result:
+  - x: {"a": [{"b": 2, "c": 3}]}
+- note: "json.patch/json.patch({\"a\": {\"b\": 1}}, [{\"op\": \"move\", \"from\": \"/a/b\", \"path\": \"/c\"}])"
+  query: "x := json.patch({\"a\": {\"b\": 1}}, [{\"op\": \"move\", \"from\": \"/a/b\", \"path\": \"/c\"}])"
+  want_result:
+  - x: {"a": {}, "c": 1}
+- note: "json.patch/json.patch({\"a\": {[1]}}, [{\"op\": \"remove\", \"path\": [\"a\", [1]]}])"
+  query: "x := json.patch({\"a\": {[1]}}, [{\"op\": \"remove\", \"path\": [\"a\", [1]]}])"
+  want_result:
+  - x: {"a": []}
+- note: "json.patch/json.patch({\"a\": {[1]}}, [{\"op\": \"add\", \"path\": [\"a\", [2]], \"value\": [2]}])"
+  query: "x := json.patch({\"a\": {[1]}}, [{\"op\": \"add\", \"path\": [\"a\", [2]], \"value\": [2]}])"
+  want_result:
+  - x: {"a": [[1], [2]]}
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"add\", \"path\": \"/\", \"value\": 2}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"add\", \"path\": \"/\", \"value\": 2}])"
+  want_result:
+  - x: {"": 2, "a": 1}
+- note: "json.patch/json.patch(1, [{\"op\": \"add\", \"path\": \"\", \"value\": 2}])"
+  query: "x := json.patch(1, [{\"op\": \"add\", \"path\": \"\", \"value\": 2}])"
+  want_result:
+  - x: 2
+- note: "json.patch/json.patch({\"a\": 1}, [{\"op\": \"test\", \"path\": \"/b\", \"value\": 2}])"
+  query: "x := json.patch({\"a\": 1}, [{\"op\": \"test\", \"path\": \"/b\", \"value\": 2}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: path \"b\" does not exist in object term {\"a\": 1}"
