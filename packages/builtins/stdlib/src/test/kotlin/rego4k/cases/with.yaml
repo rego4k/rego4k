@@ -255,3 +255,21 @@ cases:
 - note: "with/an undefined lazy value in a comprehension"
   query: "x := [k | k := 1 with input.a as data.q.r]"
   want_result: [{"x": [1]}]
+- note: "with/a later with replaces a lazy value below it without its evaluation"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+  query: "x := [1 | true with data.d as data.p.r with data.d.a.b as 1]"
+  want_result: [{"x": [1]}]
+- note: "with/a later with replaces a lazy value above it without its evaluation"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+  query: "x := [y | y := input with input.a as data.p.r with input as 3]"
+  want_result: [{"x": [3]}]

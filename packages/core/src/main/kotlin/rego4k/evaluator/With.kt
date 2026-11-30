@@ -10,7 +10,6 @@ import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.documents.setPath
 import rego4k.evaluator.documents.isLazy
-import rego4k.evaluator.documents.readLazy
 import rego4k.evaluator.contexts.LazyOverride
 import rego4k.parser.body
 import rego4k.parser.withs
@@ -24,7 +23,8 @@ import rego4k.parser.withs
  * A target in `input` or `data` with a key that is not a string is a conflict ("bad document path"), as in OPA.
  * A value with a ref or a comprehension is lazy: the evaluator evaluates it only when a ref reads the target
  * (see [LazyOverride]). Only a nested body of a query has such values: the compiler moves the others into expressions.
- * Before a `with` changes `input` or `data`, the evaluator puts the lazy values of that document into [inner] (see [readLazy]).
+ * A `with` replaces a lazy value of [inner] at its target, above it or below it, as OPA does (`mergeTermWithValues`).
+ * OPA does not evaluate the replaced value.
  *
  * ```rego
  * allow with input.user as "bob" with data.roles.bob as "admin"
@@ -53,15 +53,18 @@ internal fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: 
     val path = w.target.path.map { (it as Scalar).value }
     if (path.any { it !is Str }) throw RegoException.conflict(null, "bad document path")
     val root = w.target.headVar!!.name
-    readLazy(root, emptyList(), inner)
-    if (isLazy(w.value)) return next(inner.child(lazyOverrides = inner.lazyOverrides + LazyOverride(root, path, w.value, env)))
+    val lazy = inner.lazyOverrides.filterNot { it.root == root && overlaps(it.path, path) }
+    if (isLazy(w.value)) return next(inner.child(lazyOverrides = lazy + LazyOverride(root, path, w.value, env)))
     return evalTerm(w.value, outer, env) { v ->
         next(
-            if (root == "input") inner.child(input = setPath(inner.input, path, v))
-            else inner.child(dataOverrides = inner.dataOverrides + (path to v))
+            if (root == "input") inner.child(input = setPath(inner.input, path, v), lazyOverrides = lazy)
+            else inner.child(dataOverrides = inner.dataOverrides + (path to v), lazyOverrides = lazy)
         )
     }
 }
+
+/** Returns true if one of the paths [a] and [b] starts with the other. */
+private fun overlaps(a: List<Value>, b: List<Value>) = a.zip(b).all { (x, y) -> x == y }
 
 /**
  * The name of the function that a `with` [target] replaces, or null if the target is a part of `input` or `data`.
