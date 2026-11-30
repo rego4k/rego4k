@@ -16,7 +16,8 @@ import rego4k.ast.traversals.terms
  * The text has these parts, with a blank line between them:
  * 1. The text from the start of the file to the end of the `package` declaration.
  * 2. The imports that the kept rules use, and the imports of `future` and `rego`, which change the language.
- * 3. Each kept rule, with the comment lines directly above it (for example a `# METADATA` block), in the order of the file.
+ * 3. Each kept rule, with the comments above it, in the order of the file. These are the comments after the line where
+ *    the statement before the rule ends, for example a `# METADATA` block. See [commentsBefore].
  *
  * The text does not depend on the rules that are not kept. Thus a change to an unreachable rule does not change it.
  */
@@ -28,7 +29,7 @@ internal fun shakenSource(file: RegoFile, module: Module, kept: Set<Span>, keepP
     val imports = module.imports.filter { it.changesLanguage() || it.name() in names }
     val parts = listOf(source.substring(0, module.packageSpan!!.end)) +
         listOfNotNull(imports.joinToString("\n") { source.substring(it.span!!) }.ifEmpty { null }) +
-        rules.map { source.substring(commentsBefore(source, it.span!!.start), it.span!!.end) }
+        rules.map { source.substring(commentsBefore(source, module, it.span!!.start), it.span!!.end) }
     return RegoFile(parts.joinToString("\n\n") + "\n")
 }
 
@@ -40,14 +41,15 @@ private fun Import.changesLanguage() = (path.head as? Var)?.name in setOf("futur
 /** The name that the module uses for the import: the alias, or the last part of the path. */
 private fun Import.name(): String? = alias ?: ((path.path.lastOrNull() as? Scalar)?.value as? Str)?.value ?: (path.head as? Var)?.name
 
-/** The start of the comment lines directly above [start]. If there are none, returns [start]. */
-private fun commentsBefore(source: String, start: Int): Int {
-    var begin = source.lastIndexOf('\n', start - 1) + 1
-    if (source.substring(begin, start).isNotBlank()) return start
-    while (begin > 0) {
-        val previous = source.lastIndexOf('\n', begin - 2) + 1
-        if (!source.substring(previous, begin - 1).trimStart().startsWith("#")) break
-        begin = previous
-    }
-    return begin
+/**
+ * The start of the line of the first comment above the statement at [start], or [start] if there is none.
+ * Only whitespace and comments come between two statements, so a `#` there starts a comment.
+ * The search starts on the line after the end of the statement before, so a comment at the end of that statement stays with it.
+ */
+private fun commentsBefore(source: String, module: Module, start: Int): Int {
+    val ends = listOf(module.packageSpan!!.end) + module.imports.map { it.span!!.end } + module.rules.map { it.span!!.end }
+    val previousEnd = ends.filter { it <= start }.max()
+    val from = source.indexOf('\n', previousEnd).let { if (it < 0 || it >= start) start else it + 1 }
+    val comment = source.indexOf('#', from).takeIf { it in from until start } ?: return start
+    return source.lastIndexOf('\n', comment) + 1
 }

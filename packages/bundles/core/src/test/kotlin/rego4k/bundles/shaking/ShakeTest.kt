@@ -132,6 +132,24 @@ class ShakeTest {
     }
 
     @Test
+    fun `a rule keeps the comments after the statement before it, also a METADATA block before a blank line`() {
+        val policy = "package authz\n\nx := 1 # about x\n\n# METADATA\n# title: Allow\n\n# Allow the request.\nallow if rego.metadata.rule().title == \"Allow\"\n"
+        val shaken = Bundle.of(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/allow")
+        assertEquals(
+            RegoFile("package authz\n\n# METADATA\n# title: Allow\n\n# Allow the request.\nallow if rego.metadata.rule().title == \"Allow\"\n"),
+            shaken.modules[RegoFileName("authz/policy.rego")],
+        )
+        assertEquals(Bool.TRUE, shaken.compile(rego).eval("data.authz.allow"))
+    }
+
+    @Test
+    fun `the lines of a raw string in a removed rule are not comments of the next rule`() {
+        val policy = "package authz\n\nx := `a\n# METADATA\n# title: T`\nallow if count(rego.metadata.rule()) == 0\n"
+        val shaken = Bundle.of(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/allow")
+        assertEquals(RegoFile("package authz\n\nallow if count(rego.metadata.rule()) == 0\n"), shaken.modules[RegoFileName("authz/policy.rego")])
+    }
+
+    @Test
     fun `a JSON data file keeps the original text of the reachable values`() {
         val policy = "package authz\n\nallow := sprintf(\"%v %v\", [data.cfg.a, data.cfg.limits.b])\n"
         val json = """{"a": 1.0, "unused": 1, "limits": {"b": 100000000000000000000000, "b": 1e2, "c": "\u0041"}}"""
