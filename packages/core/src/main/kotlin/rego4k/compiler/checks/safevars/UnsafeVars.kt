@@ -41,7 +41,7 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
     fun checkHead(rule: Rule.Defined): List<RegoException> {
         val known = mutableSetOf<String>()
         rule.head.args?.forEach { allVars(it, known) }
-        rule.body.forEach { e -> if (e.kind is Not || e.kind is Logic) e.with.forEach { withVars(it, arity, known) } else safetyVars(e, arity, known) }
+        rule.body.forEach { e -> if (e.kind is Not || e.kind is Logic) e.with.forEach { withVars(it, known) } else safetyVars(e, known) }
         val headVars = mutableSetOf<String>().also { s -> (rule.head.ref.path + listOfNotNull(rule.head.key, rule.head.value)).forEach { headVars(it, s) } }
         return (headVars - known - RESERVED).filterNot { isGenerated(it) }.sorted()
             .map { RegoException(RegoException.UNSAFE_VAR, "var ${displayName(it)} is unsafe", rule.location) }
@@ -60,10 +60,10 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
 
     /** The expressions of [body] in a safe order, and the unsafe vars of each expression and of the expressions of its closures. */
     private fun reorder(globals: Set<String>, body: Body): Ordered {
-        val bodyVars = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, arity, s) } }
+        val bodyVars = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, s) } }
         val safe = bodyVars.filterTo(mutableSetOf()) { it in globals }
         val unsafe = IdentityHashMap<Expr, MutableSet<String>>()
-        body.forEach { e -> (safetyVars(e, arity) - safe).takeIf { it.isNotEmpty() }?.let { unsafe[e] = it.toMutableSet() } }
+        body.forEach { e -> (safetyVars(e) - safe).takeIf { it.isNotEmpty() }?.let { unsafe[e] = it.toMutableSet() } }
 
         val reordered = mutableListOf<Expr>()
         val added = IdentityHashMap<Expr, Unit>()
@@ -94,7 +94,7 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
 
         val closureGlobals = globals.toMutableSet()
         val ordered = reordered.mapIndexed { i, e ->
-            if (i > 0) safetyVars(reordered[i - 1], arity, closureGlobals)
+            if (i > 0) safetyVars(reordered[i - 1], closureGlobals)
             Closures(e, closureGlobals, unsafe).expr(e)
         }
         return Ordered(ordered + body.filter { it !in added }, unsafe)
@@ -144,7 +144,7 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
 
         /** Examines and orders a closure [body]. The vars of its head [headVars] must occur in the body or be safe outside it. */
         private fun nested(headVars: Set<String>, body: Body): Body {
-            val known = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, arity, s) } } + globals
+            val known = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, s) } } + globals
             (headVars - known).takeIf { it.isNotEmpty() }?.let { unsafe.getOrPut(current) { mutableSetOf() } += it }
             val ordered = reorder(globals.toSet(), body)
             ordered.unsafe.forEach { (e, vs) -> unsafe.getOrPut(e) { mutableSetOf() } += vs }

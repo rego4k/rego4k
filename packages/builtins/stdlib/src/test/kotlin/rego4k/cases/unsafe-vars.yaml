@@ -181,3 +181,20 @@ cases:
     r := [1 | 1 with input.a as input["b"][z]]
   query: "data.p.r"
   want_result: [{}]
+- note: "unsafevars/a builtin name as a with value in a comprehension of a query is a var"
+  modules:
+  - |
+    package p
+
+    f(x) := 0
+  query: "x := [1 | true with data.p.f as count]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var count is unsafe"
+- note: "unsafevars/a builtin name as a with value of a query is a function"
+  modules:
+  - |
+    package p
+
+    f(x) := 0
+  query: "x := data.p.f(1) with data.p.f as count"
+  want_result: []

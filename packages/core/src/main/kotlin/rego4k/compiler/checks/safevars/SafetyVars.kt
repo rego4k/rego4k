@@ -41,27 +41,26 @@ internal fun vars(t: Term, walk: VarWalk, out: MutableSet<String> = mutableSetOf
 
 /**
  * The vars of [e] that must be safe: the vars outside closures, and the vars of an operand of `not`, `and` or `or`
- * without braces. [arity] tells which names are functions.
+ * without braces.
  */
-internal fun safetyVars(e: Expr, arity: (String) -> Int?, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
+internal fun safetyVars(e: Expr, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
     when (val k = e.kind) {
         is TermExpr -> vars(k.term, VarWalk.SAFETY, out)
         is SomeDecl, is Block -> {}
         is SomeIn -> listOfNotNull(k.key, k.value, k.collection).forEach { vars(it, VarWalk.SAFETY, out) }
         is Every -> vars(k.domain, VarWalk.SAFETY, out)
-        is Logic -> listOf(k.left, k.right).forEach { if (it.kind !is Block) safetyVars(it, arity, out) }
-        is Not -> if (k.expr.kind !is Block) safetyVars(k.expr, arity, out)
+        is Logic -> listOf(k.left, k.right).forEach { if (it.kind !is Block) safetyVars(it, out) }
+        is Not -> if (k.expr.kind !is Block) safetyVars(k.expr, out)
     }
-    e.with.forEach { withVars(it, arity, out) }
+    e.with.forEach { withVars(it, out) }
     return out
 }
 
-/** The vars of a `with` modifier. The head of a ref is not a var, and a name of a function (`with count as f`) is not a var. */
-internal fun withVars(w: With, arity: (String) -> Int?, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
+/** The vars of a `with` modifier. The head of a ref is not a var: `with count as object.get` has no vars. */
+internal fun withVars(w: With, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
     w.target.path.forEach { vars(it, VarWalk.SAFETY, out) }
     when (val v = w.value) {
         is Ref -> v.path.forEach { vars(it, VarWalk.SAFETY, out) }
-        is Var -> if (arity(v.name) == null) out += v.name
         else -> vars(v, VarWalk.SAFETY, out)
     }
     return out
@@ -132,7 +131,7 @@ internal fun allVars(e: Expr, out: MutableSet<String> = mutableSetOf()): Mutable
  * `with` modifiers must be safe. [arity] gives the number of args of a function, or null for an unknown function.
  */
 internal fun outputVars(e: Expr, safe: Set<String>, arity: (String) -> Int?): Set<String> {
-    if (e.with.any { !safe.containsAll(withVars(it, arity)) }) return emptySet()
+    if (e.with.any { !safe.containsAll(withVars(it)) }) return emptySet()
     return when (val k = e.kind) {
         is TermExpr -> {
             val t = k.term
