@@ -1,0 +1,28 @@
+# The builtins semver.* (`internal/semver` in OPA) and uuid.parse. The expected results come from OPA 1.23.0.
+cases:
+- note: "semver/a v prefix is valid"
+  query: "a := semver.compare(\"v1.2.3\", \"v1.2.4\"); b := semver.is_valid(\"v1.0.0\")"
+  want_result:
+  - a: -1
+    b: true
+- note: "semver/a number too big for an int64 is not valid"
+  query: "a := semver.is_valid(\"99999999999999999999.0.0\"); b := semver.is_valid(\"1.0.0-01\")"
+  want_result:
+  - a: false
+    b: false
+- note: "semver/compare of a version that is too big"
+  query: "x := semver.compare(\"1.0.0\", \"99999999999999999999.0.0\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "semver.compare: operand 2: string \"99999999999999999999.0.0\" is not a valid SemVer"
+- note: "semver/pre-release identifiers"
+  query: "a := semver.compare(\"1.0.0-alpha.1\", \"1.0.0-alpha.beta\"); b := semver.compare(\"1.0.0-2\", \"1.0.0-10\"); c := semver.compare(\"1.0.0-a.b\", \"1.0.0-a\"); d := semver.compare(\"1.0.0+x\", \"1.0.0+y\")"
+  want_result:
+  - a: -1
+    b: -1
+    c: 1
+    d: 0
+- note: "uuid.parse/a string that is not a UUID has no result, also with strict errors"
+  query: "x := uuid.parse(\"x\")"
+  strict_error: true
+  want_result: []

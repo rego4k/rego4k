@@ -25,7 +25,8 @@ internal class JsonSchema(private val regexes: RegexCache) {
                     is Str -> checkType(t.value)
                     is Arr -> t.items.forEach { checkType((it as? Str)?.value ?: throw SchemaError("type must be a string or array of strings")) }
                     null -> {}
-                    else -> throw SchemaError("Invalid type. Expected: array of strings or string, given: type")
+                    // The words of gojsonschema, which swaps "expected" and "given" here.
+                    else -> throw SchemaError("Invalid type. Expected: type, given: string/Array Of Strings")
                 }
                 for ((k, v) in s.entries) {
                     when ((k as? Str)?.value) {
@@ -152,22 +153,24 @@ internal class JsonSchema(private val regexes: RegexCache) {
         return errs
     }
 
-    private fun asValue(v: Value, pos: Int): Value = when (v) {
-        is Str -> try { JsonReader.parse(v.value) } catch (e: JsonReader.JsonError) { throw BuiltinException("invalid JSON: ${e.message}") }
-        is Obj, is Arr, is Bool -> v
-        else -> throw typeError(pos, v, "string", "object")
+    /** OPA's `astValueToJSONSchemaLoader`: a JSON string, an object or an array. */
+    private fun asValue(v: Value): Value = when (v) {
+        is Str -> try { JsonReader.parse(v.value) } catch (e: JsonReader.JsonError) { throw SchemaError("invalid JSON string") }
+        is Obj, is Arr -> v
+        else -> throw SchemaError("wrong type, expected string or object")
     }
 
     val all = listOf(
         Builtin("json.verify_schema", Type.function(Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = ArrayType(listOf(Type.BOOLEAN, Type.anyOf(Type.NULL, Type.STRING)), null))) { args ->
-            val s = asValue(args[0], 1)
-            try { checkSchema(s); Arr(listOf(Bool.TRUE, Null)) } catch (e: SchemaError) { Arr(listOf(Bool.FALSE, Str("jsonschema: ${e.message}"))) }
+            try { checkSchema(asValue(args[0])); Arr(listOf(Bool.TRUE, Null)) } catch (e: SchemaError) { Arr(listOf(Bool.FALSE, Str("jsonschema: ${e.message}"))) }
         },
         Builtin("json.match_schema", Type.function(Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), Type.anyOf(Type.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = ArrayType(listOf(Type.BOOLEAN, Type.arrayOf(ObjectType(listOf(Str("desc") to Type.STRING, Str("error") to Type.STRING, Str("field") to Type.STRING, Str("type") to Type.STRING), null))), null))) { args ->
-            val doc = asValue(args[0], 1)
-            val schema = asValue(args[1], 2)
-            try { checkSchema(schema) } catch (e: SchemaError) { throw BuiltinException(e.message ?: "invalid schema") }
-            val errs = try { validate(schema, doc) } catch (e: SchemaError) { throw BuiltinException(e.message ?: "invalid schema") }
+            val errs = try {
+                val doc = asValue(args[0])
+                val schema = asValue(args[1])
+                checkSchema(schema)
+                validate(schema, doc)
+            } catch (e: SchemaError) { throw BuiltinException(e.message ?: "invalid schema") }
             Arr(listOf(Bool(errs.isEmpty()), Arr(errs.map { e ->
                 Obj.of("error" to Str("${e.field}: ${e.desc}"), "desc" to Str(e.desc), "field" to Str(e.field), "type" to Str(e.type))
             })))

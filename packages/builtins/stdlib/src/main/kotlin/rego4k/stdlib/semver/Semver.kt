@@ -1,49 +1,71 @@
 package rego4k.stdlib.semver
 
 import rego4k.types.Type
-import java.math.BigInteger
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.values.RegoText
 
-/** The semantic version builtins: `semver.is_valid` and `semver.compare`. */
+/** The semantic version builtins: `semver.is_valid` and `semver.compare`, with a port of OPA's `internal/semver`. */
 internal object Semver {
-    private val semverRe = Regex(
-        "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
-    )
+    private val metaIdentifier = Regex("^[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*$")
 
-    private fun semverCompare(a: String, b: String): Int {
-        val ma = semverRe.find(a)!!.groupValues
-        val mb = semverRe.find(b)!!.groupValues
-        for (i in 1..3) {
-            val c = BigInteger(ma[i]).compareTo(BigInteger(mb[i]))
-            if (c != 0) return c.coerceIn(-1, 1)
-        }
-        val pa = ma[4]; val pb = mb[4]
-        if (pa.isEmpty() && pb.isEmpty()) return 0
-        if (pa.isEmpty()) return 1
-        if (pb.isEmpty()) return -1
-        val xa = pa.split('.'); val xb = pb.split('.')
-        for (i in 0 until minOf(xa.size, xb.size)) {
-            val na = xa[i].toBigIntegerOrNull(); val nb = xb[i].toBigIntegerOrNull()
+    /** A version of OPA's `semver.Version`. The numbers are int64. */
+    private class Version(val major: Long, val minor: Long, val patch: Long, val preRelease: String)
+
+    private fun isAllDecimals(s: String) = s.isNotEmpty() && s.all { it in '0'..'9' }
+
+    /** OPA's `parseNumeric`: decimal digits without a sign and without a leading zero, in the range of an int64. */
+    private fun parseNumeric(s: String): Long? =
+        if (s.isEmpty() || (s.length > 1 && s[0] == '0') || !isAllDecimals(s)) null else s.toLongOrNull()
+
+    /** OPA's `semver.Parse`: an optional `v`, then major.minor.patch, an optional pre-release and optional metadata. */
+    private fun parse(text: String): Version? {
+        val noV = text.removePrefix("v")
+        val metadata = noV.substringAfter('+', "")
+        if (noV.contains('+') && !metaIdentifier.matches(metadata)) return null
+        val withoutMetadata = noV.substringBefore('+')
+        val preRelease = withoutMetadata.substringAfter('-', "")
+        if (withoutMetadata.contains('-') &&
+            (!metaIdentifier.matches(preRelease) || preRelease.split('.').any { it.length > 1 && it[0] == '0' && isAllDecimals(it) })
+        ) return null
+        val numbers = withoutMetadata.substringBefore('-').split('.')
+        if (numbers.size != 3) return null
+        return Version(parseNumeric(numbers[0]) ?: return null, parseNumeric(numbers[1]) ?: return null, parseNumeric(numbers[2]) ?: return null, preRelease)
+    }
+
+    /** OPA's `Version.Compare`. A numeric pre-release identifier that is too big for an int is the largest int, as Go's `Atoi` gives it. */
+    private fun compare(a: Version, b: Version): Int {
+        compareValues(a.major, b.major).let { if (it != 0) return it.coerceIn(-1, 1) }
+        compareValues(a.minor, b.minor).let { if (it != 0) return it.coerceIn(-1, 1) }
+        compareValues(a.patch, b.patch).let { if (it != 0) return it.coerceIn(-1, 1) }
+        if (a.preRelease == b.preRelease) return 0
+        if (a.preRelease.isEmpty()) return 1
+        if (b.preRelease.isEmpty()) return -1
+        val xs = a.preRelease.split('.')
+        val ys = b.preRelease.split('.')
+        for (i in 0 until minOf(xs.size, ys.size)) {
+            val x = xs[i]
+            val y = ys[i]
+            if (x.isEmpty() != y.isEmpty()) return if (x.isEmpty()) -1 else 1
             val c = when {
-                na != null && nb != null -> na.compareTo(nb)
-                na != null -> -1
-                nb != null -> 1
-                else -> xa[i].compareTo(xb[i])
+                isAllDecimals(x) && isAllDecimals(y) -> compareValues(x.toLongOrNull() ?: Long.MAX_VALUE, y.toLongOrNull() ?: Long.MAX_VALUE)
+                isAllDecimals(x) -> -1
+                isAllDecimals(y) -> 1
+                else -> x.compareTo(y)
             }
             if (c != 0) return c.coerceIn(-1, 1)
         }
-        return xa.size.compareTo(xb.size).coerceIn(-1, 1)
+        return compareValues(xs.size, ys.size).coerceIn(-1, 1)
     }
 
     val all = listOf(
-        Builtin("semver.is_valid", Type.function(Type.ANY, result = Type.BOOLEAN)) { args -> Bool((args[0] as? Str)?.value?.let { semverRe.matches(it) } ?: false) },
+        Builtin("semver.is_valid", Type.function(Type.ANY, result = Type.BOOLEAN)) { args -> Bool((args[0] as? Str)?.value?.let(::parse) != null) },
         Builtin("semver.compare", Type.function(Type.STRING, Type.STRING, result = Type.NUMBER)) { args ->
-            val a = args.str(0); val c = args.str(1)
-            if (!semverRe.matches(a)) throw BuiltinException("operand 1: string ${RegoText.quote(a)} is not a valid SemVer")
-            if (!semverRe.matches(c)) throw BuiltinException("operand 2: string ${RegoText.quote(c)} is not a valid SemVer")
-            Num(semverCompare(a, c))
+            val a = args.str(0)
+            val b = args.str(1)
+            val va = parse(a) ?: throw BuiltinException("operand 1: string ${RegoText.quote(a)} is not a valid SemVer")
+            val vb = parse(b) ?: throw BuiltinException("operand 2: string ${RegoText.quote(b)} is not a valid SemVer")
+            Num(compare(va, vb))
         },
     )
 }

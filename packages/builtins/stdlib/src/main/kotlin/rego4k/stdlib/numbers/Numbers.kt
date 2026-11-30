@@ -82,7 +82,7 @@ internal object Numbers {
             val a = args.num(0).toBigIntegerOrNull() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number")
             val c = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
             val s = args.num(2).toBigIntegerOrNull() ?: throw OperandTypeException("operand 3 must be integer number but got floating-point number")
-            if (s.signum() <= 0) throw BuiltinException("step must be a positive integer")
+            if (s.signum() <= 0) throw BuiltinException("numbers.range_step: step must be a positive integer") // OPA repeats the name.
             val out = ArrayList<Value>()
             if (a <= c) { var i = a; while (i <= c) { out += Num(i); i += s } }
             else { var i = a; while (i >= c) { out += Num(i); i -= s } }

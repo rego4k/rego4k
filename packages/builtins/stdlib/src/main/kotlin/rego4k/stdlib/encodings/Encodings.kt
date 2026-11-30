@@ -87,12 +87,20 @@ internal object Encodings {
             var pretty = false
             var prefix = ""
             var indent = "\t"
-            for ((k, v) in opts.entries) {
-                when ((k as? Str)?.value) {
-                    "pretty" -> pretty = (v as? Bool)?.value ?: throw OperandTypeException("operand 2 \"pretty\" must be a boolean")
-                    "prefix" -> { prefix = (v as? Str)?.value ?: throw OperandTypeException("operand 2 \"prefix\" must be a string"); }
-                    "indent" -> { indent = (v as? Str)?.value ?: throw OperandTypeException("operand 2 \"indent\" must be a string"); }
-                    else -> throw OperandTypeException("object contained unknown key $k")
+            // OPA's messages. The index of a key counts the keys before it, and OPA uses it as an operand number.
+            for ((index, entry) in opts.entries.withIndex()) {
+                val (k, v) = entry
+                val key = (k as? Str)?.value ?: throw OperandTypeException(
+                    "operand 2 failed to stringify key ${RegoText.format(k)} at index $index: ${typeError(index, k, "string").message}"
+                )
+                fun string(): String = (v as? Str)?.value ?: throw OperandTypeException(
+                    "operand 2 key ${RegoText.format(k)} failed cast to string: ${typeError(index, v, "string").message}"
+                )
+                when (key) {
+                    "pretty" -> pretty = (v as? Bool)?.value ?: throw OperandTypeException("operand 2 key ${RegoText.format(k)} failed cast to bool")
+                    "prefix" -> prefix = string()
+                    "indent" -> indent = string()
+                    else -> throw OperandTypeException("operand 2 object contained unknown key ${RegoText.format(k)}")
                 }
             }
             val hasLayout = opts["prefix"] != null || opts["indent"] != null

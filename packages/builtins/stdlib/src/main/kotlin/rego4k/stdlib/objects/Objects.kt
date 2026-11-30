@@ -71,9 +71,8 @@ internal object Objects {
         },
         Builtin("object.subset", Type.function(Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = Type.BOOLEAN)) { args ->
             val sup = args[0]; val sub = args[1]
-            if (sup !is Obj && sup !is SetV && sup !is Arr) throw typeError(1, sup, "object", "set", "array")
-            if (sub !is Obj && sub !is SetV && sub !is Arr) throw typeError(2, sub, "object", "set", "array")
-            if (sup is Obj && sub !is Obj) throw OperandTypeException("operand 2 must be object when operand 1 is object")
+            val sameKind = (sup is Obj && sub is Obj) || (sup is SetV && sub is SetV) || (sup is Arr && (sub is Arr || sub is SetV))
+            if (!sameKind) throw OperandTypeException("both arguments object.subset must be of the same type or array and set")
             Bool(isSubset(sup, sub))
         },
     ) + JsonPaths.all + JsonPatch.all

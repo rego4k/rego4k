@@ -68,7 +68,7 @@ internal object Uuid {
     val all = listOf(
         Builtin("uuid.parse", Type.function(Type.STRING, result = Type.objectOf(Type.STRING, Type.ANY))) { args ->
             val s = args[0] as? Str ?: throw typeError(1, args[0], "string")
-            parseUuid(s.value)?.let { uuidProperties(it) } ?: throw BuiltinException("invalid UUID")
+            parseUuid(s.value)?.let { uuidProperties(it) } // As in OPA, a string that is not a UUID gives no result, also with strict errors.
         },
         Builtin("uuid.rfc4122", Type.function(Type.STRING, result = Type.STRING)) { args ->
             val key = args.str(0)

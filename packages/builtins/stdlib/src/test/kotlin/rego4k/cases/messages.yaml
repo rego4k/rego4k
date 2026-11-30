@@ -1,0 +1,55 @@
+# The error messages of builtins, with the text of OPA 1.23.0.
+cases:
+- note: "object.subset/an object and an array are not of the same type"
+  query: "x := object.subset({\"a\": 1}, [1])"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "object.subset: both arguments object.subset must be of the same type or array and set"
+- note: "object.subset/an array and an object are not of the same type"
+  query: "x := object.subset([1], {\"a\": 1})"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "object.subset: both arguments object.subset must be of the same type or array and set"
+- note: "object.subset/a set and an array are not of the same type"
+  query: "x := object.subset({1}, [1])"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "object.subset: both arguments object.subset must be of the same type or array and set"
+- note: "numbers.range_step/the message has the name of the builtin two times"
+  query: "x := numbers.range_step(1, 5, 0)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "numbers.range_step: numbers.range_step: step must be a positive integer"
+- note: "json.marshal_with_options/an unknown key"
+  query: "x := json.marshal_with_options(1, {\"1\": 1})"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "json.marshal_with_options: operand 2 object contained unknown key \"1\""
+- note: "json.marshal_with_options/an indent that is not a string"
+  query: "x := json.marshal_with_options(1, json.unmarshal(\"{\\\"indent\\\": null}\"))"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "json.marshal_with_options: operand 2 key \"indent\" failed cast to string: operand 0 must be string but got null"
+- note: "json.marshal_with_options/pretty that is not a boolean"
+  query: "x := json.marshal_with_options(1, json.unmarshal(\"{\\\"pretty\\\": 1}\"))"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "json.marshal_with_options: operand 2 key \"pretty\" failed cast to bool"
+- note: "json.marshal_with_options/a key that is not a string"
+  query: "x := json.marshal_with_options(1, object.union({1: 1}, json.unmarshal(\"{}\")))"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "json.marshal_with_options: operand 2 failed to stringify key 1 at index 0: operand 0 must be string but got number"
+- note: "json.verify_schema/a string that is not JSON"
+  query: "x := json.verify_schema(\"{\")"
+  want_result:
+  - x: [false, "jsonschema: invalid JSON string"]
+- note: "json.verify_schema/a type that is not a string"
+  query: "x := json.verify_schema({\"type\": 1})"
+  want_result:
+  - x: [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]
+- note: "json.match_schema/a schema that is not JSON"
+  query: "x := json.match_schema({}, \"{\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.match_schema: invalid JSON string"
