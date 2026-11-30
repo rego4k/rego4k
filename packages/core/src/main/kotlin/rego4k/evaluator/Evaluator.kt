@@ -1,15 +1,15 @@
 package rego4k.evaluator
 
-import rego4k.builtins.*
+import rego4k.builtins.BuiltinContext
+import rego4k.builtins.Builtins
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.compiled.RuleNode
-import java.util.IdentityHashMap
-import rego4k.values.*
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.QueryState
-import rego4k.parser.body
+import rego4k.values.Value
+import java.util.IdentityHashMap
 
 /**
  * The rest of the evaluation after a body or an expression succeeds. The solution is in the [Env] bindings.
