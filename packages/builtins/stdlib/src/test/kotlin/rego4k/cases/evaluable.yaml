@@ -35,3 +35,26 @@ cases:
   data: {"d":{"ab":[0,0,7],"c":[1]}}
   query: "y := data.d[x][count(x)]"
   want_result: [{"x":"ab","y":7}]
+- note: "evaluable/a ref in a nested call binds a var for another nested call"
+  modules:
+  - |
+    package lib.util
+
+    r0[y] := 1 if { strings.count("a", data.d[x]) > semver.compare(x, "1.0.0"); endswith(data.d[y], "a") }
+  data: {"d":{"1.0.0":"a"}}
+  query: "data.lib.util.r0 = x"
+  want_result: [{"x": {"1.0.0": 1}}]
+- note: "evaluable/a ref in the first arg of a call binds a var for a nested call in the second arg"
+  modules:
+  - |
+    package p
+
+    r1 if { contains(concat(data.d[v], ["c", "c"]), urlquery.encode(v)) }
+  data: {"d":{"c":"q"}}
+  query: "data.p.r1 = x"
+  want_result: [{"x": true}]
+- note: "evaluable/a ref outside nested calls does not bind a var for a nested call"
+  input: {"a":[1]}
+  query: "y := [input.a[x], count(x)]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"

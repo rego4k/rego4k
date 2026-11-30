@@ -14,7 +14,8 @@ import rego4k.ast.terms.*
  * - The items of a composite and the args of a call are evaluated in an order that binds the ref vars first
  *   (see [evaluableAll]).
  * - A nested call is an expression of its own in OPA (`expandExpr`), before the expression that holds it.
- *   Thus the refs around it do not bind its vars. But the earlier vars of a ref path bind the args of a call in the path.
+ *   Thus the refs around it do not bind its vars. But the refs in another nested call bind its vars, because
+ *   OPA can order the expressions of the two calls. The earlier vars of a ref path bind the args of a call in the path.
  * - For a comprehension, [closureReady] tells if it can be evaluated. The refs around it do not bind its vars either.
  *
  * ```rego
@@ -25,62 +26,79 @@ import rego4k.ast.terms.*
  * count(x)        # true only if x is bound
  * [input.a[x], count(x)] # true only if x is bound
  * input.a[x][count(x)]   # true: x is bound before the call
+ * count(input.a[x]) < count(x)  # true: the first call binds x for the second call
  * ```
  */
 internal fun evaluable(t: Term, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean =
-    Evaluability(isBound, closureReady).term(t, isBound)
+    Evaluability(closureReady).term(t, isBound, isBound)
 
 /**
  * Returns true if all [items] can be evaluated in some order. The evaluator first evaluates an item that it can
  * evaluate. The vars in the ref paths of that item are then bound for the other items.
  */
 internal fun evaluableAll(items: List<Term>, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean =
-    Evaluability(isBound, closureReady).all(items, isBound)
+    Evaluability(closureReady).all(items, isBound, isBound)
 
-/** The rule of [evaluable]. [isBound] tells the vars that earlier expressions bind. A nested call can use only these vars. */
-private class Evaluability(val isBound: (String) -> Boolean, val closureReady: (Term) -> Boolean) {
-    /** Returns true if [t] can be evaluated when the vars for which [bound] is true are bound. */
-    fun term(t: Term, bound: (String) -> Boolean): Boolean = when (t) {
+/**
+ * The rule of [evaluable]. In each function, [bound] tells the vars that are bound for a term, and [calls] tells the
+ * vars that are bound for a nested call: the vars of the earlier expressions, and the vars that other nested calls bind.
+ */
+private class Evaluability(val closureReady: (Term) -> Boolean) {
+    /** Returns true if [t] can be evaluated. */
+    fun term(t: Term, bound: (String) -> Boolean, calls: (String) -> Boolean): Boolean = when (t) {
         is Scalar -> true
         is Var -> bound(t.name) || t.name == "input" || t.name == "data"
-        is Ref -> term(t.head, bound) && run {
+        is Ref -> term(t.head, bound, calls) && run {
             val pathVars = mutableSetOf<String>()
             val boundInPath = { name: String -> name in pathVars || bound(name) }
             t.path.all { p ->
                 when (p) {
                     is Var, is ArrayTerm, is ObjectTerm -> { collectVars(p, pathVars, includeClosures = false); true }
                     // OPA enumerates a call in a ref path as a var, and then checks the call. Thus the vars of the path bind its args.
-                    is Call -> all(p.args, boundInPath)
-                    else -> term(p, boundInPath).also { pathVars += refPathVars(p) }
+                    is Call -> all(p.args, boundInPath, boundInPath)
+                    else -> term(p, boundInPath, calls).also { pathVars += refPathVars(p) }
                 }
             }
         }
-        is ArrayTerm -> all(t.items, bound)
-        is SetTerm -> all(t.items, bound)
-        is ObjectTerm -> all(t.entries.flatMap { listOf(it.first, it.second) }, bound)
-        is Call -> all(t.args, isBound)
+        is ArrayTerm -> all(t.items, bound, calls)
+        is SetTerm -> all(t.items, bound, calls)
+        is ObjectTerm -> all(t.entries.flatMap { listOf(it.first, it.second) }, bound, calls)
+        is Call -> all(t.args, calls, calls)
         is ArrayCompr, is SetCompr, is ObjectCompr -> closureReady(t)
         is TemplateString -> t.parts.all {
             when (it) {
-                is Term -> term(it, bound)
-                is Expr -> term((it.kind as TermExpr).term, bound) && it.with.all { w -> term(w.value, bound) }
+                is Term -> term(it, bound, calls)
+                is Expr -> term((it.kind as TermExpr).term, bound, calls) && it.with.all { w -> term(w.value, bound, calls) }
                 else -> true
             }
         }
     }
 
-    /** Returns true if all [items] can be evaluated in some order, when the vars for which [bound] is true are bound. */
-    fun all(items: List<Term>, bound: (String) -> Boolean): Boolean {
+    /** Returns true if all [items] can be evaluated in some order. */
+    fun all(items: List<Term>, bound: (String) -> Boolean, calls: (String) -> Boolean): Boolean {
         val pathVars = mutableSetOf<String>()
+        val callVars = mutableSetOf<String>()
         var waiting = items
         while (waiting.isNotEmpty()) {
-            val (ready, rest) = waiting.partition { term(it, { name -> name in pathVars || bound(name) }) }
+            val (ready, rest) = waiting.partition {
+                term(it, { name -> name in pathVars || name in callVars || bound(name) }, { name -> name in callVars || calls(name) })
+            }
             if (ready.isEmpty()) return false
-            ready.forEach { pathVars += refPathVars(it) }
+            ready.forEach { pathVars += refPathVars(it); callVars += callRefVars(it) }
             waiting = rest
         }
         return true
     }
+}
+
+/** The vars in the ref paths of the nested calls of [t], outside closures. The evaluation of the calls binds them. */
+private fun callRefVars(t: Term): Set<String> = when (t) {
+    is Call -> refPathVars(t)
+    is Ref -> callRefVars(t.head) + t.path.flatMap { callRefVars(it) }
+    is ArrayTerm -> t.items.flatMap { callRefVars(it) }.toSet()
+    is SetTerm -> t.items.flatMap { callRefVars(it) }.toSet()
+    is ObjectTerm -> t.entries.flatMap { callRefVars(it.first) + callRefVars(it.second) }.toSet()
+    else -> emptySet()
 }
 
 /** The vars in the ref paths of [t], outside closures. The evaluation of [t] binds those that are not bound yet. */
