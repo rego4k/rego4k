@@ -19,7 +19,7 @@ import rego4k.parser.withs
 
 // The resolution of bodies and expressions.
 
-internal fun Resolver.resolveQuery(body: Body): Body = safety.reorder(resolveBody(body, Scope(null)), emptySet())
+internal fun Resolver.resolveQuery(body: Body): Body = order(resolveBody(body, Scope(null)), emptySet())
 
 /** Resolves [body] in [scope]. The vars that the body uses, and that nothing declares, become locals of [scope]. */
 internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
@@ -41,7 +41,7 @@ internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
     direct.removeAll(declared)
     direct.filter { it !in globals && scope.lookup(it) == null && !it.startsWith("$") && it != "input" && it != "data" }
         .forEach { scope.names[it] = if (scope.parent != null) "$it\$${names.next()}" else it }
-    return body.map { resolveExpr(it, scope) }
+    return body.flatMap { expandNot(resolveExpr(it, scope)) }
 }
 
 internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
@@ -97,4 +97,11 @@ private fun Resolver.resolveGroup(body: Body, scope: Scope): Body = reorderNeste
  * Reorders a nested body (a closure, an `every` body, a group) on the assumption that [outerBound] are bound.
  * The evaluator examines the safety of nested bodies again at eval time, so an unsafe order is not an error here.
  */
-internal fun Resolver.reorderNested(body: Body, outerBound: Set<String>): Body = safety.reorder(body, outerBound, strict = false)
+internal fun Resolver.reorderNested(body: Body, outerBound: Set<String>): Body = order(body, outerBound, strict = false)
+
+/**
+ * Orders [body] for safety (see [rego4k.compiler.safety.Safety.reorder]). Then adds the expressions that OPA evaluates
+ * before each `not` ([hoistNotRefs]). OPA adds them after its safety check too.
+ */
+internal fun Resolver.order(body: Body, bound: Set<String>, strict: Boolean = true): Body =
+    safety.reorder(body, bound, strict).flatMap { hoistNotRefs(it) }

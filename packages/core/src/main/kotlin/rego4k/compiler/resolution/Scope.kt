@@ -13,7 +13,7 @@ internal class Scope(val parent: Scope?) {
     fun allNames(): Set<String> = names.values.toSet() + parent?.allNames().orEmpty()
 }
 
-/** The counter for the unique names that the compiler makes: `x$1`, `$arg2`, ... One counter serves a whole compile. */
+/** The counter for the unique names that the compiler makes: `x$1`, `$head2`, ... One counter serves a whole compile. */
 internal class UniqueNames {
     private var next = 0
     fun next() = next++

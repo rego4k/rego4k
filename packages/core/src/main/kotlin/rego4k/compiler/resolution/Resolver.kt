@@ -14,12 +14,14 @@ import rego4k.compiler.safety.Safety
  * The parts of the resolver are in this package: `Rule.kt`, `Body.kt` (bodies and expressions) and `Term.kt`.
  *
  * [metadata] gives the values of `rego.metadata.chain()` and `rego.metadata.rule()`. A query has none.
+ * [notBodies] is true if the module enables `not { }`. Then the resolver does not rewrite a `not` (see [rewriteNot]).
  */
 internal class Resolver(
     val globals: Map<String, Ref>,
     val arity: (String) -> Int?,
     val names: UniqueNames,
     val metadata: RuleMetadata? = null,
+    val notBodies: Boolean = false,
 ) {
     val safety = Safety(arity)
 

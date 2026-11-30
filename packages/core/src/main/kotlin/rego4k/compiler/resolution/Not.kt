@@ -1,0 +1,93 @@
+package rego4k.compiler.resolution
+
+import rego4k.ast.Body
+import rego4k.ast.Expr
+import rego4k.ast.exprkinds.Not
+import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.*
+
+// The rewrite of `not`, as OPA does it: `expandExpr` and `rewriteDynamics` in `v1/ast/compile.go`.
+// OPA evaluates some terms of a `not` of one term before the `not`. A new expression binds each of these terms to
+// a new var. The new expressions are not negated, and they have the `with` modifiers of the `not`.
+// Thus, if one of these terms is undefined, the body fails, and the `not` does not succeed.
+//
+// A module that enables `not { }` makes a `not` node in OPA's AST. OPA does not rewrite a `not` node ([Resolver.notBodies]).
+
+/**
+ * Returns the expressions that bind each call in the operands of the `not` [e], then [e] with these calls replaced
+ * by their output vars. This is OPA's `expandExpr`. It comes before the safety check, so a call can bind the vars of
+ * its operands.
+ *
+ * ```rego
+ * not count(input.xs) > 1      # count(input.xs, $local0); not gt($local0, 1)
+ * not [input.x][0]             # $local0 = [input.x]; not $local0[0]
+ * ```
+ */
+internal fun Resolver.expandNot(e: Expr): Body = rewriteNot(e) { term, before ->
+    /** OPA's `expandExprTerm`: each call becomes an expression with an output var. A composite or call head of a ref becomes a var. */
+    fun expand(t: Term): Term = when (t) {
+        is Call -> newVar().also { v -> before += Expr(TermExpr(Call(t.op, t.args.map(::expand) + v, t.location)), e.with, e.location) }
+        is Ref -> {
+            val head = expand(t.head)
+            Ref(if (head is Var) head else bind(head, e, before), t.path.map(::expand))
+        }
+        is ArrayTerm -> ArrayTerm(t.items.map(::expand))
+        is SetTerm -> SetTerm(t.items.map(::expand))
+        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> expand(k) to expand(v) })
+        else -> t
+    }
+    if (term is Call) Call(term.op, term.args.map(::expand), term.location) else expand(term)
+}
+
+/**
+ * Returns the expressions that bind each ref and comprehension in the operands of the `not` [e], and each ref in the
+ * path of a ref operand. Then returns [e] with these terms replaced by their vars. This is OPA's `rewriteDynamics`.
+ * It comes after the safety check, so these refs do not bind vars for the safety check.
+ *
+ * ```rego
+ * not input.x < 5              # $local0 = input.x; not lt($local0, 5)
+ * not data.d[input.k]          # $local0 = input.k; not data.d[$local0]
+ * ```
+ */
+internal fun Resolver.hoistNotRefs(e: Expr): Body = rewriteNot(e) { term, before ->
+    /** OPA's `rewriteDynamicsOne`: each ref and comprehension becomes a var. */
+    fun dynamics(t: Term): Term = when (t) {
+        is Ref -> bind(Ref(t.head, t.path.map(::dynamics)), e, before)
+        is ArrayTerm -> ArrayTerm(t.items.map(::dynamics))
+        is SetTerm -> SetTerm(t.items.map(::dynamics))
+        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> dynamics(k) to dynamics(v) })
+        is ArrayCompr, is SetCompr, is ObjectCompr -> bind(t, e, before)
+        else -> t
+    }
+
+    /** OPA's `rewriteDynamicsInTerm`: an operand that is a ref or a comprehension stays. The refs in the path of a ref become vars. */
+    fun dynamicsIn(t: Term): Term = when (t) {
+        is Ref -> Ref(t.head, t.path.map(::dynamics))
+        is ArrayCompr, is SetCompr, is ObjectCompr -> t
+        else -> dynamics(t)
+    }
+    if (term is Call) {
+        val equality = term.opName == "eq" || term.opName == "assign"
+        Call(term.op, term.args.map { if (equality) dynamicsIn(it) else dynamics(it) }, term.location)
+    } else dynamicsIn(term)
+}
+
+/**
+ * If [e] is a `not` of one term, and the module does not enable `not { }`, gives the term to [rewrite].
+ * [rewrite] adds expressions to its second argument and returns the new term. Returns these expressions, then [e] with the new term.
+ */
+private fun Resolver.rewriteNot(e: Expr, rewrite: (Term, MutableList<Expr>) -> Term): Body {
+    val not = e.kind as? Not
+    val term = (not?.expr?.kind as? TermExpr)?.term
+    if (term == null || notBodies) return listOf(e)
+    val before = mutableListOf<Expr>()
+    val rewritten = rewrite(term, before)
+    return before + e.copy(kind = Not(not.expr.copy(kind = TermExpr(rewritten))))
+}
+
+private fun Resolver.newVar() = Var("\$local${names.next()}")
+
+/** Adds `v = t` to [before], with the `with` modifiers of [e], for a new var `v`. Returns `v`. */
+private fun Resolver.bind(t: Term, e: Expr, before: MutableList<Expr>): Var = newVar().also { v ->
+    before += Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), e.location)), e.with, e.location)
+}

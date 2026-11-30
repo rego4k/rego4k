@@ -145,10 +145,16 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `Paths.kt` (data paths of packages and heads).
   - `compiled/`: the output of the compiler. The evaluator and tree shaking use only this package.
   - `resolution/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
-    The compiler gives each local in a nested scope a unique name `name$N`. It moves each function arg that is not
-    a pattern into an equality in the body.
+    The compiler gives each local in a nested scope a unique name `name$N`.
+    - `HeadTerms.kt`: As OPA does, the compiler moves into the body each function arg that is not a pattern, and each
+      head key or value (of a rule or a comprehension) that has a ref, a call or a comprehension.
+    - `Not.kt`: As OPA does, the compiler evaluates the calls and the refs of a `not` of one term before the `not`.
+      Thus `not input.x < 5` is undefined if `input.x` is undefined. It moves the calls before the safety order,
+      and the refs after it. A module that enables `not { }` keeps these terms in the `not`, as OPA does.
   - `safety/`: `Safety.kt` orders each body so that an expression comes after the expressions that bind its vars.
     `Outputs.kt` gives the vars that an expression binds. `Evaluable.kt` tells if a term can be evaluated.
+    The rule for "can be evaluated" is in `ast/traversals/Evaluable.kt`. The evaluator uses the same rule
+    (`canEval`) to order the terms of a list. Thus the two cannot disagree.
 - `evaluator/`: A CPS evaluator over a mutable Env with undo.
   - `Evaluator.kt` holds the state and `query`. Its KDoc tells how the continuations work. The other files hold
     the evaluation as extension functions on `Evaluator`, one file for each part. `documents/` holds the parts that

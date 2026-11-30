@@ -1,0 +1,33 @@
+# The compiler and the evaluator use the same rule to tell if a term can be evaluated.
+# A ref in one argument of a call binds a var that another argument reads.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "evaluable/a ref binds an input argument of a call with an output"
+  input: {"c":[1,0,0]}
+  query: "plus(input.c[x], x, y)"
+  want_result: [{"x":0,"y":1},{"x":1,"y":1},{"x":2,"y":2}]
+- note: "evaluable/a data ref binds an argument in an array"
+  data: {"d":{"xs":[[1],[2]],"b":[3]}}
+  query: "array.concat(data.d.xs[x], [x], y)"
+  want_result: [{"x":0,"y":[1,0]},{"x":1,"y":[2,1]}]
+- note: "evaluable/a ref in a nested call binds the var of the other operand"
+  input: {"c":[1,0,0]}
+  query: "x == x - input[x]"
+  want_result: []
+- note: "evaluable/a ref in a set in a call"
+  modules:
+  - |
+    package p
+    r2[k] := data.d[k]
+  data: {"d":{"a":1,"b":"x"}}
+  query: "v := is_number({data.p.r2[_]})"
+  want_result: [{"v":false}]
+- note: "evaluable/a var that is its own ref in a comprehension"
+  query: "{x: data.d.c[x] | x[x] = x}"
+  want_result: [{}]
+- note: "evaluable/a call in a not binds the var of its ref"
+  query: "not data.d[0][x] | x = {input.c.a, x}"
+  want_result: []
+- note: "evaluable/a ref in the path of a ref in an object"
+  query: "{\"b\": x, \"c\": x[x[_][y]][x], \"xs\": \"a\"}; [input.c.b, data.d[x][2], input[0][\"xs\"]]"
+  want_result: []

@@ -1,6 +1,7 @@
 package rego4k.compiler.safety
 
 import rego4k.ast.terms.*
+import rego4k.ast.traversals.refPathVars
 
 // The vars that a term binds when the evaluator evaluates it.
 
@@ -18,7 +19,7 @@ internal fun Safety.termOutputs(t: Term, bound: Set<String>): Set<String>? {
         val n = arity(name)
         if (n != null && t.args.size == n + 1) {
             val inputs = t.args.dropLast(1)
-            if (!inputs.all { evaluable(it, bound) }) return null
+            if (!evaluableAll(inputs, bound)) return null
             val b = bound + inputs.flatMap { refOutputs(it, bound) }
             val out = mutableSetOf<String>()
             unifyOutputs(t.args.last(), b, out) ?: return null
@@ -80,27 +81,4 @@ internal fun Safety.unifyOutputs(t: Term, bound: Set<String>, out: MutableSet<St
 }
 
 /** The vars in ref paths that are not bound yet. When the evaluator evaluates the ref, it enumerates these vars. */
-internal fun Safety.refOutputs(t: Term, bound: Set<String>): Set<String> {
-    val out = mutableSetOf<String>()
-    fun walk(t: Term) {
-        when (t) {
-            is Ref -> {
-                walk(t.head)
-                t.path.forEach { p ->
-                    when (p) {
-                        is Var -> if (p.name !in bound) out += p.name
-                        is ArrayTerm, is ObjectTerm -> unifyOutputs(p, bound, out)
-                        else -> walk(p)
-                    }
-                }
-            }
-            is ArrayTerm -> t.items.forEach(::walk)
-            is SetTerm -> t.items.forEach(::walk)
-            is ObjectTerm -> t.entries.forEach { walk(it.first); walk(it.second) }
-            is Call -> t.args.forEach(::walk)
-            else -> {}
-        }
-    }
-    walk(t)
-    return out
-}
+internal fun refOutputs(t: Term, bound: Set<String>): Set<String> = refPathVars(t) - bound

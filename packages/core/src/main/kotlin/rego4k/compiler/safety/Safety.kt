@@ -70,9 +70,10 @@ internal class Safety(val arity: (String) -> Int?) {
         for (w in e.with) if (!evaluable(w.value, bound) && !namesFunction(w.value)) return null
         return when (val k = e.kind) {
             is Not, is Block, is Logic -> {
+                // Each var must be bound, or local: no other expression uses it, or it is local to a closure.
                 val vs = mutableSetOf<String>()
                 allVars(e, vs)
-                if (vs.all { it in bound || (usage[it] ?: 0) <= 1 }) emptySet() else null
+                if (vs.all { it in bound || (usage[it] ?: 0) <= 1 || it !in bodyLocals }) emptySet() else null
             }
             is SomeDecl -> emptySet()
             is SomeIn -> {

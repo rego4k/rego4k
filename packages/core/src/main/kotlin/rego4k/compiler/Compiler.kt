@@ -38,8 +38,9 @@ class Compiler(private val builtinArity: (String) -> Int?) {
             val pkg = packagePath(module.pkg)
             pkg.fold(root) { node, name -> node.child(name) }.isPackage = true
             val globals = moduleGlobals(module, globalsByPackage.getValue(pkg))
+            val notBodies = module.imports.any { it.enablesNotBodies }
             for (rule in module.rules) {
-                val resolver = Resolver(globals, arity, names, metadata.of(pkg, rule))
+                val resolver = Resolver(globals, arity, names, metadata.of(pkg, rule), notBodies)
                 val (resolved, chain) = when (rule) {
                     is Rule.Default -> resolver.resolveDefault(rule) to emptyList()
                     is Rule.Defined -> generateSequence(rule) { it.elseRule }.map { resolver.resolveDefined(it) }.toList().let { it.first() to it }

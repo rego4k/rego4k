@@ -35,3 +35,49 @@ cases:
   query: "x := rego.parse_module(\"x.rego\", \"package a\\nimport rego.v2\\np if not every x in input { x }\")"
   strict_error: true
   want_error_code: eval_builtin_error
+# OPA evaluates the calls and the refs in the operands of a `not` before the `not`.
+# If one of them is undefined, the body fails.
+- note: "not/a ref operand of a call is undefined"
+  query: "not input.x < 5"
+  want_result: []
+- note: "not/a data ref operand of a call is undefined"
+  data: {"d":{"c":{"a":1},"xs":[1,["a","b"]]}}
+  query: "not data.d[0] < \"p\""
+  want_result: []
+- note: "not/a ref in the path of a ref operand is undefined"
+  data: {"d":{"c":{"a":1},"xs":[1,["a","b"]]}}
+  query: "not 1 = input[data.d[1][1]].a"
+  want_result: []
+- note: "not/a ref in an array is undefined"
+  data: {"d":{"c":{"a":1},"xs":[1,["a","b"]]}}
+  query: "not [data.d.c[\"b\"]]"
+  want_result: []
+- note: "not/a nested call is undefined"
+  query: "not count(input.xs) > 1"
+  want_result: []
+- note: "not/a ref in a nested call is undefined"
+  query: "not count([input.x]) > 1"
+  want_result: []
+- note: "not/the array head of a ref is undefined"
+  query: "not [input.x][0]"
+  want_result: []
+- note: "not/a ref in the path of a term is undefined"
+  data: {"d":{"c":{"a":1},"xs":[1,["a","b"]]}}
+  query: "not data.d.c[input.k]"
+  want_result: []
+- note: "not/an operand of a nested call is undefined"
+  query: "x := 1; not x + input.y = 2"
+  want_result: []
+- note: "not/the operands are defined"
+  data: {"d":{"c":{"a":1},"xs":[1,["a","b"]]}}
+  query: "not data.d.xs[1][0] = \"b\""
+  want_result: [{}]
+- note: "not/rego.v2 keeps the terms in the not"
+  modules:
+  - |
+    package a
+    import rego.v2
+    p if not input.x < 5
+    q if not { input.x < 5 }
+  query: "x := data.a"
+  want_result: [{"x":{"p":true,"q":true}}]

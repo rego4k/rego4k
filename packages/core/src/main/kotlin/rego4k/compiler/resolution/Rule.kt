@@ -1,11 +1,8 @@
 package rego4k.compiler.resolution
 
-import rego4k.ast.Expr
 import rego4k.ast.Head
 import rego4k.ast.Rule
-import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.ArrayTerm
-import rego4k.ast.terms.Call
 import rego4k.ast.terms.ObjectTerm
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
@@ -25,14 +22,14 @@ internal fun Resolver.resolveDefault(rule: Rule.Default): Rule.Default {
 
 /** Resolves one branch of a rule. Its `else` branches are resolved separately, so the result has no `else` branches. */
 internal fun Resolver.resolveDefined(rule0: Rule.Defined): Rule.Defined {
-    val rule = liftArgs(rule0)
+    val rule = liftHeadTerms(rule0)
     val scope = Scope(null)
     val args = rule.head.args?.map { declareArg(it, scope) }
     val body = resolveBody(rule.body, scope)
     val head = resolveHead(rule.head, args, scope)
     val bound = mutableSetOf<String>()
     args?.forEach { collectVars(it, bound, false) }
-    return rule.copy(head = head, body = safety.reorder(body, bound), elseRule = null)
+    return rule.copy(head = head, body = order(body, bound), elseRule = null)
 }
 
 private fun Resolver.resolveHead(head: Head, args: List<Term>?, scope: Scope) = head.copy(
@@ -50,21 +47,17 @@ private fun Resolver.resolveHeadRef(ref: Ref, scope: Scope): Ref {
 }
 
 /**
- * Moves each function parameter that is not a pattern into the body.
- * `f($"{x}") := 1 if { x = "a" }` becomes `f($arg0) := 1 if { x = "a"; $arg0 = $"{x}" }`.
+ * Moves the terms of the head that need an evaluation into the body (see [HeadTerms]):
+ * each function parameter that is not a pattern, and the key and the value if they need an evaluation.
  */
-private fun Resolver.liftArgs(rule: Rule.Defined): Rule.Defined {
-    val args = rule.head.args ?: return rule
-    if (args.all { isPattern(it) }) return rule
-    val extra = mutableListOf<Expr>()
-    val newArgs = args.map { a ->
-        if (isPattern(a)) a else {
-            val v = Var("\$arg${names.next()}")
-            extra += Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, a), rule.location)), location = rule.location)
-            v
-        }
-    }
-    return rule.copy(head = rule.head.copy(args = newArgs), body = rule.body + extra)
+private fun Resolver.liftHeadTerms(rule: Rule.Defined): Rule.Defined {
+    val moved = HeadTerms(names, rule.location)
+    val head = rule.head.copy(
+        args = rule.head.args?.map { if (isPattern(it)) it else moved.move(it) },
+        key = rule.head.key?.let(moved::moveIfEvaluated),
+        value = rule.head.value?.let(moved::moveIfEvaluated),
+    )
+    return rule.copy(head = head, body = rule.body + moved.body)
 }
 
 /** A term that a value can be unified with directly: vars, scalars, and arrays and objects of patterns. */

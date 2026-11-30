@@ -21,9 +21,19 @@ internal fun Resolver.resolveTerm(t: Term, scope: Scope): Term = when (t) {
     is ArrayTerm -> ArrayTerm(t.items.map { resolveTerm(it, scope) })
     is SetTerm -> SetTerm(t.items.map { resolveTerm(it, scope) })
     is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> resolveTerm(k, scope) to resolveTerm(v, scope) })
-    is ArrayCompr -> comprehension(scope) { s -> val b = resolveBody(t.body, s); ArrayCompr(resolveTerm(t.head, s), b) }
-    is SetCompr -> comprehension(scope) { s -> val b = resolveBody(t.body, s); SetCompr(resolveTerm(t.head, s), b) }
-    is ObjectCompr -> comprehension(scope) { s -> val b = resolveBody(t.body, s); ObjectCompr(resolveTerm(t.key, s), resolveTerm(t.value, s), b) }
+    is ArrayCompr -> HeadTerms(names, null).let { moved ->
+        val head = moved.moveIfEvaluated(t.head)
+        comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ArrayCompr(resolveTerm(head, s), b) }
+    }
+    is SetCompr -> HeadTerms(names, null).let { moved ->
+        val head = moved.moveIfEvaluated(t.head)
+        comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); SetCompr(resolveTerm(head, s), b) }
+    }
+    is ObjectCompr -> HeadTerms(names, null).let { moved ->
+        val key = moved.moveIfEvaluated(t.key)
+        val value = moved.moveIfEvaluated(t.value)
+        comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ObjectCompr(resolveTerm(key, s), resolveTerm(value, s), b) }
+    }
     is Call -> when {
         metadata != null && t.args.isEmpty() && t.opName == "rego.metadata.chain" -> Scalar(metadata.chain)
         metadata != null && t.args.isEmpty() && t.opName == "rego.metadata.rule" -> Scalar(metadata.rule)
