@@ -196,8 +196,8 @@ These features of OPA are not in rego4k, on purpose:
 In these cases, rego4k gives a different result from OPA, on purpose:
 - **Precision of numbers.** OPA computes `round`, `floor`, `ceil`, `abs` and some divisions of large numbers with
   float64, so it loses precision. rego4k computes them exactly. For example, `floor(1e30 + 0.5)` is
-  `1000000000000000000024696061952` in OPA and `1e30` in rego4k. The two results differ only for numbers of more than
-  about 15 significant digits.
+  `1000000000000000000024696061952` in OPA and `1000000000000000000000000000000` in rego4k. The two results differ
+  only for numbers of more than about 15 significant digits.
 - **Regex with `java.util.regex`.** OPA uses Go's RE2 engine. `Builtins.stdlib` uses `java.util.regex`, because it
   has no dependencies. Its syntax, its semantics and its running time are different from RE2. For example, it
   accepts `(?=a)`, it rejects `[[:alpha:]]`, its `$` also matches before a final `\n`, and it backtracks:

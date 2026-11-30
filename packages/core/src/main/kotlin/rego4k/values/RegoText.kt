@@ -12,7 +12,7 @@ object RegoText {
         when (v) {
             is Null -> sb.append("null")
             is Bool -> sb.append(v.value)
-            is Num -> sb.append(Num.format(v.value))
+            is Num -> sb.append(v.text)
             is Str -> quote(v.value, sb)
             is Arr -> { sb.append('['); v.items.forEachIndexed { i, x -> if (i > 0) sb.append(", "); format(x, sb) }; sb.append(']') }
             is SetV -> if (v.isEmpty()) sb.append("set()") else {

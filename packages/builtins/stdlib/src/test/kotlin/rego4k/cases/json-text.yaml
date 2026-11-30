@@ -4,3 +4,28 @@ cases:
 - note: "json-text/json.marshal writes the short escapes of Go for backspace and form feed"
   query: "x := json.marshal(\"\\b\\f\\u0001<\"); y := json.marshal_with_options({\"a\": \"\\b\"}, {\"pretty\": true, \"indent\": \" \"})"
   want_result: [{"x":"\"\\b\\f\\u0001\\u003c\"","y":"{\n \"a\": \"\\b\"\n}"}]
+- note: "json-text/a number from source keeps its text"
+  query: "x := json.marshal([1.0, 1e2, 1E2, 1e+2, -0, -0.0, 0.10, 12345678901234567890123456, 5e-324, 1e-400])"
+  want_result: [{"x":"[1.0,1e2,1E2,1e+2,-0,-0.0,0.10,12345678901234567890123456,5e-324,1e-400]"}]
+- note: "json-text/a computed number has the text of Go's big.Float"
+  query: "x := json.marshal([10000000000000 * 10000000000000, 1e30 + 0, 1e-7 + 0, 0.0001 * 1, 123456.5 + 0, 1234567.5 + 0, 1/3, 1e-400 * 2])"
+  want_result: [{"x":"[100000000000000000000000000,1000000000000000000000000000000,1e-07,0.0001,123456.5,1.2345675e+06,0.33333333333333333334,2e-400]"}]
+- note: "json-text/a number from JSON, to_number, a comprehension or a builtin result keeps its text"
+  query: "x := json.marshal([json.unmarshal(\"[1.0, 1e2, -0]\"), to_number(\"1.50\"), [y | y := 1.0], sort([1e2, 1.0])])"
+  want_result: [{"x":"[[1.0,1e2,-0],1.50,[1.0],[1.0,1e2]]"}]
+- note: "json-text/sprintf %v of a composite and a template string show the text of numbers"
+  query: "y := [1.0, 1e2]; x := sprintf(\"%v\", [[1.0, {\"a\": 1e2}, {-0}]]); z := $\"{y}|{1.0}|{1E2}|{-0}\""
+  want_result: [{"x":"[1.0, {\"a\": 1e2}, {-0}]","y":[1.0,1e2],"z":"[1.0, 1e2]|1.0|1E2|-0"}]
+- note: "json-text/a number key keeps its text, and the first of two equal keys stays"
+  query: "x := json.marshal([{1.0: 1}, object.remove({-0.0: 2}, [\"a\"]), {1.0: 2, 1: 3}])"
+  want_result: [{"x":"[{\"1.0\":1},{\"-0.0\":2},{\"1.0\":3}]"}]
+- note: "json-text/sprintf converts a number from its text"
+  query: "x := sprintf(\"%d %v %s\", [1e2, 1e-400 * 2, 1e2000])"
+  want_result: [{"x":"%!d(float64=100) 0 1e2000"}]
+- note: "json-text/strings.render_template shows the text of numbers"
+  query: "x := strings.render_template(\"{{.a}} {{.b}} {{.c}}\", {\"a\": 1.0, \"b\": 1e2, \"c\": [1.0]})"
+  want_result: [{"x":"1.0 1e2 [1.0]"}]
+- note: "json-text/a number in a ref to base data finds the key with its text"
+  query: "x := [data.q[1], data.q[1.0], data.q[1e0]]"
+  data: {"q": {"1": "a", "1.0": "b", "1e0": "c"}}
+  want_result: [{"x":["a","b","c"]}]

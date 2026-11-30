@@ -41,7 +41,7 @@ private fun parse(path: String, text: String, rego: Rego): Value = try {
 /** The canonical JSON form of [v]. A number keeps its original text, as Go's `json.Number` does. */
 private fun canonical(v: Value, sb: StringBuilder = StringBuilder()): String {
     when (v) {
-        is Num -> sb.append(v.text ?: Num.format(v.value))
+        is Num -> sb.append(v.text)
         is Arr -> { sb.append('['); v.items.forEachIndexed { i, x -> if (i > 0) sb.append(','); canonical(x, sb) }; sb.append(']') }
         is Obj -> {
             sb.append('{')

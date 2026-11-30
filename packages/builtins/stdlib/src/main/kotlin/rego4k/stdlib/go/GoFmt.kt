@@ -13,15 +13,14 @@ internal object GoFmt {
     data class FloatArg(val v: Double) : Arg
     data class StrArg(val v: String) : Arg
 
-    /** Converts an argument as OPA does. First it tries an integer from the literal text, then a float. If a number is too big for a float64, it passes the number as text. */
+    /** Converts an argument as OPA does. First it tries an integer from the text, then a float. If a number is too big for a float64, it passes the text. */
     fun arg(v: Value): Arg = when (v) {
         is Num -> {
             val text = v.text
-            if (text != null && text.none { it == '.' || it == 'e' || it == 'E' }) IntArg(java.math.BigInteger(text))
-            else if (text == null && v.isInteger) IntArg(v.value.toBigIntegerExact())
+            if (text.none { it == '.' || it == 'e' || it == 'E' }) IntArg(BigInteger(text))
             else {
                 val d = v.value.toDouble()
-                if (d.isInfinite()) StrArg(text ?: v.toString()) else FloatArg(d)
+                if (d.isInfinite()) StrArg(text) else FloatArg(d)
             }
         }
         is Str -> StrArg(v.value)

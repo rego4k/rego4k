@@ -183,14 +183,14 @@ class JsonReader(private val s: String) {
  * - `<`, `>` and `&` become `\u003c`, `\u003e` and `\u0026` if `escapeHtml` is true, as in Go's `json.Marshal`.
  *   U+2028 and U+2029 always become escapes. Backspace and form feed become `\b` and `\f`, as in Go 1.22 and later.
  *   Other control characters become `\u00XX`.
- * - Numbers have the form of [Num.format], for example `1`, `1.5` and `1e30`.
+ * - Numbers have their [Num.text], for example `1.0` and `1e2` from source, and `100` for a computed number.
  */
 object JsonWriter {
     fun write(v: Value, sb: StringBuilder = StringBuilder(), escapeHtml: Boolean = true): StringBuilder {
         when (v) {
             is Null -> sb.append("null")
             is Bool -> sb.append(v.value)
-            is Num -> sb.append(Num.format(v.value))
+            is Num -> sb.append(v.text)
             is Str -> quote(v.value, sb, escapeHtml)
             is Arr -> { sb.append('['); v.items.forEachIndexed { i, x -> if (i > 0) sb.append(','); write(x, sb, escapeHtml) }; sb.append(']') }
             is SetV -> { sb.append('['); v.forEachIndexed { i, x -> if (i > 0) sb.append(','); write(x, sb, escapeHtml) }; sb.append(']') }

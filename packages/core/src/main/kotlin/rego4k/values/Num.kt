@@ -5,10 +5,12 @@ import java.math.BigInteger
 
 /**
  * A number with arbitrary precision. Equality is numeric: `1 == 1.0`.
- * If the number comes from source or JSON, [text] keeps the literal spelling.
- * The OPA `sprintf` builtin gives different output for `100` and `1e2`.
+ *
+ * [text] is the text of the number in JSON and in Rego text, as in OPA. OPA keeps the text of a number from source
+ * or JSON, for example `1.0`, `1E2` or `-0`. Thus [literal] holds that text. A computed number has no literal.
+ * Its text is the [format] of its value.
  */
-class Num(value: BigDecimal, val text: String? = null) : Value() {
+class Num(value: BigDecimal, private val literal: String? = null) : Value() {
     val value: BigDecimal = value.stripTrailingZerosSafe()
 
     constructor(value: Int) : this(BigDecimal(value))
@@ -21,6 +23,8 @@ class Num(value: BigDecimal, val text: String? = null) : Value() {
 
     val isInteger: Boolean get() = value.scale() <= 0
 
+    val text: String get() = literal ?: format(value)
+
     fun toBigIntegerOrNull(): BigInteger? = if (isInteger) value.toBigIntegerExact() else null
     fun toIntOrNull(): Int? = toBigIntegerOrNull()?.takeIf { it.bitLength() < 32 }?.toInt()
     fun toLongOrNull(): Long? = toBigIntegerOrNull()?.takeIf { it.bitLength() < 64 }?.toLong()
@@ -28,20 +32,27 @@ class Num(value: BigDecimal, val text: String? = null) : Value() {
     override fun compareSameType(other: Value) = value.compareTo((other as Num).value)
     override fun equals(other: Any?) = other is Num && other.value.compareTo(value) == 0
     override fun hashCode() = value.hashCode()
-    override fun toString(): String = format(value)
 
     companion object {
         val ZERO = Num(0)
         val ONE = Num(1)
 
-        /** Formats the number as OPA prints it. An integer has all its digits, but an integer with more than 21 digits has exponent form. Other numbers have plain decimal form. */
+        /**
+         * The text that OPA gives a computed number. OPA computes with Go's `big.Float` and writes the result with
+         * `Text('f', -1)` for an integer and `Text('g', -1)` for other numbers:
+         * - An integer has all its digits, for example `100000000000000000000000000`.
+         * - Another number has the shortest `%g` form. If its decimal exponent is less than -4 or more than 5, the form
+         *   has an exponent with a sign and two digits or more, for example `1e-07` and `1.2345675e+06`.
+         */
         fun format(v: BigDecimal): String {
-            if (v.signum() == 0) return "0"
-            if (v.scale() <= 0) {
-                return if (v.precision() - v.scale() > 21) v.toString().lowercase().replace("+", "")
-                else v.toBigInteger().toString()
-            }
-            return v.toPlainString()
+            val d = v.stripTrailingZerosSafe()
+            if (d.scale() <= 0) return d.toBigIntegerExact().toString()
+            val digits = d.unscaledValue().abs().toString()
+            val exponent = digits.length - d.scale() - 1
+            if (exponent in -4..5) return d.toPlainString()
+            val mantissa = if (digits.length == 1) digits else digits[0] + "." + digits.substring(1)
+            val sign = if (d.signum() < 0) "-" else ""
+            return sign + mantissa + "e" + (if (exponent < 0) "-" else "+") + Math.abs(exponent).toString().padStart(2, '0')
         }
     }
 }
