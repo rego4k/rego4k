@@ -13,14 +13,13 @@ import rego4k.parser.body
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.commaList
 import rego4k.parser.grammar.keyword
-import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 
 /** `every x in xs { ... }`, or `every k, v in xs { ... }`. */
 internal val Grammar.every: Parser<ExprKind> by parser {
     Parser { input ->
-        val head = inOrder(keyword("every"), space, commaList(postfixTerm), lineSpace, keyword("in"), space).parse(input)
+        val head = inOrder(keyword("every"), space, commaList(postfixTerm), space, keyword("in"), space).parse(input)
             ?: return@Parser null
         val rest = inOrder(comparison, space, braceBody).parse(head.nextInput)
             ?: return@Parser fail(head.nextInput, "every domain and body")

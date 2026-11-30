@@ -17,7 +17,6 @@ import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.anyWord
 import rego4k.parser.grammar.commaList
 import rego4k.parser.grammar.identifier
-import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
@@ -58,5 +57,5 @@ internal val Grammar.assignOperator: Parser<Boolean> by parser {
 
 /** `:= value` or `= value`: whether the operator is `:=`, and the value. */
 internal val Grammar.headValue: Parser<Pair<Boolean, Term>> by parser {
-    inOrder(lineSpace, assignOperator, space, term).map { (_, assign, _, value) -> assign to value }
+    inOrder(space, assignOperator, space, term).map { (_, assign, _, value) -> assign to value }
 }

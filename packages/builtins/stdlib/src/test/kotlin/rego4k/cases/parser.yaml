@@ -117,3 +117,84 @@ cases:
 - note: "parser/an in term as the key of an object"
   query: "r := {1 in [1]: 2}"
   want_result: [{"r":{"true":2}}]
+- note: "parser/an operator on the next line continues the expression in a body"
+  modules:
+  - |
+    package p
+    r := y if {
+      y := 5
+      -1 < 0
+    }
+  query: "r := data.p.r"
+  want_result: [{"r":false}]
+- note: "parser/an operator on the next line continues a term in a collection and a rule value"
+  modules:
+  - |
+    package p
+    s := {1
+    -1}
+    r := 1
+    + 2 # a comment
+    # a comment
+    - 1
+  query: "r := [data.p.s, data.p.r]"
+  want_result: [{"r":[[0],2]}]
+- note: "parser/the assignment of a rule head on the next line"
+  modules:
+  - |
+    package p
+    a
+    := 1
+    b
+    = 2
+    c
+    contains 3
+    default d
+    := 4
+    f(x)
+    := x
+    g := 1 if false
+    else
+    := 5
+  query: "r := [data.p.a, data.p.b, data.p.c, data.p.d, data.p.f(6), data.p.g]"
+  want_result: [{"r":[1,2,[3],4,6,5]}]
+- note: "parser/in, = and := on the next line continue the expression"
+  modules:
+  - |
+    package p
+    r := [x, y] if {
+      some x
+      in [1]
+      y
+      := 2
+      "a", 3
+      in {"a": 3}
+      every v
+      in [1] { v > 0 }
+    }
+  query: "r := data.p.r"
+  want_result: [{"r":[1,2]}]
+- note: "parser/or and and on the next line continue the expression"
+  modules:
+  - |
+    package p
+    import rego.v2
+    r if {
+      false
+      or true
+      and true
+    }
+  query: "r := data.p.r"
+  want_result: [{"r":true}]
+- note: "parser/a term that cannot continue the expression starts the next expression"
+  modules:
+  - |
+    package p
+    r := x if {
+      x := [1]
+      [y] = x
+      (y == 1)
+      {2} == {2}
+    }
+  query: "r := data.p.r"
+  want_result: [{"r":[1]}]

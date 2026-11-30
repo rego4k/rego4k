@@ -46,7 +46,7 @@ internal val Grammar.definedRule: Parser<Rule> by parser {
         val ref = headRef.parse(input) ?: return@Parser null
         var cur = ref.nextInput
         val args = functionArgs.parse(cur)?.also { cur = it.nextInput }
-        val contains = inOrder(lineSpace, keyword("contains"), space, term).parse(cur)?.also { cur = it.nextInput }
+        val contains = inOrder(space, keyword("contains"), space, term).parse(cur)?.also { cur = it.nextInput }
         val value = headValue.parse(cur)?.also { cur = it.nextInput }
         val body = ruleBody.parse(cur)?.also { cur = it.nextInput }
         if (args == null && contains == null && value == null && body == null) return@Parser fail(cur, "rule")

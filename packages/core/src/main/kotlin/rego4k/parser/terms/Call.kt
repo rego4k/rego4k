@@ -15,7 +15,6 @@ import rego4k.ast.terms.Var
 import rego4k.ast.sources.Location
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.keyword
-import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 
@@ -28,14 +27,14 @@ internal fun call(op: String, args: List<Term>, location: Location?) = Call(Ref(
 /**
  * One precedence level of binary operators: [operand], then zero or more `operator operand`, left associative.
  * [operators] maps each operator symbol to the name of its builtin. Try a longer symbol before its prefix (`<=` before `<`).
- * The operator must be on the same line as its left operand.
+ * As in OPA, a newline before the operator does not end the term: `1\n- 1` is `minus(1, 1)`.
  */
 internal fun Grammar.binaryOperators(operand: Parser<Term>, operators: List<Pair<String, String>>): Parser<Term> = Parser { input ->
     val first = operand.parse(input) ?: return@Parser null
     var left = first.payload
     var cur = first.nextInput
     next@ while (true) {
-        val at = lineSpace.parse(cur)!!.nextInput
+        val at = space.parse(cur)!!.nextInput
         for ((symbol, name) in operators) {
             val op = (if (symbol.first().isLetter()) keyword(symbol) else str(symbol)).parse(at) ?: continue
             val afterOp = op.nextInput

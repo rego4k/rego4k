@@ -13,9 +13,9 @@ import rego4k.parser.parseModule
  * structure as the AST packages: the parser for an AST class is in the file with the same name.
  * The parsers are extension properties on [Grammar], which holds the state of one parse.
  *
- * Whitespace: a newline separates body expressions. Thus an infix operator or a ref suffix
- * must be on the same line as its left operand. Inside brackets and after operators,
- * newlines have no effect.
+ * Whitespace: as in OPA, an expression continues on the next line if the next line can continue it, for example
+ * with an operator, `:=`, `in`, `contains` or `or`. If not, a newline separates two body expressions.
+ * A ref suffix (`.a`, `[0]`, `(x)`) must come directly after its term.
  */
 object RegoParser {
     val KEYWORDS = setOf(

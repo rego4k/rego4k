@@ -9,13 +9,12 @@ import rego4k.parser.terms.call
 import rego4k.parser.terms.keyValueMembership
 import rego4k.parser.terms.term
 import rego4k.parser.grammar.Grammar
-import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 
 /**
  * The term of a [TermExpr]: a term, `a = b` (`eq`), `a := b` (`assign`), or `k, v in xs` (`internal.member_3`).
- * `=` and `:=` must be on the same line as the left term.
+ * As in OPA, a newline before `=` or `:=` does not end the term.
  */
 internal val Grammar.termExpr: Parser<Term> by parser {
     Parser { input ->
@@ -24,7 +23,7 @@ internal val Grammar.termExpr: Parser<Term> by parser {
             val (_, _, _, right) = out.payload
             keyValueMembership(left.payload, right, location(input.offset))?.let { return@Parser Output(it, out.nextInput) }
         }
-        val at = lineSpace.parse(left.nextInput)!!.nextInput
+        val at = space.parse(left.nextInput)!!.nextInput
         val s = at.value
         val o = at.offset
         val op = when {

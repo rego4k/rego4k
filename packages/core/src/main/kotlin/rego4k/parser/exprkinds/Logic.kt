@@ -18,7 +18,6 @@ import rego4k.parser.body
 import rego4k.parser.withs
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.keyword
-import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
@@ -54,7 +53,7 @@ private fun Grammar.logicChain(first: Parser<Expr>, operand: Parser<Expr>, word:
         var left = start.payload
         var cur = start.nextInput
         while (true) {
-            val op = inOrder(lineSpace, keyword(word), space).parse(cur) ?: break
+            val op = inOrder(space, keyword(word), space).parse(cur) ?: break
             val right = operand.parse(op.nextInput) ?: return@Parser fail(op.nextInput, "expression")
             left = Expr(logic(left, right.payload), location = location(input.offset))
             cur = right.nextInput
@@ -104,7 +103,7 @@ private fun Grammar.groupOrTermExpr(blockOnly: Boolean, groups: Boolean): Parser
 }
 
 private fun Grammar.followedByLogicOperator(input: Input): Boolean {
-    val at = lineSpace.parse(input)!!.nextInput
+    val at = space.parse(input)!!.nextInput
     return keyword("and").parse(at) != null || keyword("or").parse(at) != null
 }
 
