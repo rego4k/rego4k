@@ -44,9 +44,8 @@ internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuatio
     is Ref -> evalRef(t, ctx, env, k)
     is ArrayTerm -> evalList(t.items, ctx, env) { k(Arr(it)) }
     is SetTerm -> evalList(t.items, ctx, env) { k(SetV(it)) }
-    // As in OPA, if two keys have the same value, the first entry wins.
     is ObjectTerm -> evalList(t.entries.flatMap { listOf(it.first, it.second) }, ctx, env) { vs ->
-        k(Obj((vs.indices step 2).map { vs[it] to vs[it + 1] }.distinctBy { it.first }))
+        k(Obj(insertionOrder(t).map { vs[2 * it] to vs[2 * it + 1] }))
     }
     is ArrayCompr -> {
         val out = ArrayList<Value>()
@@ -65,6 +64,31 @@ internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuatio
     }
     is TemplateString -> k(Str(t.parts.joinToString("") { part -> if (part is String) part else placeholderText(part, ctx, env) }))
 }
+
+/**
+ * The indices of the entries of [t] in the order that OPA inserts them into the object: the order of the key terms
+ * (`object.KeysIterator`). A constant key comes first, in the order of its value, then a var, in the order of its name,
+ * then the other keys, in their order in [t]. If two keys have the same value, the object keeps the value of the last
+ * one that OPA inserts.
+ *
+ * ```rego
+ * x := "a"
+ * {"a": 1, x: 2}      # {"a": 2}: "a" comes before x
+ * {x: 1, "a": 2}      # {"a": 1}: "a" comes before x
+ * ```
+ */
+private fun insertionOrder(t: ObjectTerm): List<Int> = t.entries.indices.sortedWith(
+    compareBy<Int> { i -> t.entries[i].first.let { if (it is Scalar) 0 else if (it is Var) 1 else 2 } }
+        .thenComparator { i, j ->
+            val a = t.entries[i].first
+            val b = t.entries[j].first
+            when {
+                a is Scalar && b is Scalar -> a.value.compareTo(b.value)
+                a is Var && b is Var -> a.name.compareTo(b.name)
+                else -> 0
+            }
+        },
+)
 
 /**
  * Evaluates an object comprehension. If two solutions give the same key with different values, it is a conflict.

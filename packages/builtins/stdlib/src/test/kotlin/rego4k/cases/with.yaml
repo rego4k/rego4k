@@ -167,3 +167,22 @@ cases:
   data: {"d":{"a":{"b":[1,null,"b"]},"c":[[1,null,"b"]]}}
   query: "x := count([1]) with count as data.d.nope"
   want_result: []
+- note: "with/an array index in the target of input is a bad document path"
+  input: {"arr": [1, 2]}
+  query: "y := input with input.arr[0] as 5"
+  want_error_code: eval_conflict_error
+  want_error: "bad document path"
+- note: "with/an array index in the target of data is a bad document path"
+  data: {"arr": [1, 2]}
+  query: "y := data.arr with data.arr[0] as 5"
+  want_error_code: eval_conflict_error
+  want_error: "bad document path"
+- note: "with/a mock function computes a rule in the cache of the with"
+  modules:
+  - |
+    package p
+    g(x) := s + 10
+    s := count([])
+    r := [count([]), s]
+  query: "y := data.p.r with count as data.p.g"
+  want_result: [{"y": [10, 0]}]

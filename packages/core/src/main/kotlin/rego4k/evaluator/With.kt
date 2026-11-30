@@ -3,6 +3,7 @@ package rego4k.evaluator
 import rego4k.ast.*
 import rego4k.ast.terms.*
 import rego4k.values.*
+import rego4k.errors.RegoException
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.FunctionOverride
@@ -17,6 +18,7 @@ import rego4k.parser.withs
  * Applies the `with` modifiers [withs], from index [i], to the context [inner]. Then calls [body] in the child context.
  * The evaluator evaluates each `with` value in [outer], the context of the expression. Thus the value does not see
  * the earlier modifiers of the same expression. If a value has more than one solution, [body] runs for each solution.
+ * A target in `input` or `data` with a key that is not a string is a conflict ("bad document path"), as in OPA.
  *
  * ```rego
  * allow with input.user as "bob" with data.roles.bob as "admin"
@@ -43,6 +45,7 @@ internal fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: 
         }
     }
     val path = w.target.path.map { (it as Scalar).value }
+    if (path.any { it !is Str }) throw RegoException.conflict(null, "bad document path")
     return evalTerm(w.value, outer, env) { v ->
         next(
             if (w.target.headVar!!.name == "input") inner.child(input = setPath(inner.input, path, v))

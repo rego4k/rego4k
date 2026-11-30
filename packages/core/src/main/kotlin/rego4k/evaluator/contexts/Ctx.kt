@@ -33,6 +33,12 @@ internal class Ctx(
     /** The `with` overrides of functions and builtins, by function name, for example `count` or `data.example.check`. */
     val functionOverrides: Map<String, FunctionOverride>,
     val query: QueryState,
+    /** The values of data documents by path, for example `["example", "allow"]`. See [rego4k.evaluator.documents.docValue]. */
+    val docValues: Cache<List<Value>, Value> = Cache(),
+    /** The value of each evaluation of rules. See [rego4k.evaluator.rules.evalCompleteRules] and [rego4k.evaluator.rules.partialValue]. */
+    val ruleValues: Cache<RuleEvaluation, Value> = Cache(),
+    /** The virtual document of each node that has no rules. See [rego4k.evaluator.documents.virtualDoc]. */
+    val virtualDocs: Cache<RuleNode, Value> = Cache(),
 ) {
     /** A context with other documents and empty caches. It has the same [query]. */
     fun child(
@@ -41,14 +47,21 @@ internal class Ctx(
         functionOverrides: Map<String, FunctionOverride> = this.functionOverrides,
     ) = Ctx(input, dataOverrides, functionOverrides, query)
 
-    /** The values of data documents by path, for example `["example", "allow"]`. See [docValue]. */
-    val docValues = Cache<List<Value>, Value>()
-
-    /** The value of each evaluation of rules. See [rego4k.evaluator.rules.evalCompleteRules] and [rego4k.evaluator.rules.partialValue]. */
-    val ruleValues = Cache<RuleEvaluation, Value>()
-
-    /** The virtual document of each node that has no rules. See [rego4k.evaluator.documents.virtualDoc]. */
-    val virtualDocs = Cache<RuleNode, Value>()
+    /**
+     * The context of a call of a function mock: no function overrides, but the same documents and the same caches.
+     * As in OPA, a mock runs with no mocks, and the values that it computes stay in the caches of the `with`.
+     *
+     * ```rego
+     * g(x) := s + 10
+     * s := count([])
+     * r := [count([]), s]
+     *
+     * data.p.r with count as data.p.g
+     * # The first count([]) calls g with no mocks. g computes s = 0, and the cache of the `with` keeps it.
+     * # Thus the second element of r is 0, and r is [10, 0].
+     * ```
+     */
+    fun withoutFunctionOverrides() = Ctx(input, dataOverrides, emptyMap(), query, docValues, ruleValues, virtualDocs)
 
     /**
      * The evaluations of rules and functions that the evaluator computes now in this context. If an evaluation needs

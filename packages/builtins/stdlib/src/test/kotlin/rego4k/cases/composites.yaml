@@ -1,4 +1,4 @@
-# A ref in a composite binds a var that another term of the composite reads.
+# A ref in a composite binds a var that another term of the composite reads. Objects with equal keys.
 # The expected results come from OPA 1.23.0.
 cases:
 - note: "composites/array, ref first"
@@ -46,3 +46,9 @@ cases:
 - note: "composites/duplicate key value"
   query: "y := \"a\"; x := {y: 1, \"a\": 2}"
   want_result: [{"x":{"a":1},"y":"a"}]
+- note: "composites/equal keys of an object: a var key after a constant key"
+  query: "x := \"a\"; y := {\"a\": 1, x: 2}; z := {x: 1, \"a\": 2}"
+  want_result: [{"x": "a", "y": {"a": 2}, "z": {"a": 1}}]
+- note: "composites/equal keys of an object: two constant keys"
+  query: "y := {\"a\": 1, \"a\": 2}"
+  want_result: [{"y": {"a": 2}}]

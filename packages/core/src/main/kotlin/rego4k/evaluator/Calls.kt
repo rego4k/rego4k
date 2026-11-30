@@ -71,7 +71,7 @@ internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: 
     when (val o = ctx.functionOverrides[name]) {
         is FunctionOverride.Constant -> return k(o.value)
         is FunctionOverride.Function -> if (o.name != name) {
-            return invoke(o.name, args, call, ctx.child(functionOverrides = emptyMap()), expected, k)
+            return invoke(o.name, args, call, ctx.withoutFunctionOverrides(), expected, k)
         }
         null -> {}
     }
