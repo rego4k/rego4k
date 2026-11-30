@@ -1,0 +1,6 @@
+# The JSON text and the Rego text of values: `json.marshal`, `sprintf("%v")`, template strings and object keys.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "json-text/json.marshal writes the short escapes of Go for backspace and form feed"
+  query: "x := json.marshal(\"\\b\\f\\u0001<\"); y := json.marshal_with_options({\"a\": \"\\b\"}, {\"pretty\": true, \"indent\": \" \"})"
+  want_result: [{"x":"\"\\b\\f\\u0001\\u003c\"","y":"{\n \"a\": \"\\b\"\n}"}]

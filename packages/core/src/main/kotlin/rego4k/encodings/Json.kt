@@ -181,7 +181,8 @@ class JsonReader(private val s: String) {
  *   becomes its Rego text, for example `{1: "a"}` becomes `{"1":"a"}`.
  * - Sets become arrays, in the order of the set.
  * - `<`, `>` and `&` become `\u003c`, `\u003e` and `\u0026` if `escapeHtml` is true, as in Go's `json.Marshal`.
- *   U+2028 and U+2029 always become escapes. Other control characters become `\u00XX`.
+ *   U+2028 and U+2029 always become escapes. Backspace and form feed become `\b` and `\f`, as in Go 1.22 and later.
+ *   Other control characters become `\u00XX`.
  * - Numbers have the form of [Num.format], for example `1`, `1.5` and `1e30`.
  */
 object JsonWriter {
@@ -213,6 +214,8 @@ object JsonWriter {
             c == '\n' -> sb.append("\\n")
             c == '\r' -> sb.append("\\r")
             c == '\t' -> sb.append("\\t")
+            c == '\b' -> sb.append("\\b")
+            c == '\u000c' -> sb.append("\\f")
             c < ' ' -> sb.append(String.format("\\u%04x", c.code))
             escapeHtml && (c == '<' || c == '>' || c == '&') -> sb.append(String.format("\\u%04x", c.code))
             c == ' ' || c == ' ' -> sb.append(String.format("\\u%04x", c.code))
