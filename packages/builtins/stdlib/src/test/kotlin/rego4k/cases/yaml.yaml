@@ -301,3 +301,30 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "yaml.unmarshal: yaml: line 2: did not find expected key"
+- note: "yaml.is_valid/a valid document"
+  query: "x := yaml.is_valid(\"a: 1\")"
+  want_result: [{"x": true}]
+- note: "yaml.is_valid/a parse error"
+  query: "x := yaml.is_valid(\"a: [1\")"
+  want_result: [{"x": false}]
+- note: "yaml.is_valid/a null key"
+  query: "x := yaml.is_valid(\"~: a\")"
+  want_result: [{"x": false}]
+- note: "yaml.is_valid/infinity"
+  query: "x := yaml.is_valid(\"a: .inf\")"
+  want_result: [{"x": false}]
+- note: "yaml.is_valid/a duplicate key"
+  query: "x := yaml.is_valid(\"a: 1\\na: 2\")"
+  want_result: [{"x": true}]
+- note: "yaml.is_valid/two null keys"
+  query: "x := yaml.is_valid(\"~: 1\\n~: 2\")"
+  want_result: [{"x": false}]
+- note: "yaml.is_valid/a merge key with a scalar"
+  query: "x := yaml.is_valid(\"<<: 1\")"
+  want_result: [{"x": false}]
+- note: "yaml.is_valid/a tag that does not fit the value"
+  query: "x := yaml.is_valid(\"a: !!int 1.5\")"
+  want_result: [{"x": false}]
+- note: "yaml.is_valid/a version 1.2 directive"
+  query: "x := yaml.is_valid(\"%YAML 1.2\\n---\\na: 1\")"
+  want_result: [{"x": false}]

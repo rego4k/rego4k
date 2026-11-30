@@ -13,7 +13,7 @@ private val yamlBuiltins = Builtins.of(
     Builtin("yaml.marshal", Type.function(Type.ANY, result = Type.STRING)) { args -> Str(Yaml.dump(args[0])) },
     Builtin("yaml.is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args ->
         val s = args[0] as? Str ?: return@Builtin Bool.FALSE
-        Bool(try { Yaml.parse(s.value); true } catch (e: Exception) { false })
+        Bool(try { unmarshal(s.value); true } catch (_: BuiltinException) { false })
     },
 )
 
