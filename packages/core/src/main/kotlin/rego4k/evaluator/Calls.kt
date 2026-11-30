@@ -33,11 +33,20 @@ internal fun Evaluator.arityOf(name: String): Int? = policy.functionArity(name) 
  * Evaluates the first [arity] args of [call] and calls the function with each combination of their values.
  * Then gives each result to [k].
  *
- * The evaluator does not print. It does not evaluate the args of `print`, and `print` always gives `true`.
+ * The evaluator does not print, and `print` always gives `true`. But it evaluates all the values of each arg of
+ * `print`, as OPA does: OPA makes a set comprehension of each arg. Thus the errors and the conflicts of an arg occur.
+ *
+ * ```rego
+ * print(input.x)       # true, also if input.x is undefined
+ * print(1 / 0)         # true. With strict builtin errors, the query stops with "div: divide by zero".
+ * ```
  */
 internal fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
     val name = call.opName
-    if (name == "print") return k(Bool.TRUE)
+    if (name == "print") {
+        for (arg in call.args) evalTerm(arg, ctx, env) { true }
+        return k(Bool.TRUE)
+    }
     if (call.args.size <= arity) return evalList(call.args, ctx, env) { values -> invoke(name, values, call, ctx, null, k) }
     val output = call.args[arity]
     val args = call.args.subList(0, arity)

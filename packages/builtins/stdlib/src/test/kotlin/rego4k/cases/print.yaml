@@ -1,4 +1,5 @@
 # The arguments of print (rewritePrintCalls in OPA): each var must be bound or declared before the call.
+# The evaluator evaluates all the values of each argument, so their errors and conflicts occur.
 # The expected results come from OPA 1.23.0.
 cases:
 - note: "print/a var bound after the call"
@@ -78,3 +79,19 @@ cases:
   query: "true with foo as 1; print(y)"
   want_error_code: "rego_compile_error"
   want_error: "var y is undeclared"
+- note: "print/a conflict of an arg"
+  modules:
+  - |
+    package p
+    c := x if some x in [1, 2]
+    q if print(c)
+  query: "y := data.p.q"
+  want_error_code: eval_conflict_error
+- note: "print/a strict error of an arg"
+  query: "y := 1; print(1 / 0)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "print/an undefined arg"
+  query: "y := 1; print(input.nope, 1 / 0)"
+  want_result: [{"y": 1}]
