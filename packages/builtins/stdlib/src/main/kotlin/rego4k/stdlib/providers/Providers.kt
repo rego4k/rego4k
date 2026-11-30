@@ -11,6 +11,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import rego4k.values.*
 import rego4k.stdlib.go.GoUrl
+import rego4k.stdlib.http.Http
 
 /** `providers.aws.sign_req`. It signs a request with AWS Signature Version 4, as `internal/providers/aws` in OPA does. */
 internal object Providers {
@@ -19,33 +20,33 @@ internal object Providers {
     private fun hmac(key: ByteArray, data: String): ByteArray =
         Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data.toByteArray())
 
-    private fun quotedSet(names: Collection<String>) = names.sorted().joinToString(", ", "{", "}") { "\"$it\"" }
+    private fun stringSet(names: Collection<String>) = RegoText.format(SetV(names.map(::Str)))
 
     private val requiredConfig = listOf("aws_access_key", "aws_secret_access_key", "aws_service", "aws_region")
 
     val all = listOf(
         Builtin("providers.aws.sign_req", Type.function(Type.objectOf(Type.STRING, Type.ANY), Type.objectOf(Type.STRING, Type.ANY), Type.NUMBER, result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
+            // The checks of OPA's `builtinAWSSigV4SignReq`, in its order and with its messages and operand numbers.
             val req = args.obj(0)
-            val cfg = args.obj(1)
-            val ts = args.num(2)
-
+            val cfg = args[1] as? Obj ?: throw typeError(1, args[1], "object")
             val missingCfg = requiredConfig.filter { cfg[it] == null }
-            if (missingCfg.isNotEmpty()) throw OperandTypeException("operand 2 missing required AWS config parameters(s): ${quotedSet(missingCfg)}")
+            if (missingCfg.isNotEmpty()) throw OperandTypeException("operand 2 missing required AWS config parameters(s): ${stringSet(missingCfg)}")
             val badCfg = requiredConfig.filter { cfg[it] !is Str }
-            if (badCfg.isNotEmpty()) throw OperandTypeException("operand 2 invalid values for required AWS config parameters(s): ${quotedSet(badCfg)}")
+            if (badCfg.isNotEmpty()) throw OperandTypeException("operand 2 invalid values for required AWS config parameters(s): ${stringSet(badCfg)}")
+            val ts = args[2] as? Num ?: throw typeError(1, args[2], "number")
+            // OPA reads the number text as an int64, so "-1e9" is not a timestamp.
+            val nanos = ts.text.toLongOrNull() ?: throw OperandTypeException("operand 3 could not convert time_ns value into a unix timestamp")
+            Http.validateRequestOperand(req)
+            req["headers"]?.let { if (it !is Obj) throw typeError(0, it, "object") }
+            val badReq = listOf("url", "method").filter { req[it] !is Str }
+            if (badReq.isNotEmpty()) throw OperandTypeException("operand 1 invalid values for required request parameters(s): ${stringSet(badReq)}")
+            val url = try { GoUrl.parse((req["url"] as Str).value) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message ?: "invalid url") }
             val disablePayloadSigning = when (val d = cfg["disable_payload_signing"]) {
                 null -> false
                 is Bool -> d.value
                 else -> throw OperandTypeException("operand 2 invalid value for 'disable_payload_signing' in AWS config")
             }
-            val missingReq = listOf("method", "url").filter { req[it] == null }
-            if (missingReq.isNotEmpty()) throw OperandTypeException("operand 1 missing required request parameters(s): ${quotedSet(missingReq)}")
-            val badReq = listOf("method", "url").filter { req[it] !is Str }
-            if (badReq.isNotEmpty()) throw OperandTypeException("operand 1 invalid values for required request parameters(s): ${quotedSet(badReq)}")
-
-            val nanos = ts.toLongOrNull()
-            if (nanos == null || nanos < 0) throw OperandTypeException("operand 3 could not convert time_ns value into a unix timestamp")
-            val now = Instant.ofEpochSecond(nanos / 1_000_000_000L, nanos % 1_000_000_000L).atZone(ZoneOffset.UTC)
+            val now = Instant.ofEpochSecond(Math.floorDiv(nanos, 1_000_000_000L), Math.floorMod(nanos, 1_000_000_000L)).atZone(ZoneOffset.UTC)
 
             fun c(k: String) = (cfg[k] as Str).value
             val accessKey = c("aws_access_key"); val secret = c("aws_secret_access_key")
@@ -53,7 +54,6 @@ internal object Providers {
             val token = (cfg["aws_session_token"] as? Str)?.value ?: ""
 
             val method = (req["method"] as Str).value // OPA signs the method in the form that the request gives.
-            val url = try { GoUrl.parse((req["url"] as Str).value) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message ?: "invalid url") }
             val body: ByteArray = when {
                 req["raw_body"] is Str -> (req["raw_body"] as Str).value.toByteArray()
                 req["body"] != null -> JsonWriter.write(req["body"]!!).toString().toByteArray()

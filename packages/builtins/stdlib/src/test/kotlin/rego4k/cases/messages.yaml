@@ -63,3 +63,27 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "graphql.parse: Schema does not support operation type \"query\"\n in GraphQL string at location 1:1"
+- note: "providers.aws.sign_req/an unknown request key"
+  query: "x := providers.aws.sign_req(json.unmarshal(\"{\\\"method\\\": \\\"GET\\\", \\\"url\\\": \\\"http://a\\\", \\\"é\\\": 1}\"), {\"aws_access_key\": \"a\", \"aws_secret_access_key\": \"b\", \"aws_service\": \"s3\", \"aws_region\": \"x\"}, 0)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "providers.aws.sign_req: operand 1 invalid request parameters(s): {\"é\"}"
+- note: "providers.aws.sign_req/a missing method"
+  query: "x := providers.aws.sign_req(json.unmarshal(\"{\\\"url\\\": \\\"http://a\\\"}\"), {\"aws_access_key\": \"a\", \"aws_secret_access_key\": \"b\", \"aws_service\": \"s3\", \"aws_region\": \"x\"}, 0)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "providers.aws.sign_req: operand 1 missing required request parameters(s): {\"method\"}"
+- note: "providers.aws.sign_req/a method that is not a string"
+  query: "x := providers.aws.sign_req(json.unmarshal(\"{\\\"method\\\": 1, \\\"url\\\": \\\"http://a\\\"}\"), {\"aws_access_key\": \"a\", \"aws_secret_access_key\": \"b\", \"aws_service\": \"s3\", \"aws_region\": \"x\"}, 0)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "providers.aws.sign_req: operand 1 invalid values for required request parameters(s): {\"method\"}"
+- note: "providers.aws.sign_req/a negative timestamp"
+  query: "x := providers.aws.sign_req({\"method\": \"GET\", \"url\": \"http://a\"}, {\"aws_access_key\": \"a\", \"aws_secret_access_key\": \"b\", \"aws_service\": \"s3\", \"aws_region\": \"x\"}, -1000000000)"
+  want_result:
+  - x: {"headers": {"Authorization": "AWS4-HMAC-SHA256 Credential=a/19691231/x/s3/aws4_request,SignedHeaders=host;x-amz-content-sha256;x-amz-date,Signature=96413a6cd356e2f7bcd787b791005c3215709e9d6ae3866b3a06321160c58aa0", "host": "a", "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "x-amz-date": "19691231T235959Z"}, "method": "GET", "url": "http://a"}
+- note: "http.send/an unknown request key"
+  query: "x := http.send(json.unmarshal(\"{\\\"x\\\": 1}\"))"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "http.send: operand 1 invalid request parameters(s): {\"x\"}"

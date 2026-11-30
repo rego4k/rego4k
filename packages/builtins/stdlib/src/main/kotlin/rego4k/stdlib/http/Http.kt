@@ -21,16 +21,18 @@ internal object Http {
         "force_cache_duration_seconds", "raise_error", "caching_mode", "max_retry_attempts", "cache_ignored_headers",
     )
 
-    private fun quoted(names: Collection<String>) = names.sorted().joinToString(", ", "{", "}") { "\"$it\"" }
+    /** OPA's `validateHTTPRequestOperand`: the request has only known keys, and it has the keys `method` and `url`. */
+    fun validateRequestOperand(req: Obj) {
+        val invalid = req.keys.filter { (it as? Str)?.value !in allowed }
+        if (invalid.isNotEmpty()) throw OperandTypeException("operand 1 invalid request parameters(s): ${RegoText.format(SetV(invalid))}")
+        val missing = listOf(Str("method"), Str("url")).filter { it !in req.keys }
+        if (missing.isNotEmpty()) throw OperandTypeException("operand 1 missing required request parameters(s): ${RegoText.format(SetV(missing))}")
+    }
 
     val all = listOf(
         Builtin("http.send", Type.function(Type.objectOf(Type.STRING, Type.ANY), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val req = args.obj(0)
-            val keys = req.keys.map { (it as? Str)?.value ?: it.toString() }
-            val invalid = keys.filter { it !in allowed }
-            if (invalid.isNotEmpty()) throw OperandTypeException("invalid request parameters(s): ${quoted(invalid)}")
-            val missing = listOf("method", "url").filter { it !in keys }
-            if (missing.isNotEmpty()) throw OperandTypeException("missing required request parameters(s): ${quoted(missing)}")
+            validateRequestOperand(req)
             val raiseError = (req["raise_error"] as? Bool)?.value ?: true
             try {
                 val method = ((req["method"] as? Str)?.value ?: throw OperandTypeException("method must be a string")).uppercase()
