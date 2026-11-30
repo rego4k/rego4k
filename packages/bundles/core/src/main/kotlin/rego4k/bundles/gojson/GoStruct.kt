@@ -54,7 +54,7 @@ class GoStruct private constructor(private val obj: Obj, private val path: Strin
 
     private fun int(value: Value, field: String, goType: String): Long {
         val num = value as? Num ?: throw mismatch(value, field, goType)
-        val text = num.text ?: num.toString()
+        val text = num.text
         return text.takeIf { it.matches(Regex("-?[0-9]+")) }?.toLongOrNull() ?: throw mismatch(value, field, goType, kind = "number $text")
     }
 
