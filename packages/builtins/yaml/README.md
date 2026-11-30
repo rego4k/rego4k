@@ -58,7 +58,7 @@ does not have. snakeyaml follows YAML 1.2, and libyaml follows YAML 1.1. `nodes/
 - libyaml reads U+2028 and U+2029 as line breaks. snakeyaml does not.
 - libyaml accepts a `%YAML` directive after a document without `...`. snakeyaml does not.
 - A key with the tag `!!timestamp` gives an error message with other text.
-- A document with a depth of several thousand collections overflows the stack. libyaml accepts a depth of 10000.
+- go-yaml rejects a document with more than 10000 levels of nesting (`exceeded max depth of 10000`). rego4k accepts it.
 
 ## Why it is a separate module
 

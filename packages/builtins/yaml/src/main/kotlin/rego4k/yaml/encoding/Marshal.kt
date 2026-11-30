@@ -25,17 +25,22 @@ private class JsonText {
     /** The line in the JSON text, from 0. Each NEL starts a new line. */
     private var line = 0
 
-    fun decode(value: Value): GoValue = when (value) {
-        is Null -> GoValue.Nil
-        is Bool -> GoValue.Bool(value.value)
-        is Num -> resolve("", JsonWriter.write(value).toString()).value
-        is Str -> GoValue.Str(string(value.value))
-        is Arr -> GoValue.Slice(value.items.map { decode(it) })
-        is SetV -> GoValue.Slice(value.map { decode(it) })
-        is Obj -> {
-            val start = line
-            val entries = value.entries.map { (k, v) -> JsonWriter.keyString(k) to v }.sortedWith { a, b -> Str.compareCodePoints(a.first, b.first) }
-            GoValue.Map(entries.associate { (k, v) -> GoValue.Str(key(k, start)) to decode(v) }, stringKeys = true)
+    fun decode(value: Value): GoValue = decodeValue(value)
+
+    /** A [DeepRecursiveFunction] keeps the nested calls on the heap, not on the stack, so a value can have any depth of nesting. */
+    private val decodeValue = DeepRecursiveFunction<Value, GoValue> { value ->
+        when (value) {
+            is Null -> GoValue.Nil
+            is Bool -> GoValue.Bool(value.value)
+            is Num -> resolve("", JsonWriter.write(value).toString()).value
+            is Str -> GoValue.Str(string(value.value))
+            is Arr -> GoValue.Slice(value.items.map { callRecursive(it) })
+            is SetV -> GoValue.Slice(value.map { callRecursive(it) })
+            is Obj -> {
+                val start = line
+                val entries = value.entries.map { (k, v) -> JsonWriter.keyString(k) to v }.sortedWith { a, b -> Str.compareCodePoints(a.first, b.first) }
+                GoValue.Map(entries.associate { (k, v) -> GoValue.Str(key(k, start)) to callRecursive(v) }, stringKeys = true)
+            }
         }
     }
 

@@ -25,13 +25,16 @@ internal class Emitter {
     private val indents = ArrayList<Int>()
 
     fun document(value: GoValue): String {
-        node(value, simpleKey = false, inSequence = false)
+        node(Item(value, simpleKey = false, inSequence = false))
         writeIndent()
         return out.toString()
     }
 
-    /** [inSequence] is true for an item of a block sequence. [simpleKey] is true for a key on the line of its value. */
-    private fun node(value: GoValue, simpleKey: Boolean, inSequence: Boolean) {
+    /** A value to write. [inSequence] is true for an item of a block sequence. [simpleKey] is true for a key on the line of its value. */
+    private data class Item(val value: GoValue, val simpleKey: Boolean, val inSequence: Boolean)
+
+    /** A [DeepRecursiveFunction] keeps the nested calls on the heap, not on the stack, so a value can have any depth of nesting. */
+    private val node = DeepRecursiveFunction<Item, Unit> { (value, simpleKey, inSequence) ->
         when (value) {
             GoValue.Nil -> scalar("null", Style.PLAIN, simpleKey, inSequence)
             is GoValue.Bool -> scalar(value.value.toString(), Style.PLAIN, simpleKey, inSequence)
@@ -45,32 +48,32 @@ internal class Emitter {
         }
     }
 
-    private fun sequence(items: List<GoValue>, inSequence: Boolean) {
+    private suspend fun DeepRecursiveScope<Item, Unit>.sequence(items: List<GoValue>, inSequence: Boolean) {
         increaseIndent(flow = false, inSequence)
         for (item in items) {
             writeIndent()
             writeIndicator("-", needWhitespace = true, isWhitespace = false, isIndention = true)
-            node(item, simpleKey = false, inSequence = true)
+            callRecursive(Item(item, simpleKey = false, inSequence = true))
         }
         indent = indents.removeLast()
     }
 
     /** A key is on the line of its value if it has one line and at most 128 bytes. Else it follows `? `. */
-    private fun mapping(entries: Map<GoValue, GoValue>, inSequence: Boolean) {
+    private suspend fun DeepRecursiveScope<Item, Unit>.mapping(entries: Map<GoValue, GoValue>, inSequence: Boolean) {
         increaseIndent(flow = false, inSequence)
         for ((key, value) in entries.entries.sortedWith { a, b -> compareKeys(a.key, b.key) }) {
             writeIndent()
             val text = (key as GoValue.Str).value
             if (!ScalarAnalysis(text).multiline && text.toByteArray().size <= 128) {
-                node(key, simpleKey = true, inSequence = false)
+                callRecursive(Item(key, simpleKey = true, inSequence = false))
                 writeIndicator(":", needWhitespace = false, isWhitespace = false, isIndention = false)
             } else {
                 writeIndicator("?", needWhitespace = true, isWhitespace = false, isIndention = true)
-                node(key, simpleKey = false, inSequence = false)
+                callRecursive(Item(key, simpleKey = false, inSequence = false))
                 writeIndent()
                 writeIndicator(":", needWhitespace = true, isWhitespace = false, isIndention = true)
             }
-            node(value, simpleKey = false, inSequence = false)
+            callRecursive(Item(value, simpleKey = false, inSequence = false))
         }
         indent = indents.removeLast()
     }

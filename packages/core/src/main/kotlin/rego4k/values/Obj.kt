@@ -19,20 +19,10 @@ class Obj private constructor(private val map: TreeMap<Value, Value>) : Value() 
     fun with(key: Value, value: Value): Obj = Obj(TreeMap(map).apply { put(key, value) })
     fun without(key: Value): Obj = Obj(TreeMap(map).apply { remove(key) })
 
-    override fun compareSameType(other: Value): Int {
-        val a = map.entries.iterator()
-        val b = (other as Obj).map.entries.iterator()
-        while (a.hasNext() && b.hasNext()) {
-            val x = a.next()
-            val y = b.next()
-            x.key.compareTo(y.key).let { if (it != 0) return it }
-            x.value.compareTo(y.value).let { if (it != 0) return it }
-        }
-        return map.size.compareTo(other.map.size)
-    }
+    private val hash = map.hashCode() // The entries are complete, so the hash needs no recursion.
 
-    override fun equals(other: Any?) = other is Obj && other.map == map
-    override fun hashCode() = map.hashCode()
+    override fun equals(other: Any?) = other is Obj && other.hash == hash && compareTo(other) == 0
+    override fun hashCode() = hash
 
     companion object {
         val EMPTY = Obj(TreeMap())

@@ -40,7 +40,6 @@ class Num(value: BigDecimal, private val literal: String? = null) : Value() {
         return (if (negative) "-$whole" else whole).toLongOrNull()
     }
 
-    override fun compareSameType(other: Value) = value.compareTo((other as Num).value)
     override fun equals(other: Any?) = other is Num && other.value.compareTo(value) == 0
     override fun hashCode() = value.hashCode()
 

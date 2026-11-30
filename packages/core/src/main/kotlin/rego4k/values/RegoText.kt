@@ -8,22 +8,34 @@ object RegoText {
     /** [s] as a Rego string literal, with escapes: `a"b` is `"a\"b"`. */
     fun quote(s: String): String = buildString { quote(s, this) }
 
+    /**
+     * Writes [v] to [sb]. The function uses a loop and a stack of the texts and values that it must still write, not
+     * recursion. Thus a value can have any depth of nesting.
+     */
     private fun format(v: Value, sb: StringBuilder) {
-        when (v) {
-            is Null -> sb.append("null")
-            is Bool -> sb.append(v.value)
-            is Num -> sb.append(v.text)
-            is Str -> quote(v.value, sb)
-            is Arr -> { sb.append('['); v.items.forEachIndexed { i, x -> if (i > 0) sb.append(", "); format(x, sb) }; sb.append(']') }
-            is SetV -> if (v.isEmpty()) sb.append("set()") else {
-                sb.append('{'); v.forEachIndexed { i, x -> if (i > 0) sb.append(", "); format(x, sb) }; sb.append('}')
-            }
-            is Obj -> {
-                sb.append('{')
-                v.entries.forEachIndexed { i, e -> if (i > 0) sb.append(", "); format(e.key, sb); sb.append(": "); format(e.value, sb) }
-                sb.append('}')
+        val todo = ArrayList<Any>() // the texts and values to write, the next one last
+        todo += v
+        while (todo.isNotEmpty()) {
+            when (val x = todo.removeLast()) {
+                is String -> sb.append(x)
+                is Null -> sb.append("null")
+                is Bool -> sb.append(x.value)
+                is Num -> sb.append(x.text)
+                is Str -> quote(x.value, sb)
+                is Arr -> { sb.append('['); todo += "]"; push(x.items, todo) }
+                is SetV -> if (x.isEmpty()) sb.append("set()") else { sb.append('{'); todo += "}"; push(x.toList(), todo) }
+                is Obj -> {
+                    sb.append('{')
+                    todo += "}"
+                    x.entries.reversed().forEachIndexed { i, e -> todo += e.value; todo += ": "; todo += e.key; if (i < x.size - 1) todo += ", " }
+                }
             }
         }
+    }
+
+    /** Adds [items] to [todo], with `, ` between them, so that the first item comes next. */
+    private fun push(items: List<Value>, todo: MutableList<Any>) {
+        items.asReversed().forEachIndexed { i, item -> todo += item; if (i < items.size - 1) todo += ", " }
     }
 
     /** Writes [s] with the escapes of Go's `strconv.Quote`, as OPA does. A code point that Go cannot print gets an escape. */

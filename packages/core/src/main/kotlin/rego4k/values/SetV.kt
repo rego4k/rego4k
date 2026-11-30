@@ -13,9 +13,10 @@ class SetV private constructor(private val set: TreeSet<Value>) : Value(), Itera
     fun toSet(): Set<Value> = set
     fun isEmpty() = set.isEmpty()
 
-    override fun compareSameType(other: Value) = compareLists(set.toList(), (other as SetV).set.toList())
-    override fun equals(other: Any?) = other is SetV && other.set == set
-    override fun hashCode() = set.hashCode()
+    private val hash = set.hashCode() // The items are complete, so the hash needs no recursion.
+
+    override fun equals(other: Any?) = other is SetV && other.hash == hash && compareTo(other) == 0
+    override fun hashCode() = hash
 
     companion object {
         val EMPTY = SetV(TreeSet())

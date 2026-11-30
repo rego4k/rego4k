@@ -65,9 +65,13 @@ private class DocumentParser(text: String) {
         return first
     }
 
-    private fun node(event: Event): Node {
+    /**
+     * The node that starts with [event]. A [DeepRecursiveFunction] keeps the nested calls on the heap, not on the
+     * stack, so a document can have any depth of nesting. OPA rejects a depth of more than 10000, and rego4k accepts it.
+     */
+    private val node = DeepRecursiveFunction<Event, Node> { event ->
         val line = event.startMark.getOrNull()?.line?.plus(1) ?: 0
-        return when (event) {
+        when (event) {
             is AliasEvent -> {
                 val name = event.alias.value
                 Node.Alias(name, anchors[name] ?: throw BuiltinException("yaml: unknown anchor '$name' referenced"), line)
@@ -89,13 +93,13 @@ private class DocumentParser(text: String) {
             }
             is SequenceStartEvent -> {
                 val sequence = anchored(event, Node.Sequence(tag(event.tag.getOrNull(), SEQ_TAG), mutableListOf(), line))
-                while (events.peekEvent() !is SequenceEndEvent) sequence.items.add(node(events.next()))
+                while (events.peekEvent() !is SequenceEndEvent) sequence.items.add(callRecursive(events.next()))
                 events.next()
                 sequence
             }
             is MappingStartEvent -> {
                 val mapping = anchored(event, Node.Mapping(tag(event.tag.getOrNull(), MAP_TAG), mutableListOf(), line))
-                while (events.peekEvent() is NodeEvent) mapping.entries.add(Node.Entry(node(events.next()), node(events.next())))
+                while (events.peekEvent() is NodeEvent) mapping.entries.add(Node.Entry(callRecursive(events.next()), callRecursive(events.next())))
                 events.next()
                 mapping
             }

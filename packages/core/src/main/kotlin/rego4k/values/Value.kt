@@ -7,27 +7,53 @@ package rego4k.values
 sealed class Value : Comparable<Value> {
     internal abstract val sortOrder: Int
 
+    /**
+     * Compares two values of the same type by their content, and two collections element by element (see [elements]).
+     * If the elements of one collection are a prefix of the elements of the other, the shorter collection comes first.
+     * The function uses a loop and a stack, not recursion, so a value can have any depth of nesting.
+     */
     override fun compareTo(other: Value): Int {
-        if (this === other) return 0
-        val c = sortOrder.compareTo(other.sortOrder)
-        return if (c != 0) c else compareSameType(other)
+        val open = ArrayList<Pair<Iterator<Value>, Iterator<Value>>>() // the elements of the collections that the loop compares
+        var a = this
+        var b = other
+        while (true) {
+            if (a !== b) {
+                val c = a.sortOrder.compareTo(b.sortOrder)
+                if (c != 0) return c
+                when (a) {
+                    is Null -> {}
+                    is Bool -> a.value.compareTo((b as Bool).value).let { if (it != 0) return it }
+                    is Num -> a.value.compareTo((b as Num).value).let { if (it != 0) return it }
+                    is Str -> Str.compareCodePoints(a.value, (b as Str).value).let { if (it != 0) return it }
+                    is Arr, is Obj, is SetV -> open += a.elements() to b.elements()
+                }
+            }
+            while (true) {
+                val (x, y) = open.lastOrNull() ?: return 0
+                if (x.hasNext() && y.hasNext()) {
+                    a = x.next()
+                    b = y.next()
+                    break
+                }
+                if (x.hasNext()) return 1
+                if (y.hasNext()) return -1
+                open.removeLast()
+            }
+        }
     }
 
-    internal abstract fun compareSameType(other: Value): Int
+    /** The elements of a collection, in the order that [compareTo] compares them. An object gives a key, its value, the next key, ... */
+    private fun elements(): Iterator<Value> = when (this) {
+        is Arr -> items.iterator()
+        is SetV -> iterator()
+        is Obj -> entries.asSequence().flatMap { sequenceOf(it.key, it.value) }.iterator()
+        else -> emptyList<Value>().iterator()
+    }
 
     /** The Rego type name, as `type_name` returns it. */
     abstract val typeName: String
 
     override fun toString(): String = RegoText.format(this)
-}
-
-/** Compares two lists element by element. If one list is a prefix of the other, the shorter list comes first. */
-internal fun compareLists(a: List<Value>, b: List<Value>): Int {
-    for (i in 0 until minOf(a.size, b.size)) {
-        val c = a[i].compareTo(b[i])
-        if (c != 0) return c
-    }
-    return a.size.compareTo(b.size)
 }
 
 /**

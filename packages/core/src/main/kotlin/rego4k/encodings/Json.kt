@@ -46,46 +46,64 @@ class JsonReader private constructor(private val s: String) {
 
     private fun ws() { while (i < s.length && s[i] in " \t\r\n") i++ }
 
+    /** An array or an object that the reader has started: its elements so far, and the key of the next member of an object. */
+    private class Collection(val isObject: Boolean) {
+        val items = ArrayList<Value>()
+        val members = ArrayList<Pair<Value, Value>>()
+        var key = ""
+
+        fun add(v: Value) { if (isObject) members += Str(key) to v else items += v }
+        fun value(): Value = if (isObject) Obj(members) else Arr(items)
+    }
+
+    /**
+     * Reads a value. The function uses a loop and a stack of the collections that it has started, not recursion.
+     * Thus a value can have any depth of nesting. OPA rejects a depth of more than 10000, and rego4k accepts it.
+     */
     private fun value(): Value {
-        if (i >= s.length) throw unexpectedEnd()
-        return when (val c = s[i]) {
-            '{' -> {
-                i++; ws()
-                val out = ArrayList<Pair<Value, Value>>()
-                if (peek('}')) { i++; return Obj(out) }
-                while (true) {
-                    ws()
-                    if (!peek('"')) throw invalidCharacter("looking for beginning of object key string")
-                    val k = string()
-                    ws()
-                    if (!peek(':')) throw invalidCharacter("after object key")
+        val open = ArrayList<Collection>()
+        while (true) {
+            if (i >= s.length) throw unexpectedEnd()
+            var v: Value = when (val c = s[i]) {
+                '{', '[' -> {
                     i++; ws()
-                    out += Str(k) to value()
-                    ws()
-                    if (peek(',')) { i++; continue }
-                    if (!peek('}')) throw invalidCharacter("after object key:value pair")
-                    i++; break
+                    if (peek(if (c == '{') '}' else ']')) { i++; if (c == '{') Obj.EMPTY else Arr.EMPTY }
+                    else {
+                        open += Collection(c == '{').also { if (it.isObject) key(it) }
+                        continue
+                    }
                 }
-                Obj(out)
+                '"' -> Str(string())
+                't' -> { literal("true"); Bool.TRUE }
+                'f' -> { literal("false"); Bool.FALSE }
+                'n' -> { literal("null"); Null }
+                else -> if (c == '-' || c in '0'..'9') number() else throw invalidCharacter("looking for beginning of value")
             }
-            '[' -> {
-                i++; ws()
-                val out = ArrayList<Value>()
-                if (peek(']')) { i++; return Arr(out) }
-                while (true) {
-                    ws(); out += value(); ws()
-                    if (peek(',')) { i++; continue }
-                    if (!peek(']')) throw invalidCharacter("after array element")
-                    i++; break
+            // Add the value to its collection. Close each collection that ends after it.
+            while (true) {
+                val top = open.lastOrNull() ?: return v
+                top.add(v)
+                ws()
+                if (peek(',')) {
+                    i++; ws()
+                    if (top.isObject) key(top)
+                    break
                 }
-                Arr(out)
+                if (!peek(if (top.isObject) '}' else ']')) throw invalidCharacter(if (top.isObject) "after object key:value pair" else "after array element")
+                i++
+                v = open.removeLast().value()
             }
-            '"' -> Str(string())
-            't' -> { literal("true"); Bool.TRUE }
-            'f' -> { literal("false"); Bool.FALSE }
-            'n' -> { literal("null"); Null }
-            else -> if (c == '-' || c in '0'..'9') number() else throw invalidCharacter("looking for beginning of value")
         }
+    }
+
+    /** Reads the key of the next member of the object [o], and the colon after the key. */
+    private fun key(o: Collection) {
+        ws()
+        if (!peek('"')) throw invalidCharacter("looking for beginning of object key string")
+        o.key = string()
+        ws()
+        if (!peek(':')) throw invalidCharacter("after object key")
+        i++; ws()
     }
 
     /**
@@ -326,18 +344,47 @@ class JsonReader private constructor(private val s: String) {
  * - Numbers have their [Num.text], for example `1.0` and `1e2` from source, and `100` for a computed number.
  */
 object JsonWriter {
-    fun write(v: Value, sb: StringBuilder = StringBuilder(), escapeHtml: Boolean = true): StringBuilder {
-        when (v) {
-            is Null -> sb.append("null")
-            is Bool -> sb.append(v.value)
-            is Num -> sb.append(v.text)
-            is Str -> quote(v.value, sb, escapeHtml)
-            is Arr -> { sb.append('['); v.items.forEachIndexed { i, x -> if (i > 0) sb.append(','); write(x, sb, escapeHtml) }; sb.append(']') }
-            is SetV -> { sb.append('['); v.forEachIndexed { i, x -> if (i > 0) sb.append(','); write(x, sb, escapeHtml) }; sb.append(']') }
-            is Obj -> {
-                sb.append('{')
-                jsonEntries(v).entries.forEachIndexed { i, (k, x) -> if (i > 0) sb.append(','); quote(k, sb, escapeHtml); sb.append(':'); write(x, sb, escapeHtml) }
-                sb.append('}')
+    fun write(v: Value, sb: StringBuilder = StringBuilder(), escapeHtml: Boolean = true): StringBuilder = write(v, sb, escapeHtml, null)
+
+    /** The indented form of Go's `json.MarshalIndent`: each element on its own line, after the [prefix] and one [indent] for each level. */
+    fun pretty(v: Value, prefix: String, indent: String): String = write(v, StringBuilder(prefix), true, Indent(prefix, indent)).toString()
+
+    private class Indent(val prefix: String, val indent: String)
+
+    /** A value to write, and its depth of nesting. */
+    private data class Nested(val value: Value, val depth: Int)
+
+    /**
+     * Writes [v] to [sb], compact or with an [indent]. The function uses a loop and a stack of the texts and values
+     * that it must still write, not recursion. Thus a value can have any depth of nesting.
+     */
+    private fun write(v: Value, sb: StringBuilder, escapeHtml: Boolean, indent: Indent?): StringBuilder {
+        fun newline(depth: Int) = if (indent == null) "" else "\n" + indent.prefix + indent.indent.repeat(depth)
+        val todo = ArrayList<Any>() // the texts and the Nested values to write, the next one last
+        todo += Nested(v, 0)
+        while (todo.isNotEmpty()) {
+            val x = todo.removeLast()
+            if (x is String) { sb.append(x); continue }
+            val (value, depth) = x as Nested
+            // The elements of a collection: the key text of a member of an object (or null), and the value.
+            val elements: List<Pair<String?, Value>> = when (value) {
+                is Null -> { sb.append("null"); continue }
+                is Bool -> { sb.append(value.value); continue }
+                is Num -> { sb.append(value.text); continue }
+                is Str -> { quote(value.value, sb, escapeHtml); continue }
+                is Arr -> value.items.map { null to it }
+                is SetV -> value.map { null to it }
+                is Obj -> jsonEntries(value).map { (k, x) -> k to x }
+            }
+            val (start, end) = if (value is Obj) "{" to "}" else "[" to "]"
+            sb.append(start)
+            if (elements.isEmpty()) { sb.append(end); continue }
+            todo += newline(depth) + end
+            for (i in elements.indices.reversed()) {
+                val (key, element) = elements[i]
+                todo += Nested(element, depth + 1)
+                val keyText = key?.let { buildString { quote(it, this, escapeHtml); append(if (indent == null) ":" else ": ") } } ?: ""
+                todo += (if (i > 0) "," else "") + newline(depth + 1) + keyText
             }
         }
         return sb
@@ -374,29 +421,4 @@ object JsonWriter {
         sb.append('"')
     }
 
-    fun pretty(v: Value, prefix: String, indent: String): String {
-        val sb = StringBuilder()
-        fun go(v: Value, depth: Int) {
-            fun nl(d: Int) { sb.append('\n').append(prefix); repeat(d) { sb.append(indent) } }
-            when (v) {
-                is Arr, is SetV -> {
-                    val items = if (v is Arr) v.items else (v as SetV).toList()
-                    if (items.isEmpty()) { sb.append("[]"); return }
-                    sb.append('[')
-                    items.forEachIndexed { i, x -> if (i > 0) sb.append(','); nl(depth + 1); go(x, depth + 1) }
-                    nl(depth); sb.append(']')
-                }
-                is Obj -> {
-                    if (v.isEmpty()) { sb.append("{}"); return }
-                    sb.append('{')
-                    jsonEntries(v).entries.forEachIndexed { i, (k, x) -> if (i > 0) sb.append(','); nl(depth + 1); quote(k, sb); sb.append(": "); go(x, depth + 1) }
-                    nl(depth); sb.append('}')
-                }
-                else -> write(v, sb)
-            }
-        }
-        sb.append(prefix)
-        go(v, 0)
-        return sb.toString()
-    }
 }

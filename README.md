@@ -206,6 +206,9 @@ In these cases, rego4k gives a different result from OPA, on purpose:
 - **A rule and base data at the same path.** OPA rejects this at compile time, for example `x := 1` in `package p`
   with the data `{"p": {"x": 5}}`. rego4k gets the data only when it evaluates a query, so it does not reject it. The
   base data wins: `data.p.x` is 5. If you want OPA's behaviour, do not give base data and rules at the same path.
+- **The depth of nesting of JSON and YAML.** OPA gives an error for JSON or YAML with more than 10000 levels of
+  nesting (`exceeded max depth`). rego4k has no limit on the depth. It reads, compares and writes values without
+  recursion, so a deep value does not overflow the stack.
 
 ## Next
 

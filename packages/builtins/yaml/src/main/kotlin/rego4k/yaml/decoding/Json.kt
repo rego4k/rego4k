@@ -13,19 +13,24 @@ import java.math.BigDecimal
  * text. Thus a number has the text that Go gives it: an int has all its digits, and a float64 has its shortest form,
  * for example `1` for `1.0`, `0.5` for `.5`, `1.2345678901234568e+22` and `1e+21`.
  */
-fun toJsonValue(value: GoValue): Value = when (value) {
-    GoValue.Nil -> Null
-    is GoValue.Bool -> Bool(value.value)
-    is GoValue.Int -> number(value.value.toString())
-    is GoValue.Uint -> number(value.value.toString())
-    is GoValue.Float -> when {
-        value.value.isNaN() || value.value.isInfinite() -> throw BuiltinException("json: unsupported value: ${formatFloat(value.value, 64)}")
-        else -> number(formatJsonFloat(value.value))
+fun toJsonValue(value: GoValue): Value = jsonValue(value)
+
+/** A [DeepRecursiveFunction] keeps the nested calls on the heap, not on the stack, so a value can have any depth of nesting. */
+private val jsonValue = DeepRecursiveFunction<GoValue, Value> { value ->
+    when (value) {
+        GoValue.Nil -> Null
+        is GoValue.Bool -> Bool(value.value)
+        is GoValue.Int -> number(value.value.toString())
+        is GoValue.Uint -> number(value.value.toString())
+        is GoValue.Float -> when {
+            value.value.isNaN() || value.value.isInfinite() -> throw BuiltinException("json: unsupported value: ${formatFloat(value.value, 64)}")
+            else -> number(formatJsonFloat(value.value))
+        }
+        is GoValue.Str -> Str(value.value)
+        is GoValue.Time -> Str(value.rfc3339Nano)
+        is GoValue.Slice -> Arr(value.items.map { callRecursive(it) })
+        is GoValue.Map -> Obj(value.entries.map { (k, v) -> Str(keyString(k) ?: throw unsupportedKey(k, v)) to callRecursive(v) })
     }
-    is GoValue.Str -> Str(value.value)
-    is GoValue.Time -> Str(value.rfc3339Nano)
-    is GoValue.Slice -> Arr(value.items.map { toJsonValue(it) })
-    is GoValue.Map -> Obj(value.entries.map { (k, v) -> Str(keyString(k) ?: throw unsupportedKey(k, v)) to toJsonValue(v) })
 }
 
 /**

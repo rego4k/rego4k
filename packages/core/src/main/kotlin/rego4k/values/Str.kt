@@ -3,7 +3,6 @@ package rego4k.values
 class Str(val value: String) : Value() {
     override val sortOrder = 3
     override val typeName = "string"
-    override fun compareSameType(other: Value) = compareCodePoints(value, (other as Str).value)
     override fun equals(other: Any?) = other is Str && other.value == value
     override fun hashCode() = value.hashCode()
 

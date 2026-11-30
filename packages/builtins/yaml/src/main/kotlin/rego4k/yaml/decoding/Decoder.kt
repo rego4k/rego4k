@@ -40,12 +40,18 @@ class Decoder {
         return value ?: GoValue.Nil
     }
 
-    fun decode(node: Node): GoValue? {
+    fun decode(node: Node): GoValue? = decodeNode(node)
+
+    /**
+     * Decodes a node. A [DeepRecursiveFunction] keeps the nested calls on the heap, not on the stack, so a document can
+     * have any depth of nesting. OPA rejects a depth of more than 10000, and rego4k accepts it.
+     */
+    private val decodeNode = DeepRecursiveFunction<Node, GoValue?> { node ->
         count()
-        return when (node) {
-            is Node.Alias -> alias(node) { decode(node.target) }
+        when (node) {
+            is Node.Alias -> alias(node) { callRecursive(node.target) }
             is Node.Scalar -> scalar(node)
-            is Node.Sequence -> GoValue.Slice(node.items.mapNotNull { decode(it) })
+            is Node.Sequence -> GoValue.Slice(node.items.mapNotNull { callRecursive(it) })
             is Node.Mapping -> if (uniqueKeys(node)) {
                 val stringKeys = node.entries.all { it.key.shortTag == STR_TAG || it.key.shortTag == MERGE_TAG }
                 val entries = LinkedHashMap<GoValue, GoValue>()
@@ -87,7 +93,7 @@ class Decoder {
     }
 
     /** Adds the entries of the [mapping] to [entries], then the entries of its merge key. */
-    private fun fill(mapping: Node.Mapping, entries: MutableMap<GoValue, GoValue>, stringKeys: Boolean) {
+    private suspend fun DeepRecursiveScope<Node, GoValue?>.fill(mapping: Node.Mapping, entries: MutableMap<GoValue, GoValue>, stringKeys: Boolean) {
         val merged = mergedKeys
         mergedKeys = null
         var merge: Node? = null
@@ -96,22 +102,22 @@ class Decoder {
                 merge = entry.value
                 continue
             }
-            val key = (if (stringKeys) decodeString(entry.key) else decode(entry.key)) ?: continue
+            val key = (if (stringKeys) decodeString(entry.key) else callRecursive(entry.key)) ?: continue
             val unhashable = key is GoValue.Slice || key is GoValue.Map
             if (merged != null) {
                 if (unhashable) throw BuiltinException("yaml: runtime error: hash of unhashable type ${key.typeName}")
                 if (!merged.add(key)) continue
             }
             if (unhashable) throw BuiltinException("yaml: invalid map key: ${goSyntax(key)}")
-            decode(entry.value)?.let { entries[key] = it }
+            callRecursive(entry.value)?.let { entries[key] = it }
         }
         mergedKeys = merged
         if (merge != null) merge(mapping, merge, entries, stringKeys)
     }
 
-    private fun merge(parent: Node.Mapping, merge: Node, entries: MutableMap<GoValue, GoValue>, stringKeys: Boolean) {
+    private suspend fun DeepRecursiveScope<Node, GoValue?>.merge(parent: Node.Mapping, merge: Node, entries: MutableMap<GoValue, GoValue>, stringKeys: Boolean) {
         val outer = mergedKeys
-        if (outer == null) mergedKeys = parent.entries.mapNotNullTo(HashSet()) { decode(it.key) }
+        if (outer == null) mergedKeys = parent.entries.mapNotNullTo(HashSet()) { callRecursive(it.key) }
         when (merge) {
             is Node.Mapping -> fillMerged(merge, entries, stringKeys)
             is Node.Alias -> if (merge.target is Node.Mapping) fillMerged(merge, entries, stringKeys) else throw mergeError()
@@ -125,7 +131,7 @@ class Decoder {
     }
 
     /** Adds the entries of a merged mapping, or of the alias of a mapping. */
-    private fun fillMerged(node: Node, entries: MutableMap<GoValue, GoValue>, stringKeys: Boolean) {
+    private suspend fun DeepRecursiveScope<Node, GoValue?>.fillMerged(node: Node, entries: MutableMap<GoValue, GoValue>, stringKeys: Boolean) {
         count()
         when (node) {
             is Node.Alias -> alias(node) { fillMerged(node.target, entries, stringKeys) }
@@ -138,7 +144,7 @@ class Decoder {
 
     private fun isMerge(node: Node) = node is Node.Scalar && node.value == "<<" && node.tag == MERGE_TAG
 
-    private fun <T> alias(alias: Node.Alias, decode: () -> T): T {
+    private inline fun <T> alias(alias: Node.Alias, decode: () -> T): T {
         if (!activeAliases.add(alias)) throw BuiltinException("yaml: anchor '${alias.name}' value contains itself")
         aliasDepth++
         val value = decode()
