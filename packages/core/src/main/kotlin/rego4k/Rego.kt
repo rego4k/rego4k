@@ -27,7 +27,19 @@ import rego4k.types.Type
  * val allowed = policy.eval("data.example.allow", input = Obj.of("user" to Str("bob")))
  * ```
  */
-class Rego(private val builtins: Builtins = Builtins.NONE) {
+class Rego(builtins: Builtins = Builtins.NONE) {
+
+    /**
+     * The [builtins] and `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces a call of
+     * `rego.metadata.*` with the metadata of the rule. Thus these builtins run only in a query, where they give an error, as in OPA.
+     */
+    private val builtins = builtins + Builtins.of(
+        Builtin("rego.metadata.chain", Type.function(result = Type.arrayOf(Type.ANY))) { outsideRule("rego.metadata.chain") },
+        Builtin("rego.metadata.rule", Type.function(result = Type.ANY)) { outsideRule("rego.metadata.rule") },
+    )
+
+    private fun outsideRule(name: String): Nothing =
+        throw BuiltinException("the $name function must only be called within the scope of a rule")
 
     /** Parses and compiles [modules]. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-builtins-yaml`). */
     fun compile(modules: Map<RegoFileName, RegoFile>): Policy = compileModules(modules.map { (name, file) -> parse(name, file) })
@@ -40,13 +52,7 @@ class Rego(private val builtins: Builtins = Builtins.NONE) {
     /** Evaluates a constant term, for example an `input_term`. */
     fun evalTerm(source: String): Value? = compileModules(emptyList()).eval(source)
 
-    /** The types of the builtins. The evaluator itself handles `rego.metadata.*`, so they are not builtins of an engine. */
-    private val types = builtins.types + mapOf(
-        "rego.metadata.chain" to Type.function(result = Type.arrayOf(Type.ANY)),
-        "rego.metadata.rule" to Type.function(result = Type.ANY),
-    )
-
-    private fun compiler() = Compiler(types, builtins.generative)
+    private fun compiler() = Compiler(builtins.types, builtins.generative)
 
     /** Compiled modules. Run queries against them with [query], [eval] or [prepare]. */
     inner class Policy internal constructor(val compiled: CompiledPolicy) {

@@ -14,6 +14,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.collectVars
+import rego4k.compiler.RuleMetadata
 import rego4k.compiler.resolution.UniqueNames
 
 /**
@@ -48,8 +49,15 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
 
     private fun unique(name: String) = "$name\$e${names.next()}"
 
-    /** A branch of a rule with the terms of its head that OPA moves into the body. The head keeps the name of the rule. */
-    fun rule(rule: Rule.Defined): Rule.Defined {
+    /** The values of the calls of `rego.metadata.*` in the current rule. A query has none. */
+    private var metadata: RuleMetadata? = null
+
+    /**
+     * A branch of a rule with the terms of its head that OPA moves into the body. The head keeps the name of the rule.
+     * A call of `rego.metadata.*` becomes the [metadata] of the rule (see [RuleMetadata.replace]).
+     */
+    fun rule(rule: Rule.Defined, metadata: RuleMetadata): Rule.Defined {
+        this.metadata = metadata
         val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { collectVars(it, s, includeClosures = false) } }
         scopes.addLast(args.associateWithTo(mutableMapOf()) { it })
         val body = exprs(rule.body).toMutableList()
@@ -131,7 +139,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         }
         val extras = mutableListOf<Expr>()
         val kind = when (val k = e.kind) {
-            is TermExpr -> when (val t = k.term) {
+            is TermExpr -> when (val t = metadata?.let { m -> (k.term as? Call)?.let(m::replace) } ?: k.term) {
                 is Call -> TermExpr(Call(operator(t.op), t.args.map { term(it, e.location, extras) }, t.location))
                 else -> TermExpr(term(t, e.location, extras))
             }
@@ -187,7 +195,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     /** The term [t] without nested calls. The expressions that compute the calls go to [support]. */
     private fun term(t: Term, location: Location?, support: MutableList<Expr>): Term = when (t) {
         is Var -> if (t.isWildcard) t else name(t)
-        is Call -> {
+        is Call -> metadata?.replace(t)?.let { term(it, location, support) } ?: run {
             val call = Call(operator(t.op), t.args.map { term(it, location, support) }, t.location)
             val out = fresh(call)
             support += Expr(TermExpr(Call(call.op, call.args + out, call.location)), location = location)

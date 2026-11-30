@@ -34,11 +34,8 @@ internal fun Resolver.resolveTerm(t: Term, scope: Scope): Term = when (t) {
         val value = moved.moveIfEvaluated(t.value)
         comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ObjectCompr(resolveTerm(key, s), resolveTerm(value, s), b) }
     }
-    is Call -> when {
-        metadata != null && t.args.isEmpty() && t.opName == "rego.metadata.chain" -> Scalar(metadata.chain)
-        metadata != null && t.args.isEmpty() && t.opName == "rego.metadata.rule" -> Scalar(metadata.rule)
-        else -> Call(resolveOperator(t.op, t), t.args.map { resolveTerm(it, scope) }, t.location)
-    }
+    is Call -> metadata?.replace(t)?.let { resolveTerm(it, scope) }
+        ?: Call(resolveOperator(t.op, t), t.args.map { resolveTerm(it, scope) }, t.location)
     is TemplateString -> TemplateString(t.parts.map {
         when (it) {
             is Term -> resolveTerm(it, scope)

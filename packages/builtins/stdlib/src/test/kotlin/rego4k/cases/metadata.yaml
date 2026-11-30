@@ -1,0 +1,59 @@
+# The calls of `rego.metadata.chain` and `rego.metadata.rule`. In a rule, OPA replaces a call with the metadata of the rule
+# (`rewriteRegoMetadataCalls`). In a query, the call is an error of the builtin.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "metadata/rule in a query"
+  query: "rego.metadata.rule() = []"
+  want_result: []
+- note: "metadata/rule in a query, strict"
+  query: "rego.metadata.rule() = []"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.metadata.rule: the rego.metadata.rule function must only be called within the scope of a rule"
+- note: "metadata/chain in a query, strict"
+  query: "x := rego.metadata.chain()"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.metadata.chain: the rego.metadata.chain function must only be called within the scope of a rule"
+- note: "metadata/the type of the value"
+  modules:
+  - |
+    package p
+
+    q contains [] if { 2 = rego.metadata.rule() }
+  query: "x := data.p.q"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "metadata/the type of the chain"
+  modules:
+  - |
+    package p
+
+    q if { "a" = rego.metadata.chain() }
+  query: "x := data.p.q"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "metadata/rule with an output"
+  modules:
+  - |
+    package p
+
+    q contains [z] if { rego.metadata.rule(z) }
+  query: "x := data.p.q"
+  want_result: [{"x":[[{}]]}]
+- note: "metadata/chain with an output"
+  modules:
+  - |
+    package p
+
+    q contains z if { rego.metadata.chain(z) }
+  query: "x := data.p.q"
+  want_result: [{"x":[[{"path":["p","q"]}]]}]
+- note: "metadata/rule as an expression"
+  modules:
+  - |
+    package p
+
+    q if { rego.metadata.rule() }
+  query: "x := data.p.q"
+  want_result: [{"x":true}]

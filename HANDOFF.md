@@ -68,7 +68,9 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 The modules are:
 - `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
   - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `Builtins.stdlib + Builtin(...)`.
-  - The evaluator itself handles only `=`, `:=`, `print` and `rego.metadata.*`.
+  - The evaluator itself handles only `=`, `:=` and `print`.
+  - `Rego` adds the builtins `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces their calls
+    with the metadata of the rule. In a query, a call gives an error of the builtin, as in OPA.
 - `packages/builtins/stdlib` (`rego4k-builtins-stdlib`): The OPA standard library, `Builtins.stdlib`.
   - `Builtins.stdlib` is an extension property in `Stdlib.kt`. To use it, `import rego4k.stdlib.stdlib`.
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.

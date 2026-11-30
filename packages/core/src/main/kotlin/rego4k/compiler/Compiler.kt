@@ -111,8 +111,8 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         val branches = modules.flatMap { m ->
             val pkg = packagePath(m.pkg)
             val expansion = Expansion(moduleGlobals(m, globalsByPackage.getValue(pkg)), names, arity)
-            m.rules.flatMap { r -> generateSequence(r) { (it as? Rule.Defined)?.elseRule } }
-                .map { r -> pkg to if (r is Rule.Defined) expansion.rule(r) else r }
+            m.rules.flatMap { rule -> generateSequence(rule) { (it as? Rule.Defined)?.elseRule }.map { rule to it } }
+                .map { (rule, r) -> pkg to if (r is Rule.Defined) expansion.rule(r, metadata.of(pkg, rule)) else r }
                 .also { subjects += expansion.subjects }
         }
         val defined = branches.mapNotNull { (_, r) -> r as? Rule.Defined }

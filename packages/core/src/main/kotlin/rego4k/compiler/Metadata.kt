@@ -6,9 +6,36 @@ import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.ast.Module
 import rego4k.ast.Rule
+import rego4k.ast.terms.Call
+import rego4k.ast.terms.Ref
+import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Term
+import rego4k.ast.terms.Var
 
 /** The values of `rego.metadata.chain()` and `rego.metadata.rule()` in one rule. The compiler puts them in as constants. */
-internal class RuleMetadata(val chain: Value, val rule: Value)
+internal class RuleMetadata(private val chain: Value, private val rule: Value) {
+    /**
+     * The term that replaces [call] in the rule, as OPA does (`rewriteRegoMetadataCalls`), or null if [call] is not a call of
+     * `rego.metadata.chain` or `rego.metadata.rule`. A call without arguments is the value. A call with an output is a unification.
+     *
+     * ```rego
+     * rego.metadata.rule()      # {"title": "Allow"}
+     * rego.metadata.rule(x)     # x = {"title": "Allow"}
+     * ```
+     */
+    fun replace(call: Call): Term? {
+        val value = when (call.opName) {
+            "rego.metadata.chain" -> chain
+            "rego.metadata.rule" -> rule
+            else -> return null
+        }
+        return when (call.args.size) {
+            0 -> Scalar(value)
+            1 -> Call(Ref(Var("eq"), emptyList()), listOf(call.args[0], Scalar(value)), call.location)
+            else -> null
+        }
+    }
+}
 
 /**
  * The `# METADATA` annotations of all modules, by scope: `package`, `subpackages`, `document` and `rule`.
