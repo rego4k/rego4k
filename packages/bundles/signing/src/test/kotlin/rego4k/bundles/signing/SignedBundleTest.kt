@@ -14,11 +14,14 @@ import rego4k.bundles.errors.BundleException
 import rego4k.bundles.signing.config.KeyConfig
 import rego4k.bundles.signing.config.SigningConfig
 import rego4k.bundles.signing.config.VerificationConfig
+import rego4k.bundles.signing.jwt.SignatureAlgorithm
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
 import java.io.ByteArrayOutputStream
 import java.nio.file.Path
+import java.security.MessageDigest
+import java.util.Base64
 import kotlin.io.path.createDirectories
 import kotlin.io.path.inputStream
 import kotlin.io.path.readText
@@ -174,5 +177,40 @@ class SignedBundleTest {
             val files = files("RS256") + (SignedBundle.SIGNATURES_FILE to text.toByteArray())
             assertEquals("bundle load failed on signatures decode: $message", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
         }
+    }
+
+    private val policy = "package p\n\nx := 1\n".toByteArray()
+    private val policyHash = MessageDigest.getInstance("SHA-256").digest(policy).joinToString("") { "%02x".format(it) }
+
+    /** A bundle with `p.rego` and a HS256 token, with the secret `secret`, for the [payload] JSON text. */
+    private fun signedWith(payload: String, signatureSuffix: String = ""): Map<String, ByteArray> {
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        val input = encoder.encodeToString("""{"alg":"HS256"}""".toByteArray()) + "." + encoder.encodeToString(payload.toByteArray())
+        val token = input + "." + encoder.encodeToString(SignatureAlgorithm.HS256.sign("secret", input.toByteArray())) + signatureSuffix
+        return mapOf("p.rego" to policy, SignedBundle.SIGNATURES_FILE to """{"signatures": ["$token"]}""".toByteArray())
+    }
+
+    private val hmac = VerificationConfig(mapOf("default" to KeyConfig("secret", "HS256")), keyId = "default")
+
+    /** The results and the messages come from OPA 1.23.0. */
+    @Test
+    fun `the payload is read as OPA reads it into its Go struct`() {
+        val file = """{"NAME": "p.rego", "Hash": "$policyHash", "ALGORITHM": "SHA-256"}"""
+        SignedBundle.verify(signedWith("""{"FILES": [$file]}"""), hmac, rego)
+        for ((payload, message) in listOf(
+            """{"files": [$file], "scope": 5}""" to "json: cannot unmarshal number into Go struct field DecodedSignature.scope of type string",
+            """{"files": {"a": 1}}""" to "json: cannot unmarshal object into Go struct field DecodedSignature.files of type []bundle.FileInfo",
+            """{"files": [{"name": 1}]}""" to "json: cannot unmarshal number into Go struct field DecodedSignature.files.0.name of type string",
+            """{"files": ["x"]}""" to "json: cannot unmarshal string into DecodedSignature.files.0 of type bundle.FileInfo",
+            """{"files": [$file], "iat": 1.5}""" to "json: cannot unmarshal number 1.5 into Go struct field DecodedSignature.iat of type int64",
+            """{"files": [$file], "iss": 1}""" to "json: cannot unmarshal number into Go struct field DecodedSignature.iss of type string",
+            "[1]" to "json: cannot unmarshal array into Go value of type bundle.DecodedSignature",
+        )) assertEquals(message, assertThrows<BundleException> { SignedBundle.verify(signedWith(payload), hmac, rego) }.message, payload)
+    }
+
+    @Test
+    fun `a signature with base64 padding is an error, as in Go's RawURLEncoding`() {
+        val e = assertThrows<BundleException> { SignedBundle.verify(signedWith("""{"files": []}""", signatureSuffix = "="), hmac, rego) }
+        assertEquals("failed to base64 decode JWT signature: illegal base64 data at input byte 43", e.message)
     }
 }

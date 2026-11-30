@@ -1,5 +1,6 @@
 package rego4k.bundles.signing.files
 
+import rego4k.bundles.gojson.GoStruct
 import rego4k.values.*
 
 /**
@@ -12,11 +13,8 @@ data class FileInfo(val name: String, val hash: String, val algorithm: String) {
     fun toValue(): Obj = Obj.of("name" to Str(name), "hash" to Str(hash), "algorithm" to Str(algorithm))
 
     companion object {
-        fun of(value: Value): FileInfo {
-            val o = value as? Obj
-            return FileInfo(text(o?.get("name")), text(o?.get("hash")), text(o?.get("algorithm")))
-        }
-
-        private fun text(v: Value?) = (v as? Str)?.value ?: ""
+        /** The file info in [struct], an item of the `files` claim. */
+        fun of(struct: GoStruct): FileInfo =
+            FileInfo(struct.string("name").orEmpty(), struct.string("hash").orEmpty(), struct.string("algorithm").orEmpty())
     }
 }
