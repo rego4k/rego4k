@@ -1,0 +1,13 @@
+# Patterns that make a backtracking regex engine take exponential time. RE2 (OPA) takes linear time.
+# The generator uses them only with the flag `--slow` (`./gradlew fuzz -Pslow`), because a rego4k that backtracks
+# does not stop, and each such case then takes the full time-out. The format is the format of arguments.txt.
+regex.match 0 "^(.*a){12}$"
+regex.match 0 "^(a+)+$"
+regex.match 0 "^(a|aa)+$"
+regex.match 1 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"
+regex.find_n 0 "(a*)*b"
+regex.find_n 1 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+regex.replace 0 "(x+x+)+y"
+regex.replace 1 "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+glob.match 0 "*a*a*a*a*a*a*a*a*a*b"
+glob.match 2 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

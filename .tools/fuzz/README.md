@@ -6,6 +6,7 @@ If the two engines do not agree, the fuzzer records a difference.
 ```sh
 ./gradlew fuzz -Pseed=1 -Pcount=10000           # 10000 generated programs and their transformations
 ./gradlew fuzz -Pseed=1 -Pcase=42               # only program 42 of seed 1, to examine a difference again
+./gradlew fuzz -Pseed=1 -Pcount=1000 -Pslow     # also the regex patterns that take exponential time in a backtracking engine
 ./gradlew fuzz -Pmode=suite                     # the mutated cases of the OPA conformance suite
 ```
 
@@ -82,6 +83,27 @@ program that gives solutions. The operator `equal` occurs only as `==`.
 A random string is rarely a valid regex, JWT or JSON patch. Thus `builtins/arguments.txt` has good arguments for some
 builtins, for example a certificate for `crypto.x509.parse_certificates`. The generator uses one of them for about half of these arguments.
 
+#### Adversarial values
+
+Most values are simple (the numbers 0 to 3 and the strings `"a"`, `"b"`, `"p"` and `"q"`), so that refs and comparisons
+often succeed. 30% of the values come from pools of values that engines often get wrong (`values/Literals.kt`):
+- numbers such as `1.0`, `1e2`, `-0`, `0.1`, `1e400`, `5e-324` and `12345678901234567890123`,
+- strings with Unicode (`"é"`, `"e\u0301"`, `"😀"`, `"ß"`, `"Σ"`, `"İ"`), escapes, control characters, `<>&` and U+2028,
+- strings in three forms: plain, with an escape for each character that is not ASCII, and raw,
+- the same pools for the keys of the base data and of the input.
+
+The generator also makes template strings (`$"a{x}"`) and objects with keys of each type, for example `{1: 2, 1.0: 3, [1]: 4}`.
+The input and the base data are JSON, because the OPA API accepts only JSON. Thus a set occurs only in a term,
+for example in `with input as {1}`.
+
+`builtins/arguments.txt` has regex and glob patterns where RE2 and other engines differ, for example `\v`, `[[:alpha:]]`,
+`(?U)`, `$` before a line break and patterns that match the empty string. `builtins/slow-arguments.txt` has patterns that
+take exponential time in a backtracking engine, for example `^(.*a){12}$`. The generator uses them only with `-Pslow`,
+because each such case takes the full time-out of rego4k, and the gate must stay fast.
+
+The pools do not have a byte order mark (U+FEFF): OPA rejects it in the text of a policy, so it gave a parse error for
+too many programs.
+
 The seed of program N is (`seed`, N). Thus `-Pseed=S -Pcase=N` makes the same program again.
 
 `Transformations.kt` makes related programs from each program (metamorphic testing):
@@ -133,7 +155,7 @@ the input while the signature stays the same. The summary on stdout shows the fi
 
 ## Limits
 
-- The generator does not make template strings, imports, more than one package, or `# METADATA`.
+- The generator does not make imports, more than one package, or `# METADATA`.
 - The fuzzer does not compare error messages, and it does not compare strict builtin errors.
 - rego4k has the static checks of OPA (`compiler/checks/` and `compiler/typecheck/`), but some edge cases of the safety check and of
   the type checker are not the same. These make `ERROR_CODES` and `OPA_ERROR` groups.

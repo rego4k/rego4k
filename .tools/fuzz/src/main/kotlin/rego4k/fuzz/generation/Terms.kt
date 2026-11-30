@@ -39,7 +39,7 @@ private fun Generator.fault(want: Type): Term = if (chance(0.5)) Term("unbound",
 
 /** A constant of a type that fits [want]. A collection has at most two elements of each dynamic type. */
 internal fun Generator.constant(want: Type): Term = when (want) {
-    is AnyType -> constant(want.of.ifEmpty { Generator.SCALARS }.random(random))
+    is AnyType -> if (want.of.isEmpty() && chance(0.1)) constant(COLLECTIONS.random(random)) else constant(want.of.ifEmpty { Generator.SCALARS }.random(random))
     is ArrayType -> (want.static.map { constant(it ?: Type.ANY) } + few(want.dynamic) { constant(it) })
         .let { items -> Term(items.joinToString(", ", "[", "]") { it.text }, ArrayType(items.map { it.type }, null)) }
     is SetType -> few(want.of) { constant(it) }.let { items ->
@@ -169,7 +169,16 @@ private fun Generator.composite(scope: Scope, want: Type, depth: Int): Term? = w
         .let { items -> Term(items.joinToString(", ", "{", "}") { it.text }, SetType(union(items.map { it.type }))) }
     is ObjectType -> objectTerm(want.static.map { (k, t) -> key(k) to term(scope, t ?: Type.ANY, depth) } +
         few(want.dynamic) { (k, v) -> term(scope.closed(), k ?: Type.STRING, 0) to term(scope, v ?: Type.ANY, depth) })
+    Type.STRING -> template(scope, depth)
     else -> null
+}
+
+/** A template string with terms of any type, for example `$"a{x}b{[1, y]}"`. A `{` of the text has the escape `\{`. */
+private fun Generator.template(scope: Scope, depth: Int): Term {
+    val parts = List(random.nextInt(1, 4)) {
+        if (chance(0.5)) "{${term(scope.closed(), Type.ANY, depth).text}}" else quote(literals.string().value).drop(1).dropLast(1).replace("{", "\\{")
+    }
+    return Term("\$\"${parts.joinToString("")}\"", Type.STRING)
 }
 
 /** An array, set or object comprehension whose type fits [want], or null if [want] is not a collection. */
@@ -193,7 +202,7 @@ private fun Generator.comprehension(scope: Scope, want: Type, depth: Int): Term?
     }
 }
 
-private val COLLECTIONS = listOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(Type.STRING, Type.ANY))
+private val COLLECTIONS = listOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(Type.STRING, Type.ANY), Type.objectOf(Type.ANY, Type.ANY))
 
 /**
  * The builtins that a call can use. A deprecated builtin is rare, because it gives a compile error in a module

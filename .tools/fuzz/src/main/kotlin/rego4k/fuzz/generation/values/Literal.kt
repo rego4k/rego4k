@@ -15,11 +15,11 @@ sealed interface Literal {
         override val json get() = text
     }
 
-    /** A string. */
-    data class Text(val value: String) : Literal {
+    /** A string. The [form] tells how the text writes the string. */
+    data class Text(val value: String, val form: Form = Form.QUOTED) : Literal {
         override val type get() = Type.STRING
-        override val rego get() = quote(value)
-        override val json get() = quote(value)
+        override val rego get() = if (form == Form.RAW) "`$value`" else quote(value, form == Form.ESCAPED)
+        override val json get() = quote(value, form == Form.ESCAPED)
     }
 
     /** `true`, `false` or `null`. */
@@ -28,17 +28,32 @@ sealed interface Literal {
         override val rego get() = text
         override val json get() = text
     }
+
+    /**
+     * The forms of a string in the text. JSON has no raw strings, so the JSON text of a [RAW] string is [QUOTED].
+     * - [QUOTED]: `"é"`. Only `"`, `\` and the control characters have an escape.
+     * - [ESCAPED]: `"\u00e9"`. Each character that is not printable ASCII has an escape, also `/` (`\/`).
+     * - [RAW]: a Rego raw string, for example `` `é` ``. The value has no backquote.
+     */
+    enum class Form { QUOTED, ESCAPED, RAW }
 }
 
-/** Writes [s] as a string in Rego or JSON. Only `"`, `\` and the control characters have an escape. */
-fun quote(s: String): String = buildString {
+/**
+ * Writes [s] as a string in Rego or JSON. Only `"`, `\` and the control characters have an escape.
+ * If [escapeAll] is true, each character that is not printable ASCII has an escape too, and `/` is `\/`.
+ */
+fun quote(s: String, escapeAll: Boolean = false): String = buildString {
     append('"')
     for (c in s) when {
         c == '"' -> append("\\\"")
         c == '\\' -> append("\\\\")
         c == '\n' -> append("\\n")
         c == '\t' -> append("\\t")
-        c < ' ' -> append("\\u%04x".format(c.code))
+        c == '\r' -> append("\\r")
+        c == '\b' -> append("\\b")
+        c == '\u000c' -> append("\\f")
+        escapeAll && c == '/' -> append("\\/")
+        c < ' ' || (escapeAll && c > '~') -> append("\\u%04x".format(c.code))
         else -> append(c)
     }
     append('"')

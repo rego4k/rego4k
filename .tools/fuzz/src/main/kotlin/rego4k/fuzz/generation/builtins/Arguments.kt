@@ -16,8 +16,13 @@ class Arguments private constructor(private val terms: Map<Pair<String, Int>, Li
     fun required(name: String, index: Int) = name to index in required
 
     companion object {
-        fun read(): Arguments {
-            val lines = Arguments::class.java.getResource("arguments.txt")!!.readText().lines()
+        /**
+         * Reads `arguments.txt`. If [slow] is true, it also reads `slow-arguments.txt`: patterns that take exponential time
+         * in a backtracking regex engine.
+         */
+        fun read(slow: Boolean): Arguments {
+            val lines = listOfNotNull("arguments.txt", "slow-arguments.txt".takeIf { slow })
+                .flatMap { Arguments::class.java.getResource(it)!!.readText().lines() }
                 .filter { it.isNotBlank() && !it.startsWith("#") }
                 .map { line -> line.split(' ', limit = 3).let { (name, index, term) -> Triple(name, index, term) } }
             return Arguments(

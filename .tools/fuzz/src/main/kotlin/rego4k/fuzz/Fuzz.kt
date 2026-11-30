@@ -30,6 +30,7 @@ import kotlin.random.Random
  * - `--seed=N` (default 1) and `--count=N` (default 1000): the generated programs, or the first N suite cases.
  * - `--case=N`: only the generated program N, to examine one failure again.
  * - `--workers=N`: the number of threads. Each thread has its own OPA server.
+ * - `--slow`: also generate the regex and glob patterns that take exponential time in a backtracking engine.
  * - `--known=FILE`: the fuzz gate. Compare the differences with the known differences in FILE (see [gate]), and do not
  *   write the report. `--update` writes FILE again.
  */
@@ -43,7 +44,7 @@ fun main(argv: Array<String>) {
     val batches: List<() -> List<Item>> = when (val mode = flags["mode"] ?: "generate") {
         "generate" -> {
             val builtins = capabilities(opa)
-            val arguments = Arguments.read()
+            val arguments = Arguments.read(slow = "slow" in flags)
             (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i -> { generated(seed, i, builtins, arguments) } }
         }
         "suite" -> suiteCases(File(argv[1]), Rego(Builtins.stdlib + Builtins.yaml)).let { if (count == null) it else it.take(count) }
