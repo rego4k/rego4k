@@ -78,11 +78,13 @@ The modules are:
   - The full OPA library is `Builtins.stdlib + Builtins.yaml`. The conformance tests and the bench use it.
 - `packages/bundles` (`rego4k-bundles`): OPA bundles. `Bundle` holds the original text of the files of a bundle, with a type
   for each kind of file: `modules` (`RegoFileName` to `RegoFile`), `dataFiles` (`DataFileName` to `DataFile`) and `manifest`.
-  - `Bundle.read` reads a `.tar.gz` (`Tar.kt` is a small ustar reader and writer) or a directory.
+  - The packages are layers, from the bottom up: `errors` (`BundleException`), `archives` (`Tar.kt`, a small ustar
+    reader and writer), `files` (the kinds of file), `bundles` (`Bundle`) and `shaking` (tree shaking).
+  - `Bundle.read` reads a `.tar.gz` or a directory.
   - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
   - It does not support v0 Rego, signed bundles or delta bundles. These cause a `BundleException`.
   - The test resources have a bundle that `opa build` wrote.
-  - `Bundle.shake(rego, "authz/allow")` gives a bundle with only the rules and the data that the entrypoint can reach.
+  - `Bundle.shake(rego, "authz/allow")` (in `shaking`) gives a bundle with only the rules and the data that the entrypoint can reach.
     The users hash the shaken bundles, so a change to unreachable code must not change the bytes.
     - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
     - `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its comments, and the imports that it uses.

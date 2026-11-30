@@ -5,24 +5,52 @@ import com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPack
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
+import com.tngtech.archunit.library.Architectures.layeredArchitecture
 import org.junit.jupiter.api.Test
 
-/**
- * Bundles use these packages of core:
- * - `rego4k`: the engine. A YAML data file needs the `yaml.unmarshal` builtin of the engine.
- * - `values` and `encoding`: the data documents, and the JSON files.
- * - `ast` and `compile`: tree shaking reads the spans and the imports of the parsed modules,
- *   and the resolved refs in the rule tree of the compiled policy.
- */
 class PackageDependenciesTest {
     private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.bundles")
 
+    /**
+     * Bundles use these packages of core:
+     * - `rego4k`: the engine. A YAML data file needs the `yaml.unmarshal` builtin of the engine.
+     * - `values` and `encoding`: the data documents, and the JSON files.
+     * - `ast` and `compile`: tree shaking reads the spans and the imports of the parsed modules,
+     *   and the resolved refs in the rule tree of the compiled policy.
+     */
     @Test
     fun `the module uses only these packages of core`() {
         classes().that().resideInAPackage("rego4k.bundles..")
             .should().onlyDependOnClassesThat(
-                resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.bundles..", "rego4k", "rego4k.values..", "rego4k.encoding..", "rego4k.ast..", "rego4k.compile..")),
+                resideOutsideOfPackage("rego4k..").or(
+                    resideInAnyPackage("rego4k.bundles..", "rego4k", "rego4k.values..", "rego4k.encoding..", "rego4k.ast..", "rego4k.compile.."),
+                ),
             )
+            .check(module)
+    }
+
+    /**
+     * The packages of the module are layers. From the bottom up, the layers are these:
+     * - `errors`: `BundleException`.
+     * - `archives`: the `.tar.gz` format.
+     * - `files`: the kinds of file in a bundle: `DataFileName`, `DataFile` and `Manifest`.
+     * - `bundles`: `Bundle`. It reads and writes the files of a bundle.
+     * - `shaking`: tree shaking. It makes a smaller `Bundle` from a `Bundle`.
+     */
+    @Test
+    fun `the packages of the module are layers`() {
+        layeredArchitecture().consideringOnlyDependenciesInLayers()
+            .layer("shaking").definedBy("rego4k.bundles.shaking..")
+            .layer("bundles").definedBy("rego4k.bundles")
+            .layer("files").definedBy("rego4k.bundles.files..")
+            .layer("archives").definedBy("rego4k.bundles.archives..")
+            .layer("errors").definedBy("rego4k.bundles.errors..")
+            .whereLayer("shaking").mayNotBeAccessedByAnyLayer()
+            .whereLayer("shaking").mayOnlyAccessLayers("bundles", "files", "errors")
+            .whereLayer("bundles").mayOnlyAccessLayers("files", "archives", "errors")
+            .whereLayer("files").mayOnlyAccessLayers("errors")
+            .whereLayer("archives").mayOnlyAccessLayers("errors")
+            .whereLayer("errors").mayNotAccessAnyLayer()
             .check(module)
     }
 }

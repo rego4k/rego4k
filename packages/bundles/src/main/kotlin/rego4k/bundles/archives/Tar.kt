@@ -1,7 +1,8 @@
-package rego4k.bundles
+package rego4k.bundles.archives
 
 import java.io.InputStream
 import java.io.OutputStream
+import rego4k.bundles.errors.BundleException
 
 /**
  * Reads and writes tar archives in the ustar format. OPA bundles use this format.

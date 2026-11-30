@@ -1,5 +1,8 @@
 package rego4k.bundles
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.nio.file.Path
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -7,12 +10,11 @@ import org.junit.jupiter.api.assertThrows
 import rego4k.Rego
 import rego4k.RegoFileName
 import rego4k.builtin.Builtins
+import rego4k.bundles.errors.BundleException
+import rego4k.bundles.files.DataFileName
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.nio.file.Path
 
 class BundleTest {
     private val rego = Rego(Builtins.stdlib + Builtins.yaml)

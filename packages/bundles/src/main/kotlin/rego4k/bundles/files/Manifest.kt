@@ -1,5 +1,6 @@
-package rego4k.bundles
+package rego4k.bundles.files
 
+import rego4k.bundles.errors.BundleException
 import rego4k.encoding.JsonReader
 import rego4k.values.*
 

@@ -1,4 +1,4 @@
-package rego4k.bundles
+package rego4k.bundles.shaking
 
 import rego4k.RegoFile
 import rego4k.ast.Import

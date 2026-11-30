@@ -1,4 +1,6 @@
-package rego4k.bundles
+package rego4k.bundles.files
+
+import rego4k.bundles.errors.BundleException
 
 /**
  * The path of a data file in a bundle: `data.json`, `data.yaml` or `data.yml` in any directory.

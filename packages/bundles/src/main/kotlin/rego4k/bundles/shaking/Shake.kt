@@ -1,8 +1,12 @@
-package rego4k.bundles
+package rego4k.bundles.shaking
 
 import rego4k.Rego
 import rego4k.RegoFileName
 import rego4k.ast.Span
+import rego4k.bundles.Bundle
+import rego4k.bundles.errors.BundleException
+import rego4k.bundles.files.DataFile
+import rego4k.bundles.files.DataFileName
 
 /**
  * A bundle with only the rules and the data that [entrypoint] can reach. [entrypoint] is a path in the data document,

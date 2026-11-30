@@ -1,9 +1,5 @@
 package rego4k.bundles
 
-import rego4k.Rego
-import rego4k.RegoFile
-import rego4k.RegoFileName
-import rego4k.values.*
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
@@ -13,6 +9,15 @@ import java.util.zip.GZIPOutputStream
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
+import rego4k.Rego
+import rego4k.RegoFile
+import rego4k.RegoFileName
+import rego4k.bundles.archives.Tar
+import rego4k.bundles.errors.BundleException
+import rego4k.bundles.files.DataFile
+import rego4k.bundles.files.DataFileName
+import rego4k.bundles.files.Manifest
+import rego4k.values.*
 
 /**
  * An OPA bundle: the policy and the data of one deployment. A bundle is a `.tar.gz` file or a directory.

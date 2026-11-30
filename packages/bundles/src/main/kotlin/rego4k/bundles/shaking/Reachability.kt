@@ -1,4 +1,4 @@
-package rego4k.bundles
+package rego4k.bundles.shaking
 
 import rego4k.ast.terms
 import rego4k.ast.term.Ref
