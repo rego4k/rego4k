@@ -30,6 +30,7 @@ internal object GoUrl {
     }
 
     private const val PATH = 1; private const val HOST = 2; private const val ZONE = 3; private const val FRAGMENT = 4; private const val USER = 5
+    private const val QUERY_COMPONENT = 6
 
     private fun shouldEscape(c: Char, mode: Int): Boolean {
         if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9') return false
@@ -51,6 +52,33 @@ internal object GoUrl {
 
     private fun isHex(c: Char) = c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
 
+    /** Go's `url.QueryUnescape`: each `%XX` becomes its byte and each `+` becomes a space. */
+    fun queryUnescape(s: String): String = unescape(s, QUERY_COMPONENT)
+
+    /**
+     * Go's `url.ParseQuery`: the values of each key, in the order of the query. A key with `;` is an error, but the
+     * other keys are still read. An error in a later key does not replace the first error of an escape.
+     */
+    fun parseQuery(query: String): Map<String, List<String>> {
+        val values = LinkedHashMap<String, MutableList<String>>()
+        var error: UrlError? = null
+        for (part in if (query.isEmpty()) emptyList() else query.split('&')) {
+            if (part.contains(';')) {
+                error = UrlError("invalid semicolon separator in query")
+                continue
+            }
+            if (part.isEmpty()) continue
+            try {
+                val key = queryUnescape(part.substringBefore('='))
+                values.getOrPut(key) { ArrayList() } += queryUnescape(part.substringAfter('=', ""))
+            } catch (e: UrlError) {
+                if (error == null) error = e
+            }
+        }
+        if (error != null) throw error
+        return values
+    }
+
     private fun unescape(s: String, mode: Int): String {
         val bytes = s.toByteArray(Charsets.UTF_8)
         var i = 0
@@ -58,8 +86,7 @@ internal object GoUrl {
             val c = bytes[i].toInt().toChar()
             if (c == '%') {
                 if (i + 2 >= bytes.size || !isHex(bytes[i + 1].toInt().toChar()) || !isHex(bytes[i + 2].toInt().toChar())) {
-                    val rest = String(bytes, i, minOf(3, bytes.size - i), Charsets.UTF_8)
-                    throw UrlError("invalid URL escape ${GoFmt.goQuote(rest)}")
+                    throw UrlError("invalid URL escape ${GoStrconv.quote(bytes.copyOfRange(i, minOf(i + 3, bytes.size)))}")
                 }
                 val esc = String(bytes, i, 3, Charsets.UTF_8)
                 if (mode == HOST && Character.digit(bytes[i + 1].toInt().toChar(), 16) < 8 && esc != "%25")
@@ -77,9 +104,12 @@ internal object GoUrl {
         while (i < bytes.size) {
             if (bytes[i] == '%'.code.toByte()) {
                 out.write(Integer.parseInt(String(bytes, i + 1, 2, Charsets.US_ASCII), 16)); i += 3
-            } else { out.write(bytes[i].toInt()); i++ }
+            } else {
+                out.write(if (mode == QUERY_COMPONENT && bytes[i] == '+'.code.toByte()) ' '.code else bytes[i].toInt())
+                i++
+            }
         }
-        return out.toString(Charsets.UTF_8)
+        return goString(out.toByteArray())
     }
 
     private fun escape(s: String, mode: Int): String {

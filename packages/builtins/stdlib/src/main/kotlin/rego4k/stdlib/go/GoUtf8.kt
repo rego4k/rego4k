@@ -7,18 +7,23 @@ package rego4k.stdlib.go
  */
 internal fun goString(bytes: ByteArray): String {
     val sb = StringBuilder(bytes.size)
+    forEachRune(bytes, onRune = { sb.appendCodePoint(it) }, onInvalidByte = { sb.append('�') })
+    return sb.toString()
+}
+
+/** Reads the UTF-8 [bytes] as Go's `utf8.DecodeRune` does: a code point for each valid sequence, else one invalid byte. */
+internal fun forEachRune(bytes: ByteArray, onRune: (Int) -> Unit, onInvalidByte: (Int) -> Unit) {
     var i = 0
     while (i < bytes.size) {
         val size = validSequenceSize(bytes, i)
         if (size == 0) {
-            sb.append('�')
+            onInvalidByte(bytes[i].toInt() and 0xFF)
             i++
         } else {
-            sb.append(String(bytes, i, size, Charsets.UTF_8))
+            onRune(String(bytes, i, size, Charsets.UTF_8).codePointAt(0))
             i += size
         }
     }
-    return sb.toString()
 }
 
 /** The size of the valid UTF-8 sequence at [i], or 0. The ranges of the second byte are those of Go's `utf8.first`. */

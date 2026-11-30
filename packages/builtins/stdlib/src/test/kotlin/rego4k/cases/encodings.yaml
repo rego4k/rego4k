@@ -1,0 +1,115 @@
+# The encoding builtins (`encoding.go` in OPA and Go's `encoding/base64`, `encoding/hex` and `net/url`). The expected results come from OPA 1.23.0.
+cases:
+- note: "hex.decode/the error shows the first byte of a character that is not ASCII"
+  query: "x := hex.decode(\"é\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "hex.decode: encoding/hex: invalid byte: U+00C3 'Ã'"
+- note: "hex.decode/digits that are not ASCII are invalid bytes"
+  query: "x := hex.decode(\"٣٣\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "hex.decode: encoding/hex: invalid byte: U+00D9 'Ù'"
+- note: "hex.decode/an odd length"
+  query: "x := hex.decode(\"4\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "hex.decode: encoding/hex: odd length hex string"
+- note: "hex.decode/an invalid byte before the odd length"
+  query: "x := hex.decode(\"41g\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "hex.decode: encoding/hex: invalid byte: U+0067 'g'"
+- note: "hex.decode/a byte that is not printable has no quoted rune"
+  query: "x := hex.decode(\"41\\u0001\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "hex.decode: encoding/hex: invalid byte: U+0001"
+- note: "hex.decode/bytes that are not UTF-8 become U+FFFD"
+  query: "a := hex.decode(\"c3a9\"); b := hex.decode(\"c3\"); c := hex.decode(\"ff41\")"
+  want_result:
+  - a: "é"
+    b: "�"
+    c: "�A"
+- note: "base64.decode/the padding is required"
+  query: "x := base64.decode(\"YQ\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "base64.decode: illegal base64 data at input byte 0"
+- note: "base64.decode/an incomplete padding"
+  query: "x := base64.decode(\"YQ=\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "base64.decode: illegal base64 data at input byte 3"
+- note: "base64.decode/data after the padding"
+  query: "x := base64.decode(\"YQ==YQ==\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "base64.decode: illegal base64 data at input byte 4"
+- note: "base64.decode/a character that is not ASCII is an error at its byte offset"
+  query: "x := base64.decode(\"YWJjé\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "base64.decode: illegal base64 data at input byte 4"
+- note: "base64.decode/line breaks are skipped"
+  query: "a := base64.decode(\"YQ==\\n\"); b := base64.decode(\"Y\\r\\nQ==\"); c := base64.decode(\"YQ=\\n=\"); d := base64.is_valid(\"YQ==\\n\")"
+  want_result:
+  - a: "a"
+    b: "a"
+    c: "a"
+    d: true
+- note: "base64.decode/bytes that are not UTF-8 become U+FFFD"
+  query: "a := base64.decode(\"/w==\"); b := base64.decode(\"ifif\")"
+  want_result:
+  - a: "�"
+    b: "���"
+- note: "base64.decode/two characters without padding"
+  query: "x := base64.decode(\"if\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "base64.decode: illegal base64 data at input byte 0"
+- note: "base64url.decode/the padding is added"
+  query: "a := base64url.decode(\"YQ\"); b := base64url.decode(\"YWJ\"); c := base64url.decode(\"_-8\")"
+  want_result:
+  - a: "a"
+    b: "ab"
+    c: "��"
+- note: "base64url.decode/one character too many"
+  query: "x := base64url.decode(\"Y\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "base64url.decode: illegal base64url string: Y"
+- note: "base64url.decode/an incomplete padding"
+  query: "x := base64url.decode(\"YQ=\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "base64url.decode: illegal base64 data at input byte 3"
+- note: "urlquery.decode/each byte of an escape is a byte"
+  query: "a := urlquery.decode(\"%e2%82\"); b := urlquery.decode(\"a+b%20c\")"
+  want_result:
+  - a: "��"
+    b: "a b c"
+- note: "urlquery.decode/an escape with a digit that is not ASCII"
+  query: "x := urlquery.decode(\"%٣٣\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "urlquery.decode: invalid URL escape \"%٣\""
+- note: "urlquery.decode/an escape that cuts a character"
+  query: "x := urlquery.decode(\"%a😀\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "urlquery.decode: invalid URL escape \"%a\\xf0\""
+- note: "urlquery.decode_object/a semicolon is an error"
+  query: "x := urlquery.decode_object(\"a=1;b=2\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "urlquery.decode_object: invalid semicolon separator in query"
+- note: "urlquery.decode_object/an invalid escape"
+  query: "x := urlquery.decode_object(\"a=1&b=%zz\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "urlquery.decode_object: invalid URL escape \"%zz\""
+- note: "urlquery.decode_object/the values of each key"
+  query: "x := urlquery.decode_object(\"a=1&a=2&b&=c&&\")"
+  want_result:
+  - x: {"": ["c"], "a": ["1", "2"], "b": [""]}

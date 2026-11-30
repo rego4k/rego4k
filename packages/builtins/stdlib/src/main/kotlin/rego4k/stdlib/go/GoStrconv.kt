@@ -8,10 +8,13 @@ import java.math.RoundingMode
 internal object GoStrconv {
 
     /** Like Go's `strconv.Quote`. */
-    fun quote(s: String): String = quoteWith(s, '"', asciiOnly = false)
+    fun quote(s: String): String = quote(s.toByteArray())
+
+    /** Like Go's `strconv.Quote` of a Go string that can hold bytes that are not UTF-8. Such a byte becomes `\xNN`. */
+    fun quote(bytes: ByteArray): String = quoteWith(bytes, '"', asciiOnly = false)
 
     /** Like Go's `strconv.QuoteToASCII`. */
-    fun quoteToAscii(s: String): String = quoteWith(s, '"', asciiOnly = true)
+    fun quoteToAscii(s: String): String = quoteWith(s.toByteArray(), '"', asciiOnly = true)
 
     /** Like Go's `strconv.QuoteRune` and `strconv.QuoteRuneToASCII`. A value that is not a valid rune gives U+FFFD. */
     fun quoteRune(r: Int, asciiOnly: Boolean): String =
@@ -34,9 +37,10 @@ internal object GoStrconv {
     /** Like Go's `utf8.ValidRune`: a Unicode scalar value. */
     fun isValidRune(r: Int): Boolean = r in 0..0x10FFFF && r !in 0xD800..0xDFFF
 
-    private fun quoteWith(s: String, quote: Char, asciiOnly: Boolean): String {
+    /** Go's `appendQuotedWith`. */
+    private fun quoteWith(bytes: ByteArray, quote: Char, asciiOnly: Boolean): String {
         val sb = StringBuilder().append(quote)
-        s.codePoints().forEach { escapedRune(sb, it, quote, asciiOnly) }
+        forEachRune(bytes, onRune = { escapedRune(sb, it, quote, asciiOnly) }, onInvalidByte = { sb.append("\\x%02x".format(it)) })
         return sb.append(quote).toString()
     }
 
@@ -64,6 +68,86 @@ internal object GoStrconv {
                 else -> sb.append("\\U%08x".format(r))
             }
         }
+    }
+
+    /** An error of [parseFloat], with Go's message, for example `strconv.ParseFloat: parsing "x": invalid syntax`. */
+    class NumError(message: String) : Exception(message)
+
+    /**
+     * Like Go's `strconv.ParseFloat(s, 64)` for decimal and hexadecimal numbers, without `inf` and `nan`.
+     * Returns the float64 of [s]. Go accepts `_` between digits, and a hexadecimal number must have a `p` exponent.
+     */
+    fun parseFloat(s: String): Double {
+        if (!isFloatSyntax(s)) throw NumError("strconv.ParseFloat: parsing ${quote(s)}: invalid syntax")
+        val digits = s.replace("_", "")
+        val f = digits.toDouble() // The syntax is valid, so Java reads the same number, also "-0" and hexadecimal.
+        if (f.isInfinite()) throw NumError("strconv.ParseFloat: parsing ${quote(s)}: value out of range")
+        return f
+    }
+
+    /** The number has the prefix `0x` and at least one more character, as in Go's `readFloat`. */
+    fun isHexFloat(s: String): Boolean {
+        val i = if (s.startsWith('+') || s.startsWith('-')) 1 else 0
+        return i + 2 < s.length && s[i] == '0' && s[i + 1].lowercaseChar() == 'x'
+    }
+
+    /** The syntax of Go's `readFloat`, for the whole string. */
+    private fun isFloatSyntax(s: String): Boolean {
+        val hex = isHexFloat(s)
+        var i = if (s.startsWith('+') || s.startsWith('-')) 1 else 0
+        if (hex) i += 2
+        fun isDigit(c: Char) = c in '0'..'9' || (hex && c.lowercaseChar() in 'a'..'f')
+        var underscores = false
+        var sawDot = false
+        var sawDigits = false
+        while (i < s.length) {
+            val c = s[i]
+            when {
+                c == '_' -> underscores = true
+                c == '.' && !sawDot -> sawDot = true
+                isDigit(c) -> sawDigits = true
+                else -> break
+            }
+            i++
+        }
+        if (!sawDigits) return false
+        if (i < s.length && s[i].lowercaseChar() == (if (hex) 'p' else 'e')) {
+            i++
+            if (i < s.length && (s[i] == '+' || s[i] == '-')) i++
+            if (i >= s.length || s[i] !in '0'..'9') return false
+            while (i < s.length && (s[i] in '0'..'9' || s[i] == '_')) {
+                if (s[i] == '_') underscores = true
+                i++
+            }
+        } else if (hex) return false
+        if (underscores && !underscoreOk(s.substring(0, i))) return false
+        return i == s.length
+    }
+
+    /** Go's `underscoreOK`: each `_` is between two digits, or between the base prefix and a digit. */
+    private fun underscoreOk(signed: String): Boolean {
+        val s = if (signed.startsWith('+') || signed.startsWith('-')) signed.substring(1) else signed
+        var saw = '^'
+        var i = 0
+        var hex = false
+        if (s.length >= 2 && s[0] == '0' && s[1].lowercaseChar() in "box") {
+            i = 2
+            saw = '0'
+            hex = s[1].lowercaseChar() == 'x'
+        }
+        while (i < s.length) {
+            val c = s[i]
+            if (c in '0'..'9' || (hex && c.lowercaseChar() in 'a'..'f')) saw = '0'
+            else if (c == '_') {
+                if (saw != '0') return false
+                saw = '_'
+            } else {
+                if (saw == '_') return false
+                saw = '!'
+            }
+            i++
+        }
+        return saw != '_'
     }
 
     /**

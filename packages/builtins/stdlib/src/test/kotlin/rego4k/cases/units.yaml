@@ -1,0 +1,99 @@
+# The conversion and unit builtins (`casts.go`, `parse_units.go` and `parse_bytes.go` in OPA). The expected results come from OPA 1.23.0.
+cases:
+- note: "to_number/accepts what Go's strconv.ParseFloat accepts"
+  query: "a := to_number(\"0x1p-2\") + 1; b := to_number(\"1_000\") + 0; c := to_number(\"+1\") + 0; d := sprintf(\"%v\", [to_number(\"+1\")]); e := to_number(\"-0\") + 0"
+  want_result:
+  - a: 1.25
+    b: 1000
+    c: 1
+    d: "1"
+    e: 0
+- note: "to_number/a sign after a sign is a syntax error"
+  query: "x := to_number(\"+-1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "to_number: strconv.ParseFloat: parsing \"+-1\": invalid syntax"
+- note: "to_number/digits that are not ASCII are a syntax error"
+  query: "x := to_number(\"١٢\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "to_number: strconv.ParseFloat: parsing \"١٢\": invalid syntax"
+- note: "to_number/a hexadecimal number needs an exponent"
+  query: "x := to_number(\"0x1F\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "to_number: strconv.ParseFloat: parsing \"0x1F\": invalid syntax"
+- note: "to_number/a number too large for a float64 is out of range"
+  query: "x := to_number(\"1e400\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "to_number: strconv.ParseFloat: parsing \"1e400\": value out of range"
+- note: "to_number/a number with a very small exponent is too big for OPA"
+  query: "x := to_number(\"1e-99999\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "to_number: invalid number: number too big"
+- note: "to_number/infinity is not a valid number string"
+  query: "x := to_number(\"İnf\")"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "to_number: operand 1 must be valid number string but got string"
+- note: "units.parse/the error message has the name of the builtin two times"
+  query: "x := units.parse(\"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse: units.parse: no amount provided"
+- note: "units.parse/a sign after a sign is not a number"
+  query: "x := units.parse(\"+-1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse: units.parse: could not parse amount to a number"
+- note: "units.parse/digits that are not ASCII are not an amount"
+  query: "x := units.parse(\"١\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse: units.parse: no amount provided"
+- note: "units.parse/an exponent of more than 6 digits is too large"
+  query: "x := units.parse(\"1e1234567\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse: units.parse: exponent too large"
+- note: "units.parse/a unit of a character that is not ASCII"
+  query: "x := units.parse(\"1é\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse: units.parse: unit �� not recognized"
+- note: "units.parse/all letters of the unit but the first are lower case"
+  query: "a := units.parse(\"1MI\"); b := units.parse(\"1e\"); c := units.parse(\"1E5\"); d := units.parse(\"1e400\") == 1e400; e := units.parse(\".5\"); f := units.parse(\"5.\")"
+  want_result:
+  - a: 1048576
+    b: 1000000000000000000
+    c: 100000
+    d: true
+    e: 0.5
+    f: 5
+- note: "units.parse/the milli unit is the float64 nearest to 0.001, with 10 decimals"
+  query: "a := units.parse(\"0.1m\"); b := units.parse(\"1.23456789012345m\")"
+  want_result:
+  - a: 0.0001
+    b: 0.0012345679
+- note: "units.parse_bytes/the unit b alone is not recognized"
+  query: "x := units.parse_bytes(\"1B\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse_bytes: units.parse_bytes: byte unit b not recognized"
+- note: "units.parse_bytes/the amount is truncated to an integer"
+  query: "a := units.parse_bytes(\"-1.5\"); b := units.parse_bytes(\"1.5KiB\"); c := units.parse_bytes(\"0.0000001e7\")"
+  want_result:
+  - a: -1
+    b: 1536
+    c: 1
+- note: "units.parse_bytes/the product has a 64-bit mantissa"
+  query: "x := units.parse_bytes(\"123456789012345678901234567890\")"
+  want_result:
+  - x: 123456789012345678899921813504
+- note: "units.parse_bytes/no byte amount"
+  query: "x := units.parse_bytes(\"x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse_bytes: units.parse_bytes: no byte amount provided"

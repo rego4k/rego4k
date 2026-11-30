@@ -3,70 +3,63 @@ package rego4k.stdlib.encodings
 import rego4k.types.Type
 import rego4k.types.ObjectType
 import rego4k.builtins.*
-import rego4k.values.RegoText
 import rego4k.encodings.*
-import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.util.Base64
 import rego4k.values.*
+import rego4k.stdlib.go.GoFmt
+import rego4k.stdlib.go.GoUrl
+import rego4k.stdlib.go.goString
 
 /** The encoding builtins: base64, hex, URL query and JSON. The `rego4k-builtins-yaml` module has the YAML builtins. */
 internal object Encodings {
-    private val b64 = Base64.getEncoder()
-    private val b64url = Base64.getUrlEncoder()
+    private val base64Encoder = java.util.Base64.getEncoder()
+    private val base64UrlEncoder = java.util.Base64.getUrlEncoder()
 
-    private fun decodeB64(s: String, url: Boolean): ByteArray {
-        val clean = s
-        return try {
-            if (url) {
-                Base64.getUrlDecoder().decode(if (clean.length % 4 != 0 && !clean.contains('=')) clean else clean)
-            } else Base64.getDecoder().decode(clean)
-        } catch (e: IllegalArgumentException) {
-            throw BuiltinException("illegal base64 data at input byte ${firstBad(clean, url)}")
+    private fun decodeBase64(base64: Base64, s: String): String =
+        try { goString(base64.decode(s)) } catch (e: Base64.CorruptInputException) { throw BuiltinException(e.message!!) }
+
+    /** OPA adds the padding that some base64url encoders omit (RFC 7515, Appendix C). */
+    private fun padBase64Url(s: String): String = if (s.endsWith("=")) s else when (s.toByteArray().size % 4) {
+        2 -> "$s=="
+        3 -> "$s="
+        1 -> throw BuiltinException("illegal base64url string: $s")
+        else -> s
+    }
+
+    /** Go's `hex.DecodeString`. It reads the UTF-8 bytes, so an error shows the first byte of a character that is not ASCII. */
+    private fun hexDecode(s: String): String {
+        val src = s.toByteArray()
+        fun value(i: Int): Int {
+            val b = src[i].toInt() and 0xFF
+            val v = if (b < 0x80) Character.digit(b, 16) else -1
+            if (v < 0) throw BuiltinException(GoFmt.sprintf("encoding/hex: invalid byte: %#U", listOf(GoFmt.Int64(b.toLong()))))
+            return v
         }
+        val out = ByteArray(src.size / 2) { ((value(2 * it) shl 4) or value(2 * it + 1)).toByte() }
+        if (src.size % 2 == 1) {
+            value(src.size - 1)
+            throw BuiltinException("encoding/hex: odd length hex string")
+        }
+        return goString(out)
     }
-
-    private fun firstBad(s: String, url: Boolean): Int {
-        val alphabet = if (url) "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" else "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-        s.forEachIndexed { i, c -> if (c !in alphabet && c != '=') return i }
-        return s.length - (s.length % 4).let { if (it == 0) 0 else it }
-    }
-
-    private fun bytesToString(b: ByteArray): String = String(b, StandardCharsets.UTF_8)
 
     private fun queryEscape(s: String): String = URLEncoder.encode(s, StandardCharsets.UTF_8).replace("*", "%2A").replace("%7E", "~")
 
-    private fun queryUnescape(s: String): String {
-        // Validate the escapes in the same way as Go.
-        var i = 0
-        while (i < s.length) {
-            if (s[i] == '%') {
-                val h = s.substring(i + 1, minOf(s.length, i + 3))
-                if (h.length < 2 || !h.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) throw BuiltinException("invalid URL escape ${RegoText.quote(s.substring(i, minOf(s.length, i + 3)))}")
-                i += 3
-            } else i++
-        }
-        return URLDecoder.decode(s, StandardCharsets.UTF_8)
-    }
+    private fun queryUnescape(s: String): String =
+        try { GoUrl.queryUnescape(s) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message!!) }
 
     val all = listOf(
-        Builtin("base64.encode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(b64.encodeToString(args.str(0).toByteArray())) },
-        Builtin("base64.decode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(bytesToString(decodeB64(args.str(0), false))) },
+        Builtin("base64.encode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(base64Encoder.encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64.decode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(decodeBase64(Base64.std, args.str(0))) },
         Builtin("base64.is_valid", Type.function(Type.STRING, result = Type.BOOLEAN)) { args ->
-            val s = args.str(0)
-            Bool(s.length % 4 == 0 && try { Base64.getDecoder().decode(s); true } catch (e: IllegalArgumentException) { false })
+            Bool(try { Base64.std.decode(args.str(0)); true } catch (e: Base64.CorruptInputException) { false })
         },
-        Builtin("base64url.encode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(b64url.encodeToString(args.str(0).toByteArray())) },
-        Builtin("base64url.encode_no_pad", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(b64url.withoutPadding().encodeToString(args.str(0).toByteArray())) },
-        Builtin("base64url.decode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(bytesToString(decodeB64(args.str(0), true))) },
+        Builtin("base64url.encode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(base64UrlEncoder.encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64url.encode_no_pad", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(base64UrlEncoder.withoutPadding().encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64url.decode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(decodeBase64(Base64.url, padBase64Url(args.str(0)))) },
         Builtin("hex.encode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(args.str(0).toByteArray().joinToString("") { "%02x".format(it) }) },
-        Builtin("hex.decode", Type.function(Type.STRING, result = Type.STRING)) { args ->
-            val s = args.str(0)
-            s.forEach { c -> if (!(c.isDigit() || c.lowercaseChar() in 'a'..'f')) throw BuiltinException("encoding/hex: invalid byte: U+%04X %s".format(c.code, "'$c'")) }
-            if (s.length % 2 != 0) throw BuiltinException("encoding/hex: odd length hex string")
-            Str(bytesToString(ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }))
-        },
+        Builtin("hex.decode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(hexDecode(args.str(0))) },
         Builtin("urlquery.encode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(queryEscape(args.str(0))) },
         Builtin("urlquery.decode", Type.function(Type.STRING, result = Type.STRING)) { args -> Str(queryUnescape(args.str(0))) },
         Builtin("urlquery.encode_object", Type.function(Type.objectOf(Type.STRING, Type.anyOf(Type.STRING, Type.arrayOf(Type.STRING), Type.setOf(Type.STRING))), result = Type.STRING)) { args ->
@@ -85,16 +78,8 @@ internal object Encodings {
             Str(parts.joinToString("&"))
         },
         Builtin("urlquery.decode_object", Type.function(Type.STRING, result = Type.objectOf(Type.STRING, Type.arrayOf(Type.STRING)))) { args ->
-            val s = args.str(0)
-            val out = LinkedHashMap<String, MutableList<Value>>()
-            if (s.isNotEmpty()) for (part in s.split('&', ';')) {
-                if (part.isEmpty()) continue
-                val eq = part.indexOf('=')
-                val k = queryUnescape(if (eq >= 0) part.substring(0, eq) else part)
-                val v = if (eq >= 0) queryUnescape(part.substring(eq + 1)) else ""
-                out.getOrPut(k) { ArrayList() } += Str(v)
-            }
-            Obj(out.map { (k, v) -> Str(k) to Arr(v) })
+            val query = try { GoUrl.parseQuery(args.str(0)) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message!!) }
+            Obj(query.map { (k, v) -> Str(k) to Arr(v.map(::Str)) })
         },
         Builtin("json.marshal", Type.function(Type.ANY, result = Type.STRING)) { args -> Str(JsonWriter.write(args[0]).toString()) },
         Builtin("json.marshal_with_options", Type.function(Type.ANY, ObjectType(listOf(Str("indent") to Type.STRING, Str("prefix") to Type.STRING, Str("pretty") to Type.BOOLEAN), (Type.STRING to Type.ANY)), result = Type.STRING)) { args ->

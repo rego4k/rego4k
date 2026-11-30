@@ -19,23 +19,23 @@ internal object GoFmt {
     class GoStr(val v: String) : Arg("string")
 
     /**
-     * Converts an argument as OPA does. A number with `.`, `e` or `E` in its text is a float64. If it is too big for a
-     * float64, it is its text. Another number is an int64 or, if it is too big, a `*big.Int`. A composite is its Rego text.
+     * Converts an argument as OPA does, from the text of a number. A text with `.`, `e` or `E` is a float64. Another
+     * text is an int64 or, if it is too big, a `*big.Int`. If Go cannot read the text as that type, the argument is
+     * the text, for example `1e400` or `0x1p-2` (from `to_number`).
+     * A composite is its Rego text.
      */
     fun arg(v: Value): Arg = when (v) {
-        is Num -> {
-            val text = v.text
-            if (text.any { it == '.' || it == 'e' || it == 'E' }) {
-                val d = text.toDouble()
-                if (d.isInfinite()) GoStr(text) else Float64(d)
-            } else {
-                val i = BigInteger(text)
-                if (i.bitLength() < 64) Int64(i.toLong()) else BigInt(i)
-            }
-        }
+        is Num -> numberArg(v.text)
         is Str -> GoStr(v.value)
         else -> GoStr(RegoText.format(v))
     }
+
+    private fun numberArg(text: String): Arg =
+        if (text.any { it == '.' || it == 'e' || it == 'E' }) {
+            try { Float64(GoStrconv.parseFloat(text)) } catch (e: GoStrconv.NumError) { GoStr(text) }
+        } else text.removePrefix("+").toBigIntegerOrNull()?.let(::integerArg) ?: GoStr(text)
+
+    private fun integerArg(i: BigInteger): Arg = if (i.bitLength() < 64) Int64(i.toLong()) else BigInt(i)
 
     fun sprintf(format: String, args: List<Arg>): String = Printer(args).apply { printf(format) }.toString()
 

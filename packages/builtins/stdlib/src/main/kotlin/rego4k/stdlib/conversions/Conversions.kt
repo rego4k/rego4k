@@ -1,31 +1,36 @@
 package rego4k.stdlib.conversions
 
+import java.math.BigDecimal
 import rego4k.types.Type
 import rego4k.builtins.*
-import rego4k.values.RegoText
+import rego4k.stdlib.codepoints.mapCodePoints
+import rego4k.stdlib.go.GoStrconv
+import rego4k.stdlib.numbers.numberCheckError
 import rego4k.values.*
 
 /** The conversion builtin `to_number`. */
 internal object Conversions {
+    /**
+     * The number of the string [s], as OPA's `to_number` reads it: Go's `strconv.ParseFloat` must accept the string,
+     * and the number keeps the string as its text. Thus `"+1"`, `"1_000"` and the hexadecimal `"0x1p-2"` are numbers.
+     */
+    private fun parseNumber(s: String): Num {
+        val bare = s.trimStart('+', '-').mapCodePoints(Character::toLowerCase)
+        if (bare == "inf" || bare == "infinity" || bare == "nan")
+            throw OperandTypeException("operand 1 must be valid number string but got string")
+        val f = try { GoStrconv.parseFloat(s) } catch (e: GoStrconv.NumError) { throw BuiltinException(e.message!!) }
+        numberCheckError(s)?.let { throw BuiltinException(it) }
+        val value = if (GoStrconv.isHexFloat(s)) BigDecimal(f) else BigDecimal(s.replace("_", ""))
+        return Num(value, s)
+    }
+
     val all = listOf(
         Builtin("to_number", Type.function(Type.anyOf(Type.NULL, Type.BOOLEAN, Type.NUMBER, Type.STRING), result = Type.NUMBER)) { args ->
             when (val v = args[0]) {
                 is Null -> Num.ZERO
                 is Bool -> if (v.value) Num.ONE else Num.ZERO
                 is Num -> v
-                is Str -> {
-                    val s = v.value
-                    val bare = s.lowercase().trimStart('+', '-')
-                    if (bare == "inf" || bare == "infinity" || bare == "nan")
-                        throw OperandTypeException("operand 1 must be a valid number string but got ${RegoText.quote(s)}")
-                    if (s.isEmpty() || s.startsWith("0x") || s.startsWith("0X") || s.contains('_'))
-                        throw BuiltinException("strconv.ParseFloat: parsing ${RegoText.quote(s)}: invalid syntax")
-                    try {
-                        Num(java.math.BigDecimal(s.removePrefix("+")), s.removePrefix("+"))
-                    } catch (e: NumberFormatException) {
-                        throw BuiltinException("strconv.ParseFloat: parsing ${RegoText.quote(s)}: invalid syntax")
-                    }
-                }
+                is Str -> parseNumber(v.value)
                 else -> throw typeError(1, v, "null", "boolean", "number", "string")
             }
         },
