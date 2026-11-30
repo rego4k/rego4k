@@ -1,0 +1,51 @@
+# A query binds the output argument of a user function.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "functions/output argument in a query"
+  modules:
+  - |
+    package example
+    
+    g(x, y) := x + y
+  query: "data.example.g(2, 3, z)"
+  want_result: [{"z":5}]
+- note: "functions/bound output argument, other value"
+  modules:
+  - |
+    package example
+    
+    g(x, y) := x + y
+  query: "z := 3; data.example.g(2, 3, z)"
+  want_result: []
+- note: "functions/bound output argument, same value"
+  modules:
+  - |
+    package example
+    
+    g(x, y) := x + y
+  query: "z := 5; data.example.g(2, 3, z)"
+  want_result: [{"z":5}]
+- note: "functions/constant output argument"
+  modules:
+  - |
+    package example
+    
+    g(x, y) := x + y
+  query: "data.example.g(2, 3, 6)"
+  want_result: []
+- note: "functions/output argument in a comprehension"
+  modules:
+  - |
+    package example
+    
+    g(x, y) := x + y
+  query: "y := [z | data.example.g(2, 3, z)]"
+  want_result: [{"y":[5]}]
+- note: "functions/output argument with a ref argument"
+  modules:
+  - |
+    package example
+    
+    g(x, y) := x + y
+  query: "a := [1, 2]; data.example.g(a[i], 3, z)"
+  want_result: [{"a":[1,2],"i":0,"z":4},{"a":[1,2],"i":1,"z":5}]

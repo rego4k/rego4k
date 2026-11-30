@@ -1,0 +1,34 @@
+# A ref in a composite binds a var that another term of the composite reads.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "composites/array, ref first"
+  query: "a := [\"p\",\"q\"]; y := [a[x], x]"
+  want_result: [{"a":["p","q"],"x":0,"y":["p",0]},{"a":["p","q"],"x":1,"y":["q",1]}]
+- note: "composites/array, ref second"
+  query: "a := [\"p\",\"q\"]; y = [x, a[x]]"
+  want_result: [{"a":["p","q"],"x":0,"y":[0,"p"]},{"a":["p","q"],"x":1,"y":[1,"q"]}]
+- note: "composites/array on the left"
+  query: "a := [\"p\",\"q\"]; [a[x], x] = y"
+  want_result: [{"a":["p","q"],"x":0,"y":["p",0]},{"a":["p","q"],"x":1,"y":["q",1]}]
+- note: "composites/nested array"
+  query: "a := [\"p\",\"q\"]; y := [[a[x]], x]"
+  want_result: [{"a":["p","q"],"x":0,"y":[["p"],0]},{"a":["p","q"],"x":1,"y":[["q"],1]}]
+- note: "composites/object"
+  query: "a := [\"p\",\"q\"]; y := {x: a[x]}"
+  want_result: [{"a":["p","q"],"x":0,"y":{"0":"p"}},{"a":["p","q"],"x":1,"y":{"1":"q"}}]
+- note: "composites/set"
+  query: "a := [\"p\",\"q\"]; y := {a[x], x}"
+  want_result: [{"a":["p","q"],"x":0,"y":[0,"p"]},{"a":["p","q"],"x":1,"y":[1,"q"]}]
+- note: "composites/call argument"
+  query: "a := [\"p\",\"q\"]; y := count([a[x], x])"
+  want_result: [{"a":["p","q"],"x":0,"y":2},{"a":["p","q"],"x":1,"y":2}]
+- note: "composites/in a rule"
+  modules:
+  - |
+    package p
+    
+    a := ["p", "q"]
+    
+    r contains y if y := [a[x], x]
+  query: "y := data.p.r"
+  want_result: [{"y":[["p",0],["q",1]]}]

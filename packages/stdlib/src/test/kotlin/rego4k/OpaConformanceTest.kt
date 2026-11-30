@@ -23,8 +23,11 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Runs the OPA YAML conformance suite (`v1/test/cases/testdata/v1`). The `fetchOpaTests` task downloads the suite.
- * The semantics follow `v1/topdown/exported_test.go` in OPA.
+ * Runs the OPA YAML conformance suite (`v1/test/cases/testdata/v1`), and the cases of rego4k in `cases/`, next to this
+ * file. The `fetchOpaTests` task downloads the suite. The semantics follow `v1/topdown/exported_test.go` in OPA.
+ *
+ * The cases of rego4k have the same format as the cases of OPA. Each expected result comes from OPA, for example from
+ * `.tools/fuzz`. Add a case there for each difference from OPA that you fix.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OpaConformanceTest {
@@ -44,11 +47,13 @@ class OpaConformanceTest {
         return root.listFiles()!!.filter { it.isDirectory }.sortedBy { it.name }
             .filter { only == null || it.name.matches(Regex(only)) }
             .map { dir ->
-                val cases = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".yaml") }.sortedBy { it.name }.flatMap { loadCases(it) }.toList()
-                DynamicContainer.dynamicContainer(dir.name, cases.map { c ->
-                    DynamicTest.dynamicTest(c["note"] as String) { runCase(c) }
-                })
-            }
+                container(dir.name, dir)
+            } + container("rego4k", File(REGO4K_CASES))
+    }
+
+    private fun container(name: String, dir: File): DynamicContainer {
+        val cases = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".yaml") }.sortedBy { it.name }.flatMap { loadCases(it) }.toList()
+        return DynamicContainer.dynamicContainer(name, cases.map { c -> DynamicTest.dynamicTest(c["note"] as String) { runCase(c) } })
     }
 
     @AfterAll
@@ -147,3 +152,6 @@ class OpaConformanceTest {
         else -> throw IllegalArgumentException("unsupported YAML value ${o.javaClass}")
     }
 }
+
+/** The cases of rego4k. Gradle runs the tests in the directory of the module. */
+private const val REGO4K_CASES = "src/test/kotlin/rego4k/cases"

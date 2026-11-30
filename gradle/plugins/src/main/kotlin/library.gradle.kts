@@ -53,6 +53,10 @@ val fetchOpaTests by tasks.registering {
 
 tasks.test {
     useJUnitPlatform()
+    // The files next to the tests that the tests read, for example YAML cases and example bundles. They are not Kotlin
+    // sources, so Gradle does not see them as inputs unless this line declares them. Without it, a test can stay up to date
+    // after one of these files changes.
+    inputs.files(fileTree("src/test/kotlin") { exclude("**/*.kt") }).withPropertyName("testFiles")
     // Only the module with the conformance tests needs the suite.
     if (file("src/test/kotlin/rego4k/OpaConformanceTest.kt").exists()) dependsOn(fetchOpaTests)
     systemProperty("opa.tests.dir", opaTestsDir.get().asFile.absolutePath)
