@@ -13,6 +13,14 @@ import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.parser.terms.term
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.anyWord
+import rego4k.parser.grammar.commaList
+import rego4k.parser.grammar.identifier
+import rego4k.parser.grammar.lineSpace
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
+import rego4k.parser.grammar.token
 
 // The parts of a rule head. The rule parsers (Rule.kt) put them together into a [rego4k.ast.Head].
 

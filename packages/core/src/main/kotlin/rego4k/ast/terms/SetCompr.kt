@@ -1,6 +1,7 @@
 package rego4k.ast.terms
 
 import rego4k.ast.*
+import rego4k.parser.body
 
 /**
  * A set comprehension. It collects [head] for each solution of [body], without duplicates.

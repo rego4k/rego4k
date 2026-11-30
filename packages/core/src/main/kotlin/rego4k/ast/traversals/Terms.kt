@@ -1,7 +1,11 @@
-package rego4k.ast
+package rego4k.ast.traversals
 
 import rego4k.ast.exprkinds.*
 import rego4k.ast.terms.*
+import rego4k.ast.Expr
+import rego4k.ast.Head
+import rego4k.ast.Rule
+import rego4k.parser.body
 
 /**
  * Each term of the rule, at each depth: the terms of the head, the body, the `with` modifiers and the `else` branches.

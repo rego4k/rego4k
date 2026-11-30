@@ -4,15 +4,14 @@ import parser4k.Output
 import parser4k.Parser
 import parser4k.char
 import parser4k.inOrder
-import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Term
-import rego4k.parser.Grammar
-import rego4k.parser.lineSpace
-import rego4k.parser.parser
-import rego4k.parser.space
 import rego4k.parser.terms.call
 import rego4k.parser.terms.keyValueMembership
 import rego4k.parser.terms.term
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.lineSpace
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
 
 /**
  * The term of a [TermExpr]: a term, `a = b` (`eq`), `a := b` (`assign`), or `k, v in xs` (`internal.member_3`).

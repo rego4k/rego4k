@@ -2,7 +2,8 @@ package rego4k.parser
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import rego4k.ast.Span
+import rego4k.ast.sources.Span
+import rego4k.parser.grammar.RegoParser
 
 class SpanTest {
     private val source = """

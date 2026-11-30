@@ -5,6 +5,7 @@ import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.ast.traversals.terms
 
 // Paths in the data document, from the refs of packages and rule heads.
 

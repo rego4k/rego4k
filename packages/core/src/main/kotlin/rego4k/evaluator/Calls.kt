@@ -6,6 +6,11 @@ import rego4k.builtins.*
 import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.values.*
+import rego4k.evaluator.contexts.Ctx
+import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.contexts.FunctionOverride
+import rego4k.evaluator.documents.hasFunctions
+import rego4k.parser.body
 
 // Calls: builtins, user functions and `with` overrides of functions.
 

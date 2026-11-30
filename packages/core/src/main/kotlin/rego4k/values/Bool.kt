@@ -1,5 +1,7 @@
 package rego4k.values
 
+import rego4k.evaluator.invoke
+
 class Bool private constructor(val value: Boolean) : Value() {
     override val sortOrder = 1
     override val typeName = "boolean"

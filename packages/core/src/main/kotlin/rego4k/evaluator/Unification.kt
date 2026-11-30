@@ -1,9 +1,12 @@
 package rego4k.evaluator
 
 import rego4k.ast.terms.*
-import rego4k.ast.collectVars
 import rego4k.errors.RegoException
 import rego4k.values.*
+import rego4k.ast.traversals.collectVars
+import rego4k.ast.traversals.terms
+import rego4k.evaluator.contexts.Ctx
+import rego4k.evaluator.contexts.Env
 
 // Unification of terms with terms and with values: `=`, `:=`, function args, and patterns in refs and `some ... in`.
 

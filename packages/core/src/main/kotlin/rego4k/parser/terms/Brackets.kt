@@ -7,12 +7,13 @@ import parser4k.inOrder
 import rego4k.ast.terms.ArrayCompr
 import rego4k.ast.terms.ArrayTerm
 import rego4k.ast.terms.Term
-import rego4k.parser.Grammar
 import rego4k.parser.body
-import rego4k.parser.commaList
-import rego4k.parser.parser
-import rego4k.parser.space
-import rego4k.parser.token
+import rego4k.ast.traversals.terms
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.commaList
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
+import rego4k.parser.grammar.token
 
 /**
  * `[...]`: an [ArrayTerm] such as `[1, 2]`, or an [ArrayCompr] such as `[x | some x in xs]`.

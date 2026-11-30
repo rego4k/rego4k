@@ -12,7 +12,9 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Var
-import rego4k.ast.collectVars
+import rego4k.ast.traversals.collectVars
+import rego4k.parser.body
+import rego4k.parser.withs
 
 // The resolution of bodies and expressions.
 

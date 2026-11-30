@@ -3,12 +3,12 @@ package rego4k.bundles.shaking
 import rego4k.RegoFileName
 import rego4k.ast.Module
 import rego4k.ast.Rule
-import rego4k.ast.terms
 import rego4k.ast.terms.Call
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
 import rego4k.bundles.packagePath
 import rego4k.values.*
+import rego4k.ast.traversals.terms
 
 /**
  * `rego.metadata.chain()` gives the annotations of the rule that calls it, of its package, and of each package above it.

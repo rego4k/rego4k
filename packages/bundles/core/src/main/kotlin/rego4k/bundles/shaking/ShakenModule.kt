@@ -3,11 +3,11 @@ package rego4k.bundles.shaking
 import rego4k.RegoFile
 import rego4k.ast.Import
 import rego4k.ast.Module
-import rego4k.ast.Span
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
-import rego4k.ast.terms
 import rego4k.values.Str
+import rego4k.ast.sources.Span
+import rego4k.ast.traversals.terms
 
 /**
  * The source text of [file] (parsed as [module]) with only the rules whose spans are in [kept].

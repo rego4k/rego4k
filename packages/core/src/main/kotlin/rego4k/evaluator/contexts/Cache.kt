@@ -1,4 +1,4 @@
-package rego4k.evaluator
+package rego4k.evaluator.contexts
 
 /**
  * A memo that also remembers an undefined result. A [HashMap] cannot do this with `getOrPut`,

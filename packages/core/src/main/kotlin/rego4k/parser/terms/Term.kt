@@ -6,10 +6,10 @@ import parser4k.char
 import parser4k.inOrder
 import parser4k.oneOf
 import rego4k.ast.terms.Term
-import rego4k.parser.Grammar
-import rego4k.parser.parser
-import rego4k.parser.space
-import rego4k.parser.token
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
+import rego4k.parser.grammar.token
 
 /**
  * A term, with all its operators. The precedence levels, from the lowest:

@@ -1,4 +1,4 @@
-package rego4k.evaluator
+package rego4k.evaluator.documents
 
 import rego4k.ast.RuleKind
 import rego4k.compiler.compiled.RuleNode

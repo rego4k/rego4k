@@ -1,6 +1,7 @@
 package rego4k.builtins
 
 import rego4k.values.Value
+import rego4k.evaluator.invoke
 
 /**
  * A builtin function. To create a builtin, use [Builtin.invoke] or [Builtin.generative].

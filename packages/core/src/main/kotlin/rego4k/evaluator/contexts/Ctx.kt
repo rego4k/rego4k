@@ -1,7 +1,8 @@
-package rego4k.evaluator
+package rego4k.evaluator.contexts
 
 import rego4k.compiler.compiled.RuleNode
 import rego4k.values.Value
+import rego4k.evaluator.documents.DocTree
 
 /**
  * The evaluation context: the documents that a query sees, and the caches of the values that it computed from them.

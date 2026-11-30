@@ -1,4 +1,4 @@
-package rego4k.evaluator
+package rego4k.evaluator.contexts
 
 import rego4k.builtins.BuiltinContext
 

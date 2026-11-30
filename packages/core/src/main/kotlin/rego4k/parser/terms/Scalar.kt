@@ -11,12 +11,12 @@ import rego4k.errors.RegoException
 import rego4k.values.Str
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
-import rego4k.parser.Grammar
-import rego4k.parser.isIdentPart
-import rego4k.parser.keyword
-import rego4k.parser.parser
-import rego4k.parser.readEscape
 import java.math.BigDecimal
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.isIdentPart
+import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.readEscape
 
 /** A number, a string, `true`, `false` or `null`. */
 internal val Grammar.scalar: Parser<Term> by parser {

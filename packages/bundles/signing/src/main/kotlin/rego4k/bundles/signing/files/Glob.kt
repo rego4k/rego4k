@@ -1,5 +1,6 @@
 package rego4k.bundles.signing.files
 
+
 /**
  * A pattern for `exclude_files`, with the syntax of Go's `filepath.Match`:
  * - `*` matches any sequence of characters except `/`.

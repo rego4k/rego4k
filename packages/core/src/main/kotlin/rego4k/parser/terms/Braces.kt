@@ -10,12 +10,13 @@ import rego4k.ast.terms.ObjectTerm
 import rego4k.ast.terms.SetCompr
 import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.Term
-import rego4k.parser.Grammar
 import rego4k.parser.body
-import rego4k.parser.commaList
-import rego4k.parser.parser
-import rego4k.parser.space
-import rego4k.parser.token
+import rego4k.ast.traversals.terms
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.commaList
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
+import rego4k.parser.grammar.token
 
 /**
  * `{...}`: an [ObjectTerm] (`{"a": 1}`, and `{}`), a [SetTerm] (`{1, 2}`), an [ObjectCompr] (`{k: v | ...}`)

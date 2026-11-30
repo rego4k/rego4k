@@ -1,6 +1,7 @@
 package rego4k.values
 
 import java.util.TreeSet
+import rego4k.evaluator.invoke
 
 class SetV private constructor(private val set: TreeSet<Value>) : Value(), Iterable<Value> {
     override val sortOrder = 9

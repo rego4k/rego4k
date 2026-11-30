@@ -1,6 +1,7 @@
 package rego4k.ast.exprkinds
 
 import rego4k.ast.*
+import rego4k.parser.body
 
 /**
  * A group of expressions in braces. The evaluator evaluates the group as one expression.

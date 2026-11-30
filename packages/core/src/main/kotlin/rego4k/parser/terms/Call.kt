@@ -7,17 +7,17 @@ import parser4k.inOrder
 import parser4k.oneOf
 import parser4k.str
 import rego4k.values.Num
-import rego4k.ast.Location
 import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
-import rego4k.parser.Grammar
-import rego4k.parser.keyword
-import rego4k.parser.lineSpace
-import rego4k.parser.parser
-import rego4k.parser.space
+import rego4k.ast.sources.Location
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.lineSpace
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
 
 // Operators. Each operator becomes a [Call] of the builtin with the operator's name: `a + b` is `plus(a, b)`.
 // The precedence levels are in Term.kt. Calls with arguments, `f(x)`, are suffixes (Ref.kt).

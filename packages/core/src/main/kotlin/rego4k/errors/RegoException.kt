@@ -1,6 +1,6 @@
 package rego4k.errors
 
-import rego4k.ast.Location
+import rego4k.ast.sources.Location
 
 /** An error that occurs when rego4k parses, compiles or evaluates Rego. [code] uses the OPA error codes. */
 open class RegoException(val code: String, override val message: String, val location: Location? = null) :

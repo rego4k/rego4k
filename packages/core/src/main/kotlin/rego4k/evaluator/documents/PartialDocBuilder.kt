@@ -1,4 +1,4 @@
-package rego4k.evaluator
+package rego4k.evaluator.documents
 
 import rego4k.errors.RegoException
 import rego4k.values.Value

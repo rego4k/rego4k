@@ -1,8 +1,6 @@
 package rego4k.bundles.shaking
 
 import rego4k.RegoFileName
-import rego4k.ast.Span
-import rego4k.ast.terms
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
@@ -12,6 +10,8 @@ import rego4k.compiler.compiled.RuleNode
 import rego4k.values.Str
 import java.util.Collections
 import java.util.IdentityHashMap
+import rego4k.ast.sources.Span
+import rego4k.ast.traversals.terms
 
 /**
  * Finds the rules and the data paths that a path of the data document depends on.

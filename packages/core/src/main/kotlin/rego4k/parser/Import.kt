@@ -6,10 +6,15 @@ import parser4k.inOrder
 import parser4k.optional
 import rego4k.values.Str
 import rego4k.ast.Import
-import rego4k.ast.Span
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
 import rego4k.parser.terms.refTerm
+import rego4k.ast.sources.Span
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.identifier
+import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
 
 /** `import data.x`, or `import data.x as y`. Some imports enable `and`, `or` and `not { }` for the rest of the module. */
 internal val Grammar.importDecl: Parser<Import> by parser {

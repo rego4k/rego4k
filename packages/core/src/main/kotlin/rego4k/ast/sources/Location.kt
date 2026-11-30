@@ -1,4 +1,4 @@
-package rego4k.ast
+package rego4k.ast.sources
 
 /**
  * The position of a node in the source: the file name that the parser got, and the 1-based [row].

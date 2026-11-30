@@ -2,6 +2,7 @@ package rego4k.ast
 
 import rego4k.values.Value
 import rego4k.ast.terms.*
+import rego4k.ast.sources.Span
 
 /**
  * One parsed `.rego` file. It holds the package, the imports and the rules of the file.

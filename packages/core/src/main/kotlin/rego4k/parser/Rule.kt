@@ -10,10 +10,15 @@ import rego4k.values.Bool
 import rego4k.ast.Body
 import rego4k.ast.Head
 import rego4k.ast.Rule
-import rego4k.ast.Span
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.parser.terms.term
+import rego4k.ast.sources.Span
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.lineSpace
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
 
 /** `default p := value`, or `default f(x) := value`. */
 internal val Grammar.defaultRule: Parser<Rule> by parser {

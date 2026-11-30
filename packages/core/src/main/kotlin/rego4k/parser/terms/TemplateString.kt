@@ -10,12 +10,13 @@ import rego4k.ast.Expr
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.TemplateString
 import rego4k.ast.terms.Term
-import rego4k.parser.Grammar
-import rego4k.parser.parser
-import rego4k.parser.readEscape
-import rego4k.parser.space
-import rego4k.parser.token
 import rego4k.parser.withClause
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.readEscape
+import rego4k.parser.grammar.space
+import rego4k.parser.grammar.token
+import rego4k.parser.withs
 
 /** `$"...{expr}..."`, or a raw template `` $`...{expr}...` ``. `\{` is a literal brace. */
 internal val Grammar.templateString: Parser<Term> by parser {

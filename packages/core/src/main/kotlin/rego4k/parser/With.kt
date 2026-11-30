@@ -7,6 +7,10 @@ import parser4k.zeroOrMore
 import rego4k.ast.With
 import rego4k.parser.terms.refTerm
 import rego4k.parser.terms.term
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
 
 /** `with target as value`. */
 internal val Grammar.withClause: Parser<With> by parser {

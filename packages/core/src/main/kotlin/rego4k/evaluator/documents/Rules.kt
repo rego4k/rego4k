@@ -1,4 +1,4 @@
-package rego4k.evaluator
+package rego4k.evaluator.documents
 
 import rego4k.ast.*
 import rego4k.ast.terms.*
@@ -6,6 +6,13 @@ import rego4k.compiler.compiled.CompiledRule
 import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.values.*
+import rego4k.evaluator.Evaluator
+import rego4k.evaluator.contexts.Ctx
+import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.evalBody
+import rego4k.evaluator.evalList
+import rego4k.evaluator.evalTerm
+import rego4k.parser.body
 
 // Rule values: complete, partial and default rules, and the `else` chain.
 

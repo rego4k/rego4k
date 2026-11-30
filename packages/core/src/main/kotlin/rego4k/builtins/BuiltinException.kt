@@ -1,6 +1,5 @@
 package rego4k.builtins
 
-import rego4k.errors.RegoException
 
 /**
  * A builtin implementation throws this exception. In non-strict mode, the exception makes the call undefined.

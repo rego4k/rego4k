@@ -1,8 +1,10 @@
-package rego4k.parser
+package rego4k.parser.grammar
 
 import rego4k.builtins.Builtins
 import rego4k.ast.Body
 import rego4k.ast.Module
+import rego4k.parser.body
+import rego4k.parser.parseModule
 
 /**
  * The parser for Rego (v1 syntax). It uses parser4k combinators.

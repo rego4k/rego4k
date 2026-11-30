@@ -1,6 +1,5 @@
 package rego4k.compiler
 
-import rego4k.ast.collectVars
 import rego4k.ast.Body
 import rego4k.ast.Module
 import rego4k.ast.Rule
@@ -13,6 +12,8 @@ import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.compiled.CompiledRule
 import rego4k.compiler.compiled.RuleNode
+import rego4k.ast.traversals.collectVars
+import rego4k.parser.body
 
 /**
  * Compiles parsed modules into a [CompiledPolicy], and queries into a [CompiledQuery].

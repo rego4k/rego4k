@@ -1,4 +1,4 @@
-package rego4k.ast
+package rego4k.ast.sources
 
 /**
  * The part of the source text of a module that a node comes from: the characters from [start] to [end] (exclusive).

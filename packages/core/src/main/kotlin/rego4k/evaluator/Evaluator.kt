@@ -6,6 +6,10 @@ import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.compiled.RuleNode
 import java.util.IdentityHashMap
 import rego4k.values.*
+import rego4k.evaluator.contexts.Ctx
+import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.contexts.QueryState
+import rego4k.parser.body
 
 /**
  * The rest of the evaluation after a body or an expression succeeds. The solution is in the [Env] bindings.

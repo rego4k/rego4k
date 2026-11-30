@@ -9,6 +9,11 @@ import parser4k.oneOf
 import parser4k.optional
 import rego4k.ast.Body
 import rego4k.ast.Expr
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.lineSpace
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
+import rego4k.parser.grammar.token
 
 /** The body of a query or a comprehension: one or more expressions. A `;` or a newline separates them. */
 internal val Grammar.body: Parser<Body> by parser {

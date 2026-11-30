@@ -4,7 +4,7 @@ import rego4k.values.Str
 import rego4k.ast.Expr
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
-import rego4k.ast.collectVars
+import rego4k.ast.traversals.collectVars
 
 // Whether a term can be evaluated with the vars that are bound.
 

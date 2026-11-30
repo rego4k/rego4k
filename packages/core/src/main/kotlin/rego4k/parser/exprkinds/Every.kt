@@ -5,15 +5,17 @@ import parser4k.Parser
 import parser4k.inOrder
 import rego4k.ast.exprkinds.Every
 import rego4k.ast.exprkinds.ExprKind
-import rego4k.parser.Grammar
 import rego4k.parser.braceBody
-import rego4k.parser.commaList
-import rego4k.parser.keyword
-import rego4k.parser.lineSpace
-import rego4k.parser.parser
-import rego4k.parser.space
 import rego4k.parser.terms.postfixTerm
 import rego4k.parser.terms.union
+import rego4k.ast.traversals.terms
+import rego4k.parser.body
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.commaList
+import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.lineSpace
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
 
 /** `every x in xs { ... }`, or `every k, v in xs { ... }`. */
 internal val Grammar.every: Parser<ExprKind> by parser {

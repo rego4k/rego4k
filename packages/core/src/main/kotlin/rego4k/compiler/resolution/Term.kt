@@ -3,6 +3,7 @@ package rego4k.compiler.resolution
 import rego4k.errors.RegoException
 import rego4k.ast.Expr
 import rego4k.ast.terms.*
+import rego4k.parser.body
 
 // The resolution of terms: vars, refs, calls and comprehensions.
 

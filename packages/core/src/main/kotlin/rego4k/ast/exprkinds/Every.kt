@@ -2,6 +2,7 @@ package rego4k.ast.exprkinds
 
 import rego4k.ast.*
 import rego4k.ast.terms.*
+import rego4k.parser.body
 
 /**
  * An `every` expression. It succeeds if [body] succeeds for every member of [domain].

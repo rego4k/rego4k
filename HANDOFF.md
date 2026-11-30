@@ -118,7 +118,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
   an engine, by name), `BuiltinContext`, `BuiltinException`, `OperandTypeException` and `BuiltinHalt`.
   `Arguments.kt` holds the functions that read the arguments of a builtin, for example `args.str(0)`.
   - A later builtin in `Builtins` replaces an earlier builtin with the same name.
-- `parser/`: The parser4k grammar. `RegoParser` has the entry points.
+- `ast/`: one file for each node class. `ast/sources/` has `Location` and `Span`. `ast/traversals/` has `Rule.terms()`
+  (each term of a rule) and `Vars.kt` (the vars of terms and expressions).
+- `parser/`: The parser4k grammar. `grammar/` has `RegoParser` (the entry points), `Grammar`, `Lexical.kt` and `Annotations.kt`.
   - `parser/`, `parser/terms/` and `parser/exprkinds/` have the same structure as the AST packages. The parser for an
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
     because each of them reads more than one AST class that starts in the same way.
@@ -131,7 +133,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
 - `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with
   `CompiledRule`s), and queries into a `CompiledQuery`.
   - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`), `Conflicts.kt`,
-    `Paths.kt` (data paths of packages and heads), `Vars.kt` (the vars of terms and expressions).
+    `Paths.kt` (data paths of packages and heads).
+  - `compiled/`: the output of the compiler. The evaluator and tree shaking use only this package.
   - `resolution/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
     The compiler gives each local in a nested scope a unique name `name$N`. It moves each function arg that is not
     a pattern into an equality in the body.
@@ -139,19 +142,20 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
     `Outputs.kt` gives the vars that an expression binds. `Evaluable.kt` tells if a term can be evaluated.
 - `evaluator/`: A CPS evaluator over a mutable Env with undo.
   - `Evaluator.kt` holds the state and `query`. Its KDoc tells how the continuations work. The other files hold
-    the evaluation as extension functions on `Evaluator`, one file for each part:
+    the evaluation as extension functions on `Evaluator`, one file for each part. `documents/` holds the parts that
+    make and read documents, and `contexts/` holds the state of an evaluation:
     - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`.
     - `With.kt`: `with` modifiers.
     - `Terms.kt`: terms, comprehensions and template strings.
-    - `Refs.kt`: refs, and the walk of a data ref along the rule tree.
-    - `Documents.kt`: the data document, with the base data and the overrides.
-    - `VirtualDocuments.kt`: the documents that the rules make (`DocTree`).
-    - `Rules.kt`: rule values and the `else` chain. `PartialDocBuilder.kt` collects the solutions of partial rules.
+    - `documents/Refs.kt`: refs, and the walk of a data ref along the rule tree.
+    - `documents/Documents.kt`: the data document, with the base data and the overrides.
+    - `documents/VirtualDocuments.kt`: the documents that the rules make (`DocTree`).
+    - `documents/Rules.kt`: rule values and the `else` chain. `documents/PartialDocBuilder.kt` collects the solutions of partial rules.
     - `Calls.kt`: builtins and user functions.
     - `Unification.kt`: unification.
-  - `Env.kt` holds the bindings with the undo trail. `Ctx.kt` holds the input, the `with` overrides and the caches.
+  - `contexts/Env.kt` holds the bindings with the undo trail. `contexts/Ctx.kt` holds the input, the `with` overrides and the caches.
     `QueryState.kt`, `FunctionOverride.kt` and `Cache.kt` hold the parts of `Ctx`.
-  - `Values.kt` and `RuleNodes.kt` hold small helpers on values and rule nodes.
+  - `documents/Values.kt` and `documents/RuleNodes.kt` hold small helpers on values and rule nodes.
   - Virtual documents are trees that know their leaves. A rule value is an opaque leaf. Sets merge.
   - If base data and rules have the same path, the base data wins.
   - Packages and the parents of functions exist as `{}`.

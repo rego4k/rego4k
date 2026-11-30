@@ -1,4 +1,4 @@
-package rego4k.ast
+package rego4k.ast.traversals
 
 import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Every
@@ -7,6 +7,8 @@ import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
+import rego4k.ast.Expr
+import rego4k.parser.body
 
 // The vars that terms and expressions refer to. `input` and `data` are not vars.
 

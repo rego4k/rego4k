@@ -12,14 +12,14 @@ import rego4k.ast.With
 import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Logic
 import rego4k.ast.exprkinds.TermExpr
-import rego4k.parser.Grammar
 import rego4k.parser.body
-import rego4k.parser.keyword
-import rego4k.parser.lineSpace
-import rego4k.parser.parser
-import rego4k.parser.space
-import rego4k.parser.token
 import rego4k.parser.withs
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.lineSpace
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
+import rego4k.parser.grammar.token
 
 // The grammar of an expression when the module enables `and`, `or` and `not { }` (see `Grammar.logicOps`).
 // Precedence, from the lowest: `or`, `and`, `not`. Parentheses group. `{ ... }` is a [Block] operand.

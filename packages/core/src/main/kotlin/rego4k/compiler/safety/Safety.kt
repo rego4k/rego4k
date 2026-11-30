@@ -9,7 +9,8 @@ import rego4k.ast.exprkinds.Logic
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
-import rego4k.ast.collectVars
+import rego4k.ast.traversals.collectVars
+import rego4k.parser.body
 
 /**
  * Orders the expressions of a body for safety: an expression comes after the expressions that bind its vars.

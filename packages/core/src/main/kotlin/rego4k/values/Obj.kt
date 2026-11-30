@@ -1,6 +1,7 @@
 package rego4k.values
 
 import java.util.TreeMap
+import rego4k.evaluator.invoke
 
 /** A Rego object. A key can be any value. Iteration uses the key order. */
 class Obj private constructor(private val map: TreeMap<Value, Value>) : Value() {

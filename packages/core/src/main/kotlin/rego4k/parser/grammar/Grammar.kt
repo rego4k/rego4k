@@ -1,14 +1,14 @@
-package rego4k.parser
+package rego4k.parser.grammar
 
 import parser4k.Input
 import parser4k.Output
 import parser4k.Parser
 import parser4k.inOrder
 import rego4k.errors.RegoException
-import rego4k.ast.Location
 import rego4k.ast.terms.Var
 import java.util.IdentityHashMap
 import kotlin.reflect.KProperty
+import rego4k.ast.sources.Location
 
 /**
  * One parse of one source text: the state of the parse, and the parsers of the grammar.

@@ -1,4 +1,4 @@
-package rego4k.parser
+package rego4k.parser.grammar
 
 import parser4k.Output
 import parser4k.Parser

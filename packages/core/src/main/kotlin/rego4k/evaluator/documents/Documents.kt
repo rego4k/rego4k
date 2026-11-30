@@ -1,6 +1,8 @@
-package rego4k.evaluator
+package rego4k.evaluator.documents
 
 import rego4k.values.*
+import rego4k.evaluator.Evaluator
+import rego4k.evaluator.contexts.Ctx
 
 // The data document: the base data, the virtual documents of the rules, and the `with` overrides of data.
 

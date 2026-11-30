@@ -1,9 +1,9 @@
-package rego4k.parser
+package rego4k.parser.grammar
 
-import rego4k.ast.Location
 import rego4k.builtins.*
 import rego4k.errors.RegoException
 import rego4k.values.*
+import rego4k.ast.sources.Location
 
 /** `# METADATA` comment blocks. Each block holds YAML annotations for the package or rule that follows the block. */
 internal object Annotations {

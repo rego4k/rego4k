@@ -1,6 +1,7 @@
 package rego4k.ast
 
 import rego4k.ast.exprkinds.*
+import rego4k.ast.sources.Location
 
 /**
  * One expression of a [Body]. It holds:

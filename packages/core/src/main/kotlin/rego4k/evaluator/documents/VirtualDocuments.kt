@@ -1,8 +1,10 @@
-package rego4k.evaluator
+package rego4k.evaluator.documents
 
 import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.values.*
+import rego4k.evaluator.Evaluator
+import rego4k.evaluator.contexts.Ctx
 
 // Virtual documents: the part of the data document that the rules make.
 

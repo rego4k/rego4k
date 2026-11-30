@@ -1,6 +1,7 @@
 package rego4k.ast
 
 import rego4k.ast.terms.*
+import rego4k.ast.sources.Span
 
 /**
  * An `import` declaration. [path] is the imported ref. [alias] is the optional `as` name.

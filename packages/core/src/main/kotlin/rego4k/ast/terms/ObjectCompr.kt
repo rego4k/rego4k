@@ -1,6 +1,7 @@
 package rego4k.ast.terms
 
 import rego4k.ast.*
+import rego4k.parser.body
 
 /**
  * An object comprehension. It makes a [key]-[value] entry for each solution of [body].

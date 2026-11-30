@@ -1,5 +1,7 @@
 package rego4k.ast.terms
 
+import rego4k.ast.Expr
+
 /**
  * A template string. It has literal text and `{...}` placeholders.
  * The evaluator evaluates each placeholder and puts the result into the text.

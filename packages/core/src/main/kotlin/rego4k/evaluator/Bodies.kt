@@ -4,6 +4,10 @@ import rego4k.ast.*
 import rego4k.ast.terms.*
 import rego4k.ast.exprkinds.*
 import rego4k.values.*
+import rego4k.evaluator.contexts.Ctx
+import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.documents.forEachKeyValue
+import rego4k.parser.body
 
 // Bodies and expressions: the order of evaluation, `not`, `some ... in`, `every`, blocks, `and` and `or`.
 

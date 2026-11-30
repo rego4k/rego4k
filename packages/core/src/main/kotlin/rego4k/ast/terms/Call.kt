@@ -1,6 +1,7 @@
 package rego4k.ast.terms
 
 import rego4k.ast.*
+import rego4k.ast.sources.Location
 
 /**
  * A call of a builtin or a user-defined function.

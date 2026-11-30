@@ -11,8 +11,13 @@ import rego4k.values.Value
 import rego4k.ast.Import
 import rego4k.ast.Module
 import rego4k.ast.Rule
-import rego4k.ast.Span
 import rego4k.parser.terms.refTerm
+import rego4k.ast.sources.Span
+import rego4k.parser.grammar.Annotations
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
 
 /** Parses the source text as a module: `package`, then imports and rules. `# METADATA` blocks become annotations. */
 internal fun Grammar.parseModule(builtins: Builtins): Module {

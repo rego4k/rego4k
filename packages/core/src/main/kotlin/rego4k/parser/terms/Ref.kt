@@ -14,12 +14,12 @@ import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
-import rego4k.parser.Grammar
-import rego4k.parser.anyWord
-import rego4k.parser.commaList
-import rego4k.parser.parser
-import rego4k.parser.space
-import rego4k.parser.token
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.anyWord
+import rego4k.parser.grammar.commaList
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
+import rego4k.parser.grammar.token
 
 /**
  * A [primary] term, then its suffixes: `.name` and `[term]` make a [Ref], and `(args)` makes a [Call].

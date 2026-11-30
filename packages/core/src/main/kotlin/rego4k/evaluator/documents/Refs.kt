@@ -1,9 +1,15 @@
-package rego4k.evaluator
+package rego4k.evaluator.documents
 
 import rego4k.ast.terms.*
 import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.values.*
+import rego4k.evaluator.Evaluator
+import rego4k.evaluator.ValueContinuation
+import rego4k.evaluator.contexts.Ctx
+import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.evalTerm
+import rego4k.evaluator.unifyValue
 
 // Refs: a walk along the path of a ref, in a value, in the input, or in the data document.
 

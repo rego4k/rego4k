@@ -12,6 +12,10 @@ import rego4k.parser.exprkinds.every
 import rego4k.parser.exprkinds.logicExpr
 import rego4k.parser.exprkinds.some
 import rego4k.parser.exprkinds.termExpr
+import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.parser
+import rego4k.parser.grammar.space
 
 /**
  * One expression of a body. If the module enables `and`, `or` and `not { }`, the grammar is [logicExpr].

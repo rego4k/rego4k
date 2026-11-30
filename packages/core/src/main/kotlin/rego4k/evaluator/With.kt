@@ -3,6 +3,13 @@ package rego4k.evaluator
 import rego4k.ast.*
 import rego4k.ast.terms.*
 import rego4k.values.*
+import rego4k.evaluator.contexts.Ctx
+import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.contexts.FunctionOverride
+import rego4k.evaluator.documents.hasFunctions
+import rego4k.evaluator.documents.setPath
+import rego4k.parser.body
+import rego4k.parser.withs
 
 // `with` modifiers: for one expression, they replace part of the input, part of the data, or a function.
 
