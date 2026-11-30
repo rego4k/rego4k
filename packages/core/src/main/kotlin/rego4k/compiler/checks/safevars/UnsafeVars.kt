@@ -168,7 +168,8 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
         return unsafe.keys.map { RegoException(RegoException.UNSAFE_VAR, "expression is unsafe", it.location) }
     }
 
-    private companion object {
+    companion object {
+        /** The names of the documents. They are always safe. */
         val RESERVED = setOf("input", "data")
     }
 }
@@ -184,10 +185,10 @@ private fun headVars(t: Term, out: MutableSet<String>) {
     }
 }
 
-private fun isWildcard(name: String) = name == "_" || name.startsWith("\$_")
+internal fun isWildcard(name: String) = name == "_" || name.startsWith("\$_")
 
 /** A var that the compiler made, for example a lifted function parameter (`$arg0`). A wildcard is not generated. */
 private fun isGenerated(name: String) = name.startsWith("$") && !isWildcard(name)
 
 /** The name of a var in an error: `_` for a wildcard, and the name without the unique suffix of a nested local (`x$3` is `x`). */
-private fun displayName(name: String) = if (isWildcard(name)) "_" else name.substringBefore('$')
+internal fun displayName(name: String) = if (isWildcard(name)) "_" else name.substringBefore('$')

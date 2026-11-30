@@ -33,6 +33,7 @@ import rego4k.compiler.resolution.UniqueNames
  *   at the top level do this. In a body of a query, `count` stays a var.
  * - A ref, a call or a comprehension in the head of a rule moves into the body: `p := x.y` becomes `p := $e0 if { $e0 = x.y }`.
  * - The head of a comprehension with a ref or a closure moves into the body of the comprehension.
+ * - Each argument of `print` goes into a set comprehension: `print(x)` becomes `print({$e0 | $e0 = x})`.
  *
  * The new vars start with `$`, so that no error shows them. For `not expr`, the new expressions come before the negated expression,
  * as in OPA. An operand of `and` or `or` without braces that expands to more than one expression becomes a block.
@@ -140,7 +141,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val extras = mutableListOf<Expr>()
         val kind = when (val k = e.kind) {
             is TermExpr -> when (val t = metadata?.let { m -> (k.term as? Call)?.let(m::replace) } ?: k.term) {
-                is Call -> TermExpr(Call(operator(t.op), t.args.map { term(it, e.location, extras) }, t.location))
+                is Call -> TermExpr(Call(operator(t.op), t.args.map { term(if (t.opName == "print") printArg(it, e.location) else it, e.location, extras) }, t.location))
                 else -> TermExpr(term(t, e.location, extras))
             }
             is SomeIn -> {
@@ -174,6 +175,9 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         }
         return support + extras.map { it.copy(with = withs) } + e.copy(kind = kind, with = withs)
     }
+
+    /** An argument of `print` in a set comprehension, as OPA does (`rewritePrintCalls`): `x` becomes `{$e0 | $e0 = x}`. */
+    private fun printArg(arg: Term, location: Location?): Term = fresh(arg).let { SetCompr(it, listOf(eq(it, arg, location))) }
 
     /** True while the expansion is in the pattern of `some ... in`. */
     private var pattern = false

@@ -187,6 +187,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       - `SafetyVars.kt`: the vars that an expression reads and binds, as OPA's safety check sees them.
       - `Expansion.kt`: the rewrites that OPA does before its safety check, on a rule as the parser gives it
         (for example, a nested call becomes an expression with an output var, and a declared var gets a unique name).
+      - `PrintCalls.kt`: the vars of the arguments of `print` must be bound or declared before the call ("var x is undeclared").
   - `typecheck/`: OPA's type checker (`check.go` and `env.go` in OPA). It examines the rules after the rewrites of
     `Expansion` and in the order of `UnsafeVars`, as OPA does. A type error has the code `rego_type_error`.
     - `RuleTypes.kt`: the types of the rules, in the order of their dependencies. A `CompiledPolicy` keeps them for the queries.

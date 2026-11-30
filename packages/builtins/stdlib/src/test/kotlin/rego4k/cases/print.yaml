@@ -1,0 +1,80 @@
+# The arguments of print (rewritePrintCalls in OPA): each var must be bound or declared before the call.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "print/a var bound after the call"
+  query: "print(x); x = 1"
+  want_error_code: "rego_compile_error"
+  want_error: "var x is undeclared"
+- note: "print/a var bound before the call"
+  query: "x = 1; print(x)"
+  want_result: [{"x":1}]
+- note: "print/a wildcard"
+  query: "print(input[_])"
+  want_error_code: "rego_compile_error"
+  want_error: "var _ is undeclared"
+- note: "print/an unbound var"
+  query: "print(unbound)"
+  want_error_code: "rego_compile_error"
+  want_error: "var unbound is undeclared"
+- note: "print/a declared var"
+  query: "x := input.y; print(x)"
+  want_result: []
+- note: "print/in a comprehension"
+  query: "y := [1 | print(x)]; x = 1"
+  want_error_code: "rego_compile_error"
+  want_error: "var x is undeclared"
+- note: "print/in a comprehension, bound before"
+  query: "x = 1; y := [1 | print(x)]"
+  want_result: [{"x":1,"y":[1]}]
+- note: "print/a call in an argument"
+  query: "print(count(x)); x = [1]"
+  want_error_code: "rego_compile_error"
+  want_error: "var x is undeclared"
+- note: "print/in a rule"
+  modules:
+  - |
+    package p
+
+    r if { print(y); y := 1 }
+  query: "x := 1"
+  want_error_code: "rego_compile_error"
+  want_error: "var y referenced above"
+- note: "print/a parameter"
+  modules:
+  - |
+    package p
+
+    f(a) := 1 if { print(a) }
+  query: "x := data.p.f(1)"
+  want_result: [{"x":1}]
+- note: "print/in a rule, a rule name"
+  modules:
+  - |
+    package p
+
+    q := 2
+    r if { print(q) }
+  query: "x := data.p.r"
+  want_result: [{"x":true}]
+- note: "print/before an unsafe var"
+  modules:
+  - |
+    package p
+
+    r if { print(unbound); input[z] }
+  query: "x := 1"
+  want_error_code: "rego_compile_error"
+  want_error: "var unbound is undeclared"
+- note: "print/in every"
+  modules:
+  - |
+    package p
+
+    r if { every k in [1] { print(k, v) } }
+  query: "x := 1"
+  want_error_code: "rego_compile_error"
+  want_error: "var v is undeclared"
+- note: "print/after a with modifier error"
+  query: "true with foo as 1; print(y)"
+  want_error_code: "rego_compile_error"
+  want_error: "var y is undeclared"
