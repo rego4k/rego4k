@@ -29,15 +29,16 @@ internal class TypedRule(val path: List<Value>, val suffix: List<Term>, val rule
  * dependencies, so that a rule knows the types of the rules that it uses. A rule with an error has any type.
  *
  * [builtins] are the types of the builtins, by name. [subjects] gives the term that each var of the compiler stands for.
+ * [dependents] gives the rules that a `with` modifier can change.
  */
-internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjects: Map<String, Term>) {
+internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjects: Map<String, Term>, private val dependents: Dependents) {
     val errors = mutableListOf<RegoException>()
 
     /**
      * The environment with the types of the rules. It wraps the environment with the types of the builtins, as in OPA.
      * Thus a ref into `data` that no rule has goes to the builtins, and there it has any type.
      */
-    val env = TypeEnv(null, TypeChecker(subjects, equalsAsUnification = true)).also { builtinEnv ->
+    val env = TypeEnv(null, TypeChecker(subjects, equalsAsUnification = true, dependents)).also { builtinEnv ->
         builtins.forEach { (name, t) -> builtinEnv.tree.put(name.split('.').map(::Str), t) }
     }.wrap()
 
@@ -120,7 +121,7 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
     }
 
     /** The type errors of a query. */
-    fun checkQuery(query: Body): List<RegoException> = TypeChecker(subjects, equalsAsUnification = false).checkBody(env, query).second
+    fun checkQuery(query: Body): List<RegoException> = TypeChecker(subjects, equalsAsUnification = false, dependents).checkBody(env, query).second
 
     companion object {
         /** The rules in an order where a rule comes after the rules that it uses. A cycle stops at the rule where it starts. */

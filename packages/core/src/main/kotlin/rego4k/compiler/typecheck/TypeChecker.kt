@@ -19,6 +19,7 @@ import rego4k.types.keys
 import rego4k.types.or
 import rego4k.types.values
 import rego4k.values.Str
+import rego4k.values.Value
 
 /**
  * The type checker of bodies (`typeChecker` in `check.go` of OPA). It examines each expression of a body in order:
@@ -26,9 +27,14 @@ import rego4k.values.Str
  * A var gets the type of the first expression that binds it. As in OPA, the checker does not examine the body of `every`.
  *
  * [subjects] gives the term that each var of the compiler stands for, for the messages. If [equalsAsUnification] is true,
- * `a == b` is examined as `a = b`, as OPA does for the rules of a module.
+ * `a == b` is examined as `a = b`, as OPA does for the rules of a module. [dependents] gives the rules that a `with`
+ * modifier can change.
  */
-internal class TypeChecker(private val subjects: Map<String, Term>, private val equalsAsUnification: Boolean) {
+internal class TypeChecker(
+    private val subjects: Map<String, Term>,
+    private val equalsAsUnification: Boolean,
+    private val dependents: Dependents,
+) {
 
     /** Examines [body] in a new environment around [env]. Returns the environment with the types of the vars, and the errors. */
     fun checkBody(env: TypeEnv, body: Body): Pair<TypeEnv, List<RegoException>> {
@@ -115,30 +121,29 @@ internal class TypeChecker(private val subjects: Map<String, Term>, private val 
     } + e.with.map { it.value }
 
     /**
-     * The environment of an expression with `with` modifiers. A replaced document gets the union of its type and the type of
-     * the value. A modifier on `data` can change the value of each rule, so the rules have any type (OPA gives any type only to
-     * the rules that use the replaced document).
+     * The environment of an expression with `with` modifiers (`withEnv` in OPA). A replaced document gets the union of its
+     * type and the type of the value. The rules that a modifier on `data` can change ([dependents]) have any type.
+     * A replaced function keeps its type, so that [checkWith] can compare it with the value.
      */
     private fun withEnv(env: TypeEnv, e: Expr): TypeEnv {
-        val withEnv = env.wrapWith()
-        if (e.with.any { it.target.headVar?.name == "data" && env.refType(it.target) !is FunctionType }) {
-            generateSequence(env) { it.next }.firstNotNullOfOrNull { it.tree.children[DATA] }?.let { withEnv.tree.children[DATA] = relaxed(it) }
-        }
+        var withEnv = env
+        val targets = mutableListOf<Pair<List<Value>, Type>>()
         for (w in e.with) {
             val target = w.target
             val targetType = env.refType(target)
-            if (targetType is FunctionType) continue
+            val replacesFunction = targetType is FunctionType
+            if (target.headVar?.name == "data") {
+                val changed = dependents.of(target.path.map { (it as? Scalar)?.value }, replacesFunction)
+                if (changed.isNotEmpty()) withEnv = withEnv.wrapWith().also { layer -> changed.forEach { layer.tree.put(listOf(DATA) + it, Type.ANY) } }
+            }
+            if (replacesFunction) continue
             val ground = target.path.takeWhile { it is Scalar }
             val t = if (ground.size == target.path.size && targetType != null) or(targetType, env.type(w.value)) ?: Type.ANY else Type.ANY
-            withEnv.tree.put(listOf(Str(target.headVar!!.name)) + ground.map { (it as Scalar).value }, t)
+            targets += listOf(Str(target.headVar!!.name)) + ground.map { (it as Scalar).value } to t
         }
-        return withEnv
-    }
-
-    /** A copy of [node] where each leaf has any type. */
-    private fun relaxed(node: TypeTree): TypeTree = TypeTree().also { copy ->
-        if (node.isLeaf) copy.type = Type.ANY
-        node.children.forEach { (k, c) -> copy.children[k] = relaxed(c) }
+        if (targets.isEmpty()) return withEnv
+        // The replaced documents come last, so that a document keeps the type of its value if another modifier changes a rule that it uses.
+        return withEnv.wrapWith().also { layer -> targets.forEach { (path, t) -> layer.tree.put(path, t) } }
     }
 
     private fun checkExpr(env: TypeEnv, e: Expr): TypeError? {

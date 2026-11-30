@@ -13,6 +13,7 @@ import rego4k.compiler.checks.recursion
 import rego4k.compiler.checks.safevars.UnsafeVars
 import rego4k.compiler.checks.safevars.Expansion
 import rego4k.compiler.checks.safevars.PrintCalls
+import rego4k.compiler.typecheck.Dependents
 import rego4k.compiler.typecheck.RuleTypes
 import rego4k.compiler.typecheck.TypedRule
 import rego4k.ast.terms.Scalar
@@ -130,8 +131,9 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
             val scalars = suffix.takeWhile { it is Scalar }.map { (it as Scalar).value }
             TypedRule((pkg + ground).map(::Str) + scalars, suffix.drop(scalars.size), ordered)
         }
-        errors.stage(recursion(typed.map { RulePath(it.path, it.rule) }))
-        val types = RuleTypes(builtins, subjects)
+        val typedPaths = typed.map { RulePath(it.path, it.rule) }
+        errors.stage(recursion(typedPaths))
+        val types = RuleTypes(builtins, subjects, Dependents(typedPaths))
         types.check(typed)
         errors.stage(types.errors)
         errors.finish(resolutionErrors)
@@ -152,13 +154,20 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         throwFirst(FunctionCalls(emptyMap(), arity, builtins).check(body))
         val checked = UnsafeVars(arity).check(expanded)
         throwFirst(checked.errors)
-        val types = RuleTypes(builtins, expansion.subjects).apply { put(policy.ruleTypes) }
+        val types = RuleTypes(builtins, expansion.subjects, Dependents(rulePaths(policy.root, emptyList()))).apply { put(policy.ruleTypes) }
         throwFirst(types.checkQuery(checked.body))
         val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()
         query.forEach { collectVars(it, vars, deep = false, declarations = true) }
         return CompiledQuery(query, vars.filter { !it.contains("$") })
     }
+
+    /** The rules of the tree at [node], with their paths in the data document. [path] is the path of [node]. */
+    private fun rulePaths(node: RuleNode, path: List<String>): List<RulePath> =
+        node.rules.flatMap { r ->
+            val scalars = r.suffix.takeWhile { it is Scalar }.map { (it as Scalar).value }
+            r.elseChain.ifEmpty { listOf(r.rule) }.map { RulePath(path.map(::Str) + scalars, it) }
+        } + node.children.flatMap { (name, child) -> rulePaths(child, path + name) }
 
     /** The arity of each function, by full name (`data.pkg.f`). The compiler needs it to find the output argument of a call. */
     private fun functionArities(modules: List<Module>): Map<String, Int> = modules.flatMap { m ->

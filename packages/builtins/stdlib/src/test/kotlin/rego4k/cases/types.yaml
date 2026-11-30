@@ -252,3 +252,90 @@ cases:
 - note: "types/the types of an every body"
   query: "every y in [1] { y = \"a\"; 1 = \"b\" }"
   want_result: []
+# A with modifier on data changes the types of the rules that it can change (withEnv and dependentRuleRefs in OPA).
+- note: "types/with on base data keeps the types of the rules"
+  modules:
+  - |
+    package p
+
+    r := "a"
+  query: "1 = data.p.r with data.d.a as 1"
+  want_error_code: "rego_type_error"
+  want_error: "match error"
+- note: "types/with on a rule changes the rules that use it"
+  modules:
+  - |
+    package p
+
+    r := "a"
+    s := r
+  query: "1 = data.p.s with data.p.r as 1"
+  want_result: [{}]
+- note: "types/with on a rule keeps the other rules"
+  modules:
+  - |
+    package p
+
+    r := "a"
+    s := "b"
+  query: "1 = data.p.s with data.p.r as 1"
+  want_error_code: "rego_type_error"
+  want_error: "match error"
+- note: "types/with on a rule in a rule"
+  modules:
+  - |
+    package p
+
+    r := "a"
+    s := r
+    t if { 1 = s with r as 1 }
+  query: "x := 1"
+  want_result: [{"x":1}]
+- note: "types/with on base data in a rule"
+  modules:
+  - |
+    package p
+
+    r := "a"
+    t if { 1 = r with data.d as 1 }
+  query: "x := 1"
+  want_error_code: "rego_type_error"
+  want_error: "match error"
+- note: "types/with on a package"
+  modules:
+  - |
+    package p
+
+    r := "a"
+    s := "b"
+  query: "1 = data.p.s with data.p as {}"
+  want_error_code: "rego_type_error"
+  want_error: "match error"
+- note: "types/with on a function changes its callers"
+  modules:
+  - |
+    package p
+
+    f(x) := "a"
+    g(x) := f(x)
+  query: "1 = data.p.g(1) with data.p.f as count"
+  want_result: []
+- note: "types/with on a function keeps its type"
+  modules:
+  - |
+    package p
+
+    f(x) := "a"
+  query: "x = data.p.f(1) with data.p.f as concat"
+  want_error_code: "rego_type_error"
+  want_error: "data.p.f: arity mismatch"
+- note: "types/with on a var key"
+  modules:
+  - |
+    package p
+
+    r := "a"
+    s := "b"
+  query: "1 = data.p.s with data.p[x] as 1"
+  want_error_code: "rego_unsafe_var_error"
+  want_error: "var x is unsafe"
