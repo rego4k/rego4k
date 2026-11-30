@@ -27,7 +27,7 @@ import java.nio.file.Path
  * - `.manifest`, at the root: a JSON object, for example with the `revision` and the `roots` of the bundle.
  *
  * [read] ignores all other files, for example `policy.wasm`. These bundles cause a [BundleException]:
- * - A bundle with v0 Rego. rego4k reads only Rego v1.
+ * - A module with v0 Rego, by `rego_version` or `file_rego_versions` of the manifest. rego4k reads only Rego v1.
  * - A signed bundle (`.signatures.json`), because [read] cannot verify it. Use `SignedBundle.read` of `rego4k-bundles-signing`.
  * - A delta bundle (`patch.json`). It is a change to the data of a bundle that a running OPA has. rego4k has no such state.
  *
@@ -101,10 +101,15 @@ data class Bundle(
                 if (name == ".signatures.json") throw BundleException("$path: to read a signed bundle, verify it with rego4k-bundles-signing")
                 if (name == "patch.json") throw BundleException("delta bundles are not supported: $path")
             }
+            val manifest = files[Manifest.FILE_NAME]?.let { Manifest(it) }
+            val modules = files.filterKeys { it.endsWith(".rego") }
+            for (path in modules.keys) {
+                if (manifest?.regoVersion(path) == 0L) throw BundleException("v0 Rego is not supported. rego4k supports only Rego v1: $path")
+            }
             return Bundle(
-                modules = files.filterKeys { it.endsWith(".rego") }.entries.associate { (path, text) -> RegoFileName(path) to RegoFile(text) },
+                modules = modules.entries.associate { (path, text) -> RegoFileName(path) to RegoFile(text) },
                 dataFiles = files.filterKeys { DataFileName.isDataFile(it) }.entries.associate { (path, text) -> DataFileName(path) to DataFile(text) },
-                manifest = files[Manifest.FILE_NAME]?.let { Manifest(it) },
+                manifest = manifest,
             )
         }
 

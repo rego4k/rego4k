@@ -1,41 +1,100 @@
 package rego4k.bundles.files
 
 import rego4k.bundles.errors.BundleException
+import rego4k.bundles.gojson.GoStruct
 import rego4k.encodings.JsonReader
 import rego4k.values.*
 
 /**
  * The text of the `.manifest` file of a bundle: a JSON object, for example `{"revision": "r1", "roots": ["authz"]}`.
  * The bundle keeps the original text, so a bundle that rego4k writes again has the same manifest bytes.
- * A manifest that declares v0 Rego (`rego_version` or `file_rego_versions` with the value 0) causes a [BundleException].
+ *
+ * OPA reads the manifest into a Go struct (see [GoStruct]), and so does this class. Thus each field must have the
+ * type of OPA, a key selects a field without case, and other keys have no effect. The text after the JSON object
+ * has no effect. If the manifest is not valid, the constructor throws a [BundleException].
  */
 @JvmInline
 value class Manifest(val text: String) {
     init {
-        val value = value
-        if (value["rego_version"] == Num.ZERO || (value["file_rego_versions"] as? Obj)?.entries?.any { it.value == Num.ZERO } == true) {
-            throw BundleException("v0 Rego is not supported. rego4k supports only Rego v1")
+        read {
+            string("revision")
+            bool("generated")
+            obj("metadata")
+            structs("wasm", "bundle.WasmResolver")?.forEach { wasm ->
+                wasm.string("entrypoint")
+                wasm.string("module")
+                wasm.structs("annotations", "*ast.Annotations")
+            }
+            strings("roots")
+            ints("file_rego_versions")
+            int("rego_version", "int")
         }
+        read { int("rego_version", "int") }?.let { checkRegoVersion(it, "manifest has unknown rego-version $it") }
+        fileRegoVersions.forEach { (pattern, version) -> checkRegoVersion(version, "manifest has unknown rego-version $version for file '$pattern'") }
+        roots
     }
 
     /** The `roots` of the manifest. If it has none, the bundle owns the whole data document: [Roots.ALL]. */
     val roots: Roots
-        get() = (value["roots"] as? Arr)?.let { roots ->
-            Roots(roots.map { root -> ((root as? Str)?.value ?: throw BundleException("a manifest root must be a string")).split('/').filter { it.isNotEmpty() } })
-        } ?: Roots.ALL
+        get() = read { strings("roots") }?.let { roots -> Roots(roots.map { root -> root.split('/').filter { it.isNotEmpty() } }) } ?: Roots.ALL
+
+    /**
+     * The Rego version of the module at [path], for example `authz/policy.rego`: the version of the first pattern of
+     * `file_rego_versions` that matches `/` and [path], in the order of the patterns. Else `rego_version`, else null.
+     */
+    fun regoVersion(path: String): Long? =
+        fileRegoVersions.entries.firstOrNull { (pattern, _) -> globRegex(pattern).matches("/$path") }?.value ?: read { int("rego_version", "int") }
 
     /** The manifest as a JSON object. */
-    val value: Obj
-        get() {
-            val value = try {
-                JsonReader.parse(text)
-            } catch (e: JsonReader.JsonError) {
-                throw BundleException("$FILE_NAME is not valid JSON: ${e.message}", e)
-            }
-            return value as? Obj ?: throw BundleException("$FILE_NAME is not a JSON object")
-        }
+    val value: Obj get() = JsonReader.parseFirst(text) as? Obj ?: Obj.EMPTY
+
+    private val fileRegoVersions: Map<String, Long> get() = read { ints("file_rego_versions") }.orEmpty().toSortedMap()
+
+    /** Reads the manifest as OPA reads it into its Go struct, and gives the result of [fields] for it. */
+    private fun <T> read(fields: GoStruct.() -> T): T = try {
+        GoStruct.of(JsonReader.parseFirst(text), "bundle.Manifest").fields()
+    } catch (e: JsonReader.JsonError) {
+        throw BundleException("bundle load failed on manifest decode: ${e.message}", e)
+    } catch (e: BundleException) {
+        throw BundleException("bundle load failed on manifest decode: ${e.message}", e)
+    }
 
     companion object {
         const val FILE_NAME = ".manifest"
+
+        private fun checkRegoVersion(version: Long, message: String) {
+            if (version !in 0..2) throw BundleException(message)
+        }
+
+        /**
+         * The regex of a pattern of `file_rego_versions`, in the syntax of the Go library `gobwas/glob` with no separators:
+         * `*` matches any text, `/` too. `?` matches one character. `[a-z]`, `[!a-z]` and `{a,b}` have their usual meaning.
+         * `\` escapes the next character.
+         */
+        private fun globRegex(pattern: String): Regex {
+            val regex = StringBuilder()
+            var i = 0
+            var braces = 0
+            while (i < pattern.length) {
+                when (val c = pattern[i]) {
+                    '*' -> regex.append(".*")
+                    '?' -> regex.append('.')
+                    '\\' -> if (i + 1 < pattern.length) regex.append(Regex.escape(pattern[++i].toString()))
+                    '[' -> {
+                        val end = pattern.indexOf(']', i + 1).takeIf { it > i + 1 } ?: throw BundleException("failed to compile glob pattern $pattern")
+                        val set = pattern.substring(i + 1, end)
+                        regex.append('[').append(if (set.startsWith('!')) "^" + set.drop(1).replace("\\", "\\\\") else set.replace("\\", "\\\\")).append(']')
+                        i = end
+                    }
+                    '{' -> { braces++; regex.append("(?:") }
+                    '}' -> if (braces > 0) { braces--; regex.append(')') } else regex.append("\\}")
+                    ',' -> regex.append(if (braces > 0) "|" else ",")
+                    else -> regex.append(Regex.escape(c.toString()))
+                }
+                i++
+            }
+            if (braces > 0) throw BundleException("failed to compile glob pattern $pattern")
+            return Regex(regex.toString(), RegexOption.DOT_MATCHES_ALL)
+        }
     }
 }

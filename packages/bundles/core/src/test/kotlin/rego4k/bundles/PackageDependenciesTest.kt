@@ -34,10 +34,11 @@ class PackageDependenciesTest {
      * The packages of the module are layers. From the bottom up, the layers are these:
      * - `errors`: `BundleException`.
      * - `archives`: the `.tar.gz` format.
+     * - `gojson`: `GoStruct`, a JSON object as Go reads it into a struct. OPA reads the manifest and the signatures in this way.
      * - `files`: the kinds of file in a bundle: `DataFileName`, `DataFile` and `Manifest`.
      * - `bundles`: `Bundle`. It reads and writes the files of a bundle.
      * - `shaking`: tree shaking. It makes a smaller `Bundle` from a `Bundle`.
- * - `hashing`: the hash of the contents of a `Bundle`.
+     * - `hashing`: the hash of the contents of a `Bundle`.
      */
     @Test
     fun `the packages of the module are layers`() {
@@ -47,13 +48,15 @@ class PackageDependenciesTest {
             .layer("bundles").definedBy("rego4k.bundles")
             .layer("files").definedBy("rego4k.bundles.files..")
             .layer("archives").definedBy("rego4k.bundles.archives..")
+            .layer("gojson").definedBy("rego4k.bundles.gojson..")
             .layer("errors").definedBy("rego4k.bundles.errors..")
             .whereLayer("shaking").mayNotBeAccessedByAnyLayer()
             .whereLayer("shaking").mayOnlyAccessLayers("bundles", "files", "errors")
             .whereLayer("hashing").mayNotBeAccessedByAnyLayer()
             .whereLayer("hashing").mayOnlyAccessLayers("bundles", "files")
             .whereLayer("bundles").mayOnlyAccessLayers("files", "archives", "errors")
-            .whereLayer("files").mayOnlyAccessLayers("errors")
+            .whereLayer("files").mayOnlyAccessLayers("gojson", "errors")
+            .whereLayer("gojson").mayOnlyAccessLayers("errors")
             .whereLayer("archives").mayOnlyAccessLayers("errors")
             .whereLayer("errors").mayNotAccessAnyLayer()
             .check(module)

@@ -90,7 +90,7 @@ class BundleTest {
     fun `bundles that rego4k does not support cause an error`() {
         assertThrows<BundleException> { Bundle.of(mapOf(".signatures.json" to "{}")) }
         assertThrows<BundleException> { Bundle.of(mapOf("patch.json" to "{}")) }
-        assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to """{"rego_version": 0}""")) }
-        assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to """{"file_rego_versions": {"a.rego": 0}}""")) }
+        assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to """{"rego_version": 0}""", "a.rego" to "package a\n")) }
+        assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to """{"file_rego_versions": {"/a.rego": 0}}""", "a.rego" to "package a\n")) }
     }
 }

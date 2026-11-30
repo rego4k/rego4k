@@ -122,6 +122,9 @@ class JsonReader(private val s: String) {
 
         fun parse(s: String): Value = JsonReader(s).readDocument()
 
+        /** The first JSON value in [s]. As in Go's `json.Decoder.Decode`, the text after the value has no effect. */
+        fun parseFirst(s: String): Value = JsonReader(s).run { ws(); value() }
+
         /**
          * Reads the 4 hex digits of a `\u` escape at [i] and adds the result to [sb].
          * If a low surrogate escape follows and makes a pair, the function reads that escape too.

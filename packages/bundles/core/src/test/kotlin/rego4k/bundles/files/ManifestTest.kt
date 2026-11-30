@@ -1,0 +1,60 @@
+package rego4k.bundles.files
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import rego4k.bundles.Bundle
+import rego4k.bundles.errors.BundleException
+
+/** The expected results and messages come from `opa build -b` of OPA 1.23.0. */
+class ManifestTest {
+    private fun error(manifest: String) = assertThrows<BundleException> { Manifest(manifest) }.message
+
+    @Test
+    fun `a field with the wrong type is an error, with the message of Go`() {
+        val decode = "bundle load failed on manifest decode: json: cannot unmarshal"
+        for ((manifest, message) in listOf(
+            """{"roots": "p"}""" to "string into Go struct field Manifest.roots of type []string",
+            """{"roots": [1]}""" to "number into Manifest.roots.0 of type string",
+            """{"revision": 5}""" to "number into Go struct field Manifest.revision of type string",
+            """{"rego_version": "1"}""" to "string into Go struct field Manifest.rego_version of type int",
+            """{"rego_version": 0.0}""" to "number 0.0 into Go struct field Manifest.rego_version of type int",
+            """{"rego_version": 1e0}""" to "number 1e0 into Go struct field Manifest.rego_version of type int",
+            """{"metadata": 5}""" to "number into Go struct field Manifest.metadata of type map[string]interface {}",
+            """{"generated": 1}""" to "number into Go struct field Manifest.generated of type bool",
+            """{"file_rego_versions": [1]}""" to "array into Go struct field Manifest.file_rego_versions of type map[string]int",
+            """{"file_rego_versions": {"a/*.rego": "x"}}""" to "string into Go struct field Manifest.file_rego_versions.a~1*.rego of type int",
+            """{"wasm": {}}""" to "object into Go struct field Manifest.wasm of type []bundle.WasmResolver",
+            """{"wasm": [1]}""" to "number into Manifest.wasm.0 of type bundle.WasmResolver",
+            """{"wasm": [{"entrypoint": 1}]}""" to "number into Go struct field Manifest.wasm.0.entrypoint of type string",
+            """[]""" to "array into Go value of type bundle.Manifest",
+        )) assertEquals("$decode $message", error(manifest), manifest)
+    }
+
+    @Test
+    fun `a key selects a field without case, and the text after the object has no effect`() {
+        assertEquals(listOf(listOf("p")), Manifest("""{"Revision": "x", "ROOTS": ["p"]} x""").roots.paths)
+        assertEquals(Roots.ALL.paths, Manifest("""{"roots": null, "foo": 1}""").roots.paths)
+    }
+
+    @Test
+    fun `an unknown Rego version is an error`() {
+        assertEquals("manifest has unknown rego-version 3", error("""{"rego_version": 3}"""))
+        assertEquals("manifest has unknown rego-version 3 for file '/p.rego'", error("""{"file_rego_versions": {"/p.rego": 3}}"""))
+    }
+
+    @Test
+    fun `the Rego version of a module comes from the first pattern that matches its path with a slash at the start`() {
+        val manifest = Manifest("""{"rego_version": 1, "file_rego_versions": {"/v0/*.rego": 0, "/{a,b}/[!x]?.rego": 2}}""")
+        assertEquals(0L, manifest.regoVersion("v0/a/b.rego"))
+        assertEquals(2L, manifest.regoVersion("b/yz.rego"))
+        assertEquals(1L, manifest.regoVersion("b/xz.rego"))
+        assertEquals(1L, manifest.regoVersion("p.rego"))
+    }
+
+    @Test
+    fun `a v0 pattern that matches no module has no effect`() {
+        Bundle.of(mapOf(".manifest" to """{"file_rego_versions": {"/nomatch/*.rego": 0}}""", "p.rego" to "package p\n"))
+        assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to """{"file_rego_versions": {"*.rego": 0}}""", "p.rego" to "package p\n")) }
+    }
+}
