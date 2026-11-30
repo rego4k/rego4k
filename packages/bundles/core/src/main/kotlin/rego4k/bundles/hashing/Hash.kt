@@ -11,6 +11,7 @@ import java.io.OutputStream
 /**
  * The SHA-256 hash of the contents of the bundle: its files and their paths.
  * Two bundles with the same files have the same hash. [revision] tells if the `revision` of the manifest is part of it.
+ * Without the revision, the hash also ignores the format of the manifest.
  *
  * The hash is of the uncompressed tar archive that [Bundle.write] compresses, not of the `.tar.gz` file.
  * Different versions of zlib can compress the same archive to different bytes, so the hash of a `.tar.gz` file
@@ -31,6 +32,8 @@ fun Bundle.hash(revision: RevisionHashTreatment): BundleHash {
     return BundleHash(digest.digest().joinToString("") { "%02x".format(it) })
 }
 
-/** The manifest without its `revision`. If it has no revision, the manifest does not change. */
-private fun Manifest.withoutRevision(): Manifest =
-    if (Str("revision") in value) Manifest(JsonWriter.write(value.without(Str("revision"))).toString()) else this
+/**
+ * The manifest without its `revision`, as compact JSON with the keys in order.
+ * Thus the hash does not depend on the whitespace or the key order of the manifest, with or without a revision.
+ */
+private fun Manifest.withoutRevision(): Manifest = Manifest(JsonWriter.write(value.without(Str("revision"))).toString())

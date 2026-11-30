@@ -55,4 +55,15 @@ class HashTest {
         val otherRoots = withManifest("""{"revision": "r1", "roots": ["authz", "roles"]}""")
         assertNotEquals(bundle.hash(RevisionHashTreatment.EXCLUDED), otherRoots.hash(RevisionHashTreatment.EXCLUDED))
     }
+
+    @Test
+    fun `the hash without the revision does not depend on the format of the manifest`() {
+        val hashes = listOf(
+            """{"revision": "r1", "roots": ["authz"]}""",
+            """{"roots": ["authz"]}""",
+            """{"roots":["authz"]}""",
+            """{ "roots" : [ "authz" ], "revision": "" }""",
+        ).map { withManifest(it).hash(RevisionHashTreatment.EXCLUDED) }
+        assertEquals(1, hashes.toSet().size)
+    }
 }
