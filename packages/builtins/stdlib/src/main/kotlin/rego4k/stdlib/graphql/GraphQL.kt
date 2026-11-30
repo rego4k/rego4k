@@ -728,7 +728,11 @@ internal object GraphQL {
     // ================================================================== validate queries
 
     private class Validator(val schema: Schema, val doc: QDoc) {
-        fun fail(msg: String, line: Int, col: Int): Nothing = throw GqlError(msg, line, col)
+        /**
+         * A validation error. gqlparser ends the text of a list of errors with a newline, and OPA then removes ".\n".
+         * Thus a message loses its period, and a message without a period keeps the newline.
+         */
+        fun fail(msg: String, line: Int, col: Int): Nothing = throw GqlError("$msg\n".removeSuffix(".\n"), line, col)
         val frags = HashMap<String, FragDef>()
 
         fun possibleTypes(d: Def): Set<String> = when (d.kind) {
@@ -787,7 +791,7 @@ internal object GraphQL {
             }
             for (def in defs) if (def.type.nonNull && def.default == null) {
                 val a = args.firstOrNull { it.name == def.name }
-                if (a == null || a.value.kind == NULL) fail("$ownerMsg argument \"${def.name}\" of type \"${def.type}\" is required, but it was not provided", line, col)
+                if (a == null || a.value.kind == NULL) fail("$ownerMsg argument \"${def.name}\" of type \"${def.type}\" is required, but it was not provided.", line, col)
             }
         }
 

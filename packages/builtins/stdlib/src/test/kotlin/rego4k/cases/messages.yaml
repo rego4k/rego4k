@@ -53,3 +53,13 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "json.match_schema: invalid JSON string"
+- note: "graphql.parse/a validation error loses its period"
+  query: "x := graphql.parse(\"query Q($x: Int) { a }\", \"type Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Variable \"$x\" is never used in operation \"Q\" in GraphQL string at location 1:9"
+- note: "graphql.parse/a validation error without a period keeps the newline"
+  query: "x := graphql.parse(\"{ a }\", \"type Q { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Schema does not support operation type \"query\"\n in GraphQL string at location 1:1"
