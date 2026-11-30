@@ -1,5 +1,7 @@
 package rego4k.parser
 
+import rego4k.ast.sources.Location
+
 import parser4k.Output
 import parser4k.Parser
 import parser4k.inOrder
@@ -65,7 +67,7 @@ internal val Grammar.definedRule: Parser<Rule> by parser {
         // Each `else` branch is a rule with the same head and its own value (true if it has none) and body.
         val elseRule = elses.foldRight(null as Rule.Defined?) { branch, next ->
             val (assign, v) = branch.value ?: (false to Scalar(Bool.TRUE))
-            Rule.Defined(head.copy(value = v, assign = assign), branch.body, elseRule = next, location = loc)
+            Rule.Defined(head.copy(value = v, assign = assign), branch.body, elseRule = next, location = branch.location)
         }
         Output(Rule.Defined(head, body?.payload ?: emptyList(), elseRule = elseRule, location = loc, span = Span(input.offset, cur.offset)), cur)
     }
@@ -91,7 +93,8 @@ private val Grammar.ifBody: Parser<Body> by parser {
 }
 
 /** An `else` branch: an optional value (`:=` or `=`) and an optional body. */
-private class Else(val value: Pair<Boolean, Term>?, val body: Body)
+/** An `else` branch. [location] is the location of the `else` keyword, as in OPA. */
+private class Else(val value: Pair<Boolean, Term>?, val body: Body, val location: Location)
 
 private val Grammar.elseClause: Parser<Else> by parser {
     Parser { input ->
@@ -99,6 +102,7 @@ private val Grammar.elseClause: Parser<Else> by parser {
         var cur = e.nextInput
         val value = headValue.parse(cur)?.also { cur = it.nextInput }
         val body = ruleBody.parse(cur)?.also { cur = it.nextInput }
-        Output(Else(value?.payload, body?.payload ?: emptyList()), cur)
+        val at = space.parse(input)!!.nextInput.offset
+        Output(Else(value?.payload, body?.payload ?: emptyList(), location(at)), cur)
     }
 }

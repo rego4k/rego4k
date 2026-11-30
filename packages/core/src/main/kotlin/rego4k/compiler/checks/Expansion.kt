@@ -1,0 +1,240 @@
+package rego4k.compiler.checks
+
+import rego4k.ast.Body
+import rego4k.ast.Expr
+import rego4k.ast.Rule
+import rego4k.ast.With
+import rego4k.ast.exprkinds.Block
+import rego4k.ast.exprkinds.Every
+import rego4k.ast.exprkinds.Logic
+import rego4k.ast.exprkinds.Not
+import rego4k.ast.exprkinds.SomeDecl
+import rego4k.ast.exprkinds.SomeIn
+import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.sources.Location
+import rego4k.ast.terms.*
+import rego4k.ast.traversals.collectVars
+
+/**
+ * The rewrites that OPA does before its safety check, on a rule or a query as the parser gives it. The safety check
+ * ([UnsafeVars]) examines the result, so that it finds the same unsafe vars as OPA:
+ * - A name of a rule or an import ([globals]) becomes its ref, unless a local var has the name: `allow` becomes `data.p.allow`.
+ * - A declared local var gets a unique name from its declaration on: `x := 1` becomes `x$e0 := 1`. The name of an error shows `x`.
+ *   A use of `x` in a closure before the declaration is another var, as in OPA.
+ * - `some x` goes away, and `some k, v in xs` becomes `v = xs[k]`.
+ * - A call in a term becomes an expression with an output var: `x = count(xs)` becomes `count(xs, $e0); x = $e0`.
+ * - A ref with a composite, a comprehension or a call as its head gets a var: `[1, 2][i]` becomes `$e0 = [1, 2]; $e0[i]`.
+ * - The domain of `every` becomes a var.
+ * - The value of a `with` modifier with a ref or a closure becomes a var: `with input as x.y` becomes `$e0 = x.y` before the expression.
+ *   A ground ref, for example the name of a function (`with count as object.get`), stays.
+ * - A ref, a call or a comprehension in the head of a rule moves into the body: `p := x.y` becomes `p := $e0 if { $e0 = x.y }`.
+ * - The head of a comprehension with a ref or a closure moves into the body of the comprehension.
+ *
+ * The new vars start with `$`, so that no error shows them. For `not expr`, the new expressions come before the negated expression,
+ * as in OPA. An operand of `and` or `or` without braces only gets the new names of its vars.
+ */
+internal class Expansion(private val globals: Map<String, Ref>) {
+    private var next = 0
+
+    /** For each enclosing body, its local vars and their unique names. A body adds each declaration when it comes to it. */
+    private val scopes = ArrayDeque<MutableMap<String, String>>()
+
+    private fun fresh() = Var("\$e${next++}")
+
+    private fun unique(name: String) = "$name\$e${next++}"
+
+    /** The body of a branch of a rule with the terms of its head that OPA moves into the body, and the head terms that stay. */
+    fun rule(rule: Rule.Defined): Pair<Body, List<Term>> {
+        val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { collectVars(it, s, includeClosures = false) } }
+        scopes.addLast(args.associateWithTo(mutableMapOf()) { it })
+        val body = exprs(rule.body).toMutableList()
+        val head = rule.head
+        val location = rule.location
+        val path = head.ref.path.map { t -> term(t, location, body).let { if (it is Var || it is Scalar) it else hoist(it, location, body) } }
+        val keyValue = listOfNotNull(head.key, head.value).map { t ->
+            val out = term(t, location, body)
+            if (requiresEval(out)) hoist(out, location, body) else out
+        }
+        scopes.removeLast()
+        return body to path + keyValue
+    }
+
+    /** A query: a body at the top level. */
+    fun query(query: Body): Body = body(query)
+
+    /** Expands [body] in a new scope. */
+    private fun body(body: Body): Body {
+        scopes.addLast(mutableMapOf())
+        return exprs(body).also { scopes.removeLast() }
+    }
+
+    /**
+     * Expands the expressions of a body in the current scope. Each declaration gives its vars unique names.
+     * The left side of `x := ...` gets the new names after the right side and the `with` values, as in OPA.
+     */
+    private fun exprs(body: Body): Body = body.flatMap { e ->
+        val assign = ((e.kind as? TermExpr)?.term as? Call)?.takeIf { it.opName == "assign" }
+        if (assign == null) {
+            declarations(e).forEach { scopes.last()[it] = unique(it) }
+            if (e.kind is SomeDecl) emptyList() else expr(e)
+        } else {
+            val exprs = expr(e)
+            declarations(e).forEach { scopes.last()[it] = unique(it) }
+            val last = exprs.last()
+            val call = (last.kind as TermExpr).term as Call
+            exprs.dropLast(1) + last.copy(kind = TermExpr(call.copy(args = listOf(renamed(assign.args[0]), call.args[1]))))
+        }
+    }
+
+    /** The vars that [e] declares: `x := ...`, `some x` and `some x in xs`. */
+    private fun declarations(e: Expr): Set<String> = when (val k = e.kind) {
+        is SomeDecl -> k.vars.map { it.name }.toSet()
+        is SomeIn -> mutableSetOf<String>().also { s -> listOfNotNull(k.key, k.value).forEach { patternVars(it, s) } } -
+            mutableSetOf<String>().also { collectVars(k.collection, it, includeClosures = true) }
+        is TermExpr -> (k.term as? Call)?.takeIf { it.opName == "assign" }?.let { mutableSetOf<String>().also { s -> patternVars(it.args[0], s) } }.orEmpty()
+        else -> emptySet()
+    }
+
+    /** The vars that a pattern binds: the vars outside the heads of refs, object keys and closures. */
+    private fun patternVars(t: Term, out: MutableSet<String>) {
+        when (t) {
+            is Var -> if (!t.isWildcard) out += t.name
+            is Ref -> t.path.forEach { patternVars(it, out) }
+            is ArrayTerm -> t.items.forEach { patternVars(it, out) }
+            is SetTerm -> t.items.forEach { patternVars(it, out) }
+            is ObjectTerm -> t.entries.forEach { patternVars(it.second, out) }
+            is Call -> t.args.forEach { patternVars(it, out) }
+            else -> {}
+        }
+    }
+
+    private fun expr(e: Expr): List<Expr> {
+        val support = mutableListOf<Expr>()
+        val withs = e.with.map { w ->
+            val value = term(w.value, e.location, support)
+            With(w.target, if (requiresEval(value) && !isGround(value)) hoist(value, e.location, support) else value)
+        }
+        val extras = mutableListOf<Expr>()
+        val kind = when (val k = e.kind) {
+            is TermExpr -> when (val t = k.term) {
+                is Call -> TermExpr(Call(operator(t.op), t.args.map { term(it, e.location, extras) }, t.location))
+                else -> TermExpr(term(t, e.location, extras))
+            }
+            is SomeIn -> TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(term(k.value, e.location, extras), term(someInRef(k), e.location, extras)), e.location))
+            is Every -> {
+                val domain = fresh()
+                expr(eq(domain, k.domain, e.location).copy(with = withs)).forEach { extras += it }
+                val keyValue = mutableSetOf<String>().also { s -> listOfNotNull(k.key, k.value).forEach { patternVars(it, s) } }
+                scopes.addLast(keyValue.associateWithTo(mutableMapOf()) { unique(it) })
+                Every(k.key?.let { term(it, e.location, extras) }, term(k.value, e.location, extras), domain, exprs(k.body))
+                    .also { scopes.removeLast() }
+            }
+            is Block -> Block(body(k.body))
+            is Not -> when (val inner = k.expr.kind) {
+                is Block -> Not(k.expr.copy(kind = Block(body(inner.body))))
+                else -> expr(k.expr).let { exprs -> extras += exprs.dropLast(1); Not(exprs.last()) }
+            }
+            is Logic -> {
+                fun operand(op: Expr) = (op.kind as? Block)?.let { op.copy(kind = Block(body(it.body))) } ?: renamed(op)
+                when (k) {
+                    is Logic.And -> Logic.And(operand(k.left), operand(k.right))
+                    is Logic.Or -> Logic.Or(operand(k.left), operand(k.right))
+                }
+            }
+            is SomeDecl -> k
+        }
+        return support + extras.map { it.copy(with = withs) } + e.copy(kind = kind, with = withs)
+    }
+
+    /** A local var gets its unique name, and a global becomes its ref. */
+    private fun name(v: Var): Term {
+        scopes.reversed().firstNotNullOfOrNull { it[v.name] }?.let { return Var(it) }
+        return globals[v.name] ?: v
+    }
+
+    /** The function that a call calls: a global name becomes its ref. */
+    private fun operator(op: Ref): Ref = globals[op.headVar?.name]?.let { Ref(it.head, it.path + op.path) } ?: op
+
+    /** The term [t] without nested calls. The expressions that compute the calls go to [support]. */
+    private fun term(t: Term, location: Location?, support: MutableList<Expr>): Term = when (t) {
+        is Var -> if (t.isWildcard) t else name(t)
+        is Call -> {
+            val call = Call(operator(t.op), t.args.map { term(it, location, support) }, t.location)
+            val out = fresh()
+            support += Expr(TermExpr(Call(call.op, call.args + out, call.location)), location = location)
+            out
+        }
+        is Ref -> {
+            val head = term(t.head, location, support)
+            val path = t.path.map { term(it, location, support) }
+            when (head) {
+                is Ref -> Ref(head.head, head.path + path)
+                is ArrayTerm, is ObjectTerm, is SetTerm, is ArrayCompr, is SetCompr, is ObjectCompr -> Ref(hoist(head, location, support), path)
+                else -> Ref(head, path)
+            }
+        }
+        is ArrayTerm -> ArrayTerm(t.items.map { term(it, location, support) })
+        is SetTerm -> SetTerm(t.items.map { term(it, location, support) })
+        // In an object literal with a scalar key two times, the last value replaces the first value, as in OPA.
+        is ObjectTerm -> ObjectTerm(t.entries.associate { it }.map { (k, v) -> term(k, location, support) to term(v, location, support) })
+        is ArrayCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> ArrayCompr(h[0], b) }
+        is SetCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> SetCompr(h[0], b) }
+        is ObjectCompr -> comprehension(listOf(t.key, t.value), t.body, location) { h, b -> ObjectCompr(h[0], h[1], b) }
+        is TemplateString -> renamed(t)
+        is Scalar -> t
+    }
+
+    /** An operand of `and` or `or` without braces, with the new names of its vars and nothing else. */
+    private fun renamed(e: Expr): Expr = e.copy(
+        kind = when (val k = e.kind) {
+            is TermExpr -> TermExpr(renamed(k.term))
+            is Not -> Not(renamed(k.expr))
+            is Logic.And -> Logic.And(renamed(k.left), renamed(k.right))
+            is Logic.Or -> Logic.Or(renamed(k.left), renamed(k.right))
+            else -> k
+        },
+        with = e.with.map { With(it.target, renamed(it.value)) },
+    )
+
+    /** The term [t] with the new names of its vars. Its calls stay in it. */
+    private fun renamed(t: Term): Term = when (t) {
+        is Var -> if (t.isWildcard) t else name(t)
+        is Ref -> renamed(t.head).let { h -> if (h is Ref) Ref(h.head, h.path + t.path.map(::renamed)) else Ref(h, t.path.map(::renamed)) }
+        is ArrayTerm -> ArrayTerm(t.items.map(::renamed))
+        is SetTerm -> SetTerm(t.items.map(::renamed))
+        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> renamed(k) to renamed(v) })
+        is Call -> Call(operator(t.op), t.args.map(::renamed), t.location)
+        is TemplateString -> TemplateString(t.parts.map { if (it is Term) renamed(it) else if (it is Expr) renamed(it) else it })
+        is ArrayCompr, is SetCompr, is ObjectCompr -> term(t, null, mutableListOf())
+        is Scalar -> t
+    }
+
+    private fun comprehension(head: List<Term>, body: Body, location: Location?, make: (List<Term>, Body) -> Term): Term {
+        scopes.addLast(mutableMapOf())
+        val b = exprs(body)
+        val extra = mutableListOf<Expr>()
+        val h = head.map { t -> term(t, location, extra).let { if (requiresEval(it)) hoist(it, location, extra) else it } }
+        val all = b + extra
+        scopes.removeLast()
+        return make(h, all)
+    }
+
+    /** A new var, and the expression `var = t` in [support]. */
+    private fun hoist(t: Term, location: Location?, support: MutableList<Expr>): Var = fresh().also { support += eq(it, t, location) }
+
+    private fun eq(a: Term, b: Term, location: Location?) =
+        Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(a, b), location)), location = location)
+
+    /** A ref of names only, for example `data.a.b` or `object.get`. */
+    private fun isGround(t: Term) = t is Ref && t.head is Var && t.path.all { it is Scalar }
+
+    /** OPA's `requiresEval`: the term has a ref or a closure. */
+    private fun requiresEval(t: Term): Boolean = when (t) {
+        is Ref, is ArrayCompr, is SetCompr, is ObjectCompr -> true
+        is ArrayTerm -> t.items.any(::requiresEval)
+        is SetTerm -> t.items.any(::requiresEval)
+        is ObjectTerm -> t.entries.any { requiresEval(it.first) || requiresEval(it.second) }
+        is Call -> t.args.any(::requiresEval)
+        is Var, is Scalar, is TemplateString -> false
+    }
+}

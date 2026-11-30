@@ -27,8 +27,10 @@ internal class CompileErrors {
 
 /**
  * Throws the first of [errors] in the order of their locations, as OPA sorts the errors of a compile.
+ * OPA knows the location of each term, but rego4k knows only the location of each expression. Thus, for errors at one location,
+ * the first error in [errors] comes first: a check gives the errors of one expression in the order of its terms.
  * If [errors] is empty, this function does nothing.
  */
 internal fun throwFirst(errors: List<RegoException>) {
-    errors.minWithOrNull(compareBy({ it.location?.file }, { it.location?.row }, { it.location?.col }, { it.message }))?.let { throw it }
+    errors.minWithOrNull(compareBy({ it.location?.file }, { it.location?.row }, { it.location?.col }))?.let { throw it }
 }

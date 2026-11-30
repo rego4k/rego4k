@@ -1,0 +1,152 @@
+# OPA's safety check (`reorderBodyForSafety` and `checkSafetyRuleHeads` in OPA's compiler).
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "unsafevars/var in not"
+  query: "not input[x]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/var in not, bound before"
+  query: "x := 1; not input[x]"
+  want_result: [{"x":1}]
+- note: "unsafevars/a call in not binds outside it"
+  input: {"a":[1]}
+  query: "not count(input[x]) = 1"
+  want_result: []
+- note: "unsafevars/a call in not with an unsafe arg"
+  query: "not count(x) = 1"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/scalar does not unify with an array"
+  query: "1 = [_]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var _ is unsafe"
+- note: "unsafevars/string does not unify with an array"
+  query: "\"p\" = [x, y]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/ref with an unsafe head"
+  query: "z := data.d[x].c - x[y]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/var in a comprehension"
+  query: "y := [x | x = z]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/var in a comprehension, bound outside"
+  query: "z := 1; y := [x | x = z]"
+  want_result: [{"y":[1],"z":1}]
+- note: "unsafevars/with value"
+  query: "input.a with input as x"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/with value ref binds before the expression"
+  query: "input.a with input as input[x]"
+  want_result: []
+- note: "unsafevars/with a function name as value"
+  query: "count({1}) with count as object.keys"
+  want_result: []
+- note: "unsafevars/output of a call"
+  query: "count([1], n)"
+  want_result: [{"n":1}]
+- note: "unsafevars/input of a call"
+  query: "count(n)"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var n is unsafe"
+- note: "unsafevars/a key var of an object comprehension in a nested comprehension"
+  query: "x := {input[k]: {k | k} | true}"
+  want_result: [{"x":{}}]
+- note: "unsafevars/head var"
+  modules:
+  - |
+    package p
+
+    r[x] := 3
+  query: "data.p.r"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/head var in not"
+  modules:
+  - |
+    package p
+
+    r contains x if {
+    	not input[x]
+    }
+  query: "data.p.r"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/head ref moves into the body"
+  modules:
+  - |
+    package p
+
+    o := ["1", "2"]
+
+    f(x) := o[_] == x
+  query: "data.p.f(\"1\")"
+  want_error_code: eval_conflict_error
+  want_error: "function data.p.f produced conflicting values for the same inputs"
+- note: "unsafevars/var in a with value of an else branch"
+  modules:
+  - |
+    package p
+
+    r := 1 if {
+    	false
+    } else := 2 if {
+    	input.a with input as y
+    }
+  query: "data.p.r"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var y is unsafe"
+- note: "unsafevars/every domain"
+  query: "every x in y { x }"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var y is unsafe"
+- note: "unsafevars/unused var does not stop the compile"
+  modules:
+  - |
+    package p
+
+    r contains x.b
+
+    s if {
+    	some x
+    }
+  query: "data.p.s"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/a var of a with value before its declaration is another var"
+  modules:
+  - |
+    package p
+
+    q if {
+    	y := 1 with data.d.a as {1 | z := y}
+    }
+  query: "data.p.q"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var y is unsafe"
+- note: "unsafevars/a ref in a with value binds its vars"
+  modules:
+  - |
+    package p
+
+    q if {
+    	y := 1 with data.d.a as {1 | z := y - 1 with input.a.b as data.d[input[y].b]}
+    }
+  query: "data.p.q"
+  want_result: [{}]
+- note: "unsafevars/a declaration after a closure is another var"
+  modules:
+  - |
+    package p
+
+    xs := {"a", "b"}
+
+    p := x if {
+    	y := {x | xs[x]}
+    	x := count(y)
+    }
+  query: "data.p.p"
+  want_result: [{}]

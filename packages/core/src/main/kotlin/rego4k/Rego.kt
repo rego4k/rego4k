@@ -39,7 +39,12 @@ class Rego(private val builtins: Builtins = Builtins.NONE) {
     /** Evaluates a constant term, for example an `input_term`. */
     fun evalTerm(source: String): Value? = compileModules(emptyList()).eval(source)
 
-    private fun arity(name: String): Int? = builtins[name]?.arity ?: if (name == "print") -1 else null
+    /** The arity of a builtin. The evaluator itself handles `print` (any number of args) and `rego.metadata.*` (no args). */
+    private fun arity(name: String): Int? = builtins[name]?.arity ?: when (name) {
+        "print" -> -1
+        "rego.metadata.chain", "rego.metadata.rule" -> 0
+        else -> null
+    }
 
     /** Compiled modules. Run queries against them with [query], [eval] or [prepare]. */
     inner class Policy internal constructor(val compiled: CompiledPolicy) {

@@ -153,6 +153,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       rego4k throws the first error. Some errors (for example "declared var x unused") do not stop the compile.
     - `LocalVars.kt`: the declarations of local vars ("var x referenced above", "declared var x unused", ...).
     - `RuleConflicts.kt`: rules at one path that conflict.
+    - `UnsafeVars.kt`: OPA's safety check of the heads and the bodies of the rules ("var x is unsafe"). It examines
+      the rules as the parser gives them. It does not order the bodies: the resolution orders them (`safety/`).
+      If only the order of rego4k finds an unsafe var, that error comes in the last stage.
+      `SafetyVars.kt` gives the vars that an expression reads and binds, as OPA's safety check sees them.
+      `Expansion.kt` does the rewrites that OPA does before its safety check (for example, a nested call becomes
+      an expression with an output var, and a declared var gets a unique name).
   - `compiled/`: the output of the compiler. The evaluator and tree shaking use only this package.
   - `resolution/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
     The compiler gives each local in a nested scope a unique name `name$N`.

@@ -6,6 +6,7 @@ import rego4k.ast.Rule
 import rego4k.compiler.checks.CompileErrors
 import rego4k.compiler.checks.LocalVars
 import rego4k.compiler.checks.ruleConflicts
+import rego4k.compiler.checks.UnsafeVars
 import rego4k.compiler.checks.throwFirst
 import rego4k.errors.RegoException
 import rego4k.compiler.resolution.Resolver
@@ -28,10 +29,11 @@ import rego4k.parser.body
  * 1. It examines the declarations of local vars (`checks/LocalVars.kt`).
  * 2. It examines the conflicts of rules (`checks/RuleConflicts.kt`).
  * 3. For each rule, it resolves the names (`resolution/`): globals become refs, and locals get unique names.
+ *    It reorders each body for safety (`safety/`), so that each expression comes after the expressions that bind its vars.
  *    A call of an unknown function is an error of this stage.
- * 4. It reorders each body for safety (`safety/`), so that each expression comes after the expressions that bind its vars.
- *    An unsafe var is an error of this stage.
- * 5. It puts the rules into the rule tree at their paths.
+ * 4. It examines the safety of the vars in the heads of the rules, then in the bodies, as OPA does (`checks/UnsafeVars.kt`).
+ * 5. An unsafe var that only the order of rego4k finds is an error of the last stage.
+ * 6. It puts the rules into the rule tree at their paths.
  */
 class Compiler(private val builtinArity: (String) -> Int?) {
 
@@ -72,6 +74,12 @@ class Compiler(private val builtinArity: (String) -> Int?) {
         }
         // The resolution of a rule stops at its first error. A call of an unknown function comes before an unsafe var, as in OPA.
         errors.stage(resolutionErrors.filter { it.code == RegoException.TYPE })
+        val branches = modules.flatMap { m ->
+            val safety = UnsafeVars(moduleGlobals(m, globalsByPackage.getValue(packagePath(m.pkg))), arity)
+            m.rules.filterIsInstance<Rule.Defined>().flatMap { r -> generateSequence(r) { it.elseRule }.map { safety to it } }
+        }
+        errors.stage(branches.flatMap { (safety, branch) -> safety.checkHead(branch) })
+        errors.stage(branches.flatMap { (safety, branch) -> safety.check(branch) })
         errors.stage(resolutionErrors)
         errors.finish()
         return CompiledPolicy(root)
@@ -81,10 +89,14 @@ class Compiler(private val builtinArity: (String) -> Int?) {
     fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery {
         throwFirst(LocalVars.check(body))
         val arity = { name: String -> policy.functionArity(name) ?: builtinArity(name) }
-        val resolved = Resolver(emptyMap(), arity, names).resolveQuery(body)
+        // A call of an unknown function comes before an unsafe var, as in OPA.
+        val resolved = runCatching { Resolver(emptyMap(), arity, names).resolveQuery(body) }
+        (resolved.exceptionOrNull() as? RegoException)?.takeIf { it.code == RegoException.TYPE }?.let { throw it }
+        throwFirst(UnsafeVars(emptyMap(), arity).check(body))
+        val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()
-        resolved.forEach { collectVars(it, vars, deep = false, declarations = true) }
-        return CompiledQuery(resolved, vars.filter { !it.contains("$") })
+        query.forEach { collectVars(it, vars, deep = false, declarations = true) }
+        return CompiledQuery(query, vars.filter { !it.contains("$") })
     }
 
     /** The arity of each function, by full name (`data.pkg.f`). The compiler needs it to find the output argument of a call. */
