@@ -52,6 +52,18 @@ internal class Reachability(private val root: RuleNode) {
         reachAll(node)
     }
 
+    /** True if a rule can define [path]: a rule at a node from the root to [path], or a rule below [path]. */
+    fun hasRules(path: List<String>): Boolean {
+        var node = root
+        for (name in path) {
+            if (node.rules.isNotEmpty()) return true
+            node = node.children[name] ?: return false
+        }
+        return hasRulesBelow(node)
+    }
+
+    private fun hasRulesBelow(node: RuleNode): Boolean = node.rules.isNotEmpty() || node.children.values.any { hasRulesBelow(it) }
+
     private fun reachAll(node: RuleNode) {
         node.rules.forEach { reach(it) }
         node.children.values.forEach { reachAll(it) }

@@ -140,6 +140,14 @@ class ShakeTest {
 
     @Test
     fun `an entrypoint with no rules and no data is an error`() {
-        assertThrows<BundleException> { Bundle.of(files).shake(rego, "authz/nothing") }
+        val e = assertThrows<BundleException> { Bundle.of(files).shake(rego, "authz/allow", "authz/nothing") }
+        assertEquals("the bundle has no rules and no data at the entrypoint authz/nothing", e.message)
+    }
+
+    @Test
+    fun `a bundle for two entrypoints keeps what either entrypoint can reach`() {
+        val shaken = Bundle.of(files).shake(rego, "authz/allow", "authz/deny")
+        assertEquals(setOf(RegoFileName("authz/policy.rego"), RegoFileName("lib/roles.rego"), RegoFileName("lib/time.rego")), shaken.modules.keys)
+        assertEquals(RegoFile(authz), shaken.modules[RegoFileName("authz/policy.rego")])
     }
 }

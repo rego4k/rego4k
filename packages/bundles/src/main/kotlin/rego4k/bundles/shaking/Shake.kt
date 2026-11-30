@@ -9,7 +9,7 @@ import rego4k.bundles.files.DataFile
 import rego4k.bundles.files.DataFileName
 
 /**
- * A bundle with only the rules and the data that [entrypoint] can reach. [entrypoint] is a path in the data document,
+ * A bundle with only the rules and the data that the [entrypoints] can reach. An entrypoint is a path in the data document,
  * in the form that `opa build -e` uses: `authz/allow` is `data.authz.allow`, and `authz` is the whole package.
  *
  * For example, a shared library has many rules, but the `authz/allow` decision uses only some of them:
@@ -31,8 +31,10 @@ import rego4k.bundles.files.DataFileName
  *   its text does not change. If not, the shaken bundle writes the reachable data again, in the format of the file.
  * - The `.manifest`, with no change.
  *
- * The shaken bundle does not depend on code or data that [entrypoint] cannot reach. Thus a change to unreachable code
- * does not change the bytes of the shaken bundle, and its hash shows only changes to the behaviour of [entrypoint].
+ * The shaken bundle does not depend on code or data that the [entrypoints] cannot reach. Thus a change to unreachable code
+ * does not change the bytes of the shaken bundle, and its hash shows only changes to the behaviour of the [entrypoints].
+ *
+ * If an entrypoint has no rules and no data, this function throws a [BundleException].
  *
  * Use the builtins of [rego] for the bundle: the parser needs `yaml.unmarshal` for `# METADATA` blocks,
  * and YAML data files need `yaml.unmarshal` and `yaml.marshal`.
@@ -40,10 +42,16 @@ import rego4k.bundles.files.DataFileName
  * `rego.metadata.chain()` gives the annotations of the packages above a rule. If such an annotation is in a module
  * that has no reachable rule, the shaken bundle does not include it.
  */
-fun Bundle.shake(rego: Rego, entrypoint: String): Bundle {
+fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
     val parsed = parse(rego)
     val reachability = Reachability(rego.compileModules(parsed.values.toList()).compiled.root)
-    reachability.reach(entrypoint.split('/').filter { it.isNotEmpty() })
+    for (entrypoint in entrypoints) {
+        val path = entrypoint.split('/').filter { it.isNotEmpty() }
+        if (!reachability.hasRules(path) && dataFiles.keys.none { it.dataPath.startsWith(path) || path.startsWith(it.dataPath) }) {
+            throw BundleException("the bundle has no rules and no data at the entrypoint $entrypoint")
+        }
+        reachability.reach(path)
+    }
 
     val kept: Map<RegoFileName, Set<Span>> = reachability.rules.map { it.rule }
         .groupBy { RegoFileName(it.location!!.file) }.mapValues { (_, rules) -> rules.mapNotNull { it.span }.toSet() }
@@ -51,7 +59,6 @@ fun Bundle.shake(rego: Rego, entrypoint: String): Bundle {
         shakenSource(modules.getValue(name), module, kept[name].orEmpty())?.let { name to it }
     }.toMap()
     val shakenDataFiles = dataFiles.mapNotNull { (name, file) -> shakenDataFile(rego, name, file, reachability.dataPaths)?.let { name to it } }.toMap()
-    if (shakenModules.isEmpty() && shakenDataFiles.isEmpty()) throw BundleException("the bundle has no rules and no data at the entrypoint $entrypoint")
     return Bundle(shakenModules, shakenDataFiles, manifest)
 }
 
