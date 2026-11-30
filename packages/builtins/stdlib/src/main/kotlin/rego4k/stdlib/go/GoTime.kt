@@ -44,7 +44,7 @@ internal object GoTime {
     // Chunk kinds
     sealed interface Chunk
     data class Lit(val s: String) : Chunk
-    data class Std(val code: String, val digits: Int = 0) : Chunk // digits for fractional seconds
+    data class Std(val code: String, val digits: Int = 0, val separator: Char = '.') : Chunk // digits and separator for fractional seconds
 
     fun chunks(layout: String): List<Chunk> {
         val out = ArrayList<Chunk>()
@@ -86,7 +86,7 @@ internal object GoTime {
                     var j = i + 1
                     while (j < n && layout[j] == ch) j++
                     if (j < n && layout[j].isDigit()) { lit.append(c); i++ }
-                    else { std(Std(if (ch == '0') "frac0" else "frac9", j - (i + 1))); i = j }
+                    else { std(Std(if (ch == '0') "frac0" else "frac9", j - (i + 1), c)); i = j }
                 }
                 else -> { lit.append(c); i++ }
             }
@@ -238,10 +238,11 @@ internal object GoTime {
                     "5" -> sb.append(t.second)
                     "PM" -> sb.append(if (t.hour >= 12) "PM" else "AM")
                     "pm" -> sb.append(if (t.hour >= 12) "pm" else "am")
-                    "frac0" -> sb.append('.').append("%09d".format(t.nano).substring(0, c.digits))
+                    // As in Go's `appendNano`, a layout with more than 9 digits gives 9 digits.
+                    "frac0" -> sb.append(c.separator).append("%09d".format(t.nano).take(c.digits))
                     "frac9" -> {
-                        val f = "%09d".format(t.nano).substring(0, c.digits).trimEnd('0')
-                        if (f.isNotEmpty()) sb.append('.').append(f)
+                        val f = "%09d".format(t.nano).take(c.digits).trimEnd('0')
+                        if (f.isNotEmpty()) sb.append(c.separator).append(f)
                     }
                     "MST" -> {
                         val off = t.offset.totalSeconds

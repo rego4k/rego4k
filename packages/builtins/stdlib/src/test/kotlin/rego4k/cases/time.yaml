@@ -1,0 +1,12 @@
+# The time builtins (`time.go` in OPA and Go's `time` package). The expected results come from OPA 1.23.0.
+cases:
+- note: "time/format with more than 9 fraction digits gives 9 digits"
+  query: "x := time.format([1, \"UTC\", \".000000000000\"]); y := time.format([1, \"UTC\", \".999999999999Z\"])"
+  want_result:
+  - x: ".000000001"
+    y: ".000000001Z"
+- note: "time/format keeps the comma of the fraction"
+  query: "x := time.format([1500000000, \"UTC\", \"05,000\"]); y := time.format([1500000000, \"UTC\", \"05,999\"])"
+  want_result:
+  - x: "01,500"
+    y: "01,5"
