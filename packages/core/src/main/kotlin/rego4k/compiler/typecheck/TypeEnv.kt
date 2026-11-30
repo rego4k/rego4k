@@ -1,5 +1,6 @@
 package rego4k.compiler.typecheck
 
+import rego4k.ast.traversals.compareTerms
 import rego4k.ast.terms.*
 import rego4k.types.ArrayType
 import rego4k.types.ObjectType
@@ -103,9 +104,10 @@ internal class TypeEnv(val next: TypeEnv?, val checker: TypeChecker) {
         is Scalar -> Type.of(t.value)
         is TemplateString -> ScalarType.STRING
         is ArrayTerm -> ArrayType(t.items.map(::type), null)
+        // As in OPA, the type of the last key that is not a constant, in OPA's order of terms, is the dynamic type of the object.
         is ObjectTerm -> {
             var dynamic: Pair<Type?, Type?>? = null
-            val static = t.entries.mapNotNull { (k, v) ->
+            val static = t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.mapNotNull { (k, v) ->
                 if (k is Scalar) k.value to type(v) else { dynamic = type(k) to type(v); null }
             }
             ObjectType(static, dynamic)

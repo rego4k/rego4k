@@ -339,3 +339,13 @@ cases:
   query: "1 = data.p.s with data.p[x] as 1"
   want_error_code: "rego_unsafe_var_error"
   want_error: "var x is unsafe"
+- note: "types/the last key that is not a constant, in the order of terms, gives the dynamic type of an object"
+  modules:
+  - |
+    package p
+
+    r1.a["q"] := 1
+    r2 := true
+  query: "0 in {data.p.r2: data.p.r1, data.p.r1.a: 3}"
+  want_error_code: rego_type_error
+  want_error: "match error"
