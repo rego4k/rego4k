@@ -26,7 +26,7 @@ class Evaluator internal constructor(
     internal val existsMemo = IdentityHashMap<RuleNode, Boolean>()
 
     fun query(query: CompiledQuery, input: Value?, strict: Boolean = false): List<Map<String, Value>> {
-        val ctx = Ctx(input, emptyList(), emptyMap(), Shared(strict, BuiltinContext(builtins)))
+        val ctx = Ctx(input, emptyList(), emptyMap(), QueryState(strict, BuiltinContext(builtins)))
         val env = Env()
         val results = LinkedHashSet<Map<String, Value>>()
         evalBody(query.body, 0, ctx, env) {

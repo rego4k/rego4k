@@ -69,12 +69,8 @@ internal fun Evaluator.overrideCovers(prefix: List<Value>, ctx: Ctx) =
     ctx.dataOverrides.any { (p, _) -> p.size <= prefix.size && prefix.subList(0, p.size) == p }
 
 /** Returns the full value of the document at [prefix]. This is the base data merged with the rules, with the overrides applied. */
-internal fun Evaluator.docValue(prefix: List<Value>, ctx: Ctx): Value? {
-    ctx.docCache[prefix]?.let { return if (it === Undefined) null else it as Value }
-    val v = computeDocValue(prefix, ctx)
-    ctx.docCache[prefix] = v ?: Undefined
-    return v
-}
+internal fun Evaluator.docValue(prefix: List<Value>, ctx: Ctx): Value? =
+    ctx.docValues.getOrCompute(prefix) { computeDocValue(prefix, ctx) }
 
 internal fun Evaluator.computeDocValue(prefix: List<Value>, ctx: Ctx): Value? {
     // An override at or above this path replaces it.
@@ -96,12 +92,8 @@ internal fun Evaluator.computeDocValue(prefix: List<Value>, ctx: Ctx): Value? {
 }
 
 /** The virtual document at [node]. It comes from rules only. */
-internal fun Evaluator.virtualDoc(prefix: List<Value>, node: RuleNode, ctx: Ctx): Value? {
-    ctx.virtualCache[node]?.let { return if (it === Undefined) null else it as Value }
-    val v = virtualTree(prefix, node, ctx)?.let { freeze(it) }
-    ctx.virtualCache[node] = v ?: Undefined
-    return v
-}
+internal fun Evaluator.virtualDoc(prefix: List<Value>, node: RuleNode, ctx: Ctx): Value? =
+    ctx.virtualDocs.getOrCompute(node) { virtualTree(prefix, node, ctx)?.let { freeze(it) } }
 
 /**
  * Virtual documents as trees:

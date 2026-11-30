@@ -29,10 +29,10 @@ internal fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: K
 }
 
 internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call?, ctx: Ctx, k: KV): Boolean {
-    when (val o = ctx.funcOverrides[name]) {
-        is FuncOverride.Constant -> return k(o.value)
-        is FuncOverride.Function -> if (o.name != name) {
-            val inner = Ctx(ctx.input, ctx.dataOverrides, emptyMap(), ctx.shared)
+    when (val o = ctx.functionOverrides[name]) {
+        is FunctionOverride.Constant -> return k(o.value)
+        is FunctionOverride.Function -> if (o.name != name) {
+            val inner = ctx.child(functionOverrides = emptyMap())
             return invoke(o.name, args, call, inner, k)
         }
         null -> {}
@@ -47,27 +47,28 @@ internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call?, ctx:
     }
     val builtin = builtins[name] ?: throw RegoException(RegoException.TYPE, "undefined function $name", call?.location)
     val results: List<Value> = try {
-        builtin.impl(ctx.shared.builtinContext, args)
+        builtin.impl(ctx.query.builtinContext, args)
     } catch (e: BuiltinHalt) {
         throw e.error
     } catch (e: RegoException) {
         throw e
     } catch (e: BuiltinException) {
-        if (ctx.shared.strict) {
+        if (ctx.query.strict) {
             throw RegoException(if (e.isTypeError) RegoException.EVAL_TYPE else RegoException.BUILTIN, "$name: ${e.message}", call?.location)
         }
         return true
     } catch (e: ArithmeticException) {
-        if (ctx.shared.strict) throw RegoException(RegoException.BUILTIN, "$name: ${e.message}", call?.location)
+        if (ctx.query.strict) throw RegoException(RegoException.BUILTIN, "$name: ${e.message}", call?.location)
         return true
     }
     for (r in results) if (!k(r)) return false
     return true
 }
 
-internal fun Evaluator.callFunction(path: List<String>, node: RuleNode, args: List<Value>, ctx: Ctx): Value? {
-    val key = path to args
-    ctx.fnCache[key]?.let { return if (it === Undefined) null else it as Value }
+internal fun Evaluator.callFunction(path: List<String>, node: RuleNode, args: List<Value>, ctx: Ctx): Value? =
+    ctx.functionResults.getOrCompute(path to args) { computeFunction(path, node, args, ctx) }
+
+internal fun Evaluator.computeFunction(path: List<String>, node: RuleNode, args: List<Value>, ctx: Ctx): Value? {
     val rules = node.rules.filter { it.kind == RuleKind.FUNCTION }
     var result: Value? = null
     val fname = "data." + path.joinToString(".")
@@ -94,7 +95,6 @@ internal fun Evaluator.callFunction(path: List<String>, node: RuleNode, args: Li
             evalTerm(d.rule.head.value ?: Scalar(Bool.TRUE), ctx, Env()) { result = it; false }
         }
     }
-    ctx.fnCache[key] = result ?: Undefined
     return result
 }
 

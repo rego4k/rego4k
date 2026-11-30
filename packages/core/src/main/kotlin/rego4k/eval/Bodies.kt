@@ -43,20 +43,20 @@ internal fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: 
     if (fnTarget != null) {
         val replacement = functionReference(w.value, env)
         if (replacement != null) {
-            val c = Ctx(inner.input, inner.dataOverrides, inner.funcOverrides + (fnTarget to FuncOverride.Function(replacement)), inner.shared)
+            val c = inner.child(functionOverrides = inner.functionOverrides + (fnTarget to FunctionOverride.Function(replacement)))
             return applyWiths(withs, i + 1, outer, c, env, body)
         }
         return evalTerm(w.value, outer, env) { v ->
-            val c = Ctx(inner.input, inner.dataOverrides, inner.funcOverrides + (fnTarget to FuncOverride.Constant(v)), inner.shared)
+            val c = inner.child(functionOverrides = inner.functionOverrides + (fnTarget to FunctionOverride.Constant(v)))
             applyWiths(withs, i + 1, outer, c, env, body)
         }
     }
     return evalTerm(w.value, outer, env) { v ->
         val c = if (headName == "input") {
             val newInput = if (targetPath.isEmpty()) v else setPath(inner.input, targetPath, v)
-            Ctx(newInput, inner.dataOverrides, inner.funcOverrides, inner.shared)
+            inner.child(input = newInput)
         } else {
-            Ctx(inner.input, inner.dataOverrides + (targetPath to v), inner.funcOverrides, inner.shared)
+            inner.child(dataOverrides = inner.dataOverrides + (targetPath to v))
         }
         applyWiths(withs, i + 1, outer, c, env, body)
     }

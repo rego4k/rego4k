@@ -9,16 +9,12 @@ import rego4k.values.*
 
 // Rule values: complete, partial and default rules, and the `else` chain.
 
-internal fun Evaluator.ruleValue(node: RuleNode, prefix: List<Value>, ctx: Ctx): Any? {
-    ctx.ruleCache[node]?.let { return if (it === Undefined) null else it }
-    if (ctx.inProgress.put(node, true) != null)
-        throw RegoException(RegoException.RECURSION, "rule data.${prefix.joinToString(".") { (it as Str).value }} is recursive")
+internal fun Evaluator.ruleValue(node: RuleNode, prefix: List<Value>, ctx: Ctx): Any? = ctx.ruleValues.getOrCompute(node) {
+    if (!ctx.rulesInProgress.add(node)) throw RegoException(RegoException.RECURSION, "rule ${ruleName(prefix)} is recursive")
     try {
-        val v = computeRuleValue(node, prefix, ctx)
-        ctx.ruleCache[node] = v ?: Undefined
-        return v
+        computeRuleValue(node, prefix, ctx)
     } finally {
-        ctx.inProgress.remove(node)
+        ctx.rulesInProgress.remove(node)
     }
 }
 
