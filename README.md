@@ -6,7 +6,7 @@ sidecar process and no WebAssembly runtime. It passes all 2538 cases of OPA's v1
 
 ```kotlin
 val rego = Rego(Builtins.stdlib + Builtins.yaml)
-val policy = rego.compile(mapOf("authz.rego" to source))
+val policy = rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(source)))
 
 val input = Jackson.toValue(Jackson.parse(requestBody))        // rego4k-http4k
 val allowed = policy.eval("data.authz.allow", input) == Bool.TRUE

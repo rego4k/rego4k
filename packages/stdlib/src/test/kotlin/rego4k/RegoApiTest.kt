@@ -13,7 +13,8 @@ import rego4k.value.*
 class RegoApiTest {
     private val policy = Rego(Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }).compile(
         mapOf(
-            "example.rego" to """
+            RegoFileName("example.rego") to RegoFile(
+                """
                 package example
 
                 default allow := false
@@ -23,8 +24,9 @@ class RegoApiTest {
                 }
 
                 greeting := hello(input.user)
-            """.trimIndent()
-        )
+                """.trimIndent(),
+            ),
+        ),
     )
     private val data = Obj.of("admins" to Arr(listOf(Str("alice"))))
 
@@ -47,10 +49,10 @@ class RegoApiTest {
     @Test
     fun `the engine has only the builtins that you give it`() {
         val rego = Rego(Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))
-        assertEquals(Str("yes"), rego.compile(mapOf("p.rego" to "package p\nx := pick(true, \"yes\", \"no\")")).eval("data.p.x"))
+        assertEquals(Str("yes"), rego.compile(mapOf(RegoFileName("p.rego") to RegoFile("package p\nx := pick(true, \"yes\", \"no\")"))).eval("data.p.x"))
 
         // Operators are builtins too: without the standard library, `==` is an undefined function.
-        val e = assertThrows<RegoException> { rego.compile(mapOf("q.rego" to "package q\ny := 1 == 1")) }
+        val e = assertThrows<RegoException> { rego.compile(mapOf(RegoFileName("q.rego") to RegoFile("package q\ny := 1 == 1"))) }
         assertEquals("q.rego:2: rego_type_error: undefined function equal", e.fullMessage)
     }
 }

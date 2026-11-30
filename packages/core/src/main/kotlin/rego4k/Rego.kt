@@ -20,17 +20,17 @@ import rego4k.value.*
  *
  * ```
  * val rego = Rego(Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })
- * val policy = rego.compile(mapOf("policy.rego" to source))
+ * val policy = rego.compile(mapOf(RegoFileName("policy.rego") to RegoFile(source)))
  * val allowed = policy.eval("data.example.allow", input = Obj.of("user" to Str("bob")))
  * ```
  */
 class Rego(private val builtins: Builtins = Builtins.NONE) {
 
-    /** Parses and compiles [modules] (file name to source). `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-yaml`). */
-    fun compile(modules: Map<String, String>): Policy = compileModules(modules.map { (file, source) -> parse(file, source) })
+    /** Parses and compiles [modules]. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-yaml`). */
+    fun compile(modules: Map<RegoFileName, RegoFile>): Policy = compileModules(modules.map { (name, file) -> parse(name, file) })
 
     /** Parses one module. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-yaml`). */
-    fun parse(file: String, source: String): Module = RegoParser.parseModule(source, file, builtins)
+    fun parse(name: RegoFileName, file: RegoFile): Module = RegoParser.parseModule(file.source, name.value, builtins)
 
     fun compileModules(modules: List<Module>): Policy = Policy(Compiler(::arity).compile(modules))
 

@@ -91,7 +91,7 @@ class OpaConformanceTest {
     @Suppress("UNCHECKED_CAST")
     private fun check(c: Map<String, Any?>) {
         val modules = (c["modules"] as List<String>?) ?: emptyList()
-        val compiled = engine.compile(modules.mapIndexed { i, m -> "test-$i.rego" to m }.toMap())
+        val compiled = engine.compile(modules.mapIndexed { i, m -> RegoFileName("test-$i.rego") to RegoFile(m) }.toMap())
         val data = c["data"]?.let { toValue(it) } ?: Obj.EMPTY
         val input: Value? = when {
             c["input_term"] != null -> engine.evalTerm(c["input_term"] as String)

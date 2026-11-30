@@ -2,6 +2,8 @@ package rego4k.bench
 
 import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
+import rego4k.RegoFile
+import rego4k.RegoFileName
 import rego4k.encoding.JsonReader
 import rego4k.encoding.JsonWriter
 import java.io.File
@@ -22,8 +24,8 @@ data class BenchCase(
     val expected: Value,
     val sortBindings: Boolean,
 ) {
-    fun modules(): Map<String, String> =
-        File(dir, "policy").listFiles()!!.sortedBy { it.name }.associate { it.name to it.readText() }
+    fun modules(): Map<RegoFileName, RegoFile> =
+        File(dir, "policy").listFiles()!!.sortedBy { it.name }.associate { RegoFileName(it.name) to RegoFile(it.readText()) }
     val dataJson get() = File(dir, "data.json").readText()
     val inputJson get() = File(dir, "input.json").takeIf { it.exists() }?.readText()
     val wasm get() = File(dir, "policy.wasm")

@@ -7,12 +7,14 @@ import org.http4k.format.Moshi
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import rego4k.Rego
+import rego4k.RegoFile
+import rego4k.RegoFileName
 import rego4k.builtin.Builtins
 import rego4k.stdlib.stdlib
 
 class JsonNodesTest {
     private val policy = Rego(Builtins.stdlib).compile(
-        mapOf("example.rego" to "package example\nallow if input.user in data.admins\nnumbers := [1, 2.5, 12345678901234567890]")
+        mapOf(RegoFileName("example.rego") to RegoFile("package example\nallow if input.user in data.admins\nnumbers := [1, 2.5, 12345678901234567890]"))
     )
 
     private fun <NODE> roundTrip(json: Json<NODE>) {
@@ -30,7 +32,7 @@ class JsonNodesTest {
 
     @Test
     fun `sets become arrays and keys that are not strings become JSON text`() {
-        val out = Rego(Builtins.stdlib).compile(mapOf("p.rego" to "package p\ns := {3, 1, 2}\no := {1: \"a\"}"))
+        val out = Rego(Builtins.stdlib).compile(mapOf(RegoFileName("p.rego") to RegoFile("package p\ns := {3, 1, 2}\no := {1: \"a\"}")))
             .eval("[data.p.s, data.p.o]")!!
         assertEquals(Jackson.parse("""[[1, 2, 3], {"1": "a"}]"""), Jackson.fromValue(out))
     }

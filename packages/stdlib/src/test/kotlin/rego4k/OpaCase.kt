@@ -22,7 +22,7 @@ fun main(args: Array<String>) {
             println("=== $note (${f.name})")
             println("query: ${c["query"]}")
             try {
-                val compiled = engine.compile((c["modules"] as List<String>? ?: emptyList()).mapIndexed { i, m -> "m$i.rego" to m }.toMap())
+                val compiled = engine.compile((c["modules"] as List<String>? ?: emptyList()).mapIndexed { i, m -> RegoFileName("m$i.rego") to RegoFile(m) }.toMap())
                 fun dump(n: RuleNode, path: String) {
                     n.rules.forEach { r -> r.elseChain.forEach { println("  rule $path suffix=${r.suffix} head=${it.head}\n     body=${it.body}") } }
                     n.children.forEach { (k, v) -> dump(v, "$path.$k") }

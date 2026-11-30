@@ -1,6 +1,8 @@
 package rego4k.bundles
 
 import rego4k.Rego
+import rego4k.RegoFile
+import rego4k.RegoFileName
 import rego4k.encoding.JsonReader
 import rego4k.value.*
 import java.io.InputStream
@@ -49,7 +51,8 @@ class Bundle(files: Map<String, String>) {
     val manifest: Obj get() = files[MANIFEST]?.let { JsonReader.parse(it) as? Obj ?: throw BundleException("$MANIFEST is not a JSON object") } ?: Obj.EMPTY
 
     /** The `*.rego` files, by path. Give them to [Rego.compile]. */
-    val modules: Map<String, String> get() = files.filterKeys { it.endsWith(".rego") }
+    val modules: Map<RegoFileName, RegoFile>
+        get() = files.filterKeys { it.endsWith(".rego") }.entries.associate { (path, text) -> RegoFileName(path) to RegoFile(text) }
 
     /**
      * The data document: the data files, each at the path of its directory.

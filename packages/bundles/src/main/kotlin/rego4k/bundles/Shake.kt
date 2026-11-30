@@ -38,14 +38,14 @@ import rego4k.value.*
  * that has no reachable rule, the shaken bundle does not include it.
  */
 fun Bundle.shake(rego: Rego, entrypoint: String): Bundle {
-    val modules = modules.mapValues { (file, source) -> rego.parse(file, source) }
+    val modules = modules.mapValues { (name, file) -> rego.parse(name, file) }
     val reachability = Reachability(rego.compileModules(modules.values.toList()).compiled.root)
     reachability.reach(entrypoint.split('/').filter { it.isNotEmpty() })
 
     val kept = reachability.rules.mapNotNull { r -> r.rule.span?.let { span -> r.rule.location?.file to span } }
         .groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
     val shaken = sortedMapOf<String, String>()
-    for ((file, module) in modules) shakenSource(files.getValue(file), module, kept[file].orEmpty())?.let { shaken[file] = it }
+    for ((name, module) in modules) shakenSource(files.getValue(name.value), module, kept[name.value].orEmpty())?.let { shaken[name.value] = it }
     for ((path, text) in dataFiles()) shakenDataFile(rego, path, text, reachability.dataPaths)?.let { shaken[path] = it }
     if (shaken.isEmpty()) throw BundleException("the bundle has no rules and no data at the entrypoint $entrypoint")
     files[".manifest"]?.let { shaken[".manifest"] = it }
