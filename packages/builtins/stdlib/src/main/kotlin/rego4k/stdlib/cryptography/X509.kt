@@ -190,6 +190,16 @@ internal object X509 {
             val chain = certs.reversed()
             if (verifyChain(chain)) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) }))) else Arr(listOf(Bool.FALSE, Arr.EMPTY))
         },
+        Builtin("crypto.x509.parse_and_verify_certificates_with_options", Type.function(Type.STRING, Type.objectOf(Type.STRING, Type.ANY), result = ArrayType(listOf(Type.BOOLEAN, Type.arrayOf(Type.objectOf(Type.STRING, Type.ANY))), null))) { args ->
+            val input = args.str(0)
+            val options = args.obj(1)
+            val certs = try { parseCerts(input) } catch (e: BuiltinException) { return@Builtin Arr(listOf(Bool.FALSE, Arr.EMPTY)) }
+            val verifyOptions = VerifyOptions.of(options)
+            // The input has the root first and the leaf last, and at least 2 certificates.
+            val chain = certs.reversed()
+            if (certs.size >= 2 && VerifyOptions.verify(chain, verifyOptions)) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) })))
+            else Arr(listOf(Bool.FALSE, Arr.EMPTY))
+        },
         Builtin("crypto.x509.parse_certificate_request", Type.function(Type.STRING, result = Type.objectOf(Type.STRING, Type.ANY))) { args ->
             val (pem, der0) = pemOrDer(args.str(0))
             val der = if (pem != null) Keys.pemBlocks(pem).firstOrNull { it.type == "CERTIFICATE REQUEST" }?.bytes ?: throw BuiltinException("invalid PEM-encoded certificate signing request")
