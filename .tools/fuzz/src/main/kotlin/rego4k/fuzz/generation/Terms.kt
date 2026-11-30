@@ -138,13 +138,13 @@ internal fun Generator.ruleRef(scope: Scope, rule: RuleSignature): String {
 
 /** A call of a builtin or of a function whose result fits [want], or null if there is none. */
 internal fun Generator.call(scope: Scope, want: Type, depth: Int): Term? {
-    val builtins = builtins().filter { fits(want, it.result) }
+    val fitting = builtins.filter { fits(want, it.result) }
     val functions = scope.functions.filter { fits(want, it.type) }
-    if (functions.isNotEmpty() && (builtins.isEmpty() || chance(0.4))) {
+    if (functions.isNotEmpty() && (fitting.isEmpty() || chance(0.4))) {
         val f = functions.random(random)
         return Term("${ruleRef(scope, f)}(${f.params!!.joinToString(", ") { term(scope, it, depth).text }})", f.type)
     }
-    val b = builtins.randomOrNull(random) ?: return null
+    val b = fitting.randomOrNull(random) ?: return null
     val args = arguments(scope, b, depth)
     val operator = OPERATORS[b.name]?.takeIf { chance(0.7) }
     return Term(if (operator != null) "(${args[0]} $operator ${args[1]})" else "${b.name}(${args.joinToString(", ")})", b.result)
@@ -164,7 +164,7 @@ internal fun Generator.callWithOutput(scope: Scope): String {
         val f = functions.random(random)
         return "${ruleRef(scope, f)}(${f.params!!.joinToString("") { term(scope, it, 1).text + ", " }}${declare(scope, f.type)})"
     }
-    val b = builtins().random(random)
+    val b = builtins.random(random)
     return "${b.name}(${arguments(scope, b, 1).joinToString("") { "$it, " }}${declare(scope, b.result)})"
 }
 
@@ -212,12 +212,6 @@ private fun Generator.comprehension(scope: Scope, want: Type, depth: Int): Term?
 }
 
 private val COLLECTIONS = listOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(Type.STRING, Type.ANY), Type.objectOf(Type.ANY, Type.ANY))
-
-/**
- * The builtins that a call can use. A deprecated builtin is rare, because it gives a compile error in a module
- * and thus hides the other parts of the program.
- */
-internal fun Generator.builtins(): List<BuiltinSignature> = builtins.filter { !it.deprecated || chance(0.05) }
 
 /** The builtins that have an operator. A call of them is often the operator between the two arguments, for example `(a + b)`. */
 private val OPERATORS = mapOf("plus" to "+", "minus" to "-", "mul" to "*", "div" to "/", "rem" to "%", "and" to "&", "or" to "|",

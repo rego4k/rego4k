@@ -13,23 +13,24 @@ import rego4k.values.Str
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** A builtin function: the types of its [args] and of its [result]. OPA rejects a [deprecated] builtin in a module. */
-data class BuiltinSignature(val name: String, val args: List<Type>, val result: Type, val deprecated: Boolean)
+/** A builtin function: the types of its [args] and of its [result]. */
+data class BuiltinSignature(val name: String, val args: List<Type>, val result: Type)
 
 /**
  * Returns the builtins that the generator calls: each builtin of `opa capabilities --current`, except the builtins of
- * [EXCLUDED]. The types come from OPA, so they are the types that the type checker of OPA uses.
+ * [EXCLUDED] and the deprecated builtins. rego4k does not have the deprecated builtins on purpose (see "Gaps" in
+ * `README.md`), so a call of one of them is not a difference to find. The types come from OPA, so they are the types that the type checker of OPA uses.
  */
 fun capabilities(opa: File): List<BuiltinSignature> {
     val process = ProcessBuilder(opa.absolutePath, "capabilities", "--current").redirectErrorStream(true).start()
     val text = process.inputStream.bufferedReader().readText()
     check(process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0) { "opa capabilities failed: $text" }
     return ((JsonReader.parse(text) as Obj)["builtins"] as Arr).items.map { it as Obj }
-        .filter { b -> EXCLUDED.keys.none { (b["name"] as Str).value.startsWith(it) } }
+        .filter { b -> b["deprecated"] != Bool.TRUE && EXCLUDED.keys.none { (b["name"] as Str).value.startsWith(it) } }
         .map { b ->
             val decl = b["decl"] as Obj
             val args = ((decl["args"] as Arr?)?.items ?: emptyList()).map(::type)
-            BuiltinSignature((b["name"] as Str).value, args, type(decl["result"]!!), b["deprecated"] == Bool.TRUE)
+            BuiltinSignature((b["name"] as Str).value, args, type(decl["result"]!!))
         }
 }
 
