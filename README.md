@@ -33,7 +33,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | [`packages/stdlib`](packages/stdlib/README.md) | `rego4k-stdlib` | OPA's standard library: `Builtins.stdlib`. |
 | [`packages/yaml`](packages/yaml/README.md) | `rego4k-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
-| [`packages/bundles`](packages/bundles/README.md) | `rego4k-bundles` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`). |
+| [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`). |
 | [`.tools/bench`](.tools/bench/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | `.tools/unused-code` | | The check that fails the build if a declaration has no use. |
 

@@ -16,7 +16,7 @@ val rego = Rego(Builtins.stdlib + Builtins.yaml)
 Other parts of rego4k use `yaml.unmarshal` if the engine has it:
 - The parser reads `# METADATA` annotation blocks with it. Without it, a block is a parse error that names `rego4k-yaml`.
 - `http.send` decodes YAML responses with it. Without it, `http.send` does not decode the body.
-- `rego4k-bundles` reads `data.yaml` and `data.yml` files with it.
+- `rego4k-bundles-core` reads `data.yaml` and `data.yml` files with it.
 
 ## Why it is a separate module
 

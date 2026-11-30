@@ -76,7 +76,7 @@ The modules are:
   - Other code uses `yaml.unmarshal` through `BuiltinContext.call` if the engine has it: the parser for `# METADATA`
     (without it, a block is a parse error), `rego.parse_module`, and `http.send` for YAML responses (without it, no decode).
   - The full OPA library is `Builtins.stdlib + Builtins.yaml`. The conformance tests and the bench use it.
-- `packages/bundles` (`rego4k-bundles`): OPA bundles. `Bundle` holds the original text of the files of a bundle, with a type
+- `packages/bundles/core` (`rego4k-bundles-core`): OPA bundles. `Bundle` holds the original text of the files of a bundle, with a type
   for each kind of file: `modules` (`RegoFileName` to `RegoFile`), `dataFiles` (`DataFileName` to `DataFile`) and `manifest`.
   - The packages are layers, from the bottom up: `errors` (`BundleException`), `archives` (`Tar.kt`, a small ustar
     reader and writer), `files` (the kinds of file), `bundles` (`Bundle`), and `shaking` (tree shaking) and `hashing` at the top.

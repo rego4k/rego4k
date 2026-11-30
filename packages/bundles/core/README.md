@@ -1,6 +1,6 @@
-# rego4k-bundles
+# rego4k-bundles-core
 
-`rego4k-bundles` reads and writes OPA bundles. A bundle holds the policy and the data of one deployment.
+`rego4k-bundles-core` reads and writes OPA bundles. A bundle holds the policy and the data of one deployment.
 
 ## Contents
 
@@ -17,14 +17,14 @@ val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
 val shaken = bundle.shake(Rego(Builtins.stdlib + Builtins.yaml), "authz/allow")
 ```
 
-YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [`rego4k-yaml`](../yaml/README.md).
+YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [`rego4k-yaml`](../../yaml/README.md).
 
 ## Why it is a separate module
 
-The engine does not need bundles to evaluate Rego. This module keeps [`rego4k-core`](../core/README.md) tight.
+The engine does not need bundles to evaluate Rego. This module keeps [`rego4k-core`](../../core/README.md) tight.
 If an application does not use bundles, it does not get this code.
 
 ## Dependencies
 
-- [`rego4k-core`](../core/README.md) (`api`).
+- [`rego4k-core`](../../core/README.md) (`api`).
 - No third-party libraries. The module reads and writes `.tar.gz` files with the JDK only.
