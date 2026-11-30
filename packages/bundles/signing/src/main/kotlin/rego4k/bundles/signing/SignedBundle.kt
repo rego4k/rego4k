@@ -22,6 +22,8 @@ import java.nio.file.Path
  *   This includes the files that a [Bundle] ignores, for example `policy.wasm`.
  * - Each file in the signature must be in the bundle.
  *
+ * As in OPA, a `.signatures.json` with no signatures and no plugin, for example `{}` or `null`, is the same as no file.
+ *
  * ```
  * val config = VerificationConfig(mapOf("global_key" to KeyConfig(File("public_key.pem").readText(), "RS256")))
  * val bundle = SignedBundle.read(File("bundle.tar.gz").inputStream(), config, rego)

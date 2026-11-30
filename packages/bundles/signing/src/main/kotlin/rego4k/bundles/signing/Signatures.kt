@@ -1,6 +1,7 @@
 package rego4k.bundles.signing
 
 import rego4k.bundles.errors.BundleException
+import rego4k.bundles.gojson.GoStruct
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.values.*
@@ -19,14 +20,19 @@ internal class Signatures(val tokens: List<String>, val plugin: String) {
     }
 
     companion object {
-        fun parse(text: String): Signatures {
-            val value = try {
-                JsonReader.parse(text) as? Obj
-            } catch (e: JsonReader.JsonError) {
-                throw BundleException("${SignedBundle.SIGNATURES_FILE} is not valid JSON: ${e.message}", e)
-            } ?: throw BundleException("${SignedBundle.SIGNATURES_FILE} is not a JSON object")
-            val tokens = (value["signatures"] as? Arr ?: Arr.EMPTY).map { (it as? Str)?.value ?: throw BundleException("a signature must be a string") }
-            return Signatures(tokens, (value["plugin"] as? Str)?.value ?: "")
+        /**
+         * The signatures in [text], as OPA reads them into its Go struct (see [GoStruct]).
+         * Null if [text] sets no `signatures` and no `plugin`, for example `{}` or `null`. OPA then reads the bundle as unsigned.
+         */
+        fun parse(text: String): Signatures? = try {
+            val struct = GoStruct.of(JsonReader.parseFirst(text), "bundle.SignaturesConfig")
+            val tokens = struct.strings("signatures")
+            val plugin = struct.string("plugin").orEmpty()
+            if (tokens == null && plugin.isEmpty()) null else Signatures(tokens.orEmpty(), plugin)
+        } catch (e: JsonReader.JsonError) {
+            throw BundleException("bundle load failed on signatures decode: ${e.message}", e)
+        } catch (e: BundleException) {
+            throw BundleException("bundle load failed on signatures decode: ${e.message}", e)
         }
     }
 }

@@ -153,4 +153,26 @@ class SignedBundleTest {
         val files = files("RS256") + ("x/.signatures.json" to "{}".toByteArray())
         assertEquals("bundle file \"x/.signatures.json\" must be at the bundle root", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
     }
+
+    @Test
+    fun `a signatures file with no signatures and no plugin is the same as no file`() {
+        for (text in listOf("{}", "null", """{"signatures": null, "plugin": ""}""")) {
+            val files = files("RS256") + (SignedBundle.SIGNATURES_FILE to text.toByteArray())
+            assertEquals("bundle missing .signatures.json file", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
+            SignedBundle.verify(files, verification("RS256").copy(signatureRequired = false), rego)
+        }
+    }
+
+    /** The messages come from OPA 1.23.0. */
+    @Test
+    fun `a signatures file of the wrong type is an error, with the message of Go`() {
+        for ((text, message) in listOf(
+            "\"x\"" to "json: cannot unmarshal string into Go value of type bundle.SignaturesConfig",
+            """{"signatures": "x"}""" to "json: cannot unmarshal string into Go struct field SignaturesConfig.signatures of type []string",
+            """{"signatures": [1]}""" to "json: cannot unmarshal number into SignaturesConfig.signatures.0 of type string",
+        )) {
+            val files = files("RS256") + (SignedBundle.SIGNATURES_FILE to text.toByteArray())
+            assertEquals("bundle load failed on signatures decode: $message", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
+        }
+    }
 }
