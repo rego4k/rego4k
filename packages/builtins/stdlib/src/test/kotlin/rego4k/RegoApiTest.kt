@@ -55,4 +55,14 @@ class RegoApiTest {
         val e = assertThrows<RegoException> { rego.compile(mapOf(RegoFileName("q.rego") to RegoFile("package q\ny := 1 == 1"))) }
         assertEquals("q.rego:2: rego_type_error: undefined function equal", e.fullMessage)
     }
+
+    @Test
+    fun `an unexpected exception in a builtin stops the query with an internal error`() {
+        val rego = Rego(Builtins.of(Builtin("crash", 0) { throw IllegalStateException("bug") }))
+        for (strict in listOf(false, true)) {
+            val e = assertThrows<RegoException> { rego.compile(emptyMap()).query("x := crash()", strictBuiltinErrors = strict) }
+            assertEquals(RegoException.INTERNAL, e.code)
+            assertEquals("crash: java.lang.IllegalStateException: bug", e.message)
+        }
+    }
 }

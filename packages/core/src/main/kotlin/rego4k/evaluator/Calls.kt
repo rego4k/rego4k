@@ -84,6 +84,10 @@ internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: 
  * x := to_number("abc")
  * # Not strict: x is undefined. Strict: the query stops with "to_number: ..." (eval_builtin_error).
  * ```
+ *
+ * Any other [RuntimeException] is a bug in the builtin. The query always stops with `eval_internal_error`, also if it is
+ * not strict. A panic in an OPA builtin stops the evaluation too. An undefined call is not safe here, because
+ * `not deny` would then be true.
  */
 private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, ctx: Ctx, k: ValueContinuation): Boolean {
     val builtin = builtins[name] ?: throw RegoException(RegoException.TYPE, "undefined function $name", call.location)
@@ -101,6 +105,8 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
     } catch (e: ArithmeticException) {
         if (ctx.query.strict) throw RegoException(RegoException.BUILTIN, "$name: ${e.message}", call.location)
         return true
+    } catch (e: RuntimeException) {
+        throw RegoException(RegoException.INTERNAL, "$name: $e", call.location).apply { initCause(e) }
     }
     for (r in results) if (!k(r)) return false
     return true
