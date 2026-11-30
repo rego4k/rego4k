@@ -76,6 +76,11 @@ The modules are:
   - Other code uses `yaml.unmarshal` through `BuiltinContext.call` if the engine has it: the parser for `# METADATA`
     (without it, a block is a parse error), `rego.parse_module`, and `http.send` for YAML responses (without it, no decode).
   - The full OPA library is `Builtins.stdlib + Builtins.yaml`. The conformance tests and the bench use it.
+- `packages/bundles` (`rego4k-bundles`): OPA bundles. `Bundle` holds the text files of a bundle by path.
+  - `Bundle.read` reads a `.tar.gz` (`Tar.kt` is a small ustar reader and writer) or a directory.
+  - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
+  - It does not support v0 Rego, signed bundles or delta bundles. These cause a `BundleException`.
+  - The test resources have a bundle that `opa build` wrote.
 - `bench`: The benchmark (see below).
 - `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
