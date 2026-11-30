@@ -1,7 +1,7 @@
 package rego4k.evaluation
 
 import rego4k.ast.terms.*
-import rego4k.compilation.collectVars
+import rego4k.ast.collectVars
 import rego4k.errors.RegoException
 import rego4k.values.*
 

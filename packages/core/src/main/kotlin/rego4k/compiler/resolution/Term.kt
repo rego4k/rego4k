@@ -1,4 +1,4 @@
-package rego4k.compilation.resolution
+package rego4k.compiler.resolution
 
 import rego4k.errors.RegoException
 import rego4k.ast.Expr

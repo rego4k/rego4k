@@ -1,4 +1,4 @@
-package rego4k.compilation.resolution
+package rego4k.compiler.resolution
 
 /**
  * The local names of a body, and of the bodies that enclose it ([parent]). Each local maps to its unique name.

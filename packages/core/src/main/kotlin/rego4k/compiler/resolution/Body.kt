@@ -1,4 +1,4 @@
-package rego4k.compilation.resolution
+package rego4k.compiler.resolution
 
 import rego4k.ast.Body
 import rego4k.ast.Expr
@@ -12,7 +12,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Var
-import rego4k.compilation.collectVars
+import rego4k.ast.collectVars
 
 // The resolution of bodies and expressions.
 

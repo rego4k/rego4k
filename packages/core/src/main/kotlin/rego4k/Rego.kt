@@ -2,9 +2,9 @@ package rego4k
 
 import rego4k.ast.Module
 import rego4k.builtins.*
-import rego4k.compilation.CompiledPolicy
-import rego4k.compilation.CompiledQuery
-import rego4k.compilation.Compiler
+import rego4k.compiler.compiled.CompiledPolicy
+import rego4k.compiler.compiled.CompiledQuery
+import rego4k.compiler.Compiler
 import rego4k.evaluation.Evaluator
 import rego4k.parsing.RegoParser
 import rego4k.values.*

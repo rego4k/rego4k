@@ -1,12 +1,12 @@
-package rego4k.compilation.resolution
+package rego4k.compiler.resolution
 
 import rego4k.ast.terms.ArrayTerm
 import rego4k.ast.terms.ObjectTerm
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
-import rego4k.compilation.RuleMetadata
-import rego4k.compilation.safety.Safety
+import rego4k.compiler.RuleMetadata
+import rego4k.compiler.safety.Safety
 
 /**
  * Resolves the names in one rule or query. A global (a rule of the package, or an import) becomes its ref.

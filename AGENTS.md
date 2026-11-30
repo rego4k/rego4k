@@ -20,7 +20,7 @@ reader can see that it is correct. We care about these qualities:
 3. **A structure that shows the domain.** A reader must see the concepts of the domain from the file system,
    before they read a line of code.
    - Make a package for each concept, and a file for each class or each part of a concept.
-   - Give files and packages the names of the concepts. For example, `parsing/` and `compilation/resolution/`
+   - Give files and packages the names of the concepts. For example, `parsing/` and `compiler/resolution/`
      have the same structure as `ast/`.
    - Give a package a plural name, for example `values`, `builtins` and `bundles`. A package for a stage of the work
      has the name of the stage: `parsing`, `compilation`, `evaluation`, `shaking`. An abbreviation, such as `ast`, keeps its name.

@@ -4,7 +4,7 @@ import rego4k.yaml.yaml
 import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.builtins.Builtins
-import rego4k.compilation.RuleNode
+import rego4k.compiler.compiled.RuleNode
 import rego4k.stdlib.stdlib
 import java.io.File
 

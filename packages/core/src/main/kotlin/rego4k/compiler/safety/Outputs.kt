@@ -1,4 +1,4 @@
-package rego4k.compilation.safety
+package rego4k.compiler.safety
 
 import rego4k.ast.terms.*
 

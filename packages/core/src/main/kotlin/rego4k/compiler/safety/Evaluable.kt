@@ -1,10 +1,10 @@
-package rego4k.compilation.safety
+package rego4k.compiler.safety
 
 import rego4k.values.Str
 import rego4k.ast.Expr
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
-import rego4k.compilation.collectVars
+import rego4k.ast.collectVars
 
 // Whether a term can be evaluated with the vars that are bound.
 

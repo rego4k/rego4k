@@ -1,6 +1,5 @@
-package rego4k.compilation
+package rego4k.ast
 
-import rego4k.ast.Expr
 import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Every
 import rego4k.ast.exprkinds.Logic

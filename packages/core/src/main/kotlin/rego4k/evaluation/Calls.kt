@@ -3,7 +3,7 @@ package rego4k.evaluation
 import rego4k.ast.*
 import rego4k.ast.terms.*
 import rego4k.builtins.*
-import rego4k.compilation.RuleNode
+import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.values.*
 

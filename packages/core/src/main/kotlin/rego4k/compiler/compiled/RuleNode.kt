@@ -1,4 +1,4 @@
-package rego4k.compilation
+package rego4k.compiler.compiled
 
 /** A node of the rule tree (see [CompiledPolicy]): the rules at one path of the data document, and the child paths. */
 class RuleNode {

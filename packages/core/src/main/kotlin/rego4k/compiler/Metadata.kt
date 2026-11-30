@@ -1,4 +1,4 @@
-package rego4k.compilation
+package rego4k.compiler
 
 import rego4k.values.Arr
 import rego4k.values.Obj

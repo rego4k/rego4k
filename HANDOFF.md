@@ -106,7 +106,7 @@ The modules are:
 
 Each module has a `PackageDependenciesTest` (ArchUnit). It is the documentation of the package dependencies:
 - In core, the packages are layers. From the bottom up, they are `values`, `encodings`, `ast`, `errors`, `builtins`,
-  `parsing`, `compilation`, `evaluation` and `rego4k`. The KDoc of the test tells what each layer may use.
+  `parsing`, `compiled`, `compiler`, `evaluation` and `rego4k`. The KDoc of the test tells what each layer may use.
 - The test of each other module lists the packages of core that the module may use.
 - If you add a dependency between packages, change the test and tell why in its KDoc.
 
@@ -128,7 +128,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/stdlib/s
   - A keyword can start a ref (`not.foo`).
   - `contains(` is a call.
   - `import future.keywords.and|or|not` or `import rego.v2` enables `and`, `or` and `not { }`.
-- `compilation/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (a tree of `RuleNode`s with
+- `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with
   `CompiledRule`s), and queries into a `CompiledQuery`.
   - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`), `Conflicts.kt`,
     `Paths.kt` (data paths of packages and heads), `Vars.kt` (the vars of terms and expressions).

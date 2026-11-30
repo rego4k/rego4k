@@ -1,4 +1,4 @@
-package rego4k.compilation.safety
+package rego4k.compiler.safety
 
 import rego4k.errors.RegoException
 import rego4k.ast.Body
@@ -9,7 +9,7 @@ import rego4k.ast.exprkinds.Logic
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
-import rego4k.compilation.collectVars
+import rego4k.ast.collectVars
 
 /**
  * Orders the expressions of a body for safety: an expression comes after the expressions that bind its vars.

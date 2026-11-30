@@ -1,7 +1,8 @@
-package rego4k.compilation
+package rego4k.compiler
 
 import rego4k.errors.RegoException
 import rego4k.ast.RuleKind
+import rego4k.compiler.compiled.RuleNode
 
 /**
  * Throws a type error if the rules at one path conflict: a function together with a rule that is not a function,

@@ -1,13 +1,18 @@
-package rego4k.compilation
+package rego4k.compiler
 
+import rego4k.ast.collectVars
 import rego4k.ast.Body
 import rego4k.ast.Module
 import rego4k.ast.Rule
-import rego4k.compilation.resolution.Resolver
-import rego4k.compilation.resolution.UniqueNames
-import rego4k.compilation.resolution.resolveDefault
-import rego4k.compilation.resolution.resolveDefined
-import rego4k.compilation.resolution.resolveQuery
+import rego4k.compiler.resolution.Resolver
+import rego4k.compiler.resolution.UniqueNames
+import rego4k.compiler.resolution.resolveDefault
+import rego4k.compiler.resolution.resolveDefined
+import rego4k.compiler.resolution.resolveQuery
+import rego4k.compiler.compiled.CompiledPolicy
+import rego4k.compiler.compiled.CompiledQuery
+import rego4k.compiler.compiled.CompiledRule
+import rego4k.compiler.compiled.RuleNode
 
 /**
  * Compiles parsed modules into a [CompiledPolicy], and queries into a [CompiledQuery].

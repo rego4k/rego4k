@@ -1,7 +1,7 @@
 package rego4k.evaluation
 
 import rego4k.ast.RuleKind
-import rego4k.compilation.RuleNode
+import rego4k.compiler.compiled.RuleNode
 
 /** True if the node has rules that give a value to the data document: all rules that are not functions. */
 internal val RuleNode.hasValueRules get() = rules.any { it.kind != RuleKind.FUNCTION }

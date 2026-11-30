@@ -1,4 +1,4 @@
-package rego4k.compilation
+package rego4k.compiler.compiled
 
 import rego4k.ast.RuleKind
 

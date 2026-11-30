@@ -7,8 +7,8 @@ import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
-import rego4k.compilation.CompiledRule
-import rego4k.compilation.RuleNode
+import rego4k.compiler.compiled.CompiledRule
+import rego4k.compiler.compiled.RuleNode
 import rego4k.values.Str
 import java.util.Collections
 import java.util.IdentityHashMap

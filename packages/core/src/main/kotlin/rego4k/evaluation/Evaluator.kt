@@ -1,9 +1,9 @@
 package rego4k.evaluation
 
 import rego4k.builtins.*
-import rego4k.compilation.CompiledPolicy
-import rego4k.compilation.CompiledQuery
-import rego4k.compilation.RuleNode
+import rego4k.compiler.compiled.CompiledPolicy
+import rego4k.compiler.compiled.CompiledQuery
+import rego4k.compiler.compiled.RuleNode
 import java.util.IdentityHashMap
 import rego4k.values.*
 

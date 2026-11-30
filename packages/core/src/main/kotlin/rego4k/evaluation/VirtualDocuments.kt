@@ -1,6 +1,6 @@
 package rego4k.evaluation
 
-import rego4k.compilation.RuleNode
+import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.values.*
 

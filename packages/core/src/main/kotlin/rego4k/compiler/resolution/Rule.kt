@@ -1,4 +1,4 @@
-package rego4k.compilation.resolution
+package rego4k.compiler.resolution
 
 import rego4k.ast.Expr
 import rego4k.ast.Head
@@ -11,7 +11,7 @@ import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
-import rego4k.compilation.collectVars
+import rego4k.ast.collectVars
 
 // The resolution of rules: the head, the parameters of functions, and the body.
 

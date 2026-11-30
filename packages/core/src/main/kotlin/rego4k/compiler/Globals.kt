@@ -1,4 +1,4 @@
-package rego4k.compilation
+package rego4k.compiler
 
 import rego4k.values.Str
 import rego4k.ast.Module
