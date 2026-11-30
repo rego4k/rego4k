@@ -60,9 +60,11 @@ sealed class Value : Comparable<Value> {
  * Returns `v[key]` as Rego indexes it. Rego indexes an array by integer position and an object by key.
  * Rego indexes a set by membership, and the result is the key itself.
  * If there is no such element, returns null.
+ * As in OPA, the text of an array index must be an integer without an exponent (see [Num.toInt64OrNull]):
+ * `[1, 2][1.0]` is 2, but `[1, 2][1e0]` is undefined.
  */
 fun Value.index(key: Value): Value? = when (this) {
-    is Arr -> (key as? Num)?.toIntOrNull()?.let { if (it in 0..<size) this[it] else null }
+    is Arr -> (key as? Num)?.toInt64OrNull()?.let { if (it in 0..<size) this[it.toInt()] else null }
     is Obj -> this[key]
     is SetV -> if (key in this) key else null
     else -> null
