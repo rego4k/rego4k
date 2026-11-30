@@ -34,13 +34,18 @@ internal fun Evaluator.arityOf(name: String): Int? = policy.functionArity(name) 
 internal fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
     val name = call.opName
     if (name == "print") return k(Bool.TRUE)
-    val args = if (call.args.size > arity) call.args.subList(0, arity) else call.args
-    return evalList(args, ctx, env) { values -> invoke(name, values, call, ctx, k) }
+    if (call.args.size <= arity) return evalList(call.args, ctx, env) { values -> invoke(name, values, call, ctx, null, k) }
+    val output = call.args[arity]
+    val args = call.args.subList(0, arity)
+    if (!canEval(output, env)) return evalList(args, ctx, env) { values -> invoke(name, values, call, ctx, null, k) }
+    return evalList(args + output, ctx, env) { values -> invoke(name, values.dropLast(1), call, ctx, values.last(), k) }
 }
 
 /**
  * Calls the function [name] with the values [args]. First it applies a `with` override of [name], if there is one.
  * Then it calls a user function (a name that starts with `data.`), or else a builtin.
+ * [expected] is the value of the output argument of the call, if it has one that can be evaluated. A user function
+ * uses it (see [callUserFunction]). The caller unifies the result with the output argument in all cases.
  *
  * ```rego
  * count([1, 2]) with count as 7         # Constant override: k(7)
@@ -49,11 +54,11 @@ internal fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: V
  * count([1, 2])                         # callBuiltin
  * ```
  */
-internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: Ctx, k: ValueContinuation): Boolean {
+internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: Ctx, expected: Value?, k: ValueContinuation): Boolean {
     when (val o = ctx.functionOverrides[name]) {
         is FunctionOverride.Constant -> return k(o.value)
         is FunctionOverride.Function -> if (o.name != name) {
-            return invoke(o.name, args, call, ctx.child(functionOverrides = emptyMap()), k)
+            return invoke(o.name, args, call, ctx.child(functionOverrides = emptyMap()), expected, k)
         }
         null -> {}
     }
@@ -61,7 +66,7 @@ internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: 
         val path = name.removePrefix("data.").split('.')
         val node = root.find(path)
         if (node != null && node.hasFunctions) {
-            val v = callUserFunction(path, node, args, ctx) ?: return true
+            val v = callUserFunction(path, node, args, expected, ctx) ?: return true
             return k(v)
         }
     }
@@ -125,14 +130,26 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
  * # limit("small"): the rule has no solution, so the result is the default, 10.
  * ```
  */
-internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, ctx: Ctx): Value? =
-    ctx.functionResults.getOrCompute(path to args) {
+internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, expected: Value?, ctx: Ctx): Value? =
+    ctx.functionResults.getOrCompute(Triple(path, args, expected)) {
         if (!ctx.query.inProgress.add(node)) throw RegoException(RegoException.RECURSION, "function data.${path.joinToString(".")} is recursive")
-        try { functionValue(path, node, args, ctx) } finally { ctx.query.inProgress.remove(node) }
+        try { functionValue(path, node, args, expected, ctx) } finally { ctx.query.inProgress.remove(node) }
     }
 
-/** The value of the function at [path] for [args], or null. See [callUserFunction]. */
-private fun Evaluator.functionValue(path: List<String>, node: RuleNode, args: List<Value>, ctx: Ctx): Value? {
+/**
+ * The value of the function at [path] for [args], or null. See [callUserFunction].
+ *
+ * If the call has an output argument with the value [expected], a branch gives a value only if it is [expected], as in OPA.
+ * OPA unifies the output argument with the value of the head before it evaluates the body. Thus a function that
+ * gives more than one value is not a conflict, if only one of its values is [expected]:
+ * ```rego
+ * f(x) := input.values[_]                 # one value for each item
+ * data.p.f(1, 3)                          # true if 3 is an item: no conflict, as in OPA
+ * data.p.f(1, y)                          # y is unbound: a conflict if input.values has two different items
+ * ```
+ * A branch whose value is not [expected] gives no result, so the next `else` branch or the `default` rule can apply.
+ */
+private fun Evaluator.functionValue(path: List<String>, node: RuleNode, args: List<Value>, expected: Value?, ctx: Ctx): Value? {
     val rules = node.rules.filter { it.kind == RuleKind.FUNCTION }
     var result: Value? = null
     for (r in rules.filter { !it.isDefault }) {
@@ -141,8 +158,9 @@ private fun Evaluator.functionValue(path: List<String>, node: RuleNode, args: Li
             val env = Env()
             unifyItems(branch.head.args!!, args, 0, ctx, env) {
                 evalBody(branch.body, 0, ctx, env) {
-                    any = true
                     evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env) { v ->
+                        if (expected != null && v != expected) return@evalTerm true
+                        any = true
                         if (result != null && result != v) throw RegoException.conflict(
                             r.rule.location, "function data.${path.joinToString(".")} produced conflicting values for the same inputs",
                         )
@@ -156,7 +174,7 @@ private fun Evaluator.functionValue(path: List<String>, node: RuleNode, args: Li
     }
     if (result == null) {
         rules.firstOrNull { it.isDefault }?.let { d ->
-            evalTerm(d.rule.head.value ?: Scalar(Bool.TRUE), ctx, Env()) { result = it; false }
+            evalTerm(d.rule.head.value ?: Scalar(Bool.TRUE), ctx, Env()) { v -> if (expected == null || v == expected) result = v; false }
         }
     }
     return result

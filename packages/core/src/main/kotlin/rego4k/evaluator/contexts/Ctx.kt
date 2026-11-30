@@ -51,6 +51,9 @@ internal class Ctx(
     /** The virtual document of each node. See [virtualDoc]. */
     val virtualDocs = Cache<RuleNode, Value>()
 
-    /** The result of each user function call, by (function path, args). See [callUserFunction]. */
-    val functionResults = Cache<Pair<List<String>, List<Value>>, Value>()
+    /**
+     * The result of each user function call, by (function path, args, expected output). The expected output is null if
+     * the call has no output argument that can be evaluated. See [callUserFunction].
+     */
+    val functionResults = Cache<Triple<List<String>, List<Value>, Value?>, Value>()
 }

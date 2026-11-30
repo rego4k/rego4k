@@ -3154,9 +3154,6 @@ g1-2636/swapped	OPA_ERROR
 g1-2637/in-rule	OPA_ERROR
 g1-2637/original	OPA_ERROR
 g1-2637/reversed	OPA_ERROR
-g1-2639/in-rule	REGO4K_ERROR
-g1-2639/original	REGO4K_ERROR
-g1-2639/withs-reversed	REGO4K_ERROR
 g1-264/in-rule	ERROR_CODES
 g1-264/original	ERROR_CODES
 g1-264/reversed	ERROR_CODES
