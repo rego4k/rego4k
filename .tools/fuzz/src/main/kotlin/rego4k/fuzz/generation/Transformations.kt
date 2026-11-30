@@ -12,6 +12,8 @@ package rego4k.fuzz.generation
  * - `withs-reversed`: the `with` modifiers of each expression in the opposite order. Modifiers on the same path
  *   must keep the last modifier, so this can change the result.
  * - `strict`: no change, but a builtin error stops the query. Then the engines must give the same error and message.
+ * - `layout`: no change, but each rule and the query have line breaks inside their expressions (see `layout/Layout.kt`).
+ *   OPA continues an expression across these line breaks, so the result must not change.
  * - `in-rule`: the query moves into the body of a rule `q` of the main package. The rule compiler and the query compiler must agree.
  */
 val transformations: Map<String, (Program) -> Program?> = mapOf(
@@ -24,6 +26,7 @@ val transformations: Map<String, (Program) -> Program?> = mapOf(
     "swapped" to { p -> p.mapExprs { e -> if (e is Expr.Unification) e.copy(left = e.right, right = e.left) else e }.takeIf { it != p } },
     "withs-reversed" to { p -> p.mapExprs { it.withWiths(it.withs.reversed()) }.takeIf { it != p } },
     "strict" to { p -> p.copy(strict = true) },
+    "layout" to { p -> p.copy(laidOut = true) },
     "in-rule" to { p ->
         val output = "[${p.queryVars.joinToString(", ")}]"
         val rule = Rule("q contains $output", p.query)

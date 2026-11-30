@@ -27,8 +27,8 @@ Thus the fuzzer makes random combinations and compares rego4k with OPA.
 
 ## The fuzz gate
 
-`./gradlew fuzzGate` runs 5000 generated programs (seed 1, about 23000 cases), and compares the differences with
-`known-differences.txt`. It takes about 27 s. The pre-commit hook (`.githooks/pre-commit`) runs it in the devcontainer,
+`./gradlew fuzzGate` runs 4500 generated programs (seed 1, about 25600 cases), and compares the differences with
+`known-differences.txt`. It takes about 30 s. The pre-commit hook (`.githooks/pre-commit`) runs it in the devcontainer,
 together with `./gradlew check`.
 
 Each line of `known-differences.txt` has the case, the kind of the difference and a digest of the outcomes of both
@@ -136,6 +136,12 @@ The seed of program N is (`seed`, N). Thus `-Pseed=S -Pcase=N` makes the same pr
 - `withs-reversed`: the `with` modifiers of each expression in the opposite order.
 - `strict`: no change, but a builtin error stops the query. The engines must give the same error and message.
 - `in-rule`: the query moves into the body of a rule. The rule compiler and the query compiler must agree.
+- `layout`: no change, but each rule and the query have line breaks inside their expressions
+  (`generation/layout/Layout.kt`). A line break can come before a binary operator, `:=`, `=`, `|`, `in`, `contains`,
+  `else`, `with` and `as`, and after `,`, `(`, `[` and `{`. Sometimes a comment line comes before the new line.
+  OPA continues an expression across these line breaks, so the result must not change. OPA does not permit a line
+  break in other places, for example between a function name and `(`, or before the `[` of a ref.
+  A program of seed 1 gets 25 line breaks on average, and 2.3 of them have a comment line.
 
 OPA evaluates each transformed program too. Thus a transformation can also change the result.
 

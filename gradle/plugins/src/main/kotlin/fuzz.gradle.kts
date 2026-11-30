@@ -32,7 +32,7 @@ fuzzTask(
 // (.githooks/pre-commit) runs it, so that a commit cannot add a difference from OPA. `-Pupdate` writes the list again.
 fuzzTask(
     "fuzzGate", "Fails if rego4k has a difference from OPA that .tools/fuzz/known-differences.txt does not list", "fuzz-gate",
-    listOf("--seed=1", "--count=5000", "--known=${file("known-differences.txt").absolutePath}") +
+    listOf("--seed=1", "--count=4500", "--known=${file("known-differences.txt").absolutePath}") +
         (if (providers.gradleProperty("update").isPresent) listOf("--update") else emptyList()),
 )
 

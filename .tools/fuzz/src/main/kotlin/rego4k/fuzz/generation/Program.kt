@@ -1,18 +1,23 @@
 package rego4k.fuzz.generation
 
 import rego4k.fuzz.FuzzCase
+import rego4k.fuzz.generation.layout.layout
 
 /**
  * A generated case: some modules and a query. The terms are Rego text. The expressions, the rules and the `with`
  * modifiers are structured, so that the transformations and the shrinker can change them.
  * [queryVars] are the vars that the query binds at its top level. [input] and [data] are JSON text.
- * If the program is [strict], a builtin error stops the query.
+ * If the program is [strict], a builtin error stops the query. If the program is [laidOut], each rule and the query have
+ * line breaks inside their expressions (see [layout]).
  */
 data class Program(
     val modules: List<Module>, val query: List<Expr>, val queryVars: List<String>, val input: String?, val data: String,
-    val strict: Boolean = false,
+    val strict: Boolean = false, val laidOut: Boolean = false,
 ) {
-    fun case(name: String) = FuzzCase(name, modules.filter { it.rules.isNotEmpty() }.map { it.render() }, render(query), input, data, strict)
+    fun case(name: String): FuzzCase {
+        val text: (String) -> String = if (laidOut) ::layout else { s -> s }
+        return FuzzCase(name, modules.filter { it.rules.isNotEmpty() }.map { it.render(text) }, text(render(query)), input, data, strict)
+    }
 
     companion object {
         /** The main package. The transformation `in-rule` adds its rule to this package. */
@@ -22,7 +27,9 @@ data class Program(
 
 /** A module of the package [pkg]. Each import is the text after `import`, for example `data.lib.util as u`. */
 data class Module(val pkg: String, val imports: List<String>, val rules: List<Rule>) {
-    fun render() = "package $pkg\n\n" + imports.joinToString("") { "import $it\n" } + "\n" + rules.joinToString("\n") { it.render() }
+    /** The text of the module. [text] can change the text of each rule. */
+    fun render(text: (String) -> String) =
+        "package $pkg\n\n" + imports.joinToString("") { "import $it\n" } + "\n" + rules.joinToString("\n") { text(it.render()) }
 }
 
 /** A body, as Rego text: `a; b; c`. */
