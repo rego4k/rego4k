@@ -240,10 +240,27 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    - Add a pure mode to `Rego`, which rejects impure builtins when they are registered.
    - Check if `json.verify_schema` and `json.match_schema` fetch remote schemas. OPA marks them as non-deterministic
      for that reason. If rego4k never fetches, they are pure.
-7. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
+7. **Signed decisions.** Sign the output of a query, so that a reader can prove which policy gave which output for
+   which input, and when. The signed output has these fields:
+   - the output, as JSON;
+   - the timestamp of the query (see "A query result can be reproduced");
+   - the hash of the policy (`Bundle.hash`), the hash of the input and the hash of the data, each of the canonical
+     JSON form that bundle signing uses for structured files;
+   - the query or the entrypoint, and the version of rego4k;
+   - whether the query called an impure builtin. Only the output of a pure query can be reproduced. A pure runtime can
+     refuse to sign the output of an impure query;
+   - the signature, and the key or the authority that signed it.
+
+   Use a JWS, as bundle signing does, so the algorithms, the keys and the verification are the same. The header names
+   the key (`kid`), or holds the certificate chain (`x5c`) or the thumbprint of the certificate (`x5t#S256`). A
+   verifier checks the signature. Then, if it has the policy, the input and the data, it evaluates the query again with
+   the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-bundles-signing` now. Move
+   them to a module that bundle signing and decision signing can both use. Compare the format with existing formats,
+   for example in-toto attestations and DSSE envelopes, before you choose.
+8. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
-8. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+9. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 
