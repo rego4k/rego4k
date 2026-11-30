@@ -1,6 +1,8 @@
 package rego4k.stdlib
 
 import rego4k.builtins.Builtins
+import rego4k.stdlib.cryptography.Cryptography
+import rego4k.stdlib.tokens.Tokens
 
 private val stdlib by lazy {
     Builtins.of(
@@ -16,9 +18,9 @@ private val stdlib by lazy {
                 TimeBuiltins.all +
                 UriBuiltins.all +
                 Extra.all +
-                Jwt.all +
+                Tokens.all +
                 Aws.all +
-                X509.all +
+                Cryptography.all +
                 HttpSend.all +
                 GlobsMatch.all +
                 JsonSchema.all +

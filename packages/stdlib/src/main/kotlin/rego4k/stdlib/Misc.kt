@@ -79,29 +79,6 @@ internal object Misc {
         Num(f(x, y))
     }
 
-    private fun hash(alg: String, s: String) = MessageDigest.getInstance(alg).digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
-
-    private fun hmac(alg: String, msg: String, key: String): String {
-        val mac = Mac.getInstance(alg)
-        mac.init(SecretKeySpec(key.toByteArray().let { if (it.isEmpty()) ByteArray(1).copyOf(0) else it }, alg).let { it })
-        return mac.doFinal(msg.toByteArray()).joinToString("") { "%02x".format(it) }
-    }
-
-    private fun safeHmac(alg: String, msg: String, key: String): String = try {
-        hmac(alg, msg, key)
-    } catch (e: IllegalArgumentException) {
-        // `SecretKeySpec` rejects an empty key. HMAC with an empty key is equal to HMAC with a zero block.
-        val mac = Mac.getInstance(alg)
-        mac.init(SecretKeySpec(ByteArray(1), alg))
-        val blockKey = object : javax.crypto.SecretKey {
-            override fun getAlgorithm() = alg
-            override fun getFormat() = "RAW"
-            override fun getEncoded() = ByteArray(0)
-        }
-        mac.init(blockKey)
-        mac.doFinal(msg.toByteArray()).joinToString("") { "%02x".format(it) }
-    }
-
     // ------------------------------------------------------------ units
 
     private fun parseUnits(s0: String, bytes: Boolean): BigDecimal {
@@ -190,14 +167,6 @@ internal object Misc {
         Builtin("bits.negate", 1) { args ->
             Num(args.num(0).toBigIntegerOrNull()?.not() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number"))
         },
-        Builtin("crypto.md5", 1) { args -> Str(hash("MD5", args.str(0))) },
-        Builtin("crypto.sha1", 1) { args -> Str(hash("SHA-1", args.str(0))) },
-        Builtin("crypto.sha256", 1) { args -> Str(hash("SHA-256", args.str(0))) },
-        Builtin("crypto.hmac.md5", 2) { args -> Str(safeHmac("HmacMD5", args.str(0), args.str(1))) },
-        Builtin("crypto.hmac.sha1", 2) { args -> Str(safeHmac("HmacSHA1", args.str(0), args.str(1))) },
-        Builtin("crypto.hmac.sha256", 2) { args -> Str(safeHmac("HmacSHA256", args.str(0), args.str(1))) },
-        Builtin("crypto.hmac.sha512", 2) { args -> Str(safeHmac("HmacSHA512", args.str(0), args.str(1))) },
-        Builtin("crypto.hmac.equal", 2) { args -> Bool(MessageDigest.isEqual(args.str(0).toByteArray(), args.str(1).toByteArray())) },
         Builtin("units.parse", 1) { args -> Num(parseUnits(args.str(0), false)) },
         Builtin("units.parse_bytes", 1) { args -> Num(parseUnits(args.str(0), true)) },
         Builtin("semver.is_valid", 1) { args -> Bool((args[0] as? Str)?.value?.let { semverRe.matches(it) } ?: false) },

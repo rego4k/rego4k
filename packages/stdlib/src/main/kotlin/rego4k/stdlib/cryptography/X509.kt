@@ -1,4 +1,4 @@
-package rego4k.stdlib
+package rego4k.stdlib.cryptography
 
 import java.math.BigInteger
 import java.security.interfaces.ECPrivateKey
@@ -10,6 +10,8 @@ import java.util.Base64
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.go.GoUrl
+import rego4k.stdlib.keys.Der
+import rego4k.stdlib.keys.Keys
 
 /** The `crypto.x509.*` and `crypto.parse_private_keys` builtins. They produce JSON with the Go shape (`x509.Certificate`, `pkix.Name`, JWK). */
 internal object X509 {
