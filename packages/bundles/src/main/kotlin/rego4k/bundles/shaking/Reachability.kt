@@ -1,5 +1,7 @@
 package rego4k.bundles.shaking
 
+import rego4k.RegoFileName
+import rego4k.ast.Span
 import rego4k.ast.terms
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
@@ -51,6 +53,10 @@ internal class Reachability(private val root: RuleNode) {
         }
         reachAll(node)
     }
+
+    /** The spans of the reachable rules, by the module that holds them. */
+    fun keptSpans(): Map<RegoFileName, Set<Span>> = rules.map { it.rule }
+        .groupBy { RegoFileName(it.location!!.file) }.mapValues { (_, rules) -> rules.mapNotNull { it.span }.toSet() }
 
     /** True if a rule can define [path]: a rule at a node from the root to [path], or a rule below [path]. */
     fun hasRules(path: List<String>): Boolean {

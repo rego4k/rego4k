@@ -150,4 +150,22 @@ class ShakeTest {
         assertEquals(setOf(RegoFileName("authz/policy.rego"), RegoFileName("lib/roles.rego"), RegoFileName("lib/time.rego")), shaken.modules.keys)
         assertEquals(RegoFile(authz), shaken.modules[RegoFileName("authz/policy.rego")])
     }
+
+    private val meta = "# METADATA\n# title: Authorization\n# scope: subpackages\npackage authz\n\nunused := 1\n"
+
+    @Test
+    fun `if a kept rule calls rego metadata chain, the package annotations above it stay`() {
+        val policy = "package authz.rules\n\nallow if \"Authorization\" in {a.annotations.title | some a in rego.metadata.chain()}\n"
+        val bundle = Bundle.of(mapOf("authz/meta.rego" to meta, "authz/rules/policy.rego" to policy))
+        val shaken = bundle.shake(rego, "authz/rules/allow")
+        assertEquals(RegoFile("# METADATA\n# title: Authorization\n# scope: subpackages\npackage authz\n"), shaken.modules[RegoFileName("authz/meta.rego")])
+        assertEquals(Bool.TRUE, shaken.compile(rego).eval("data.authz.rules.allow"))
+    }
+
+    @Test
+    fun `if no kept rule calls rego metadata chain, the package annotations do not stay`() {
+        val policy = "package authz.rules\n\nallow := true\n"
+        val shaken = Bundle.of(mapOf("authz/meta.rego" to meta, "authz/rules/policy.rego" to policy)).shake(rego, "authz/rules/allow")
+        assertEquals(setOf(RegoFileName("authz/rules/policy.rego")), shaken.modules.keys)
+    }
 }

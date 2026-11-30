@@ -10,7 +10,8 @@ import rego4k.ast.terms
 import rego4k.values.Str
 
 /**
- * The source text of [file] (parsed as [module]) with only the rules whose spans are in [kept]. If no rule is in [kept], returns null.
+ * The source text of [file] (parsed as [module]) with only the rules whose spans are in [kept].
+ * If no rule is in [kept], returns null, or only the package declaration if [keepPackage] is true.
  *
  * The text has these parts, with a blank line between them:
  * 1. The text from the start of the file to the end of the `package` declaration.
@@ -19,10 +20,10 @@ import rego4k.values.Str
  *
  * The text does not depend on the rules that are not kept. Thus a change to an unreachable rule does not change it.
  */
-internal fun shakenSource(file: RegoFile, module: Module, kept: Set<Span>): RegoFile? {
+internal fun shakenSource(file: RegoFile, module: Module, kept: Set<Span>, keepPackage: Boolean): RegoFile? {
     val source = file.source
     val rules = module.rules.filter { it.span in kept }
-    if (rules.isEmpty()) return null
+    if (rules.isEmpty() && !keepPackage) return null
     val names = rules.flatMap { rule -> rule.terms().filterIsInstance<Var>().map { it.name } }.toSet()
     val imports = module.imports.filter { it.changesLanguage() || it.name() in names }
     val parts = listOf(source.substring(0, module.packageSpan!!.end)) +

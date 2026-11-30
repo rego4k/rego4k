@@ -2,8 +2,6 @@ package rego4k.bundles.shaking
 
 import rego4k.Rego
 import rego4k.errors.RegoException
-import rego4k.RegoFileName
-import rego4k.ast.Span
 import rego4k.bundles.Bundle
 import rego4k.bundles.errors.BundleException
 import rego4k.bundles.files.DataFile
@@ -41,8 +39,8 @@ import rego4k.bundles.files.DataFileName
  * Use the builtins of [rego] for the bundle: the parser needs `yaml.unmarshal` for `# METADATA` blocks,
  * and YAML data files need `yaml.unmarshal` and `yaml.marshal`.
  *
- * `rego.metadata.chain()` gives the annotations of the packages above a rule. If such an annotation is in a module
- * that has no reachable rule, the shaken bundle does not include it.
+ * If a kept rule calls `rego.metadata.chain()`, the shaken bundle also keeps the package annotations that the chain
+ * can include. See [reachMetadataChains].
  */
 fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
     val parsed = parse(rego)
@@ -55,10 +53,11 @@ fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
         reachability.reach(path)
     }
 
-    val kept: Map<RegoFileName, Set<Span>> = reachability.rules.map { it.rule }
-        .groupBy { RegoFileName(it.location!!.file) }.mapValues { (_, rules) -> rules.mapNotNull { it.span }.toSet() }
+    val packageDeclarations = reachability.reachMetadataChains(parsed)
+
+    val kept = reachability.keptSpans()
     val shakenModules = parsed.mapNotNull { (name, module) ->
-        shakenSource(modules.getValue(name), module, kept[name].orEmpty())?.let { name to it }
+        shakenSource(modules.getValue(name), module, kept[name].orEmpty(), keepPackage = name in packageDeclarations)?.let { name to it }
     }.toMap()
     val shakenDataFiles = dataFiles.mapNotNull { (name, file) -> shakenDataFile(rego, name, file, reachability.dataPaths)?.let { name to it } }.toMap()
     return Bundle(shakenModules, shakenDataFiles, manifest).also { it.check(rego) }
