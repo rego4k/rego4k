@@ -128,6 +128,8 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
 
     private fun expr(e: Expr): List<Expr> {
         val support = mutableListOf<Expr>()
+        // OPA replaces the expression after it moves the calls of the `with` values into expressions of their own.
+        metadata?.replace(e)?.let { replaced -> e.with.forEach { term(it.value, e.location, support) }; return support + expr(replaced) }
         val withs = e.with.map { w ->
             val value = term(w.value, e.location, support)
             val rewritten = !inQuery || scopes.size == 1
@@ -140,7 +142,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         }
         val extras = mutableListOf<Expr>()
         val kind = when (val k = e.kind) {
-            is TermExpr -> when (val t = metadata?.let { m -> (k.term as? Call)?.let(m::replace) } ?: k.term) {
+            is TermExpr -> when (val t = k.term) {
                 is Call -> TermExpr(Call(operator(t.op), t.args.map { term(if (t.opName == "print") printArg(it, e.location) else it, e.location, extras) }, t.location))
                 else -> TermExpr(term(t, e.location, extras))
             }

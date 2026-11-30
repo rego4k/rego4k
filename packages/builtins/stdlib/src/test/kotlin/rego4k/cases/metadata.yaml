@@ -57,3 +57,31 @@ cases:
     q if { rego.metadata.rule() }
   query: "x := data.p.q"
   want_result: [{"x":true}]
+- note: "metadata/a call of rego.metadata.* loses its not and its with modifiers"
+  modules:
+  - |
+    package p
+
+    q if { not rego.metadata.rule() }
+    r contains x if { some x in [1]; not rego.metadata.chain() }
+    s if { rego.metadata.rule(x) with input as 1; x == {} }
+  query: "data.p = x"
+  want_result: [{"x": {"q": true, "r": [1], "s": true}}]
+- note: "metadata/a call in a with value of rego.metadata.* stays"
+  modules:
+  - |
+    package p
+
+    q if { rego.metadata.rule() with input as to_number("a") }
+    r if { rego.metadata.rule() with input as data.nope }
+  query: "data.p = x"
+  want_result: [{"x": {"r": true}}]
+- note: "metadata/a call in a with value of rego.metadata.* must be safe"
+  modules:
+  - |
+    package p
+
+    q if { rego.metadata.rule() with input as count(unbound) }
+  query: "data.p = x"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var unbound is unsafe"

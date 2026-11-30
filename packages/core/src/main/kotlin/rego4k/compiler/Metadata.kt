@@ -6,6 +6,9 @@ import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.ast.Module
 import rego4k.ast.Rule
+import rego4k.ast.Expr
+import rego4k.ast.exprkinds.Not
+import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
@@ -34,6 +37,20 @@ internal class RuleMetadata(private val chain: Value, private val rule: Value) {
             1 -> Call(Ref(Var("eq"), emptyList()), listOf(call.args[0], Scalar(value)), call.location)
             else -> null
         }
+    }
+
+    /**
+     * The expression that replaces [e] in the rule, or null if [e] is not a call of `rego.metadata.chain` or
+     * `rego.metadata.rule`. As in OPA, the new expression has no `not` and no `with` modifiers.
+     *
+     * ```rego
+     * not rego.metadata.rule()                 # {}: a rule without annotations
+     * rego.metadata.rule(x) with input as 1    # x = {}
+     * ```
+     */
+    fun replace(e: Expr): Expr? {
+        val call = ((e.kind as? Not)?.expr ?: e).let { (it.kind as? TermExpr)?.term as? Call } ?: return null
+        return replace(call)?.let { Expr(TermExpr(it), location = e.location) }
     }
 }
 
