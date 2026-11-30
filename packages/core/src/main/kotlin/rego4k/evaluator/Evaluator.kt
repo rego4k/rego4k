@@ -64,7 +64,7 @@ class Evaluator internal constructor(
     /**
      * Evaluates [query] and returns one map of bindings for each solution, in the order of the solutions.
      * A map holds only the result vars that the solution binds. As in OPA, two solutions with the same bindings give
-     * two maps.
+     * two maps. A `false` value of an expression does not stop the query at once, as in OPA's `rego` package (see [evalQuery]).
      *
      * ```rego
      * x := [1, 2, 2][_]
@@ -80,7 +80,7 @@ class Evaluator internal constructor(
         )
         val env = Env()
         val results = ArrayList<Map<String, Value>>()
-        evalBody(query.body, 0, ctx, env) {
+        evalQuery(query.body, 0, 0, ctx, env) {
             val row = LinkedHashMap<String, Value>()
             for (v in query.resultVars) env[v]?.let { row[v] = it }
             results += row

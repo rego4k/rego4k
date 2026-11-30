@@ -1,0 +1,26 @@
+# A query, as OPA's `rego` package evaluates it (`rewriteQueryToCaptureValue`): OPA captures the value of each
+# expression that is a term or a call without an output argument. A `false` value does not stop the query at once:
+# OPA checks the captured values after the last expression.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "queries/an error after a false expression"
+  query: "false; x := 1 / 0"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "queries/an error after a false rule"
+  modules:
+  - |
+    package p
+    r := false
+  query: "data.p.r; x := 1 / 0"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "queries/a false expression gives no result"
+  query: "false; x := 1"
+  want_result: []
+- note: "queries/an undefined expression stops the query"
+  query: "input.nope; x := 1 / 0"
+  strict_error: true
+  want_result: []
