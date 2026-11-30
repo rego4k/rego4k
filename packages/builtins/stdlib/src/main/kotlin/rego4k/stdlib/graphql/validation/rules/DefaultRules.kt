@@ -1,6 +1,5 @@
 package rego4k.stdlib.graphql.validation.rules
 
-import rego4k.stdlib.graphql.validation.Rule
 import rego4k.stdlib.graphql.validation.rules.arguments.KnownArgumentNames
 import rego4k.stdlib.graphql.validation.rules.arguments.ProvidedRequiredArguments
 import rego4k.stdlib.graphql.validation.rules.arguments.UniqueArgumentNames

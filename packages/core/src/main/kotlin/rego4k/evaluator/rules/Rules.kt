@@ -2,7 +2,6 @@ package rego4k.evaluator.rules
 
 import rego4k.ast.*
 import rego4k.ast.terms.*
-import rego4k.compiler.compiled.CompiledRule
 import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.values.*
