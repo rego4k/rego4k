@@ -24,6 +24,8 @@ reader can see that it is correct. We care about these qualities:
      have the same structure as `ast/`.
    - Give a new package a plural name, for example `values` and `bundles`.
    - If a file gets long, or if it holds more than one concept, divide it.
+   - Do not use a `resources` source set. Put a file that code or a test reads next to the Kotlin file that reads it,
+     and read it by its path. Gradle runs tests and `JavaExec` tasks in the directory of the module.
 4. **No dead code.** Delete code that nothing uses. Do not keep code "in case". The git history keeps it.
    - `./gradlew check` fails if a declaration has no use (`.tools/unused-code`). A use in a test counts:
      test each public declaration that the library code does not use.

@@ -147,7 +147,8 @@ fun main(argv: Array<String>) {
         "cases" to Arr(rows),
     )
 
-    val template = object {}.javaClass.getResource("/report.html")!!.readText()
+    // The template is next to this file. Gradle runs the bench in the directory of the bench module.
+    val template = File("src/main/kotlin/rego4k/bench/report.html").readText()
     val d3 = ZipFile(File(args.toolsDir, "d3.jar")).use { z ->
         val e = z.entries().asSequence().first { it.name.endsWith("/dist/d3.min.js") }
         z.getInputStream(e).readAllBytes().toString(Charsets.UTF_8)
