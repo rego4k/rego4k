@@ -18,13 +18,7 @@ import rego4k.values.*
  * data.example.f         # 2, for `f(x, y) := x + y` in `package example`
  * ```
  */
-internal fun Evaluator.arityOf(name: String): Int? {
-    if (name.startsWith("data.")) {
-        val node = root.find(name.removePrefix("data.").split('.'))
-        node?.rules?.firstOrNull { it.kind == RuleKind.FUNCTION }?.let { return it.arity }
-    }
-    return builtins[name]?.arity
-}
+internal fun Evaluator.arityOf(name: String): Int? = policy.functionArity(name) ?: builtins[name]?.arity
 
 /**
  * Evaluates the first [arity] args of [call] and calls the function with each combination of their values.

@@ -46,8 +46,10 @@ class Compiler(private val builtinArity: (String) -> Int?) {
         return CompiledPolicy(root)
     }
 
-    fun compileQuery(body: Body): CompiledQuery {
-        val resolved = Resolver(emptyMap(), builtinArity, names).resolveQuery(body)
+    /** Compiles a query against [policy]. The arities of the functions of [policy] show the output argument of a call. */
+    fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery {
+        val arity = { name: String -> policy.functionArity(name) ?: builtinArity(name) }
+        val resolved = Resolver(emptyMap(), arity, names).resolveQuery(body)
         val vars = linkedSetOf<String>()
         resolved.forEach { collectVars(it, vars, deep = false, declarations = true) }
         return CompiledQuery(resolved, vars.filter { !it.contains("$") })

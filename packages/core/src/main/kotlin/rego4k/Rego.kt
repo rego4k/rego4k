@@ -53,7 +53,7 @@ class Rego(private val builtins: Builtins = Builtins.NONE) {
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
 
         /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
-        fun prepare(query: String): Prepared = Prepared(Compiler(::arity).compileQuery(RegoParser.parseQuery(query)))
+        fun prepare(query: String): Prepared = Prepared(Compiler(::arity).compileQuery(RegoParser.parseQuery(query), compiled))
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
             fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false): List<Map<String, Value>> =

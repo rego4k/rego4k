@@ -48,6 +48,17 @@ class OpaResultsTest {
         assertResult("""[{"x":{"a":{}}}]""", "x := data with data.a.b as 1 with data.a as {}", rule)
     }
 
+    @Test
+    fun `a query binds the output argument of a user function`() {
+        val module = "package example\n\ng(x, y) := x + y\n"
+        assertResult("""[{"z":5}]""", "data.example.g(2, 3, z)", module)
+        assertResult("[]", "z := 3; data.example.g(2, 3, z)", module)
+        assertResult("""[{"z":5}]""", "z := 5; data.example.g(2, 3, z)", module)
+        assertResult("[]", "data.example.g(2, 3, 6)", module)
+        assertResult("""[{"y":[5]}]""", "y := [z | data.example.g(2, 3, z)]", module)
+        assertResult("""[{"a":[1,2],"i":0,"z":4},{"a":[1,2],"i":1,"z":5}]""", "a := [1, 2]; data.example.g(a[i], 3, z)", module)
+    }
+
     private fun assertResult(expectedJson: String, query: String, module: String? = null, data: String = "{}") {
         val modules = module?.let { mapOf(RegoFileName("p.rego") to RegoFile(it)) } ?: emptyMap()
         val results = Rego(Builtins.stdlib).compile(modules).query(query, data = JsonReader.parse(data), strictBuiltinErrors = true)
