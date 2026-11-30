@@ -3,6 +3,7 @@ package rego4k.bundles
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.file.Path
+import java.util.zip.GZIPOutputStream
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.inputStream
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir
 import rego4k.Rego
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
+import rego4k.bundles.archives.Tar
 import rego4k.bundles.errors.BundleException
 import rego4k.bundles.files.DataFileName
 import rego4k.stdlib.stdlib
@@ -92,5 +94,23 @@ class BundleTest {
         assertThrows<BundleException> { Bundle.of(mapOf("patch.json" to "{}")) }
         assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to """{"rego_version": 0}""", "a.rego" to "package a\n")) }
         assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to """{"file_rego_versions": {"/a.rego": 0}}""", "a.rego" to "package a\n")) }
+    }
+
+    @Test
+    fun `a manifest, a signature file and a patch file must be at the root, as in OPA`() {
+        for (path in listOf("x/.manifest", "x/.signatures.json", "x/patch.json")) {
+            assertEquals("bundle file \"$path\" must be at the bundle root", assertThrows<BundleException> { Bundle.of(mapOf(path to "{}")) }.message)
+        }
+        assertEquals(listOf(listOf("q")), Bundle.of(mapOf("a/../.manifest" to """{"roots": ["q"]}""")).roots.paths)
+        val e = assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to "{}", "a/../.manifest" to "{}")) }
+        assertEquals("bundle contains multiple manifest files: \".manifest\" and \"a/../.manifest\"", e.message)
+    }
+
+    @Test
+    fun `two entries with the same path in a tar archive are an error`() {
+        val one = ByteArrayOutputStream().also { Tar.write(mapOf("a/data.json" to """{"v": 1}""".toByteArray()), it) }.toByteArray()
+        val two = ByteArrayOutputStream().also { Tar.write(mapOf("./a/data.json" to """{"w": 2}""".toByteArray()), it) }.toByteArray()
+        val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(one.copyOf(one.size - 1024) + two) } }.toByteArray()
+        assertEquals("the bundle has two files at the path a/data.json", assertThrows<BundleException> { Bundle.read(ByteArrayInputStream(gz)) }.message)
     }
 }

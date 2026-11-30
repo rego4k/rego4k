@@ -147,4 +147,10 @@ class SignedBundleTest {
         assertEquals("bundle missing .signatures.json file", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
         SignedBundle.verify(files, verification("RS256").copy(signatureRequired = false), rego)
     }
+
+    @Test
+    fun `a signature file that is not at the root is an error`() {
+        val files = files("RS256") + ("x/.signatures.json" to "{}".toByteArray())
+        assertEquals("bundle file \"x/.signatures.json\" must be at the bundle root", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
+    }
 }

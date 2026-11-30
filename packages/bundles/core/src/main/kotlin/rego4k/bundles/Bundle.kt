@@ -13,6 +13,7 @@ import rego4k.bundles.files.DataFile
 import rego4k.bundles.files.DataFileName
 import rego4k.bundles.files.Manifest
 import rego4k.bundles.files.Roots
+import rego4k.bundles.files.isRootFile
 import rego4k.values.*
 import java.io.InputStream
 import java.io.OutputStream
@@ -97,11 +98,12 @@ data class Bundle(
          */
         fun of(files: Map<String, String>): Bundle {
             for (path in files.keys) {
-                val name = path.substringAfterLast('/')
-                if (name == ".signatures.json") throw BundleException("$path: to read a signed bundle, verify it with rego4k-bundles-signing")
-                if (name == "patch.json") throw BundleException("delta bundles are not supported: $path")
+                if (isRootFile(path, ".signatures.json")) throw BundleException("$path: to read a signed bundle, verify it with rego4k-bundles-signing")
+                if (isRootFile(path, "patch.json")) throw BundleException("delta bundles are not supported: $path")
             }
-            val manifest = files[Manifest.FILE_NAME]?.let { Manifest(it) }
+            val manifests = files.filterKeys { isRootFile(it, Manifest.FILE_NAME) }
+            if (manifests.size > 1) throw BundleException("bundle contains multiple manifest files: ${manifests.keys.joinToString(" and ") { "\"$it\"" }}")
+            val manifest = manifests.values.singleOrNull()?.let { Manifest(it) }
             val modules = files.filterKeys { it.endsWith(".rego") }
             for (path in modules.keys) {
                 if (manifest?.regoVersion(path) == 0L) throw BundleException("v0 Rego is not supported. rego4k supports only Rego v1: $path")
@@ -122,7 +124,7 @@ data class Bundle(
          */
         fun isBundleFile(path: String): Boolean {
             val name = path.substringAfterLast('/')
-            return path == Manifest.FILE_NAME || name.endsWith(".rego") || DataFileName.isDataFile(path) || name == ".signatures.json" || name == "patch.json"
+            return name == Manifest.FILE_NAME || name.endsWith(".rego") || DataFileName.isDataFile(path) || name == ".signatures.json" || name == "patch.json"
         }
 
         /** [data] with the document of [name] at the path of its directory. Two objects merge. Other values at the same path are a conflict. */

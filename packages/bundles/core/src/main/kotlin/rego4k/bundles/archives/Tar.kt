@@ -16,9 +16,9 @@ import rego4k.bundles.errors.BundleException
 internal object Tar {
     private const val BLOCK = 512
 
-    /** The regular files of the archive, by path. */
-    fun read(input: InputStream): Map<String, ByteArray> {
-        val files = linkedMapOf<String, ByteArray>()
+    /** The regular files of the archive, with their paths, in the order of the archive. A path can occur more than one time. */
+    fun read(input: InputStream): List<Pair<String, ByteArray>> {
+        val files = mutableListOf<Pair<String, ByteArray>>()
         var longName: String? = null
         while (true) {
             val header = input.readNBytes(BLOCK)
@@ -28,7 +28,7 @@ internal object Tar {
             input.skipNBytes((BLOCK - size % BLOCK) % BLOCK)
             when (header[156].toInt().toChar()) {
                 '0', '\u0000' -> {
-                    files[longName ?: name(header)] = content
+                    files += (longName ?: name(header)) to content
                     longName = null
                 }
                 'x' -> longName = paxPath(content) ?: longName

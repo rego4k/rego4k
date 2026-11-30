@@ -1,0 +1,32 @@
+package rego4k.bundles.files
+
+import rego4k.bundles.errors.BundleException
+
+/**
+ * The shortest path that names the same file as [path], as Go's `path.Clean` gives it, but with no `.` for an empty path.
+ * It removes each empty name and each `.`, and each `..` with the name before it: `a//./b/../c` is `a/c`.
+ */
+internal fun cleanPath(path: String): String {
+    val rooted = path.startsWith("/")
+    val names = ArrayDeque<String>()
+    for (name in path.split('/')) {
+        when {
+            name.isEmpty() || name == "." -> {}
+            name != ".." -> names.addLast(name)
+            names.isNotEmpty() && names.last() != ".." -> names.removeLast()
+            !rooted -> names.addLast(name)
+        }
+    }
+    return (if (rooted) "/" else "") + names.joinToString("/")
+}
+
+/**
+ * True if [path] is the file [name] at the root of a bundle, for example `.manifest` or `./.manifest`.
+ * If [path] has the name [name] in an other directory, for example `x/.manifest`, this function throws a
+ * [BundleException], as OPA does.
+ */
+internal fun isRootFile(path: String, name: String): Boolean {
+    if (path.substringAfterLast('/') != name) return false
+    if (cleanPath("/$path") != "/$name") throw BundleException("bundle file \"$path\" must be at the bundle root")
+    return true
+}

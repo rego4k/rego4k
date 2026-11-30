@@ -1,5 +1,6 @@
 package rego4k.bundles.archives
 
+import rego4k.bundles.errors.BundleException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
@@ -18,8 +19,17 @@ import kotlin.io.path.readBytes
  * Signature verification needs them, because a signature covers all the files.
  */
 object BundleArchive {
-    /** The files of a `.tar.gz` file. */
-    fun read(input: InputStream): Map<String, ByteArray> = Tar.read(GZIPInputStream(input)).mapKeys { normalize(it.key) }
+    /**
+     * The files of a `.tar.gz` file. If two entries have the same path, this function throws a [BundleException].
+     * OPA reads both entries: it merges two data files, and it rejects two modules or two manifests.
+     */
+    fun read(input: InputStream): Map<String, ByteArray> {
+        val files = linkedMapOf<String, ByteArray>()
+        for ((path, content) in Tar.read(GZIPInputStream(input))) {
+            if (files.put(normalize(path), content) != null) throw BundleException("the bundle has two files at the path ${normalize(path)}")
+        }
+        return files
+    }
 
     /** The regular files of a directory. As OPA does, it ignores a symbolic link, also a link to a file or a directory. */
     fun read(dir: Path): Map<String, ByteArray> = Files.walk(dir).use { paths ->

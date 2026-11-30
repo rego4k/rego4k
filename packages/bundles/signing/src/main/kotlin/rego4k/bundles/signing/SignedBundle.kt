@@ -42,6 +42,7 @@ object SignedBundle {
     /** Verifies the [files] of a bundle, by path, and returns the bundle. */
     fun verify(files: Map<String, ByteArray>, config: VerificationConfig, rego: Rego): Bundle {
         val contents = files - SIGNATURES_FILE
+        val bundle = Bundle.of(contents.filterKeys { Bundle.isBundleFile(it) }.mapValues { String(it.value) })
         val signatures = files[SIGNATURES_FILE]?.let { Signatures.parse(String(it)) }
         if (signatures == null) {
             if (config.signatureRequired) throw BundleException("bundle missing $SIGNATURES_FILE file")
@@ -50,7 +51,7 @@ object SignedBundle {
                 ?: throw BundleException("no verifier exists under id ${signatures.plugin}")
             checkFiles(contents, verifier.verify(signatures.tokens, config).toMutableMap(), config, rego)
         }
-        return Bundle.of(contents.filterKeys { Bundle.isBundleFile(it) }.mapValues { String(it.value) })
+        return bundle
     }
 
     private fun checkFiles(files: Map<String, ByteArray>, signed: MutableMap<String, FileInfo>, config: VerificationConfig, rego: Rego) {
