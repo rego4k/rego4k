@@ -74,8 +74,9 @@ internal object GoFmt {
                     'O' -> signed("0o" + a.v.abs().toString(8), a.v.signum() < 0, plus, space)
                     'x' -> signed((if (sharp) "0x" else "") + a.v.abs().toString(16), a.v.signum() < 0, plus, space)
                     'X' -> signed((if (sharp) "0X" else "") + a.v.abs().toString(16).uppercase(), a.v.signum() < 0, plus, space)
-                    'c' -> String(Character.toChars(a.v.toInt()))
-                    'q' -> "'" + String(Character.toChars(a.v.toInt())) + "'"
+                    // `big.Int` does not format the verbs of a rune.
+                    'c', 'q' -> if (a.v.bitLength() >= 64) "%!$verb(big.Int=${a.v})"
+                    else String(Character.toChars(rune(a.v.toLong()))).let { if (verb == 'q') "'$it'" else it }
                     'e', 'E', 'f', 'F', 'g', 'G' -> formatFloat(a.v.toDouble(), verb, prec, plus, space, sharp)
                     else -> "%!$verb(${typeName(a)}=${a.v})"
                 }
@@ -110,6 +111,9 @@ internal object GoFmt {
         }
         return sb.toString()
     }
+
+    /** The rune that Go's `%c` and `%q` write for an int64. A value that is not a Unicode scalar value gives U+FFFD. */
+    private fun rune(v: Long): Int = if (v in 0..0x10FFFF && v !in 0xD800..0xDFFF) v.toInt() else 0xFFFD
 
     private fun signed(digits: String, neg: Boolean, plus: Boolean, space: Boolean): String {
         val d = digits.removePrefix("-")

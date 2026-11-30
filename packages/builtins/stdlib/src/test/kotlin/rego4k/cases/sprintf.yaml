@@ -1,0 +1,19 @@
+# The `sprintf` builtin (Go's `fmt.Sprintf`). The expected results come from OPA 1.23.0.
+cases:
+- note: "sprintf/%c of a value that is not a Unicode scalar value gives U+FFFD"
+  query: "a := sprintf(\"%c\", [-1]); b := sprintf(\"%c\", [1114112]); c := sprintf(\"%c\", [55296]); d := sprintf(\"%c\", [-9223372036854775808])"
+  want_result:
+  - a: "�"
+    b: "�"
+    c: "�"
+    d: "�"
+- note: "sprintf/%q of a value that is not a Unicode scalar value gives U+FFFD"
+  query: "a := sprintf(\"%q\", [-1]); b := sprintf(\"%q\", [55296])"
+  want_result:
+  - a: "'�'"
+    b: "'�'"
+- note: "sprintf/%c and %q of a big integer are bad verbs"
+  query: "a := sprintf(\"%c\", [99999999999999999999]); b := sprintf(\"%q\", [18446744073709551615])"
+  want_result:
+  - a: "%!c(big.Int=99999999999999999999)"
+    b: "%!q(big.Int=18446744073709551615)"
