@@ -38,11 +38,14 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - Third-party crypto and GraphQL dependencies are still not permitted.
 - `./gradlew test` passes:
   - **All 2538 OPA v1.23.0 cases pass** in approximately 3 s.
+  - `OpaConformanceTest` runs all the cases two times: with `Builtins.stdlib + Builtins.yaml`, and with
+    `Builtins.re2` added. The cases in `cases/re2/` run only with RE2. The report puts `re2:` before the id of a case of the second run.
   - `RegoApiTest` passes. It has round trips with Jackson, Gson and Moshi, and a custom builtin.
   - Each run writes `packages/builtins/stdlib/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
 - Debug helpers:
   - `./gradlew -q opaCase -Pnote='<regex on note>'` shows the compiled rules and the failure for each case whose note matches the regex.
   - `./gradlew -q regoEval -Pq='<query>'` evaluates a query with strict errors.
+- Only `rego4k-builtins-re2` depends on re2j.
 - Only `rego4k-builtins-yaml` depends on `snakeyaml-engine` (CVE surface). The parser reads `# METADATA` with the `yaml.unmarshal` builtin of the engine, so annotations need that module.
 - Some builtins are partial ports by intention. They pass the suite, but they are not complete re-implementations:
   - graphql.*: The gqlparser parser is complete. The validation implements only the core rules.
@@ -76,6 +79,12 @@ The modules are:
   - Other code uses `yaml.unmarshal` through `BuiltinContext.call` if the engine has it: the parser for `# METADATA`
     (without it, a block is a parse error), `rego.parse_module`, and `http.send` for YAML responses (without it, no decode).
   - The full OPA library is `Builtins.stdlib + Builtins.yaml`. The conformance tests and the bench use it.
+- `packages/builtins/re2` (`rego4k-builtins-re2`): `Builtins.re2`, the builtins that compile a regex, with re2j (RE2) as the engine.
+  - `Builtins.stdlib` uses `java.util.regex`. Its syntax, its semantics and its running time are not Go's. With
+    `Builtins.stdlib + Builtins.re2`, the regex builtins behave as in OPA.
+  - `Re2Engine.kt` is the engine. `GoParserLimits.kt` applies the limits of Go's parser, which re2j does not have.
+    Without them, a short pattern can use all the memory or overflow the stack.
+  - The remaining differences from OPA are in its README.
 - `packages/bundles/core` (`rego4k-bundles-core`): OPA bundles. `Bundle` holds the original text of the files of a bundle, with a type
   for each kind of file: `modules` (`RegoFileName` to `RegoFile`), `dataFiles` (`DataFileName` to `DataFile`) and `manifest`.
   - The packages are layers, from the bottom up: `errors` (`BundleException`), `archives` (`Tar.kt`, a small ustar
@@ -217,6 +226,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `GoTemplate` implements the part of `text/template` that `strings.render_template` uses.
   - `keys/` holds PEM, JWK, DER and signatures. The `tokens/` and `cryptography/` packages use them.
   - `codepoints/` holds the functions for the code points of a string.
+  - `regex/` holds the regex builtins. They compile a pattern with a `RegexEngine` (`RegexEngine.kt`).
+    `Builtins.regex(engine)` in `Stdlib.kt` gives the builtins that compile a regex, the JSON Schema builtins too.
+    - `JavaRegexEngine` is the engine of `Builtins.stdlib`.
+    - `GoRegexp.kt` holds the functions of Go's `regexp` package that do not depend on the engine: `FindAll`, `Split`,
+      `ReplaceAll` and `Expand`, with Go's rules for empty matches.
+    - `RegexTemplate.kt` makes the pattern of `regex.template_match`, as OPA does.
 - `Rego.kt`: The public API on Values (`Rego(Builtins.stdlib + Builtin(...)).compile(...).query(...)`).
   It is the only file in the root package `rego4k`.
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.

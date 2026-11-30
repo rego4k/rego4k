@@ -32,6 +32,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | [`packages/core`](packages/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
 | [`packages/builtins/stdlib`](packages/builtins/stdlib/README.md) | `rego4k-builtins-stdlib` | OPA's standard library: `Builtins.stdlib`. |
 | [`packages/builtins/yaml`](packages/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
+| [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
 | [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`). |
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
@@ -188,6 +189,11 @@ In these cases, rego4k gives a different result from OPA, on purpose:
   float64, so it loses precision. rego4k computes them exactly. For example, `floor(1e30 + 0.5)` is
   `1000000000000000000024696061952` in OPA and `1e30` in rego4k. The two results differ only for numbers of more than
   about 15 significant digits.
+- **Regex with `java.util.regex`.** OPA uses Go's RE2 engine. `Builtins.stdlib` uses `java.util.regex`, because it
+  has no dependencies. Its syntax, its semantics and its running time are different from RE2. For example, it
+  accepts `(?=a)`, it rejects `[[:alpha:]]`, its `$` also matches before a final `\n`, and it backtracks:
+  `^(.*a){12}$` does not finish in 60 s on an input of 53 characters. OPA takes 10 ms. For OPA's behaviour, use
+  `rego4k-builtins-re2`: `Rego(Builtins.stdlib + Builtins.re2)`. See its [README](packages/builtins/re2/README.md).
 - **A rule and base data at the same path.** OPA rejects this at compile time, for example `x := 1` in `package p`
   with the data `{"p": {"x": 5}}`. rego4k gets the data only when it evaluates a query, so it does not reject it. The
   base data wins: `data.p.x` is 5. If you want OPA's behaviour, do not give base data and rules at the same path.
