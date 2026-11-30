@@ -10,3 +10,96 @@ cases:
   want_result:
   - x: "01,500"
     y: "01,5"
+- note: "time/the zones EST, MST and HST of Go's time zone database"
+  query: "a := time.date([0, \"EST\"]); b := time.clock([0, \"MST\"]); c := time.format([0, \"HST\", \"Monday MST -0700\"]); d := time.format([0, \"EST\", \"MST\"])"
+  want_result:
+  - a: [1969, 12, 31]
+    b: [17, 0, 0]
+    c: "Wednesday HST -1000"
+    d: "EST"
+- note: "time/OPA does not know the layout names Kitchen and Stamp"
+  query: "a := time.format([0, \"UTC\", \"Kitchen\"]); b := time.format([0, \"UTC\", \"Stamp\"])"
+  want_result:
+  - a: "Kitchen"
+    b: "Stamp"
+- note: "time/an empty layout formats with RFC3339Nano"
+  query: "x := time.format([0, \"UTC\", \"\"])"
+  want_result:
+  - x: "1970-01-01T00:00:00Z"
+- note: "time/a timestamp with a fraction is too big"
+  query: "x := time.date(1.5)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.date: timestamp too big"
+- note: "time/time.parse_ns of a layout name that OPA does not know"
+  query: "x := time.parse_ns(\"Kitchen\", \"3:04PM\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_ns: parsing time \"3:04PM\" as \"Kitchen\": cannot parse \"3:04PM\" as \"Kitchen\""
+- note: "time/an offset of 24 hours"
+  query: "x := time.parse_ns(\"2006-01-02T15:04:05Z07:00\", \"2006-01-02T15:04:05+24:00\")"
+  want_result:
+  - x: 1136127845000000000
+- note: "time/an offset minute out of range"
+  query: "x := time.parse_ns(\"2006-01-02T15:04:05Z07:00\", \"2006-01-02T15:04:05+01:61\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_ns: parsing time \"2006-01-02T15:04:05+01:61\": time zone offset minute out of range"
+- note: "time/the error names the element that does not match"
+  query: "x := time.parse_ns(\"2006-01-02 MST\", \"2006-01-02 X\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_ns: parsing time \"2006-01-02 X\" as \"2006-01-02 MST\": cannot parse \"X\" as \"MST\""
+- note: "time/the error names the missing zone"
+  query: "x := time.parse_rfc3339_ns(\"2006-01-02T15:04:05\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_rfc3339_ns: parsing time \"2006-01-02T15:04:05\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"\" as \"Z07:00\""
+- note: "time/extra text"
+  query: "x := time.parse_ns(\"\", \"a\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_ns: parsing time \"a\": extra text: \"a\""
+- note: "time/the error quotes bytes that are not ASCII"
+  query: "x := time.parse_ns(\"2006\", \"😀\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_ns: parsing time \"\\xf0\\x9f\\x98\\x80\" as \"2006\": cannot parse \"\\xf0\\x9f\\x98\\x80\" as \"2006\""
+- note: "time/a run of spaces matches a run of spaces"
+  query: "a := time.parse_ns(\"Jan 2 2006\", \"Jan  2  2006\"); b := time.parse_ns(\"Jan 2 2006\", \"jan 2 2006\")"
+  want_result:
+  - a: 1136160000000000000
+    b: 1136160000000000000
+- note: "time/a zone name keeps the time in UTC"
+  query: "a := time.parse_ns(\"2006-01-02 MST\", \"2006-01-02 GMT+3\"); b := time.parse_ns(\"2006-01-02 MST\", \"2006-01-02 EST\")"
+  want_result:
+  - a: 1136160000000000000
+    b: 1136160000000000000
+- note: "time/a short numeric zone"
+  query: "x := time.parse_ns(\"2006-01-02 -07\", \"2006-01-02 +01\")"
+  want_result:
+  - x: 1136156400000000000
+- note: "time/a day of the year"
+  query: "a := time.parse_ns(\"2006 002\", \"2024 060\"); b := time.parse_ns(\"2006 __2\", \"2024  60\")"
+  want_result:
+  - a: 1709164800000000000
+    b: 1709164800000000000
+- note: "time/a day of the year out of range"
+  query: "x := time.parse_ns(\"2006 002\", \"2023 366\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_ns: parsing time \"2023 366\": day-of-year out of range"
+- note: "time/fractional seconds that the layout does not have"
+  query: "x := time.parse_ns(\"2006-01-02 15:04:05\", \"2006-01-02 15:04:05.123456789123\")"
+  want_result:
+  - x: 1136214245123456789
+- note: "time/a duration with a unit that Go does not know"
+  query: "x := time.parse_duration_ns(\"1é\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_duration_ns: time: unknown unit \"\\xc3\\xa9\" in duration \"1\\xc3\\xa9\""
+- note: "time/a duration with the unit d and an error"
+  query: "x := time.parse_duration_ns(\"1dx\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_duration_ns: time: invalid duration \"1dx\""

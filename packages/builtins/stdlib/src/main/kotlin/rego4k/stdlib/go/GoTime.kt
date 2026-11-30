@@ -17,6 +17,7 @@ internal object GoTime {
     private val MAX_NS = BigInteger.valueOf(Long.MAX_VALUE)
     private val BILLION = BigInteger.valueOf(1_000_000_000)
 
+    /** The layout names that OPA accepts (`acceptedTimeFormats`). OPA does not know other names of Go, for example `Kitchen`. */
     val namedLayouts = mapOf(
         "ANSIC" to "Mon Jan _2 15:04:05 2006",
         "UnixDate" to "Mon Jan _2 15:04:05 MST 2006",
@@ -28,186 +29,378 @@ internal object GoTime {
         "RFC1123Z" to "Mon, 02 Jan 2006 15:04:05 -0700",
         "RFC3339" to "2006-01-02T15:04:05Z07:00",
         "RFC3339Nano" to "2006-01-02T15:04:05.999999999Z07:00",
-        "Kitchen" to "3:04PM",
-        "Stamp" to "Jan _2 15:04:05",
-        "StampMilli" to "Jan _2 15:04:05.000",
-        "StampMicro" to "Jan _2 15:04:05.000000",
-        "StampNano" to "Jan _2 15:04:05.000000000",
-        "DateTime" to "2006-01-02 15:04:05",
-        "DateOnly" to "2006-01-02",
-        "TimeOnly" to "15:04:05",
     )
+
+    /** The zones of Go's time zone database that have a fixed offset and their own abbreviation. Java does not know them. */
+    private val fixedZones = mapOf("EST" to ZoneOffset.ofHours(-5), "MST" to ZoneOffset.ofHours(-7), "HST" to ZoneOffset.ofHours(-10))
 
     private val longMonths = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
     private val longDays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 
-    // Chunk kinds
+    /** A part of a layout: literal text, or a std element such as "2006" (Go's `nextStdChunk`). */
     sealed interface Chunk
     data class Lit(val s: String) : Chunk
     data class Std(val code: String, val digits: Int = 0, val separator: Char = '.') : Chunk // digits and separator for fractional seconds
 
-    fun chunks(layout: String): List<Chunk> {
-        val out = ArrayList<Chunk>()
-        val lit = StringBuilder()
-        fun std(c: Std) { if (lit.isNotEmpty()) { out += Lit(lit.toString()); lit.clear() }; out += c }
-        var i = 0
-        val n = layout.length
-        fun at(s: String) = layout.startsWith(s, i)
-        while (i < n) {
-            val c = layout[i]
-            when {
-                c == 'J' && at("January") -> { std(Std("January")); i += 7 }
-                c == 'J' && at("Jan") -> { std(Std("Jan")); i += 3 }
-                c == 'M' && at("Monday") -> { std(Std("Monday")); i += 6 }
-                c == 'M' && at("Mon") -> { std(Std("Mon")); i += 3 }
-                c == 'M' && at("MST") -> { std(Std("MST")); i += 3 }
-                c == '0' && i + 1 < n && layout[i + 1] in '1'..'6' -> { std(Std("0" + layout[i + 1])); i += 2 }
-                c == '0' && at("002") -> { std(Std("002")); i += 3 }
-                c == '1' && i + 1 < n && layout[i + 1] == '5' -> { std(Std("15")); i += 2 }
-                c == '1' -> { std(Std("1")); i += 1 }
-                c == '2' && at("2006") -> { std(Std("2006")); i += 4 }
-                c == '2' -> { std(Std("2")); i += 1 }
-                c == '_' && at("_2006") -> { lit.append('_'); std(Std("2006")); i += 5 }
-                c == '_' && at("__2") -> { std(Std("__2")); i += 3 }
-                c == '_' && at("_2") -> { std(Std("_2")); i += 2 }
-                c == '3' || c == '4' || c == '5' -> { std(Std(c.toString())); i += 1 }
-                c == 'P' && at("PM") -> { std(Std("PM")); i += 2 }
-                c == 'p' && at("pm") -> { std(Std("pm")); i += 2 }
-                c == '-' && (at("-070000") || at("-07:00:00") || at("-0700") || at("-07:00") || at("-07")) -> {
-                    val code = listOf("-070000", "-07:00:00", "-0700", "-07:00", "-07").first { at(it) }
-                    std(Std(code)); i += code.length
+    private val numericZones = listOf("-070000", "-07:00:00", "-0700", "-07:00", "-07", "Z070000", "Z07:00:00", "Z0700", "Z07:00", "Z07")
+
+    /** Go's `nextStdChunk`: the literal prefix, the first std element (or null) and the rest of the layout. */
+    private fun nextStdChunk(layout: String): Triple<String, Std?, String> {
+        fun at(i: Int, s: String) = layout.startsWith(s, i)
+        fun startsWithLowerCase(i: Int) = i < layout.length && layout[i] in 'a'..'z'
+        for (i in layout.indices) {
+            fun std(code: String, length: Int, prefixEnd: Int = i) = Triple(layout.substring(0, prefixEnd), Std(code), layout.substring(i + length))
+            when (layout[i]) {
+                'J' -> if (at(i, "Jan")) {
+                    if (at(i, "January")) return std("January", 7)
+                    if (!startsWithLowerCase(i + 3)) return std("Jan", 3)
                 }
-                c == 'Z' && (at("Z070000") || at("Z07:00:00") || at("Z0700") || at("Z07:00") || at("Z07")) -> {
-                    val code = listOf("Z070000", "Z07:00:00", "Z0700", "Z07:00", "Z07").first { at(it) }
-                    std(Std(code)); i += code.length
+                'M' -> {
+                    if (at(i, "Mon")) {
+                        if (at(i, "Monday")) return std("Monday", 6)
+                        if (!startsWithLowerCase(i + 3)) return std("Mon", 3)
+                    }
+                    if (at(i, "MST")) return std("MST", 3)
                 }
-                (c == '.' || c == ',') && i + 1 < n && (layout[i + 1] == '0' || layout[i + 1] == '9') -> {
+                '0' -> {
+                    if (i + 1 < layout.length && layout[i + 1] in '1'..'6') return std("0" + layout[i + 1], 2)
+                    if (at(i, "002")) return std("002", 3)
+                }
+                '1' -> return if (at(i, "15")) std("15", 2) else std("1", 1)
+                '2' -> return if (at(i, "2006")) std("2006", 4) else std("2", 1)
+                '_' -> {
+                    if (at(i, "_2")) return if (at(i, "_2006")) std("2006", 5, prefixEnd = i + 1) else std("_2", 2)
+                    if (at(i, "__2")) return std("__2", 3)
+                }
+                '3', '4', '5' -> return std(layout[i].toString(), 1)
+                'P' -> if (at(i, "PM")) return std("PM", 2)
+                'p' -> if (at(i, "pm")) return std("pm", 2)
+                '-', 'Z' -> numericZones.firstOrNull { at(i, it) }?.let { return std(it, it.length) }
+                '.', ',' -> if (i + 1 < layout.length && (layout[i + 1] == '0' || layout[i + 1] == '9')) {
                     val ch = layout[i + 1]
                     var j = i + 1
-                    while (j < n && layout[j] == ch) j++
-                    if (j < n && layout[j].isDigit()) { lit.append(c); i++ }
-                    else { std(Std(if (ch == '0') "frac0" else "frac9", j - (i + 1), c)); i = j }
+                    while (j < layout.length && layout[j] == ch) j++
+                    if (!(j < layout.length && layout[j] in '0'..'9')) {
+                        return Triple(layout.substring(0, i), Std(if (ch == '0') "frac0" else "frac9", j - (i + 1), layout[i]), layout.substring(j))
+                    }
                 }
-                else -> { lit.append(c); i++ }
             }
         }
-        if (lit.isNotEmpty()) out += Lit(lit.toString())
+        return Triple(layout, null, "")
+    }
+
+    fun chunks(layout: String): List<Chunk> {
+        val out = ArrayList<Chunk>()
+        var rest = layout
+        while (rest.isNotEmpty()) {
+            val (prefix, std, suffix) = nextStdChunk(rest)
+            if (prefix.isNotEmpty()) out += Lit(prefix)
+            if (std == null) break
+            out += std
+            rest = suffix
+        }
         return out
     }
 
-    class ParseError(msg: String) : Exception(msg)
+    /** An error of [parse], with the message of Go's `time.ParseError`. */
+    class ParseError(message: String) : Exception(message)
 
-    /** Parses [value] with the Go [layout]. Returns nanoseconds since the epoch. */
-    fun parse(layout: String, value: String): BigInteger {
-        val cs = chunks(layout)
-        var v = value
-        var year = 1; var month = 1; var day = 1; var hour = 0; var min = 0; var sec = 0; var nsec = 0
-        var yday = -1
-        var pm = false; var am = false
-        var offset: Int? = null
-        fun bad(): Nothing = throw ParseError("cannot parse ${GoFmt.goQuote(value)} as ${GoFmt.goQuote(layout)}")
-        fun num(fixed: Boolean, maxDigits: Int = 2): Int {
-            var k = 0
-            while (k < v.length && k < maxDigits && v[k] in '0'..'9') k++
-            if (k == 0 || (fixed && k < maxDigits)) bad()
-            val r = v.substring(0, k).toInt()
-            v = v.substring(k)
-            return r
+    /**
+     * Go's `time.quote`, on a Go string of UTF-8 bytes (one char for each byte): each byte that is not printable ASCII
+     * becomes `\xNN`.
+     */
+    private fun timeQuote(bytes: String): String {
+        val sb = StringBuilder("\"")
+        for (c in bytes) when {
+            c.code >= 0x80 || c < ' ' -> sb.append("\\x%02x".format(c.code))
+            c == '"' || c == '\\' -> sb.append('\\').append(c)
+            else -> sb.append(c)
         }
-        fun lookup(names: List<String>, len: Int?): Int {
+        return sb.append('"').toString()
+    }
+
+    /** Go's `time.quote` of a string. */
+    fun quote(s: String): String = timeQuote(String(s.toByteArray(), Charsets.ISO_8859_1))
+
+    private fun isDigit(s: String, i: Int) = i < s.length && s[i] in '0'..'9'
+
+    /** Go's `time.atoi`: an optional sign and decimal digits, or an error (null). */
+    private fun atoi(s: String): Int? {
+        val digits = if (s.startsWith('-') || s.startsWith('+')) s.substring(1) else s
+        if (!digits.all { it in '0'..'9' } || digits.length > 18) return null
+        val x = if (digits.isEmpty()) 0 else digits.toInt()
+        return if (s.startsWith('-')) -x else x
+    }
+
+    /**
+     * Parses [value] with the Go [layout], as Go's `time.Parse` does with UTC as the local zone.
+     * Returns nanoseconds since the epoch. As in Go, the parser reads bytes: here each char of the work strings is one
+     * UTF-8 byte of the arguments.
+     */
+    fun parse(layout: String, value: String): BigInteger {
+        val alayout = String(layout.toByteArray(), Charsets.ISO_8859_1)
+        val avalue = String(value.toByteArray(), Charsets.ISO_8859_1)
+        fun error(layoutElem: String, valueElem: String): Nothing = throw ParseError(
+            "parsing time ${timeQuote(avalue)} as ${timeQuote(alayout)}: cannot parse ${timeQuote(valueElem)} as ${timeQuote(layoutElem)}"
+        )
+        fun error(message: String): Nothing = throw ParseError("parsing time ${timeQuote(avalue)}$message")
+
+        var lay = alayout
+        var v = avalue
+        var year = 0; var month = -1; var day = -1; var yday = -1
+        var hour = 0; var min = 0; var sec = 0; var nsec = 0
+        var amSet = false; var pmSet = false
+        var utc = false
+        var zoneOffset: Int? = null
+        class Bad : Exception()
+        fun bad(): Nothing = throw Bad()
+        fun getnum(fixed: Boolean): Int {
+            if (!isDigit(v, 0)) bad()
+            if (!isDigit(v, 1)) {
+                if (fixed) bad()
+                return (v[0] - '0').also { v = v.substring(1) }
+            }
+            return ((v[0] - '0') * 10 + (v[1] - '0')).also { v = v.substring(2) }
+        }
+        fun getnum3(fixed: Boolean): Int {
+            var i = 0
+            while (i < 3 && isDigit(v, i)) i++
+            if (i == 0 || (fixed && i != 3)) bad()
+            return v.substring(0, i).toInt().also { v = v.substring(i) }
+        }
+        fun lookup(names: List<String>): Int {
             for ((i, name) in names.withIndex()) {
-                val nm = if (len != null) name.substring(0, len) else name
-                if (v.length >= nm.length && v.substring(0, nm.length).equals(nm, ignoreCase = true)) { v = v.substring(nm.length); return i }
+                if (v.length >= name.length && matchIgnoringAsciiCase(v.substring(0, name.length), name)) {
+                    v = v.substring(name.length)
+                    return i
+                }
             }
             bad()
         }
-        fun frac(digits: Int): Int {
-            // `v` starts with '.' or ','. Take [digits] digits.
-            val ds = v.substring(1, 1 + digits)
-            if (!ds.all { it in '0'..'9' }) bad()
-            v = v.substring(1 + digits)
-            return (ds + "000000000").substring(0, 9).toInt()
+        /** Go's `parseNanoseconds`: [n] bytes of [v], a separator and digits. Returns the nanoseconds or a range error. */
+        fun nanoseconds(n: Int): Int {
+            if (v[0] != '.' && v[0] != ',') bad()
+            val digits = v.substring(1, minOf(n, 10))
+            v = v.substring(n)
+            var ns = atoi(digits) ?: bad()
+            if (ns < 0) error(": fractional second out of range")
+            repeat(10 - minOf(n, 10)) { ns *= 10 }
+            return ns
         }
-        for ((idx, c) in cs.withIndex()) {
-            when (c) {
-                is Lit -> { if (!v.startsWith(c.s)) bad(); v = v.substring(c.s.length) }
-                is Std -> when (c.code) {
-                    "06" -> { val y = num(true); year = if (y >= 69) 1900 + y else 2000 + y }
-                    "2006" -> { if (v.length < 4 || !v.substring(0, 4).all { it in '0'..'9' }) bad(); year = v.substring(0, 4).toInt(); v = v.substring(4) }
-                    "Jan" -> month = lookup(longMonths, 3) + 1
-                    "January" -> month = lookup(longMonths, null) + 1
-                    "01", "1" -> { month = num(c.code == "01"); if (month < 1 || month > 12) throw ParseError("month out of range") }
-                    "Mon" -> lookup(longDays, 3)
-                    "Monday" -> lookup(longDays, null)
-                    "02", "2", "_2" -> { if (c.code == "_2" && v.startsWith(" ")) v = v.substring(1); day = num(c.code == "02") }
-                    "002", "__2" -> { if (c.code == "__2") v = v.trimStart(' '); yday = num(c.code == "002", 3) }
-                    "15" -> { hour = num(false); if (hour > 23) throw ParseError("hour out of range") }
-                    "03", "3" -> { hour = num(c.code == "03"); if (hour > 12) throw ParseError("hour out of range") }
-                    "04", "4" -> { min = num(c.code == "04"); if (min > 59) throw ParseError("minute out of range") }
-                    "05", "5" -> {
-                        sec = num(c.code == "05"); if (sec > 59) throw ParseError("second out of range")
-                        // Accept fractional seconds after the seconds field, also if the layout does not have them.
-                        val next = cs.getOrNull(idx + 1)
-                        if (v.length >= 2 && (v[0] == '.' || v[0] == ',') && v[1].isDigit() && !(next is Std && next.code.startsWith("frac"))) {
-                            var k = 1
-                            while (k < v.length && v[k].isDigit()) k++
-                            nsec = frac(minOf(k - 1, 9)).also { while (v.isNotEmpty() && v[0].isDigit()) v = v.substring(1) }
+
+        while (true) {
+            val (prefix, std, suffix) = nextStdChunk(lay)
+            val (rest, skipped) = skip(v, prefix)
+            if (!skipped) error(prefix, rest)
+            v = rest
+            if (std == null) {
+                if (v.isNotEmpty()) error(": extra text: ${timeQuote(v)}")
+                break
+            }
+            lay = suffix
+            val hold = v
+            var rangeError = ""
+            try {
+                when (std.code) {
+                    "06" -> {
+                        if (v.length < 2) bad()
+                        val y = atoi(v.substring(0, 2)) ?: bad()
+                        v = v.substring(2)
+                        year = if (y >= 69) y + 1900 else y + 2000
+                    }
+                    "2006" -> {
+                        if (v.length < 4 || !isDigit(v, 0)) bad()
+                        year = atoi(v.substring(0, 4)).also { v = v.substring(4) } ?: bad()
+                    }
+                    "Jan" -> month = lookup(longMonths.map { it.substring(0, 3) }) + 1
+                    "January" -> month = lookup(longMonths) + 1
+                    "1", "01" -> {
+                        month = getnum(std.code == "01")
+                        if (month <= 0 || month > 12) rangeError = "month"
+                    }
+                    "Mon" -> lookup(longDays.map { it.substring(0, 3) })
+                    "Monday" -> lookup(longDays)
+                    "2", "_2", "02" -> {
+                        if (std.code == "_2" && v.startsWith(' ')) v = v.substring(1)
+                        day = getnum(std.code == "02")
+                    }
+                    "__2", "002" -> {
+                        repeat(2) { if (std.code == "__2" && v.startsWith(' ')) v = v.substring(1) }
+                        yday = getnum3(std.code == "002")
+                    }
+                    "15" -> {
+                        hour = getnum(false)
+                        if (hour >= 24) rangeError = "hour"
+                    }
+                    "3", "03" -> {
+                        hour = getnum(std.code == "03")
+                        if (hour > 12) rangeError = "hour"
+                    }
+                    "4", "04" -> {
+                        min = getnum(std.code == "04")
+                        if (min >= 60) rangeError = "minute"
+                    }
+                    "5", "05" -> {
+                        sec = getnum(std.code == "05")
+                        if (sec >= 60) rangeError = "second"
+                        else if (v.length >= 2 && (v[0] == '.' || v[0] == ',') && isDigit(v, 1) &&
+                            nextStdChunk(lay).second?.code?.startsWith("frac") != true
+                        ) {
+                            var n = 2
+                            while (n < v.length && isDigit(v, n)) n++
+                            nsec = nanoseconds(n)
                         }
                     }
-                    "PM" -> { if (v.startsWith("PM")) pm = true else if (v.startsWith("AM")) am = true else bad(); v = v.substring(2) }
-                    "pm" -> { if (v.startsWith("pm")) pm = true else if (v.startsWith("am")) am = true else bad(); v = v.substring(2) }
-                    "frac0" -> { if (v.length < 1 + c.digits || (v[0] != '.' && v[0] != ',')) bad(); nsec = frac(c.digits) }
-                    "frac9" -> {
-                        if (v.length >= 2 && (v[0] == '.' || v[0] == ',') && v[1].isDigit()) {
-                            var k = 1
-                            while (k < v.length && v[k].isDigit()) k++
-                            val digits = k - 1
-                            nsec = frac(minOf(digits, 9))
-                            while (v.isNotEmpty() && v[0].isDigit()) v = v.substring(1)
+                    "PM", "pm" -> {
+                        if (v.length < 2) bad()
+                        val p = v.substring(0, 2)
+                        v = v.substring(2)
+                        when (p) {
+                            std.code -> pmSet = true
+                            if (std.code == "PM") "AM" else "am" -> amSet = true
+                            else -> bad()
                         }
                     }
                     "MST" -> {
-                        if (v.startsWith("UTC")) { offset = 0; v = v.substring(3) }
-                        else {
-                            var k = 0
-                            while (k < v.length && v[k].isUpperCase()) k++
-                            if (k < 3) bad()
-                            offset = 0
-                            v = v.substring(k)
+                        if (v.startsWith("UTC")) {
+                            utc = true
+                            v = v.substring(3)
+                        } else {
+                            val n = timeZoneLength(v)
+                            if (n == 0) bad()
+                            v = v.substring(n)
                         }
                     }
-                    else -> { // Numeric zones
-                        if (c.code.startsWith("Z") && v.startsWith("Z")) { offset = 0; v = v.substring(1) }
-                        else {
-                            if (v.isEmpty() || (v[0] != '+' && v[0] != '-')) bad()
-                            val sign = if (v[0] == '-') -1 else 1
+                    "frac0" -> {
+                        val n = 1 + std.digits
+                        if (v.length < n) bad()
+                        nsec = nanoseconds(n)
+                    }
+                    "frac9" -> if (v.length >= 2 && (v[0] == '.' || v[0] == ',') && isDigit(v, 1)) {
+                        var i = 0
+                        while (i + 1 < v.length && isDigit(v, i + 1)) i++
+                        nsec = nanoseconds(1 + i)
+                    }
+                    else -> { // The numeric zones, for example "-07:00" and "Z07:00".
+                        if (std.code.startsWith("Z") && v.startsWith('Z')) {
                             v = v.substring(1)
-                            val colon = c.code.contains(':')
-                            val hh = num(true)
-                            var mm = 0; var ss = 0
-                            if (c.code.length > 3) {
-                                if (colon) { if (!v.startsWith(":")) bad(); v = v.substring(1) }
-                                mm = num(true)
-                                if (c.code.endsWith("0000") || c.code.endsWith(":00:00")) {
-                                    if (colon) { if (!v.startsWith(":")) bad(); v = v.substring(1) }
-                                    ss = num(true)
+                            utc = true
+                        } else {
+                            // The offset has a sign, 2 digits of hours, and maybe minutes and seconds, with or without colons.
+                            val length = std.code.length
+                            val colons = std.code.contains(':')
+                            if (v.length < length) bad()
+                            if (colons && (v[3] != ':' || (length == 9 && v[6] != ':'))) bad()
+                            val digits = if (colons) v.substring(1, length).replace(":", "") else v.substring(1, length)
+                            val sign = v[0]
+                            v = v.substring(length)
+                            fun two(i: Int) = digits.padEnd(6, '0').substring(i, i + 2).takeIf { it.all { c -> c in '0'..'9' } }?.toInt()
+                            val hr = two(0)
+                            val mm = if (hr == null) 0 else two(2)
+                            val ss = if (hr == null || mm == null) 0 else two(4)
+                            if ((hr ?: 0) > 24) rangeError = "time zone offset hour"
+                            if ((mm ?: 0) > 60) rangeError = "time zone offset minute"
+                            if ((ss ?: 0) > 60) rangeError = "time zone offset second"
+                            if (rangeError.isEmpty()) {
+                                if (hr == null || mm == null || ss == null) bad()
+                                zoneOffset = ((hr * 60 + mm) * 60 + ss) * when (sign) {
+                                    '+' -> 1
+                                    '-' -> -1
+                                    else -> bad()
                                 }
                             }
-                            offset = sign * (hh * 3600 + mm * 60 + ss)
                         }
                     }
                 }
+            } catch (e: Bad) {
+                if (rangeError.isEmpty()) error(layoutText(std), hold)
             }
+            if (rangeError.isNotEmpty()) error(": $rangeError out of range")
         }
-        if (v.isNotEmpty()) throw ParseError("extra text: ${GoFmt.goQuote(v)}")
-        if (pm && hour < 12) hour += 12 else if (am && hour == 12) hour = 0
-        val date = if (yday >= 0) LocalDate.ofYearDay(year, yday) else {
-            if (day < 1 || day > LocalDate.of(year, month, 1).lengthOfMonth()) throw ParseError("day out of range")
-            LocalDate.of(year, month, day)
+        if (pmSet && hour < 12) hour += 12 else if (amSet && hour == 12) hour = 0
+        if (yday >= 0) {
+            var d = 0
+            var m = 0
+            var y = yday
+            if (java.time.Year.isLeap(year.toLong())) {
+                if (y == 31 + 29) { m = 2; d = 29 } else if (y > 31 + 29) y--
+            }
+            if (y < 1 || y > 365) error(": day-of-year out of range")
+            if (m == 0) {
+                val date = LocalDate.ofYearDay(2001, y) // A year that is not a leap year.
+                m = date.monthValue
+                d = date.dayOfMonth
+            }
+            if (month >= 0 && month != m) error(": day-of-year does not match month")
+            month = m
+            if (day >= 0 && day != d) error(": day-of-year does not match day")
+            day = d
+        } else {
+            if (month < 0) month = 1
+            if (day < 0) day = 1
         }
-        val ldt = LocalDateTime.of(date, java.time.LocalTime.of(hour, min, sec, nsec))
-        val epochSec = ldt.toEpochSecond(ZoneOffset.ofTotalSeconds(offset ?: 0))
+        if (day < 1 || day > java.time.YearMonth.of(year, month).lengthOfMonth()) error(": day out of range")
+        // A zone name, for example "EST" or "GMT+3", only names the zone: the time stays the time in UTC, as in Go.
+        val offset = if (utc) 0 else zoneOffset ?: 0
+        val local = LocalDateTime.of(LocalDate.of(year, month, day), java.time.LocalTime.of(hour, min, sec, nsec))
+        val epochSec = local.toEpochSecond(ZoneOffset.UTC) - offset
         return BigInteger.valueOf(epochSec).multiply(BILLION).add(BigInteger.valueOf(nsec.toLong()))
+    }
+
+    /** The text of a std element in its layout, for an error message. A fraction has its separator and digits. */
+    private fun layoutText(std: Std): String =
+        if (std.code.startsWith("frac")) std.separator + (if (std.code == "frac0") "0" else "9").repeat(std.digits) else std.code
+
+    /**
+     * Go's `skip`: removes the literal [prefix] from [value]. A run of spaces matches a run of spaces.
+     * Returns the rest of the value, and false if the value does not match. Then the rest starts where the match failed.
+     */
+    private fun skip(value: String, prefix: String): Pair<String, Boolean> {
+        var v = value
+        var p = prefix
+        while (p.isNotEmpty()) {
+            if (p[0] == ' ') {
+                if (v.isNotEmpty() && v[0] != ' ') return v to false
+                p = p.trimStart(' ')
+                v = v.trimStart(' ')
+                continue
+            }
+            if (v.isEmpty() || v[0] != p[0]) return v to false
+            p = p.substring(1)
+            v = v.substring(1)
+        }
+        return v to true
+    }
+
+    /** Go's `match`: the strings are equal, without regard to the case of ASCII letters. */
+    private fun matchIgnoringAsciiCase(a: String, b: String): Boolean = a.length == b.length && a.indices.all { i ->
+        a[i] == b[i] || ((a[i].code or 0x20) == (b[i].code or 0x20) && (a[i].code or 0x20) in 'a'.code..'z'.code)
+    }
+
+    /** Go's `parseTimeZone`: the length of a zone abbreviation at the start of [value], or 0. */
+    private fun timeZoneLength(value: String): Int {
+        if (value.length < 3) return 0
+        if (value.startsWith("ChST") || value.startsWith("MeST")) return 4
+        if (value.startsWith("GMT")) return 3 + signedOffsetLength(value.substring(3))
+        if (value[0] == '+' || value[0] == '-') return signedOffsetLength(value)
+        var upper = 0
+        while (upper < 6 && upper < value.length && value[upper] in 'A'..'Z') upper++
+        return when (upper) {
+            5 -> if (value[4] == 'T') 5 else 0
+            4 -> if (value[3] == 'T' || value.startsWith("WITA")) 4 else 0
+            3 -> 3
+            else -> 0
+        }
+    }
+
+    /** Go's `parseSignedOffset`: the length of a sign and at most 23 hours, or 0. */
+    private fun signedOffsetLength(value: String): Int {
+        if (value.isEmpty() || (value[0] != '-' && value[0] != '+')) return 0
+        var i = 1
+        while (i < value.length && value[i] in '0'..'9') i++
+        if (i == 1) return 0
+        val hours = value.substring(1, i).toBigInteger()
+        return if (hours > BigInteger.valueOf(23)) 0 else i
     }
 
     fun format(t: ZonedDateTime, layout: String): String {
@@ -244,14 +437,7 @@ internal object GoTime {
                         val f = "%09d".format(t.nano).take(c.digits).trimEnd('0')
                         if (f.isNotEmpty()) sb.append(c.separator).append(f)
                     }
-                    "MST" -> {
-                        val off = t.offset.totalSeconds
-                        val abbr = t.zone.let { z ->
-                            if (z is ZoneOffset) null
-                            else java.time.format.DateTimeFormatter.ofPattern("zzz", java.util.Locale.US).format(t).takeIf { it.all { ch -> ch.isLetter() } }
-                        }
-                        sb.append(abbr ?: if (off == 0) "UTC" else zoneOffset(off, "-0700"))
-                    }
+                    "MST" -> sb.append(zoneAbbreviation(t))
                     else -> {
                         val off = t.offset.totalSeconds
                         if (c.code.startsWith("Z") && off == 0) sb.append('Z')
@@ -284,10 +470,25 @@ internal object GoTime {
         return Num(ns)
     }
 
+    /**
+     * The abbreviation of the zone of [t], as the time zone database of Go gives it. If the database has no letters
+     * for a zone, its abbreviation is the offset, for example `-03` or `+0530`.
+     */
+    private fun zoneAbbreviation(t: ZonedDateTime): String {
+        val zone = t.zone
+        if (zone == ZoneOffset.UTC) return "UTC"
+        if (zone is ZoneOffset) return fixedZones.entries.first { it.value == zone }.key
+        val letters = java.time.format.DateTimeFormatter.ofPattern("zzz", java.util.Locale.US).format(t)
+        if (letters.all { it.isLetter() }) return letters
+        val off = t.offset.totalSeconds
+        return zoneOffset(off, if (off % 3600 == 0) "-07" else "-0700")
+    }
+
+    /** The zone of a name, as Go's `time.LoadLocation` gives it. `Local` is the zone of the JVM. */
     fun zone(name: String): ZoneId = when (name) {
         "", "UTC" -> ZoneOffset.UTC
         "Local" -> ZoneId.systemDefault()
-        else -> try { ZoneId.of(name) } catch (e: Exception) { throw BuiltinException("unknown time zone $name") }
+        else -> fixedZones[name] ?: try { ZoneId.of(name) } catch (e: Exception) { throw BuiltinException("unknown time zone $name") }
     }
 
     /** A timestamp operand: `ns` or `[ns, tz]`. If [allowLayout] is true, it can also be `[ns, tz, layout]`. */
@@ -302,11 +503,13 @@ internal object GoTime {
             }
             else -> throw typeError(pos, v, "number", "array")
         }
-        val ns = nsV.value.setScale(0, java.math.RoundingMode.DOWN).toBigInteger()
-        if (ns < MIN_NS || ns > MAX_NS) throw BuiltinException("timestamp too big")
+        val zone = zone(tz) // As in OPA, an unknown zone is an error before a timestamp that is too big.
+        // OPA reads the timestamp as an exact int64, so a number with a fraction is "too big" too.
+        val ns = nsV.toBigIntegerOrNull()
+        if (ns == null || ns < MIN_NS || ns > MAX_NS) throw BuiltinException("timestamp too big")
         val l = ns.toLong()
         val inst = Instant.ofEpochSecond(Math.floorDiv(l, 1_000_000_000L), Math.floorMod(l, 1_000_000_000L))
-        return Triple(ZonedDateTime.ofInstant(inst, zone(tz)), l, layout)
+        return Triple(ZonedDateTime.ofInstant(inst, zone), l, layout)
     }
 
     fun toNanos(t: ZonedDateTime): BigInteger =
@@ -314,18 +517,24 @@ internal object GoTime {
 
     /** Like Go's `time.ParseDuration`, with the added units d, w and y. */
     fun parseDuration(s0: String): BigInteger {
+        // OPA reads a duration with the units d, w or y with its own parser, and gives one message for each error.
+        // Go's `time.ParseDuration` reads the other durations, and its messages quote with `time.quote`.
+        val extended = s0.isEmpty() || s0.any { it in "dwy" }
+        fun fail(goMessage: String): Nothing =
+            throw BuiltinException(if (extended) "time: invalid duration ${GoStrconv.quote(s0)}" else goMessage)
+        val invalid = "time: invalid duration ${quote(s0)}"
         var s = s0
-        if (s.isEmpty()) throw BuiltinException("time: invalid duration ${GoFmt.goQuote(s0)}")
+        if (s.isEmpty()) fail(invalid)
         var neg = false
         if (s[0] == '-' || s[0] == '+') { neg = s[0] == '-'; s = s.substring(1) }
         if (s == "0") return BigInteger.ZERO
-        if (s.isEmpty()) throw BuiltinException("time: invalid duration ${GoFmt.goQuote(s0)}")
+        if (s.isEmpty()) fail(invalid)
         var total = BigDecimal.ZERO
         while (s.isNotEmpty()) {
             var i = 0
             while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
             val numStr = s.substring(0, i)
-            if (numStr.isEmpty() || numStr == ".") throw BuiltinException("time: invalid duration ${GoFmt.goQuote(s0)}")
+            if (numStr.isEmpty() || numStr == ".") fail(invalid)
             s = s.substring(i)
             var j = 0
             while (j < s.length && !(s[j].isDigit() || s[j] == '.')) j++
@@ -335,14 +544,14 @@ internal object GoTime {
                 "ns" -> 1L; "us", "µs", "μs" -> 1_000L; "ms" -> 1_000_000L; "s" -> 1_000_000_000L
                 "m" -> 60_000_000_000L; "h" -> 3_600_000_000_000L; "d" -> 86_400_000_000_000L
                 "w" -> 604_800_000_000_000L; "y" -> 31_536_000_000_000_000L
-                "" -> throw BuiltinException("time: missing unit in duration ${GoFmt.goQuote(s0)}")
-                else -> throw BuiltinException("time: unknown unit ${GoFmt.goQuote(unit)} in duration ${GoFmt.goQuote(s0)}")
+                "" -> fail("time: missing unit in duration ${quote(s0)}")
+                else -> fail("time: unknown unit ${quote(unit)} in duration ${quote(s0)}")
             }
             total = total.add(BigDecimal(numStr).multiply(BigDecimal(mult)))
         }
         var r = total.setScale(0, java.math.RoundingMode.DOWN).toBigInteger()
         if (neg) r = r.negate()
-        if (r > MAX_NS || r < MIN_NS) throw BuiltinException("time: invalid duration ${GoFmt.goQuote(s0)}")
+        if (r > MAX_NS || r < MIN_NS) fail(invalid)
         return r
     }
 }

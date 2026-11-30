@@ -24,12 +24,12 @@ internal object Time {
         Builtin("time.now_ns", Type.function(result = Type.NUMBER)) { Num(nowNanos) },
         Builtin("time.parse_ns", Type.function(Type.STRING, Type.STRING, result = Type.NUMBER)) { args ->
             val layout = args.str(0).let { GoTime.namedLayouts[it] ?: it }
-            val ns = try { GoTime.parse(layout, args.str(1)) } catch (e: GoTime.ParseError) { throw BuiltinException("parsing time ${e.message}") }
+            val ns = try { GoTime.parse(layout, args.str(1)) } catch (e: GoTime.ParseError) { throw BuiltinException(e.message!!) }
                 catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
             GoTime.checkRange(ns)
         },
         Builtin("time.parse_rfc3339_ns", Type.function(Type.STRING, result = Type.NUMBER)) { args ->
-            val ns = try { GoTime.parse(GoTime.namedLayouts["RFC3339"]!!, args.str(0)) } catch (e: GoTime.ParseError) { throw BuiltinException("parsing time ${e.message}") }
+            val ns = try { GoTime.parse(GoTime.namedLayouts["RFC3339"]!!, args.str(0)) } catch (e: GoTime.ParseError) { throw BuiltinException(e.message!!) }
                 catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
             GoTime.checkRange(ns)
         },
@@ -48,7 +48,7 @@ internal object Time {
         },
         Builtin("time.format", Type.function(Type.anyOf(Type.NUMBER, ArrayType(listOf(Type.NUMBER, Type.STRING), null), ArrayType(listOf(Type.NUMBER, Type.STRING, Type.STRING), null)), result = Type.STRING)) { args ->
             val (t, _, layout) = GoTime.timeArg(args[0], 1, allowLayout = true)
-            val l = layout?.let { GoTime.namedLayouts[it] ?: it } ?: GoTime.namedLayouts["RFC3339Nano"]!!
+            val l = layout?.takeIf { it.isNotEmpty() }?.let { GoTime.namedLayouts[it] ?: it } ?: GoTime.namedLayouts["RFC3339Nano"]!!
             Str(GoTime.format(t, l))
         },
         Builtin("time.add_date", Type.function(Type.NUMBER, Type.NUMBER, Type.NUMBER, Type.NUMBER, result = Type.NUMBER)) { args ->
