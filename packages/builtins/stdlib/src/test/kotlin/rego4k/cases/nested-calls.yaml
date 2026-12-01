@@ -1,0 +1,35 @@
+# As OPA does, the compiler moves each call that is nested in an expression into an expression of its own before it.
+# Thus a call is evaluated before the other terms of the expression, also if one of them is undefined.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "nested-calls/a call before an undefined ref on the other side of ="
+  query: "input.nope = div(1, 0)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "nested-calls/a call before an undefined ref in a rule"
+  modules:
+  - |
+    package p
+    r if { input.nope[y] = div(1, 0) }
+  query: "data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "nested-calls/a call before an undefined ref, from the fuzzer"
+  data: {"d":{"":"b"}}
+  modules:
+  - |
+    package p
+    r1.b := 1 if { false }
+    r2 contains k if { r1[y][z] = semver.compare(data.d[""], "1.10.0"); k := 2 }
+  query: "x := data.p.r2"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "semver.compare: operand 1: string \"b\" is not a valid SemVer"
+- note: "nested-calls/a call with more than one value of an operand"
+  query: "x := [1, 2][_] + count([1])"
+  want_result: [{"x":2},{"x":3}]
+- note: "nested-calls/an undefined argument of print"
+  query: "print(input.nope + 1); x := 1"
+  want_result: [{"x":1}]

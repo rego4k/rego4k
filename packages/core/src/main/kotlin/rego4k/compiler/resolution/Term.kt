@@ -7,43 +7,46 @@ import rego4k.parser.body
 
 // The resolution of terms: vars, refs, calls and comprehensions.
 
-internal fun Resolver.resolveTerm(t: Term, scope: Scope): Term = when (t) {
-    is Scalar -> t
-    is Var -> resolveVar(t, scope)
-    is Ref -> {
-        val head = when (val h = t.head) {
-            is Var -> resolveVar(h, scope)
-            else -> resolveTerm(h, scope)
+/** Resolves [term] in [scope]. The function is deep-recursive, so a deep term, for example a chain of 10000 operators, does not overflow the stack. */
+internal fun Resolver.resolveTerm(term: Term, scope: Scope): Term = DeepRecursiveFunction<Term, Term> { t ->
+    when (t) {
+        is Scalar -> t
+        is Var -> resolveVar(t, scope)
+        is Ref -> {
+            val head = when (val h = t.head) {
+                is Var -> resolveVar(h, scope)
+                else -> callRecursive(h)
+            }
+            val path = t.path.map { callRecursive(it) }
+            if (head is Ref) Ref(head.head, head.path + path) else Ref(head, path)
         }
-        val path = t.path.map { resolveTerm(it, scope) }
-        if (head is Ref) Ref(head.head, head.path + path) else Ref(head, path)
-    }
-    is ArrayTerm -> ArrayTerm(t.items.map { resolveTerm(it, scope) })
-    is SetTerm -> SetTerm(t.items.map { resolveTerm(it, scope) })
-    is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> resolveTerm(k, scope) to resolveTerm(v, scope) })
-    is ArrayCompr -> MovedTerms(names, null).let { moved ->
-        val head = moved.moveIfEvaluated(t.head)
-        comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ArrayCompr(resolveTerm(head, s), b) }
-    }
-    is SetCompr -> MovedTerms(names, null).let { moved ->
-        val head = moved.moveIfEvaluated(t.head)
-        comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); SetCompr(resolveTerm(head, s), b) }
-    }
-    is ObjectCompr -> MovedTerms(names, null).let { moved ->
-        val key = moved.moveIfEvaluated(t.key)
-        val value = moved.moveIfEvaluated(t.value)
-        comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ObjectCompr(resolveTerm(key, s), resolveTerm(value, s), b) }
-    }
-    is Call -> metadata?.replace(t)?.let { resolveTerm(it, scope) }
-        ?: Call(resolveOperator(t.op, t), t.args.map { resolveTerm(it, scope) }, t.location)
-    is TemplateString -> TemplateString(t.parts.map {
-        when (it) {
-            is Term -> resolveTerm(it, scope)
-            is Expr -> resolveExpr(it, scope)
-            else -> it
+        is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
+        is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
+        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> callRecursive(k) to callRecursive(v) })
+        is ArrayCompr -> MovedTerms(names, null).let { moved ->
+            val head = moved.moveIfEvaluated(t.head)
+            comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ArrayCompr(resolveTerm(head, s), b) }
         }
-    })
-}
+        is SetCompr -> MovedTerms(names, null).let { moved ->
+            val head = moved.moveIfEvaluated(t.head)
+            comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); SetCompr(resolveTerm(head, s), b) }
+        }
+        is ObjectCompr -> MovedTerms(names, null).let { moved ->
+            val key = moved.moveIfEvaluated(t.key)
+            val value = moved.moveIfEvaluated(t.value)
+            comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ObjectCompr(resolveTerm(key, s), resolveTerm(value, s), b) }
+        }
+        is Call -> metadata?.replace(t)?.let { callRecursive(it) }
+            ?: Call(resolveOperator(t.op, t), t.args.map { callRecursive(it) }, t.location)
+        is TemplateString -> TemplateString(t.parts.map {
+            when (it) {
+                is Term -> callRecursive(it)
+                is Expr -> resolveExpr(it, scope)
+                else -> it
+            }
+        })
+    }
+}(term)
 
 /** A local becomes its unique name, and a global becomes its ref. Other vars stay as they are. */
 private fun Resolver.resolveVar(v: Var, scope: Scope): Term {

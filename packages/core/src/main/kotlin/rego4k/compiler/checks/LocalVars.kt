@@ -241,23 +241,26 @@ internal class LocalVars private constructor() {
 
     private fun nestedSeen(body: Body) = seenIn[body]?.forEach { see(it) } ?: body.forEach { walk(it) }
 
-    private fun walk(t: Term) {
+    private fun walk(t: Term) = walkTerm(t)
+
+    /** The walk of the terms. It is deep-recursive, so a deep term, for example a chain of 10000 operators, does not overflow the stack. */
+    private val walkTerm = DeepRecursiveFunction<Term, Unit> { t ->
         when (t) {
             is Var -> if (!t.isWildcard) see(t.name)
             is Scalar -> {}
-            is Ref -> { walk(t.head); t.path.forEach { walk(it) } }
-            is ArrayTerm -> t.items.forEach { walk(it) }
-            is SetTerm -> t.items.forEach { walk(it) }
-            is ObjectTerm -> t.entries.forEach { (k, v) -> walk(k); walk(v) }
+            is Ref -> { callRecursive(t.head); t.path.forEach { callRecursive(it) } }
+            is ArrayTerm -> t.items.forEach { callRecursive(it) }
+            is SetTerm -> t.items.forEach { callRecursive(it) }
+            is ObjectTerm -> t.entries.forEach { (k, v) -> callRecursive(k); callRecursive(v) }
             is Call -> {
                 val head = t.op.headVar?.name
                 val declared = head?.let { lookup(it) }
                 if (declared != null && declared.occurrence != Occurrence.SEEN)
                     errors += RegoException(RegoException.COMPILE, "called function ${refToName(t.op)} shadowed", t.location)
-                walk(t.op)
-                t.args.forEach { walk(it) }
+                callRecursive(t.op)
+                t.args.forEach { callRecursive(it) }
             }
-            is TemplateString -> t.parts.forEach { if (it is Term) walk(it); if (it is Expr) walk(it) }
+            is TemplateString -> t.parts.forEach { if (it is Term) callRecursive(it); if (it is Expr) walk(it) }
             is ArrayCompr -> comprehension(t.body, listOf(t.head))
             is SetCompr -> comprehension(t.body, listOf(t.head))
             is ObjectCompr -> comprehension(t.body, listOf(t.key, t.value))

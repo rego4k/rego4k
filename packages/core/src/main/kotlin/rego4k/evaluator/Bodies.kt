@@ -51,16 +51,20 @@ internal fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Conti
  * - A call with an output argument that is a simple pattern, if the call gives one value.
  *
  * For each other expression, and for a term that gives more than one value, the function calls [rest] for each
- * solution, in a nested call. Then it returns the result of the nested calls. An expression with `with` modifiers
- * always needs the nested call, because it runs in a child context, and [rest] runs in [ctx].
+ * solution, in a nested call. Then it returns the result of the nested calls.
+ *
+ * An expression with `with` modifiers runs in the context that the modifiers give (see [contexts]), and [rest] runs
+ * in [ctx].
  */
 internal fun Evaluator.evalInLoop(e: Expr, ctx: Ctx, env: Env, rest: Continuation): Boolean? {
-    if (e.with.isNotEmpty()) return evalExpr(e, ctx, env, rest)
+    val contexts = contexts(e, ctx, env)
+    if (contexts.size != 1) return contexts.isEmpty() || evalExpr(e, ctx, env, rest)
+    val exprCtx = contexts.single()
     val step = when (val kind = e.kind) {
         is SomeDecl -> return null
-        is Not, is Every, is Block, is Logic -> return if (succeeds { kk -> evalExprKind(e, ctx, env, kk) }) null else true
-        is SomeIn -> return evalExprKind(e, ctx, env, rest)
-        is TermExpr -> loopStep(kind.term, ctx, env) ?: return evalTermExpr(kind.term, ctx, env, rest)
+        is Not, is Every, is Block, is Logic -> return if (succeeds { kk -> evalExprKind(e, exprCtx, env, kk) }) null else true
+        is SomeIn -> return evalExprKind(e, exprCtx, env, rest)
+        is TermExpr -> loopStep(kind.term, exprCtx, env) ?: return evalTermExpr(kind.term, exprCtx, env, rest)
     }
     val found = ArrayList<Value>(1)
     step.evaluate { found += it; true }
@@ -70,6 +74,14 @@ internal fun Evaluator.evalInLoop(e: Expr, ctx: Ctx, env: Env, rest: Continuatio
         else -> found.all { v -> if (step.pattern == null) v == Bool.FALSE || rest() else unifyValue(step.pattern, v, ctx, env, rest) }
     }
 }
+
+/**
+ * The contexts in which [e] runs: [ctx] with the `with` modifiers of [e] applied, one context for each value of the
+ * modifiers (see [applyWiths]). Each `with` value has one value in a compiled body, and its evaluation binds no var.
+ * An expression without modifiers runs in [ctx].
+ */
+internal fun Evaluator.contexts(e: Expr, ctx: Ctx, env: Env): List<Ctx> =
+    if (e.with.isEmpty()) listOf(ctx) else ArrayList<Ctx>(1).also { cs -> applyWiths(e.with, 0, ctx, ctx, env) { c -> cs += c; true } }
 
 /**
  * The evaluation of a term expression in a body loop: [evaluate] gives the values, and each value must match the

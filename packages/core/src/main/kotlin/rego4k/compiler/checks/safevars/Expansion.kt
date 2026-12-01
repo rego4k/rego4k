@@ -201,26 +201,34 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     /** The function that a call calls, or the target of a `with` modifier: a global name becomes its ref. */
     private fun operator(op: Ref): Ref = globals[op.headVar?.name]?.let { Ref(it.head, it.path + op.path) } ?: op
 
-    /** The term [t] without nested calls. The expressions that compute the calls go to [support]. */
-    private fun term(t: Term, location: Location?, support: MutableList<Expr>): Term = when (t) {
-        is Var -> if (t.isWildcard) t else name(t)
-        is Call -> metadata?.replace(t)?.let { term(it, location, support) } ?: run {
-            val call = Call(operator(t.op), t.args.map { term(it, location, support) }, t.location)
-            val out = fresh(call)
-            support += Expr(TermExpr(Call(call.op, call.args + out, call.location)), location = location)
-            out
+    /**
+     * The term [term] without nested calls. The expressions that compute the calls go to [support].
+     * The function is deep-recursive, so a deep term, for example a chain of 10000 operators, does not overflow the stack.
+     */
+    private fun term(term: Term, location: Location?, support: MutableList<Expr>): Term = DeepRecursiveFunction<Term, Term> { t ->
+        when (t) {
+            is Var -> if (t.isWildcard) t else name(t)
+            is Call -> {
+                val replaced = metadata?.replace(t)
+                if (replaced != null) callRecursive(replaced) else {
+                    val call = Call(operator(t.op), t.args.map { callRecursive(it) }, t.location)
+                    val out = fresh(call)
+                    support += Expr(TermExpr(Call(call.op, call.args + out, call.location)), location = location)
+                    out
+                }
+            }
+            is Ref -> ref(callRecursive(t.head), t.path.map { callRecursive(it) }, location, support)
+            is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
+            is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
+            // In an object literal with a scalar key two times, the last value replaces the first value, as in OPA.
+            is ObjectTerm -> ObjectTerm(t.entries.associate { it }.map { (k, v) -> callRecursive(k) to callRecursive(v) })
+            is ArrayCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> ArrayCompr(h[0], b) }
+            is SetCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> SetCompr(h[0], b) }
+            is ObjectCompr -> comprehension(listOf(t.key, t.value), t.body, location) { h, b -> ObjectCompr(h[0], h[1], b) }
+            is TemplateString -> callRecursive(templateCall(t))
+            is Scalar -> t
         }
-        is Ref -> ref(term(t.head, location, support), t.path.map { term(it, location, support) }, location, support)
-        is ArrayTerm -> ArrayTerm(t.items.map { term(it, location, support) })
-        is SetTerm -> SetTerm(t.items.map { term(it, location, support) })
-        // In an object literal with a scalar key two times, the last value replaces the first value, as in OPA.
-        is ObjectTerm -> ObjectTerm(t.entries.associate { it }.map { (k, v) -> term(k, location, support) to term(v, location, support) })
-        is ArrayCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> ArrayCompr(h[0], b) }
-        is SetCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> SetCompr(h[0], b) }
-        is ObjectCompr -> comprehension(listOf(t.key, t.value), t.body, location) { h, b -> ObjectCompr(h[0], h[1], b) }
-        is TemplateString -> term(templateCall(t), location, support)
-        is Scalar -> t
-    }
+    }(term)
 
     /**
      * The call that OPA makes of a template string (`rewriteTemplateStrings`): `internal.template_string` with an array

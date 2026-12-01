@@ -34,6 +34,9 @@ internal class Resolver(
     fun fresh(name: String, scope: Scope): String =
         if (scope.parent != null || scope.lookup(name) != null) "$name\$${names.next()}" else name
 
+    /** A new var for a term that moves into an expression of its own, for example a call (see [moveNestedCalls]). */
+    fun newVar() = Var("\$local${names.next()}")
+
     /** Declares the vars of [term] in [scope] (`some x`, `x := ...`, `some k, v in ...`). Other parts of [term] are resolved. */
     fun declare(term: Term, scope: Scope): Term = declare(listOf(term), scope).single()
 

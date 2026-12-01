@@ -150,8 +150,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   an engine, by name), `BuiltinContext`, `BuiltinException`, `OperandTypeException` and `BuiltinHalt`.
   `Arguments.kt` holds the functions that read the arguments of a builtin, for example `args.str(0)`.
   - A later builtin in `Builtins` replaces an earlier builtin with the same name.
-- `ast/`: one file for each node class. `ast/sources/` has `Location` and `Span`. `ast/traversals/` has `Rule.terms()`
-  (each term of a rule) and `Vars.kt` (the vars of terms and expressions).
+- `ast/`: one file for each node class. `ast/sources/` has `Location` and `Span`. `ast/traversals/` has `Nodes.kt`
+  (`Rule.terms()` and `Rule.exprs()`: each term and each expression of a rule) and `Vars.kt` (the vars of terms and expressions).
 - `parser/`: The parser4k grammar. `grammar/` has `RegoParser` (the entry points), `Grammar`, `Lexical.kt` and `Annotations.kt`.
   - `parser/`, `parser/terms/` and `parser/exprkinds/` have the same structure as the AST packages. The parser for an
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
@@ -208,6 +208,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `MovedTerms.kt`: As OPA does, the compiler moves some terms into expressions of their own: each function arg
       that is not a pattern, each head key or value (of a rule or a comprehension), and each `with` value that has
       a ref, a call or a comprehension. Thus the refs in these terms can bind vars.
+      As OPA does (`expandExpr`), each call that is nested in an expression moves into an expression of its own before it
+      (`moveNestedCalls`), in the order in which `evalList` evaluates the calls in place. The calls stay in place in a
+      term with a call in a ref or with a template string. Each argument of `print` becomes a set comprehension, as in OPA.
     - `Not.kt`: As OPA does, the compiler evaluates the calls and the refs of a `not` of one term before the `not`.
       Thus `not input.x < 5` is undefined if `input.x` is undefined. It moves the calls before the safety order,
       and the refs after it. A module that enables `not { }` keeps these terms in the `not`, as OPA does.
@@ -312,8 +315,15 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   `LargeCollectionsTest` runs 100000 elements on a stack of 512 KB, with a time limit of 5 s.
 - **Long bodies:** `evalBody` and `evalQuery` use a loop for each expression that gives at most one solution
   (`evalInLoop`), and a nested call only for an expression that can give more (for example `some x in xs`, or a ref
-  that binds a var). An expression with `with` modifiers always needs a nested call. `LongInputsTest` runs a rule body
-  and a query of 20000 expressions on a stack of 512 KB, with a time limit of 5 s. Thus it fails if a step becomes quadratic.
+  that binds a var). An expression with `with` modifiers runs in the context of its modifiers, and the expressions after
+  it run in the context of the body. `LongInputsTest` runs a rule body and a query of 20000 expressions on a stack of
+  512 KB, with a time limit of 5 s. Thus it fails if a step becomes quadratic.
+- **Deep terms:** The parser makes a tree of calls for a chain of operators: `1 + 1 + ... + 1` with 20000 operands is
+  19999 levels deep. The compiler steps that read the terms of the source use `DeepRecursiveFunction` or a loop with a
+  stack (`LocalVars`, `Expansion`, `FunctionCalls`, the resolution, `Nodes.kt` and `collectVars`). The resolution moves
+  the nested calls into expressions of their own (`moveNestedCalls`), so the safety order and the evaluator get one
+  expression for each call. `LongInputsTest` has chains of 20000 operators. A chain in a ref path or in a template
+  string stays in place, and the evaluator still uses the stack in proportion to its depth.
 - **Deep values:** `JsonReader`, `JsonWriter`, `RegoText` and `Value.compareTo` use loops with a stack, not recursion.
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.
   Thus the stack does not grow with the depth of nesting. `DeepNestingTest` runs a depth of 10000 (OPA's limit) on a

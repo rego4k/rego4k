@@ -11,12 +11,14 @@ import rego4k.stdlib.stdlib
 import rego4k.values.*
 
 /**
- * A long rule body and a long query must not use the stack in proportion to their length, and the time of their
- * compile and evaluation must grow linearly with the length. Each case has [N] expressions. It runs on a small stack,
- * and must end in a time limit (see [onSmallStackInTime]). OPA 1.23.0 gives the same results.
+ * A long rule body, a long query and a long chain of operators must not use the stack in proportion to their length,
+ * and the time of their compile and evaluation must grow linearly with the length. Each case has [N] expressions or
+ * operands. It runs on a small stack, and must end in a time limit (see [onSmallStackInTime]). OPA 1.23.0 gives the
+ * same results.
  *
  * Before the fix, a body of 500 expressions gave a `StackOverflowError`, and the compile of a body of 2000 expressions
- * did not end in 60 s. If the compile or the evaluation becomes quadratic again, a case does not end in the limit.
+ * did not end in 60 s. A chain of 10000 operators gave a `StackOverflowError`. If the compile or the evaluation becomes
+ * quadratic again, a case does not end in the limit.
  */
 class LongInputsTest {
     private val rego = Rego(Builtins.stdlib)
@@ -39,10 +41,18 @@ class LongInputsTest {
         /** `x0 := 0`, `x1 := x0 + 1`, ..., `x19999 := x19998 + 1`: each expression uses the expression before it. */
         private val steps = listOf("x0 := 0") + (1 until N).map { "x$it := x${it - 1} + 1" }
 
+        /** `1 + 1 + ... + 1`: the parser makes a tree of calls of `plus` that is [N] - 1 levels deep. */
+        private val ones = (0 until N).joinToString(" + ") { "1" }
+
         @JvmStatic
         fun cases() = listOf(
             Case("rule body", "package p\n\nr := x${N - 1} if {\n${steps.joinToString("\n")}\n}\n", "x := data.p.r", Num(N - 1)),
             Case("query", null, steps.joinToString("; ") + "; x := x${N - 1}", Num(N - 1)),
+            Case("chain of operators", null, "x := $ones", Num(N)),
+            Case("chain of operators in a rule head", "package p\n\nr := $ones\n", "x := data.p.r", Num(N)),
+            Case("chain of refs with a with modifier", null, "x := ${(0 until N).joinToString(" + ") { "input.a" }} with input.a as 1", Num(N)),
+            Case("chain of operators in not", null, "not $ones == 0; x := 1", Num(1)),
+            Case("chain of operators in print", null, "print($ones); x := 1", Num(1)),
         )
     }
 }

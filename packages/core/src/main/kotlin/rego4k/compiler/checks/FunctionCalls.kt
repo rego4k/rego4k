@@ -38,23 +38,24 @@ internal class FunctionCalls(
     private fun check(e: Expr): List<RegoException> {
         val top = (e.kind as? TermExpr)?.term as? Call
         val errors = mutableListOf<RegoException>()
-        fun term(t: Term) {
+        // Deep-recursive, so a deep term, for example a chain of 10000 operators, does not overflow the stack.
+        val term = DeepRecursiveFunction<Term, Unit> { t ->
             when (t) {
-                is Call -> { check(t, t === top, e.location)?.let { errors += it }; t.args.forEach(::term) }
-                is Ref -> { term(t.head); t.path.forEach(::term) }
-                is ArrayTerm -> t.items.forEach(::term)
-                is SetTerm -> t.items.forEach(::term)
-                is ObjectTerm -> t.entries.forEach { (k, v) -> term(k); term(v) }
-                is ArrayCompr -> { term(t.head); t.body.forEach { errors += check(it) } }
-                is SetCompr -> { term(t.head); t.body.forEach { errors += check(it) } }
-                is ObjectCompr -> { term(t.key); term(t.value); t.body.forEach { errors += check(it) } }
-                is TemplateString -> t.parts.forEach { if (it is Term) term(it); if (it is Expr) errors += check(it) }
+                is Call -> { check(t, t === top, e.location)?.let { errors += it }; t.args.forEach { callRecursive(it) } }
+                is Ref -> { callRecursive(t.head); t.path.forEach { callRecursive(it) } }
+                is ArrayTerm -> t.items.forEach { callRecursive(it) }
+                is SetTerm -> t.items.forEach { callRecursive(it) }
+                is ObjectTerm -> t.entries.forEach { (k, v) -> callRecursive(k); callRecursive(v) }
+                is ArrayCompr -> { callRecursive(t.head); t.body.forEach { errors += check(it) } }
+                is SetCompr -> { callRecursive(t.head); t.body.forEach { errors += check(it) } }
+                is ObjectCompr -> { callRecursive(t.key); callRecursive(t.value); t.body.forEach { errors += check(it) } }
+                is TemplateString -> t.parts.forEach { if (it is Term) callRecursive(it); if (it is Expr) errors += check(it) }
                 is Var, is Scalar -> {}
             }
         }
         when (val k = e.kind) {
             is TermExpr -> term(k.term)
-            is SomeIn -> listOfNotNull(k.key, k.value, k.collection).forEach(::term)
+            is SomeIn -> listOfNotNull(k.key, k.value, k.collection).forEach { term(it) }
             is Every -> { term(k.domain); k.body.forEach { errors += check(it) } }
             is Block -> k.body.forEach { errors += check(it) }
             is Logic -> { errors += check(k.left); errors += check(k.right) }

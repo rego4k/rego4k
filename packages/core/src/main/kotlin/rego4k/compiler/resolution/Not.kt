@@ -24,19 +24,27 @@ import rego4k.ast.terms.*
  * ```
  */
 internal fun Resolver.expandNot(e: Expr): Body = rewriteNot(e) { term, before ->
-    /** OPA's `expandExprTerm`: each call becomes an expression with an output var. A composite or call head of a ref becomes a var. */
-    fun expand(t: Term): Term = when (t) {
-        is Call -> newVar().also { v -> before += Expr(TermExpr(Call(t.op, t.args.map(::expand) + v, t.location)), e.with, e.location) }
-        is Ref -> {
-            val head = expand(t.head)
-            Ref(if (head is Var) head else bind(head, e, before), t.path.map(::expand))
+    /**
+     * OPA's `expandExprTerm`: each call becomes an expression with an output var. A composite or call head of a ref
+     * becomes a var. It is deep-recursive, so a deep term, for example a chain of 10000 operators, does not overflow the stack.
+     */
+    val expand = DeepRecursiveFunction<Term, Term> { t ->
+        when (t) {
+            is Call -> {
+                val args = t.args.map { callRecursive(it) }
+                newVar().also { v -> before += Expr(TermExpr(Call(t.op, args + v, t.location)), e.with, e.location) }
+            }
+            is Ref -> {
+                val head = callRecursive(t.head)
+                Ref(if (head is Var) head else bind(head, e, before), t.path.map { callRecursive(it) })
+            }
+            is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
+            is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
+            is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> callRecursive(k) to callRecursive(v) })
+            else -> t
         }
-        is ArrayTerm -> ArrayTerm(t.items.map(::expand))
-        is SetTerm -> SetTerm(t.items.map(::expand))
-        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> expand(k) to expand(v) })
-        else -> t
     }
-    if (term is Call) Call(term.op, term.args.map(::expand), term.location) else expand(term)
+    if (term is Call) Call(term.op, term.args.map { expand(it) }, term.location) else expand(term)
 }
 
 /**
@@ -91,8 +99,6 @@ private fun Resolver.rewriteNot(e: Expr, rewrite: (Term, MutableList<Expr>) -> T
     val rewritten = rewrite(term, before)
     return before + e.copy(kind = Not(not.expr.copy(kind = TermExpr(rewritten))))
 }
-
-private fun Resolver.newVar() = Var("\$local${names.next()}")
 
 /** Adds `v = t` to [before], with the `with` modifiers of [e], for a new var `v`. Returns `v`. */
 private fun Resolver.bind(t: Term, e: Expr, before: MutableList<Expr>): Var = newVar().also { v ->

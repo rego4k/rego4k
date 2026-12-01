@@ -43,9 +43,12 @@ internal fun Evaluator.evalQuery(body: Body, i: Int, falses: Int, ctx: Ctx, env:
                 continue
             }
             val term = (e.kind as TermExpr).term
-            if (e.with.isNotEmpty() || !evaluatesInLoop(term, env)) return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalTerm(term, c, env, next) }
+            val all = { applyWiths(e.with, 0, ctx, ctx, env) { c -> evalTerm(term, c, env, next) } }
+            if (!evaluatesInLoop(term, env)) return all()
+            val contexts = contexts(e, ctx, env)
+            if (contexts.size != 1) return contexts.isEmpty() || all()
             val found = ArrayList<Value>(1)
-            evalTerm(term, ctx, env) { found += it; true }
+            evalTerm(term, contexts.single(), env) { found += it; true }
             when (found.size) {
                 0 -> return true
                 1 -> if (found[0] == Bool.FALSE) captured++

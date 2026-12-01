@@ -14,6 +14,7 @@ import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.SetCompr
 import rego4k.ast.terms.refToName
 import rego4k.values.Str
 import rego4k.ast.terms.Var
@@ -27,7 +28,7 @@ internal fun Resolver.resolveQuery(body: Body): Body = order(resolveBody(body, S
 
 /** Resolves [body] in [scope]. The vars that the body uses, and that nothing declares, become locals of [scope]. */
 internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
-    val exprs = body.flatMap { replaceMetadata(it) }
+    val exprs = body.flatMap { replaceMetadata(it) }.map { printArgsInClosures(it) }
     // Register the vars that this body uses directly before the closures, so that nested closures share them.
     val direct = linkedSetOf<String>()
     val declared = mutableSetOf<String>()
@@ -47,6 +48,7 @@ internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
     direct.filter { it !in globals && scope.lookup(it) == null && !it.startsWith("$") && it != "input" && it != "data" }
         .forEach { scope.names[it] = if (scope.parent != null) "$it\$${names.next()}" else it }
     return exprs.flatMap { moveWithValues(resolveExpr(it, scope), scope) }.flatMap { expandNot(it) }.flatMap { moveEveryDomain(it) }
+        .flatMap { moveNestedCalls(it) }
 }
 
 internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
@@ -56,8 +58,10 @@ internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
         is Not -> Not(resolveExpr(k.expr, scope))
         is Block -> Block(resolveGroup(k.body, scope))
         is Logic -> {
-            val left = resolveGroup(listOf(k.left), scope).single()
-            val right = resolveGroup(listOf(k.right), scope).single()
+            // An operand with nested calls becomes more than one expression (see [moveNestedCalls]). Then it is a block.
+            fun operand(op: Expr) = resolveGroup(listOf(op), scope).let { if (it.size == 1) it.single() else Expr(Block(it), location = op.location) }
+            val left = operand(k.left)
+            val right = operand(k.right)
             when (k) { is Logic.And -> Logic.And(left, right); is Logic.Or -> Logic.Or(left, right) }
         }
         is SomeIn -> {
@@ -102,6 +106,25 @@ private fun Resolver.replaceMetadata(e: Expr): Body {
     val moved = MovedTerms(names, e.location)
     e.with.forEach { moved.moveCalls(it.value) }
     return moved.body + replaced
+}
+
+/**
+ * Puts each argument of a call of `print` in a set comprehension, as OPA does (`rewritePrintCalls`). Thus an undefined
+ * argument does not stop the body, and the vars of an argument are local to it. The calls of an argument move into the
+ * body of its comprehension (see [moveNestedCalls]).
+ *
+ * ```rego
+ * print(x + 1)                # print({$local0 | $local0 = x + 1})
+ * ```
+ */
+private fun Resolver.printArgsInClosures(e: Expr): Expr {
+    val call = (e.kind as? TermExpr)?.term as? Call
+    if (call == null || call.opName != "print") return e
+    val args = call.args.map { arg ->
+        val v = newVar()
+        SetCompr(v, listOf(Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, arg), call.location)), location = e.location)))
+    }
+    return e.copy(kind = TermExpr(call.copy(args = args)))
 }
 
 /**
