@@ -122,3 +122,19 @@ cases:
   strict_error: true
   want_error_code: eval_type_error
   want_error: "time.add_date: operand 1 must be either number (ns) or [number (ns), string (tz)] but got string"
+- note: "time.format/the abbreviation of a zone comes from Go's time zone database, not from Java"
+  query: "x := [time.format([1700000000000000000, \"America/Sao_Paulo\", \"MST\"]), time.format([1700000000000000000, \"Australia/Lord_Howe\", \"MST\"]), time.format([1690000000000000000, \"Australia/Lord_Howe\", \"MST\"]), time.format([1700000000000000000, \"Asia/Tehran\", \"MST\"]), time.format([1700000000000000000, \"Pacific/Chatham\", \"MST\"])]"
+  want_result:
+  - x: ["-03", "+11", "+1030", "+0330", "+1345"]
+- note: "time.format/the abbreviation before the first transition of a zone is the local mean time"
+  query: "x := time.format([-9000000000000000000, \"Europe/London\", \"MST\"])"
+  want_result:
+  - x: "LMT"
+- note: "time.format/the abbreviations after the last transition come from the TZ string of the zone"
+  query: "x := [time.format([4102444800000000000, \"America/New_York\", \"MST\"]), time.format([4118000000000000000, \"America/New_York\", \"MST\"]), time.format([4118000000000000000, \"Europe/Dublin\", \"MST\"]), time.format([4102444800000000000, \"Europe/Dublin\", \"MST\"]), time.format([4118000000000000000, \"Africa/Casablanca\", \"MST\"])]"
+  want_result:
+  - x: ["EST", "EDT", "IST", "GMT", "+00"]
+- note: "time.format/the abbreviations of zones with a fixed offset"
+  query: "x := [time.format([1700000000000000000, \"EST\", \"MST\"]), time.format([1700000000000000000, \"UTC\", \"MST\"]), time.format([1700000000000000000, \"Etc/GMT+3\", \"MST\"])]"
+  want_result:
+  - x: ["EST", "UTC", "-03"]

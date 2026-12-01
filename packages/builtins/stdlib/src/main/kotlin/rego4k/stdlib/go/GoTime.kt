@@ -9,6 +9,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import rego4k.builtins.*
+import rego4k.stdlib.go.zoneinfo.ZoneAbbreviations
 import rego4k.values.*
 
 /** Layouts of the Go `time` package ("2006-01-02T15:04:05Z07:00"), to parse and format times. */
@@ -471,13 +472,15 @@ internal object GoTime {
     }
 
     /**
-     * The abbreviation of the zone of [t], as the time zone database of Go gives it. If the database has no letters
-     * for a zone, its abbreviation is the offset, for example `-03` or `+0530`.
+     * The abbreviation of the zone of [t], as the time zone database of Go gives it. If the system has no file for the
+     * zone, Java's name stands for it. If that name has characters that are not letters, the abbreviation is the offset,
+     * for example `-03` or `+0530`.
      */
     private fun zoneAbbreviation(t: ZonedDateTime): String {
         val zone = t.zone
         if (zone == ZoneOffset.UTC) return "UTC"
         if (zone is ZoneOffset) return fixedZones.entries.first { it.value == zone }.key
+        ZoneAbbreviations.of(zone.id, t.toEpochSecond(), t.offset.totalSeconds)?.let { return it }
         val letters = java.time.format.DateTimeFormatter.ofPattern("zzz", java.util.Locale.US).format(t)
         if (letters.all { it.isLetter() }) return letters
         val off = t.offset.totalSeconds
