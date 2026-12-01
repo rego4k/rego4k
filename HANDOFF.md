@@ -284,8 +284,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `x509/` is a port of `x509.ParseCertificateRequest` of Go 1.27.4, with which OPA 1.23.0 is built. It gives the JSON
       of all the fields of `x509.CertificateRequest`. The certificates use only its `pkix.Name` (`Names.kt`).
   - `keys/` holds PEM, JWK, DER and signatures. The `tokens/` and `cryptography/` packages use them.
-    `Jwk.kt` has the checks of jwx's `jwk.Parse` and their messages. The checks of the values of `alg` and `crv`,
-    and the key validation of jwx, are not ported.
+    `Jwk.kt` has the checks of jwx's `jwk.Parse` and their messages: the members, the values of `alg` and `crv`,
+    and the key validation. `Keys.parseJwk` makes the key when it reads the JWK, but jwx makes the key of Go only when
+    it signs or verifies. Thus the errors for a key of the wrong type for the algorithm (for example an EC key for
+    HS256) and for an RSA private key without `p` and `q` are not the errors of jwx.
   - `codepoints/` holds the functions for the code points of a string.
   - `regex/` holds the regex builtins. They compile a pattern with a `RegexEngine` (`RegexEngine.kt`).
     `Builtins.regex(engine)` in `Stdlib.kt` gives the builtins that compile a regex, the JSON Schema builtins too.

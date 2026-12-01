@@ -40,9 +40,22 @@ private class Curve(val name: String, p: String, b: String, val elementMessage: 
     val b = BigInteger(b, 16)
     val elementLength = (this.p.bitLength() + 7) / 8
 
-    fun contains(x: BigInteger, y: BigInteger): Boolean =
-        y.multiply(y).subtract(x.pow(3).subtract(x.multiply(BigInteger.valueOf(3))).add(b)).mod(p).signum() == 0
+    /** The error of Go's `SetBytes` of nistec for an uncompressed point (`04 || x || y`), or null if the point is on the curve. */
+    fun pointError(data: ByteArray): String? {
+        if (data.size != 1 + 2 * elementLength) return "invalid $name point encoding"
+        val x = BigInteger(1, data.copyOfRange(1, 1 + elementLength))
+        val y = BigInteger(1, data.copyOfRange(1 + elementLength, data.size))
+        if (x >= p || y >= p) return elementMessage
+        val onCurve = y.multiply(y).subtract(x.pow(3).subtract(x.multiply(BigInteger.valueOf(3))).add(b)).mod(p).signum() == 0
+        return if (onCurve) null else "$name point not on curve"
+    }
 }
+
+/**
+ * The error of Go's crypto/ecdh `NewPublicKey` for the uncompressed point [data] on the NIST curve with the [name], for
+ * example `P256`, or null if the point is valid.
+ */
+internal fun nistPointError(name: String, data: ByteArray): String? = curves.values.first { it.name == name }.pointError(data)
 
 private val curves = mapOf(
     listOf(1, 3, 132, 0, 33) to Curve("P224", "ffffffffffffffffffffffffffffffff000000000000000000000001",
@@ -77,11 +90,9 @@ internal fun publicKeyValue(algorithm: List<Int>, params: ByteArray, data: ByteA
         val curveOid = DerReader(params).read(Tags.OBJECT_IDENTIFIER)?.let { orNull { parseOid(it) } } ?: throw X509Error("x509: invalid ECDSA parameters")
         val curve = curves[curveOid] ?: throw X509Error("x509: unsupported elliptic curve")
         if (data.isEmpty() || data[0].toInt() != 4) throw X509Error("ecdsa: invalid uncompressed public key")
-        if (data.size != 1 + 2 * curve.elementLength) throw X509Error("invalid ${curve.name} point encoding")
+        curve.pointError(data)?.let { throw X509Error(it) }
         val x = BigInteger(1, data.copyOfRange(1, 1 + curve.elementLength))
         val y = BigInteger(1, data.copyOfRange(1 + curve.elementLength, data.size))
-        if (x >= curve.p || y >= curve.p) throw X509Error(curve.elementMessage)
-        if (!curve.contains(x, y)) throw X509Error("${curve.name} point not on curve")
         Obj.of("Curve" to Obj.EMPTY, "X" to Num(x), "Y" to Num(y))
     }
     ed25519 -> {

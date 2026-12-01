@@ -1,0 +1,323 @@
+# The checks of the values of a JWK in jwx v3.4.0: alg, crv, and the key validation of jwk.Parse.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "io.jwt.encode_sign_raw/an oct key with an unknown alg"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"XX\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.symmetricKey): failed to unmarshal JSON into key (*jwk.symmetricKey): failed to decode value for key alg: invalid key value: \"XX\": invalid key algorithm"
+- note: "io.jwt.verify (set)/an oct key with an unknown alg"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"XX\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an oct key with an empty alg"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.symmetricKey): failed to unmarshal JSON into key (*jwk.symmetricKey): failed to decode value for key alg: invalid key value: \"\": invalid key algorithm"
+- note: "io.jwt.verify (set)/an oct key with an empty alg"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an oct key with a null alg"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": null}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.symmetricKey): failed to unmarshal JSON into key (*jwk.symmetricKey): failed to decode value for key alg: invalid key value: \"\": invalid key algorithm"
+- note: "io.jwt.verify (set)/an oct key with a null alg"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": null}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an oct key with a long unknown alg"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.symmetricKey): failed to unmarshal JSON into key (*jwk.symmetricKey): failed to decode value for key alg: invalid key value: \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9...\": invalid key algorithm"
+- note: "io.jwt.verify (set)/an oct key with a long unknown alg"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an oct key with a key encryption alg"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"A128KW\\\"}\")"
+  want_result: [{"x": "eyJhbGciOiAiSFMyNTYifQ.e30.o8P1oo7nkBOUoIzcH9gHjD0yXxQ85BCuHdNkRkGj3iM"}]
+- note: "io.jwt.verify (set)/an oct key with a key encryption alg"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"A128KW\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an oct key with a content encryption alg"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"A128GCM\\\"}\")"
+  want_result: [{"x": "eyJhbGciOiAiSFMyNTYifQ.e30.o8P1oo7nkBOUoIzcH9gHjD0yXxQ85BCuHdNkRkGj3iM"}]
+- note: "io.jwt.verify (set)/an oct key with a content encryption alg"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"A128GCM\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an oct key with the alg none"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"none\\\"}\")"
+  want_result: [{"x": "eyJhbGciOiAiSFMyNTYifQ.e30.o8P1oo7nkBOUoIzcH9gHjD0yXxQ85BCuHdNkRkGj3iM"}]
+- note: "io.jwt.verify (set)/an oct key with the alg none"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"none\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an oct key with the alg ES256K"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"ES256K\\\"}\")"
+  want_result: [{"x": "eyJhbGciOiAiSFMyNTYifQ.e30.o8P1oo7nkBOUoIzcH9gHjD0yXxQ85BCuHdNkRkGj3iM"}]
+- note: "io.jwt.verify (set)/an oct key with the alg ES256K"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"ES256K\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an oct key with the alg Ed448"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"Ed448\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.symmetricKey): failed to unmarshal JSON into key (*jwk.symmetricKey): failed to decode value for key alg: invalid key value: \"Ed448\": invalid key algorithm"
+- note: "io.jwt.verify (set)/an oct key with the alg Ed448"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"YQ\\\", \\\"alg\\\": \\\"Ed448\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an oct key with an empty k"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.SymmetricKey: missing \"k\" field"
+- note: "io.jwt.verify (set)/an oct key with an empty k"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an oct key with a null k"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": null}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.SymmetricKey: missing \"k\" field"
+- note: "io.jwt.verify (set)/an oct key with a null k"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": null}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an EC key with an unknown crv"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-999\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to decode value for key crv: unknown EllipticCurveAlgorithm: \"P-999\""
+- note: "io.jwt.verify (set)/an EC key with an unknown crv"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-999\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to decode value for key crv: unknown EllipticCurveAlgorithm: \"P-999\""
+- note: "io.jwt.encode_sign_raw/an EC key with a crv of a number"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": 5, \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to decode value for key crv: failed to unmarshal EllipticCurveAlgorithm: json: cannot unmarshal number into Go value of type string"
+- note: "io.jwt.verify (set)/an EC key with a crv of a number"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": 5, \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to decode value for key crv: failed to unmarshal EllipticCurveAlgorithm: json: cannot unmarshal number into Go value of type string"
+- note: "io.jwt.encode_sign_raw/an EC key with a null crv"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": null, \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to decode value for key crv: unknown EllipticCurveAlgorithm: \"\""
+- note: "io.jwt.verify (set)/an EC key with a null crv"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": null, \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to decode value for key crv: unknown EllipticCurveAlgorithm: \"\""
+- note: "io.jwt.encode_sign_raw/an EC key with the crv Ed25519"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid curve algorithm \"Ed25519\": unknown elliptic curve algorithm: \"Ed25519\""
+- note: "io.jwt.verify (set)/an EC key with the crv Ed25519"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid curve algorithm \"Ed25519\": unknown elliptic curve algorithm: \"Ed25519\""
+- note: "io.jwt.encode_sign_raw/an EC key with the crv secp256k1"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"secp256k1\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to decode value for key crv: unknown EllipticCurveAlgorithm: \"secp256k1\""
+- note: "io.jwt.verify (set)/an EC key with the crv secp256k1"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"secp256k1\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to decode value for key crv: unknown EllipticCurveAlgorithm: \"secp256k1\""
+- note: "io.jwt.encode_sign_raw/an EC key with a short x"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"R_dKHw2YmZJe6tUWbtjdH_vRyUEl7eDfc6DJ4Lb7Ng\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid \"x\" length (31) for curve \"P-256\""
+- note: "io.jwt.verify (set)/an EC key with a short x"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"R_dKHw2YmZJe6tUWbtjdH_vRyUEl7eDfc6DJ4Lb7Ng\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid \"x\" length (31) for curve \"P-256\""
+- note: "io.jwt.encode_sign_raw/an EC key with a short y"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"QJD1RZPBkN7RXOkZ58794AxyXDUoJAxbdHDxTOUayw\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid \"y\" length (31) for curve \"P-256\""
+- note: "io.jwt.verify (set)/an EC key with a short y"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"QJD1RZPBkN7RXOkZ58794AxyXDUoJAxbdHDxTOUayw\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid \"y\" length (31) for curve \"P-256\""
+- note: "io.jwt.encode_sign_raw/an EC key at the identity"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\", \\\"y\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid ECDSA public key: identity point is not a valid public key"
+- note: "io.jwt.verify (set)/an EC key at the identity"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\", \\\"y\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid ECDSA public key: identity point is not a valid public key"
+- note: "io.jwt.encode_sign_raw/an EC key that is not on the curve"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid ECDSA public key: P256 point not on curve"
+- note: "io.jwt.verify (set)/an EC key that is not on the curve"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid ECDSA public key: P256 point not on curve"
+- note: "io.jwt.encode_sign_raw/an EC key with a coordinate above p"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"__________________________________________8\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid ECDSA public key: invalid P256 element encoding"
+- note: "io.jwt.verify (set)/an EC key with a coordinate above p"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"__________________________________________8\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid ECDSA public key: invalid P256 element encoding"
+- note: "io.jwt.encode_sign_raw/an EC key with P-384 and P-256 coordinates"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-384\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid \"x\" length (32) for curve \"P-384\""
+- note: "io.jwt.verify (set)/an EC key with P-384 and P-256 coordinates"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-384\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPublicKey: invalid \"x\" length (32) for curve \"P-384\""
+- note: "io.jwt.encode_sign_raw/an EC private key with a short d"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\", \\\"d\\\": \\\"ZDRSjI8s0wePi6-BIpIbiQZzZMOhxDzPvYvyLBf-rw\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPrivateKey: invalid \"d\" length (31) for curve \"P-256\""
+- note: "io.jwt.verify (set)/an EC private key with a short d"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\", \\\"d\\\": \\\"ZDRSjI8s0wePi6-BIpIbiQZzZMOhxDzPvYvyLBf-rw\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.ECDSAPrivateKey: invalid \"d\" length (31) for curve \"P-256\""
+- note: "io.jwt.verify (set)/an EC private key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\", \\\"d\\\": \\\"k2Q0UoyPLNMHj4uvgSKSG4kGc2TDocQ8z72L8iwX_q8\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an EC private key with an unknown alg"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\", \\\"d\\\": \\\"k2Q0UoyPLNMHj4uvgSKSG4kGc2TDocQ8z72L8iwX_q8\\\", \\\"alg\\\": \\\"ES999\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPrivateKey): failed to unmarshal JSON into key (*jwk.ecdsaPrivateKey): failed to decode value for key alg: invalid key value: \"ES999\": invalid key algorithm"
+- note: "io.jwt.verify (set)/an EC private key with an unknown alg"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"5kf3Sh8NmJmSXurVFm7Y3R_70clBJe3g33OgyeC2-zY\\\", \\\"y\\\": \\\"2ECQ9UWTwZDe0VzpGefO_eAMclw1KCQMW3Rw8UzlGss\\\", \\\"d\\\": \\\"k2Q0UoyPLNMHj4uvgSKSG4kGc2TDocQ8z72L8iwX_q8\\\", \\\"alg\\\": \\\"ES999\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPrivateKey): failed to unmarshal JSON into key (*jwk.ecdsaPrivateKey): failed to decode value for key alg: invalid key value: \"ES999\": invalid key algorithm"
+- note: "io.jwt.encode_sign_raw/an OKP key with an unknown crv"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed999\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.okpPublicKey): failed to unmarshal JSON into key (*jwk.okpPublicKey): failed to decode value for key crv: unknown EllipticCurveAlgorithm: \"Ed999\""
+- note: "io.jwt.verify (set)/an OKP key with an unknown crv"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed999\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.verify (set)/an OKP key with the crv P-256"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an OKP key with a short x"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.OKPPublicKey: ed25519: wrong public key size"
+- note: "io.jwt.verify (set)/an OKP key with a short x"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an OKP key with an empty x"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.OKPPublicKey: missing \"x\" field"
+- note: "io.jwt.verify (set)/an OKP key with an empty x"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an OKP X25519 key with a short x"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"X25519\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.OKPPublicKey: x25519: wrong public key size"
+- note: "io.jwt.verify (set)/an OKP X25519 key with a short x"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"X25519\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.verify (set)/an OKP Ed448 key"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed448\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an OKP private key with a short d"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\", \\\"d\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.OKPPrivateKey: ed25519: wrong private key size"
+- note: "io.jwt.verify (set)/an OKP private key with a short d"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\", \\\"d\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an OKP private key with an empty d"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\", \\\"d\\\": \\\"\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.OKPPrivateKey: missing \"d\" field"
+- note: "io.jwt.verify (set)/an OKP private key with an empty d"
+  query: "x := io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\", \\\"d\\\": \\\"\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.verify (set)/an RSA public key of 1024 bits"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"2h5Tg0iXpfd7pdDFWLiJVNEKbH1Nd2n6xc3fKas_qZL7cKI8tJiKDiCW87m4G3tIlLecCuYbul-4Qx1zZqmyIFcJMUuuH30UpRH1luOLPFV8O901hUicW82QrIoPBZaLwOczSIFLL-LS_8AXqYM4cj9y3ZkyFfckgTa0uc5dNls\\\", \\\"e\\\": \\\"AQAB\\\"}]}\")"
+  want_result: [{"x": false}]
+- note: "io.jwt.encode_sign_raw/an RSA key with an even exponent"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5g_CL5d1lTQpRdL6YqLBpPz6OXBv9Duo7wEENLxyjzgS-WYO05uKSBEE8mtLLbkh49_YrkSFslMF0VydOlYNe29Oj03qJ4MS82vdLAR8H6aePCPJ6dhlSdfTElqXw3yo3FmpWviEZba1xu7SoRKkoPfw3m6rx-PVegmMmxQd9pnQ6Vb1a2cM2ZcNBHLcyTeilg2OxMo7eHZCs8NjUR69NMQueYNqpR8aikhDyp5C4U1dBpBum8ePkxlJk2CfBKpemHRjMQNiTXBYRa0Zv-614GXHyWcdAeJvQPTv2GzAku4TTz08hZX7Y9514Tk6mSHuRtgy9sIHBH-pca_m_nfHiw\\\", \\\"e\\\": \\\"AAI\\\", \\\"d\\\": \\\"E1-6W6WmmkUFQMMOoOXR5uIC9HlahDfN9yqfvw0rnJH9TxFgKEPN9lmwj_WnJBeWGgmMxsgwdh71u3bQKsx6YC20cO7_zAoGu4cW3hEWnte6NZhR9aZqiThqpv4ID8dctQm78FRDWglz72fHRxc50_BtUV4Ci1fNb3SEab7c8xpCEVztE13uJ4xTA2G24_4fjjHgwY6MUe5Eug3dwA2OJFRO_4ptu67f94_GiNzo76hf1PcS-3J1BFmS3XjNLZeVMfIUVDVsn04pk-6EgA9F40IrO4c01RMtNd9LkQAUUlYGix87yVup9OT1YvOeOB0h91I9KRfFbMDk_au1c-LaKQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.RSAPrivateKey: invalid rsa public exponent: must be a positive odd integer"
+- note: "io.jwt.verify (set)/an RSA key with an even exponent"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5g_CL5d1lTQpRdL6YqLBpPz6OXBv9Duo7wEENLxyjzgS-WYO05uKSBEE8mtLLbkh49_YrkSFslMF0VydOlYNe29Oj03qJ4MS82vdLAR8H6aePCPJ6dhlSdfTElqXw3yo3FmpWviEZba1xu7SoRKkoPfw3m6rx-PVegmMmxQd9pnQ6Vb1a2cM2ZcNBHLcyTeilg2OxMo7eHZCs8NjUR69NMQueYNqpR8aikhDyp5C4U1dBpBum8ePkxlJk2CfBKpemHRjMQNiTXBYRa0Zv-614GXHyWcdAeJvQPTv2GzAku4TTz08hZX7Y9514Tk6mSHuRtgy9sIHBH-pca_m_nfHiw\\\", \\\"e\\\": \\\"AAI\\\", \\\"d\\\": \\\"E1-6W6WmmkUFQMMOoOXR5uIC9HlahDfN9yqfvw0rnJH9TxFgKEPN9lmwj_WnJBeWGgmMxsgwdh71u3bQKsx6YC20cO7_zAoGu4cW3hEWnte6NZhR9aZqiThqpv4ID8dctQm78FRDWglz72fHRxc50_BtUV4Ci1fNb3SEab7c8xpCEVztE13uJ4xTA2G24_4fjjHgwY6MUe5Eug3dwA2OJFRO_4ptu67f94_GiNzo76hf1PcS-3J1BFmS3XjNLZeVMfIUVDVsn04pk-6EgA9F40IrO4c01RMtNd9LkQAUUlYGix87yVup9OT1YvOeOB0h91I9KRfFbMDk_au1c-LaKQ\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.RSAPrivateKey: invalid rsa public exponent: must be a positive odd integer"
+- note: "io.jwt.encode_sign_raw/an RSA key with a zero exponent"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5g_CL5d1lTQpRdL6YqLBpPz6OXBv9Duo7wEENLxyjzgS-WYO05uKSBEE8mtLLbkh49_YrkSFslMF0VydOlYNe29Oj03qJ4MS82vdLAR8H6aePCPJ6dhlSdfTElqXw3yo3FmpWviEZba1xu7SoRKkoPfw3m6rx-PVegmMmxQd9pnQ6Vb1a2cM2ZcNBHLcyTeilg2OxMo7eHZCs8NjUR69NMQueYNqpR8aikhDyp5C4U1dBpBum8ePkxlJk2CfBKpemHRjMQNiTXBYRa0Zv-614GXHyWcdAeJvQPTv2GzAku4TTz08hZX7Y9514Tk6mSHuRtgy9sIHBH-pca_m_nfHiw\\\", \\\"e\\\": \\\"AA\\\", \\\"d\\\": \\\"E1-6W6WmmkUFQMMOoOXR5uIC9HlahDfN9yqfvw0rnJH9TxFgKEPN9lmwj_WnJBeWGgmMxsgwdh71u3bQKsx6YC20cO7_zAoGu4cW3hEWnte6NZhR9aZqiThqpv4ID8dctQm78FRDWglz72fHRxc50_BtUV4Ci1fNb3SEab7c8xpCEVztE13uJ4xTA2G24_4fjjHgwY6MUe5Eug3dwA2OJFRO_4ptu67f94_GiNzo76hf1PcS-3J1BFmS3XjNLZeVMfIUVDVsn04pk-6EgA9F40IrO4c01RMtNd9LkQAUUlYGix87yVup9OT1YvOeOB0h91I9KRfFbMDk_au1c-LaKQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.RSAPrivateKey: missing \"e\" value"
+- note: "io.jwt.verify (set)/an RSA key with a zero exponent"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5g_CL5d1lTQpRdL6YqLBpPz6OXBv9Duo7wEENLxyjzgS-WYO05uKSBEE8mtLLbkh49_YrkSFslMF0VydOlYNe29Oj03qJ4MS82vdLAR8H6aePCPJ6dhlSdfTElqXw3yo3FmpWviEZba1xu7SoRKkoPfw3m6rx-PVegmMmxQd9pnQ6Vb1a2cM2ZcNBHLcyTeilg2OxMo7eHZCs8NjUR69NMQueYNqpR8aikhDyp5C4U1dBpBum8ePkxlJk2CfBKpemHRjMQNiTXBYRa0Zv-614GXHyWcdAeJvQPTv2GzAku4TTz08hZX7Y9514Tk6mSHuRtgy9sIHBH-pca_m_nfHiw\\\", \\\"e\\\": \\\"AA\\\", \\\"d\\\": \\\"E1-6W6WmmkUFQMMOoOXR5uIC9HlahDfN9yqfvw0rnJH9TxFgKEPN9lmwj_WnJBeWGgmMxsgwdh71u3bQKsx6YC20cO7_zAoGu4cW3hEWnte6NZhR9aZqiThqpv4ID8dctQm78FRDWglz72fHRxc50_BtUV4Ci1fNb3SEab7c8xpCEVztE13uJ4xTA2G24_4fjjHgwY6MUe5Eug3dwA2OJFRO_4ptu67f94_GiNzo76hf1PcS-3J1BFmS3XjNLZeVMfIUVDVsn04pk-6EgA9F40IrO4c01RMtNd9LkQAUUlYGix87yVup9OT1YvOeOB0h91I9KRfFbMDk_au1c-LaKQ\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.RSAPrivateKey: missing \"e\" value"
+- note: "io.jwt.encode_sign_raw/an RSA key with an empty n"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"\\\", \\\"e\\\": \\\"AQAB\\\", \\\"d\\\": \\\"E1-6W6WmmkUFQMMOoOXR5uIC9HlahDfN9yqfvw0rnJH9TxFgKEPN9lmwj_WnJBeWGgmMxsgwdh71u3bQKsx6YC20cO7_zAoGu4cW3hEWnte6NZhR9aZqiThqpv4ID8dctQm78FRDWglz72fHRxc50_BtUV4Ci1fNb3SEab7c8xpCEVztE13uJ4xTA2G24_4fjjHgwY6MUe5Eug3dwA2OJFRO_4ptu67f94_GiNzo76hf1PcS-3J1BFmS3XjNLZeVMfIUVDVsn04pk-6EgA9F40IrO4c01RMtNd9LkQAUUlYGix87yVup9OT1YvOeOB0h91I9KRfFbMDk_au1c-LaKQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.RSAPrivateKey: missing \"n\" value"
+- note: "io.jwt.verify (set)/an RSA key with an empty n"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"\\\", \\\"e\\\": \\\"AQAB\\\", \\\"d\\\": \\\"E1-6W6WmmkUFQMMOoOXR5uIC9HlahDfN9yqfvw0rnJH9TxFgKEPN9lmwj_WnJBeWGgmMxsgwdh71u3bQKsx6YC20cO7_zAoGu4cW3hEWnte6NZhR9aZqiThqpv4ID8dctQm78FRDWglz72fHRxc50_BtUV4Ci1fNb3SEab7c8xpCEVztE13uJ4xTA2G24_4fjjHgwY6MUe5Eug3dwA2OJFRO_4ptu67f94_GiNzo76hf1PcS-3J1BFmS3XjNLZeVMfIUVDVsn04pk-6EgA9F40IrO4c01RMtNd9LkQAUUlYGix87yVup9OT1YvOeOB0h91I9KRfFbMDk_au1c-LaKQ\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.RSAPrivateKey: missing \"n\" value"
+- note: "io.jwt.encode_sign_raw/an RSA key with an empty d"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5g_CL5d1lTQpRdL6YqLBpPz6OXBv9Duo7wEENLxyjzgS-WYO05uKSBEE8mtLLbkh49_YrkSFslMF0VydOlYNe29Oj03qJ4MS82vdLAR8H6aePCPJ6dhlSdfTElqXw3yo3FmpWviEZba1xu7SoRKkoPfw3m6rx-PVegmMmxQd9pnQ6Vb1a2cM2ZcNBHLcyTeilg2OxMo7eHZCs8NjUR69NMQueYNqpR8aikhDyp5C4U1dBpBum8ePkxlJk2CfBKpemHRjMQNiTXBYRa0Zv-614GXHyWcdAeJvQPTv2GzAku4TTz08hZX7Y9514Tk6mSHuRtgy9sIHBH-pca_m_nfHiw\\\", \\\"e\\\": \\\"AQAB\\\", \\\"d\\\": \\\"\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.RSAPrivateKey: missing \"d\" value"
+- note: "io.jwt.verify (set)/an RSA key with an empty d"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5g_CL5d1lTQpRdL6YqLBpPz6OXBv9Duo7wEENLxyjzgS-WYO05uKSBEE8mtLLbkh49_YrkSFslMF0VydOlYNe29Oj03qJ4MS82vdLAR8H6aePCPJ6dhlSdfTElqXw3yo3FmpWviEZba1xu7SoRKkoPfw3m6rx-PVegmMmxQd9pnQ6Vb1a2cM2ZcNBHLcyTeilg2OxMo7eHZCs8NjUR69NMQueYNqpR8aikhDyp5C4U1dBpBum8ePkxlJk2CfBKpemHRjMQNiTXBYRa0Zv-614GXHyWcdAeJvQPTv2GzAku4TTz08hZX7Y9514Tk6mSHuRtgy9sIHBH-pca_m_nfHiw\\\", \\\"e\\\": \\\"AQAB\\\", \\\"d\\\": \\\"\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.RSAPrivateKey: missing \"d\" value"
+- note: "io.jwt.encode_sign_raw/an RSA key with a large exponent"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\": \\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5g_CL5d1lTQpRdL6YqLBpPz6OXBv9Duo7wEENLxyjzgS-WYO05uKSBEE8mtLLbkh49_YrkSFslMF0VydOlYNe29Oj03qJ4MS82vdLAR8H6aePCPJ6dhlSdfTElqXw3yo3FmpWviEZba1xu7SoRKkoPfw3m6rx-PVegmMmxQd9pnQ6Vb1a2cM2ZcNBHLcyTeilg2OxMo7eHZCs8NjUR69NMQueYNqpR8aikhDyp5C4U1dBpBum8ePkxlJk2CfBKpemHRjMQNiTXBYRa0Zv-614GXHyWcdAeJvQPTv2GzAku4TTz08hZX7Y9514Tk6mSHuRtgy9sIHBH-pca_m_nfHiw\\\", \\\"e\\\": \\\"AQEBAQEBAQEB\\\", \\\"d\\\": \\\"E1-6W6WmmkUFQMMOoOXR5uIC9HlahDfN9yqfvw0rnJH9TxFgKEPN9lmwj_WnJBeWGgmMxsgwdh71u3bQKsx6YC20cO7_zAoGu4cW3hEWnte6NZhR9aZqiThqpv4ID8dctQm78FRDWglz72fHRxc50_BtUV4Ci1fNb3SEab7c8xpCEVztE13uJ4xTA2G24_4fjjHgwY6MUe5Eug3dwA2OJFRO_4ptu67f94_GiNzo76hf1PcS-3J1BFmS3XjNLZeVMfIUVDVsn04pk-6EgA9F40IrO4c01RMtNd9LkQAUUlYGix87yVup9OT1YvOeOB0h91I9KRfFbMDk_au1c-LaKQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.RSAPrivateKey: rsa public exponent too large for this platform: 65 bits (max 63)"
+- note: "io.jwt.verify (set)/an RSA key with a large exponent"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg\", \"{\\\"keys\\\": [{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5g_CL5d1lTQpRdL6YqLBpPz6OXBv9Duo7wEENLxyjzgS-WYO05uKSBEE8mtLLbkh49_YrkSFslMF0VydOlYNe29Oj03qJ4MS82vdLAR8H6aePCPJ6dhlSdfTElqXw3yo3FmpWviEZba1xu7SoRKkoPfw3m6rx-PVegmMmxQd9pnQ6Vb1a2cM2ZcNBHLcyTeilg2OxMo7eHZCs8NjUR69NMQueYNqpR8aikhDyp5C4U1dBpBum8ePkxlJk2CfBKpemHRjMQNiTXBYRa0Zv-614GXHyWcdAeJvQPTv2GzAku4TTz08hZX7Y9514Tk6mSHuRtgy9sIHBH-pca_m_nfHiw\\\", \\\"e\\\": \\\"AQEBAQEBAQEB\\\", \\\"d\\\": \\\"E1-6W6WmmkUFQMMOoOXR5uIC9HlahDfN9yqfvw0rnJH9TxFgKEPN9lmwj_WnJBeWGgmMxsgwdh71u3bQKsx6YC20cO7_zAoGu4cW3hEWnte6NZhR9aZqiThqpv4ID8dctQm78FRDWglz72fHRxc50_BtUV4Ci1fNb3SEab7c8xpCEVztE13uJ4xTA2G24_4fjjHgwY6MUe5Eug3dwA2OJFRO_4ptu67f94_GiNzo76hf1PcS-3J1BFmS3XjNLZeVMfIUVDVsn04pk-6EgA9F40IrO4c01RMtNd9LkQAUUlYGix87yVup9OT1YvOeOB0h91I9KRfFbMDk_au1c-LaKQ\\\"}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.RSAPrivateKey: rsa public exponent too large for this platform: 65 bits (max 63)"
