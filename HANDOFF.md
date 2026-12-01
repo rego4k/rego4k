@@ -161,9 +161,13 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `JsonWriter` writes the text, so a byte that is not UTF-8 becomes U+FFFD, as in OPA. `RegoText` writes it as
       `\xff`, as Go's `strconv.Quote` does. `sprintf` writes the bytes for `%s` and `%v`.
     - `yaml.unmarshal` and `yaml.is_valid` reject bytes that are not UTF-8, with the messages of libyaml.
-    - These builtins still read the text, not the bytes: the regex and glob builtins (except the check of the
-      pattern), `uri.parse`, `io.jwt.*` (except the HMAC secret), `json.unmarshal` (only its messages differ),
-      `units.*` and `strings.render_template`. Many messages quote the text, where Go writes `\xff`.
+    - The regex builtins, `glob.match`, `uri.parse` (`GoUrl` reads bytes), `io.jwt.*`, `units.parse`, `sprintf` and
+      `strings.render_template` keep or read the bytes, as OPA does. `JsonReader.unmarshal`, `parse` and
+      `parseFirst` take a `Str`, so that a message shows a byte that is not UTF-8 as `'\xff'`.
+    - The messages of `to_number`, the time builtins, `semver.compare`, `uri.parse`, jwk and fastjson quote the
+      bytes, as Go's `strconv.Quote` does.
+    - `strings.render_template` reads its variables as OPA's `ast.As` does: it writes their Rego text and reads the
+      text as JSON. Thus a set, a key that is not a string, or a control character is a JSON error.
     - An A/B bench on 757 cases (`--every=3`, 2 rounds) gave a change of +0.3% and -0.5% in the geometric mean.
       Two runs of the same commit differed by 5% to 6%, so the cost of the bytes is not measurable.
 - `errors/`: `RegoException`, the error of a parse, a compile or an evaluation. It uses the OPA error codes.
