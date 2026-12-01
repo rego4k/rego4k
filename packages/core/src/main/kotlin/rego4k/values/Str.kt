@@ -58,7 +58,7 @@ class Str : Value {
                 onInvalidByte(utf8[i].toInt() and 0xFF)
                 i++
             } else {
-                onRune(String(utf8, i, size, Charsets.UTF_8).codePointAt(0))
+                onRune(codePoint(utf8, i, size))
                 i += size
             }
         }
@@ -99,6 +99,18 @@ class Str : Value {
                 i += size
             }
             return true
+        }
+
+        /** The code point of the valid UTF-8 sequence of [size] bytes at [i]. */
+        fun codePoint(b: ByteArray, i: Int, size: Int): Int {
+            fun bits(k: Int) = b[i + k].toInt() and 0x3F
+            val b0 = b[i].toInt() and 0xFF
+            return when (size) {
+                1 -> b0
+                2 -> (b0 and 0x1F shl 6) or bits(1)
+                3 -> (b0 and 0x0F shl 12) or (bits(1) shl 6) or bits(2)
+                else -> (b0 and 0x07 shl 18) or (bits(1) shl 12) or (bits(2) shl 6) or bits(3)
+            }
         }
 
         /** The size of the valid UTF-8 sequence at [i], or 0. The ranges of the second byte are those of Go's `utf8.first`. */

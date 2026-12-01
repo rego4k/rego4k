@@ -15,7 +15,7 @@ internal object GoStrconv {
     fun quote(bytes: ByteArray): String = quoteWith(bytes, '"', asciiOnly = false)
 
     /** Like Go's `strconv.QuoteToASCII`. */
-    fun quoteToAscii(s: String): String = quoteWith(s.toByteArray(), '"', asciiOnly = true)
+    fun quoteToAscii(bytes: ByteArray): String = quoteWith(bytes, '"', asciiOnly = true)
 
     /** Like Go's `strconv.QuoteRune` and `strconv.QuoteRuneToASCII`. A value that is not a valid rune gives U+FFFD. */
     fun quoteRune(r: Int, asciiOnly: Boolean): String =

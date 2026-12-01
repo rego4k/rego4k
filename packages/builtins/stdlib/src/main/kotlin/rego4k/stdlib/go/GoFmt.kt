@@ -16,7 +16,7 @@ internal object GoFmt {
     class Int64(val v: Long) : Arg("int64")
     class BigInt(val v: BigInteger) : Arg("*big.Int")
     class Float64(val v: Double) : Arg("float64")
-    class GoStr(val v: String) : Arg("string")
+    class GoStr(val v: Str) : Arg("string")
 
     /**
      * Converts an argument as OPA does, from the text of a number. A text with `.`, `e` or `E` is a float64. Another
@@ -26,18 +26,19 @@ internal object GoFmt {
      */
     fun arg(v: Value): Arg = when (v) {
         is Num -> numberArg(v.text)
-        is Str -> GoStr(v.value)
-        else -> GoStr(RegoText.format(v))
+        is Str -> GoStr(v)
+        else -> GoStr(Str(RegoText.format(v)))
     }
 
     private fun numberArg(text: String): Arg =
         if (text.any { it == '.' || it == 'e' || it == 'E' }) {
-            try { Float64(GoStrconv.parseFloat(text)) } catch (e: GoStrconv.NumError) { GoStr(text) }
-        } else text.removePrefix("+").toBigIntegerOrNull()?.let(::integerArg) ?: GoStr(text)
+            try { Float64(GoStrconv.parseFloat(text)) } catch (e: GoStrconv.NumError) { GoStr(Str(text)) }
+        } else text.removePrefix("+").toBigIntegerOrNull()?.let(::integerArg) ?: GoStr(Str(text))
 
     private fun integerArg(i: BigInteger): Arg = if (i.bitLength() < 64) Int64(i.toLong()) else BigInt(i)
 
-    fun sprintf(format: String, args: List<Arg>): String = Printer(args).apply { printf(format) }.toString()
+    /** The result can hold bytes that are not UTF-8, because `%s` and `%v` write the bytes of a string argument. */
+    fun sprintf(format: String, args: List<Arg>): Str = Printer(args).apply { printf(format) }.result()
 
     /** Go's `strconv.Quote`. */
     fun goQuote(s: String): String = GoStrconv.quote(s)
@@ -45,6 +46,9 @@ internal object GoFmt {
     /** The state of one call: Go's `pp` and its `fmt`. */
     private class Printer(private val args: List<Arg>) {
         private val buf = StringBuilder()
+
+        /** The output before [buf]. It is not empty only after a string argument whose bytes are not UTF-8. */
+        private val bytes = java.io.ByteArrayOutputStream()
         private var widPresent = false
         private var precPresent = false
         private var minus = false
@@ -59,7 +63,18 @@ internal object GoFmt {
         private var reordered = false
         private var goodArgNum = true
 
-        override fun toString() = buf.toString()
+        fun result(): Str = if (bytes.size() == 0) Str(buf.toString()) else Str(bytes.toByteArray() + buf.toString().toByteArray())
+
+        /** Appends the bytes of [s]. If they are not UTF-8, [buf] moves to [bytes] first. */
+        private fun append(s: Str) {
+            if (s.isValidUtf8) {
+                buf.append(s.value)
+                return
+            }
+            bytes.writeBytes(buf.toString().toByteArray())
+            buf.setLength(0)
+            bytes.writeBytes(s.bytes())
+        }
 
         private fun clearFlags() {
             widPresent = false; precPresent = false; minus = false; plus = false; sharp = false
@@ -207,7 +222,7 @@ internal object GoFmt {
 
         /** Go's `printArg`. */
         private fun printArg(arg: Arg, verb: Int) {
-            if (verb == 'T'.code) return fmtS(arg.goType)
+            if (verb == 'T'.code) return fmtS(Str(arg.goType))
             if (verb == 'p'.code || (verb == 'w'.code && arg is BigInt)) return badVerb(arg, verb)
             when (arg) {
                 is Int64 -> printInteger(arg, verb)
@@ -312,19 +327,14 @@ internal object GoFmt {
         }
 
         /** Go's `fmt.pad`. The width counts runes. */
-        private fun pad(s: String) {
-            if (!widPresent || wid == 0) {
-                buf.append(s)
-                return
-            }
-            val width = wid - s.codePointCount(0, s.length)
-            if (!minus) {
-                writePadding(width)
-                buf.append(s)
-            } else {
-                buf.append(s)
-                writePadding(width)
-            }
+        private fun pad(s: String) = pad(Str(s))
+
+        /** Go's `fmt.pad` of the bytes of [s]. The width counts runes, and each byte that is not UTF-8 is one rune. */
+        private fun pad(s: Str) {
+            val width = if (widPresent) wid - s.value.codePointCount(0, s.value.length) else 0
+            if (!minus) writePadding(width)
+            append(s)
+            if (minus) writePadding(width)
         }
 
         private inline fun withoutZero(block: () -> Unit) {
@@ -374,16 +384,24 @@ internal object GoFmt {
             withoutZero { pad(body.toString()) }
         }
 
-        /** Go's `fmt.truncateString`: at most [prec] runes. */
-        private fun truncate(s: String): String =
-            if (precPresent && s.codePointCount(0, s.length) > prec) s.substring(0, s.offsetByCodePoints(0, prec)) else s
+        /** Go's `fmt.truncateString`: at most [prec] runes. Each byte that is not UTF-8 is one rune. */
+        private fun truncate(s: Str): Str {
+            if (!precPresent) return s
+            var runes = 0
+            var size = 0 // the number of bytes of the first [prec] runes
+            s.forEachRune(
+                onRune = { if (runes++ < prec) size += String(Character.toChars(it)).toByteArray().size },
+                onInvalidByte = { if (runes++ < prec) size++ },
+            )
+            return if (runes > prec) Str(s.bytes().copyOf(size)) else s
+        }
 
-        private fun fmtS(s: String) = pad(truncate(s))
+        private fun fmtS(s: Str) = pad(truncate(s))
 
-        /** Go's `fmt.fmtSbx`: the hex of the UTF-8 bytes. */
-        private fun fmtSx(s: String, upper: Boolean) {
+        /** Go's `fmt.fmtSbx`: the hex of the bytes. */
+        private fun fmtSx(s: Str, upper: Boolean) {
             val digits = if (upper) "0123456789ABCDEF" else "0123456789abcdef"
-            val bytes = s.toByteArray()
+            val bytes = s.bytes()
             val length = if (precPresent && prec < bytes.size) prec else bytes.size
             var width = 2 * length
             if (width > 0) {
@@ -409,11 +427,11 @@ internal object GoFmt {
             if (widPresent && wid > width && minus) writePadding(wid - width)
         }
 
-        /** Go's `fmt.fmtQ`. */
-        private fun fmtQ(str: String) {
+        /** Go's `fmt.fmtQ`. Go cannot backquote a string whose bytes are not UTF-8. */
+        private fun fmtQ(str: Str) {
             val s = truncate(str)
-            if (sharp && GoStrconv.canBackquote(s)) return pad("`$s`")
-            pad(if (plus) GoStrconv.quoteToAscii(s) else GoStrconv.quote(s))
+            if (sharp && s.isValidUtf8 && GoStrconv.canBackquote(s.value)) return pad("`${s.value}`")
+            pad(if (plus) GoStrconv.quoteToAscii(s.bytes()) else GoStrconv.quote(s.bytes()))
         }
 
         /** Go's `fmt.fmtFloat`. */

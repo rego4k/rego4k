@@ -178,7 +178,7 @@ internal object Strings {
         Builtin("sprintf", Type.function(ScalarType.STRING, Type.arrayOf(Type.ANY), result = ScalarType.STRING)) { args ->
             val fmt = args.str(0)
             val list = args.arr(1).items
-            Str(GoFmt.sprintf(fmt, list.map { GoFmt.arg(it) }))
+            GoFmt.sprintf(fmt, list.map { GoFmt.arg(it) })
         },
         Builtin("strings.split_n", Type.function(ScalarType.STRING, ScalarType.STRING, ScalarType.NUMBER, result = Type.arrayOf(ScalarType.STRING))) { args ->
             val s = args.str(0)

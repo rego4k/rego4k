@@ -44,3 +44,11 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "regex.template_match: start delimiter has to be exactly one character long but is 3 long"
+- note: "bytes/the Rego text of a string writes a byte that is not UTF-8 as an escape"
+  query: 'x := [sprintf("%v", [[hex.decode("ff")]]), sprintf("%v", [{hex.decode("ff"): 1}]), sprintf("%q", [hex.decode("ff")]), sprintf("%+q", [hex.decode("ffe9")]), sprintf("%#q", [hex.decode("ff")]), sprintf("%x", [hex.decode("ff")]), sprintf("% X", [hex.decode("ff01")])]'
+  want_result:
+  - x: ["[\"\\xff\"]", "{\"\\xff\": 1}", "\"\\xff\"", "\"\\xff\\xe9\"", "\"\\xff\"", "ff", "FF 01"]
+- note: "bytes/sprintf writes the bytes of a string, and counts each byte that is not UTF-8 as one rune"
+  query: 'x := [base64.encode(sprintf("%v-%s", [hex.decode("ff"), hex.decode("fe")])), base64.encode(sprintf("%5s|", [hex.decode("ff")])), base64.encode(sprintf("%-3.2s|", [hex.decode("ff6162")])), base64.encode(sprintf("%.1q", [hex.decode("ff6162")]))]'
+  want_result:
+  - x: ["/y3+", "ICAgIP98", "/2EgfA==", "Ilx4ZmYi"]
