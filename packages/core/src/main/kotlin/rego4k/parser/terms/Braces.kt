@@ -49,14 +49,16 @@ internal val Grammar.braces: Parser<Term> by parser {
             if (comma == null) bar.parse(value.nextInput)?.let { b ->
                 bodyToEnd.parse(b.nextInput)?.let { body -> return@Parser Output(ObjectCompr(key.payload, value.payload, body.payload), body.nextInput) }
             }
-            val entry = inOrder(term, colon, term).map { (key, _, value) -> key to value }
-            val items = inOrder(commaList(entry, "}"), space, token("}")).parse(first) ?: return@Parser null
+            // As in OPA, if no `:` comes after a later key, the note is `expected ":"`.
+            val entryColon = Parser { at -> colon.parse(at) ?: null.also { note(space.parse(at)!!.nextInput.offset, "expected \":\"") } }
+            val entry = inOrder(term, entryColon, term).map { (key, _, value) -> key to value }
+            val items = inOrder(commaList(entry, "}", "non-terminated object"), space, token("}")).parse(first) ?: return@Parser null
             val (entries, _, _) = items.payload
             // As in OPA, if two keys are the same term, the later value replaces the earlier value.
             val unique = LinkedHashMap<Term, Term>().apply { entries.forEach { (key, value) -> put(key, value) } }
             return@Parser Output(ObjectTerm(unique.toList()), items.nextInput)
         }
-        val items = inOrder(commaList(term, "}"), space, token("}")).parse(first) ?: return@Parser null
+        val items = inOrder(commaList(term, "}", "non-terminated set"), space, token("}")).parse(first) ?: return@Parser null
         val (terms, _, _) = items.payload
         Output(SetTerm(terms), items.nextInput)
     }

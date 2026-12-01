@@ -220,9 +220,10 @@ internal fun Grammar.readEscape(s: String, i: Int, sb: StringBuilder): Int {
 
 /**
  * Zero or more [item]s with commas between them, before the token [end]. A comma after the last item is allowed.
- * If a token that is not a comma or [end] comes after an item, the note of OPA is `expected "," or "]"`.
+ * If a token that is not a comma or [end] comes after an item, the note of OPA is `expected "," or "]"`. After the first
+ * item, OPA's note can be a different [firstNote], for example `non-terminated set`.
  */
-internal fun <T> Grammar.commaList(item: Parser<T>, end: String): Parser<List<T>> = Parser { input ->
+internal fun <T> Grammar.commaList(item: Parser<T>, end: String, firstNote: String = "expected \",\" or \"$end\""): Parser<List<T>> = Parser { input ->
     val out = mutableListOf<T>()
     val first = item.parse(input) ?: return@Parser Output(out, input)
     out += first.payload
@@ -231,7 +232,7 @@ internal fun <T> Grammar.commaList(item: Parser<T>, end: String): Parser<List<T>
         val comma = inOrder(space, char(','), space).parse(cur)
         if (comma == null) {
             val at = space.parse(cur)!!.nextInput.offset
-            if (!src.startsWith(end, at)) note(at, "expected \",\" or \"$end\"")
+            if (!src.startsWith(end, at)) note(at, if (out.size == 1) firstNote else "expected \",\" or \"$end\"")
             break
         }
         val next = item.parse(comma.nextInput)
