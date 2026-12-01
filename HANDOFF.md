@@ -494,6 +494,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   in less than 1 s. Thus it fails if the time of the parse grows exponentially with the depth again. An object key
   nested 10000 levels deep still overflows the stack: the parser puts the keys in a map, and the hash of a term is a
   recursion over the term.
+  - The compiler cannot compile all of these terms yet. Some of its steps are a recursion over nested collections and
+    comprehensions, for example `vars` and `termOutputs` (`SafetyVars.kt`), `LocalVars.comprehension`,
+    `LocalVars.headComprehensions` and `Expansion.comprehension`. On a stack of 512 KB, 300 levels of collections in
+    comprehensions (900 brackets) overflow it. The `LongInputsTest` of `rego4k-lsp` has 100 levels of nested
+    collections (300 brackets) for this reason.
 - **Closures in long bodies:** The safety checks (`PrintCalls`, `UnsafeVars`, `compiler/safety`) and the resolution
   (`Scope.hasLocal`) get the safe vars of the bodies around a closure as a function, and do not copy them for each
   closure. `UnsafeVars` computes the outputs of the ordered expressions again only if one of them has a var that is not

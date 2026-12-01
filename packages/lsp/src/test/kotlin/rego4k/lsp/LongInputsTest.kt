@@ -51,10 +51,11 @@ class LongInputsTest {
         const val N = 20_000
 
         /**
-         * The number of levels of nested collections, with 3 brackets in each level. The time of the parser grows
-         * exponentially with the depth of the brackets, so the depth is small.
+         * The number of levels of nested collections, with 3 brackets in each level. The parser reads 10000 levels of
+         * brackets on a small stack, but some steps of the compiler are a recursion over nested collections. They overflow
+         * the stack at 300 levels.
          */
-        const val NESTED = 4
+        const val NESTED = 100
 
         /** The time in which the requests must end. They take less than 2 s if each step is linear in the size of the input. */
         const val LIMIT_MS = 5_000L
