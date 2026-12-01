@@ -228,8 +228,9 @@ internal object Tokens {
         Builtin("io.jwt.verify_hs384", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS384")) },
         Builtin("io.jwt.verify_hs512", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS512")) },
         Builtin("io.jwt.encode_sign_raw", Type.function("headers" to ScalarType.STRING, "payload" to ScalarType.STRING, "key" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args -> Str(encodeSign(args.strValue(0), args.strValue(1), args.strValue(2))) },
+        // As in OPA, an operand of any type becomes JSON. Only the type checker wants objects.
         Builtin("io.jwt.encode_sign", Type.function("headers" to Type.objectOf(ScalarType.STRING, Type.ANY), "payload" to Type.objectOf(ScalarType.STRING, Type.ANY), "key" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ScalarType.STRING)) { args ->
-            Str(encodeSign(Str(JsonWriter.write(args.obj(0)).toString()), Str(JsonWriter.write(args.obj(1)).toString()), Str(JsonWriter.write(args.obj(2)).toString())))
+            Str(encodeSign(Str(JsonWriter.write(args[0]).toString()), Str(JsonWriter.write(args[1]).toString()), Str(JsonWriter.write(args[2]).toString())))
         },
     ) + listOf("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512").map { verifyBuiltin("io.jwt.verify_${it.lowercase()}", it) } +
         verifyBuiltin("io.jwt.verify_eddsa", "EdDSA")

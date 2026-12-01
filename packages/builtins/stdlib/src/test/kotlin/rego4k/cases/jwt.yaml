@@ -191,3 +191,22 @@ cases:
   strict_error: true
   want_error_code: eval_type_error
   want_error: "io.jwt.verify_hs256: operand 2 must be string but got number"
+- note: "io.jwt.encode_sign/a key that is a string"
+  input: {"s": "x"}
+  query: "x := io.jwt.encode_sign({\"alg\":\"HS256\"}, {}, input.s)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: failed to probe data: probe: failed to unmarshal data: json: cannot unmarshal string into Go value of type struct { Kty string \"json:\\\"kty\\\"\"; D jsontext.Value \"json:\\\"d,omitempty\\\"\" }"
+- note: "io.jwt.encode_sign/headers that are an array"
+  input: {"a": [1], "k": {"kty": "oct", "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"}}
+  query: "x := io.jwt.encode_sign(input.a, {}, input.k)"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: missing or invalid 'alg' header: jwsbb: header \"alg\" not found"
+- note: "io.jwt.encode_sign/a payload that is a string, an array or a number"
+  input: {"s": "x", "a": [1], "n": 1, "k": {"kty": "oct", "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"}}
+  query: "x := io.jwt.encode_sign({\"alg\":\"HS256\"}, input.s, input.k); y := io.jwt.encode_sign({\"alg\":\"HS256\"}, input.a, input.k); z := io.jwt.encode_sign({\"alg\":\"HS256\"}, input.n, input.k)"
+  want_result:
+  - x: "eyJhbGciOiJIUzI1NiJ9.Ingi.2z5bBnc178a6oCcz_G9ytskh2hstKglG4IhKO-RJPZE"
+    y: "eyJhbGciOiJIUzI1NiJ9.WzFd._zhmFwxT2NVppmuUDfZd-o58vbyhYOGEJTRiOd1f34E"
+    z: "eyJhbGciOiJIUzI1NiJ9.MQ.PXc4ASNUfXAdJVAP9JRV6TaUdAWZ2f2YQQkLf0Gt2s0"
