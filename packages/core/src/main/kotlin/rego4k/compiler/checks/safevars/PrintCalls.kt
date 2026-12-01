@@ -26,35 +26,37 @@ internal class PrintCalls(private val arity: (String) -> Int?) {
 
     /** The errors of an expanded branch of a rule: the vars of its parameters are declared. */
     fun check(rule: Rule.Defined): List<RegoException> =
-        check(rule.body, UnsafeVars.RESERVED + mutableSetOf<String>().also { s -> rule.head.args?.forEach { allVars(it, s) } })
+        check(rule.body, (UnsafeVars.RESERVED + mutableSetOf<String>().also { s -> rule.head.args?.forEach { allVars(it, s) } })::contains)
 
     /** The errors of an expanded query. */
-    fun check(query: Body): List<RegoException> = check(query, UnsafeVars.RESERVED)
+    fun check(query: Body): List<RegoException> = check(query, UnsafeVars.RESERVED::contains)
 
     /**
-     * The errors of [body], where the [globals] are safe. Each expression sees the [globals] and the vars that the
-     * expressions before it bind (`outputVarsForBody` in OPA). The check adds these vars to one set, expression by
-     * expression, so that its cost grows with the length of the body, not with its square.
+     * The errors of [body], where the vars for which [isGlobal] is true are safe. Each expression sees these vars and the
+     * vars that the expressions before it bind (`outputVarsForBody` in OPA). The check adds the bound vars to one set,
+     * expression by expression, and does not copy the global vars. Thus its time grows linearly with the length of the body.
      */
-    private fun check(body: Body, globals: Set<String>): List<RegoException> {
-        val closuresSafe = globals.toMutableSet()
+    private fun check(body: Body, isGlobal: (String) -> Boolean): List<RegoException> {
+        val boundForClosures = mutableSetOf<String>()
+        val safeInClosures = { v: String -> v in boundForClosures || isGlobal(v) }
         for (e in body) {
-            closures(e).firstNotNullOfOrNull { closure -> check(closure, closuresSafe).ifEmpty { null } }?.let { return it }
-            closuresSafe += outputVars(e, closuresSafe, arity)
+            closures(e).firstNotNullOfOrNull { closure -> check(closure, safeInClosures).ifEmpty { null } }?.let { return it }
+            boundForClosures += outputVars(e, safeInClosures, arity)
         }
-        val safe = globals.toMutableSet()
+        val bound = mutableSetOf<String>()
+        val safe = { v: String -> v in bound || isGlobal(v) }
         for (e in body) {
             val call = (e.kind as? TermExpr)?.term as? Call
             if (call?.opName == "print") {
                 // Each argument is a set comprehension, and its body has the vars of the argument.
                 val errors = call.args.flatMap { arg ->
                     val vars = (arg as SetCompr).body.fold(mutableSetOf<String>()) { s, x -> safetyVars(x, s) }
-                    (vars - safe).filterNot(::isDeclared).sorted()
+                    vars.filter { !safe(it) && !isDeclared(it) }.sorted()
                         .map { RegoException(RegoException.COMPILE, "var ${displayName(it)} is undeclared", e.location) }
                 }
                 if (errors.isNotEmpty()) return errors
             }
-            safe += outputVars(e, safe, arity)
+            bound += outputVars(e, safe, arity)
         }
         return emptyList()
     }

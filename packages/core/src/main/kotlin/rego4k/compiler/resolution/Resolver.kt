@@ -49,8 +49,8 @@ internal class Resolver(
         fun declare(term: Term): Term = when (term) {
             is Var -> when {
                 term.isWildcard -> term
-                !declared.add(term.name) -> Var(scope.names.getValue(term.name))
-                else -> Var(fresh(term.name, scope).also { scope.names[term.name] = it })
+                !declared.add(term.name) -> Var(scope.local(term.name))
+                else -> Var(fresh(term.name, scope).also { scope.declare(term.name, it) })
             }
             is ArrayTerm -> ArrayTerm(term.items.map(::declare))
             is ObjectTerm -> ObjectTerm(term.entries.map { (k, v) -> resolveTerm(k, scope) to declare(v) })
@@ -61,7 +61,7 @@ internal class Resolver(
 
     /** Declares the vars of a function parameter in [scope]. Parameters keep their names. */
     fun declareArg(t: Term, scope: Scope): Term = when (t) {
-        is Var -> if (t.isWildcard) t else Var(t.name).also { scope.names[t.name] = t.name }
+        is Var -> if (t.isWildcard) t else Var(t.name).also { scope.declare(t.name, t.name) }
         is ArrayTerm -> ArrayTerm(t.items.map { declareArg(it, scope) })
         is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> resolveTerm(k, scope) to declareArg(v, scope) })
         else -> resolveTerm(t, scope)

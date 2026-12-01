@@ -29,18 +29,20 @@ internal class Safety(val arity: (String) -> Int?) {
         private set
 
     /**
-     * Returns the expressions of [body] in a safe order, with [initiallyBound] bound at the start.
+     * Returns the expressions of [body] in a safe order, with the vars for which [initiallyBound] is true bound at the start.
      * If no safe order exists, throws an unsafe-var error.
      * Each var of the [head] terms (of a rule or a comprehension) must be bound after the body. If not, it is an unsafe-var error too.
      */
-    fun reorder(body: Body, initiallyBound: Set<String>, head: List<Term>): Body {
+    fun reorder(body: Body, initiallyBound: (String) -> Boolean, head: List<Term>): Body {
         val saved = bodyLocals
         bodyLocals = mutableSetOf<String>().also { s -> body.forEach { collectVars(it, s, deep = false, declarations = true) } }
         try { return order(body, initiallyBound, head) } finally { bodyLocals = saved }
     }
 
-    private fun order(body: Body, initiallyBound: Set<String>, head: List<Term>): Body {
-        val bound = initiallyBound.toMutableSet()
+    private fun order(body: Body, initiallyBound: (String) -> Boolean, head: List<Term>): Body {
+        // The vars that the expressions of the body bind. The function does not copy the vars that are bound at the start.
+        val outputs = mutableSetOf<String>()
+        val bound = { v: String -> v in outputs || initiallyBound(v) }
         val remaining = body.toMutableList()
         val out = mutableListOf<Expr>()
         // If more than one expression refers to a var, the var needs an order. Other vars are local to their expression.
@@ -56,27 +58,26 @@ internal class Safety(val arity: (String) -> Int?) {
                 throw RegoException(RegoException.UNSAFE_VAR, "var ${name.substringBefore('$')} is unsafe", remaining.first().location)
             }
             val e = remaining.removeAt(idx)
-            bound += safeOutputs(e, bound, usage)!!
+            outputs += safeOutputs(e, bound, usage)!!
             out += e
         }
-        val unsafeInHead = mutableSetOf<String>().also { s -> head.forEach { collectVars(it, s, includeClosures = false) } } - bound
+        val unsafeInHead = mutableSetOf<String>().also { s -> head.forEach { collectVars(it, s, includeClosures = false) } }.filterNot(bound)
         unsafeInHead.minOrNull()?.let { throw RegoException(RegoException.UNSAFE_VAR, "var ${it.substringBefore('\$')} is unsafe", body.firstOrNull()?.location) }
         return out
     }
 
     /**
-     * If [e] can be evaluated with the [bound] vars, returns the vars that [e] binds. If not, returns null.
+     * If [e] can be evaluated with the vars for which [isBound] is true, returns the vars that [e] binds. If not, returns null.
      * [usage] counts the expressions that refer to each var.
      */
-    private fun safeOutputs(e: Expr, bound: Set<String>, usage: Map<String, Int>): Set<String>? {
-        val isBound = bound::contains
+    private fun safeOutputs(e: Expr, isBound: (String) -> Boolean, usage: Map<String, Int>): Set<String>? {
         for (w in e.with) if (!evaluable(w.value, isBound) && !namesFunction(w.value)) return null
         return when (val k = e.kind) {
             is Not, is Block, is Logic -> {
                 // Each var must be bound, or local: no other expression uses it, or it is local to a closure.
                 val vs = mutableSetOf<String>()
                 allVars(e, vs)
-                if (vs.all { it in bound || (usage[it] ?: 0) <= 1 || it !in bodyLocals }) emptySet() else null
+                if (vs.all { isBound(it) || (usage[it] ?: 0) <= 1 || it !in bodyLocals }) emptySet() else null
             }
             is SomeDecl -> emptySet()
             is SomeIn -> {
@@ -92,7 +93,7 @@ internal class Safety(val arity: (String) -> Int?) {
                 if (!evaluable(k.domain, isBound)) return null
                 val free = mutableSetOf<String>()
                 k.body.forEach { allVars(it, free) }
-                if (free.any { it !in bound && (usage[it] ?: 0) > 1 }) return null
+                if (free.any { !isBound(it) && (usage[it] ?: 0) > 1 }) return null
                 refOutputs(k.domain, isBound)
             }
             is TermExpr -> termOutputs(k.term, isBound)

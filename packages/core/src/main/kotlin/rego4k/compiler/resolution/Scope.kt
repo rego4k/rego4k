@@ -5,12 +5,27 @@ package rego4k.compiler.resolution
  * A rule body or a query has no parent. Comprehensions, `every` bodies, blocks and `and`/`or` operands are nested scopes.
  */
 internal class Scope(val parent: Scope?) {
-    val names = HashMap<String, String>()
+    private val names = HashMap<String, String>()
+
+    /** The unique names of the locals of this scope: the values of [names]. */
+    private val uniqueNames = HashSet<String>()
+
+    /** Declares the local [name] in this scope, with its [unique] name. */
+    fun declare(name: String, unique: String) {
+        names.put(name, unique)?.let { if (it != unique) uniqueNames -= it }
+        uniqueNames += unique
+    }
+
+    /** The unique name of the local [name] of this scope. The scope must have it. */
+    fun local(name: String): String = names.getValue(name)
 
     fun lookup(name: String): String? = names[name] ?: parent?.lookup(name)
 
-    /** The unique names of the locals in this scope and in all the scopes that enclose it. */
-    fun allNames(): Set<String> = names.values.toSet() + parent?.allNames().orEmpty()
+    /**
+     * True if [unique] is the unique name of a local in this scope or in a scope that encloses it. A set of the unique
+     * names of each scope answers it, so the check of a var does not copy the names of the scopes.
+     */
+    fun hasLocal(unique: String): Boolean = unique in uniqueNames || parent?.hasLocal(unique) == true
 }
 
 /** The counter for the unique names that the compiler makes: `x$1`, `$head2`, ... One counter serves a whole compile. */

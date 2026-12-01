@@ -24,7 +24,7 @@ import rego4k.parser.withs
 
 // The resolution of bodies and expressions.
 
-internal fun Resolver.resolveQuery(body: Body): Body = order(resolveBody(body, Scope(null)), emptySet())
+internal fun Resolver.resolveQuery(body: Body): Body = order(resolveBody(body, Scope(null)), { false })
 
 /** Resolves [body] in [scope]. The vars that the body uses, and that nothing declares, become locals of [scope]. */
 internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
@@ -46,7 +46,7 @@ internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
     }
     direct.removeAll(declared)
     direct.filter { it !in globals && scope.lookup(it) == null && !it.startsWith("$") && it != "input" && it != "data" }
-        .forEach { scope.names[it] = if (scope.parent != null) "$it\$${names.next()}" else it }
+        .forEach { scope.declare(it, if (scope.parent != null) "$it\$${names.next()}" else it) }
     return exprs.flatMap { moveWithValues(resolveExpr(it, scope), scope) }.flatMap { expandNot(it) }.flatMap { moveEveryDomain(it) }
         .flatMap { moveNestedCalls(it) }
 }
@@ -78,7 +78,7 @@ internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
             val bound = mutableSetOf<String>()
             key?.let { collectVars(it, bound, false) }
             collectVars(value, bound, false)
-            Every(key, value, domain, order(body, bound + scope.allNames()))
+            Every(key, value, domain, order(body, { it in bound || scope.hasLocal(it) }))
         }
         is TermExpr -> {
             val t = k.term
@@ -176,13 +176,13 @@ private fun Resolver.resolveWithTarget(target: Ref): Ref {
 }
 
 /** A block or logic operand. It has its own scope. The evaluator evaluates it when its outer vars are bound. */
-private fun Resolver.resolveGroup(body: Body, scope: Scope): Body = order(resolveBody(body, Scope(scope)), scope.allNames())
+private fun Resolver.resolveGroup(body: Body, scope: Scope): Body = order(resolveBody(body, Scope(scope)), scope::hasLocal)
 
 /**
- * Orders [body] for safety (see [rego4k.compiler.safety.Safety.reorder]), with the vars [bound] at the start.
- * For a nested body (a closure, an `every` body, a group), [bound] holds the vars of the scopes around it.
+ * Orders [body] for safety (see [rego4k.compiler.safety.Safety.reorder]), with the vars for which [isBound] is true
+ * bound at the start. For a nested body (a closure, an `every` body, a group), these are the vars of the scopes around it.
  * The vars of the [head] terms must be bound after the body. Then adds the expressions that OPA evaluates
  * before each `not` ([hoistNotRefs]). OPA adds them after its safety check too.
  */
-internal fun Resolver.order(body: Body, bound: Set<String>, head: List<Term> = emptyList()): Body =
-    safety.reorder(body, bound, head).flatMap { hoistNotRefs(it) }
+internal fun Resolver.order(body: Body, isBound: (String) -> Boolean, head: List<Term> = emptyList()): Body =
+    safety.reorder(body, isBound, head).flatMap { hoistNotRefs(it) }

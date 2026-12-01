@@ -59,11 +59,10 @@ private fun Resolver.resolveVar(v: Var, scope: Scope): Term {
 /** Resolves a comprehension in a new scope. Its body is reordered with the vars of the outer scopes bound. */
 private fun <T : Term> Resolver.comprehension(scope: Scope, resolve: (Scope) -> T): Term {
     val t = resolve(Scope(scope))
-    val outerBound = scope.allNames()
     return when (t) {
-        is ArrayCompr -> t.copy(body = order(t.body, outerBound, listOf(t.head)))
-        is SetCompr -> t.copy(body = order(t.body, outerBound, listOf(t.head)))
-        is ObjectCompr -> t.copy(body = order(t.body, outerBound, listOf(t.key, t.value)))
+        is ArrayCompr -> t.copy(body = order(t.body, scope::hasLocal, listOf(t.head)))
+        is SetCompr -> t.copy(body = order(t.body, scope::hasLocal, listOf(t.head)))
+        is ObjectCompr -> t.copy(body = order(t.body, scope::hasLocal, listOf(t.key, t.value)))
         else -> t
     }
 }

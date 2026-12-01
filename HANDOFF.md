@@ -328,6 +328,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   the nested calls into expressions of their own (`moveNestedCalls`), so the safety order and the evaluator get one
   expression for each call. `LongInputsTest` has chains of 20000 operators. A chain in a ref path or in a template
   string stays in place, and the evaluator still uses the stack in proportion to its depth.
+- **Closures in long bodies:** The safety checks (`PrintCalls`, `UnsafeVars`, `compiler/safety`) and the resolution
+  (`Scope.hasLocal`) get the safe vars of the bodies around a closure as a function, and do not copy them for each
+  closure. `UnsafeVars` computes the outputs of the ordered expressions again only if one of them has a var that is not
+  safe. `LongInputsTest` has rule bodies with 20000 comprehensions and 20000 `every` expressions.
 - **Many rules:** The checks of the rules of a policy (`RuleConflicts`, `RuleGraph`, `Recursion`, the order of the type
   checker) take a time that grows linearly with the number of rules, and they use loops, not a recursion over a chain of
   rules. `LongInputsTest` compiles 20000 rules, and a chain of 20000 rules (`r0 := r1`, `r1 := r2`, ...).

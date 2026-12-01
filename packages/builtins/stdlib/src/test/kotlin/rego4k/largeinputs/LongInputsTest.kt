@@ -53,6 +53,16 @@ class LongInputsTest {
             Case("chain of refs with a with modifier", null, "x := ${(0 until N).joinToString(" + ") { "input.a" }} with input.a as 1", Num(N)),
             Case("chain of operators in not", null, "not $ones == 0; x := 1", Num(1)),
             Case("chain of operators in print", null, "print($ones); x := 1", Num(1)),
+            Case(
+                "comprehensions in a rule body",
+                "package p\n\nr := x${N - 1} if {\nx0 := 0\n${(1 until N).joinToString("\n") { "x$it := count([y | y := x${it - 1}])" }}\n}\n",
+                "x := data.p.r", Num(1),
+            ),
+            Case(
+                "every in a rule body",
+                "package p\n\nr := x${N - 1} if {\nx0 := [0]\n${(1 until N).joinToString("\n") { "every y in x${it - 1} { y == 0 }\nx$it := x${it - 1}" }}\n}\n",
+                "x := data.p.r", Arr(listOf(Num(0))),
+            ),
             Case("many rules", "package p\n\n" + (0 until N).joinToString("\n") { "r$it := $it" } + "\n", "x := data.p.r${N - 1}", Num(N - 1)),
             // The query reads only the end of the chain: the evaluation of a rule that uses another rule needs a nested call.
             Case("chain of rules", "package p\n\n" + (0 until N).joinToString("\n") { "r$it := r${it + 1}" } + "\nr$N := 1\n", "x := data.p.r${N - 1}", Num(1)),

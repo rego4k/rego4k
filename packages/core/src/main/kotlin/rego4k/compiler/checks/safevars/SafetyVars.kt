@@ -127,54 +127,56 @@ internal fun allVars(e: Expr, out: MutableSet<String> = mutableSetOf()): Mutable
 }
 
 /**
- * The vars that [e] binds when the [safe] vars are bound. A negated expression binds no vars, and the vars of its
- * `with` modifiers must be safe. [arity] gives the number of args of a function, or null for an unknown function.
+ * The vars that [e] binds when the vars for which [isSafe] is true are bound. A negated expression binds no vars, and
+ * the vars of its `with` modifiers must be safe. [arity] gives the number of args of a function, or null for an unknown
+ * function. The vars are safety vars of [e] (see [safetyVars]). The function gets the safe vars as a function, so that a
+ * caller can add vars to them without a copy.
  */
-internal fun outputVars(e: Expr, safe: Set<String>, arity: (String) -> Int?): Set<String> {
-    if (e.with.any { !safe.containsAll(withVars(it)) }) return emptySet()
+internal fun outputVars(e: Expr, isSafe: (String) -> Boolean, arity: (String) -> Int?): Set<String> {
+    if (e.with.any { !withVars(it).all(isSafe) }) return emptySet()
     return when (val k = e.kind) {
         is TermExpr -> {
             val t = k.term
             if (t is Call) when (t.opName) {
-                "eq", "assign" -> equalityOutputs(t.args[0], t.args[1], safe, assignment = t.opName == "assign")
-                else -> callOutputs(t, safe, arity)
-            } else termOutputs(t, safe)
+                "eq", "assign" -> equalityOutputs(t.args[0], t.args[1], isSafe, assignment = t.opName == "assign")
+                else -> callOutputs(t, isSafe, arity)
+            } else termOutputs(t, isSafe)
         }
-        is Every -> termOutputs(k.domain, safe)
+        is Every -> termOutputs(k.domain, isSafe)
         is SomeDecl, is SomeIn, is Block, is Logic, is Not -> emptySet()
     }
 }
 
 
 /**
- * The vars that `a = b` or `a := b` binds (`outputVarsForExprEq` in OPA). The basis of the unification is the [safe]
- * vars and the outputs of the two terms, without the vars of [a] for an assignment. The function does not copy [safe],
+ * The vars that `a = b` or `a := b` binds (`outputVarsForExprEq` in OPA). The basis of the unification is the safe
+ * vars and the outputs of the two terms, without the vars of [a] for an assignment. The function does not copy the safe vars,
  * so the cost depends only on the size of the expression.
  */
-private fun equalityOutputs(a: Term, b: Term, safe: Set<String>, assignment: Boolean): Set<String> {
-    val outputs = termOutputs(a, safe) + termOutputs(b, safe)
+private fun equalityOutputs(a: Term, b: Term, isSafe: (String) -> Boolean, assignment: Boolean): Set<String> {
+    val outputs = termOutputs(a, isSafe) + termOutputs(b, isSafe)
     val assigned = if (assignment) vars(a, VarWalk.SAFETY) else emptySet()
-    val inBasis = { v: String -> (v in safe || v in outputs) && v !in assigned }
-    return (outputs.filter(inBasis) + Unifier(inBasis).apply { unify(a, b) }.unified).filterTo(mutableSetOf()) { it !in safe }
+    val inBasis = { v: String -> (isSafe(v) || v in outputs) && v !in assigned }
+    return (outputs.filter(inBasis) + Unifier(inBasis).apply { unify(a, b) }.unified).filterTo(mutableSetOf()) { !isSafe(it) }
 }
 
-private fun callOutputs(call: Call, safe: Set<String>, arity: (String) -> Int?): Set<String> {
+private fun callOutputs(call: Call, isSafe: (String) -> Boolean, arity: (String) -> Int?): Set<String> {
     val n = arity(call.opName)?.takeIf { it >= 0 } ?: return emptySet()
-    val output = termOutputs(call, safe)
+    val output = termOutputs(call, isSafe)
     if (call.args.size <= n) return output
     val inputs = mutableSetOf<String>().also { s -> call.args.take(n).forEach { vars(it, VarWalk.ARGS, s) } }
-    if (!inputs.all { it in output || it in safe }) return emptySet()
+    if (!inputs.all { it in output || isSafe(it) }) return emptySet()
     return output + mutableSetOf<String>().also { s -> call.args.drop(n).forEach { vars(it, VarWalk.ARGS, s) } }
 }
 
 /** The vars in the paths of refs that the evaluator enumerates: a ref with a safe head binds the vars of its path. */
-private fun termOutputs(t: Term, safe: Set<String>): Set<String> {
+private fun termOutputs(t: Term, isSafe: (String) -> Boolean): Set<String> {
     val out = mutableSetOf<String>()
     fun walk(t: Term) {
         when (t) {
             is Ref -> {
                 // The walk does not enter a ref with an unsafe head, as in OPA.
-                if (isRefSafe(t, safe::contains)) {
+                if (isRefSafe(t, isSafe)) {
                     t.path.forEach { vars(it, VarWalk.PATTERN, out) }
                     walk(t.head); t.path.forEach(::walk)
                 }

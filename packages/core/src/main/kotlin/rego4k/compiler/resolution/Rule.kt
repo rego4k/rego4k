@@ -30,7 +30,7 @@ internal fun Resolver.resolveDefined(rule0: Rule.Defined): Rule.Defined {
     val head = resolveHead(rule.head, args, scope)
     val bound = mutableSetOf<String>()
     args?.forEach { collectVars(it, bound, false) }
-    return rule.copy(head = head, body = order(body, bound, listOfNotNull(head.ref, head.key, head.value)), elseRule = null)
+    return rule.copy(head = head, body = order(body, bound::contains, listOfNotNull(head.ref, head.key, head.value)), elseRule = null)
 }
 
 private fun Resolver.resolveHead(head: Head, args: List<Term>?, scope: Scope) = head.copy(

@@ -50,33 +50,52 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
     /** The body of an expanded branch of a rule: the vars of its parameters are safe. */
     fun check(rule: Rule.Defined): Checked {
         val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { allVars(it, s) } }.filterNot { isWildcard(it) }
-        return checked(reorder(RESERVED + args, rule.body))
+        return checked(reorder((RESERVED + args)::contains, rule.body))
     }
 
     /** An expanded query. */
-    fun check(query: Body): Checked = checked(reorder(RESERVED, query))
+    fun check(query: Body): Checked = checked(reorder(RESERVED::contains, query))
 
     private fun checked(ordered: Ordered) = Checked(ordered.body, errors(ordered.unsafe))
 
-    /** The expressions of [body] in a safe order, and the unsafe vars of each expression and of the expressions of its closures. */
-    private fun reorder(globals: Set<String>, body: Body): Ordered {
+    /**
+     * The expressions of [body] in a safe order, and the unsafe vars of each expression and of the expressions of its
+     * closures. [isGlobal] tells the vars that are safe at the start. The function does not copy the set of the safe vars
+     * for each expression or each closure, so that its time grows linearly with the length of the body.
+     */
+    private fun reorder(isGlobal: (String) -> Boolean, body: Body): Ordered {
         val bodyVars = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, s) } }
-        val safe = bodyVars.filterTo(mutableSetOf()) { it in globals }
+        val safe = bodyVars.filterTo(mutableSetOf(), isGlobal)
         val unsafe = IdentityHashMap<Expr, MutableSet<String>>()
         body.forEach { e -> (safetyVars(e) - safe).takeIf { it.isNotEmpty() }?.let { unsafe[e] = it.toMutableSet() } }
 
         val reordered = mutableListOf<Expr>()
         val added = IdentityHashMap<Expr, Unit>()
+        // The expressions of `reordered` with a safety var that is not safe.
+        val partlySafe = mutableListOf<Expr>()
+
+        /**
+         * The vars that the expressions of `reordered` bind with the `safe` vars, without the `safe` vars
+         * (`outputVarsForBody` in OPA). [outputVars] gives only safety vars of an expression. Thus only an expression of
+         * `partlySafe` can bind a var that is not safe, and if there is none, the result is empty.
+         */
+        fun reorderedOutputs(): Set<String> {
+            partlySafe.removeAll { r -> safetyVars(r).all { it in safe } }
+            if (partlySafe.isEmpty()) return emptySet()
+            val outputs = safe.toMutableSet()
+            reordered.forEach { outputs += outputVars(it, outputs::contains, arity) }
+            return outputs - safe
+        }
+
         do {
             val n = reordered.size
             for (e in body) {
                 if (e in added) continue
-                val ovs = outputVars(e, safe, arity)
-                val cv = closureVars(e).filter { it in bodyVars && it !in globals }.toSet()
+                val ovs = outputVars(e, safe::contains, arity)
+                val cv = closureVars(e).filter { it in bodyVars && !isGlobal(it) }.toSet()
                 // A closure must not read a var before the expressions that bind it.
                 if (cv.isNotEmpty()) {
-                    val ob = reordered.fold(safe.toSet()) { o, x -> o + outputVars(x, o, arity) } - safe
-                    val uv = cv - ob
+                    val uv = cv - reorderedOutputs()
                     if (uv.isNotEmpty()) {
                         if (uv == ovs) continue
                         unsafe[e] = uv.toMutableSet()
@@ -88,23 +107,31 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
                     reordered += e
                     added[e] = Unit
                     safe += ovs
+                    if (!safetyVars(e).all { it in safe }) partlySafe += e
                 }
             }
         } while (reordered.size > n)
 
-        val closureGlobals = globals.toMutableSet()
+        // The vars that become safe in the closures of each expression, in addition to the globals.
+        val closureGlobals = mutableSetOf<String>()
         val ordered = reordered.mapIndexed { i, e ->
             if (i > 0) safetyVars(reordered[i - 1], closureGlobals)
-            Closures(e, closureGlobals, unsafe).expr(e)
+            Closures(e, { it in closureGlobals || isGlobal(it) }, closureGlobals, unsafe).expr(e)
         }
         return Ordered(ordered + body.filter { it !in added }, unsafe)
     }
 
     /**
-     * The check of the closures of [current], the expression of a body. The vars of [globals] are safe in them.
-     * It gives the expression with its closures in order.
+     * The check of the closures of [current], the expression of a body. The vars for which [isGlobal] is true are safe
+     * in them. A var of [globals] is safe in them too, and an `every` adds its key and value vars to it. It gives the
+     * expression with its closures in order.
      */
-    private inner class Closures(val current: Expr, val globals: MutableSet<String>, val unsafe: IdentityHashMap<Expr, MutableSet<String>>) {
+    private inner class Closures(
+        val current: Expr,
+        val isGlobal: (String) -> Boolean,
+        val globals: MutableSet<String>,
+        val unsafe: IdentityHashMap<Expr, MutableSet<String>>,
+    ) {
         fun expr(e: Expr): Expr = when (val k = e.kind) {
             is Every -> {
                 listOfNotNull(k.key, k.value).forEach { allVars(it, globals) }
@@ -144,9 +171,9 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
 
         /** Examines and orders a closure [body]. The vars of its head [headVars] must occur in the body or be safe outside it. */
         private fun nested(headVars: Set<String>, body: Body): Body {
-            val known = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, s) } } + globals
-            (headVars - known).takeIf { it.isNotEmpty() }?.let { unsafe.getOrPut(current) { mutableSetOf() } += it }
-            val ordered = reorder(globals.toSet(), body)
+            val inBody = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, s) } }
+            headVars.filter { it !in inBody && !isGlobal(it) }.takeIf { it.isNotEmpty() }?.let { unsafe.getOrPut(current) { mutableSetOf() } += it }
+            val ordered = reorder(isGlobal, body)
             ordered.unsafe.forEach { (e, vs) -> unsafe.getOrPut(e) { mutableSetOf() } += vs }
             return ordered.body
         }
