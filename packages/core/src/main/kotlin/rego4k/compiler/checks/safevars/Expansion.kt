@@ -73,8 +73,9 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
      */
     fun rule(rule: Rule.Defined, metadata: RuleMetadata): Rule.Defined {
         this.metadata = metadata
-        val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { collectVars(it, s, includeClosures = false) } }
+        val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { collectVars(it, s, includeClosures = false); rootRefHeads(it, s) } }
         // As in OPA, each arg gets a unique name. Thus an arg with the name of a builtin or a rule is a local var: `f(count) := count`.
+        // `input` or `data` as the head of a ref in an arg is a local var too: `f(input.k)`.
         scopes.addLast(args.associateWithTo(mutableMapOf()) { unique(it) })
         val body = exprs(rule.body)
         val headExprs = mutableListOf<Expr>()
@@ -130,7 +131,18 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         else -> emptySet()
     }
 
-    /** The vars that a pattern binds: the vars outside the heads of refs, object keys and closures. */
+    /** The names `input` and `data` where they are the head of a ref in [t], except in the keys of an object, as in OPA. */
+    private fun rootRefHeads(t: Term, out: MutableSet<String>) {
+        when (t) {
+            is Ref -> { (t.head as? Var)?.name?.takeIf { it in UnsafeVars.RESERVED }?.let { out += it }; t.path.forEach { rootRefHeads(it, out) } }
+            is ArrayTerm -> t.items.forEach { rootRefHeads(it, out) }
+            is SetTerm -> t.items.forEach { rootRefHeads(it, out) }
+            is ObjectTerm -> t.entries.forEach { rootRefHeads(it.second, out) }
+            else -> {}
+        }
+    }
+
+    /** The vars that a pattern binds:the vars outside the heads of refs, object keys and closures. */
     private fun patternVars(t: Term, out: MutableSet<String>) {
         when (t) {
             is Var -> if (!t.isWildcard) out += t.name

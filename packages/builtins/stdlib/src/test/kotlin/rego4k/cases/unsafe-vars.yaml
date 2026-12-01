@@ -281,3 +281,85 @@ cases:
   query: "true"
   want_error_code: rego_unsafe_var_error
   want_error: "test-0.rego:4: rego_unsafe_var_error: var i is unsafe"
+- note: "unsafevars/the head of a ref in an arg of a function is unsafe"
+  modules:
+  - |
+    package p
+
+    h(x.k) := 1
+  query: "x := 1"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/input as the head of a ref in an arg of a function is a local var"
+  modules:
+  - |
+    package p
+
+    h({"a": input.k})
+  query: "x := 1"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var input is unsafe"
+- note: "unsafevars/data as the head of a ref in an arg of a function is a local var"
+  modules:
+  - |
+    package p
+
+    h(input.k, data.j) := 1
+  query: "x := 1"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var input is unsafe"
+- note: "unsafevars/a rule as the head of a ref in an arg of a function is a local var"
+  modules:
+  - |
+    package p
+
+    h(r.k) := 1
+
+    r := {}
+  query: "x := 1"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var r is unsafe"
+- note: "unsafevars/the body can bind the head of a ref in an arg"
+  modules:
+  - |
+    package p
+
+    h(x.k) := 1 if { x = {"k": 1} }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "unsafevars/input in the body is the local var of the arg"
+  modules:
+  - |
+    package p
+
+    h(input.k) := 1 if { input.k }
+  query: "x := 1"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var input is unsafe"
+- note: "unsafevars/input in the value is the local var of the arg"
+  modules:
+  - |
+    package p
+
+    h(y, input.k) := y
+  query: "x := 1"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var input is unsafe"
+- note: "unsafevars/an else branch of a function with input as the head of a ref in an arg"
+  modules:
+  - |
+    package p
+
+    h(x) := 1 if { true } else := 2
+    h(input.k) := 3
+  query: "x := 1"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var input is unsafe"
+- note: "unsafevars/another arg binds the head of a ref in an arg"
+  modules:
+  - |
+    package p
+
+    h(x, x.k) := 1
+  query: "x := 1"
+  want_result: [{"x": 1}]

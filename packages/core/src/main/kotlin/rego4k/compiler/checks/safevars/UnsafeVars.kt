@@ -36,20 +36,21 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
 
     /**
      * The errors of the vars in the head of an expanded branch of a rule: each var of the head must occur in the body
-     * outside closures and outside `not`, `and` and `or`, or in the parameters.
+     * outside closures and outside `not`, `and` and `or`, or in the parameters. As in OPA, the head var of a ref in a
+     * parameter is a var of the head, and the parameters do not bind it: `f(input.k)` has the unsafe var `input`.
      */
     fun checkHead(rule: Rule.Defined): List<RegoException> {
-        val known = mutableSetOf<String>()
-        rule.head.args?.forEach { allVars(it, known) }
+        val known = argVars(rule)
         rule.body.forEach { e -> if (e.kind is Not || e.kind is Logic) e.with.forEach { withVars(it, known) } else safetyVars(e, known) }
         val headVars = mutableSetOf<String>().also { s -> (rule.head.ref.path + listOfNotNull(rule.head.key, rule.head.value)).forEach { headVars(it, s) } }
+        rule.head.args?.forEach { refHeadVars(it, headVars) }
         return (headVars - known - RESERVED).filterNot { isGenerated(it) }.sorted()
             .map { RegoException(RegoException.UNSAFE_VAR, "var ${displayName(it)} is unsafe", rule.location) }
     }
 
     /** The body of an expanded branch of a rule: the vars of its parameters are safe. */
     fun check(rule: Rule.Defined): Checked {
-        val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { allVars(it, s) } }.filterNot { isWildcard(it) }
+        val args = argVars(rule).filterNot { isWildcard(it) }
         return checked(reorder((RESERVED + args)::contains, rule.body))
     }
 
@@ -208,6 +209,31 @@ private fun headVars(t: Term, out: MutableSet<String>) {
         is ArrayTerm -> t.items.forEach { headVars(it, out) }
         is SetTerm -> t.items.forEach { headVars(it, out) }
         is ObjectTerm -> t.entries.forEach { headVars(it.first, out); headVars(it.second, out) }
+        else -> {}
+    }
+}
+
+/** The vars that the parameters of [rule] bind: each var of a parameter, except the head var of a ref. */
+private fun argVars(rule: Rule.Defined): MutableSet<String> = mutableSetOf<String>().also { s -> rule.head.args?.forEach { argVars(it, s) } }
+
+private fun argVars(t: Term, out: MutableSet<String>) {
+    when (t) {
+        is Var -> out += t.name
+        is Ref -> t.path.forEach { argVars(it, out) }
+        is ArrayTerm -> t.items.forEach { argVars(it, out) }
+        is SetTerm -> t.items.forEach { argVars(it, out) }
+        is ObjectTerm -> t.entries.forEach { argVars(it.first, out); argVars(it.second, out) }
+        else -> out += allVars(t)
+    }
+}
+
+/** The head vars of the refs in [t]. As in OPA, the keys of an object are not patterns, so their refs stay. */
+private fun refHeadVars(t: Term, out: MutableSet<String>) {
+    when (t) {
+        is Ref -> { (t.head as? Var)?.let { out += it.name }; t.path.forEach { refHeadVars(it, out) } }
+        is ArrayTerm -> t.items.forEach { refHeadVars(it, out) }
+        is SetTerm -> t.items.forEach { refHeadVars(it, out) }
+        is ObjectTerm -> t.entries.forEach { refHeadVars(it.second, out) }
         else -> {}
     }
 }
