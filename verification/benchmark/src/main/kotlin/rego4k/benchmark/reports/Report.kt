@@ -1,6 +1,6 @@
-package rego4k.bench.reports
+package rego4k.benchmark.reports
 
-import rego4k.bench.*
+import rego4k.benchmark.*
 import java.io.File
 import java.util.zip.ZipFile
 import kotlin.math.*
@@ -149,7 +149,7 @@ fun main(argv: Array<String>) {
     )
 
     // The template is next to this file. Gradle runs the bench in the directory of the bench module.
-    val template = File("src/main/kotlin/rego4k/bench/reports/report.html").readText()
+    val template = File("src/main/kotlin/rego4k/benchmark/reports/report.html").readText()
     val d3 = ZipFile(File(args.toolsDir, "d3.jar")).use { z ->
         val e = z.entries().asSequence().first { it.name.endsWith("/dist/d3.min.js") }
         z.getInputStream(e).readAllBytes().toString(Charsets.UTF_8)

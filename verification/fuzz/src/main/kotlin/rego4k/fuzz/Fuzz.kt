@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
 /**
- * Compares rego4k with OPA on many cases (differential testing). See `.tools/fuzz/README.md`.
+ * Compares rego4k with OPA on many cases (differential testing). See `verification/fuzz/README.md`.
  *
  * Arguments: the opa binary, the directory of the conformance suite, the output directory, and these flags:
  * - `--mode=generate` (default): generated programs and their transformations. `--mode=suite`: the mutated conformance cases.

@@ -1,6 +1,6 @@
-package rego4k.bench.cases
+package rego4k.benchmark.cases
 
-import rego4k.bench.*
+import rego4k.benchmark.*
 import rego4k.errors.RegoException
 import rego4k.values.*
 import rego4k.yaml.yaml

@@ -1,4 +1,4 @@
-package rego4k.bench
+package rego4k.benchmark
 
 import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings

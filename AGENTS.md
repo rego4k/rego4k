@@ -32,7 +32,7 @@ reader can see that it is correct. We care about these qualities:
    - Do not use a `resources` source set. Put a file that code or a test reads next to the Kotlin file that reads it,
      and read it by its path. Gradle runs tests and `JavaExec` tasks in the directory of the module.
 4. **No dead code.** Delete code that nothing uses. Do not keep code "in case". The git history keeps it.
-   - `./gradlew check` fails if a declaration has no use (`.tools/unused-code`). A use in a test counts:
+   - `./gradlew check` fails if a declaration has no use (`verification/unused-code`). A use in a test counts:
      test each public declaration that the library code does not use.
    - Do not suppress the check. Delete the declaration, or use it.
    - `./gradlew check` also fails for an import that the file does not use (task `unusedImports`). An unused import
@@ -50,7 +50,7 @@ reader can see that it is correct. We care about these qualities:
 - Put one change in each commit. If a task has many steps, commit after each step.
 - Before you commit, run `./gradlew check`.
 The pre-commit hook runs `./gradlew check fuzzGate`. The fuzz gate fails if rego4k has a new difference from OPA, or if
-a known difference is gone. See "The fuzz gate" in `.tools/fuzz/README.md`. Do not use `git commit --no-verify` to skip it.
+a known difference is gone. See "The fuzz gate" in `verification/fuzz/README.md`. Do not use `git commit --no-verify` to skip it.
 
 A small commit is easier to review and to understand. If a change is wrong, a small commit makes us discard less code.
 
@@ -58,7 +58,7 @@ A small commit is easier to review and to understand. If a change is wrong, a sm
 
 Write all prose in Simplified Technical English (STE, ASD-STE100). This includes:
 - KDoc and code comments.
-- Markdown files, for example `HANDOFF.md` and `.tools/bench/README.md`.
+- Markdown files, for example `HANDOFF.md` and `verification/benchmark/README.md`.
 - Commit messages.
 - Messages to the user.
 

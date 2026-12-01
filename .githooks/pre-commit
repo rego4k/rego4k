@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs `./gradlew check` and the fuzz gate before each commit:
 # - `check` runs the OPA conformance suite, the cases of rego4k, and the other tests and checks of all modules.
-# - `fuzzGate` fails if rego4k has a difference from OPA that is not known. See .tools/fuzz/README.md.
+# - `fuzzGate` fails if rego4k has a difference from OPA that is not known. See verification/fuzz/README.md.
 # Gradle runs only the tasks whose inputs changed.
 # Git runs this hook because the repository sets `core.hooksPath` to `.githooks`.
 #

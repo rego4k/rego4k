@@ -1,4 +1,4 @@
-// The fuzz module. It compares rego4k with native OPA on generated and mutated cases. See `.tools/fuzz/README.md`.
+// The fuzz module. It compares rego4k with native OPA on generated and mutated cases. See `verification/fuzz/README.md`.
 // It needs the opa binary in `<root>/.bench-tools/` (`./gradlew fetchBenchTools`) or in `OPA_BIN`.
 // It writes the differences to `<root>/build/fuzz/`, `<root>/build/fuzz-gate/` or `<root>/build/fuzz-nightly/`.
 
@@ -31,7 +31,7 @@ fuzzTask(
 // The fuzz gate: a fixed set of generated cases (seed 1), compared with the known differences. The pre-commit hook
 // (.githooks/pre-commit) runs it, so that a commit cannot add a difference from OPA. `-Pupdate` writes the list again.
 fuzzTask(
-    "fuzzGate", "Fails if rego4k has a difference from OPA that .tools/fuzz/known-differences.txt does not list", "fuzz-gate",
+    "fuzzGate", "Fails if rego4k has a difference from OPA that verification/fuzz/known-differences.txt does not list", "fuzz-gate",
     listOf("--seed=1", "--count=4500", "--known=${file("known-differences.txt").absolutePath}") +
         (if (providers.gradleProperty("update").isPresent) listOf("--update") else emptyList()),
 )

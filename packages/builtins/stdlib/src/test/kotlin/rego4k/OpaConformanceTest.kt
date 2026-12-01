@@ -28,7 +28,7 @@ import java.util.concurrent.TimeoutException
  * file. The `fetchOpaTests` task downloads the suite. The semantics follow `v1/topdown/exported_test.go` in OPA.
  *
  * The cases of rego4k have the same format as the cases of OPA. Each expected result comes from OPA, for example from
- * `.tools/fuzz`. Add a case there for each difference from OPA that you fix.
+ * `verification/fuzz`. Add a case there for each difference from OPA that you fix.
  *
  * The test runs all the cases two times: with the `java.util.regex` engine of `Builtins.stdlib` ([opa]), and with
  * the RE2 engine of `rego4k-builtins-re2` ([re2]). The cases in `cases/re2/` run only with RE2. They examine Go's

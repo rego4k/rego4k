@@ -1,6 +1,6 @@
-package rego4k.bench.timings
+package rego4k.benchmark.timings
 
-import rego4k.bench.*
+import rego4k.benchmark.*
 import java.io.File
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit

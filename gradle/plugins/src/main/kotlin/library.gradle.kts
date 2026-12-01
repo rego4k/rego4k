@@ -67,7 +67,7 @@ tasks.test {
 }
 
 // --- Unused code ---------------------------------------------------------------------------------
-// The compiler does not report unused declarations that are not local. This check (.tools/unused-code) does:
+// The compiler does not report unused declarations that are not local. This check (verification/unused-code) does:
 // a declaration of this module must have a use somewhere in the build, in main code, tests or the benchmark.
 val unusedCode by tasks.registering(JavaExec::class) {
     group = "verification"

@@ -9,8 +9,9 @@ dependencyResolutionManagement {
 }
 
 // Each directory below the root that has a `build.gradle.kts` is a module. `packages` holds the library modules.
-// `.tools` holds the modules that support the build. The name of a module is its path below `packages` or `.tools`,
-// with `-` between the parts: packages/core -> :core, packages/bundles/signing -> :bundles-signing, .tools/bench -> :bench.
+// `verification` holds the modules that check the library. The name of a module is its path below `packages` or
+// `verification`, with `-` between the parts: packages/core -> :core, packages/bundles/signing -> :bundles-signing,
+// verification/benchmark -> :benchmark.
 // `.claude` holds the git worktrees of agents. They are copies of this build, so Gradle must not search them.
 val ignored = setOf("build", "gradle", "node_modules", ".git", ".gradle", ".idea", ".kotlin", ".bench-tools", ".claude")
 rootDir.walkTopDown()

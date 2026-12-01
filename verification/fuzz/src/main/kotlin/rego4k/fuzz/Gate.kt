@@ -71,5 +71,5 @@ private const val HEADER = """# The known differences between rego4k and OPA, fo
 # The gate fails for a difference that is not here (a regression), for a difference with another kind or digest, and
 # for a line here that is no longer a difference. After a fix, add a regression case to
 # packages/builtins/stdlib/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
-# See .tools/fuzz/README.md.
+# See verification/fuzz/README.md.
 """

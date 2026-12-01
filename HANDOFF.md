@@ -123,16 +123,16 @@ The modules are:
   - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
     A golden test fixes the hash of one bundle, because users keep these hashes.
-- `.tools/bench`: The benchmark (see below).
-- `.tools/fuzz`: Differential testing against native OPA. `./gradlew fuzz -Pseed=1 -Pcount=10000` generates programs,
-  evaluates them in rego4k and in OPA, and writes the differences to `build/fuzz/`. See `.tools/fuzz/README.md`.
+- `verification/benchmark`: The benchmark (see below).
+- `verification/fuzz`: Differential testing against native OPA. `./gradlew fuzz -Pseed=1 -Pcount=10000` generates programs,
+  evaluates them in rego4k and in OPA, and writes the differences to `build/fuzz/`. See `verification/fuzz/README.md`.
   - `./gradlew fuzzGate` compares a fixed run (4500 programs, about 30 s) with `known-differences.txt`.
     Each line has a digest of both outcomes, so a known difference that changes also fails the gate.
   - `./gradlew fuzzNightly` runs 50000 programs with the date as the seed, for a scheduled run.
     `./gradlew check` does not run these two tasks, because they need the opa binary.
   - The pre-commit hook (`.githooks`, set with `git config core.hooksPath .githooks`) runs `./gradlew check fuzzGate`.
     A fixed difference needs a case in `packages/builtins/stdlib/src/test/kotlin/rego4k/cases/`.
-- `.tools/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
+- `verification/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
 
@@ -371,8 +371,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   It is the only file in the root package `rego4k`.
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
 - `encodings/`: `JsonReader`/`JsonWriter` in `Json.kt` (JSON text, as Go's `encoding/json`).
-- `.tools/bench/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
-  - See `.tools/bench/README.md`.
+- `verification/benchmark/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
+  - See `verification/benchmark/README.md`.
   - The tools are in `.bench-tools/`. Git ignores this directory.
 
 ## Evaluator design notes (implemented)

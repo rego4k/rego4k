@@ -1,7 +1,7 @@
-package rego4k.bench.timings
+package rego4k.benchmark.timings
 
-import rego4k.bench.*
-import rego4k.bench.engines.OpaWasm
+import rego4k.benchmark.*
+import rego4k.benchmark.engines.OpaWasm
 import rego4k.values.*
 import rego4k.yaml.yaml
 import rego4k.*
