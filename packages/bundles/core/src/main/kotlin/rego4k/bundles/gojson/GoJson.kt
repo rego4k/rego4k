@@ -10,12 +10,15 @@ import rego4k.values.*
  * An [Obj] cannot keep this order, because it sorts its keys and keeps one value for each key.
  */
 internal sealed interface GoJson {
-    class Object(val members: List<Pair<String, GoJson>>) : GoJson
+    /** The place of the value in the text. Of two type errors, Go reports the error at the first place. */
+    val offset: Int
 
-    class Array(val items: List<GoJson>) : GoJson
+    class Object(val members: List<Pair<String, GoJson>>, override val offset: Int) : GoJson
+
+    class Array(val items: List<GoJson>, override val offset: Int) : GoJson
 
     /** A string, a number, `true`, `false` or `null`. */
-    class Scalar(val value: Value) : GoJson
+    class Scalar(val value: Value, override val offset: Int) : GoJson
 
     /** The value as a [Value]. As in a Go map, the last member with a key counts. */
     fun value(): Value = when (this) {
@@ -41,10 +44,11 @@ internal sealed interface GoJson {
 
         fun value(): GoJson {
             space()
+            val start = i
             return when (text[i]) {
-                '{' -> Object(elements('}') { (scalar() as Str).value.also { space(); i++ } to value() })
-                '[' -> Array(elements(']') { value() })
-                else -> Scalar(scalar())
+                '{' -> Object(elements('}') { (scalar() as Str).value.also { space(); i++ } to value() }, start)
+                '[' -> Array(elements(']') { value() }, start)
+                else -> Scalar(scalar(), start)
             }
         }
 

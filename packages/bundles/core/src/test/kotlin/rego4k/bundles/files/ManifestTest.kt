@@ -54,6 +54,20 @@ class ManifestTest {
         )) assertEquals("$decode $message", error(manifest), manifest)
     }
 
+    /** Go reads all the members, and reports the type error that comes first in the text. */
+    @Test
+    fun `of two type errors, the first in the text counts, as in Go`() {
+        val decode = "bundle load failed on manifest decode: json: cannot unmarshal"
+        for ((manifest, message) in listOf(
+            """{"revision": 5, "roots": 5}""" to "number into Go struct field Manifest.revision of type string",
+            """{"roots": 5, "revision": 5}""" to "number into Go struct field Manifest.roots of type []string",
+            """{"roots": [1], "revision": 5}""" to "number into Manifest.roots.0 of type string",
+            """{"wasm": [{"module": 5, "entrypoint": 6}]}""" to "number into Go struct field Manifest.wasm.0.module of type string",
+            """{"wasm": [{"entrypoint": 6, "module": 5}]}""" to "number into Go struct field Manifest.wasm.0.entrypoint of type string",
+            """{"file_rego_versions": {"a": "x"}, "revision": 5}""" to "string into Go struct field Manifest.file_rego_versions.a of type int",
+        )) assertEquals("$decode $message", error(manifest), manifest)
+    }
+
     @Test
     fun `a key selects a field without case, and the text after the object has no effect`() {
         assertEquals(listOf(listOf("p")), Manifest("""{"Revision": "x", "ROOTS": ["p"]} x""").roots.paths)

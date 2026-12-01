@@ -72,7 +72,7 @@ value class Manifest(val text: String) {
 
     /** Reads the manifest as OPA reads it into its Go struct, and gives the result of [fields] for it. */
     private fun <T> read(fields: GoStruct.() -> T): T = try {
-        GoStruct.of(text, "bundle.Manifest").fields()
+        GoStruct.read(text, "bundle.Manifest", fields)
     } catch (e: JsonReader.JsonError) {
         throw BundleException("bundle load failed on manifest decode: ${e.message}", e)
     } catch (e: BundleException) {

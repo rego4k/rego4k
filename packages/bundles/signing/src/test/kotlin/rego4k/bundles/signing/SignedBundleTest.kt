@@ -264,6 +264,8 @@ class SignedBundleTest {
             """{"files": ["x"]}""" to "json: cannot unmarshal string into DecodedSignature.files.0 of type bundle.FileInfo",
             """{"files": [$file], "iat": 1.5}""" to "json: cannot unmarshal number 1.5 into Go struct field DecodedSignature.iat of type int64",
             """{"files": [$file], "iss": 1}""" to "json: cannot unmarshal number into Go struct field DecodedSignature.iss of type string",
+            """{"scope": 5, "files": [{"name": 1}]}""" to "json: cannot unmarshal number into Go struct field DecodedSignature.scope of type string",
+            """{"files": [{"hash": 2, "name": 1}], "scope": 5}""" to "json: cannot unmarshal number into Go struct field DecodedSignature.files.0.hash of type string",
             "[1]" to "json: cannot unmarshal array into Go value of type bundle.DecodedSignature",
         )) assertEquals(message, assertThrows<BundleException> { SignedBundle.verify(signedWith(payload), hmac, rego) }.message, payload)
     }

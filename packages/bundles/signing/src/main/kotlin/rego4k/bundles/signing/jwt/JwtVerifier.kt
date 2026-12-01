@@ -22,18 +22,21 @@ object JwtVerifier : BundleVerifier {
         if (signatures.isEmpty()) throw BundleException(".signatures.json: missing JWT (expected exactly one)")
         if (signatures.size > 1) throw BundleException(".signatures.json: multiple JWTs not supported (expected exactly one)")
         val jws = Jws.parse(signatures.single())
-        val payload = GoStruct.of(jws.payload, "bundle.DecodedSignature")
-        val files = payload.structs("files", "bundle.FileInfo").orEmpty().map { FileInfo.of(it) }
-        val scope = payload.string("scope").orEmpty()
-        payload.int("iat", "int64")
-        payload.string("iss")
-        val keyId = config.keyId.ifEmpty { (jws.header["kid"] as? Str)?.value.orEmpty() }.ifEmpty { payload.string("keyid").orEmpty() }
+        val payload = GoStruct.read(jws.payload, "bundle.DecodedSignature") {
+            int("iat", "int64")
+            string("iss")
+            Payload(structs("files", "bundle.FileInfo").orEmpty().map { FileInfo.of(it) }, string("scope").orEmpty(), string("keyid").orEmpty())
+        }
+        val keyId = config.keyId.ifEmpty { (jws.header["kid"] as? Str)?.value.orEmpty() }.ifEmpty { payload.keyId }
         if (keyId.isEmpty()) throw BundleException("verification key ID is empty")
         val key = config.publicKeys[keyId] ?: throw BundleException("verification key corresponding to ID $keyId not found")
         if (!SignatureAlgorithm.of(key.algorithm).verify(key.key, jws.signingInput, jws.signature)) {
             throw BundleException("failed to verify JWT signature")
         }
-        if (scope != config.scope.ifEmpty { key.scope }) throw BundleException("scope mismatch")
-        return files.associateBy { it.name }
+        if (payload.scope != config.scope.ifEmpty { key.scope }) throw BundleException("scope mismatch")
+        return payload.files.associateBy { it.name }
     }
+
+    /** The claims of the payload that the verifier uses. */
+    private class Payload(val files: List<FileInfo>, val scope: String, val keyId: String)
 }
