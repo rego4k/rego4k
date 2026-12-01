@@ -195,6 +195,18 @@ The modules are:
   - `server/`: the API (`POST /api/sessions`, `POST /api/commands`, `PUT /api/breakpoints`), with JSON from
     `JsonReader` and `JsonWriter`. `pages/`: the page (plain HTML, CSS and JavaScript), read by path.
   - `DebuggerTest` tests the API with the server in memory. The container has no headless browser, so no test loads the page.
+- `verification/benchmark`: The benchmark against native OPA and OPA wasm. See `verification/benchmark/README.md`.
+  - `./gradlew benchGate` (every 10th case, about 6 minutes) and `./gradlew benchNightly` (all the cases) time native OPA
+    and rego4k on HotSpot, interleaved. Then `benchThresholds` compares the ratio of rego4k to native OPA, for all the
+    cases and for each group of categories, with `thresholds.txt`. It also fails for a wrong result of rego4k.
+  - The margins find large changes only, about 1.6 times slower on a machine with a low load. Before `benchGate` can
+    run, `./gradlew benchPrepare` must write the cases to `build/bench/`.
+  - Finding (2026-12-01): rego4k on HotSpot takes 0.69 to 0.87 of the time of native OPA, not 0.27 as in the last full
+    run of the README. A bisect with an interleaved bench (rego4k only, every 20th case) found commit `4e0921c`
+    ("Exclude the rules that OPA's rule index excludes"): it made rego4k 2.5 times slower than its parent. The parent
+    was 1.3 times slower than `9faef6c` (2026-11-29). `indexKeeps` (`evaluator/rules/RuleIndex.kt`) walks all the
+    terms of each rule branch and builds two maps at each evaluation of the rule. The thresholds take the slower state
+    as the base. Lower them after a fix.
 - `verification/fuzz`: Differential testing against native OPA. `./gradlew fuzz -Pseed=1 -Pcount=10000` generates programs,
   evaluates them in rego4k and in OPA, and writes the differences to `build/fuzz/`. See `verification/fuzz/README.md`.
   - `./gradlew fuzzGate` compares a fixed run (4500 programs, about 30 s) with `known-differences.txt`.
@@ -481,7 +493,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
 - `encodings/`: `JsonReader`/`JsonWriter` in `Json.kt` (JSON text, as Go's `encoding/json`).
 - `verification/benchmark/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
-  - See `verification/benchmark/README.md`.
+  - See `verification/benchmark/README.md`. The thresholds are in `verification/benchmark/thresholds.txt`.
   - The tools are in `.bench-tools/`. Git ignores this directory.
 
 ## Evaluator design notes (implemented)

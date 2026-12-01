@@ -59,14 +59,12 @@ fun main(argv: Array<String>) {
     fun ok(c: Case, e: String) = c.status[e] == "ok" && (c.samples[e]?.size ?: 0) > 0
     val rnd = Random(42)
 
-    fun geomean(xs: DoubleArray) = exp(xs.sumOf { ln(it) } / xs.size)
     fun bootstrapGeomean(xs: DoubleArray, n: Int = 4000): Pair<Double, Double> {
         val logs = xs.map { ln(it) }.toDoubleArray()
         val stats = DoubleArray(n) { var s = 0.0; repeat(logs.size) { s += logs[rnd.nextInt(logs.size)] }; exp(s / logs.size) }
         stats.sort()
         return stats[(0.025 * n).toInt()] to stats[(0.975 * n).toInt() - 1]
     }
-    fun median(xs: DoubleArray) = xs.sorted().let { s -> if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2 }
 
     fun num(d: Double) = Num(java.math.BigDecimal(d).round(java.math.MathContext(6)))
     fun obj(vararg p: Pair<String, Any?>) = Obj(p.mapNotNull { (k, v) -> val vv: Value? = when (v) {

@@ -29,6 +29,68 @@ You can also run each worker alone, with all passes one after the other. To do t
 
 A full run takes approximately 1.5 hours on a machine that does no other work.
 
+## Thresholds
+
+The thresholds stop a change that makes rego4k much slower without a decision. They find large changes only, for
+example 1.6 times slower. They do not find a change of 5%, because the noise of a shared machine is larger than that.
+
+```sh
+./gradlew benchGate        # every 10th case (227 cases), about 6 minutes; for each push
+./gradlew benchNightly     # all the cases (2270 cases), 3 passes; for each night
+./gradlew benchThresholds  # compares the results of the last run with the thresholds again
+```
+
+`benchGate` and `benchNightly` run only two workers, interleaved: native OPA and rego4k on HotSpot (JDK 21). Then they
+write the report and run `benchThresholds`. After `bench -Photspot`, `benchThresholds` also works.
+
+`benchThresholds` (`thresholds/ThresholdCheck.kt`) reads `thresholds.txt`. It fails for these results:
+- The ratio of a group is more than the maximum of the group. The ratio is the geometric mean, over the cases of the
+  group, of the median time of rego4k divided by the median time of native OPA.
+- rego4k gives a wrong result or an error for a case that native OPA gets right.
+- A category of the suite is in no group, or in more than one group. A new version of OPA can add categories.
+
+The check uses the ratio to native OPA, not the time of rego4k. The two engines run interleaved on the same machine,
+so a slower machine changes both times, and the ratio changes much less.
+The groups divide the categories by the code that they use: the language, collections, strings, encodings, GraphQL,
+crypto and the others. A slower builtin changes the ratio of its group much more than the ratio of all the cases.
+
+### The noise and the margin
+
+The thresholds come from 4 runs of `benchGate` on one commit, on a shared machine with 12 cores (Linux aarch64).
+The load average of the machine was 11, 40, 50 and 45. The table gives the ratio of each run:
+
+| group | run 1 | run 2 | run 3 | run 4 | maximum in `thresholds.txt` |
+|---|---|---|---|---|---|
+| all | 0.693 | 0.723 | 0.792 | 0.873 | 1.15 |
+| language | 0.655 | 0.700 | 0.737 | 0.793 | 1.05 |
+| collections | 0.685 | 0.697 | 0.749 | 0.847 | 1.10 |
+| strings | 0.671 | 0.668 | 0.795 | 0.872 | 1.15 |
+| encodings | 0.561 | 0.614 | 0.584 | 1.012 | 1.35 |
+| graphql | 1.005 | 1.011 | 1.140 | 1.499 | 1.95 |
+| crypto | 1.172 | 1.195 | 1.470 | 1.231 | 1.95 |
+| other | 0.587 | 0.656 | 0.749 | 0.705 | 1.00 |
+
+The ratio changes much less than the times. In run 2, both engines took approximately 1.9 times as long as in run 1,
+but the ratio of all the cases changed by 4%. In run 4, native OPA took 1.8 times as long as in run 1, and the ratio
+changed by 26%. A very high load makes rego4k slower than native OPA, because the JIT compiler
+and the garbage collector of the JVM must wait for the processor. A small group, for example `encodings` with 13 cases,
+changes more than a large group.
+
+Each maximum is the largest ratio of the 4 runs, multiplied by 1.3 and rounded up to 0.05. Thus, on a machine with a
+low load, `benchGate` fails if rego4k becomes approximately 1.6 times slower. On a machine with a very high load, it
+fails at 1.3 times slower. The runners of GitHub Actions have 4 cores and x86-64 processors. If the ratios there are
+different, measure them again on the runners and change `thresholds.txt`.
+
+Two deliberate slowdowns examined the thresholds. A temporary change made them, and the change was not committed:
+- A wait of 8 µs in each evaluation of rego4k (the median evaluation takes about 8 µs). `benchGate` failed: the ratio
+  of all the cases was 1.356, and 5 of the 7 groups were above their maximum.
+- A wait of 30 µs in each call of an `io.jwt.*` builtin. `benchGate` passed: the ratio of `crypto` was 1.831, below
+  its maximum of 1.95. Only 14 cases are in `crypto`, so its margin is large. A slower builtin must make its group
+  approximately 1.7 times slower before `benchGate` fails.
+
+To change a threshold, run `benchGate` 3 times, and examine the largest ratio of each group. Put the new maximum in
+`thresholds.txt` with the reason in the commit message. Lower a threshold after a change that makes rego4k much faster.
+
 ## Flags
 
 - For `bench`, `-PbenchArgs` goes to the driver: `--passes=N`, `--chunks=N`, `--seed=N`.

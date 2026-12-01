@@ -1,0 +1,21 @@
+# The thresholds of the benchmark. `./gradlew benchThresholds` reads this file. See "Thresholds" in README.md.
+#
+# A line has the name of a group, its maximum ratio, and the prefixes of the categories of the group.
+# The ratio is the geometric mean, over the cases of the group, of the time of rego4k divided by the time of native OPA.
+# A category is a directory of the conformance suite. Each category must be in exactly one group.
+# A line that starts with a space adds prefixes to the group above it. The group `all` has no prefixes: it holds all the cases.
+#
+# group      maximum  prefixes of the categories
+all          1.15
+language     1.05     assignments baseandvirtualdocs comparisonexpr completedoc compositebasedereference
+                      compositereferences comprehensions containskeyword dataderef defaultkeyword disjunction elsekeyword
+                      embeddedvirtualdoc eqexpr evaltermexpr every example fix1863 functionerrors functions helloworld
+                      indexing indirectreferences inputvalues keywordrefs logic_operators negation nestedreferences partial
+                      planner-ir refheads stringinterpolation topdowndynamicdispatch undos varreferences virtualdocs withkeyword
+collections  1.10     aggregates arithmetic array bits casts intersection numbersrange object reachable semver sets subset
+                      type union walkbuiltin
+strings      1.15     strings sprintf trim replacen regex glob rendertemplate units
+encodings    1.35     base64 hexbuiltins json uri url
+graphql      1.95     graphql
+crypto       1.95     crypto jwt providers-aws
+other        1.00     net time uuid rand rego

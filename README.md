@@ -254,14 +254,39 @@ In the last full run (1135 cases, 4 passes), the geometric mean of rego4k's time
 (95% CI 0.265–0.281). Native OPA with `opa build -O=1` and `GOGC=400` was at 0.38. The WebAssembly build was at 0.33,
 over the 732 cases that it supports without builtins from the host.
 
+That run was before commit `4e0921c` (2026-11-30), which made rego4k approximately 2.5 times slower. On 2026-12-01,
+`benchGate` gave a ratio of 0.69 for rego4k on HotSpot. See "Finding" in [HANDOFF.md](HANDOFF.md).
+
 These policies are small (microseconds for each evaluation), so the fixed cost of each evaluation is the largest part
 of the time. The results do not show the performance of large policies. See [verification/benchmark/README.md](verification/benchmark/README.md) for the method.
+
+## Verification
+
+rego4k must give the same results as OPA, and it must not get much slower without a decision. These layers examine it:
+
+| Layer | Command | When |
+|---|---|---|
+| The unit tests, the 2538 cases of OPA's conformance suite and the cases of rego4k | `./gradlew check` | each commit (pre-commit hook) |
+| The fuzz gate: 4500 generated programs, compared with native OPA | `./gradlew fuzzGate` | each commit (pre-commit hook) |
+| The benchmark thresholds on every 10th case | `./gradlew benchGate` | each push |
+| The benchmark thresholds on all the cases | `./gradlew benchNightly` | each night |
+| The long fuzz run: 50000 programs with the date as the seed | `./gradlew fuzzNightly` | each night |
+
+### Benchmark thresholds
+
+The thresholds in [verification/benchmark/thresholds.txt](verification/benchmark/thresholds.txt) give the maximum
+ratio of the time of rego4k to the time of native OPA, for all the cases and for each group of categories, for
+example `strings` or `crypto`. The two engines run interleaved on the same machine, so the ratio changes much less
+than the times when the machine is slower. The margins find large changes only: on a machine with a low load,
+`benchGate` fails if rego4k becomes approximately 1.6 times slower. See "Thresholds" in
+[verification/benchmark/README.md](verification/benchmark/README.md).
 
 ## Build
 
 ```sh
 ./gradlew check       # the tests (with the conformance suite), the warnings, and the unused-code check
 ./gradlew bench       # the benchmark; then build/bench/report.html
+./gradlew benchGate   # the benchmark thresholds on every 10th case (about 6 minutes)
 ```
 
 The build needs JDK 21. `settings.gradle.kts` finds the modules: each directory with a `build.gradle.kts` is a module.
@@ -338,14 +363,10 @@ In these cases, rego4k gives a different result from OPA, on purpose:
 
 ## Next
 
-1. **Performance thresholds.** Give the benchmark target thresholds, for example the median time of each case group
-   against native OPA, and fail when rego4k gets slower than a threshold. Then a change cannot make rego4k slower
-   without a decision. The build of each push runs a small benchmark that finds only large changes. The full benchmark
-   (about 20 minutes) runs each night.
-2. **A GitHub Actions build.** Run all the checks for each push and pull request: `./gradlew check` (with the OPA
+1. **A GitHub Actions build.** Run all the checks for each push and pull request: `./gradlew check` (with the OPA
    conformance suite and the cases of rego4k), the fuzz gate, and the benchmark with its thresholds. Run the long
    fuzz run with a new seed each night.
-3. **Mutation testing.** Make small changes (mutants) to the code of rego4k on purpose, for example a changed operator
+2. **Mutation testing.** Make small changes (mutants) to the code of rego4k on purpose, for example a changed operator
    or a removed condition, and check that the tests find each one. A mutant that no test finds shows a gap in the
    tests. Run each mutant against all the layers: the conformance cases, the fuzz gate, and the benchmark with its
    thresholds (a mutant that makes rego4k much slower must fail the benchmark). Use a tool such as PIT for the JVM,

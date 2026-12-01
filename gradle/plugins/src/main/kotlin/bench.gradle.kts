@@ -86,35 +86,60 @@ benchTask("benchJvmHotspot", "rego4k.benchmark.timings.JvmBenchKt", "Times rego4
 benchTask("benchNative", "rego4k.benchmark.timings.NativeBenchKt", "Times native OPA (opa run --server)")
 benchTask("benchReport", "rego4k.benchmark.reports.ReportKt", "Writes build/bench/report.html")
 
-// The full benchmark. Each engine runs in its own long-lived worker.
+benchTask("benchThresholds", "rego4k.benchmark.thresholds.ThresholdCheckKt",
+    "Fails if rego4k is slower than verification/benchmark/thresholds.txt permits, in the results of the last run")
+
+// The interleaved benchmarks. Each engine runs in its own long-lived worker.
 // The workers run interleaved, one chunk at a time (see `Interleave.kt`).
 // `-PbenchArgs` goes to the driver (`--passes`, `--chunks`, `--seed`).
-// `-PworkerArgs` goes to each worker (`--sampleMs`, `--limit`, warm-up flags).
+// `-PworkerArgs` goes to each worker (`--sampleMs`, `--every`, `--limit`, warm-up flags).
+// These flags come after the flags of the task, so they replace them.
 val hotspotJava = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
-tasks.register<JavaExec>("bench") {
-    group = "benchmark"
-    description = "Times native OPA (default and tuned), and rego4k and OPA wasm on GraalVM, interleaved. Then writes the report."
-    dependsOn(fetchOpaTests, fetchBenchTools, "classes")
-    classpath = runtimeClasspath
-    mainClass.set("rego4k.benchmark.timings.InterleaveKt")
-    finalizedBy("benchReport")
-    doFirst {
-        // Do not merge the results from an earlier run into the report of this run.
-        listOf("native.json", "native-tuned.json", "jvm.json", "jvm-hotspot.json", "report.html").forEach { benchDir.get().file(it).asFile.delete() }
-        val dirs = listOf(opaTestsDir, benchDir).map { it.get().asFile.absolutePath } + benchTools.asFile.absolutePath
-        val cp = runtimeClasspath.asPath
-        val hs = hotspotJava.get().executablePath.asFile.absolutePath
-        val workerArgs = (project.findProperty("workerArgs") as String?)?.split(' ') ?: emptyList()
-        fun worker(name: String, java: String, heap: String, main: String, vararg extra: String, jvm: List<String> = emptyList()) =
-            listOf("--worker", name, java, "-Xmx$heap", "-Xss512m") + jvm + listOf("-cp", cp, "rego4k.benchmark.$main") + dirs + extra + workerArgs
-        args(dirs + ((project.findProperty("benchArgs") as String?)?.split(' ') ?: emptyList()) +
-            worker("native", hs, "1g", "NativeBenchKt") +
-            worker("native-tuned", hs, "1g", "NativeBenchKt", "--optimize=1", "--gogc=400", "--port=18281", "--out=native-tuned.json") +
-            worker("graalvm", graalJava(), "8g", "JvmBenchKt", "--engines=rego4k,wasm", jvm = listOf("-XX:ReservedCodeCacheSize=1g", "-XX:-UseCodeCacheFlushing")) +
-            // `-Photspot=true` adds rego4k on the default HotSpot JDK.
-            (if (project.hasProperty("hotspot")) worker("hotspot", hs, "3g", "JvmBenchKt", "--engines=rego4k", "--out=jvm-hotspot.json", jvm = listOf("-XX:-UseCodeCacheFlushing")) else emptyList()))
+fun hotspot() = hotspotJava.get().executablePath.asFile.absolutePath
+
+/** A worker of the Interleave driver: a JVM that runs [main] with [flags]. */
+class Worker(val name: String, val java: () -> String, val heap: String, val main: String, val flags: List<String> = emptyList(), val jvm: List<String> = emptyList())
+val native = Worker("native", ::hotspot, "1g", "NativeBenchKt")
+val nativeTuned = Worker("native-tuned", ::hotspot, "1g", "NativeBenchKt", listOf("--optimize=1", "--gogc=400", "--port=18281", "--out=native-tuned.json"))
+val graalvm = Worker("graalvm", ::graalJava, "8g", "JvmBenchKt", listOf("--engines=rego4k,wasm"), listOf("-XX:ReservedCodeCacheSize=1g", "-XX:-UseCodeCacheFlushing"))
+val rego4kHotspot = Worker("hotspot", ::hotspot, "3g", "JvmBenchKt", listOf("--engines=rego4k", "--out=jvm-hotspot.json"), listOf("-XX:-UseCodeCacheFlushing"))
+
+/** Registers a task that runs the [workers] interleaved. Then the task writes the report. */
+fun interleaved(name: String, description: String, workers: List<Worker>, driverFlags: List<String>, workerFlags: List<String>) =
+    tasks.register<JavaExec>(name) {
+        group = "benchmark"
+        this.description = description
+        dependsOn(fetchOpaTests, fetchBenchTools, "classes")
+        classpath = runtimeClasspath
+        mainClass.set("rego4k.benchmark.timings.InterleaveKt")
+        finalizedBy("benchReport")
+        doFirst {
+            // Do not merge the results from an earlier run into the report of this run.
+            listOf("native.json", "native-tuned.json", "jvm.json", "jvm-hotspot.json", "report.html").forEach { benchDir.get().file(it).asFile.delete() }
+            val dirs = listOf(opaTestsDir, benchDir).map { it.get().asFile.absolutePath } + benchTools.asFile.absolutePath
+            fun property(name: String) = (project.findProperty(name) as String?)?.split(' ') ?: emptyList()
+            args(dirs + driverFlags + property("benchArgs") + workers.flatMap { w ->
+                listOf("--worker", w.name, w.java(), "-Xmx${w.heap}", "-Xss512m") + w.jvm +
+                    listOf("-cp", runtimeClasspath.asPath, "rego4k.benchmark.timings.${w.main}") + dirs + w.flags + workerFlags + property("workerArgs")
+            })
+        }
     }
-}
+
+// The full benchmark of all engines. `-Photspot=true` adds rego4k on the default HotSpot JDK.
+interleaved("bench", "Times native OPA (default and tuned), and rego4k and OPA wasm on GraalVM, interleaved. Then writes the report.",
+    listOf(native, nativeTuned, graalvm) + (if (project.hasProperty("hotspot")) listOf(rego4kHotspot) else emptyList()), emptyList(), emptyList())
+
+// The benchmarks with thresholds: native OPA and rego4k on HotSpot only. See "Thresholds" in verification/benchmark/README.md.
+// `benchGate` is for each push: every 10th case, in a few minutes. `benchNightly` is for each night: all the cases.
+val benchThresholds = tasks.named("benchThresholds")
+for (task in listOf(
+    interleaved("benchGate", "Times native OPA and rego4k on every 10th case, and compares the ratio with the thresholds",
+        listOf(native, rego4kHotspot), listOf("--passes=3", "--chunks=3"), listOf("--every=10")),
+    interleaved("benchNightly", "Times native OPA and rego4k on all the cases, and compares the ratio with the thresholds",
+        listOf(native, rego4kHotspot), listOf("--passes=3", "--chunks=10"), emptyList()),
+)) task.configure { finalizedBy(benchThresholds) }
+// The report comes first, so that a run that fails the thresholds also has a report.
+benchThresholds.configure { mustRunAfter("benchReport") }
 
 // Diagnostic: ./gradlew -q wasmProbe -PbenchArgs="--case=0000"
 benchTask("wasmProbe", "rego4k.benchmark.timings.WasmProbeKt", "Times the wasm policy of one case on GraalWasm in detail", graal = true)
