@@ -1,9 +1,12 @@
 package rego4k.bundles.shaking
 
 import rego4k.Rego
+import rego4k.RegoFileName
+import rego4k.ast.Module
 import rego4k.errors.RegoException
 import rego4k.bundles.Bundle
 import rego4k.bundles.errors.BundleException
+import rego4k.bundles.packagePath
 import rego4k.bundles.shaking.datafiles.shakenDataFile
 import rego4k.bundles.shaking.modules.chainPackageDeclarations
 import rego4k.bundles.shaking.modules.shakenSource
@@ -27,6 +30,7 @@ import rego4k.bundles.shaking.modules.shakenSource
  * The shaken bundle has these files:
  * - Each module that has a reachable rule. It keeps the source text of the reachable rules and their comments,
  *   the `package` declaration, and the imports that the kept rules use. See [shakenSource].
+ * - The `package` declaration of each module whose package is at or below a reachable path. See [reachablePackages].
  * - Each data file that has reachable data, with only the reachable data. If the file has only reachable data,
  *   its text does not change. If not, a JSON file keeps the original text of each reachable value (see [rego4k.bundles.shaking.datafiles.shakenJson]),
  *   and a YAML file gets the reachable data again, as YAML.
@@ -56,7 +60,7 @@ fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
     }
 
     val kept = reachability.keptSpans()
-    val packageDeclarations = chainPackageDeclarations(parsed, kept)
+    val packageDeclarations = chainPackageDeclarations(parsed, kept) + reachablePackages(parsed, reachability.dataPaths)
     val shakenModules = parsed.mapNotNull { (name, module) ->
         shakenSource(modules.getValue(name), module, kept[name].orEmpty(), keepPackage = name in packageDeclarations)?.let { name to it }
     }.toMap()
@@ -76,6 +80,17 @@ private fun Bundle.check(rego: Rego) {
         throw BundleException("the shaken bundle is not valid. This is a fault in rego4k: ${e.message}", e)
     }
 }
+
+/**
+ * The modules whose package is at or below a path in [dataPaths]. A package with no rules is an empty object in the data
+ * document. Thus such a module changes the value of a reachable path, and the shaken bundle must keep its `package` declaration:
+ *
+ * ```rego
+ * package lib.empty      # data.lib is {"empty": {}}
+ * ```
+ */
+private fun reachablePackages(modules: Map<RegoFileName, Module>, dataPaths: Set<List<String>>): Set<RegoFileName> =
+    modules.filterValues { module -> dataPaths.any { module.packagePath().startsWith(it) } }.keys
 
 private fun List<String>.startsWith(prefix: List<String>) = size >= prefix.size && subList(0, prefix.size) == prefix
 

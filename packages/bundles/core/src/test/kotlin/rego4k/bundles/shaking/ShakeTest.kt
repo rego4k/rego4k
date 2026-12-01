@@ -190,6 +190,16 @@ class ShakeTest {
     }
 
     @Test
+    fun `a module with no rules at or below a reachable path keeps its package, because the package is an empty object`() {
+        val policy = "package authz\n\nallow := data.lib\n"
+        val bundle = bundleOf(mapOf("authz/policy.rego" to policy, "lib/empty.rego" to "package lib.empty\n\n# No rules.\n", "other/empty.rego" to "package other\n"))
+        val shaken = bundle.shake(rego, "authz/allow")
+        assertEquals(setOf(RegoFileName("authz/policy.rego"), RegoFileName("lib/empty.rego")), shaken.modules.keys)
+        assertEquals(RegoFile("package lib.empty\n"), shaken.modules[RegoFileName("lib/empty.rego")])
+        assertEquals(Obj.of("empty" to Obj.EMPTY), shaken.compile(rego).eval("data.authz.allow"))
+    }
+
+    @Test
     fun `a JSON data file keeps the original text of the reachable values`() {
         val policy = "package authz\n\nallow := sprintf(\"%v %v\", [data.cfg.a, data.cfg.limits.b])\n"
         val json = """{"a": 1.0, "unused": 1, "limits": {"b": 100000000000000000000000, "b": 1e2, "c": "\u0041"}}"""
