@@ -7,7 +7,6 @@ import rego4k.ast.Import
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
 import rego4k.ast.terms.typeName
-import rego4k.errors.RegoException
 import rego4k.parser.terms.refTerm
 import rego4k.ast.sources.Span
 import rego4k.parser.grammar.Grammar
@@ -29,7 +28,7 @@ internal val Grammar.importDecl: Parser<Import> by parser {
         val aliasStart = inOrder(space, keyword("as"), space).parse(path.nextInput)?.nextInput
         val alias = aliasStart?.let { identifier.parse(it) }?.takeIf { it.payload != "contains" }
         val end = alias?.nextInput ?: path.nextInput
-        val decl = Import(path.payload, alias?.payload, Span(input.offset, end.offset))
+        val decl = Import(path.payload, alias?.payload, Span(input.offset, end.offset), location(input.offset))
         checkImport(decl, start.nextInput.offset, alias?.let { aliasStart.offset })
         if (decl.dottedPath in LOGIC_IMPORTS) logicOps = true
         if (decl.enablesNotBodies) notBodies = true
@@ -41,20 +40,6 @@ private val LOGIC_IMPORTS = setOf("future.keywords", "future.keywords.and", "fut
 
 /** The keywords that `import future.keywords.x` can import, as OPA lists them. */
 private val FUTURE_KEYWORDS = listOf("and", "contains", "every", "if", "in", "not", "or")
-
-/**
- * Throws OPA's compile error if two of the [imports] of a module have the same name: `import data.a` and `import data.b as a`.
- * OPA examines this when it parses a module.
- */
-internal fun Grammar.checkImportNames(imports: List<Import>) {
-    val seen = HashMap<String, Import>()
-    for (imp in imports) {
-        val name = imp.alias ?: ((imp.path.path.lastOrNull() as? Scalar)?.value as? Str)?.value ?: (imp.path.head as Var).name
-        val earlier = seen.putIfAbsent(name, imp) ?: continue
-        val text = src.substring(earlier.span!!.start, earlier.span.end).split(Regex("\\s+")).joinToString(" ")
-        throw RegoException(RegoException.COMPILE, "import must not shadow $text", location(imp.span!!.start))
-    }
-}
 
 /** Throws OPA's parse error if [decl] is not a valid import. [at] is the offset of the path, [aliasAt] of the alias. */
 private fun Grammar.checkImport(decl: Import, at: Int, aliasAt: Int?) {

@@ -53,7 +53,8 @@ internal val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_
  * [generative] are the names of the builtins that give any number of results, for example `walk`.
  *
  * The compiler has stages, in the order of OPA's stages, so that a program with more than one error gets the error of OPA:
- * 1. It examines the declarations of local vars (`checks/LocalVars.kt`).
+ * 1. It examines the names of the imports of each module (`duplicateImports` in `Globals.kt`). These errors do not stop the
+ *    compile. Then it examines the declarations of local vars (`checks/LocalVars.kt`).
  * 2. It does the rewrites of OPA (`checks/safevars/Expansion.kt`), and examines the arguments of `print`
  *    (`checks/safevars/PrintCalls.kt`).
  * 3. It examines the targets of the `with` modifiers (`checks/WithTargets.kt`).
@@ -82,6 +83,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
 
     fun compile(modules: List<Module>): CompiledPolicy {
         val errors = CompileErrors()
+        errors.recoverable(duplicateImports(modules))
         val unused = mutableListOf<RegoException>()
         val localVarErrors = modules.flatMap { m -> m.rules.flatMap { LocalVars.check(it, unused) } }
         errors.recoverable(unused)

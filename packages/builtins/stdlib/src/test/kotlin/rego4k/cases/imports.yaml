@@ -81,4 +81,19 @@ cases:
   - "package p\nimport data.a as x\nimport data.b as x\n"
   query: "true"
   want_error_code: rego_compile_error
-  want_error: "import must not shadow import data.a as x"
+  want_error: "test-0.rego:3: rego_compile_error: import must not shadow import data.a as x"
+- note: "imports/rego.parse_module accepts two imports with the same name"
+  query: "x := count(rego.parse_module(\"a.rego\", \"package p\\nimport data.a as x\\nimport data.b as x\\n\").imports)"
+  want_result: [{"x": 2}]
+- note: "imports/two imports with the same name do not stop the compile"
+  modules:
+  - "package p\nimport data.q[\"a-b\"]    as   y\nr := x\nimport data.z as y\n"
+  query: "true"
+  want_error_code: rego_unsafe_var_error
+  want_error: "test-0.rego:3: rego_unsafe_var_error: var x is unsafe"
+- note: "imports/the error of two imports gives the earlier import as OPA writes it"
+  modules:
+  - "package p\nimport data.q[\"a-b\"]    as   y\nimport data.z as y\n"
+  query: "true"
+  want_error_code: rego_compile_error
+  want_error: "test-0.rego:3: rego_compile_error: import must not shadow import data.q[\"a-b\"] as y"

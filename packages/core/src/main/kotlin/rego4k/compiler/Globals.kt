@@ -1,10 +1,13 @@
 package rego4k.compiler
 
 import rego4k.values.Str
+import rego4k.ast.Import
 import rego4k.ast.Module
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
+import rego4k.compiler.typecheck.text
+import rego4k.errors.RegoException
 
 // The global names of a module: the rules of its package, and its imports. Each name stands for a ref.
 
@@ -22,10 +25,22 @@ internal fun moduleGlobals(module: Module, packageGlobals: Map<String, Ref>): Ma
     for (imp in module.imports) {
         val head = (imp.path.head as Var).name
         if (head == "data" || head == "input") {
-            // `import data.a.b` is `b`, and `import input` is `input`, unless `as` gives a name
-            val alias = imp.alias ?: (imp.path.path.lastOrNull() as? Scalar)?.value?.let { (it as Str).value } ?: head
-            globals[alias] = imp.path
+            globals[imp.name] = imp.path
         }
     }
     return globals
+}
+
+/**
+ * OPA's error for each import of a module with the name of an earlier import of the module (`checkDuplicateImports`).
+ * For example, `import data.b as a` after `import data.a`.
+ */
+internal fun duplicateImports(modules: List<Module>): List<RegoException> = modules.flatMap { m ->
+    val seen = HashMap<String, Import>()
+    m.imports.mapNotNull { imp ->
+        seen.putIfAbsent(imp.name, imp)?.let { earlier ->
+            val text = "import ${text(earlier.path, emptyMap())}" + (earlier.alias?.let { " as $it" } ?: "")
+            RegoException(RegoException.COMPILE, "import must not shadow $text", imp.location)
+        }
+    }
 }
