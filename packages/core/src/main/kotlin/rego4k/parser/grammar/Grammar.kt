@@ -26,6 +26,9 @@ import rego4k.ast.sources.Location
 internal class Grammar(val file: String, val src: String) {
     private val parsers = IdentityHashMap<Declaration<*>, Parser<*>>()
 
+    /** Each parser of the grammar is one level of this nesting. Thus deeply nested source text does not overflow the stack. */
+    private val nesting = Nesting()
+
     /**
      * The furthest offset where a parser failed, and what it expected there. The error message uses them.
      * If a parser failed there with OPA's message ([failWith]), the error has that message.
@@ -285,11 +288,11 @@ internal class Grammar(val file: String, val src: String) {
 
     private fun isNewline(b: Byte) = b == '\n'.code.toByte() || b == '\r'.code.toByte()
 
-    /** A parser of the grammar. See [parser]. */
+    /** A parser of the grammar. See [parser]. Each parser is one level of the [nesting]. */
     class Declaration<T>(private val build: Grammar.() -> Parser<T>) {
         @Suppress("UNCHECKED_CAST")
         operator fun getValue(grammar: Grammar, property: KProperty<*>): Parser<T> =
-            grammar.parsers.getOrPut(this) { grammar.build() } as Parser<T>
+            grammar.parsers.getOrPut(this) { grammar.nesting.nested(grammar.build()) } as Parser<T>
     }
 }
 

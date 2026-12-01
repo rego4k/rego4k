@@ -8,6 +8,7 @@ import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
+import rego4k.errors.RegoException
 import rego4k.parser.grammar.RegoParser
 import rego4k.stdlib.stdlib
 import rego4k.values.*
@@ -26,8 +27,9 @@ import java.time.Duration
  * The cases with [DEEP] levels examine the trampoline of the evaluator: each level is a nested call. Before the
  * trampoline, a chain of 150 rules from its start, or 150 rule reads in one body, gave a `StackOverflowError` on a stack of 1 MB.
  *
- * The nestings examine the time of the parser. Before the fix, the parser read the first item of brackets two times, so
- * the time of the parse doubled with each level: arrays nested 24 levels deep took 24 s.
+ * The nestings examine the parser. Before the fix, the parser read the first item of brackets two times, so the time of
+ * the parse doubled with each level: arrays nested 24 levels deep took 24 s. A nesting of 200 levels gave a
+ * `StackOverflowError`.
  */
 class LongInputsTest {
     private val rego = Rego(Builtins.stdlib)
@@ -47,8 +49,20 @@ class LongInputsTest {
     @ParameterizedTest
     @MethodSource("nestings")
     fun `the time of the parse does not grow exponentially with the depth of the nesting`(nesting: Nesting) {
-        val source = "package p\n\nx := ${nesting.term(SHALLOW)}\n"
-        assertTimeoutPreemptively(Duration.ofSeconds(1)) { runCatching { RegoParser.parseModule(source) } }
+        assertTimeoutPreemptively(Duration.ofSeconds(1)) { parse(nesting.term(SHALLOW)) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("deepNestings")
+    fun `a deep nesting does not overflow the stack of the parser`(nesting: Nesting) {
+        onSmallStackInTime(nesting.name) { parse(nesting.term(DEEP)) }
+    }
+
+    /** The module of the rule `x := term`, or its parse error. */
+    private fun parse(term: String): Any = try {
+        RegoParser.parseModule("package p\n\nx := $term\n")
+    } catch (e: RegoException) {
+        e
     }
 
     /** A term nested in itself: [open] for each level, then [inner], then [close] for each level. */
@@ -137,10 +151,19 @@ class LongInputsTest {
             Nesting("operators after items", "[", "1", "] + 1"),
             Nesting("unions after items", "[x | ", "1", ", 1]"),
             Nesting("set unions after items", "{x | ", "1", ", 1}"),
-            Nesting("object keys", "{", "1", ": 1}"),
+            objectKeys,
             Nesting("unterminated arrays", "[", "1", ""),
             Nesting("collections in comprehensions", "[{\"k\": {", "[z | z := 1]", "}}]"),
         )
+
+        private val objectKeys = Nesting("object keys", "{", "1", ": 1}")
+
+        /**
+         * The [nestings] that the parser can read [DEEP] levels deep. An object key is not one of them: the parser puts
+         * the keys in a map, and the hash of a term is a recursion over the term.
+         */
+        @JvmStatic
+        fun deepNestings() = nestings() - objectKeys
 
         /** The depth of a nesting that must parse in less than 1 s. The old parser needed more than 30 s for 24 levels. */
         private const val SHALLOW = 30

@@ -242,6 +242,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     A comparison of the old and the new parser on 192320 inputs (the modules and queries of the conformance suite and of
     the YAML cases, 40000 generated nestings, and 3 mutations of each) gave the same results and errors. Only the names of
     some wildcards changed: the old parser gave a new name to a `_` that it read again.
+  - Each parser of the grammar is one level of `Nesting` (`grammar/Nesting.kt`). A deep nesting in the source text is
+    also a deep nesting of the parsers, and a level uses up to about 1 KB of the stack. Go's stacks grow, so OPA's parser
+    has no such problem. OPA stops at a recursion depth of 100000 ("max parsing recursion depth exceeded"): about 50000
+    nested arrays. The first 128 levels run on the stack of the caller. Then each 8192 levels run on a new thread with a
+    stack of 32 MB. Thus rego4k has no limit on the depth, except the memory. Before, 200 nested brackets gave a
+    `StackOverflowError` on a stack of 512 KB.
   - `Grammar.error` makes a parse error as OPA's parser does. Its details are the line of the source and a `^` below the error.
     A character that no token of OPA starts with is an "illegal token" (`illegalCharacter`).
   - OPA's parser can give more than one error at the token where the parse stops. Each construct that fails there adds
@@ -483,6 +489,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   expression for each call. As OPA does, the resolution makes each placeholder of a template string a set
   comprehension, so the calls of a placeholder move into its body. `LongInputsTest` has chains of 20000 operators,
   also in a ref path and in a template string.
+- **Nested terms:** `LongInputsTest` parses each kind of brackets, comprehensions and template strings nested 10000
+  levels deep on a stack of 512 KB (see `Nesting` in the parser notes). It also parses each kind nested 30 levels deep
+  in less than 1 s. Thus it fails if the time of the parse grows exponentially with the depth again. An object key
+  nested 10000 levels deep still overflows the stack: the parser puts the keys in a map, and the hash of a term is a
+  recursion over the term.
 - **Closures in long bodies:** The safety checks (`PrintCalls`, `UnsafeVars`, `compiler/safety`) and the resolution
   (`Scope.hasLocal`) get the safe vars of the bodies around a closure as a function, and do not copy them for each
   closure. `UnsafeVars` computes the outputs of the ordered expressions again only if one of them has a var that is not
@@ -555,3 +566,4 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 5. Candidates for parser4k upstream:
    - `inOrder` with more than 8 parsers.
    - Error messages that give the furthest failure position and the expected tokens.
+   - Parsers for a deep nesting that continue on a new thread (`Nesting`).
