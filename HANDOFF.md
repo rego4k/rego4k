@@ -365,6 +365,21 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - The function overrides (name → value or function).
   - The caches for document values, rule values, virtual documents and function results.
 - `with` makes a child Ctx. The continuation (the remaining part of the body) still runs in the *original* ctx.
+- **Lazy `with` values** (`contexts/LazyOverride.kt`, `documents/LazyDocuments.kt`): in a nested body of a query, OPA
+  keeps a `with` value with a ref or a comprehension as a term. rego4k copies this:
+  - A ref that reaches the target walks the term, and evaluates only the part at its end. An undefined part does not
+    make the other parts undefined. A read below a ref or a comprehension of the term is undefined.
+  - OPA's rule index does not evaluate the term. It finds a ref of the term defined, but equal to no constant. Thus
+    `indexKeeps` is a plain function.
+  - A newer `with` below the target goes into the term (`merge`), as in OPA's `mergeTermWithValues`.
+  - Limit: a read above the target, or a read of a collection with a ref in the term, gets a value with the refs
+    evaluated. An undefined ref leaves out its entry, item or element. OPA keeps the term in the value. If the result
+    of the query holds the term, OPA cannot write it as JSON: `illegal value: data.d`, or
+    `arraycomprehension requires evaluation`. The server gives the code `internal_error`, so the fuzzer counts such a
+    case as not supported. rego4k cannot keep a term in a `Value`.
+  - An interleaved bench of the plain `indexKeeps` (main, branch, main, branch; each third case, 757 cases) gave a
+    geometric mean of 1.06 and 0.99 for the branch. Two runs of the same commit differed by 5% and 12%, so the
+    effect is inside the noise.
 - **Data refs** walk the RuleNode tree and the base data together:
   1. Walk until a node has rules, or until the path ends.
   2. Compute `docValue(prefix)`. This value is the base data merged with the rule values and the values of the child nodes. The overrides are patched in. The evaluator caches this value for each ctx.
