@@ -15,6 +15,7 @@ http4k-format-moshi = { module = "org.http4k:http4k-format-moshi", version.ref =
 parser4k = { module = "dev.forkhandles:parser4k", version = "3.2.1.2" }
 snakeyaml-engine = { module = "org.snakeyaml:snakeyaml-engine", version = "3.0.1" }
 re2j = { module = "com.google.re2j:re2j", version = "1.8" }
+lsp4j = { module = "org.eclipse.lsp4j:org.eclipse.lsp4j", version = "1.0.0" }
 archunit = { module = "com.tngtech.archunit:archunit", version = "1.5.1" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }

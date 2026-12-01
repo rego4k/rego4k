@@ -1,0 +1,44 @@
+package rego4k.lsp
+
+import com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage
+import com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.core.importer.ImportOption
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
+import org.junit.jupiter.api.Test
+
+/**
+ * The module uses only the public API of core:
+ * - `Rego` parses and compiles the modules. The errors of the parser and the compiler give the diagnostics.
+ * - The workspace keeps the modules of the parser (the AST) and the source locations.
+ * - `rego4k` is the package of `Rego`.
+ * - The `main` function uses the builtins of `rego4k-builtins-stdlib` and `rego4k-builtins-yaml`.
+ *
+ * Inside the module, the packages are layers, from the bottom up: `workspaces` (the files and their parses), `diagnostics`,
+ * and the server.
+ */
+class PackageDependenciesTest {
+    private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.lsp")
+
+    private fun layer(name: String, vararg uses: String) =
+        classes().that().resideInAPackage("rego4k.lsp.$name..")
+            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k.lsp..").or(resideInAnyPackage("rego4k.lsp.$name..", *uses.map { "rego4k.lsp.$it.." }.toTypedArray())))
+            .check(module)
+
+    @Test
+    fun `the module uses only these packages of core`() {
+        classes().that().resideInAPackage("rego4k.lsp..")
+            .should().onlyDependOnClassesThat(
+                resideOutsideOfPackage("rego4k..").or(
+                    resideInAnyPackage("rego4k", "rego4k.lsp..", "rego4k.ast..", "rego4k.builtins..", "rego4k.errors..", "rego4k.stdlib", "rego4k.yaml"),
+                ),
+            )
+            .check(module)
+    }
+
+    @Test
+    fun `the packages of the module are layers`() {
+        layer("workspaces")
+        layer("diagnostics", "workspaces")
+    }
+}
