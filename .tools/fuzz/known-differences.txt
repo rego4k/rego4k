@@ -7,12 +7,6 @@
 g1-1110/strict	ERROR_CODES	96aa8b445604
 g1-1137/strict	ERROR_CODES	5f91cfa51aa3
 g1-1210/strict	ERROR_CODES	8719f9b1c8aa
-g1-1217/in-rule	VALUES	49ebe29f982e
-g1-1217/layout	VALUES	49ebe29f982e
-g1-1217/original	VALUES	49ebe29f982e
-g1-1217/strict	REGO4K_ERROR	477db63feff7
-g1-1217/swapped	VALUES	49ebe29f982e
-g1-1217/withs-reversed	VALUES	49ebe29f982e
 g1-1362/in-rule	VALUES	e283ff74d623
 g1-1546/strict	MESSAGES	f4f7cf5dcd93
 g1-1580/in-rule	VALUES	853c760cfa19
