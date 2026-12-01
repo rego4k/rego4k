@@ -12,6 +12,7 @@ import rego4k.evaluator.unifyValue
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.LazyOverride
+import rego4k.errors.RegoException
 
 // The lazy `with` values of `input` and `data`: OPA evaluates a part of a value only when a ref reads it.
 
@@ -110,7 +111,8 @@ private suspend fun Evaluator.readAbove(met: List<LazyOverride>, root: String, p
 /**
  * The value of the part [t] of the value of [lazy], evaluated in [ctx], or null if it is undefined. In a collection,
  * the evaluator evaluates each ref and comprehension, and leaves out an undefined one: an object leaves out its entry,
- * a set its item, and an array its element. OPA keeps them unevaluated there (see [readAbove]).
+ * a set its item, and an array its element. OPA keeps them unevaluated there (see [readAbove]). Thus an error of such
+ * a part does not occur in OPA, and the part is left out as an undefined part is.
  * A read of a ref or a comprehension in its own evaluation finds no value, also in another context.
  *
  * ```rego
@@ -123,15 +125,19 @@ private suspend fun Evaluator.lazyValue(lazy: LazyOverride, t: Term, ctx: Ctx): 
     val constant = constantValue(t, lazy.env)
     if (constant != null) return constant
     return when (t) {
-        is ArrayTerm -> Arr(t.items.mapNotNull { lazyValue(lazy, it, ctx) })
-        is SetTerm -> SetV(t.items.mapNotNull { lazyValue(lazy, it, ctx) })
+        is ArrayTerm -> Arr(t.items.mapNotNull { partValue(lazy, it, ctx) })
+        is SetTerm -> SetV(t.items.mapNotNull { partValue(lazy, it, ctx) })
         is ObjectTerm -> Obj(t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.mapNotNull { (key, value) ->
-            val keyValue = lazyValue(lazy, key, ctx) ?: return@mapNotNull null
-            lazyValue(lazy, value, ctx)?.let { keyValue to it }
+            val keyValue = partValue(lazy, key, ctx) ?: return@mapNotNull null
+            partValue(lazy, value, ctx)?.let { keyValue to it }
         })
         else -> evaluate(lazy, t, ctx)
     }
 }
+
+/** The value of the part [t] of a collection in the value of [lazy], or null if it is undefined or has an error. See [lazyValue]. */
+private suspend fun Evaluator.partValue(lazy: LazyOverride, t: Term, ctx: Ctx): Value? =
+    try { lazyValue(lazy, t, ctx) } catch (e: RegoException) { null }
 
 /** The first value of the term [t] of [lazy] in [ctx], or null if it has none or if it is in its own evaluation. See [lazyValue]. */
 private suspend fun Evaluator.evaluate(lazy: LazyOverride, t: Term, ctx: Ctx): Value? {

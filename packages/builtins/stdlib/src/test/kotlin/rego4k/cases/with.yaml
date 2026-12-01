@@ -398,3 +398,31 @@ cases:
   input: {"c": null}
   query: "x := data.p.s"
   want_result: []
+- note: "with/a read above a lazy with value does not give the error of a ref in a collection of the value"
+  modules:
+  - |
+    package p
+
+    r1 if { 1 / 0 }
+  query: "every y1 in [1] { is_set(input[_]) with input.a.b as {data.p.r1: y1} }"
+  strict_error: true
+  want_result: []
+- note: "with/a lazy with value that no read reaches is not evaluated"
+  modules:
+  - |
+    package p
+
+    r1 if { 1 / 0 }
+  query: "every y1 in [1] { data.d.c != 1 with input as data.p.r1 with input.a as y1 }"
+  strict_error: true
+  want_result: []
+- note: "with/a read at a lazy with value gives the error of its ref"
+  modules:
+  - |
+    package p
+
+    r1 if { 1 / 0 }
+  query: "every y1 in [1] { is_set(input.a) with input.a as data.p.r1; y1 }"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"

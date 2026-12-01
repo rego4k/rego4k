@@ -424,7 +424,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `indexKeeps` is a plain function.
   - A newer `with` below the target goes into the term (`merge`), as in OPA's `mergeTermWithValues`.
   - Limit: a read above the target, or a read of a collection with a ref in the term, gets a value with the refs
-    evaluated. An undefined ref leaves out its entry, item or element. OPA keeps the term in the value. If the result
+    evaluated. An undefined ref, or a ref with an error, leaves out its entry, item or element. OPA keeps the term in the value. If the result
     of the query holds the term, OPA cannot write it as JSON: `illegal value: data.d`, or
     `arraycomprehension requires evaluation`. The server gives the code `internal_error`, so the fuzzer counts such a
     case as not supported. rego4k cannot keep a term in a `Value`.
