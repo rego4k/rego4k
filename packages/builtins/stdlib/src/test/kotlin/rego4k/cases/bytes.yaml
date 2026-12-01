@@ -80,3 +80,12 @@ cases:
   query: 'x := $"a{hex.decode("ff")}b{[hex.decode("ff")]}" == concat("", ["a", hex.decode("ff"), "b[\"\\xff\"]"])'
   want_result:
   - x: true
+- note: "bytes/a regex pattern whose bytes are not UTF-8 is not valid"
+  query: 'x := regex.is_valid(hex.decode("61fe62"))'
+  want_result:
+  - x: false
+- note: "bytes/the message for a regex pattern whose bytes are not UTF-8 shows the pattern from the first such byte"
+  query: 'regex.match(hex.decode("61fe62"), "q")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.match: error parsing regexp: invalid UTF-8: `�b`"
