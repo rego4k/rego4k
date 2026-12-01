@@ -12,7 +12,8 @@ import rego4k.values.*
 
 /**
  * A large array, set or object must not use the stack in proportion to its size. Each case runs on a thread with a
- * stack of 512 KB, and has [N] elements. Before the fix, 3000 elements gave a `StackOverflowError`.
+ * stack of 512 KB, has [N] elements, and must end in a time limit (see [onSmallStackInTime]). Before the fix, 3000
+ * elements gave a `StackOverflowError`. Later, a search in `evalList` made an array literal of [N] numbers take 30 s.
  */
 class LargeCollectionsTest {
     private val rego = Rego(Builtins.stdlib)
@@ -26,7 +27,7 @@ class LargeCollectionsTest {
     @MethodSource("cases")
     fun `a large collection does not overflow the stack`(case: Case) {
         val modules = case.module?.let { mapOf(RegoFileName("p.rego") to RegoFile(it)) } ?: emptyMap()
-        assertEquals(case.expected, onSmallStack(case.name) { rego.compile(modules).query(case.query, case.input).single()["x"] })
+        assertEquals(case.expected, onSmallStackInTime(case.name) { rego.compile(modules).query(case.query, case.input).single()["x"] })
     }
 
     companion object {

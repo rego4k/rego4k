@@ -142,8 +142,9 @@ internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<
      * A term that binds vars, or that gives more than one value (for example `walk(x)`), needs a nested call for each
      * value, so that the next terms see its bindings. A term that reads rules needs a nested call too, so that the
      * rest of the evaluation continues at the first value of the rules, as in OPA (see [readsRules]).
-     * While the loop runs, the bindings do not change, so a term that cannot be evaluated stays so, and the search for
-     * the next term continues from [from].
+     * While the loop runs, the bindings do not change, so a term that cannot be evaluated stays so. Thus the search for
+     * the next call continues from `callsFrom`, and the search for the next other term from `from`. When no call is
+     * left, the search for calls ends. Thus the loop visits each term a constant number of times.
      */
     fun evalRemaining(remaining: Int): Boolean {
         val done = ArrayList<Int>()
@@ -153,8 +154,9 @@ internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<
             var callsFrom = 0
             while (left > 0) {
                 val call = (callsFrom until terms.size).firstOrNull { hasCall[it] && !evaluated[it] && canEval(terms[it], env) }
-                var idx = call ?: (from until terms.size).firstOrNull { !evaluated[it] && canEval(terms[it], env) } ?: -1
-                if (idx < 0) idx = evaluated.indexOfFirst { !it } else if (call != null) callsFrom = idx + 1 else from = idx + 1
+                callsFrom = if (call != null) call + 1 else terms.size
+                var idx = call ?: (from until terms.size).firstOrNull { !evaluated[it] && canEval(terms[it], env) }?.also { from = it + 1 } ?: -1
+                if (idx < 0) idx = evaluated.indexOfFirst { !it }
                 evaluated[idx] = true
                 done += idx
                 if (refPathVars(terms[idx]).any { !env.isBound(it) } || readsRules(terms[idx])) {
