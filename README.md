@@ -250,7 +250,8 @@ In these cases, rego4k gives a different result from OPA, on purpose:
 - **Faults in OPA.** rego4k does not copy these faults of OPA 1.23.0:
   - A `with` on a part of a document that another `with` replaces changes the source of the replacement. For example,
     `with data.d as data.p.base with data.d.a as {}` also changes `data.p.base` in OPA, and the change stays after the
-    `with`. In rego4k, a `with` changes only its target.
+    `with`. In rego4k, a `with` changes only its target. The fault also occurs with `input` as the target: after the
+    query expression `t := 1 with input as data.d with input.a as 2`, `data.d` has the key `a` in OPA.
   - A set term with two items that become equal gives each item when OPA iterates over it, but `count` gives 1. For
     example, with `x = "p"`, `some y in {x, "p"}` gives 2 solutions in OPA. In rego4k, a set has no duplicates.
   - If OPA reads a var that an object key of its own pattern binds, for example after `v = {v: 1}`, OPA crashes.
