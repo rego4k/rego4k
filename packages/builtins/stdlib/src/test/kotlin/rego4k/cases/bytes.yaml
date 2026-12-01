@@ -223,3 +223,7 @@ cases:
   query: 'x := uri.is_valid(hex.decode("ff"))'
   want_result:
   - x: true
+- note: "bytes/sprintf keeps the bytes of the format, and reads a byte that is not UTF-8 as the verb U+FFFD"
+  query: 'x := [base64.encode(sprintf(hex.decode("ff2573"), ["a"])), base64.encode(sprintf(concat("", ["%", hex.decode("ff")]), ["a"]))]'
+  want_result:
+  - x: ["/2E=", "JSHvv70oc3RyaW5nPWEp"]

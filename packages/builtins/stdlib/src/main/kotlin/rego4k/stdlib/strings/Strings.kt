@@ -206,7 +206,7 @@ internal object Strings {
             Str(formatInt(n, base))
         },
         Builtin("sprintf", Type.function(ScalarType.STRING, Type.arrayOf(Type.ANY), result = ScalarType.STRING)) { args ->
-            val fmt = args.str(0)
+            val fmt = args.strValue(0)
             val list = args.arr(1).items
             GoFmt.sprintf(fmt, list.map { GoFmt.arg(it) })
         },

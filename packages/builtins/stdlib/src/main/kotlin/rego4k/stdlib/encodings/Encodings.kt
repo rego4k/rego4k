@@ -31,7 +31,7 @@ internal object Encodings {
         fun value(i: Int): Int {
             val b = src[i].toInt() and 0xFF
             val v = if (b < 0x80) Character.digit(b, 16) else -1
-            if (v < 0) throw BuiltinException(GoFmt.sprintf("encoding/hex: invalid byte: %#U", listOf(GoFmt.Int64(b.toLong()))).value)
+            if (v < 0) throw BuiltinException(GoFmt.sprintf(Str("encoding/hex: invalid byte: %#U"), listOf(GoFmt.Int64(b.toLong()))).value)
             return v
         }
         val out = ByteArray(src.size / 2) { ((value(2 * it) shl 4) or value(2 * it + 1)).toByte() }

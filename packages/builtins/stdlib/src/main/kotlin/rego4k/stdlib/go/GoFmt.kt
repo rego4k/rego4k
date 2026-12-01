@@ -2,6 +2,7 @@ package rego4k.stdlib.go
 
 import java.math.BigInteger
 import rego4k.values.*
+import rego4k.stdlib.codepoints.textRange
 
 /**
  * A port of Go's `fmt.Sprintf` (`print.go` and `format.go`) for the argument types of the OPA `sprintf` builtin:
@@ -37,8 +38,11 @@ internal object GoFmt {
 
     private fun integerArg(i: BigInteger): Arg = if (i.bitLength() < 64) Int64(i.toLong()) else BigInt(i)
 
-    /** The result can hold bytes that are not UTF-8, because `%s` and `%v` write the bytes of a string argument. */
-    fun sprintf(format: String, args: List<Arg>): Str = Printer(args).apply { printf(format) }.result()
+    /**
+     * The result can hold bytes that are not UTF-8, because `%s` and `%v` write the bytes of a string argument, and
+     * the text of [format] keeps its bytes.
+     */
+    fun sprintf(format: Str, args: List<Arg>): Str = Printer(args).apply { printf(format) }.result()
 
     /** Go's `strconv.Quote`. */
     fun goQuote(s: String): String = GoStrconv.quote(s)
@@ -81,8 +85,12 @@ internal object GoFmt {
             space = false; zero = false; plusV = false; sharpV = false; wid = 0; prec = 0
         }
 
-        /** Go's `doPrintf`. */
-        fun printf(format: String) {
+        /**
+         * Go's `doPrintf`. It reads the text of [formatStr]: a byte that is not UTF-8 is U+FFFD there, as Go reads a
+         * verb. The text between the verbs keeps its bytes.
+         */
+        fun printf(formatStr: Str) {
+            val format = formatStr.value
             val end = format.length
             var argNum = 0
             var afterIndex: Boolean
@@ -91,7 +99,7 @@ internal object GoFmt {
                 goodArgNum = true
                 val lasti = i
                 while (i < end && format[i] != '%') i++
-                if (i > lasti) buf.append(format, lasti, i)
+                if (i > lasti) if (formatStr.isValidUtf8) buf.append(format, lasti, i) else append(formatStr.textRange(lasti, i))
                 if (i >= end) break
                 i++
                 clearFlags()
