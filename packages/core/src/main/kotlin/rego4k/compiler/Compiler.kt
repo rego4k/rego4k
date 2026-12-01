@@ -12,6 +12,7 @@ import rego4k.compiler.checks.RulePath
 import rego4k.compiler.checks.WithTargets
 import rego4k.compiler.checks.recursion
 import rego4k.compiler.checks.safevars.UnsafeVars
+import rego4k.compiler.checks.safevars.DynamicTerms
 import rego4k.compiler.checks.safevars.Expansion
 import rego4k.compiler.checks.safevars.PrintCalls
 import rego4k.compiler.typecheck.Dependents
@@ -141,15 +142,16 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         val checked = branches.map { (pkg, r) -> pkg to if (r is Rule.Defined) safety.check(r) else null }
         errors.stage(checked.flatMap { it.second?.errors.orEmpty() })
 
+        val dynamics = DynamicTerms(names)
         val typed = branches.zip(checked) { (pkg, r), (_, c) ->
-            val ordered = if (r is Rule.Defined) r.copy(body = c!!.body) else r
+            val ordered = if (r is Rule.Defined) r.copy(body = dynamics.body(c!!.body)) else r
             val (ground, suffix) = headPath(r.head.ref)
             val scalars = suffix.takeWhile { it is Scalar }.map { (it as Scalar).value }
             TypedRule((pkg + ground).map(::Str) + scalars, suffix.drop(scalars.size), ordered)
         }
         val graph = RuleGraph(typed.map { RulePath(it.path, it.rule) })
         errors.stage(recursion(graph))
-        val types = RuleTypes(this.types, subjects, Dependents(graph))
+        val types = RuleTypes(this.types, subjects + dynamics.subjects, Dependents(graph))
         types.check(typed)
         errors.stage(types.errors)
         errors.finish(resolutionErrors)
@@ -170,8 +172,10 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         throwFirst(FunctionCalls(emptyMap(), arity, builtins).check(body))
         val checked = UnsafeVars(arity).check(expanded)
         throwFirst(checked.errors)
-        val types = RuleTypes(this.types, expansion.subjects, Dependents(RuleGraph(rulePaths(policy.root, emptyList())))).apply { put(policy.ruleTypes) }
-        throwFirst(types.checkQuery(checked.body))
+        val dynamics = DynamicTerms(names)
+        val typedQuery = dynamics.body(checked.body)
+        val types = RuleTypes(this.types, expansion.subjects + dynamics.subjects, Dependents(RuleGraph(rulePaths(policy.root, emptyList())))).apply { put(policy.ruleTypes) }
+        throwFirst(types.checkQuery(typedQuery))
         val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()
         query.forEach { collectVars(it, vars, deep = false, declarations = true) }

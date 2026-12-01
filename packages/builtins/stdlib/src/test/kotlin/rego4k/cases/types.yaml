@@ -252,6 +252,29 @@ cases:
 - note: "types/the types of an every body"
   query: "every y in [1] { y = \"a\"; 1 = \"b\" }"
   want_result: []
+# OPA moves each ref and comprehension in the args of a call into an expression of its own before the type check
+# (rewriteDynamics). A var of a term with an unknown type, for example an empty set, gets the type any.
+- note: "types/a ref with an unknown type in an arg, in a rule"
+  modules:
+  - |
+    package p
+
+    r0[input.a] := set()
+
+    r1 if { urlquery.encode_object(r0[x], y) }
+  query: "x := data.p.r0"
+  want_result: [{"x": {}}]
+- note: "types/a ref with a known type in an arg, in a rule"
+  modules:
+  - |
+    package p
+
+    r0[input.a] := {1}
+
+    r1 if { urlquery.encode_object(r0[x], y) }
+  query: "x := data.p.r0"
+  want_error_code: rego_type_error
+  want_error: "urlquery.encode_object: invalid argument(s)"
 # In OPA, `not x with ...` is one expression. Thus the checker examines `x` in the environment of the modifiers.
 - note: "types/not with a modifier that changes the type of a rule"
   modules:
