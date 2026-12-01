@@ -464,3 +464,28 @@ cases:
   query: "x := 1"
   want_error_code: rego_type_error
   want_error: "match error"
+- note: "typeerrors/a call in a comprehension does not give a type to an arg of the function"
+  modules:
+  - |
+    package p
+
+    r(x) if { y := [1 | strings.count("p", x) > 0]; array.slice([], 0, x, k) }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "typeerrors/a call in a comprehension in an argument does not give a type to an arg of the function"
+  modules:
+  - |
+    package p
+
+    r(x) if { array.slice([1 | strings.count("p", x) > 0], 0, x) }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "typeerrors/a var of the body has its type in a comprehension"
+  modules:
+  - |
+    package p
+
+    r if { x := "a"; y := [1 | array.slice([], 0, x)] }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "array.slice: invalid argument(s)"

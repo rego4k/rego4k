@@ -68,29 +68,17 @@ internal class TypeChecker(
     fun closure(env: TypeEnv, body: Body): TypeEnv? = checkBody(env, body).let { (e, errors) -> if (errors.isEmpty()) e else null }
 
     /**
-     * [e] and each expression in it, at any depth, also in comprehensions (OPA's `WalkExprs`), but not in the body of `every`.
+     * [e] and the expressions in its `not`, its blocks and its operands of `and` and `or`. As in OPA (`WalkExprs` that
+     * stops at each expression), the list does not have the expressions of a comprehension or of the body of `every`.
+     * [closures] examines a comprehension in an environment of its own, so its vars do not get a type here.
      * In OPA, `not x with ...` is one negated expression with the modifiers. Thus the inner expression of `not` gets the
      * modifiers of [e], and the checker examines it in their environment.
      */
     private fun exprs(e: Expr): List<Expr> = listOf(e) + when (val k = e.kind) {
-        is TermExpr -> termExprs(k.term)
         is Not -> exprs(if (k.expr.kind is Block) k.expr else k.expr.copy(with = e.with + k.expr.with))
-        is Every -> termExprs(k.domain)
         is Block -> k.body.flatMap(::exprs)
         is Logic -> exprs(k.left) + exprs(k.right)
-        is SomeIn, is SomeDecl -> emptyList()
-    } + e.with.flatMap { termExprs(it.value) }
-
-    private fun termExprs(t: Term): List<Expr> = when (t) {
-        is Var, is Scalar, is TemplateString -> emptyList()
-        is Ref -> termExprs(t.head) + t.path.flatMap(::termExprs)
-        is ArrayTerm -> t.items.flatMap(::termExprs)
-        is SetTerm -> t.items.flatMap(::termExprs)
-        is ObjectTerm -> t.entries.flatMap { (k, v) -> termExprs(k) + termExprs(v) }
-        is Call -> t.args.flatMap(::termExprs)
-        is ArrayCompr -> termExprs(t.head) + t.body.flatMap(::exprs)
-        is SetCompr -> termExprs(t.head) + t.body.flatMap(::exprs)
-        is ObjectCompr -> termExprs(t.key) + termExprs(t.value) + t.body.flatMap(::exprs)
+        is TermExpr, is Every, is SomeIn, is SomeDecl -> emptyList()
     }
 
     /**
