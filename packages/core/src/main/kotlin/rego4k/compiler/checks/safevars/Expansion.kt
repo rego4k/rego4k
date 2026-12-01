@@ -135,8 +135,9 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val support = mutableListOf<Expr>()
         // OPA replaces the expression after it moves the calls of the `with` values into expressions of their own.
         metadata?.replace(e)?.let { replaced -> e.with.forEach { term(it.value, e.location, support) }; return support + expr(replaced) }
-        val withs = e.with.map { w ->
-            val value = term(w.value, e.location, support)
+        // As in OPA, the calls of all the `with` values move first (`expandExpr`), then the values (`rewriteWithModifiers`).
+        val values = e.with.map { term(it.value, e.location, support) }
+        val withs = e.with.zip(values) { w, value ->
             val rewritten = !inQuery || scopes.size == 1
             With(operator(w.target), when {
                 !rewritten -> value

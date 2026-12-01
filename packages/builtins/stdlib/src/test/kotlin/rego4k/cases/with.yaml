@@ -273,3 +273,26 @@ cases:
     r := 2
   query: "x := [y | y := input with input.a as data.p.r with input as 3]"
   want_result: [{"x": [3]}]
+# As OPA does, the calls of all the with values of an expression come before the other with values.
+- note: "with/the calls of the with values come first, in a query"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2 if { input.c == null }
+  input: {"c": null}
+  query: "x := 1 with input.a as data.p.r with input.b as (1 % input.nope)"
+  want_result: []
+- note: "with/the calls of the with values come first, in a rule"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2 if { input.c == null }
+
+    s if { x := 1 with input.a as r with input.b as (1 % input.nope) }
+  input: {"c": null}
+  query: "x := data.p.s"
+  want_result: []

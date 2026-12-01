@@ -5,7 +5,6 @@
 # packages/builtins/stdlib/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
 # See .tools/fuzz/README.md.
 g1-1110/strict	ERROR_CODES	96aa8b445604
-g1-1129/strict	MESSAGES	83c13c8763a1
 g1-1137/strict	ERROR_CODES	5f91cfa51aa3
 g1-1210/strict	ERROR_CODES	8719f9b1c8aa
 g1-1217/in-rule	VALUES	49ebe29f982e
@@ -31,7 +30,6 @@ g1-169/strict	MESSAGES	c87105a6501d
 g1-1733/strict	ERROR_CODES	d27e1a732624
 g1-1858/withs-reversed	VALUES	ba4b499d0fa2
 g1-2022/strict	MESSAGES	5a21782bf5c9
-g1-2139/withs-reversed	REGO4K_ERROR	1788bcb3da50
 g1-2223/strict	OPA_ERROR	83861346e5bd
 g1-2365/strict	MESSAGES	c085544f5334
 g1-2440/strict	MESSAGES	98433a9472ff

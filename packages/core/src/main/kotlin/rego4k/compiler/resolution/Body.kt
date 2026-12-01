@@ -129,23 +129,25 @@ private fun Resolver.printArgsInClosures(e: Expr): Expr {
 }
 
 /**
- * Moves each `with` value of [e] that needs an evaluation into an expression before [e], as OPA does
- * (`rewriteWithModifiers`). A value that replaces a function stays. See [MovedTerms].
+ * Moves each `with` value of [e] that needs an evaluation into an expression before [e], as OPA does. A value that
+ * replaces a function stays. See [MovedTerms]. As in OPA, these steps occur in this order:
+ * 1. The calls of all the values move (`expandExpr`, see [MovedTerms.moveCalls]).
+ * 2. Each value that still needs an evaluation moves (`rewriteWithModifiers`).
  *
- * OPA does this in each body of a rule, but only in the top-level body of a query. In a nested body of a query
- * ([scope] has a parent), only the calls of a value move (see [MovedTerms.moveCalls]). The evaluator evaluates
- * the other parts of the value only when a ref reads the target (see [rego4k.evaluator.applyWiths]).
+ * OPA does step 2 in each body of a rule, but only in the top-level body of a query. In a nested body of a query
+ * ([scope] has a parent), only the calls of a value move. The evaluator evaluates the other parts of the value only
+ * when a ref reads the target (see [rego4k.evaluator.applyWiths]).
+ *
+ * ```rego
+ * x with input.a as data.r with input.b as count(y)    # $term0 = count(y); $term1 = data.r; x with input.a as $term1 with input.b as $term0
+ * ```
  */
 private fun Resolver.moveWithValues(e: Expr, scope: Scope): Body {
     val moved = MovedTerms(names, e.location)
     val lazy = pkg == null && scope.parent != null
-    val with = e.with.map { w ->
-        when {
-            replacesFunction(w.target) -> w
-            lazy -> w.copy(value = moved.moveCalls(w.value))
-            else -> w.copy(value = moved.moveIfEvaluated(w.value))
-        }
-    }
+    fun List<With>.moveValues(move: (Term) -> Term) = map { w -> if (replacesFunction(w.target)) w else w.copy(value = move(w.value)) }
+    val calls = e.with.moveValues(moved::moveCalls)
+    val with = if (lazy) calls else calls.moveValues(moved::moveIfEvaluated)
     return moved.body + e.copy(with = with)
 }
 
