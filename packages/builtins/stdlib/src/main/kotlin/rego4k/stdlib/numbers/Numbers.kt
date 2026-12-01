@@ -41,8 +41,10 @@ internal object Numbers {
                 else number(GoFloat.add(float(x), GoFloat.neg(float(y))))
             }
             x is SetV && y is SetV -> SetV(x.filter { it !in y })
-            x is Num || x is SetV -> throw typeError(2, y, x.typeName)
-            else -> throw typeError(1, x, "number", "set")
+            x !is Num && x !is SetV -> throw typeError(1, x, "number", "set")
+            // As in OPA, operand 2 must be a set only if it is a number.
+            y is Num -> throw typeError(2, y, "set")
+            else -> throw typeError(2, y, "number")
         }
     }
 
