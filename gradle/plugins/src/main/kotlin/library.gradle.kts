@@ -59,8 +59,8 @@ tasks.test {
     inputs.files(fileTree("src/test/kotlin") { exclude("**/*.kt") }).withPropertyName("testFiles")
     // A test can compare the README of the module with the code, for example a diagram of the package dependencies.
     inputs.files(fileTree(".") { include("README.md") }).withPropertyName("readme")
-    // Only the module with the conformance tests needs the suite.
-    if (file("src/test/kotlin/rego4k/OpaConformanceTest.kt").exists()) dependsOn(fetchOpaTests)
+    // Only the modules whose tests read the suite need it. The names of these tests start with `Opa`, for example `OpaConformanceTest`.
+    if (!fileTree("src/test/kotlin") { include("**/Opa*Test.kt") }.isEmpty) dependsOn(fetchOpaTests)
     systemProperty("opa.tests.dir", opaTestsDir.get().asFile.absolutePath)
     maxHeapSize = "2g"
     testLogging { events("failed"); exceptionFormat = TestExceptionFormat.SHORT }
