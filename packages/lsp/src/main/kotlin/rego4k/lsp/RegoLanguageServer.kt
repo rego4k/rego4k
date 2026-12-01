@@ -23,6 +23,8 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.lsp.diagnostics.Debouncer
 import rego4k.lsp.diagnostics.diagnostics
+import rego4k.lsp.indexes.Index
+import rego4k.lsp.workspaces.ParsedFile
 import rego4k.lsp.workspaces.Workspace
 import rego4k.stdlib.stdlib
 import java.net.URI
@@ -32,9 +34,10 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * A language server for Rego v1 files. It gives the diagnostics of the parser and the compiler.
+ * A language server for Rego v1 files. It gives the diagnostics of the parser and the compiler, the definitions and the
+ * references of names, hovers, and the outline of a file.
  *
- * The server compiles with the [builtins] of the engine. After a change, it waits for the
+ * The server knows the [builtins] of the engine, for the compile and for the hovers. After a change, it waits for the
  * time [debounce] without changes before it compiles the workspace and publishes the diagnostics. [onExit] runs when the
  * client sends `exit`: the `main` function stops the process, and a server in a test does nothing.
  *
@@ -47,7 +50,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * ```
  */
 class RegoLanguageServer(
-    builtins: Builtins = Builtins.stdlib,
+    internal val builtins: Builtins = Builtins.stdlib,
     debounce: Duration = 200.milliseconds,
     private val onExit: () -> Unit = {},
 ) : LanguageServer, LanguageClientAware {
@@ -57,6 +60,7 @@ class RegoLanguageServer(
     private lateinit var client: LanguageClient
     private var watchFiles = false
     private var published = emptySet<String>()
+    private var indexed: Pair<List<ParsedFile>, Index>? = null
     private val textDocumentService = RegoTextDocumentService(this)
     private val workspaceService = RegoWorkspaceService(this)
 
@@ -69,6 +73,10 @@ class RegoLanguageServer(
         watchFiles = params.capabilities?.workspace?.didChangeWatchedFiles?.dynamicRegistration == true
         val capabilities = ServerCapabilities().apply {
             setTextDocumentSync(TextDocumentSyncKind.Full)
+            setDefinitionProvider(true)
+            setReferencesProvider(true)
+            setHoverProvider(true)
+            setDocumentSymbolProvider(true)
         }
         diagnose()
         return CompletableFuture.completedFuture(InitializeResult(capabilities, ServerInfo("rego4k")))
@@ -91,6 +99,14 @@ class RegoLanguageServer(
     override fun getTextDocumentService(): TextDocumentService = textDocumentService
 
     override fun getWorkspaceService(): WorkspaceService = workspaceService
+
+    /** The index of the files of the workspace now. The server makes it again only after a file changes. */
+    @Synchronized
+    internal fun index(): Index {
+        val files = workspace.files()
+        indexed?.let { (indexedFiles, index) -> if (indexedFiles === files) return index }
+        return Index(files, builtins).also { indexed = files to it }
+    }
 
     /** Compiles the workspace and publishes the diagnostics of each file, after the changes stop (see [Debouncer]). */
     internal fun diagnose() = debouncer.submit {

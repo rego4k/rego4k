@@ -1,13 +1,27 @@
 package rego4k.lsp
 
+import org.eclipse.lsp4j.DefinitionParams
 import org.eclipse.lsp4j.DidChangeTextDocumentParams
 import org.eclipse.lsp4j.DidCloseTextDocumentParams
 import org.eclipse.lsp4j.DidOpenTextDocumentParams
 import org.eclipse.lsp4j.DidSaveTextDocumentParams
+import org.eclipse.lsp4j.DocumentSymbol
+import org.eclipse.lsp4j.DocumentSymbolParams
+import org.eclipse.lsp4j.Hover
+import org.eclipse.lsp4j.HoverParams
+import org.eclipse.lsp4j.Location
+import org.eclipse.lsp4j.LocationLink
+import org.eclipse.lsp4j.ReferenceParams
+import org.eclipse.lsp4j.SymbolInformation
+import org.eclipse.lsp4j.jsonrpc.messages.Either
 import org.eclipse.lsp4j.services.TextDocumentService
+import rego4k.lsp.hovers.hover
+import rego4k.lsp.outlines.outline
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletableFuture.completedFuture
 
 /**
- * The notifications of the server about text documents. The editor sends the full text of a document
+ * The requests and the notifications of the server about text documents. The editor sends the full text of a document
  * after each change (`TextDocumentSyncKind.Full`).
  */
 internal class RegoTextDocumentService(private val server: RegoLanguageServer) : TextDocumentService {
@@ -28,4 +42,24 @@ internal class RegoTextDocumentService(private val server: RegoLanguageServer) :
 
     /** The editor sent the text with each change, so a save changes nothing. */
     override fun didSave(params: DidSaveTextDocumentParams) {}
+
+    override fun definition(params: DefinitionParams): CompletableFuture<Either<List<Location>, List<LocationLink>>> {
+        val index = server.index()
+        val occurrence = index.at(params.textDocument.uri, params.position)
+        return completedFuture(Either.forLeft(occurrence?.let { index.definitions(it.target) }.orEmpty()))
+    }
+
+    override fun references(params: ReferenceParams): CompletableFuture<List<Location>> {
+        val index = server.index()
+        val occurrence = index.at(params.textDocument.uri, params.position)
+        return completedFuture(occurrence?.let { index.references(it.target, params.context.isIncludeDeclaration) }.orEmpty())
+    }
+
+    override fun hover(params: HoverParams): CompletableFuture<Hover?> {
+        val index = server.index()
+        return completedFuture(index.at(params.textDocument.uri, params.position)?.let { hover(it, index, server.builtins) })
+    }
+
+    override fun documentSymbol(params: DocumentSymbolParams): CompletableFuture<List<Either<SymbolInformation, DocumentSymbol>>> =
+        completedFuture(outline(server.index().definitionsIn(params.textDocument.uri)).map { Either.forRight(it) })
 }

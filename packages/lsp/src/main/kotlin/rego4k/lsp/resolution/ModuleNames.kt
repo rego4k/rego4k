@@ -1,0 +1,68 @@
+package rego4k.lsp.resolution
+
+import org.eclipse.lsp4j.Range
+import rego4k.ast.Module
+import rego4k.ast.terms.Ref
+import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Term
+import rego4k.ast.terms.Var
+import rego4k.lsp.workspaces.SourceFile
+import rego4k.values.Str
+
+/**
+ * The names of one [module]: the [definitions] of its package and its rules, and the [occurrences] of all its names.
+ *
+ * ```rego
+ * package app.authz               # app: data.app, authz: data.app.authz (a declaration)
+ * import data.lib.roles as r      # lib: data.lib, roles: data.lib.roles, r: data.lib.roles
+ * users.admin[name] := true if {  # users: data.app.authz.users, admin: data.app.authz.users.admin (a declaration)
+ *     ...                         # the occurrences of the body (see RuleOccurrences)
+ * }
+ * ```
+ */
+internal class ModuleNames(private val file: SourceFile, module: Module, globals: Globals) {
+    val definitions = mutableListOf<Definition>()
+    val occurrences = mutableListOf<Occurrence>()
+
+    init {
+        val pkg = path(module.pkg, listOf("data"), declaration = true)
+        occurrences += pkg
+        pkg.lastOrNull()?.let { definitions += Definition.Package(file, globals.packagePath, it.range) }
+        module.imports.forEach { import ->
+            if ((import.path.head as? Var)?.name != "data") return@forEach
+            occurrences += path(import.path, emptyList(), declaration = false)
+            val alias = import.alias
+            val span = import.span
+            if (alias != null && span != null) {
+                val aliasRange = Range(file.position(span.end - alias.length), file.position(span.end))
+                occurrences += Occurrence(file.uri, aliasRange, Target.DataPath(staticPath(import.path)!!), declaration = false)
+            }
+        }
+        module.rules.forEach { rule ->
+            val rulePath = globals.packagePath + staticPath(rule.head.ref)!!
+            // A more body of a rule (`p if { a } { b }`) has no span. It has the head of the rule before it, which has the definition.
+            if (rule.span != null) {
+                val head = path(rule.head.ref, globals.packagePath, declaration = true)
+                occurrences += head
+                head.lastOrNull()?.let { definitions += Definition.Rule(file, rule, rulePath, it.range) }
+            }
+            occurrences += RuleOccurrences(file, globals, rule, rulePath).occurrences
+        }
+    }
+
+    /**
+     * The occurrences of the head and of the string keys at the start of [ref], with the data paths after [base].
+     * If [declaration] is true, the last of them declares its path. A path with only `data` has no occurrence.
+     */
+    private fun path(ref: Ref, base: List<String>, declaration: Boolean): List<Occurrence> {
+        val parts = listOf(ref.head) + ref.path.takeWhile { (it as? Scalar)?.value is Str }
+        var keys = base
+        return parts.mapIndexedNotNull { i, part ->
+            keys = keys + name(part)
+            val location = part.location ?: return@mapIndexedNotNull null
+            Occurrence(file.uri, file.range(location), Target.DataPath(keys), declaration && i == parts.lastIndex).takeIf { keys.size > 1 }
+        }
+    }
+
+    private fun name(t: Term): String = (t as? Var)?.name ?: ((t as Scalar).value as Str).value
+}

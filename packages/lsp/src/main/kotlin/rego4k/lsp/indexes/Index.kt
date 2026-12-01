@@ -1,0 +1,80 @@
+package rego4k.lsp.indexes
+
+import org.eclipse.lsp4j.Location
+import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.Range
+import rego4k.ast.terms.Var
+import rego4k.builtins.Builtins
+import rego4k.lsp.resolution.Definition
+import rego4k.lsp.resolution.Globals
+import rego4k.lsp.resolution.ModuleNames
+import rego4k.lsp.resolution.Occurrence
+import rego4k.lsp.resolution.Target
+import rego4k.lsp.resolution.staticPath
+import rego4k.lsp.workspaces.ParsedFile
+
+/**
+ * The names of all the modules of a workspace: the definitions of the rules and the packages, and each occurrence of a name.
+ * A file that does not parse has no names.
+ */
+class Index(files: List<ParsedFile>, builtins: Builtins) {
+    /** The definitions of the rules and the packages, by data path. */
+    private val byPath: Map<List<String>, List<Definition>>
+
+    private val occurrences: Map<String, List<Occurrence>>
+
+    /** The definitions of the package and of the rules of each file, by URI, in the order of the source. */
+    private val byUri: Map<String, List<Definition>>
+
+    init {
+        val modules = files.mapNotNull { file -> file.module?.let { file.source to it } }
+        val packagePaths = modules.associate { (source, module) -> source.uri to listOf("data") + staticPath(module.pkg)!! }
+        // As in OPA, the rules of a package can use the rules of the package in each module by their names.
+        val ruleNames = modules.groupBy({ (source, _) -> packagePaths.getValue(source.uri) }) { (_, module) -> module.rules.map { (it.head.ref.head as Var).name } }
+            .mapValues { (_, names) -> names.flatten().toSet() }
+        val names = modules.map { (source, module) ->
+            val packagePath = packagePaths.getValue(source.uri)
+            ModuleNames(source, module, Globals(packagePath, ruleNames.getValue(packagePath), module.imports, builtins))
+        }
+        byPath = names.flatMap { it.definitions }.groupBy { it.path }
+        byUri = names.flatMap { it.definitions }.groupBy { it.file.uri }
+        occurrences = names.flatMap { it.occurrences }.groupBy { it.uri }
+    }
+
+    /** The definitions of the package and of the rules of the file at [uri], in the order of the source. */
+    fun definitionsIn(uri: String): List<Definition> = byUri[uri].orEmpty()
+
+    /** The occurrence of a name at [position] in the file at [uri], or null if no name is there. A position just after a name is on the name. */
+    fun at(uri: String, position: Position): Occurrence? =
+        occurrences[uri].orEmpty().filter { it.range.contains(position) }.minByOrNull { it.range.size() }
+
+    /**
+     * The definitions of [target]:
+     * - for a local var, its declarations;
+     * - for a data path, the rules and the packages with that path. If none has it, the rule whose value holds the path,
+     *   for example the rule `data.app.users` for `data.app.users.alice`. If none has it, the rules and the packages below the path.
+     * - for a builtin, none.
+     */
+    fun definitions(target: Target): List<Location> = when (target) {
+        is Target.LocalVar -> occurrences.values.flatten().filter { it.target == target && it.declaration }.map { Location(it.uri, it.range) }
+        is Target.BuiltinFunction -> emptyList()
+        is Target.DataPath -> dataDefinitions(target.keys).map { Location(it.file.uri, it.nameRange) }.distinct()
+    }
+
+    /** The definitions of the rules and the packages for the data path [keys] (see [definitions]). */
+    fun dataDefinitions(keys: List<String>): List<Definition> =
+        byPath[keys]
+            ?: keys.indices.reversed().firstNotNullOfOrNull { size -> byPath[keys.take(size)]?.filterIsInstance<Definition.Rule>()?.ifEmpty { null } }
+            ?: byPath.filterKeys { it.size > keys.size && it.take(keys.size) == keys }.values.flatten()
+
+    /** Each occurrence of [target] in the workspace. If [includeDeclarations] is false, only the occurrences that do not declare it. */
+    fun references(target: Target, includeDeclarations: Boolean): List<Location> =
+        occurrences.values.flatten().filter { it.target == target && (includeDeclarations || !it.declaration) }.map { Location(it.uri, it.range) }.distinct()
+
+    private fun Range.contains(p: Position) = !p.before(start) && !end.before(p)
+
+    private fun Position.before(other: Position) = line < other.line || (line == other.line && character < other.character)
+
+    /** A measure of the size of a range, to find the innermost of two ranges that contain a position. */
+    private fun Range.size() = (end.line - start.line) * 100_000L + (end.character - start.character)
+}

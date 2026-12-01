@@ -3,6 +3,7 @@ package rego4k.lsp.workspaces
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.Range
 import rego4k.ast.sources.Location
+import rego4k.ast.sources.Span
 
 /**
  * The text of a Rego file, with its [uri]. It converts the positions of rego4k to the positions of the LSP.
@@ -18,11 +19,14 @@ class SourceFile(val uri: String, val text: String) {
     }
 
     /** The position of the character at [offset] in [text]. */
-    private fun position(offset: Int): Position {
+    fun position(offset: Int): Position {
         var line = lineStarts.binarySearch(offset)
         if (line < 0) line = -line - 2
         return Position(line, offset - lineStarts[line])
     }
+
+    /** The range of the text of [span]. */
+    fun range(span: Span): Range = Range(position(span.start), position(span.end))
 
     /**
      * The range of the node at [location]. The location of a term holds its source text, so the range ends after the text.
