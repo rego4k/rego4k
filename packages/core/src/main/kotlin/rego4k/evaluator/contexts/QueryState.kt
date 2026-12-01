@@ -15,4 +15,7 @@ internal class QueryState(
      * evaluation finds no value. See [rego4k.evaluator.documents.evalLazyRootRef].
      */
     val lazyInProgress = HashSet<Pair<LazyOverride, Term>>()
+
+    /** True after the query called an impure builtin. See [rego4k.evaluator.QueryResult.calledImpureBuiltin]. */
+    var calledImpureBuiltin = false
 }

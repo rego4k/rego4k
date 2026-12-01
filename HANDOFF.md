@@ -83,6 +83,9 @@ The modules are:
   - `Rego` reads the timestamp of each query from its `InstantSource` (`timestamps`). `time.now_ns`, the expiry checks of
     `io.jwt.decode_verify` and the x509 verification use it. With `pure = true`, `Rego` rejects each impure builtin.
   - `Builtins` rejects a builtin whose `calls` name an impure builtin, because `call` reaches only pure builtins.
+  - The evaluator records for each query whether it called an impure builtin (`QueryState.calledImpureBuiltin`, set
+    in `callBuiltin`). `Prepared.result(input, data, strict, timestamp)` gives a `QueryResult` with the solutions, the
+    timestamp and this flag. A call that a `with` replaces does not count. `Rego.timestamps` is public.
   - The evaluator itself handles only `=`, `:=` and `print`.
   - `Rego` adds the builtins `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces their calls
     with the metadata of the rule. In a query, a call gives an error of the builtin, as in OPA.

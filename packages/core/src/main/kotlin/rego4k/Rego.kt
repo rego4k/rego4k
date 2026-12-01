@@ -6,10 +6,12 @@ import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.Compiler
 import rego4k.evaluator.Evaluator
+import rego4k.evaluator.QueryResult
 import rego4k.values.*
 import rego4k.parser.grammar.RegoParser
 import rego4k.parser.parseModule
 import rego4k.types.Type
+import java.time.Instant
 import java.time.InstantSource
 
 /**
@@ -42,7 +44,7 @@ import java.time.InstantSource
 class Rego(
     builtins: Builtins = Builtins.NONE,
     private val metadataBlocks: MetadataBlocks = MetadataBlocks.ANNOTATIONS,
-    private val timestamps: InstantSource = InstantSource.system(),
+    val timestamps: InstantSource = InstantSource.system(),
     pure: Boolean = false,
 ) {
 
@@ -101,7 +103,15 @@ class Rego(
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
             fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false): List<Map<String, Value>> =
-                Evaluator(compiled, builtins, data).query(query, input, timestamps.instant(), strictBuiltinErrors)
+                result(input, data, strictBuiltinErrors).solutions
+
+            /**
+             * Evaluates the query at [timestamp], and returns the solutions with the facts that a reader needs to
+             * reproduce them: the timestamp, and whether the query called an impure builtin. To reproduce a result,
+             * evaluate the query again with the same input, data and timestamp.
+             */
+            fun result(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false, timestamp: Instant = timestamps.instant()): QueryResult =
+                Evaluator(compiled, builtins, data).query(query, input, timestamp, strictBuiltinErrors)
         }
     }
 }

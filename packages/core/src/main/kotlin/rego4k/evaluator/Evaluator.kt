@@ -91,7 +91,7 @@ class Evaluator internal constructor(
     internal val nodeRulesMemo = IdentityHashMap<RuleNode, List<NodeRule>>()
 
     /**
-     * Evaluates [query] and returns one map of bindings for each solution, in the order of the solutions.
+     * Evaluates [query] and returns one map of bindings for each solution, in the order of the solutions, in a [QueryResult].
      * A map holds only the result vars that the solution binds. As in OPA, two solutions with the same bindings give
      * two maps. As in OPA's `rego` package, the compiler adds the checks of the captured values to the query
      * (see [rego4k.compiler.QueryCaptures]). Each builtin of the query gets the [timestamp].
@@ -101,12 +101,13 @@ class Evaluator internal constructor(
      * # The solutions are {x: 1}, {x: 2} and {x: 2}. The result is [{x: 1}, {x: 2}, {x: 2}].
      * ```
      */
-    fun query(query: CompiledQuery, input: Value?, timestamp: Instant, strict: Boolean): List<Map<String, Value>> {
+    fun query(query: CompiledQuery, input: Value?, timestamp: Instant, strict: Boolean): QueryResult {
+        val state = QueryState(strict, BuiltinContext(builtins, timestamp))
         val ctx = Ctx(
             input = input,
             dataOverrides = emptyList(),
             functionOverrides = emptyMap(),
-            query = QueryState(strict, BuiltinContext(builtins, timestamp))
+            query = state
         )
         val env = Env()
         val results = ArrayList<Map<String, Value>>()
@@ -118,6 +119,6 @@ class Evaluator internal constructor(
                 true
             }
         }
-        return results
+        return QueryResult(results, timestamp, state.calledImpureBuiltin)
     }
 }

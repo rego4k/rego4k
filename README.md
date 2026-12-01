@@ -116,6 +116,14 @@ as in OPA. The x509 builtins also verify a certificate at this timestamp. A test
 `Rego(Builtins.stdlib, timestamps = InstantSource.fixed(instant))`. A random seed is not such an input: the values that
 come from a seed depend on the algorithm and on the order of the calls, and both can change between versions.
 
+The evaluator records for each query whether it called an impure builtin. `Prepared.result` gives the solutions in a
+`QueryResult`, with the timestamp and `calledImpureBuiltin`. It can also evaluate the query again at a given timestamp:
+
+```kotlin
+val result = policy.prepare("data.authz.allow").result(input, data)
+val again = policy.prepare("data.authz.allow").result(input, data, timestamp = result.timestamp)   // the same solutions, if the query is pure
+```
+
 To reproduce the result of a query that calls no impure builtin, store these items:
 - the version of the policy, for example the hash of its bundle (see `Bundle.hash`);
 - the input, the data that the query got, and the timestamp;
