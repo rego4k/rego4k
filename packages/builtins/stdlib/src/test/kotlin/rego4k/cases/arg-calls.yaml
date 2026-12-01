@@ -1,0 +1,88 @@
+# A call in an argument of a function (`rewriteLocalArgVars` in OPA): "rule arguments cannot contain calls".
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "argcalls/a call as an argument"
+  modules:
+  - |
+    package p
+
+    f(count(1)) := 1
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: test-0.rego:3: rego_compile_error: rule arguments cannot contain calls"
+- note: "argcalls/an operator as an argument"
+  modules:
+  - |
+    package p
+
+    f(x + 1) := 1
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: test-0.rego:3: rego_compile_error: rule arguments cannot contain calls"
+- note: "argcalls/a call in an array"
+  modules:
+  - |
+    package p
+
+    f([x, upper("a")]) := x
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: test-0.rego:3: rego_compile_error: rule arguments cannot contain calls"
+- note: "argcalls/a call in a value of an object"
+  modules:
+  - |
+    package p
+
+    f({"a": upper("a")}) := 1
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: test-0.rego:3: rego_compile_error: rule arguments cannot contain calls"
+- note: "argcalls/a call in a ref"
+  modules:
+  - |
+    package p
+
+    f(input[upper("a")]) := 1
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: test-0.rego:3: rego_compile_error: rule arguments cannot contain calls"
+- note: "argcalls/calls in two arguments"
+  modules:
+  - |
+    package p
+
+    f(count(1), upper("a")) := 1
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: rule arguments cannot contain calls\ntest-0.rego:3: rego_compile_error: rule arguments cannot contain calls"
+- note: "argcalls/a call in a default function"
+  modules:
+  - |
+    package p
+
+    default f(count(1)) := 1
+  query: "data.p"
+  want_error_code: rego_parse_error
+  want_error: "1 error occurred: test-0.rego:3: rego_parse_error: illegal default rule (arguments cannot contain call)\n\tdefault f(count(1)) := 1\n\t^"
+- note: "argcalls/a call in an else branch"
+  modules:
+  - |
+    package p
+
+    f(x) := 1 if x == 1
+    else := 2
+
+    g(upper("a")) := 1 if false
+    else := 2
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: test-0.rego:6: rego_compile_error: rule arguments cannot contain calls"
+- note: "argcalls/a call and an unused var"
+  modules:
+  - |
+    package p
+
+    f(count(1)) := 1 if { some y; true }
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: rule arguments cannot contain calls\ntest-0.rego:3: rego_compile_error: declared var y unused"

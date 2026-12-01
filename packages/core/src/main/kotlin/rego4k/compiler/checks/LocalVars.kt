@@ -44,6 +44,9 @@ internal class LocalVars private constructor() {
     private val seenIn = IdentityHashMap<Body, Set<String>>()
 
     private val errors = mutableListOf<RegoException>()
+
+    /** The calls in the parameters of a function. Unlike [errors], they do not stop the check of the body. */
+    private val argErrors = mutableListOf<RegoException>()
     private val unused = mutableListOf<RegoException>()
 
     companion object {
@@ -56,7 +59,8 @@ internal class LocalVars private constructor() {
             while (branch != null) {
                 val check = LocalVars().apply { checkRule(branch) }
                 unused += check.unused
-                if (check.errors.isNotEmpty()) return check.errors
+                val errors = check.argErrors + check.errors
+                if (errors.isNotEmpty()) return errors
                 branch = (branch as? Rule.Defined)?.elseRule
             }
             return emptyList()
@@ -74,6 +78,7 @@ internal class LocalVars private constructor() {
         // A comprehension in the head has its own check, without the vars of the body.
         (head.ref.path + head.args.orEmpty() + listOfNotNull(head.key, head.value)).forEach { headComprehensions(it) }
         if (rule !is Rule.Defined) return
+        head.args?.forEach { argCalls(it) }
         head.args?.forEach { declareArgs(it) }
         val used = mutableSetOf<String>()
         (head.ref.path + listOfNotNull(head.key, head.value)).forEach { collectVars(it, used, includeClosures = true) }
@@ -86,6 +91,20 @@ internal class LocalVars private constructor() {
             is ArrayTerm -> t.items.forEach { headComprehensions(it) }
             is SetTerm -> t.items.forEach { headComprehensions(it) }
             is ObjectTerm -> t.entries.forEach { (k, v) -> headComprehensions(k); headComprehensions(v) }
+            else -> {}
+        }
+    }
+
+    /**
+     * A function parameter cannot have a call (`rewriteLocalArgVars` in OPA). As in OPA, the check examines the items of
+     * arrays and refs and the values of objects. It does not examine the keys of objects, sets and comprehensions.
+     */
+    private fun argCalls(t: Term) {
+        when (t) {
+            is Call -> argErrors += RegoException(RegoException.COMPILE, "rule arguments cannot contain calls", t.location)
+            is Ref -> (listOf(t.head) + t.path).forEach { argCalls(it) }
+            is ArrayTerm -> t.items.forEach { argCalls(it) }
+            is ObjectTerm -> t.entries.forEach { argCalls(it.second) }
             else -> {}
         }
     }
