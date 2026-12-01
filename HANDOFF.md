@@ -421,8 +421,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     20 checkpoints.
   - Cost: a suspend function that does more work after a call allocates a frame object at each call. The first
     prototype, with suspend lambdas as continuations, was 32% slower than the evaluator without a trampoline. With
-    `fun interface` continuations and tail calls in the hot functions, a short bench (one pass, each fourth case) was
-    4% slower for the median case, and 9% slower for the geometric mean.
+    `fun interface` continuations and tail calls in the hot functions, the evaluator is not slower: an interleaved
+    bench (main, branch, main, branch; each third case, 757 cases) gave a geometric mean of 0.94 and 0.97 for the
+    branch. Two runs of the same commit differed by 1% to 2%. The loops in `walkPath` and the path of `evalList` for
+    constants and bound vars save more time than the frame objects cost.
   - The evaluator has no loops for long bodies now: `evalBody` and `evalQuery` call themselves in the continuation.
     The loops kept the stack small before the trampoline. The short bench was not slower without them.
   - Rules for the code: a suspend function that only calls suspend functions as its last step (a tail call) has no frame
