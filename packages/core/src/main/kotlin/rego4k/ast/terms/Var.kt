@@ -1,5 +1,7 @@
 package rego4k.ast.terms
 
+import rego4k.ast.sources.Location
+
 /**
  * A variable. Unification binds it while the evaluator evaluates the body.
  *
@@ -10,7 +12,10 @@ package rego4k.ast.terms
  * ```
  * The parser or the compiler generates the names that start with `$`. These names never clash with user names.
  */
-data class Var(val name: String) : Term {
+data class Var(val name: String, override val location: Location? = null) : Term {
+    override fun equals(other: Any?) = other is Var && other.name == name
+    override fun hashCode() = name.hashCode()
+
     /**
      * True for `_`, or for a wildcard that the parser generated for `_`.
      * A wildcard matches anything and is never reported.

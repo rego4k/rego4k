@@ -1,5 +1,8 @@
 package rego4k.ast.terms
 
+import rego4k.ast.sources.Location
+import java.util.Objects
+
 import rego4k.ast.*
 import rego4k.parser.body
 
@@ -15,4 +18,7 @@ import rego4k.parser.body
  * # ObjectCompr(key = k, value = count(v), body = [SomeIn(key = k, value = v, collection = groups)])
  * ```
  */
-data class ObjectCompr(val key: Term, val value: Term, val body: Body) : Term
+data class ObjectCompr(val key: Term, val value: Term, val body: Body, override val location: Location? = null) : Term {
+    override fun equals(other: Any?) = other is ObjectCompr && other.key == key && other.value == value && other.body == body
+    override fun hashCode() = Objects.hash(key, value, body)
+}

@@ -269,3 +269,15 @@ cases:
   query: "[1 | x] < input[x]"
   want_error_code: rego_unsafe_var_error
   want_error: "var x is unsafe"
+- note: "unsafevars/the errors at one location come in the order of their text"
+  modules:
+  - "package p\n\np[x] := y if {\n\tdata.enum_er+rors.a[x] = y\n}\n"
+  query: "true"
+  want_error_code: rego_unsafe_var_error
+  want_error: "test-0.rego:4: rego_unsafe_var_error: var rors is unsafe"
+- note: "unsafevars/a var whose name starts with __local is generated, as in OPA"
+  modules:
+  - "package generated\n\np := __local0__ if {\n\tnumbers.range(2,i -3, __local1__)\n\t__local0__ = __local1__\n}\n"
+  query: "true"
+  want_error_code: rego_unsafe_var_error
+  want_error: "test-0.rego:4: rego_unsafe_var_error: var i is unsafe"

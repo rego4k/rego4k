@@ -46,7 +46,7 @@ private val Grammar.keyValueMembership: Parser<Term> by parser {
         val value = inOrder(space, char(','), space, comparison, space, keyword("in"), space).parse(key.nextInput) ?: return@Parser key
         val collection = comparison.parse(value.nextInput) ?: return@Parser key
         val args = listOf(key.payload, value.payload.val4, collection.payload)
-        Output(call("internal.member_3", args, location(input.offset)), collection.nextInput)
+        Output(call("internal.member_3", args, location(input.offset, collection.nextInput.offset)), collection.nextInput)
     }
 }
 internal val Grammar.comparison: Parser<Term> by parser {
@@ -58,7 +58,9 @@ internal val Grammar.sum: Parser<Term> by parser { binaryOperators(product, list
 internal val Grammar.product: Parser<Term> by parser { binaryOperators(unary, listOf("*" to "mul", "/" to "div", "%" to "rem")) }
 
 /** A term with no operators and no suffixes. */
-internal val Grammar.primary: Parser<Term> by parser { oneOf(templateString, scalar, variable, brackets, braces, parens) }
+internal val Grammar.primary: Parser<Term> by parser {
+    oneOf(located(templateString), located(scalar), variable, located(brackets), located(braces), parens)
+}
 
 /** `(t)`, or `(k, v in xs)`. */
 private val Grammar.parens: Parser<Term> by parser {

@@ -48,8 +48,8 @@ internal fun Grammar.binaryOperators(
             val afterOp = op.nextInput
             if (symbol == "|" && afterOp.offset < afterOp.value.length && afterOp.value[afterOp.offset] == '|') continue // `||` is not `|`
             val right = inOrder(space, operand).parse(afterOp) ?: continue
-            left = call(name, listOf(left, right.payload.second), location(input.offset))
             cur = right.nextInput
+            left = call(name, listOf(left, right.payload.second), location(input.offset, cur.offset))
             continue@next
         }
         break
@@ -72,7 +72,7 @@ internal val Grammar.unary: Parser<Term> by parser {
             }
             if (variable.parse(minus.nextInput) == null) return@Parser fail(minus.nextInput, "number")
             postfixTerm.parse(minus.nextInput)?.let { out ->
-                Output(call("minus", listOf(Scalar(Num.ZERO), out.payload), location(input.offset)), out.nextInput)
+                Output(call("minus", listOf(Scalar(Num.ZERO), out.payload), location(input.offset, out.nextInput.offset)), out.nextInput)
             }
         },
     )

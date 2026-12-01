@@ -1,5 +1,7 @@
 package rego4k.ast.terms
 
+import rego4k.ast.sources.Location
+
 import rego4k.ast.Expr
 
 /**
@@ -15,4 +17,7 @@ import rego4k.ast.Expr
  * Each item of [parts] is a literal String, a Term or an [rego4k.ast.Expr].
  * An [rego4k.ast.Expr] item is a placeholder with `with` modifiers.
  */
-data class TemplateString(val parts: List<Any /* String | Term | Expr */>) : Term
+data class TemplateString(val parts: List<Any /* String | Term | Expr */>, override val location: Location? = null) : Term {
+    override fun equals(other: Any?) = other is TemplateString && other.parts == parts
+    override fun hashCode() = parts.hashCode()
+}

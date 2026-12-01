@@ -1,5 +1,7 @@
 package rego4k.ast.terms
 
+import rego4k.ast.sources.Location
+
 import rego4k.values.Value
 
 /**
@@ -14,4 +16,7 @@ import rego4k.values.Value
  * ```
  * Refs also use a Scalar for each string key. For example, `input.user` has the path `[Scalar(Str("user"))]`.
  */
-data class Scalar(val value: Value) : Term
+data class Scalar(val value: Value, override val location: Location? = null) : Term {
+    override fun equals(other: Any?) = other is Scalar && other.value == value
+    override fun hashCode() = value.hashCode()
+}

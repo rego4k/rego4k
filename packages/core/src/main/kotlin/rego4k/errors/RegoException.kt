@@ -29,8 +29,14 @@ open class RegoException(
         const val BUILTIN = "eval_builtin_error"
         const val INTERNAL = "eval_internal_error"
 
-        private fun format(code: String, message: String, location: Location?, details: String?) =
-            (if (location != null) "$location: $code: $message" else "$code: $message") + (details?.let { "\n$it" } ?: "")
+        /**
+         * The text of an error, as OPA writes it. A parse error and a compile error (code `rego_...`) give the [Location.position]
+         * of the error. An error of an evaluation gives the string form of the location: in a query, the text of the term.
+         */
+        private fun format(code: String, message: String, location: Location?, details: String?): String {
+            val at = if (code.startsWith("rego_")) location?.position else location?.toString()
+            return (if (at != null) "$at: $code: $message" else "$code: $message") + (details?.let { "\n$it" } ?: "")
+        }
 
         fun parse(location: Location?, message: String) = RegoException(PARSE, message, location)
         fun conflict(location: Location?, message: String) = RegoException(CONFLICT, message, location)

@@ -1,5 +1,7 @@
 package rego4k.ast.terms
 
+import rego4k.ast.sources.Location
+
 import rego4k.values.RegoText
 import rego4k.values.Str
 
@@ -22,7 +24,29 @@ import rego4k.values.Str
  * - A call has the form `op(args)`, where `op` is the operator name. For example, `a + b` is `plus(a, b)`.
  * - Each other node shows the name of its class.
  */
-sealed interface Term
+sealed interface Term {
+    /**
+     * The location of the term in the source, or null for a term that the compiler made. As in OPA, the location of a
+     * term is the start of its first token. The location does not take part in `equals` and `hashCode`: two terms
+     * with the same content at different places are equal. `copy` keeps the location.
+     */
+    val location: Location?
+}
+
+/** This term at [location]. The parser gives each term its location with this function. */
+internal fun Term.at(location: Location?): Term = when (this) {
+    is Var -> copy(location = location)
+    is Scalar -> copy(location = location)
+    is Ref -> copy(location = location)
+    is Call -> copy(location = location)
+    is ArrayTerm -> copy(location = location)
+    is SetTerm -> copy(location = location)
+    is ObjectTerm -> copy(location = location)
+    is ArrayCompr -> copy(location = location)
+    is SetCompr -> copy(location = location)
+    is ObjectCompr -> copy(location = location)
+    is TemplateString -> copy(location = location)
+}
 
 /** OPA's name of the kind of a term (`ast.TypeName`), for error messages. For example `number`, `var` and `arraycomprehension`. */
 internal val Term.typeName: String

@@ -52,7 +52,7 @@ internal class PrintCalls(private val arity: (String) -> Int?) {
                 val errors = call.args.flatMap { arg ->
                     val vars = (arg as SetCompr).body.fold(mutableSetOf<String>()) { s, x -> safetyVars(x, s) }
                     vars.filter { !safe(it) && !isDeclared(it) }.sorted()
-                        .map { RegoException(RegoException.COMPILE, "var ${displayName(it)} is undeclared", e.location) }
+                        .map { RegoException(RegoException.COMPILE, "var ${displayName(it)} is undeclared", arg.location ?: e.location) }
                 }
                 if (errors.isNotEmpty()) return errors
             }

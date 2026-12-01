@@ -205,7 +205,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     }
 
     /** An argument of `print` in a set comprehension, as OPA does (`rewritePrintCalls`): `x` becomes `{$e0 | $e0 = x}`. */
-    private fun printArg(arg: Term, location: Location?): Term = fresh(arg).let { SetCompr(it, listOf(eq(it, arg, location))) }
+    private fun printArg(arg: Term, location: Location?): Term = fresh(arg).let { SetCompr(it, listOf(eq(it, arg, location)), arg.location) }
 
     /** True while the expansion is in the pattern of `some ... in`. */
     private var pattern = false
@@ -236,7 +236,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
                 if (replaced != null) callRecursive(replaced) else {
                     val call = Call(operator(t.op), t.args.map { callRecursive(it) }, t.location)
                     val out = fresh(call)
-                    support += Expr(TermExpr(Call(call.op, call.args + out, call.location)), location = location)
+                    support += Expr(TermExpr(Call(call.op, call.args + out, call.location)), location = call.location ?: location)
                     out
                 }
             }
@@ -245,9 +245,9 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
             is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
             // In an object literal with a scalar key two times, the last value replaces the first value, as in OPA.
             is ObjectTerm -> ObjectTerm(t.entries.associate { it }.map { (k, v) -> callRecursive(k) to callRecursive(v) })
-            is ArrayCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> ArrayCompr(h[0], b) }
-            is SetCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> SetCompr(h[0], b) }
-            is ObjectCompr -> comprehension(listOf(t.key, t.value), t.body, location) { h, b -> ObjectCompr(h[0], h[1], b) }
+            is ArrayCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> t.copy(head = h[0], body = b) }
+            is SetCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> t.copy(head = h[0], body = b) }
+            is ObjectCompr -> comprehension(listOf(t.key, t.value), t.body, location) { h, b -> t.copy(key = h[0], value = h[1], body = b) }
             is TemplateString -> callRecursive(templateCall(t))
             is Scalar -> t
         }

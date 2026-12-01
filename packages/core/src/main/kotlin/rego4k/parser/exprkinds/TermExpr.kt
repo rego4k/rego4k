@@ -27,6 +27,6 @@ internal val Grammar.termExpr: Parser<Term> by parser {
         }
         val right = inOrder(space, infixTerm).parse(at.copy(offset = o + if (op == "assign") 2 else 1))
             ?: return@Parser fail(at, "term")
-        Output(call(op, listOf(left.payload, right.payload.second), location(input.offset)), right.nextInput)
+        Output(call(op, listOf(left.payload, right.payload.second), location(input.offset, right.nextInput.offset)), right.nextInput)
     }
 }

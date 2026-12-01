@@ -1,5 +1,8 @@
 package rego4k.ast.terms
 
+import rego4k.ast.sources.Location
+import java.util.Objects
+
 /**
  * A reference. It is a [head] followed by a [path] of keys. Each key uses a dot or brackets.
  *
@@ -12,9 +15,12 @@ package rego4k.ast.terms
  * ```
  * Call operators are also refs, for example `count` and `data.lib.check`.
  */
-data class Ref(val head: Term, val path: List<Term>) : Term {
+data class Ref(val head: Term, val path: List<Term>, override val location: Location? = null) : Term {
+    override fun equals(other: Any?) = other is Ref && other.head == head && other.path == path
+    override fun hashCode() = Objects.hash(head, path)
+
     /** Returns this ref with one more key. For example, `input.user` + `"name"` gives `input.user.name`. */
-    fun append(t: Term) = Ref(head, path + t)
+    fun append(t: Term) = copy(path = path + t)
     /**
      * If the head is a plain variable (`input`, `data`, a local variable or a rule name), this is the head.
      * Otherwise, it is null.

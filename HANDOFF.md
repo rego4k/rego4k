@@ -178,8 +178,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   an engine, by name), `BuiltinContext`, `BuiltinException`, `OperandTypeException` and `BuiltinHalt`.
   `Arguments.kt` holds the functions that read the arguments of a builtin, for example `args.str(0)`.
   - A later builtin in `Builtins` replaces an earlier builtin with the same name.
-- `ast/`: one file for each node class. `ast/sources/` has `Location` and `Span`. `ast/traversals/` has `Nodes.kt`
+- `ast/`: one file for each node class. `ast/sources/` has `Location`, `Span` and `Comment`. `ast/traversals/` has `Nodes.kt`
   (`Rule.terms()` and `Rule.exprs()`: each term and each expression of a rule) and `Vars.kt` (the vars of terms and expressions).
+  - Each term has a `location`, as in OPA: the start of its first token, and its source text. The parser sets it.
+    The location does not take part in `equals` and `hashCode`, so the compiler can compare terms. `copy` keeps it.
+  - An error of an evaluation in a query gives the text of the term, for example `x / 0: eval_builtin_error: ...`.
+    A parse error and a compile error give `row:col` in a query (`Location.position`), as in OPA.
 - `parser/`: The parser4k grammar. `grammar/` has `RegoParser` (the entry points), `Grammar`, `Lexical.kt` and `Annotations.kt`.
   - `parser/`, `parser/terms/` and `parser/exprkinds/` have the same structure as the AST packages. The parser for an
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
@@ -212,8 +216,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - The compiler has stages in the order of the stages of OPA. A stage with an error stops the compile. Thus a program
     with more than one error gets the error code of OPA. The KDoc of `Compiler` lists the stages.
   - `checks/`: the static checks of OPA. Each check gives a list of errors.
-    - `Errors.kt`: `CompileErrors` collects the errors of the stages. OPA sorts the errors by location (row, then column).
-      rego4k throws the first error. Some errors (for example "declared var x unused") do not stop the compile.
+    - `Errors.kt`: `CompileErrors` collects the errors of the stages. OPA sorts the errors by location (row, then column),
+      and then by their text. rego4k throws the first error. Some errors (for example "declared var x unused") do not stop the compile.
     - `LocalVars.kt`: the declarations of local vars ("var x referenced above", "declared var x unused", ...).
     - `RuleConflicts.kt`: rules that conflict (`checkRuleConflicts` in OPA).
     - `FunctionCalls.kt`: calls with the wrong number of arguments.

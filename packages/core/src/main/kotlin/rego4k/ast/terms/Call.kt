@@ -2,6 +2,7 @@ package rego4k.ast.terms
 
 import rego4k.ast.*
 import rego4k.ast.sources.Location
+import java.util.Objects
 
 /**
  * A call of a builtin or a user-defined function.
@@ -20,7 +21,10 @@ import rego4k.ast.sources.Location
  *
  * As in OPA, the [location] of a call is the start of its term: the operator of `count(xs)`, and the left operand of `a + b`.
  */
-data class Call(val op: Ref, val args: List<Term>, val location: Location? = null) : Term {
+data class Call(val op: Ref, val args: List<Term>, override val location: Location? = null) : Term {
+    override fun equals(other: Any?) = other is Call && other.op == op && other.args == args
+    override fun hashCode() = Objects.hash(op, args)
+
     /** The dotted name of the operator, for example `"count"`, `"plus"` or `"data.lib.check"`. */
     val opName: String get() = refToName(op)
 }

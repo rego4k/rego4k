@@ -214,8 +214,11 @@ private fun headVars(t: Term, out: MutableSet<String>) {
 
 internal fun isWildcard(name: String) = name == "_" || name.startsWith("\$_")
 
-/** A var that the compiler made, for example a lifted function parameter (`$arg0`). A wildcard is not generated. */
-private fun isGenerated(name: String) = name.startsWith("$") && !isWildcard(name)
+/**
+ * A var that the compiler made, for example a lifted function parameter (`$arg0`). A wildcard is not generated.
+ * As in OPA (`Var.IsGenerated`), a var of the source whose name starts with `__local` is generated too.
+ */
+private fun isGenerated(name: String) = (name.startsWith("$") && !isWildcard(name)) || displayName(name).startsWith("__local")
 
 /** The name of a var in an error: `_` for a wildcard, and the name without the unique suffix of a nested local (`x$3` is `x`). */
 internal fun displayName(name: String) = if (isWildcard(name)) "_" else name.substringBefore('$')

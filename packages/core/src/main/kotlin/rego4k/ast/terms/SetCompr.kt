@@ -1,5 +1,8 @@
 package rego4k.ast.terms
 
+import rego4k.ast.sources.Location
+import java.util.Objects
+
 import rego4k.ast.*
 import rego4k.parser.body
 
@@ -12,4 +15,7 @@ import rego4k.parser.body
  * # every role anyone has
  * ```
  */
-data class SetCompr(val head: Term, val body: Body) : Term
+data class SetCompr(val head: Term, val body: Body, override val location: Location? = null) : Term {
+    override fun equals(other: Any?) = other is SetCompr && other.head == head && other.body == body
+    override fun hashCode() = Objects.hash(head, body)
+}

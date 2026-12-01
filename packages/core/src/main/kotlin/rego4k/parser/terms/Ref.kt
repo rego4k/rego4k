@@ -15,6 +15,7 @@ import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.TemplateString
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.ast.terms.at
 import rego4k.ast.terms.typeName
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.anyWord
@@ -38,13 +39,13 @@ internal val Grammar.postfixTerm: Parser<Term> by parser {
         while (true) {
             val s = suffix.parse(cur) ?: break
             t = when (val sx = s.payload) {
-                is Suffix.Path -> if (t is Ref) t.append(sx.term) else Ref(t, listOf(sx.term))
+                is Suffix.Path -> (if (t is Ref) t.append(sx.term) else Ref(t, listOf(sx.term))).at(location(input.offset, s.nextInput.offset))
                 is Suffix.Args -> {
                     // As in OPA, any term with a path can be an operator (`input[0](1)`), but args cannot come after a call.
                     if (t is Call) break
                     val op = t as? Ref ?: Ref(t, emptyList())
                     if (op == Ref(Var("set"), emptyList()) && sx.args.isEmpty()) SetTerm(emptyList())
-                    else Call(op, sx.args, location(input.offset))
+                    else Call(op, sx.args, location(input.offset, s.nextInput.offset))
                 }
             }
             cur = s.nextInput
@@ -78,7 +79,7 @@ private sealed interface Suffix {
 
 private val Grammar.suffix: Parser<Suffix> by parser {
     oneOf(
-        inOrder(char('.'), anyWord).map { (_, name) -> Suffix.Path(Scalar(Str(name))) },
+        inOrder(char('.'), located(anyWord.map { Scalar(Str(it)) })).map { (_, key) -> Suffix.Path(key) },
         inOrder(char('['), space, ref { infixTerm }, space, token("]")).map { (_, _, key, _, _) -> Suffix.Path(key) },
         inOrder(char('('), space, commaList(ref { term }), space, token(")")).map { (_, _, args, _, _) -> Suffix.Args(args) },
     )

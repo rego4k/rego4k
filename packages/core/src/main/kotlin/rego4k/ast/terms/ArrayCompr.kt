@@ -1,5 +1,8 @@
 package rego4k.ast.terms
 
+import rego4k.ast.sources.Location
+import java.util.Objects
+
 import rego4k.ast.*
 import rego4k.parser.body
 
@@ -14,4 +17,7 @@ import rego4k.parser.body
  * # ArrayCompr(head = u.name, body = [SomeIn(value = u, collection = input.users), TermExpr(u.active)])
  * ```
  */
-data class ArrayCompr(val head: Term, val body: Body) : Term
+data class ArrayCompr(val head: Term, val body: Body, override val location: Location? = null) : Term {
+    override fun equals(other: Any?) = other is ArrayCompr && other.head == head && other.body == body
+    override fun hashCode() = Objects.hash(head, body)
+}

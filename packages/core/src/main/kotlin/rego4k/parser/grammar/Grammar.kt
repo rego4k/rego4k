@@ -5,7 +5,10 @@ import parser4k.Output
 import parser4k.Parser
 import parser4k.inOrder
 import rego4k.errors.RegoException
+import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.ast.terms.at
+import java.nio.CharBuffer
 import java.util.IdentityHashMap
 import kotlin.reflect.KProperty
 import rego4k.ast.sources.Comment
@@ -79,6 +82,14 @@ internal class Grammar(val file: String, val src: String) {
         val starts = mutableListOf(0)
         src.forEachIndexed { i, c -> if (c == '\n') starts += i + 1 }
         starts.toIntArray()
+    }
+
+    /** The location of the source text from [start] to [end], with the text. */
+    fun location(start: Int, end: Int): Location = location(start).copy(text = CharBuffer.wrap(src, start, end))
+
+    /** [parser] with the location of each term that it reads (see [Term.location]). */
+    fun located(parser: Parser<Term>): Parser<Term> = Parser { input ->
+        parser.parse(input)?.let { Output(it.payload.at(location(input.offset, it.nextInput.offset)), it.nextInput) }
     }
 
     fun location(offset: Int): Location {
