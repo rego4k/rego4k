@@ -32,7 +32,7 @@ object RegoParser {
 
     /**
      * Parses a module, but not its `# METADATA` blocks: they stay comments, as in OPA's `ast.ParseModule`.
-     * Thus a block with an error is not a parse error. `rego.parse_module` uses this function.
+     * Thus a block with an error is not a parse error. `rego.parse_module` and `Rego` with `MetadataBlocks.COMMENTS` use this function.
      */
     fun parseModuleWithoutAnnotations(source: String, file: String): Module = Grammar(file, source).parseModule(null)
 

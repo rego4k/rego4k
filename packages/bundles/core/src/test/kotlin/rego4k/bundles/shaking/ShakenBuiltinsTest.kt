@@ -2,6 +2,7 @@ package rego4k.bundles.shaking
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import rego4k.MetadataBlocks
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.bundleOf
@@ -50,6 +51,12 @@ class ShakenBuiltinsTest {
         val yaml = "package authz\n\nallow := data.limits.max\n"
         assertEquals(setOf("yaml.unmarshal"), builtins("authz/policy.rego" to yaml, "limits/data.yaml" to "max: 3\n"))
         assertEquals(emptySet<String>(), builtins("authz/policy.rego" to yaml, "limits/data.json" to "{\"max\": 3}"))
+    }
+
+    @Test
+    fun `with MetadataBlocks COMMENTS, a METADATA block does not need yaml unmarshal`() {
+        val metadata = "package authz\n\n# METADATA\n# title: Allow\nallow := true\n"
+        assertEquals(emptySet<String>(), bundleOf(mapOf("authz/policy.rego" to metadata)).shake(Rego(all, MetadataBlocks.COMMENTS), "authz/allow").builtins)
     }
 
     @Test

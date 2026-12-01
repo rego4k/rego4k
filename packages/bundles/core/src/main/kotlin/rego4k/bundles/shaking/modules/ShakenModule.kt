@@ -19,7 +19,7 @@ import rego4k.ast.traversals.terms
  * 3. Each kept rule, with the comments above it, in the order of the file. These are the comments after the line where
  *    the statement before the rule ends, for example a `# METADATA` block. See [commentsBefore].
  *    As in OPA, a `# METADATA` block in the body of a rule belongs to the next rule. The text keeps each block with
- *    the rule that it belongs to. See [MetadataBlocks].
+ *    the rule that it belongs to. See [MetadataBlocksInBodies].
  *
  * The text does not depend on the rules that are not kept. Thus a change to an unreachable rule does not change it.
  */
@@ -29,7 +29,7 @@ internal fun shakenSource(file: RegoFile, module: Module, kept: Set<Span>, keepP
     if (rules.isEmpty() && !keepPackage) return null
     val names = rules.flatMap { rule -> rule.terms().filterIsInstance<Var>().map { it.name } }.toSet()
     val imports = module.imports.filter { it.changesLanguage() || it.name() in names }
-    val blocks = MetadataBlocks(source, module, kept)
+    val blocks = MetadataBlocksInBodies(source, module, kept)
     val parts = listOf(source.substring(0, module.packageSpan!!.end)) +
         listOfNotNull(imports.joinToString("\n") { source.substring(it.span!!) }.ifEmpty { null }) +
         rules.map { blocks.moved(it) + blocks.withoutRemovedBlocks(commentsBefore(source, module, it.span!!.start), it.span!!.end) }

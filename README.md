@@ -133,6 +133,17 @@ uses `yaml.unmarshal` if the engine has it:
   `rego4k-builtins-yaml`. The annotations do not disappear silently.
 - `http.send` decodes YAML responses with it. Without it, the body is not decoded.
 
+An application whose policies have `# METADATA` blocks, but do not read them, can parse them as comments:
+
+```kotlin
+val rego = Rego(Builtins.stdlib, MetadataBlocks.COMMENTS)
+```
+
+Then the engine needs no YAML. The option is explicit, because a policy that reads its annotations gives a different
+result without them: `rego.metadata.rule()` gives `{}`, and `rego.metadata.chain()` gives no annotations. OPA's parser has
+the same option (`ProcessAnnotation`). The annotations have no other effect in rego4k: the compiler does not use the
+`schemas` of an annotation, and tree shaking keeps a block as a comment.
+
 ### The parser uses parser4k
 
 The parser uses [parser4k](https://github.com/fork-handles/forkhandles/tree/trunk/parser4k) combinators, not a
@@ -280,15 +291,10 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-bundles-signing` now. Move
    them to a module that bundle signing and decision signing can both use. Compare the format with existing formats,
    for example in-toto attestations and DSSE envelopes, before you choose.
-7. **Parse without `# METADATA`.** Today a module with a `# METADATA` block needs the `yaml.unmarshal` builtin
-   (`rego4k-builtins-yaml`, with snakeyaml), or the parser gives an error. Add an option to the parser that skips the
-   annotations: the blocks stay comments, and `rego.metadata.rule()` and `rego.metadata.chain()` give no annotations.
-   Then an application whose policies have annotations, but that does not use them, needs no YAML dependency. The
-   option must be explicit, because a policy that reads its annotations gives a different result without them.
-8. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
+7. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
-9. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+8. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 

@@ -27,7 +27,7 @@ import rego4k.ast.sources.Span
  *
  * A block is the comment `# METADATA` and the comments in column 1 on the rows below it, up to the next `# METADATA`.
  */
-internal class MetadataBlocks(private val source: String, private val module: Module, private val kept: Set<Span>) {
+internal class MetadataBlocksInBodies(private val source: String, private val module: Module, private val kept: Set<Span>) {
     private val lines = source.split('\n')
     private val lineStarts = lines.runningFold(0) { start, line -> start + line.length + 1 }
 

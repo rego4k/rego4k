@@ -47,7 +47,7 @@ internal object Annotations {
         val location = block[0].location
         val yaml = block.drop(1).joinToString("") { it.text.removePrefix(" ") + "\n" }
         if (yaml.isBlank()) throw RegoException.parse(location, "expected METADATA block, found whitespace")
-        if ("yaml.unmarshal" !in builtins) throw RegoException.parse(location, "METADATA needs the yaml.unmarshal builtin (rego4k-builtins-yaml)")
+        if ("yaml.unmarshal" !in builtins) throw RegoException.parse(location, "METADATA needs the yaml.unmarshal builtin (rego4k-builtins-yaml), or MetadataBlocks.COMMENTS")
         val parsed = try {
             BuiltinContext(builtins).call("yaml.unmarshal", Str(yaml))
         } catch (e: BuiltinException) {

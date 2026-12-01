@@ -47,6 +47,8 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - `./gradlew -q regoEval -Pq='<query>'` evaluates a query with strict errors.
 - Only `rego4k-builtins-re2` depends on re2j.
 - Only `rego4k-builtins-yaml` depends on `snakeyaml-engine` (CVE surface). The parser reads `# METADATA` with the `yaml.unmarshal` builtin of the engine, so annotations need that module.
+  `Rego(builtins, MetadataBlocks.COMMENTS)` parses the blocks as comments (`RegoParser.parseModuleWithoutAnnotations`), with no YAML.
+  Only `rego.metadata.*` and tree shaking read annotations. The compiler does not use `schemas` or `entrypoint`.
 - Some builtins are partial ports by intention. They pass the suite, but they are not complete re-implementations:
   - graphql.*: The gqlparser parser, the query validation (the walker and the 27 default rules, with all errors and suggestions)
     and the schema validation (`graphql/schema/validation/`, a port of `validator/schema.go`) are complete.
@@ -86,7 +88,8 @@ The modules are:
   documents of an application that uses an http4k `Json`. It holds the Jackson, Gson and Moshi round-trip tests.
 - `packages/builtins/yaml` (`rego4k-builtins-yaml`): `Builtins.yaml` (`yaml.unmarshal`, `yaml.marshal`, `yaml.is_valid`), with snakeyaml.
   - Other code uses `yaml.unmarshal` through `BuiltinContext.call` if the engine has it: the parser for `# METADATA`
-    (without it, a block is a parse error), `rego.parse_module`, and `http.send` for YAML responses (without it, no decode).
+    (without it, a block is a parse error, unless `MetadataBlocks.COMMENTS`), and `http.send` for YAML responses (without it, no decode).
+    `rego.parse_module` does not read annotations, so it does not call `yaml.unmarshal`.
   - The full OPA library is `Builtins.stdlib + Builtins.yaml`. The conformance tests and the bench use it.
 - `packages/builtins/re2` (`rego4k-builtins-re2`): `Builtins.re2`, the builtins that compile a regex, with re2j (RE2) as the engine.
   - `Builtins.stdlib` uses `java.util.regex`. Its syntax, its semantics and its running time are not Go's. With
@@ -126,7 +129,7 @@ The modules are:
     - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
       The walk uses a stack of iterators, not a recursion, so a long chain of rules does not overflow the stack.
     - `modules/` makes the shaken modules. `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its
-      comments, and the imports that it uses. `MetadataBlocks.kt` and `MetadataChains.kt` keep the `# METADATA` blocks that the kept rules need.
+      comments, and the imports that it uses. `MetadataBlocksInBodies.kt` and `MetadataChains.kt` keep the `# METADATA` blocks that the kept rules need.
     - `datafiles/` makes the shaken data files. They keep only the reachable data.
   - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.

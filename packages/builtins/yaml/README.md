@@ -15,6 +15,7 @@ val rego = Rego(Builtins.stdlib + Builtins.yaml)
 
 Other parts of rego4k use `yaml.unmarshal` if the engine has it:
 - The parser reads `# METADATA` annotation blocks with it. Without it, a block is a parse error that names `rego4k-builtins-yaml`.
+  With `Rego(builtins, MetadataBlocks.COMMENTS)`, the blocks stay comments and the parser does not need it.
 - `http.send` decodes YAML responses with it. Without it, `http.send` does not decode the body.
 - `rego4k-bundles-core` reads `data.yaml` and `data.yml` files with it, and tree shaking writes them with `yaml.marshal`.
 - `rego4k-bundles-signing` hashes the JSON text of a YAML data file. Thus the text of each number must be the text of OPA.

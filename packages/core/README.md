@@ -46,7 +46,8 @@ graph TD
 
 - `rego4k` is the package of `Rego`, the entry point. No package uses it.
 - `compiled` is `compiler/compiled/`: the output of the compiler. The evaluator uses it, and not the compiler itself.
-- The parser uses `builtins` to call `yaml.unmarshal` for a `# METADATA` block.
+- The parser uses `builtins` to call `yaml.unmarshal` for a `# METADATA` block. With `MetadataBlocks.COMMENTS`, the blocks
+  stay comments, and the parser does not call it.
 - The compiler does not call builtins. The evaluator does. The compiler examines the calls of builtins with their `types`.
 
 ## Why it is a separate module

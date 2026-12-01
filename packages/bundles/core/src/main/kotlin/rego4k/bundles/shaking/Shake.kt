@@ -48,6 +48,10 @@ import rego4k.bundles.shaking.modules.shakenSource
  * Use the builtins of [rego] for the bundle: the parser needs `yaml.unmarshal` for `# METADATA` blocks,
  * and YAML data files need `yaml.unmarshal` and `yaml.marshal`.
  *
+ * Shake the bundle with the same `MetadataBlocks` option as the engine that uses the shaken bundle. With
+ * `MetadataBlocks.COMMENTS`, the rules have no annotations, so tree shaking does not move a block to the rule that it
+ * belongs to (see [rego4k.bundles.shaking.modules.MetadataBlocksInBodies]). A block is then a comment like each other comment.
+ *
  * If a kept rule calls `rego.metadata.chain()`, the shaken bundle also keeps the package annotations that the chain
  * can include. See [chainPackageDeclarations].
  */

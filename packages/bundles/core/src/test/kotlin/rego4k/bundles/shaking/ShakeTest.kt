@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import rego4k.MetadataBlocks
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
@@ -197,6 +198,15 @@ class ShakeTest {
         assertEquals(setOf(RegoFileName("authz/policy.rego"), RegoFileName("lib/empty.rego")), shaken.modules.keys)
         assertEquals(RegoFile("package lib.empty\n"), shaken.modules[RegoFileName("lib/empty.rego")])
         assertEquals(Obj.of("empty" to Obj.EMPTY), shaken.compile(rego).eval("data.authz.allow"))
+    }
+
+    @Test
+    fun `with MetadataBlocks COMMENTS, a METADATA block is a comment, and it does not move to the rule below it`() {
+        val policy = "package authz\n\nunused if {\n\tinput.x\n# METADATA\n# title: Allow\n}\n\nallow := rego.metadata.rule()\n"
+        val comments = Rego(Builtins.stdlib, MetadataBlocks.COMMENTS)
+        val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(comments, "authz/allow").bundle
+        assertEquals(RegoFile("package authz\n\nallow := rego.metadata.rule()\n"), shaken.modules[RegoFileName("authz/policy.rego")])
+        assertEquals(Obj.EMPTY, shaken.compile(comments).eval("data.authz.allow"))
     }
 
     @Test

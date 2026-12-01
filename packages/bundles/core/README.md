@@ -24,6 +24,9 @@ A bundle can have `policy.wasm` files, as `opa build -t wasm` writes them. rego4
 and it checks the `wasm` entries of the manifest as OPA does.
 
 YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [`rego4k-builtins-yaml`](../../builtins/yaml/README.md).
+With `Rego(builtins, MetadataBlocks.COMMENTS)`, the `# METADATA` blocks stay comments and need no builtin.
+Shake a bundle with the same option as the engine that uses the shaken bundle: with `COMMENTS`, tree shaking does not
+move a block to the rule that it belongs to.
 
 ## Tree shaking
 

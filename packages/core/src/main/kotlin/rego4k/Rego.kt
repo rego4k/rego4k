@@ -25,8 +25,11 @@ import rego4k.types.Type
  * val policy = rego.compile(mapOf(RegoFileName("policy.rego") to RegoFile(source)))
  * val allowed = policy.eval("data.example.allow", input = Obj.of("user" to Str("bob")))
  * ```
+ *
+ * [metadataBlocks] tells the parser what to do with a `# METADATA` block. By default, it reads the annotations of the block,
+ * with the `yaml.unmarshal` builtin. With [MetadataBlocks.COMMENTS], the blocks stay comments and the engine needs no YAML.
  */
-class Rego(builtins: Builtins = Builtins.NONE) {
+class Rego(builtins: Builtins = Builtins.NONE, private val metadataBlocks: MetadataBlocks = MetadataBlocks.ANNOTATIONS) {
 
     /**
      * The builtins of the engine: the [builtins] that you give, and `rego.metadata.chain` and `rego.metadata.rule`.
@@ -41,11 +44,17 @@ class Rego(builtins: Builtins = Builtins.NONE) {
     private fun outsideRule(name: String): Nothing =
         throw BuiltinException("the $name function must only be called within the scope of a rule")
 
-    /** Parses and compiles [modules]. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-builtins-yaml`). */
+    /** Parses and compiles [modules]. See [parse] for the `# METADATA` blocks. */
     fun compile(modules: Map<RegoFileName, RegoFile>): Policy = compileModules(modules.map { (name, file) -> parse(name, file) })
 
-    /** Parses one module. `# METADATA` blocks need the `yaml.unmarshal` builtin (`rego4k-builtins-yaml`). */
-    fun parse(name: RegoFileName, file: RegoFile): Module = RegoParser.parseModule(file.source, name.value, builtins)
+    /**
+     * Parses one module. With [MetadataBlocks.ANNOTATIONS], a `# METADATA` block needs the `yaml.unmarshal` builtin
+     * (`rego4k-builtins-yaml`). With [MetadataBlocks.COMMENTS], a block stays a comment.
+     */
+    fun parse(name: RegoFileName, file: RegoFile): Module = when (metadataBlocks) {
+        MetadataBlocks.ANNOTATIONS -> RegoParser.parseModule(file.source, name.value, builtins)
+        MetadataBlocks.COMMENTS -> RegoParser.parseModuleWithoutAnnotations(file.source, name.value)
+    }
 
     fun compileModules(modules: List<Module>): Policy = Policy(compiler().compile(modules))
 
