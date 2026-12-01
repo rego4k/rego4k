@@ -201,7 +201,7 @@ The modules are:
     cases and for each group of categories, with `thresholds.txt`. It also fails for a wrong result of rego4k.
   - The margins find large changes only, about 1.6 times slower on a machine with a low load. Before `benchGate` can
     run, `./gradlew benchPrepare` must write the cases to `build/bench/`.
-  - Finding (2026-12-01): rego4k on HotSpot takes 0.69 to 0.87 of the time of native OPA, not 0.27 as in the last full
+  - Finding (2026-12-01): rego4k on HotSpot takes 0.51 to 0.87 of the time of native OPA, not 0.27 as in the last full
     run of the README. A bisect with an interleaved bench (rego4k only, every 20th case) found commit `4e0921c`
     ("Exclude the rules that OPA's rule index excludes"): it made rego4k 2.5 times slower than its parent. The parent
     was 1.3 times slower than `9faef6c` (2026-11-29). `indexKeeps` (`evaluator/rules/RuleIndex.kt`) walks all the
