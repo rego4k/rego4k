@@ -1,13 +1,21 @@
 package rego4k.parser
 
+import rego4k.ast.Expr
+import rego4k.ast.exprkinds.Not
+import rego4k.ast.exprkinds.SomeDecl
+import rego4k.ast.exprkinds.SomeIn
+import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.ast.terms.text
 import rego4k.ast.terms.typeName
 import rego4k.errors.RegoException
 import rego4k.values.Str
 import parser4k.Input
+import parser4k.Output
 import parser4k.Parser
 import parser4k.char
 import parser4k.inOrder
@@ -26,6 +34,7 @@ import rego4k.parser.grammar.Annotations
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.anyWord
 import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
@@ -42,6 +51,7 @@ internal fun Grammar.parseModule(builtins: Builtins?): Module {
         packageDecl.parse(input)?.also { packageSpan = Span(input.offset, it.nextInput.offset) }
     }
     val (ref, statements) = parseAll(inOrder(pkg, zeroOrMore(inOrder(space, statement).map { (_, s) -> s }))).let { (ref, s) -> ref to s.flatten() }
+    misplacedErrors(statements.filterIsInstance<Misplaced>())?.let { throw it }
     // A rule of a more body has no span and no annotations. The block above the statement belongs to the first rule.
     val annotations: Map<Any, List<Annotations.Block>> = builtins?.let { annotations(listOf(packageSpan!!) + statements.filter { it !is Rule || it.span != null }, it) } ?: emptyMap()
     return Module(
@@ -57,12 +67,62 @@ internal fun Grammar.parseModule(builtins: Builtins?): Module {
 /**
  * Throws OPA's error for a module that does not start with `package`. The first statement starts at [first].
  * As in OPA, a module without statements is empty. If the statements have a parse error, that error comes first.
- * If not, the error is "package expected". As in OPA, a statement can be a body here, for example `q`.
+ * If not, the error is "package expected", then the errors of the [Misplaced] statements after the first statement.
  */
 private fun Grammar.missingPackage(first: Int): Nothing {
     if (first >= src.length) throw RegoException.parse(Location(file, 0, 0), "empty module")
-    parseAll(zeroOrMore(inOrder(space, oneOf(statement, body.map { listOf(it) }))))
-    throw RegoException.parse(location(first), "package expected")
+    val statements = parseAll(zeroOrMore(inOrder(space, statement).map { (_, s) -> s }))
+    val misplaced = statements.drop(1).flatten().filterIsInstance<Misplaced>()
+    throw RegoException.parse(location(first), "package expected").with(misplacedErrors(misplaced)?.errors.orEmpty())
+}
+
+/**
+ * A statement that OPA reads, but that cannot be in a module: a body, or a `package` after the first statement.
+ * OPA gives its error after it reads all the statements, without the line of the source.
+ */
+private class Misplaced(val location: Location, val message: String)
+
+/** The errors of the [misplaced] statements as one exception, or null if there are none. */
+private fun misplacedErrors(misplaced: List<Misplaced>): RegoException? =
+    misplaced.map { RegoException.parse(it.location, it.message) }.takeIf { it.isNotEmpty() }?.let { it.first().with(it.drop(1)) }
+
+/** `package` after the first statement. */
+private val Grammar.misplacedPackage: Parser<Misplaced> by parser {
+    Parser { input -> packageDecl.parse(input)?.let { Output(Misplaced(location(input.offset), "unexpected package"), it.nextInput) } }
+}
+
+/** A body as a statement: expressions with `;` between them. OPA cannot make a rule of it in a module of Rego v1. */
+private val Grammar.bodyStatement: Parser<Misplaced> by parser {
+    Parser { input ->
+        inOrder(expr, zeroOrMore(inOrder(lineSpace, char(';'), space, expr).map { (_, _, _, e) -> e })).parse(input)?.let {
+            val (first, more) = it.payload
+            Output(Misplaced(location(input.offset), bodyStatementError(listOf(first) + more)), it.nextInput)
+        }
+    }
+}
+
+/** OPA's error for a body as a statement of a module: the error of `ParseRuleFromBody`, or of the checks of Rego v1. */
+private fun bodyStatementError(body: List<Expr>): String {
+    val e = body.singleOrNull() ?: return "multiple expressions cannot be used for rule head"
+    if (e.with.isNotEmpty()) return "expressions using with keyword cannot be used for rule head"
+    return when (val kind = e.kind) {
+        is Not -> "negated expressions cannot be used for rule head"
+        is SomeDecl, is SomeIn -> "'some' declarations cannot be used for rule head"
+        is TermExpr -> termStatementError(kind.term)
+        else -> "expression cannot be used for rule head"
+    }
+}
+
+/**
+ * OPA's error for a term as a statement. A ref with two keys or more is a rule without a value. A shorter ref is a
+ * partial set rule without `contains`. `input` and `data` are refs. An operator is a call of a builtin.
+ */
+private fun termStatementError(t: Term): String = when {
+    t is Call && (t.opName == "eq" || t.opName == "assign") -> "${t.args[0].typeName} cannot be used for rule name"
+    t is Call -> "rule name conflicts with built-in function"
+    t is Ref && t.path.size >= 2 -> if (t.head is Var) "rule must have value assignment and/or body declaration" else "invalid rule head: ${t.text()}"
+    t is Ref || (t is Var && t.name in setOf("input", "data")) -> "`contains` keyword is required for partial set rules"
+    else -> "${t.typeName} cannot be used for rule name"
 }
 
 /**
@@ -118,13 +178,19 @@ private val Grammar.packageKey: Parser<Term> by parser {
     )
 }
 
-/** An [Import], a default [Rule], or the rules of [definedRules]. As in OPA, a keyword cannot be the name of a rule. */
+/**
+ * An [Import], a default [Rule], the rules of [definedRules], or a [Misplaced] statement. As in OPA, a keyword cannot be
+ * the name of a rule.
+ */
 private val Grammar.statement: Parser<List<Any>> by parser {
-    val statement = oneOf(importDecl.map { listOf(it) }, defaultRule.map { listOf(it) }, definedRules)
+    val declaration = oneOf(importDecl.map { listOf(it) }, defaultRule.map { listOf(it) }, definedRules, misplacedPackage.map { listOf(it) })
     Parser { input ->
         statementStarts += input.offset
         checkKeywordRuleName(input.offset, default = false)
-        statement.parse(input)
+        val (out, reached) = failuresOf { declaration.parse(input) }
+        // As in OPA, a body is a statement only if the declarations failed before the token after it, and so had no error.
+        out ?: bodyStatement.parse(input)?.takeIf { (reached ?: input.offset) <= space.parse(it.nextInput)!!.nextInput.offset }
+            ?.let { Output(listOf(it.payload), it.nextInput) }
     }
 }
 

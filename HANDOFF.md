@@ -217,6 +217,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `Grammar.speculative` forgets the failures of a form that OPA tries and does not keep, for example braces after
       `if` that do not hold a set.
     A module without `package` is "empty module" or "package expected", but a parse error of its statements comes first.
+    As in OPA's `parseModule`, a body or a second `package` can be a statement (`Misplaced` in `Module.kt`). After the
+    parse, each such statement is an error, for example "var cannot be used for rule name".
     `Annotations.kt` finds the `# METADATA` blocks in the comments as OPA does. A block belongs to the first
     statement below its first row, and its scope must fit that statement.
 - `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with

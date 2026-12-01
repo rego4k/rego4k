@@ -166,6 +166,15 @@ internal class Grammar(val file: String, val src: String) {
     /** The record of the furthest failure, which [speculative] restores. */
     private class Failure(val offset: Int, val expected: String, val message: String?, val notes: List<String>, val firstNoteFromPart: Boolean)
 
+    /**
+     * The result of [parse], and the offset of its furthest failure if it is the [furthest] failure of the parse, or else null.
+     */
+    fun <T> failuresOf(parse: () -> T?): Pair<T?, Int?> {
+        val failures = furthestFailures
+        val out = parse()
+        return out to furthest.takeIf { furthestFailures != failures }
+    }
+
     /** [parser], with OPA's [note] for its failure if a part of it failed at the [furthest] offset. */
     fun <T> noted(parser: Parser<T>, note: String): Parser<T> = Parser { input ->
         val failures = furthestFailures

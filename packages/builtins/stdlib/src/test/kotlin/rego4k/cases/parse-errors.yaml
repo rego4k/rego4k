@@ -156,3 +156,58 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:4: rego_parse_error: unexpected eof token\n\t  input.foo\n\t          ^"
+- note: "parse-errors/a var as a statement cannot be the name of a rule, and each such statement is an error"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nx\\ny\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: var cannot be used for rule name\na.rego:3: rego_parse_error: var cannot be used for rule name"
+- note: "parse-errors/a module without package gives the errors of its statements after the first"
+  query: "x := rego.parse_module(\"a.rego\", \"1%41{data.p.base}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:1: rego_parse_error: package expected\na.rego:1: rego_parse_error: set cannot be used for rule name"
+- note: "parse-errors/a ref with two keys as a statement is a rule without a value"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np.q.r\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: rule must have value assignment and/or body declaration"
+- note: "parse-errors/a ref with one key as a statement is a partial set rule without contains"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\ninput.x\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: `contains` keyword is required for partial set rules"
+- note: "parse-errors/an operator as a statement is a call of a builtin"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\n1 == 1\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: rule name conflicts with built-in function"
+- note: "parse-errors/two expressions as a statement cannot be a rule"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nx; y\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: multiple expressions cannot be used for rule head"
+- note: "parse-errors/a negated expression as a statement cannot be a rule"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nnot x\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: negated expressions cannot be used for rule head"
+- note: "parse-errors/an expression with a with modifier as a statement cannot be a rule"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nx with input as 1\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: expressions using with keyword cannot be used for rule head"
+- note: "parse-errors/some as a statement cannot be a rule"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nsome x\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: 'some' declarations cannot be used for rule head"
+- note: "parse-errors/a package after the first statement is unexpected"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := 1\\npackage q\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: unexpected package"
+- note: "parse-errors/a body is not a statement after a rule that has an error"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np contains [x1, x2,\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected eof token\n\tp contains [x1, x2,\n\t                  ^\na.rego:2: rego_parse_error: unexpected eof token: expected rule key term (e.g., p contains <VALUE> { ... })\n\tp contains [x1, x2,\n\t                  ^"
