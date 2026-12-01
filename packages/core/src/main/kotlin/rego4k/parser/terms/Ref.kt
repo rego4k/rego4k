@@ -69,7 +69,7 @@ private sealed interface Suffix {
 private val Grammar.suffix: Parser<Suffix> by parser {
     oneOf(
         inOrder(char('.'), anyWord).map { (_, name) -> Suffix.Path(Scalar(Str(name))) },
-        inOrder(char('['), space, ref { term }, space, token("]")).map { (_, _, key, _, _) -> Suffix.Path(key) },
+        inOrder(char('['), space, ref { infixTerm }, space, token("]")).map { (_, _, key, _, _) -> Suffix.Path(key) },
         Parser { input ->
             inOrder(char('('), space, commaList(ref { term }), space, token(")")).parse(input)?.let { out ->
                 val (_, _, args, _, _) = out.payload

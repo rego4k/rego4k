@@ -4,9 +4,11 @@ import parser4k.Output
 import parser4k.Parser
 import parser4k.char
 import parser4k.inOrder
+import parser4k.map
 import parser4k.oneOf
 import rego4k.ast.terms.Term
 import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
@@ -25,8 +27,28 @@ import rego4k.parser.grammar.token
  * | [unary] | `-x` | `minus` |
  *
  * `=` and `:=` are not term operators: they make a unification expression (see `exprkinds/TermExpr.kt`).
+ * The items of a collection and the arguments of a call are [term]s. In other places, the parser reads an [infixTerm].
  */
 internal val Grammar.term: Parser<Term> by parser { binaryOperators(comparison, listOf("in" to "internal.member_2")) }
+
+/**
+ * A [term], or `k, v in xs` (`internal.member_3`). More `in` operators can come after it: `k, v in xs in ys`.
+ * OPA's parser reads this term (`parseTermInfixCall`) in each place, except the items of a collection and the arguments of a call.
+ */
+internal val Grammar.infixTerm: Parser<Term> by parser {
+    binaryOperators(keyValueMembership, comparison, listOf("in" to "internal.member_2"))
+}
+
+/** `k, v in xs` as one term: `internal.member_3(k, v, xs)`. If no `, v in xs` comes after the first term, only the first term. */
+private val Grammar.keyValueMembership: Parser<Term> by parser {
+    Parser { input ->
+        val key = comparison.parse(input) ?: return@Parser null
+        val value = inOrder(space, char(','), space, comparison, space, keyword("in"), space).parse(key.nextInput) ?: return@Parser key
+        val collection = comparison.parse(value.nextInput) ?: return@Parser key
+        val args = listOf(key.payload, value.payload.val4, collection.payload)
+        Output(call("internal.member_3", args, location(input.offset)), collection.nextInput)
+    }
+}
 internal val Grammar.comparison: Parser<Term> by parser {
     binaryOperators(union, listOf("==" to "equal", "!=" to "neq", "<=" to "lte", ">=" to "gte", "<" to "lt", ">" to "gt"))
 }
@@ -40,16 +62,5 @@ internal val Grammar.primary: Parser<Term> by parser { oneOf(templateString, sca
 
 /** `(t)`, or `(k, v in xs)`. */
 private val Grammar.parens: Parser<Term> by parser {
-    Parser { input ->
-        val open = inOrder(char('('), space).parse(input) ?: return@Parser fail(input, "'('")
-        val first = term.parse(open.nextInput) ?: return@Parser null
-        var t = first.payload
-        var cur = first.nextInput
-        inOrder(space, char(','), space, term).parse(cur)?.let { out ->
-            val (_, _, _, right) = out.payload
-            keyValueMembership(t, right, location(input.offset))?.let { t = it; cur = out.nextInput }
-        }
-        val close = inOrder(space, token(")")).parse(cur) ?: return@Parser null
-        Output(t, close.nextInput)
-    }
+    inOrder(char('('), space, infixTerm, space, token(")")).map { (_, _, t, _, _) -> t }
 }

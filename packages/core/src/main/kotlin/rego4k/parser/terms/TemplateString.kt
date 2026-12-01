@@ -48,7 +48,7 @@ internal val Grammar.templateString: Parser<Term> by parser {
                 c == '{' -> {
                     endPart(i)
                     if (text.isNotEmpty()) { parts += text.toString(); text.clear() }
-                    val inner = inOrder(space, term, zeroOrMore(withClause), space, token("}")).parse(Input(s, i + 1))
+                    val inner = inOrder(space, infixTerm, zeroOrMore(withClause), space, token("}")).parse(Input(s, i + 1))
                         ?: throw error(furthest, "invalid template expression")
                     val (_, t, withs, _, _) = inner.payload
                     parts += if (withs.isEmpty()) t else Expr(TermExpr(t), with = withs, location = location(i))

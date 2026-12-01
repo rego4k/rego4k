@@ -24,13 +24,21 @@ import rego4k.parser.grammar.space
 /** A call of the operator or function [op]. */
 internal fun call(op: String, args: List<Term>, location: Location?) = Call(Ref(Var(op), emptyList()), args, location)
 
+/** One precedence level of binary operators, where the first operand is an [operand] too. */
+internal fun Grammar.binaryOperators(operand: Parser<Term>, operators: List<Pair<String, String>>): Parser<Term> =
+    binaryOperators(operand, operand, operators)
+
 /**
- * One precedence level of binary operators: [operand], then zero or more `operator operand`, left associative.
+ * One precedence level of binary operators: [firstOperand], then zero or more `operator operand`, left associative.
  * [operators] maps each operator symbol to the name of its builtin. Try a longer symbol before its prefix (`<=` before `<`).
  * As in OPA, a newline before the operator does not end the term: `1\n- 1` is `minus(1, 1)`.
  */
-internal fun Grammar.binaryOperators(operand: Parser<Term>, operators: List<Pair<String, String>>): Parser<Term> = Parser { input ->
-    val first = operand.parse(input) ?: return@Parser null
+internal fun Grammar.binaryOperators(
+    firstOperand: Parser<Term>,
+    operand: Parser<Term>,
+    operators: List<Pair<String, String>>,
+): Parser<Term> = Parser { input ->
+    val first = firstOperand.parse(input) ?: return@Parser null
     var left = first.payload
     var cur = first.nextInput
     next@ while (true) {
@@ -69,11 +77,3 @@ internal val Grammar.unary: Parser<Term> by parser {
         },
     )
 }
-
-/**
- * `k, v in xs` as one term: `internal.member_3(k, v, xs)`. [left] is the term before the comma, and
- * [right] is the term after it, which the parser read as `v in xs`. Returns null if [right] is not an `in` term.
- */
-internal fun keyValueMembership(left: Term, right: Term, location: Location?): Call? =
-    if (right is Call && right.opName == "internal.member_2") call("internal.member_3", listOf(left) + right.args, location)
-    else null

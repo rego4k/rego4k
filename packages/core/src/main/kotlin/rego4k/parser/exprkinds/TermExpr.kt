@@ -2,12 +2,10 @@ package rego4k.parser.exprkinds
 
 import parser4k.Output
 import parser4k.Parser
-import parser4k.char
 import parser4k.inOrder
 import rego4k.ast.terms.Term
 import rego4k.parser.terms.call
-import rego4k.parser.terms.keyValueMembership
-import rego4k.parser.terms.term
+import rego4k.parser.terms.infixTerm
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
@@ -18,11 +16,7 @@ import rego4k.parser.grammar.space
  */
 internal val Grammar.termExpr: Parser<Term> by parser {
     Parser { input ->
-        val left = term.parse(input) ?: return@Parser null
-        inOrder(space, char(','), space, term).parse(left.nextInput)?.let { out ->
-            val (_, _, _, right) = out.payload
-            keyValueMembership(left.payload, right, location(input.offset))?.let { return@Parser Output(it, out.nextInput) }
-        }
+        val left = infixTerm.parse(input) ?: return@Parser null
         val at = space.parse(left.nextInput)!!.nextInput
         val s = at.value
         val o = at.offset
@@ -31,7 +25,7 @@ internal val Grammar.termExpr: Parser<Term> by parser {
             s.startsWith("=", o) && !s.startsWith("==", o) -> "eq"
             else -> return@Parser left
         }
-        val right = inOrder(space, term).parse(at.copy(offset = o + if (op == "assign") 2 else 1))
+        val right = inOrder(space, infixTerm).parse(at.copy(offset = o + if (op == "assign") 2 else 1))
             ?: return@Parser fail(at, "term")
         Output(call(op, listOf(left.payload, right.payload.second), location(input.offset)), right.nextInput)
     }

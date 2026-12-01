@@ -12,6 +12,7 @@ import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.parser.terms.infixTerm
 import rego4k.parser.terms.term
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.anyWord
@@ -57,5 +58,5 @@ internal val Grammar.assignOperator: Parser<Boolean> by parser {
 
 /** `:= value` or `= value`: whether the operator is `:=`, and the value. */
 internal val Grammar.headValue: Parser<Pair<Boolean, Term>> by parser {
-    inOrder(space, assignOperator, space, term).map { (_, assign, _, value) -> assign to value }
+    inOrder(space, assignOperator, space, infixTerm).map { (_, assign, _, value) -> assign to value }
 }

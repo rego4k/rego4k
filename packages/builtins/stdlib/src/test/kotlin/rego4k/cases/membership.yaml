@@ -1,0 +1,57 @@
+# `x in xs` and `k, v in xs` in each place where OPA's parser reads them. The expected results come from OPA 1.23.0.
+cases:
+- note: "membership/key and value in a rule value"
+  modules:
+  - |
+    package p
+    a := "x", 1 in {"x": 1}
+    b := "x", 1 in {"x": 1} if true
+  query: "x := [data.p.a, data.p.b]"
+  want_result: [{"x":[true,true]}]
+- note: "membership/key and value in a template string"
+  modules:
+  - |
+    package p
+    r := $"{"a", 1 in {"a": 1}}"
+  query: "x := data.p.r"
+  want_result: [{"x":"true"}]
+- note: "membership/key and value in a with value"
+  modules:
+  - |
+    package p
+    r := y if { y := input with input as 0, 1 in [1] }
+  query: "x := data.p.r"
+  want_result: [{"x":true}]
+- note: "membership/key and value in a ref key"
+  query: "x := {true: 1}[0, 1 in [1]]"
+  want_result: [{"x":1}]
+- note: "membership/an in after key and value"
+  query: "x := 0, 1 in [1] in [true]"
+  want_result: [{"x":true}]
+- note: "membership/key and value in an array is two items"
+  query: "x := [0, 1 in [1]]"
+  want_result: [{"x":[0,true]}]
+- note: "membership/an in after some in"
+  modules:
+  - |
+    package p
+    r contains x if { some x in [1] in [[1]] }
+  query: "x := data.p.r"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "membership/some with a comma and no var after it is a parse error"
+  query: "some x, in [1]"
+  want_error_code: rego_parse_error
+- note: "membership/some with a comma at the end is a parse error"
+  query: "some x, ; x := 1"
+  want_error_code: rego_parse_error
+- note: "membership/the value of every must be a var"
+  query: "every [a, b] in [[1, 2]] { a < b }"
+  want_error_code: rego_parse_error
+- note: "membership/the key of every must be a var"
+  query: "every [k], v in [1] { v }"
+  want_error_code: rego_parse_error
+- note: "membership/the body of every cannot be empty"
+  query: "every x in [1] { }"
+  want_error_code: rego_parse_error
+  want_error: "found empty body"

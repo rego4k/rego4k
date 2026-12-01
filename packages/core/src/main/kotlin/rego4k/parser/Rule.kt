@@ -24,7 +24,7 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.ast.terms.typeName
 import rego4k.ast.traversals.collectVars
-import rego4k.parser.terms.term
+import rego4k.parser.terms.infixTerm
 import rego4k.ast.sources.Span
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.keyword
@@ -87,7 +87,7 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
                 "unexpected contains keyword: the contains keyword can only be used with multi-value rule definitions " +
                     "(e.g., ${src.substring(input.offset, ref.nextInput.offset)} contains <VALUE> { ... })",
             )
-            inOrder(space, term).parse(keyword.nextInput)?.also { cur = it.nextInput }?.payload?.second
+            inOrder(space, infixTerm).parse(keyword.nextInput)?.also { cur = it.nextInput }?.payload?.second
         }
         val value = (if (contains == null) headValue.parse(cur) else null)?.also { cur = it.nextInput }?.payload
         val head = Head(ref.payload, args, key = contains, value = value?.second, assign = value?.first ?: false)
