@@ -309,10 +309,15 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - **Long collections:** `evalList`, `unifyItems` and `unifyPairs` use a loop for each element that binds no var and
   gives one value, and a nested call only for the other elements. Thus the stack does not grow with the size of a
   collection. `LargeCollectionsTest` runs 100000 elements on a stack of 512 KB.
+- **Long bodies:** `evalBody` and `evalQuery` use a loop for each expression that gives at most one solution
+  (`evalInLoop`), and a nested call only for an expression that can give more (for example `some x in xs`, or a ref
+  that binds a var). An expression with `with` modifiers always needs a nested call. `LongInputsTest` runs a rule body
+  and a query of 10000 expressions on a stack of 512 KB, with a time limit that fails if a step becomes quadratic.
 - **Deep values:** `JsonReader`, `JsonWriter`, `RegoText` and `Value.compareTo` use loops with a stack, not recursion.
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.
   Thus the stack does not grow with the depth of nesting. `DeepNestingTest` runs a depth of 10000 (OPA's limit) on a
   stack of 512 KB. rego4k has no limit on the depth.
+- The three tests are in the package `rego4k.largeinputs` of the tests of `rego4k-builtins-stdlib`.
 - **Unification:** If one side can be evaluated, the evaluator evaluates it and matches the other side as a pattern. If not, the evaluator unifies arrays or objects element by element, with deferral.
 - **`every`:** As OPA does, the compiler binds the domain to a new var in an expression before `every`. Thus a ref in the domain can bind vars. If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
 - **Builtin API (public):** `Builtin(name, type) { ctx, args -> Value? }`, with a `FunctionType` from `rego4k.types`,

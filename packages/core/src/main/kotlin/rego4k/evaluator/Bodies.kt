@@ -13,20 +13,86 @@ import rego4k.parser.body
 
 /**
  * Evaluates the expressions of [body] from index [i], in order. Calls [k] one time for each solution of the body.
- * The continuation of expression `i` evaluates expression `i + 1`. Thus the bindings of an expression are visible
- * to the expressions after it. The compiler ordered the body so that each expression comes after the expressions
- * that bind its vars.
+ * The bindings of an expression are visible to the expressions after it. The compiler ordered the body so that each
+ * expression comes after the expressions that bind its vars.
+ *
+ * A loop evaluates each expression that gives at most one solution, and keeps its bindings in [env] for the
+ * expressions after it (see [evalInLoop]). Only an expression that can give more than one solution needs a nested
+ * call: its continuation evaluates the expressions after it, one time for each solution. Thus a long body does not
+ * use the stack in proportion to its length. At the end, the bindings of the loop are undone.
  *
  * ```rego
- * x := input.n
- * y := x + 1
- * # evalExpr(`x := input.n`) binds x, then calls evalBody(body, 1). That evaluates `y := x + 1` with x bound.
- * # After the last expression, evalBody(body, 2) calls k with x and y bound.
+ * x := input.n          # one solution: the loop binds x and continues
+ * some y in input.ys    # more than one solution: a nested call of evalBody(body, 2) for each y
+ * y > x                 # one solution or none: the loop continues, or the body fails
  * ```
  */
 internal fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    if (i == body.size) return k()
-    return evalExpr(body[i], ctx, env) { evalBody(body, i + 1, ctx, env, k) }
+    val mark = env.mark()
+    try {
+        for (j in i until body.size) {
+            evalInLoop(body[j], ctx, env) { evalBody(body, j + 1, ctx, env, k) }?.let { return it }
+        }
+        return k()
+    } finally {
+        env.undo(mark)
+    }
+}
+
+/**
+ * Evaluates the expression [e] of a body loop ([evalBody] and [evalQuery]). [rest] evaluates the expressions after [e].
+ *
+ * If [e] gives at most one solution, and its evaluation binds no var, the loop can evaluate it. Then the function
+ * returns null if [e] has a solution, and leaves its bindings in [env]: the loop continues. It returns true if [e] has
+ * no solution: the body fails, and the search continues before it. These expressions have at most one solution:
+ * - `some x`, `not`, `every`, a block, `and` and `or`.
+ * - A term that a loop can evaluate ([evaluatesInLoop]) and that gives one value. The value must not be `false`.
+ * - `a = b` or `a := b`, where one side gives one value and the other side is a simple pattern ([loopUnification]).
+ * - A call with an output argument that is a simple pattern, if the call gives one value.
+ *
+ * For each other expression, and for a term that gives more than one value, the function calls [rest] for each
+ * solution, in a nested call. Then it returns the result of the nested calls. An expression with `with` modifiers
+ * always needs the nested call, because it runs in a child context, and [rest] runs in [ctx].
+ */
+internal fun Evaluator.evalInLoop(e: Expr, ctx: Ctx, env: Env, rest: Continuation): Boolean? {
+    if (e.with.isNotEmpty()) return evalExpr(e, ctx, env, rest)
+    val step = when (val kind = e.kind) {
+        is SomeDecl -> return null
+        is Not, is Every, is Block, is Logic -> return if (succeeds { kk -> evalExprKind(e, ctx, env, kk) }) null else true
+        is SomeIn -> return evalExprKind(e, ctx, env, rest)
+        is TermExpr -> loopStep(kind.term, ctx, env) ?: return evalTermExpr(kind.term, ctx, env, rest)
+    }
+    val found = ArrayList<Value>(1)
+    step.evaluate { found += it; true }
+    return when (found.size) {
+        0 -> true
+        1 -> if (step.matches(found[0], env)) null else true
+        else -> found.all { v -> if (step.pattern == null) v == Bool.FALSE || rest() else unifyValue(step.pattern, v, ctx, env, rest) }
+    }
+}
+
+/**
+ * The evaluation of a term expression in a body loop: [evaluate] gives the values, and each value must match the
+ * simple [pattern]. If [pattern] is null, the value must not be `false`.
+ */
+private class LoopStep(val evaluate: (ValueContinuation) -> Boolean, val pattern: Term?) {
+    fun matches(v: Value, env: Env) = if (pattern == null) v != Bool.FALSE else matchSimple(pattern, v, env)
+}
+
+/** The [LoopStep] of the term expression [t], if a body loop can evaluate it (see [evalInLoop]). Else null. See [evalTermExpr]. */
+private fun Evaluator.loopStep(t: Term, ctx: Ctx, env: Env): LoopStep? {
+    if (t is Call && (t.opName == "eq" || t.opName == "assign")) {
+        val (value, pattern) = loopUnification(t.args[0], t.args[1], env) ?: return null
+        return LoopStep({ c -> evalTerm(value, ctx, env, c) }, pattern)
+    }
+    val arity = (t as? Call)?.let { arityOf(it.opName) }
+    if (t is Call && arity != null && t.args.size == arity + 1) {
+        val output = t.args.last()
+        if (!isSimplePattern(output) || !evaluatesInLoop(t, env)) return null
+        return LoopStep({ c -> evalCall(t, arity, ctx, env, c) }, output)
+    }
+    if (!evaluatesInLoop(t, env)) return null
+    return LoopStep({ c -> evalTerm(t, ctx, env, c) }, null)
 }
 
 /** Evaluates one expression. If it has `with` modifiers, the expression runs in a child context. See [applyWiths]. */

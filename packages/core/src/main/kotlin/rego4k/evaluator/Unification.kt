@@ -111,18 +111,36 @@ private fun Evaluator.unifyPairsInOrder(pairs: List<Pair<Term, Term>>, ctx: Ctx,
     return unify(x, y, ctx, env) { unifyPairs(pairs.filterIndexed { i, _ -> i != idx }, ctx, env, k) }
 }
 
+/**
+ * If the unification of [a] and [b] can run in a loop, without a nested call, returns the side that [unify] evaluates
+ * and the other side. This is so if [unify] evaluates a side that [evaluatesInLoop], and the other side is a simple
+ * pattern. Then the unification has at most one solution for each value. The loop of a body uses it (see [evalBody]).
+ *
+ * ```rego
+ * x := count(input.xs)     # (count(input.xs), x)
+ * input.x = 1              # (input.x, 1)
+ * x := input.xs[_]         # null: the ref binds a var
+ * [x, y] := input.pair     # null: [x, y] is not a simple pattern
+ * ```
+ */
+internal fun loopUnification(a: Term, b: Term, env: Env): Pair<Term, Term>? = when {
+    canEval(a, env) -> (a to b).takeIf { isSimplePattern(b) && evaluatesInLoop(a, env) }
+    canEval(b, env) -> (b to a).takeIf { isSimplePattern(a) && evaluatesInLoop(b, env) }
+    else -> null
+}
+
 /** A constant, or a var that is not `input` or `data`. It matches a value in at most one way. See [matchSimple]. */
-private fun isSimplePattern(t: Term) = t is Scalar || (t is Var && t.name != "input" && t.name != "data")
+internal fun isSimplePattern(t: Term) = t is Scalar || (t is Var && t.name != "input" && t.name != "data")
 
 /**
- * True if the unification can evaluate [t] in its loop: the evaluation of [t] binds no var (each var in a ref path of
- * [t] is bound), and does not read rules.
- * A term that reads rules continues the unification at the first value of the rules, as in OPA (see [readsRules]).
+ * True if a loop can evaluate [t]: the evaluation of [t] binds no var (each var in a ref path of [t] is bound), and
+ * does not read rules. A term that reads rules continues the evaluation at the first value of the rules, as in OPA
+ * (see [readsRules]).
  */
-private fun evaluatesInLoop(t: Term, env: Env) = refPathVars(t).all { env.isBound(it) } && !readsRules(t)
+internal fun evaluatesInLoop(t: Term, env: Env) = refPathVars(t).all { env.isBound(it) } && !readsRules(t)
 
 /** Matches the simple pattern [t] against [v]. Binds [t] if it is an unbound var. Returns false if they do not match. */
-private fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {
+internal fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {
     is Scalar -> t.value == v
     is Var -> env[t.name]?.let { it == v } ?: true.also { env.bind(t.name, v) }
     else -> error("not a simple pattern: $t")

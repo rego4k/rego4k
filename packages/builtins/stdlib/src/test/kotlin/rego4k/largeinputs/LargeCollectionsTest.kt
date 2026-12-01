@@ -1,8 +1,11 @@
-package rego4k
+package rego4k.largeinputs
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import rego4k.Rego
+import rego4k.RegoFile
+import rego4k.RegoFileName
 import rego4k.builtins.Builtins
 import rego4k.stdlib.stdlib
 import rego4k.values.*
@@ -23,19 +26,7 @@ class LargeCollectionsTest {
     @MethodSource("cases")
     fun `a large collection does not overflow the stack`(case: Case) {
         val modules = case.module?.let { mapOf(RegoFileName("p.rego") to RegoFile(it)) } ?: emptyMap()
-        var result: Value? = null
-        var failure: Throwable? = null
-        val thread = Thread(null, {
-            try {
-                result = rego.compile(modules).query(case.query, case.input).single()["x"]
-            } catch (e: Throwable) {
-                failure = e
-            }
-        }, case.name, 512L * 1024)
-        thread.start()
-        thread.join()
-        failure?.let { throw it }
-        assertEquals(case.expected, result)
+        assertEquals(case.expected, onSmallStack(case.name) { rego.compile(modules).query(case.query, case.input).single()["x"] })
     }
 
     companion object {

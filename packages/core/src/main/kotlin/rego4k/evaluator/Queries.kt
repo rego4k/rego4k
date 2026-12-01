@@ -25,14 +25,37 @@ import rego4k.values.Value
  * false; x := 1         # No result.
  * input.nope; x := 1/0  # No result and no error: an undefined expression stops the query at once.
  * ```
+ *
+ * As in [evalBody], a loop evaluates each expression that gives at most one solution, and a nested call evaluates the
+ * expressions after an expression that can give more than one solution. Thus a long query does not use the stack in
+ * proportion to its length.
  */
 internal fun Evaluator.evalQuery(body: Body, i: Int, falses: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    if (i == body.size) return if (falses > 0) true else k()
-    val e = body[i]
-    val next = { v: Value? -> evalQuery(body, i + 1, if (v == Bool.FALSE) falses + 1 else falses, ctx, env, k) }
-    if (!capturesValue(e)) return evalExpr(e, ctx, env) { next(null) }
-    val term = (e.kind as TermExpr).term
-    return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalTerm(term, c, env, next) }
+    val mark = env.mark()
+    try {
+        var captured = falses
+        for (j in i until body.size) {
+            val e = body[j]
+            val before = captured
+            val next = { v: Value? -> evalQuery(body, j + 1, if (v == Bool.FALSE) before + 1 else before, ctx, env, k) }
+            if (!capturesValue(e)) {
+                evalInLoop(e, ctx, env) { next(null) }?.let { return it }
+                continue
+            }
+            val term = (e.kind as TermExpr).term
+            if (e.with.isNotEmpty() || !evaluatesInLoop(term, env)) return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalTerm(term, c, env, next) }
+            val found = ArrayList<Value>(1)
+            evalTerm(term, ctx, env) { found += it; true }
+            when (found.size) {
+                0 -> return true
+                1 -> if (found[0] == Bool.FALSE) captured++
+                else -> return found.all(next)
+            }
+        }
+        return if (captured > 0) true else k()
+    } finally {
+        env.undo(mark)
+    }
 }
 
 /**

@@ -1,8 +1,9 @@
-package rego4k
+package rego4k.largeinputs
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
@@ -47,24 +48,6 @@ class DeepNestingTest {
             assertEquals(RegoText.format(value), RegoText.format(other))
             assertEquals(JsonWriter.pretty(value, "", " "), JsonWriter.pretty(other, "", " "))
         }
-    }
-
-    /** Runs [f] on a thread with a stack of 512 KB, and returns its result. */
-    private fun <T> onSmallStack(name: String, f: () -> T): T {
-        var result: T? = null
-        var failure: Throwable? = null
-        val thread = Thread(null, {
-            try {
-                result = f()
-            } catch (e: Throwable) {
-                failure = e
-            }
-        }, name, 512L * 1024)
-        thread.start()
-        thread.join()
-        failure?.let { throw it }
-        @Suppress("UNCHECKED_CAST") // The thread set the result, or it threw.
-        return result as T
     }
 
     companion object {
