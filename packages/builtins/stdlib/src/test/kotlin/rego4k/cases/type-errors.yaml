@@ -431,3 +431,36 @@ cases:
   query: "data.p"
   want_error_code: rego_type_error
   want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x[\"é\"].b\n\tx[\"é\"].b\n\t        ^\n\t        have: \"b\"\n\t        want (one of): [\"a\"]"
+- note: "typeerrors/the type of an object term has the type of its last key that is not a constant, in OPA's order of local vars"
+  modules:
+  - |
+    package p
+
+    r(x) if { {x: 1, input.a: 2} == {"a": 1} }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "typeerrors/the order of local vars does not depend on the order of the source"
+  modules:
+  - |
+    package p
+
+    r(x) if { {input.a: 2, x: 1} == {"a": 1} }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "typeerrors/an object term with an arg and a ref as keys and the metadata of a rule"
+  modules:
+  - |
+    package p
+
+    r(x) if { {x: data.d.b, data.d.b: true} == rego.metadata.rule() }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "typeerrors/an object term with an arg as its only key that is not a constant and the metadata of a rule"
+  modules:
+  - |
+    package p
+
+    r(x) if { {x: 1} == rego.metadata.rule() }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "match error"

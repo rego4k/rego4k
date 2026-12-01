@@ -109,7 +109,7 @@ internal class TypeEnv(val next: TypeEnv?, val checker: TypeChecker) {
         // As in OPA, the type of the last key that is not a constant, in OPA's order of terms, is the dynamic type of the object.
         is ObjectTerm -> {
             var dynamic: Pair<Type?, Type?>? = null
-            val static = t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.mapNotNull { (k, v) ->
+            val static = t.entries.sortedWith { a, b -> compareKeys(a.first, b.first) }.mapNotNull { (k, v) ->
                 constantKey(k)?.let { it to type(v) } ?: run { dynamic = type(k) to type(v); null }
             }
             ObjectType(static, dynamic)
@@ -186,7 +186,27 @@ internal fun constantKey(t: Term): Value? = when (t) {
     else -> null
 }
 
-/** [v] as Go's `encoding/json` writes it: without spaces, with sorted keys, and with `<`, `>` and `&` escaped. */
+/**
+ * OPA's order of two keys of an object term in the type checker. OPA gives each var that its compiler makes or declares
+ * the name `__localN__`, with N in the order of the rewrites. `Expansion` and `DynamicTerms` give such a var a name that
+ * ends with `$eN` or `$dN`, with N in the same order. Thus two such vars come in the order of N. Such a var comes
+ * before a var of the source whose name comes after `__local` in the order of text.
+ * Limit: OPA compares the names as text, so `__local10__` comes before `__local9__`. rego4k compares the numbers.
+ */
+private fun compareKeys(a: Term, b: Term): Int {
+    if (a !is Var || b !is Var) return compareTerms(a, b)
+    val na = localNumber(a)
+    val nb = localNumber(b)
+    if (na != null && nb != null) return na.compareTo(nb)
+    return (if (na != null) "__local" else a.name).compareTo(if (nb != null) "__local" else b.name)
+}
+
+/** The number N of a var whose name ends with `$eN` or `$dN`, or null for another var. */
+private fun localNumber(v: Var): Int? = LOCAL_NAME.find(v.name)?.groupValues?.get(1)?.toInt()
+
+private val LOCAL_NAME = Regex("""\$[ed](\d+)$""")
+
+/** [v] as Go's `encoding/json` writes it:without spaces, with sorted keys, and with `<`, `>` and `&` escaped. */
 private fun jsonText(v: Value): String = when (v) {
     is Str -> buildString {
         append('"')
