@@ -10,6 +10,8 @@ import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.documents.setPath
 import rego4k.evaluator.documents.isLazy
+import rego4k.evaluator.documents.meets
+import rego4k.evaluator.documents.merge
 import rego4k.evaluator.contexts.LazyOverride
 import rego4k.parser.body
 import rego4k.parser.withs
@@ -23,8 +25,8 @@ import rego4k.parser.withs
  * A target in `input` or `data` with a key that is not a string is a conflict ("bad document path"), as in OPA.
  * A value with a ref or a comprehension is lazy: the evaluator evaluates it only when a ref reads the target
  * (see [LazyOverride]). Only a nested body of a query has such values: the compiler moves the others into expressions.
- * A `with` replaces a lazy value of [inner] at its target, above it or below it, as OPA does (`mergeTermWithValues`).
- * OPA does not evaluate the replaced value.
+ * As OPA does (`mergeTermWithValues`), a `with` at the target of a lazy value of [inner] or above it replaces the value
+ * without its evaluation. A `with` below the target goes into the term of the value (see [merge]).
  *
  * ```rego
  * allow with input.user as "bob" with data.roles.bob as "admin"
@@ -53,7 +55,12 @@ internal suspend fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx,
     val path = w.target.path.map { (it as Scalar).value }
     if (path.any { it !is Str }) throw RegoException.conflict(null, "bad document path")
     val root = w.target.headVar!!.name
-    val lazy = inner.lazyOverrides.filterNot { it.root == root && overlaps(it.path, path) }
+    val lazy = inner.lazyOverrides.filterNot { it.root == root && meets(it.path, path) }
+    val above = inner.lazyOverrides.firstOrNull { it.root == root && it.path.size < path.size && meets(it.path, path) }
+    if (above != null) {
+        if (isLazy(w.value)) return next(inner.child(lazyOverrides = lazy + merge(above, path, w.value)))
+        return evalTerm(w.value, outer, env) { v -> next(inner.child(lazyOverrides = lazy + merge(above, path, Scalar(v)))) }
+    }
     if (isLazy(w.value)) return next(inner.child(lazyOverrides = lazy + LazyOverride(root, path, w.value, env)))
     return evalTerm(w.value, outer, env) { v ->
         next(
@@ -62,9 +69,6 @@ internal suspend fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx,
         )
     }
 }
-
-/** Returns true if one of the paths [a] and [b] starts with the other. */
-private fun overlaps(a: List<Value>, b: List<Value>) = a.zip(b).all { (x, y) -> x == y }
 
 /**
  * The name of the function that a `with` [target] replaces, or null if the target is a part of `input` or `data`.

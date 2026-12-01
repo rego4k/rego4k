@@ -350,6 +350,31 @@ cases:
 - note: "with/a lazy value reads the other parts of the value"
   query: "y := [x | x := input.a with input as {\"a\": input.b, \"b\": 1}]"
   want_result: [{"y": [1]}]
+# A newer with below the target of a lazy value goes into the term of the value, as OPA does (mergeTermWithValues).
+- note: "with/a newer constant below a lazy value goes into its term"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := input.a with input as {\"a\": data.d.a} with input.b as 1]"
+  want_result: [{"y": [1]}]
+- note: "with/a newer constant below a lazy data value goes into its term"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := data.q.a with data.q as {\"a\": data.d.a} with data.q.b as 1]"
+  want_result: [{"y": [1]}]
+- note: "with/a newer lazy value below a lazy value goes into its term"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := input.b with input as {\"a\": data.d.a} with input.b as data.d.a]"
+  want_result: [{"y": [1]}]
+- note: "with/a with in a nested body goes into the term of a lazy value"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := [z | z := input.a with input.b as 1] with input as {\"a\": data.d.a}]"
+  want_result: [{"y": [[1]]}]
+- note: "with/a newer with goes into a constant object in the term of a lazy value"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := [input.a, input.b.c, input.b.e] with input as {\"a\": data.d.a} with input.b as {\"c\": 1} with input.b.e as 2]"
+  want_result: [{"y": [[1, 1, 2]]}]
+- note: "with/a newer with replaces a ref in the term of a lazy value with objects"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := [input.a.c, input.b] with input as {\"a\": data.d, \"b\": 2} with input.a.c as 1]"
+  want_result: [{"y": [[1, 2]]}]
 # As OPA does, the calls of all the with values of an expression come before the other with values.
 - note: "with/the calls of the with values come first, in a query"
   modules:

@@ -182,6 +182,32 @@ private fun part(lazy: LazyOverride, t: Term, key: Value): Term? {
     }
 }
 
+/**
+ * The lazy value [lazy] with the term [value] at [path], below its target, as OPA puts a newer `with` into the term of
+ * an older one (`mergeTermWithValues`). [value] has the vars of [LazyOverride.env]: a lazy value occurs only in a query,
+ * and all the bodies of a query have one [Env].
+ *
+ * ```rego
+ * input.a with input as {"a": data.d.a} with input.b as 1   # the term is {"a": data.d.a, "b": 1}
+ * input.a with input as {"a": data.d} with input.a.c as 1   # the term is {"a": {"c": 1}}: a ref is not an object
+ * ```
+ */
+internal fun merge(lazy: LazyOverride, path: List<Value>, value: Term) =
+    LazyOverride(lazy.root, lazy.path, insert(lazy.term, path.subList(lazy.path.size, path.size), value, lazy.env), lazy.env)
+
+/**
+ * The term [t] with [value] at [keys]. The function goes into each object along the keys. A constant object is an
+ * object too. In place of a part that is not an object, it puts [value] in new objects (see [makeTree]).
+ */
+private fun insert(t: Term, keys: List<Value>, value: Term, env: Env): Term {
+    val obj = t as? ObjectTerm ?: (constantValue(t, env) as? Obj)?.let { o -> ObjectTerm(o.entries.map { (k, v) -> Scalar(k) to Scalar(v) }) }
+        ?: return makeTree(keys, value)
+    val key = keys.first()
+    val old = obj.entries.firstOrNull { (k, _) -> constantValue(k, env) == key }
+    val new = if (keys.size == 1) value else old?.let { insert(it.second, keys.drop(1), value, env) } ?: makeTree(keys.drop(1), value)
+    return ObjectTerm(obj.entries.filter { it !== old } + (Scalar(key) to new))
+}
+
 /** The term [t] in objects along [keys], as OPA makes the parts of a document above the target of a `with` (`makeTree`). */
 private fun makeTree(keys: List<Value>, t: Term): Term = keys.foldRight(t) { key, child -> ObjectTerm(listOf(Scalar(key) to child)) }
 
