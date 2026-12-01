@@ -31,38 +31,42 @@ internal class PrintCalls(private val arity: (String) -> Int?) {
     /** The errors of an expanded query. */
     fun check(query: Body): List<RegoException> = check(query, UnsafeVars.RESERVED)
 
+    /**
+     * The errors of [body], where the [globals] are safe. Each expression sees the [globals] and the vars that the
+     * expressions before it bind (`outputVarsForBody` in OPA). The check adds these vars to one set, expression by
+     * expression, so that its cost grows with the length of the body, not with its square.
+     */
     private fun check(body: Body, globals: Set<String>): List<RegoException> {
-        for ((i, e) in body.withIndex()) {
-            val safe = outputs(body.subList(0, i), globals)
-            closures(e, safe).firstNotNullOfOrNull { (closure, bound) -> check(closure, bound).ifEmpty { null } }?.let { return it }
+        val closuresSafe = globals.toMutableSet()
+        for (e in body) {
+            closures(e).firstNotNullOfOrNull { closure -> check(closure, closuresSafe).ifEmpty { null } }?.let { return it }
+            closuresSafe += outputVars(e, closuresSafe, arity)
         }
-        for ((i, e) in body.withIndex()) {
-            val call = (e.kind as? TermExpr)?.term as? Call ?: continue
-            if (call.opName != "print") continue
-            val safe = outputs(body.subList(0, i), globals)
-            // Each argument is a set comprehension, and its body has the vars of the argument.
-            val errors = call.args.flatMap { arg ->
-                val vars = (arg as SetCompr).body.fold(mutableSetOf<String>()) { s, x -> safetyVars(x, s) }
-                (vars - safe).filterNot(::isDeclared).sorted()
-                    .map { RegoException(RegoException.COMPILE, "var ${displayName(it)} is undeclared", e.location) }
+        val safe = globals.toMutableSet()
+        for (e in body) {
+            val call = (e.kind as? TermExpr)?.term as? Call
+            if (call?.opName == "print") {
+                // Each argument is a set comprehension, and its body has the vars of the argument.
+                val errors = call.args.flatMap { arg ->
+                    val vars = (arg as SetCompr).body.fold(mutableSetOf<String>()) { s, x -> safetyVars(x, s) }
+                    (vars - safe).filterNot(::isDeclared).sorted()
+                        .map { RegoException(RegoException.COMPILE, "var ${displayName(it)} is undeclared", e.location) }
+                }
+                if (errors.isNotEmpty()) return errors
             }
-            if (errors.isNotEmpty()) return errors
+            safe += outputVars(e, safe, arity)
         }
         return emptyList()
     }
 
-    /** The [globals] and the vars that the expressions of [body] bind (`outputVarsForBody` in OPA). */
-    private fun outputs(body: Body, globals: Set<String>): Set<String> =
-        body.fold(globals) { safe, e -> safe + outputVars(e, safe, arity) }
-
-    /** The closures of [e] that are not in another closure, each with the vars that are safe in it. */
-    private fun closures(e: Expr, safe: Set<String>): List<Pair<Body, Set<String>>> {
-        val out = mutableListOf<Pair<Body, Set<String>>>()
+    /** The closures of [e] that are not in another closure. */
+    private fun closures(e: Expr): List<Body> {
+        val out = mutableListOf<Body>()
         fun term(t: Term) {
             when (t) {
-                is ArrayCompr -> out += t.body to safe
-                is SetCompr -> out += t.body to safe
-                is ObjectCompr -> out += t.body to safe
+                is ArrayCompr -> out += t.body
+                is SetCompr -> out += t.body
+                is ObjectCompr -> out += t.body
                 is Ref -> { term(t.head); t.path.forEach(::term) }
                 is ArrayTerm -> t.items.forEach(::term)
                 is SetTerm -> t.items.forEach(::term)
@@ -73,10 +77,10 @@ internal class PrintCalls(private val arity: (String) -> Int?) {
         }
         when (val k = e.kind) {
             is TermExpr -> term(k.term)
-            is Every -> out += k.body to safe
-            is Not -> (k.expr.kind as? Block)?.let { out += it.body to safe } ?: run { out += closures(k.expr, safe) }
-            is Block -> out += k.body to safe
-            is Logic -> listOf(k.left, k.right).forEach { op -> out += ((op.kind as? Block)?.body ?: listOf(op)) to safe }
+            is Every -> out += k.body
+            is Not -> (k.expr.kind as? Block)?.let { out += it.body } ?: run { out += closures(k.expr) }
+            is Block -> out += k.body
+            is Logic -> listOf(k.left, k.right).forEach { op -> out += (op.kind as? Block)?.body ?: listOf(op) }
             is SomeIn, is SomeDecl -> {}
         }
         e.with.forEach { term(it.value) }

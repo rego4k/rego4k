@@ -69,7 +69,8 @@ internal class Safety(val arity: (String) -> Int?) {
      * [usage] counts the expressions that refer to each var.
      */
     private fun safeOutputs(e: Expr, bound: Set<String>, usage: Map<String, Int>): Set<String>? {
-        for (w in e.with) if (!evaluable(w.value, bound) && !namesFunction(w.value)) return null
+        val isBound = bound::contains
+        for (w in e.with) if (!evaluable(w.value, isBound) && !namesFunction(w.value)) return null
         return when (val k = e.kind) {
             is Not, is Block, is Logic -> {
                 // Each var must be bound, or local: no other expression uses it, or it is local to a closure.
@@ -79,21 +80,22 @@ internal class Safety(val arity: (String) -> Int?) {
             }
             is SomeDecl -> emptySet()
             is SomeIn -> {
-                if (!evaluable(k.collection, bound)) return null
-                val b = bound + refOutputs(k.collection, bound)
+                if (!evaluable(k.collection, isBound)) return null
+                val refs = refOutputs(k.collection, isBound)
+                val afterRefs = { v: String -> v in refs || isBound(v) }
                 val out = mutableSetOf<String>()
-                k.key?.let { unifyOutputs(it, b, out) ?: return null }
-                unifyOutputs(k.value, b, out) ?: return null
-                refOutputs(k.collection, bound) + out
+                k.key?.let { unifyOutputs(it, afterRefs, out) ?: return null }
+                unifyOutputs(k.value, afterRefs, out) ?: return null
+                refs + out
             }
             is Every -> {
-                if (!evaluable(k.domain, bound)) return null
+                if (!evaluable(k.domain, isBound)) return null
                 val free = mutableSetOf<String>()
                 k.body.forEach { allVars(it, free) }
                 if (free.any { it !in bound && (usage[it] ?: 0) > 1 }) return null
-                refOutputs(k.domain, bound)
+                refOutputs(k.domain, isBound)
             }
-            is TermExpr -> termOutputs(k.term, bound)
+            is TermExpr -> termOutputs(k.term, isBound)
         }
     }
 

@@ -10,17 +10,19 @@ import rego4k.ast.traversals.evaluableAll
 // because the evaluator uses the same rule.
 
 /**
- * Returns true if [t] can be evaluated to a value when the [bound] vars are bound. The vars in ref paths can be unbound.
- * A comprehension can be evaluated when each of its vars is bound by an earlier expression, or local to it: not a var
- * of the body around it. As in OPA, a ref in the same expression does not bind the vars of a comprehension.
+ * Returns true if [t] can be evaluated to a value when the vars for which [isBound] is true are bound. The vars in ref
+ * paths can be unbound. A comprehension can be evaluated when each of its vars is bound by an earlier expression, or
+ * local to it: not a var of the body around it. As in OPA, a ref in the same expression does not bind the vars of a
+ * comprehension.
  */
-internal fun Safety.evaluable(t: Term, bound: Set<String>): Boolean = evaluable(t, { it in bound }) { closureReady(it, bound) }
+internal fun Safety.evaluable(t: Term, isBound: (String) -> Boolean): Boolean = evaluable(t, isBound) { closureReady(it, isBound) }
 
 /** Returns true if all [items] can be evaluated in some order. See [rego4k.ast.traversals.evaluableAll]. */
-internal fun Safety.evaluableAll(items: List<Term>, bound: Set<String>): Boolean = evaluableAll(items, { it in bound }) { closureReady(it, bound) }
+internal fun Safety.evaluableAll(items: List<Term>, isBound: (String) -> Boolean): Boolean =
+    evaluableAll(items, isBound) { closureReady(it, isBound) }
 
-private fun Safety.closureReady(t: Term, bound: Set<String>): Boolean =
-    mutableSetOf<String>().also { collectVars(t, it, true) }.all { it in bound || it !in bodyLocals }
+private fun Safety.closureReady(t: Term, isBound: (String) -> Boolean): Boolean =
+    mutableSetOf<String>().also { collectVars(t, it, true) }.all { isBound(it) || it !in bodyLocals }
 
 /** For `with f as g`: returns true if [t] names a builtin or a user function. */
 internal fun Safety.namesFunction(t: Term): Boolean = when {

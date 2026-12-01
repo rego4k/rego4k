@@ -146,10 +146,16 @@ internal fun outputVars(e: Expr, safe: Set<String>, arity: (String) -> Int?): Se
 }
 
 
+/**
+ * The vars that `a = b` or `a := b` binds (`outputVarsForExprEq` in OPA). The basis of the unification is the [safe]
+ * vars and the outputs of the two terms, without the vars of [a] for an assignment. The function does not copy [safe],
+ * so the cost depends only on the size of the expression.
+ */
 private fun equalityOutputs(a: Term, b: Term, safe: Set<String>, assignment: Boolean): Set<String> {
-    val output = termOutputs(a, safe) + termOutputs(b, safe) + safe
-    val basis = if (assignment) output - vars(a, VarWalk.SAFETY) else output
-    return (basis + Unifier(basis).apply { unify(a, b) }.unified) - safe
+    val outputs = termOutputs(a, safe) + termOutputs(b, safe)
+    val assigned = if (assignment) vars(a, VarWalk.SAFETY) else emptySet()
+    val inBasis = { v: String -> (v in safe || v in outputs) && v !in assigned }
+    return (outputs.filter(inBasis) + Unifier(inBasis).apply { unify(a, b) }.unified).filterTo(mutableSetOf()) { it !in safe }
 }
 
 private fun callOutputs(call: Call, safe: Set<String>, arity: (String) -> Int?): Set<String> {
@@ -157,7 +163,7 @@ private fun callOutputs(call: Call, safe: Set<String>, arity: (String) -> Int?):
     val output = termOutputs(call, safe)
     if (call.args.size <= n) return output
     val inputs = mutableSetOf<String>().also { s -> call.args.take(n).forEach { vars(it, VarWalk.ARGS, s) } }
-    if (!(output + safe).containsAll(inputs)) return emptySet()
+    if (!inputs.all { it in output || it in safe }) return emptySet()
     return output + mutableSetOf<String>().also { s -> call.args.drop(n).forEach { vars(it, VarWalk.ARGS, s) } }
 }
 
@@ -168,7 +174,7 @@ private fun termOutputs(t: Term, safe: Set<String>): Set<String> {
         when (t) {
             is Ref -> {
                 // The walk does not enter a ref with an unsafe head, as in OPA.
-                if (isRefSafe(t, safe)) {
+                if (isRefSafe(t, safe::contains)) {
                     t.path.forEach { vars(it, VarWalk.PATTERN, out) }
                     walk(t.head); t.path.forEach(::walk)
                 }
@@ -184,21 +190,24 @@ private fun termOutputs(t: Term, safe: Set<String>): Set<String> {
     return out
 }
 
-private fun isRefSafe(ref: Ref, safe: Set<String>): Boolean = when (val h = ref.head) {
-    is Var -> h.name in safe
-    else -> safe.containsAll(vars(h, VarWalk.SAFETY))
+private fun isRefSafe(ref: Ref, isSafe: (String) -> Boolean): Boolean = when (val h = ref.head) {
+    is Var -> isSafe(h.name)
+    else -> vars(h, VarWalk.SAFETY).all(isSafe)
 }
 
-/** The vars that the unification of two terms binds (`Unify` in OPA). A var is bound if the other side is safe. */
-private class Unifier(val safe: Set<String>) {
+/**
+ * The vars that the unification of two terms binds (`Unify` in OPA). A var is bound if the other side is safe.
+ * [inBasis] tells if a var is safe before the unification.
+ */
+private class Unifier(val inBasis: (String) -> Boolean) {
     val unified = mutableSetOf<String>()
     private val unknown = HashMap<String, MutableSet<String>>()
 
-    private fun isSafe(v: String) = v in safe || v in unified
+    private fun isSafe(v: String) = inBasis(v) || v in unified
 
     private fun safeTerm(t: Term) = when (t) {
-        is Ref -> isRefSafe(t, safe)
-        is Call -> safe.containsAll(vars(t, VarWalk.SAFETY))
+        is Ref -> isRefSafe(t, inBasis)
+        is Call -> vars(t, VarWalk.SAFETY).all(inBasis)
         else -> false
     }
 
