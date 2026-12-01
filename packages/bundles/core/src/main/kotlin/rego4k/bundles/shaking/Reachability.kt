@@ -43,15 +43,18 @@ internal class Reachability(private val root: RuleNode) {
      * - the rules at each node from the root to [path], because a rule at a node above [path] can define [path]
      *   (for example `p[x] := ...` at `p` defines `p.a`);
      * - all the rules below [path], because the value of [path] includes them.
+     *
+     * A depth-first walk with a stack of iterators visits the rules, not a recursion. Thus a long chain of rules does not
+     * overflow the stack.
      */
     fun reach(path: List<String>) {
         if (!dataPaths.add(path)) return
-        var node = root
-        for (name in path) {
-            node.rules.forEach { reach(it) }
-            node = node.children[name] ?: return
+        val stack = ArrayDeque(listOf(rulesOf(path).iterator()))
+        while (stack.isNotEmpty()) {
+            val next = stack.last()
+            if (!next.hasNext()) stack.removeLast()
+            else next.next().let { rule -> if (rules.add(rule)) stack.addLast(reachedBy(rule).iterator()) }
         }
-        reachAll(node)
     }
 
     /** The spans of the reachable rules, by the module that holds them. */
@@ -70,22 +73,34 @@ internal class Reachability(private val root: RuleNode) {
 
     private fun hasRulesBelow(node: RuleNode): Boolean = node.rules.isNotEmpty() || node.children.values.any { hasRulesBelow(it) }
 
-    private fun reachAll(node: RuleNode) {
-        node.rules.forEach { reach(it) }
-        node.children.values.forEach { reachAll(it) }
+    /** The rules that [path] depends on (see [reach]). */
+    private fun rulesOf(path: List<String>): Sequence<CompiledRule> = sequence {
+        var node = root
+        for (name in path) {
+            yieldAll(node.rules)
+            node = node.children[name] ?: return@sequence
+        }
+        yieldAll(rulesBelow(node))
     }
 
-    private fun reach(rule: CompiledRule) {
-        if (!rules.add(rule)) return
+    private fun rulesBelow(node: RuleNode): Sequence<CompiledRule> = sequence {
+        yieldAll(node.rules)
+        node.children.values.forEach { yieldAll(rulesBelow(it)) }
+    }
+
+    /**
+     * The rules that the data paths of [rule] depend on, for each path that no rule reached before. The resolved `data`
+     * refs of the rule give its data paths.
+     */
+    private fun reachedBy(rule: CompiledRule): Sequence<CompiledRule> = sequence {
         // A ref comes before its head in terms(). Thus a `data` var that is not the head of a ref is a bare `data`.
         val refHeads: MutableSet<Term> = Collections.newSetFromMap(IdentityHashMap())
         for (term in rule.elseChain.ifEmpty { listOf(rule.rule) }.flatMap { it.terms() }) {
-            if (term is Ref && term.head == DATA) {
+            val path = if (term is Ref && term.head == DATA) {
                 refHeads += term.head
-                reach(term.path.takeWhile { (it as? Scalar)?.value is Str }.map { ((it as Scalar).value as Str).value })
-            } else if (term == DATA && term !in refHeads) {
-                reach(emptyList())
-            }
+                term.path.takeWhile { (it as? Scalar)?.value is Str }.map { ((it as Scalar).value as Str).value }
+            } else if (term == DATA && term !in refHeads) emptyList() else continue
+            if (dataPaths.add(path)) yieldAll(rulesOf(path))
         }
     }
 

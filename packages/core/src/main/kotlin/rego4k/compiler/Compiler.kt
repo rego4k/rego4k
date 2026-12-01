@@ -7,6 +7,7 @@ import rego4k.compiler.checks.CompileErrors
 import rego4k.compiler.checks.LocalVars
 import rego4k.compiler.checks.ruleConflicts
 import rego4k.compiler.checks.FunctionCalls
+import rego4k.compiler.checks.RuleGraph
 import rego4k.compiler.checks.RulePath
 import rego4k.compiler.checks.WithTargets
 import rego4k.compiler.checks.recursion
@@ -146,9 +147,9 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
             val scalars = suffix.takeWhile { it is Scalar }.map { (it as Scalar).value }
             TypedRule((pkg + ground).map(::Str) + scalars, suffix.drop(scalars.size), ordered)
         }
-        val typedPaths = typed.map { RulePath(it.path, it.rule) }
-        errors.stage(recursion(typedPaths))
-        val types = RuleTypes(this.types, subjects, Dependents(typedPaths))
+        val graph = RuleGraph(typed.map { RulePath(it.path, it.rule) })
+        errors.stage(recursion(graph))
+        val types = RuleTypes(this.types, subjects, Dependents(graph))
         types.check(typed)
         errors.stage(types.errors)
         errors.finish(resolutionErrors)
@@ -169,7 +170,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         throwFirst(FunctionCalls(emptyMap(), arity, builtins).check(body))
         val checked = UnsafeVars(arity).check(expanded)
         throwFirst(checked.errors)
-        val types = RuleTypes(this.types, expansion.subjects, Dependents(rulePaths(policy.root, emptyList()))).apply { put(policy.ruleTypes) }
+        val types = RuleTypes(this.types, expansion.subjects, Dependents(RuleGraph(rulePaths(policy.root, emptyList())))).apply { put(policy.ruleTypes) }
         throwFirst(types.checkQuery(checked.body))
         val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()

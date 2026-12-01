@@ -5,6 +5,7 @@ import rego4k.ast.Head
 import rego4k.ast.Rule
 import rego4k.ast.RuleKind
 import rego4k.ast.terms.*
+import rego4k.compiler.checks.RuleGraph
 import rego4k.compiler.checks.RulePath
 import rego4k.errors.RegoException
 import rego4k.ast.traversals.exprs
@@ -51,10 +52,12 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
 
     /** Examines [rules] and puts their types into [env]. */
     fun check(rules: List<TypedRule>) {
+        val graph = RuleGraph(rules.map { RulePath(it.path, it.rule) })
+        val typed = graph.rules.zip(rules).toMap()
         val targets = rules.flatMap { r -> r.rule.exprs().flatMap { it.with }.map { it.target }.filter { it.headVar?.name == "data" } }
             .map { t -> t.path.map { (it as? Scalar)?.value } }
-        replaced = rules.filter { r -> targets.any(RulePath(r.path, r.rule)::selectedBy) }.toSet()
-        dependencyOrder(rules).forEach(::check)
+        replaced = targets.flatMap(graph::selectedBy).map(typed::getValue).toSet()
+        dependencyOrder(graph).map(typed::getValue).forEach(::check)
     }
 
     /** Puts the [types] of the rules of a policy into [env], for the type check of a query. */
@@ -125,17 +128,22 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
     fun checkQuery(query: Body): List<RegoException> = TypeChecker(subjects, equalsAsUnification = false, dependents).checkBody(env, query).second
 
     companion object {
-        /** The rules in an order where a rule comes after the rules that it uses. A cycle stops at the rule where it starts. */
-        private fun dependencyOrder(rules: List<TypedRule>): List<TypedRule> {
-            val paths = rules.associateWith { RulePath(it.path, it.rule) }
-            val out = LinkedHashSet<TypedRule>()
-            val visiting = HashSet<TypedRule>()
-            fun visit(r: TypedRule) {
-                if (r in out || !visiting.add(r)) return
-                rules.filter { paths.getValue(r).dependsOn(paths.getValue(it)) }.forEach(::visit)
-                out += r
+        /**
+         * The rules of [graph] in an order where a rule comes after the rules that it uses. A cycle stops at the rule where
+         * it starts. The depth-first walk uses a loop with a stack, so a long chain of rules does not overflow the stack.
+         */
+        private fun dependencyOrder(graph: RuleGraph): List<RulePath> {
+            val out = LinkedHashSet<RulePath>()
+            val visited = HashSet<RulePath>()
+            for (start in graph.rules) {
+                if (!visited.add(start)) continue
+                val stack = ArrayDeque(listOf(start to graph.uses(start).iterator()))
+                while (stack.isNotEmpty()) {
+                    val (rule, uses) = stack.last()
+                    val next = uses.asSequence().firstOrNull { visited.add(it) }
+                    if (next != null) stack.addLast(next to graph.uses(next).iterator()) else { stack.removeLast(); out += rule }
+                }
             }
-            rules.forEach(::visit)
             return out.toList()
         }
     }

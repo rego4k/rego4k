@@ -1,5 +1,6 @@
 package rego4k.compiler.typecheck
 
+import rego4k.compiler.checks.RuleGraph
 import rego4k.compiler.checks.RulePath
 import rego4k.values.Value
 
@@ -8,7 +9,7 @@ import rego4k.values.Value
  * and the rules that use them, directly or through other rules. The type checker gives these rules any type in the
  * expression of the modifier.
  */
-internal class Dependents(private val rules: List<RulePath>) {
+internal class Dependents(private val graph: RuleGraph) {
     private val cache = HashMap<List<Value?>, List<RulePath>>()
 
     /**
@@ -17,17 +18,7 @@ internal class Dependents(private val rules: List<RulePath>) {
      * the value: [replacesFunction] leaves out the rules at the path [target].
      */
     fun of(target: List<Value?>, replacesFunction: Boolean): List<List<Value>> =
-        cache.getOrPut(target) { closure(rules.filter { it.selectedBy(target) }) }
+        cache.getOrPut(target) { graph.withUsers(graph.selectedBy(target)) }
             .map { it.path }.distinct()
             .filter { !(replacesFunction && it == target) }
-
-    private fun closure(start: List<RulePath>): List<RulePath> {
-        val found = LinkedHashSet(start)
-        var added = start
-        while (added.isNotEmpty()) {
-            added = rules.filter { r -> r !in found && added.any { r.dependsOn(it) } }
-            found += added
-        }
-        return found.toList()
-    }
 }

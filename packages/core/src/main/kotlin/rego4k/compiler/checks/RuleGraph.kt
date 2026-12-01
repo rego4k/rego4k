@@ -1,0 +1,104 @@
+package rego4k.compiler.checks
+
+import rego4k.ast.Rule
+import rego4k.ast.terms.Call
+import rego4k.ast.terms.Ref
+import rego4k.ast.terms.Scalar
+import rego4k.ast.traversals.terms
+import rego4k.values.Str
+import rego4k.values.Value
+
+/**
+ * A branch of a rule and its [path] in the data document: the leading scalars of its full ref, for example `["a", "p"]` for
+ * `p[x]` in `package a`. The rule refers to its globals by refs into `data` (see `safevars/Expansion.kt`).
+ */
+internal class RulePath(val path: List<Value>, val rule: Rule) {
+    /**
+     * The paths that the rule uses: the paths of its refs into `data`, and the functions that it calls.
+     * A key that is not a scalar is null: it can select each key.
+     */
+    val uses: List<List<Value?>> = rule.terms().mapNotNull { t ->
+        when {
+            t is Ref && t.headVar?.name == "data" -> t.path.map { (it as? Scalar)?.value }
+            t is Call && t.op.headVar?.name == "data" -> t.op.path.map { (it as? Scalar)?.value }
+            else -> null
+        }
+    }.toList()
+
+    /** The path as OPA prints a rule in an error: `data.a.p`. */
+    override fun toString() = "data" + path.joinToString("") { if (it is Str) ".${it.value}" else "[$it]" }
+}
+
+/**
+ * The [rules] of a policy and the rules that each one uses. A path that a rule uses selects a rule if it can select a
+ * document of the rule, or a document that holds the rule: the path of the rule starts with the path that it uses, or
+ * the other way around. A null key of a path selects each key. A rule uses each rule that one of its paths selects.
+ *
+ * A tree of the paths of the rules finds the rules that a path selects. Thus the time grows with the number of uses and
+ * of the rules that they select, not with the number of rules for each use. The functions give the rules in the order
+ * of [rules].
+ */
+internal class RuleGraph(val rules: List<RulePath>) {
+    /** A node of the tree of paths: the indexes of the rules with the path of the node, and the nodes below it. */
+    private class Node {
+        val rules = mutableListOf<Int>()
+        val children = HashMap<Value, Node>()
+    }
+
+    private val root = Node().also { root ->
+        rules.forEachIndexed { i, r -> r.path.fold(root) { node, key -> node.children.getOrPut(key) { Node() } }.rules += i }
+    }
+
+    private val index = rules.withIndex().associate { (i, r) -> r to i }
+
+    private val uses: List<List<Int>> by lazy { rules.map { r -> r.uses.flatMap(::selected).toSortedSet().toList() } }
+
+    private val usedBy: List<List<Int>> by lazy {
+        val out = List(rules.size) { mutableListOf<Int>() }
+        uses.forEachIndexed { i, used -> used.forEach { out[it] += i } }
+        out
+    }
+
+    /** The rules that [rule] uses. */
+    fun uses(rule: RulePath): List<RulePath> = uses[index.getValue(rule)].map(rules::get)
+
+    /** The rules that use [rule]. */
+    fun usedBy(rule: RulePath): List<RulePath> = usedBy[index.getValue(rule)].map(rules::get)
+
+    /** The rules that the path [use] selects. */
+    fun selectedBy(use: List<Value?>): List<RulePath> = selected(use).sorted().map(rules::get)
+
+    /**
+     * The rules [start], and the rules that use them, directly or through other rules. Each step adds the rules that use
+     * a rule of the step before it, in the order of [rules].
+     */
+    fun withUsers(start: List<RulePath>): List<RulePath> {
+        val found = LinkedHashSet(start)
+        var added = start
+        while (added.isNotEmpty()) {
+            added = added.flatMapTo(sortedSetOf()) { usedBy[index.getValue(it)] }.map(rules::get).filter { it !in found }
+            found += added
+        }
+        return found.toList()
+    }
+
+    /**
+     * The indexes of the rules that the path [use] selects: the rules whose path is a prefix of [use], and the rules
+     * whose path starts with [use]. A null key of [use] selects each key.
+     */
+    private fun selected(use: List<Value?>): List<Int> {
+        val out = mutableListOf<Int>()
+        var nodes = listOf(root)
+        for (key in use) {
+            nodes.forEach { out += it.rules }
+            nodes = if (key == null) nodes.flatMap { it.children.values } else nodes.mapNotNull { it.children[key] }
+        }
+        val below = ArrayDeque(nodes)
+        while (below.isNotEmpty()) {
+            val node = below.removeLast()
+            out += node.rules
+            below += node.children.values
+        }
+        return out
+    }
+}

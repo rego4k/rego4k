@@ -119,6 +119,18 @@ class ShakeTest {
     }
 
     @Test
+    fun `a long chain of rules does not overflow the stack`() {
+        val n = 10_000
+        val chain = "package chain\n\n" + (0 until n).joinToString("") { "r$it := r${it + 1}\n\n" } + "r$n := 1\n"
+        val files = mapOf("chain/policy.rego" to chain + "\nother := 2\n")
+        var shaken: Result<Bundle>? = null
+        val thread = Thread(null, { shaken = runCatching { bundleOf(files).shake(rego, "chain/r0") } }, "chain", 512L * 1024)
+        thread.start()
+        thread.join()
+        assertEquals(RegoFile(chain), shaken!!.getOrThrow().modules[RegoFileName("chain/policy.rego")])
+    }
+
+    @Test
     fun `a ref with a variable part keeps all the data below its constant part`() {
         val policy = "package authz\n\nallow if data.roles[input.role][_] == input.user\n"
         val shaken = bundleOf(files + ("authz/policy.rego" to policy)).shake(rego, "authz/allow")

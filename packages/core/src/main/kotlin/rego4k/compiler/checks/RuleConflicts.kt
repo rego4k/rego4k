@@ -26,7 +26,10 @@ import rego4k.values.Value
 internal fun ruleConflicts(modules: List<Module>): List<RegoException> {
     val rules = modules.flatMap { m -> m.rules.map { r -> PlacedRule(m, r) } }
     val byNode = rules.groupBy { it.node }
-    val errors = byNode.mapNotNull { (node, here) -> conflict(node, here, rules) }
+    // The rules below each node. Each rule is below the nodes of the proper prefixes of its node.
+    val below = HashMap<List<Value>, MutableList<PlacedRule>>()
+    for (r in rules) for (size in 1 until r.node.size) r.node.subList(0, size).takeIf { it in byNode }?.let { below.getOrPut(it) { mutableListOf() } += r }
+    val errors = byNode.mapNotNull { (node, here) -> conflict(node, here, below[node].orEmpty()) }
     return errors + packageConflicts(modules, rules)
 }
 
@@ -47,8 +50,8 @@ private class PlacedRule(val module: Module, val rule: Rule) {
     val name: String get() = text(Ref(Var("data"), ref.drop(1)), emptyMap())
 }
 
-private fun conflict(node: List<Value>, here: List<PlacedRule>, all: List<PlacedRule>): RegoException? {
-    val below = all.filter { it.node.size > node.size && it.node.subList(0, node.size) == node }
+/** The error of the rules [here] at [node], if they conflict. [below] are the rules below [node]. */
+private fun conflict(node: List<Value>, here: List<PlacedRule>, below: List<PlacedRule>): RegoException? {
     val name = here.last().name
     val location = here.first().rule.location
     val conflicts = when {
@@ -64,8 +67,8 @@ private fun conflict(node: List<Value>, here: List<PlacedRule>, all: List<Placed
     val arities = here.map { it.rule.head.args?.size ?: 0 }.toSet()
     val complete = here.count { it.rule.kind == RuleKind.SINGLE && it.ground }
     val multi = here.filter { it.rule.kind == RuleKind.MULTI }
-    val mixedKinds = here.withIndex().any { (i, a) -> here.drop(i + 1).any { b -> a.rule.kind != b.rule.kind && overlap(a.ref, b.ref) } }
-    if ((kinds.size > 1 && mixedKinds) || arities.size > 1 || (complete >= 1 && here.size - complete >= 1) ||
+    val mixedKinds = { here.withIndex().any { (i, a) -> here.drop(i + 1).any { b -> a.rule.kind != b.rule.kind && overlap(a.ref, b.ref) } } }
+    if ((kinds.size > 1 && mixedKinds()) || arities.size > 1 || (complete >= 1 && here.size - complete >= 1) ||
         (multi.any { it.ground } && multi.any { !it.ground })
     ) return RegoException(RegoException.TYPE, "conflicting rules $name found", location)
     val defaults = here.filter { it.rule is Rule.Default }
@@ -80,8 +83,13 @@ private fun conflict(node: List<Value>, here: List<PlacedRule>, all: List<Placed
 private fun overlap(a: List<Term>, b: List<Term>) = a.zip(b).none { (x, y) -> x is Scalar && y is Scalar && x != y }
 
 /** A rule with a ground ref cannot have the path of the package of another module. */
-private fun packageConflicts(modules: List<Module>, rules: List<PlacedRule>): List<RegoException> = rules.filter { it.ground }.flatMap { r ->
-    modules.filter { m -> m !== r.module && (listOf("data") + packagePath(m.pkg)).map(::Str) == r.node }.map { m ->
+private fun packageConflicts(modules: List<Module>, rules: List<PlacedRule>): List<RegoException> {
+    val byPath = modules.groupBy { m -> (listOf("data") + packagePath(m.pkg)).map(::Str) }
+    return rules.filter { it.ground }.flatMap { r -> packageConflicts(r, byPath[r.node].orEmpty()) }
+}
+
+/** The errors of the rule [r] with a ground ref, if one of the [modules] with the path of [r] is not its module. */
+private fun packageConflicts(r: PlacedRule, modules: List<Module>): List<RegoException> =
+    modules.filter { m -> m !== r.module }.map { m ->
         RegoException(RegoException.TYPE, "package ${packagePath(m.pkg).joinToString(".")} conflicts with rule ${text(r.rule.head.ref, emptyMap())} defined at ${r.rule.location}", r.packageLocation)
     }
-}

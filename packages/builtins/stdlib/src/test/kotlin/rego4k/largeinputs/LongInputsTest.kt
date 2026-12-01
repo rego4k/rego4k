@@ -11,14 +11,14 @@ import rego4k.stdlib.stdlib
 import rego4k.values.*
 
 /**
- * A long rule body, a long query and a long chain of operators must not use the stack in proportion to their length,
- * and the time of their compile and evaluation must grow linearly with the length. Each case has [N] expressions or
- * operands. It runs on a small stack, and must end in a time limit (see [onSmallStackInTime]). OPA 1.23.0 gives the
+ * A long rule body, a long query, a long chain of operators and a policy with many rules must not use the stack in
+ * proportion to their length, and the time of their compile and evaluation must grow linearly with the length. Each
+ * case has [N] expressions, operands or rules. It runs on a small stack, and must end in a time limit (see [onSmallStackInTime]). OPA 1.23.0 gives the
  * same results.
  *
  * Before the fix, a body of 500 expressions gave a `StackOverflowError`, and the compile of a body of 2000 expressions
- * did not end in 60 s. A chain of 10000 operators gave a `StackOverflowError`. If the compile or the evaluation becomes
- * quadratic again, a case does not end in the limit.
+ * did not end in 60 s. A chain of 10000 operators and a chain of 10000 rules gave a `StackOverflowError`. If the compile
+ * or the evaluation becomes quadratic again, a case does not end in the limit.
  */
 class LongInputsTest {
     private val rego = Rego(Builtins.stdlib)
@@ -53,6 +53,9 @@ class LongInputsTest {
             Case("chain of refs with a with modifier", null, "x := ${(0 until N).joinToString(" + ") { "input.a" }} with input.a as 1", Num(N)),
             Case("chain of operators in not", null, "not $ones == 0; x := 1", Num(1)),
             Case("chain of operators in print", null, "print($ones); x := 1", Num(1)),
+            Case("many rules", "package p\n\n" + (0 until N).joinToString("\n") { "r$it := $it" } + "\n", "x := data.p.r${N - 1}", Num(N - 1)),
+            // The query reads only the end of the chain: the evaluation of a rule that uses another rule needs a nested call.
+            Case("chain of rules", "package p\n\n" + (0 until N).joinToString("\n") { "r$it := r${it + 1}" } + "\nr$N := 1\n", "x := data.p.r${N - 1}", Num(1)),
         )
     }
 }

@@ -1,61 +1,47 @@
 package rego4k.compiler.checks
 
-import rego4k.ast.Rule
-import rego4k.ast.terms.Call
-import rego4k.ast.terms.Ref
-import rego4k.ast.terms.Scalar
-import rego4k.ast.traversals.terms
 import rego4k.errors.RegoException
-import rego4k.values.Str
-import rego4k.values.Value
 
 /**
- * A branch of a rule and its [path] in the data document: the leading scalars of its full ref, for example `["a", "p"]` for
- * `p[x]` in `package a`. The rule refers to its globals by refs into `data` (see `safevars/Expansion.kt`).
+ * The recursion errors of the rules of [graph] (`checkRecursion` in OPA): a rule cannot use itself, directly or through
+ * other rules. Each rule on a cycle has an error, for example "rule data.p.p is recursive: data.p.p -> data.p.q -> data.p.p".
  */
-internal class RulePath(val path: List<Value>, val rule: Rule) {
-    /**
-     * The paths that the rule uses: the paths of its refs into `data`, and the functions that it calls.
-     * A key that is not a scalar is null: it can select each key.
-     */
-    val uses: List<List<Value?>> = rule.terms().mapNotNull { t ->
-        when {
-            t is Ref && t.headVar?.name == "data" -> t.path.map { (it as? Scalar)?.value }
-            t is Call && t.op.headVar?.name == "data" -> t.op.path.map { (it as? Scalar)?.value }
-            else -> null
-        }
-    }.toList()
-
-    /** True if this rule uses the rule [other]: a path that it uses can select a document of [other], or a document that holds [other]. */
-    fun dependsOn(other: RulePath) = uses.any(other::selectedBy)
-
-    /** True if the path [use] can select a document of this rule, or a document that holds this rule. A null key selects each key. */
-    fun selectedBy(use: List<Value?>) = use.zip(path).all { (u, p) -> u == null || u == p }
-
-    /** The path as OPA prints a rule in an error: `data.a.p`. */
-    override fun toString() = "data" + path.joinToString("") { if (it is Str) ".${it.value}" else "[$it]" }
-}
-
-/**
- * The recursion errors of [rules] (`checkRecursion` in OPA): a rule cannot use itself, directly or through other rules.
- * Each rule on a cycle has an error, for example "rule data.p.p is recursive: data.p.p -> data.p.q -> data.p.p".
- */
-internal fun recursion(rules: List<RulePath>): List<RegoException> {
-    val edges = rules.associateWith { r -> rules.filter { r.dependsOn(it) } }
-    return rules.mapNotNull { start ->
-        cycle(start, edges)?.let { path ->
+internal fun recursion(graph: RuleGraph): List<RegoException> {
+    val candidates = cycleCandidates(graph)
+    return graph.rules.filter { it in candidates }.mapNotNull { start ->
+        cycle(start, graph)?.let { path ->
             RegoException(RegoException.RECURSION, "rule $start is recursive: ${path.joinToString(" -> ")}", start.rule.location)
         }
     }
 }
 
+/**
+ * The rules that can be on a cycle. The function removes each rule that no remaining rule uses, and each rule that uses
+ * no remaining rule, until no such rule is left. A rule on a cycle uses a rule of the cycle, and a rule of the cycle uses
+ * it, so it remains. Thus the search for a cycle starts only from the remaining rules, and the check of a long chain of
+ * rules takes a time that grows linearly with its length.
+ */
+private fun cycleCandidates(graph: RuleGraph): Set<RulePath> {
+    val remaining = graph.rules.toMutableSet()
+    val uses = graph.rules.associateWithTo(HashMap()) { graph.uses(it).size }
+    val usedBy = graph.rules.associateWithTo(HashMap()) { graph.usedBy(it).size }
+    val removable = ArrayDeque(graph.rules.filter { uses.getValue(it) == 0 || usedBy.getValue(it) == 0 })
+    while (removable.isNotEmpty()) {
+        val r = removable.removeFirst()
+        if (!remaining.remove(r)) continue
+        graph.uses(r).filter { it in remaining }.forEach { if (usedBy.merge(it, -1, Int::plus) == 0) removable += it }
+        graph.usedBy(r).filter { it in remaining }.forEach { if (uses.merge(it, -1, Int::plus) == 0) removable += it }
+    }
+    return remaining
+}
+
 /** The shortest path from [start] back to [start], or null if there is none. */
-private fun cycle(start: RulePath, edges: Map<RulePath, List<RulePath>>): List<RulePath>? {
+private fun cycle(start: RulePath, graph: RuleGraph): List<RulePath>? {
     val previous = HashMap<RulePath, RulePath>()
     val queue = ArrayDeque(listOf(start))
     while (queue.isNotEmpty()) {
         val r = queue.removeFirst()
-        for (next in edges.getValue(r)) {
+        for (next in graph.uses(r)) {
             if (next === start) return generateSequence(r) { if (it === start) null else previous[it] }.toList().reversed() + start
             if (next !in previous) { previous[next] = r; queue += next }
         }

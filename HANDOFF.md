@@ -110,6 +110,7 @@ The modules are:
   - `Bundle.shake(rego, "authz/allow")` (in `shaking`) gives a bundle with only the rules and the data that the entrypoint can reach.
     The users hash the shaken bundles, so a change to unreachable code must not change the bytes.
     - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
+      The walk uses a stack of iterators, not a recursion, so a long chain of rules does not overflow the stack.
     - `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its comments, and the imports that it uses.
     - `ShakenData.kt` keeps only the reachable data.
   - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
@@ -185,8 +186,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `FunctionCalls.kt`: calls with the wrong number of arguments.
     - `WithTargets.kt`: the targets of `with` modifiers (`validateWith` in OPA). For example, a modifier cannot replace
       a part of the value of a rule, or a generative builtin such as `walk`.
-    - `Recursion.kt`: rules that use themselves ("rule data.p.p is recursive: ..."). `RulePath` holds the paths that
-      a rule uses. The type checker orders the rules with them too.
+    - `RuleGraph.kt`: `RulePath` holds the paths that a rule uses. `RuleGraph` gives the rules that each rule uses,
+      and the rules that use it. A tree of the rule paths finds them, so the time does not grow with the square of
+      the number of rules. The recursion check, the type checker and `Dependents` use the graph.
+    - `Recursion.kt`: rules that use themselves ("rule data.p.p is recursive: ..."). The search for a cycle starts only
+      from the rules that can be on a cycle.
     - `safevars/`: OPA's safety check ("var x is unsafe").
       - `UnsafeVars.kt`: the check of the heads and the bodies. It gives OPA's order of each body, for the type checker.
         It does not order the bodies that rego4k evaluates: the resolution orders them (`safety/`).
@@ -324,6 +328,13 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   the nested calls into expressions of their own (`moveNestedCalls`), so the safety order and the evaluator get one
   expression for each call. `LongInputsTest` has chains of 20000 operators. A chain in a ref path or in a template
   string stays in place, and the evaluator still uses the stack in proportion to its depth.
+- **Many rules:** The checks of the rules of a policy (`RuleConflicts`, `RuleGraph`, `Recursion`, the order of the type
+  checker) take a time that grows linearly with the number of rules, and they use loops, not a recursion over a chain of
+  rules. `LongInputsTest` compiles 20000 rules, and a chain of 20000 rules (`r0 := r1`, `r1 := r2`, ...).
+- **Limit: the evaluation of a long chain of rules.** The evaluation of a rule that uses another rule is a nested call:
+  about 6.5 KB of stack for each rule of the chain. Thus a stack of 1 MB evaluates a chain of about 150 rules, and a
+  chain of 10000 rules needs about 65 MB. OPA has no such limit, because Go's stacks grow (to a maximum of 1 GB).
+  To evaluate a longer chain, run the query on a thread with a larger stack.
 - **Deep values:** `JsonReader`, `JsonWriter`, `RegoText` and `Value.compareTo` use loops with a stack, not recursion.
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.
   Thus the stack does not grow with the depth of nesting. `DeepNestingTest` runs a depth of 10000 (OPA's limit) on a
