@@ -6,8 +6,12 @@ import rego4k.stdlib.graphql.ast.Position
 internal class GraphQLError(val message: String, val locations: List<Position>) {
     constructor(message: String, vararg positions: Position?) : this(message, positions.filterNotNull())
 
-    /** The text of gqlparser's `Error()`: `input:<line>:<column>: <message>`, or `input: <message>` without a location. */
-    override fun toString(): String = "input" + (locations.firstOrNull()?.let { ":${it.line}:${it.column}" } ?: "") + ": " + message
+    /**
+     * The text of gqlparser's `Error()`: `<source>:<line>:<column>: <message>`, or `input: <message>` without a location.
+     * The source is the name of the source of the first location.
+     */
+    override fun toString(): String =
+        (locations.firstOrNull()?.let { "${it.source.errorName}:${it.line}:${it.column}" } ?: "input") + ": " + message
 }
 
 /** The text of gqlparser's `gqlerror.List.Error()`: the text of each error, each with a newline. */

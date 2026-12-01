@@ -3,16 +3,17 @@ package rego4k.stdlib.graphql.parser
 import rego4k.stdlib.codepoints.cps
 import rego4k.stdlib.codepoints.str
 import rego4k.stdlib.graphql.ast.Position
+import rego4k.stdlib.graphql.ast.Source
 import rego4k.stdlib.graphql.parser.TokenKind as K
 
 /** The lexer of gqlparser. It gives the tokens of a GraphQL text, with the positions of gqlparser. */
-internal class Lexer(src: String) {
-    private val s = src.cps()
+internal class Lexer(private val source: Source) {
+    private val s = source.input.cps()
     private var i = 0
     private var line = 1
     private var lineStart = 0
 
-    private fun position(column: Int = i - lineStart + 1) = Position(line, column)
+    private fun position(column: Int = i - lineStart + 1) = Position(line, column, source)
     private fun newline() { line++; lineStart = i }
     private fun invalid() = Token(K.Invalid, "", position())
 
@@ -77,7 +78,7 @@ internal class Lexer(src: String) {
         while (i < s.size) {
             val c = s[i]
             // gqlparser puts the position of a string token at its content, after the opening quote.
-            if (c == '"'.code) { i++; return Token(K.Str, sb.toString(), Position(start.line, start.column + 1)) }
+            if (c == '"'.code) { i++; return Token(K.Str, sb.toString(), Position(start.line, start.column + 1, source)) }
             if (c == '\n'.code || c == '\r'.code) break
             if (c == '\\'.code) {
                 i++
@@ -107,7 +108,7 @@ internal class Lexer(src: String) {
         while (i < s.size) {
             if (i + 2 < s.size && s[i] == '"'.code && s[i + 1] == '"'.code && s[i + 2] == '"'.code) {
                 i += 3
-                return Token(K.Block, blockValue(sb.toString()), Position(start.line, start.column + 3))
+                return Token(K.Block, blockValue(sb.toString()), Position(start.line, start.column + 3, source))
             }
             if (i + 3 < s.size && s[i] == '\\'.code && s[i + 1] == '"'.code && s[i + 2] == '"'.code && s[i + 3] == '"'.code) {
                 sb.append("\"\"\""); i += 4; continue

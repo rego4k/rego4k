@@ -6,6 +6,7 @@ import rego4k.builtins.str
 import rego4k.builtins.typeError
 import rego4k.stdlib.graphql.ast.QueryDocument
 import rego4k.stdlib.graphql.ast.SchemaDocument
+import rego4k.stdlib.graphql.ast.Source
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.errors.GraphQLException
 import rego4k.stdlib.graphql.errors.text
@@ -15,7 +16,8 @@ import rego4k.stdlib.graphql.objects.toSchemaDocument
 import rego4k.stdlib.graphql.parser.parseQuery
 import rego4k.stdlib.graphql.parser.parseSchema
 import rego4k.stdlib.graphql.schema.Schema
-import rego4k.stdlib.graphql.schema.loadSchema
+import rego4k.stdlib.graphql.schema.prelude
+import rego4k.stdlib.graphql.schema.validation.validateSchemaDocument
 import rego4k.stdlib.graphql.validation.rules.defaultRules
 import rego4k.stdlib.graphql.validation.validate
 import rego4k.types.ArrayType
@@ -47,19 +49,22 @@ internal object GraphQL {
     /** Runs [f]. A parser error becomes the error of OPA. */
     private inline fun <T> parsing(f: () -> T): T = try { f() } catch (e: GraphQLException) { throw opaError(e.error.toString()) }
 
-    /** OPA wraps the error of the schema. */
+    /** OPA gives a GraphQL text of the user to gqlparser as a source without a name. */
+    private fun input(text: String) = Source("", text, false)
+
+    /** OPA validates the prelude and the schema document together, as gqlparser's `LoadSchema`. It wraps the error of the schema. */
     private fun schemaOf(doc: SchemaDocument): Schema =
-        try { loadSchema(doc) } catch (e: GraphQLException) { throw BuiltinException("Error in gqlparser SchemaDocument to Schema conversion: ${e.error}") }
+        try { validateSchemaDocument(prelude + doc) } catch (e: GraphQLException) { throw BuiltinException("Error in gqlparser SchemaDocument to Schema conversion: ${e.error}") }
 
     // As in OPA, the type errors count the operands from 0.
     private fun queryArg(v: Value): QueryDocument = when (v) {
-        is Str -> parsing { parseQuery(v.value) }
+        is Str -> parsing { parseQuery(input(v.value)) }
         is Obj -> parsing { v.toQueryDocument() }
         else -> throw typeError(0, v, "string", "object")
     }
 
     private fun schemaArg(v: Value): SchemaDocument = when (v) {
-        is Str -> parsing { parseSchema(v.value) }
+        is Str -> parsing { parseSchema(input(v.value)) }
         is Obj -> parsing { v.toSchemaDocument() }
         else -> throw typeError(1, v, "string", "object")
     }
@@ -76,8 +81,8 @@ internal object GraphQL {
     private val queryOrSchema = Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY))
 
     val all = listOf(
-        Builtin("graphql.parse_query", Type.function(ScalarType.STRING, result = Type.objectOf(Type.ANY, Type.ANY))) { args -> parsing { parseQuery(args.str(0)).toObject() } },
-        Builtin("graphql.parse_schema", Type.function(ScalarType.STRING, result = Type.objectOf(Type.ANY, Type.ANY))) { args -> parsing { parseSchema(args.str(0)).toObject() } },
+        Builtin("graphql.parse_query", Type.function(ScalarType.STRING, result = Type.objectOf(Type.ANY, Type.ANY))) { args -> parsing { parseQuery(input(args.str(0))).toObject() } },
+        Builtin("graphql.parse_schema", Type.function(ScalarType.STRING, result = Type.objectOf(Type.ANY, Type.ANY))) { args -> parsing { parseSchema(input(args.str(0))).toObject() } },
         Builtin("graphql.schema_is_valid", Type.function(queryOrSchema, result = ScalarType.BOOLEAN)) { args ->
             Bool(succeeds { schemaOf(schemaArg(args[0])) })
         },

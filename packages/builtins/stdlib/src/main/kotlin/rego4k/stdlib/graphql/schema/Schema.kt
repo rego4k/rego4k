@@ -4,7 +4,7 @@ import rego4k.stdlib.graphql.ast.Definition
 import rego4k.stdlib.graphql.ast.DirectiveDefinition
 
 /**
- * A schema that `loadSchema` made from a schema document and the prelude, as gqlparser's `ast.Schema`.
+ * A schema that `validateSchemaDocument` made from a schema document, as gqlparser's `ast.Schema`.
  * The [types] keep the order of their definitions: the prelude first. The [query] type has the introspection fields.
  */
 internal class Schema(
@@ -12,8 +12,9 @@ internal class Schema(
     val query: Definition?, val mutation: Definition?, val subscription: Definition?,
 ) {
     /**
-     * The possible types of each type, as gqlparser's `PossibleTypes`: the members of a union, the objects, interfaces and
+     * The possible types of each type name, as gqlparser's `PossibleTypes`: the members of a union, the objects, interfaces and
      * input objects that implement an interface, and an object or an input object itself. The order is the order of the definitions.
+     * An interface that is not defined also has possible types.
      */
     private val possibleTypes: Map<String, List<Definition>> = LinkedHashMap<String, MutableList<Definition>>().apply {
         fun add(name: String, def: Definition?) { if (def != null) getOrPut(name) { ArrayList() } += def }
@@ -24,7 +25,7 @@ internal class Schema(
         }
     }
 
-    fun possibleTypes(def: Definition): List<Definition> = possibleTypes[def.name] ?: emptyList()
+    fun possibleTypes(name: String): List<Definition> = possibleTypes[name] ?: emptyList()
 
     /** The root type of an [operation]. An empty operation is a query. */
     fun rootType(operation: String): Definition? = when (operation) {

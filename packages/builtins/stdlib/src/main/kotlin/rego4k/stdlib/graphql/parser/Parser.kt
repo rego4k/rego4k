@@ -3,6 +3,7 @@ package rego4k.stdlib.graphql.parser
 import rego4k.stdlib.graphql.ast.Argument
 import rego4k.stdlib.graphql.ast.ChildValue
 import rego4k.stdlib.graphql.ast.Directive
+import rego4k.stdlib.graphql.ast.Source
 import rego4k.stdlib.graphql.ast.Type
 import rego4k.stdlib.graphql.ast.Value
 import rego4k.stdlib.graphql.ast.ValueKind
@@ -14,8 +15,8 @@ import rego4k.stdlib.graphql.parser.TokenKind as K
  * The parser of gqlparser: the parts that query documents and schema documents share.
  * `QueryParser.kt` and `SchemaParser.kt` hold the documents. The parser throws a [GraphQLException] at the first error.
  */
-internal class Parser(src: String) {
-    private val lexer = Lexer(src)
+internal class Parser(source: Source) {
+    private val lexer = Lexer(source)
     private var peeked: Token? = null
 
     fun peek(): Token = peeked ?: lexer.next().also { peeked = it }
@@ -94,8 +95,11 @@ internal class Parser(src: String) {
 
     private fun literal(kind: ValueKind): Value { val t = next(); return Value(t.value, emptyList(), kind, t.position) }
 
+    /** A type reference. As in gqlparser, the position of a list type is the position of the token after its `[`. */
     fun typeReference(): Type {
-        val base = if (skip(K.BracketL)) { val e = typeReference(); expect(K.BracketR); Type("", e, false) } else Type(name(), null, false)
+        val listType = skip(K.BracketL)
+        val position = peek().position
+        val base = if (listType) { val e = typeReference(); expect(K.BracketR); Type("", e, false, position) } else Type(name(), null, false, position)
         return if (skip(K.Bang)) base.withNonNull(true) else base
     }
 

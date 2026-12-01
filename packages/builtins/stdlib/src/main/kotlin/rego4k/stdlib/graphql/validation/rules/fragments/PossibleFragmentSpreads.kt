@@ -35,10 +35,10 @@ internal val PossibleFragmentSpreads = Rule("PossibleFragmentSpreads") { events,
 private fun isImpossible(schema: Schema, parent: Definition, typeCondition: String): Boolean {
     val parentTypes = when (parent.kind) {
         "OBJECT" -> listOf(parent)
-        "INTERFACE", "UNION" -> schema.possibleTypes(parent)
+        "INTERFACE", "UNION" -> schema.possibleTypes(parent.name)
         else -> return false
     }
     val fragmentType = schema.types[typeCondition]
     if (fragmentType == null || !fragmentType.isCompositeType) return false
-    return schema.possibleTypes(fragmentType).none { f -> parentTypes.any { it.name == f.name } }
+    return schema.possibleTypes(fragmentType.name).none { f -> parentTypes.any { it.name == f.name } }
 }

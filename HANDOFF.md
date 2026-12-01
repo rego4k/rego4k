@@ -48,7 +48,11 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 - Only `rego4k-builtins-re2` depends on re2j.
 - Only `rego4k-builtins-yaml` depends on `snakeyaml-engine` (CVE surface). The parser reads `# METADATA` with the `yaml.unmarshal` builtin of the engine, so annotations need that module.
 - Some builtins are partial ports by intention. They pass the suite, but they are not complete re-implementations:
-  - graphql.*: The gqlparser parser and the query validation (the walker and the 27 default rules, with all errors and suggestions) are complete. The schema validation implements only the core rules.
+  - graphql.*: The gqlparser parser, the query validation (the walker and the 27 default rules, with all errors and suggestions)
+    and the schema validation (`graphql/schema/validation/`, a port of `validator/schema.go`) are complete.
+    The positions of the prelude are in the errors, so `schema/Prelude.kt` holds the exact text of `prelude.graphql`.
+    If an AST object has no type, for example a field without `Type`, gqlparser panics and the OPA process stops.
+    rego4k does not copy this. It uses a type with an empty name.
   - json.match_schema: It implements the common keywords.
   - strings.render_template: It implements a subset of text/template.
   - http.send: It has no TLS options and no caching options.

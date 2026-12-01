@@ -13,12 +13,14 @@ import rego4k.values.Value
 /** The AST object of a schema document. */
 internal fun SchemaDocument.toObject(): Value = obj(
     "Schema" to schemaDefinitions(schema), "SchemaExtension" to schemaDefinitions(schemaExtension),
-    "Directives" to arr(directives) {
-        obj("Description" to Str(it.description), "Name" to Str(it.name), "Arguments" to fieldDefinitions(it.arguments),
-            "Locations" to arr(it.locations) { l -> Str(l) }, "IsRepeatable" to Bool(it.isRepeatable))
-    },
+    "Directives" to directiveDefinitions(directives), "DirectiveExtensions" to directiveDefinitions(directiveExtensions),
     "Definitions" to arr(definitions) { definition(it) }, "Extensions" to arr(extensions) { definition(it) },
 )
+
+private fun directiveDefinitions(x: List<DirectiveDefinition>) = arr(x) {
+    obj("Description" to Str(it.description), "Name" to Str(it.name), "Arguments" to fieldDefinitions(it.arguments),
+        "Directives" to directives(it.directives), "Locations" to arr(it.locations) { l -> Str(l) }, "IsRepeatable" to Bool(it.isRepeatable))
+}
 
 private fun definition(d: Definition): Value = obj(
     "Kind" to Str(d.kind), "Description" to Str(d.description), "Name" to Str(d.name), "Directives" to directives(d.directives),
@@ -34,12 +36,14 @@ private fun schemaDefinitions(x: List<SchemaDefinition>) = arr(x) {
 
 /** The schema document of an AST object. The nodes have no positions. */
 internal fun Value.toSchemaDocument(): SchemaDocument = SchemaDocument(
-    toSchemaDefinitions("Schema"), toSchemaDefinitions("SchemaExtension"),
-    list("Directives").map {
-        DirectiveDefinition(it.str("Description"), it.str("Name"), it.toFieldDefinitions("Arguments"), it.strings("Locations"), it.bool("IsRepeatable"))
-    },
-    list("Definitions").map { it.toDefinition() }, list("Extensions").map { it.toDefinition() },
+    toSchemaDefinitions("Schema"), toSchemaDefinitions("SchemaExtension"), toDirectiveDefinitions("Directives"),
+    toDirectiveDefinitions("DirectiveExtensions"), list("Definitions").map { it.toDefinition() }, list("Extensions").map { it.toDefinition() },
 )
+
+private fun Value.toDirectiveDefinitions(k: String) = list(k).map {
+    DirectiveDefinition(it.str("Description"), it.str("Name"), it.toFieldDefinitions("Arguments"), it.toDirectives("Directives"),
+        it.strings("Locations"), it.bool("IsRepeatable"))
+}
 
 private fun Value.toDefinition() = Definition(
     str("Kind"), str("Description"), str("Name"), toDirectives("Directives"), strings("Interfaces"), toFieldDefinitions("Fields"),

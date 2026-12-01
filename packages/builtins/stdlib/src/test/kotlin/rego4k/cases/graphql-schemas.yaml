@@ -1,0 +1,638 @@
+# The schema validation of the graphql.* builtins: the checks of gqlparser's ValidateSchemaDocument, their messages,
+# their positions and their order. The expected results come from OPA 1.23.0.
+cases:
+- note: "graphql/schema: a prelude scalar cannot be declared again"
+  query: "x := graphql.parse(\"{ a }\", \"scalar String type Query { a: String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:8: Cannot redeclare type String."
+- note: "graphql/schema: a type cannot be declared again"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ntype Query { b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:6: Cannot redeclare type Query."
+- note: "graphql/schema: an extension of an undefined type makes the type"
+  query: "x := graphql.parse(\"{ a }\", \"extend type Query { a: Int }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Extensions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}]}]}]
+- note: "graphql/schema: an extension of a prelude type has the position of the prelude"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int } extend type __Schema implements X\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: prelude.graphql:64:6: Undefined type \"X\"."
+- note: "graphql/schema: an extension of another kind"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nextend interface Query { b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:18: Cannot extend type Query because the base type is a OBJECT, not INTERFACE."
+- note: "graphql/schema: a directive cannot be declared again"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @a on FIELD\\ndirective @a on FIELD\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:12: Cannot redeclare directive a."
+- note: "graphql/schema: a prelude directive can be declared again"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @skip on FIELD\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}], "Directives": [{"Description": "", "IsRepeatable": false, "Locations": ["FIELD"], "Name": "skip"}]}]}]
+- note: "graphql/schema: an extension of an undefined directive"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nextend directive @nope @deprecated\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:19: Cannot extend directive @nope because it is not defined."
+- note: "graphql/schema: an extension of a directive adds its directives"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @a on FIELD\\ndirective @b on DIRECTIVE_DEFINITION\\nextend directive @a @b\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}], "DirectiveExtensions": [{"Description": "", "Directives": [{"Location": "", "Name": "b"}], "IsRepeatable": false, "Name": "a"}], "Directives": [{"Description": "", "IsRepeatable": false, "Locations": ["FIELD"], "Name": "a"}, {"Description": "", "IsRepeatable": false, "Locations": ["DIRECTIVE_DEFINITION"], "Name": "b"}]}]}]
+- note: "graphql/schema: an extension of a directive with a directive at another location"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @a on FIELD\\ndirective @b on FIELD\\nextend directive @a @b\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:4:22: Directive b is not applicable on DIRECTIVE_DEFINITION."
+- note: "graphql/schema: a directive extension cannot repeat a directive"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @a @b on FIELD\\ndirective @b on DIRECTIVE_DEFINITION\\nextend directive @a @b\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:4:22: The directive b can only be used once at this location."
+- note: "graphql/schema: a directive cannot refer to itself"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @a(x: Int @a) on ARGUMENT_DEFINITION\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:22: Directive a cannot refer to itself."
+- note: "graphql/schema: a directive cannot use itself"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @a @a on DIRECTIVE_DEFINITION\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:15: Directive a cannot refer to itself."
+- note: "graphql/schema: two schema definitions"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nschema { query: Query }\\nschema { query: Query }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:8: Cannot have multiple schema entry points, consider schema extensions instead."
+- note: "graphql/schema: a schema root type twice"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nschema { query: Query\\n query: Query }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:2: There can be only one query type in schema."
+- note: "graphql/schema: a schema root type twice in an extension"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nschema { query: Query }\\nextend schema { query: Query }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:17: There can be only one query type in schema."
+- note: "graphql/schema: a schema root type that does not exist"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nschema {\\n  query: Nope }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:3: Schema root query refers to a type Nope that does not exist."
+- note: "graphql/schema: a schema extension root type that does not exist"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nextend schema {\\n  mutation: Nope }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:3: Schema root mutation refers to a type Nope that does not exist."
+- note: "graphql/schema: a schema root type that is not an object"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nscalar S\\nschema { query: Query\\n  mutation: S }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:4:3: Mutation root type must be Object type if provided, it cannot be S."
+- note: "graphql/schema: an inferred root type that is not an object"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\n\\nscalar Mutation\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:8: Mutation root type must be Object type if provided, it cannot be Mutation."
+- note: "graphql/schema: an inferred query type that is not an object"
+  query: "x := graphql.parse(\"{ a }\", \"interface Query { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:11: Query root type must be Object type, it cannot be Query."
+- note: "graphql/schema: a subscription root type that is not an object"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\n  union Subscription = Query\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:9: Subscription root type must be Object type if provided, it cannot be Subscription."
+- note: "graphql/schema: a schema directive that is undefined"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nschema @nope { query: Query }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:9: Undefined directive nope."
+- note: "graphql/schema: a schema directive at the wrong location"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nschema @deprecated { query: Query }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:9: Directive deprecated is not applicable on SCHEMA."
+- note: "graphql/schema: a schema extension directive that is undefined"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nextend schema @nope\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:16: Undefined directive nope."
+- note: "graphql/schema: a schema with a repeated directive"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @d on SCHEMA\\nschema @d @d { query: Query }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:12: The directive d can only be used once at this location."
+- note: "graphql/schema: a schema with a repeatable directive"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @d repeatable on SCHEMA\\nschema @d @d { query: Query }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}], "Directives": [{"Description": "", "IsRepeatable": true, "Locations": ["SCHEMA"], "Name": "d"}], "Schema": [{"Description": "", "Directives": [{"Location": "", "Name": "d"}, {"Location": "", "Name": "d"}], "OperationTypes": [{"Operation": "query", "Type": "Query"}]}]}]}]
+- note: "graphql/schema: the schema has Mutation as a normal type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nscalar Mutation\\nschema { query: Query }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Kind": "SCALAR", "Name": "Mutation"}], "Schema": [{"Description": "", "OperationTypes": [{"Operation": "query", "Type": "Query"}]}]}]}]
+- note: "graphql/schema: a field name with two underscores"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int\\n  __b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:3: Name \"__b\" must not begin with \"__\", which is reserved by GraphQL introspection."
+- note: "graphql/schema: a field of an undefined type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int\\n  b: [Nope!]! }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:7: Undefined type Nope."
+- note: "graphql/schema: an argument of an undefined type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int\\n  b(x: [Nope]): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:9: Undefined type Nope."
+- note: "graphql/schema: an argument with two underscores"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a(__x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:16: Name \"__x\" must not begin with \"__\", which is reserved by GraphQL introspection."
+- note: "graphql/schema: a field with an argument twice"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a(x: Int, x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:24: Argument Query.a(x:) can only be defined once."
+- note: "graphql/schema: a directive with an argument twice"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @d(x: Int, x: String) on FIELD\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:22: Argument @d(x:) can only be defined once."
+- note: "graphql/schema: an argument of an output type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a(x: Query): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:16: cannot use Query as argument x because OBJECT is not a valid input type"
+- note: "graphql/schema: an argument of a list of an output type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a(x: [Query!]): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:16: cannot use [Query!] as argument x because OBJECT is not a valid input type"
+- note: "graphql/schema: a directive argument of an output type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @d(x: Query) on FIELD\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:14: cannot use Query as argument x because OBJECT is not a valid input type"
+- note: "graphql/schema: a field default value with a duplicate input field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a(x: I = {a: 1, a: 2}): Int }\\ninput I { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:30: There can be only one input field named \"a\"."
+- note: "graphql/schema: an input field default value with a duplicate input field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput I { a: I2 = {b: 1, b: 2} }\\ninput I2 { b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:26: There can be only one input field named \"b\"."
+- note: "graphql/schema: a nested default value with a duplicate input field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a(x: [I] = [{a: {b: 1, b: 2}}]): Int }\\ninput I { a: I2 }\\ninput I2 { b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:37: There can be only one input field named \"b\"."
+- note: "graphql/schema: a field directive that is undefined"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int @nope }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:22: Undefined directive nope."
+- note: "graphql/schema: a field directive at the wrong location"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int @specifiedBy(url: \\\"x\\\") }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:22: Directive specifiedBy is not applicable on FIELD_DEFINITION."
+- note: "graphql/schema: an input field directive at the wrong location"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @d on FIELD_DEFINITION\\ninput I { a: Int @d }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:19: Directive d is not applicable on INPUT_FIELD_DEFINITION."
+- note: "graphql/schema: a field directive with an undefined argument"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int @deprecated(nope: 1) }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:33: Undefined argument nope for directive deprecated."
+- note: "graphql/schema: a field directive with an argument twice"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int @deprecated(reason: \\\"a\\\", reason: \\\"b\\\") }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:46: There can be only one argument named reason."
+- note: "graphql/schema: a directive without a required argument"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nscalar S @specifiedBy\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:11: Argument url for directive specifiedBy cannot be null."
+- note: "graphql/schema: a directive with a null required argument"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nscalar S @specifiedBy(url: null)\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:11: Argument url for directive specifiedBy cannot be null."
+- note: "graphql/schema: a directive argument with a duplicate input field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @d(x: I) on SCALAR\\ninput I { a: Int }\\nscalar S @d(x: {a: 1, a: 2})\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:4:23: There can be only one input field named \"a\"."
+- note: "graphql/schema: a directive at a field twice"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int @deprecated @deprecated }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:34: The directive deprecated can only be used once at this location."
+- note: "graphql/schema: a directive at a type and at its extension"
+  query: "x := graphql.parse(\"{ a }\", \"directive @d on OBJECT\\ntype Query @d { a: Int }\\nextend type Query @d\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Directives": [{"Location": "", "Name": "d"}], "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}], "Directives": [{"Description": "", "IsRepeatable": false, "Locations": ["OBJECT"], "Name": "d"}], "Extensions": [{"BuiltIn": false, "Description": "", "Directives": [{"Location": "", "Name": "d"}], "Kind": "OBJECT", "Name": "Query"}]}]}]
+- note: "graphql/schema: a directive name with two underscores"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int @__d }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:22: Name \"__d\" must not begin with \"__\", which is reserved by GraphQL introspection."
+- note: "graphql/schema: a directive definition name with two underscores"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @__d on FIELD\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:12: Name \"__d\" must not begin with \"__\", which is reserved by GraphQL introspection."
+- note: "graphql/schema: an undefined union member"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nunion U = Query | Nope\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:7: Undefined type \"Nope\"."
+- note: "graphql/schema: a union member that is not an object"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nscalar S\\nunion U = Query | S\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:7: UNION type \"S\" must be OBJECT."
+- note: "graphql/schema: a union member twice"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nunion U = Query\\n  | Query\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:5: Union type U can only include type Query once."
+- note: "graphql/schema: a union member twice in an extension"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nunion U = Query\\nextend union U =\\n  Query\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:4:3: Union type U can only include type Query once."
+- note: "graphql/schema: an empty union from an extension"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nunion U\\nextend union U @deprecated\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:7: UNION U: must define one or more member types."
+- note: "graphql/schema: an empty union"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nunion U\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:7: UNION U: must define one or more member types."
+- note: "graphql/schema: an interface twice"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I & I { a: Int }\\ninterface I { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:6: Type Query can only implement I once."
+- note: "graphql/schema: an undefined interface"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:6: Undefined type \"I\"."
+- note: "graphql/schema: an interface that is not an interface"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements T { a: Int }\\ntype T { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:6: \"T\" is a non interface type OBJECT."
+- note: "graphql/schema: an interface that implements itself"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninterface I implements I { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:11: Type I cannot implement itself because it would create a circular reference."
+- note: "graphql/schema: an implementation without a field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int }\\ninterface I { a: Int b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:6: For Query to implement I it must have a field called b."
+- note: "graphql/schema: an implementation with a field of another type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b: String }\\ninterface I { a: Int b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:3: For Query to implement I the field b must have type Int."
+- note: "graphql/schema: an implementation with a covariant field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b: T! }\\ninterface I { a: Int b: J }\\ninterface J { a: Int }\\ntype T implements J { a: Int }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}, {"Description": "", "Name": "b", "Type": {"NamedType": "T", "NonNull": true}}], "Interfaces": ["I"], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}, {"Description": "", "Name": "b", "Type": {"NamedType": "J", "NonNull": false}}], "Kind": "INTERFACE", "Name": "I"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "INTERFACE", "Name": "J"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Interfaces": ["J"], "Kind": "OBJECT", "Name": "T"}]}]}]
+- note: "graphql/schema: an implementation with a nullable field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b: Int }\\ninterface I { a: Int b: Int! }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:3: For Query to implement I the field b must have type Int!."
+- note: "graphql/schema: an implementation with a list field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b: [Int] }\\ninterface I { a: Int b: [Int!] }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:3: For Query to implement I the field b must have type [Int!]."
+- note: "graphql/schema: an implementation with a list for a named field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b: [Int] }\\ninterface I { a: Int b: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:3: For Query to implement I the field b must have type Int."
+- note: "graphql/schema: an implementation with a named for a list field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b: Int }\\ninterface I { a: Int b: [Int] }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:3: For Query to implement I the field b must have type [Int]."
+- note: "graphql/schema: an implementation with a union member field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b: T }\\ninterface I { a: Int b: U }\\nunion U = T\\ntype T { a: Int }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}, {"Description": "", "Name": "b", "Type": {"NamedType": "T", "NonNull": false}}], "Interfaces": ["I"], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}, {"Description": "", "Name": "b", "Type": {"NamedType": "U", "NonNull": false}}], "Kind": "INTERFACE", "Name": "I"}, {"BuiltIn": false, "Description": "", "Kind": "UNION", "Name": "U", "Types": ["T"]}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "T"}]}]}]
+- note: "graphql/schema: an implementation without an argument"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b: Int }\\ninterface I { a: Int b(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:3: For Query to implement I the field b must have the same arguments but it is missing x."
+- note: "graphql/schema: an implementation with an argument of another type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b(\\n    x: String): Int }\\ninterface I { a: Int b(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:5: For Query to implement I the field b must have the same arguments but x has the wrong type."
+- note: "graphql/schema: an implementation with a non-null argument"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b(x: Int!): Int }\\ninterface I { a: Int b(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:5: For Query to implement I the field b must have the same arguments but x has the wrong type."
+- note: "graphql/schema: an implementation with a nullable argument"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b(x: Int): Int }\\ninterface I { a: Int b(x: Int!): Int }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}, {"Arguments": [{"Description": "", "Name": "x", "Type": {"NamedType": "Int", "NonNull": false}}], "Description": "", "Name": "b", "Type": {"NamedType": "Int", "NonNull": false}}], "Interfaces": ["I"], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}, {"Arguments": [{"Description": "", "Name": "x", "Type": {"NamedType": "Int", "NonNull": true}}], "Description": "", "Name": "b", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "INTERFACE", "Name": "I"}]}]}]
+- note: "graphql/schema: an implementation with a required extra argument"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b(x: Int,\\n   y: Int!): Int }\\ninterface I { a: Int b(x: Int): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:4: For Query to implement I any additional arguments on b must be optional or have a default value but y is required."
+- note: "graphql/schema: an implementation with an optional extra argument"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int\\n  b(x: Int, y: Int! = 1, z: Int): Int }\\ninterface I { a: Int b(x: Int): Int }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}, {"Arguments": [{"Description": "", "Name": "x", "Type": {"NamedType": "Int", "NonNull": false}}, {"DefaultValue": {"ExpectedTypeHasDefault": false, "Kind": 1, "Raw": "1"}, "Description": "", "Name": "y", "Type": {"NamedType": "Int", "NonNull": true}}, {"Description": "", "Name": "z", "Type": {"NamedType": "Int", "NonNull": false}}], "Description": "", "Name": "b", "Type": {"NamedType": "Int", "NonNull": false}}], "Interfaces": ["I"], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}, {"Arguments": [{"Description": "", "Name": "x", "Type": {"NamedType": "Int", "NonNull": false}}], "Description": "", "Name": "b", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "INTERFACE", "Name": "I"}]}]}]
+- note: "graphql/schema: an implementation without a transitive interface"
+  query: "x := graphql.parse(\"{ a }\", \"type Query implements I { a: Int }\\ninterface I implements J { a: Int }\\ninterface J { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:6: Type Query must implement J because it is implemented by I."
+- note: "graphql/schema: an implementation with a circular interface"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninterface I implements J { a: Int }\\ninterface J implements I { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:11: Type I cannot implement J because it would create a circular reference."
+- note: "graphql/schema: an object without fields"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ntype T\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:6: OBJECT T: must define one or more fields."
+- note: "graphql/schema: an interface without fields"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninterface T\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:11: INTERFACE T: must define one or more fields."
+- note: "graphql/schema: an input without fields"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput T\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:7: INPUT_OBJECT T: must define one or more input fields."
+- note: "graphql/schema: an enum without values"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nenum T\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:6: ENUM T: must define one or more unique enum values."
+- note: "graphql/schema: an object field of an input type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int\\n  b: I }\\ninput I { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:3: OBJECT Query: field must be one of SCALAR, OBJECT, INTERFACE, UNION, ENUM."
+- note: "graphql/schema: an input field of an output type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput I { a: Int\\n  b: Query }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:3: OBJECT b: field must be one of SCALAR, ENUM, INPUT_OBJECT."
+- note: "graphql/schema: an input field of an interface type"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput I { a: Int\\n  b: [J] }\\ninterface J { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:3: INTERFACE b: field must be one of SCALAR, ENUM, INPUT_OBJECT."
+- note: "graphql/schema: an enum value with two underscores"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nenum E { A\\n  __B }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:3: Name \"__B\" must not begin with \"__\", which is reserved by GraphQL introspection."
+- note: "graphql/schema: an enum value true"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nenum E { A\\n  true }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:3: ENUM E: non-enum value true."
+- note: "graphql/schema: an enum value null"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nenum E { null }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:10: ENUM E: non-enum value null."
+- note: "graphql/schema: an enum value directive at the wrong location"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nenum E { A @specifiedBy(url: \\\"x\\\") }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:13: Directive specifiedBy is not applicable on ENUM_VALUE."
+- note: "graphql/schema: an enum value twice"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nenum E { A B\\n  A }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:3: Enum value E.A can only be defined once."
+- note: "graphql/schema: an enum value twice in an extension"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nenum E { A }\\nextend enum E {\\n  A }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:4:3: Enum value E.A can only be defined once."
+- note: "graphql/schema: a field twice"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int\\n  a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:3: Field Query.a can only be defined once."
+- note: "graphql/schema: a field twice in an extension"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nextend type Query {\\n  a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:3: Field Query.a can only be defined once."
+- note: "graphql/schema: an input field twice"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput I { a: Int\\n a: String }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:2: Field I.a can only be defined once."
+- note: "graphql/schema: a type name with two underscores"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nscalar __S\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:8: Name \"__S\" must not begin with \"__\", which is reserved by GraphQL introspection."
+- note: "graphql/schema: a type directive that is undefined"
+  query: "x := graphql.parse(\"{ a }\", \"type Query @nope { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:13: Undefined directive nope."
+- note: "graphql/schema: a type directive at the wrong location"
+  query: "x := graphql.parse(\"{ a }\", \"type Query @specifiedBy(url: \\\"x\\\") { a: Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:13: Directive specifiedBy is not applicable on OBJECT."
+- note: "graphql/schema: a scalar with specifiedBy"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\nscalar S @specifiedBy(url: \\\"x\\\")\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Directives": [{"Arguments": [{"Name": "url", "Value": {"ExpectedTypeHasDefault": false, "Kind": 3, "Raw": "x"}}], "Location": "", "Name": "specifiedBy"}], "Kind": "SCALAR", "Name": "S"}]}]}]
+- note: "graphql/schema: a type directive twice"
+  query: "x := graphql.parse(\"{ a }\", \"directive @d on OBJECT\\ntype Query @d @d { a: Int }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Directives": [{"Location": "", "Name": "d"}, {"Location": "", "Name": "d"}], "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}], "Directives": [{"Description": "", "IsRepeatable": false, "Locations": ["OBJECT"], "Name": "d"}]}]}]
+- note: "graphql/schema: an input object cycle"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput A { b: B! }\\ninput B { a: A! }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:11: Cannot reference Input Object \"A\" within itself through a series of non-null fields: \"b.a\"."
+- note: "graphql/schema: an input object cycle with itself"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput A {\\n  x: Int\\n  a: A! }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:4:3: Cannot reference Input Object \"A\" within itself through a series of non-null fields: \"a\"."
+- note: "graphql/schema: an input object cycle broken by a list"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput A { b: [B!]! }\\ninput B { a: A! }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "b", "Type": {"Elem": {"NamedType": "B", "NonNull": true}, "NamedType": "", "NonNull": true}}], "Kind": "INPUT_OBJECT", "Name": "A"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "A", "NonNull": true}}], "Kind": "INPUT_OBJECT", "Name": "B"}]}]}]
+- note: "graphql/schema: an input object cycle broken by a nullable field"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput A { b: B }\\ninput B { a: A! }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "b", "Type": {"NamedType": "B", "NonNull": false}}], "Kind": "INPUT_OBJECT", "Name": "A"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "A", "NonNull": true}}], "Kind": "INPUT_OBJECT", "Name": "B"}]}]}]
+- note: "graphql/schema: an input object cycle in the middle of a path"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput A { b: B! }\\ninput B { c: C! }\\ninput C { b: B! }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:11: Cannot reference Input Object \"B\" within itself through a series of non-null fields: \"c.b\"."
+- note: "graphql/schema: the types are validated in sorted order"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ntype Z { a: Nope1 }\\ntype A { a: Nope2 }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:13: Undefined type Nope2."
+- note: "graphql/schema: the directives are validated in sorted order"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @z(x: Nope1) on FIELD\\ndirective @a(x: Nope2) on FIELD\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:17: Undefined type Nope2."
+- note: "graphql/schema: the type checks come before the cycle checks"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput A { a: A! }\\ntype Z { a: Nope }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:3:13: Undefined type Nope."
+- note: "graphql/schema: the cycle checks come before the directive checks"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput A { a: A! }\\ndirective @a(x: Nope) on FIELD\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:11: Cannot reference Input Object \"A\" within itself through a series of non-null fields: \"a\"."
+- note: "graphql/schema: the directive checks come before the root type checks"
+  query: "x := graphql.parse(\"{ a }\", \"scalar Query\\ndirective @a(x: Nope) on FIELD\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:17: Undefined type Nope."
+- note: "graphql/schema: a directive definition with a directive"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @a @deprecated on FIELD\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}], "Directives": [{"Description": "", "Directives": [{"Location": "", "Name": "deprecated"}], "IsRepeatable": false, "Locations": ["FIELD"], "Name": "a"}]}]}]
+- note: "graphql/schema: a directive definition with a directive at the wrong location"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @a @specifiedBy(url: \\\"x\\\") on FIELD\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:15: Directive specifiedBy is not applicable on DIRECTIVE_DEFINITION."
+- note: "graphql/schema: a directive argument with a directive"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @a(x: Int @deprecated) on FIELD\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}], "Directives": [{"Arguments": [{"Description": "", "Directives": [{"Location": "", "Name": "deprecated"}], "Name": "x", "Type": {"NamedType": "Int", "NonNull": false}}], "Description": "", "IsRepeatable": false, "Locations": ["FIELD"], "Name": "a"}]}]}]
+- note: "graphql/schema: a directive argument with a directive at the wrong location"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ndirective @a(x: Int @specifiedBy(url: \\\"x\\\")) on FIELD\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:2:22: Directive specifiedBy is not applicable on ARGUMENT_DEFINITION."
+- note: "graphql/schema: an argument with a directive at the wrong location"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a(x: Int @specifiedBy(url: \\\"x\\\")): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:24: Directive specifiedBy is not applicable on ARGUMENT_DEFINITION."
+- note: "graphql/schema: an argument directive that is undefined"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a(x: Int @nope): Int }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:1:24: Undefined directive nope."
+- note: "graphql/schema: the query type gets the introspection fields"
+  query: "x := graphql.parse(\"{ __schema { queryType { name } } }\", \"type Query { a: Int }\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "__schema", "Name": "__schema", "SelectionSet": [{"Alias": "queryType", "Name": "queryType", "SelectionSet": [{"Alias": "name", "Name": "name"}]}]}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}]}]}]
+- note: "graphql/schema: an input extension with a variable"
+  query: "x := graphql.parse(\"{ a }\", \"type Query { a: Int }\\ninput I { a: Int }\\ndirective @d(x: Int) on INPUT_OBJECT\\nextend input I @d(x: $v)\")"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "INPUT_OBJECT", "Name": "I"}], "Directives": [{"Arguments": [{"Description": "", "Name": "x", "Type": {"NamedType": "Int", "NonNull": false}}], "Description": "", "IsRepeatable": false, "Locations": ["INPUT_OBJECT"], "Name": "d"}], "Extensions": [{"BuiltIn": false, "Description": "", "Directives": [{"Arguments": [{"Name": "x", "Value": {"ExpectedTypeHasDefault": false, "Kind": 0, "Raw": "v"}}], "Location": "", "Name": "d"}], "Kind": "INPUT_OBJECT", "Name": "I"}]}]}]
+- note: "graphql/schema: an extension with an empty description"
+  query: "x := graphql.parse_schema(\"\\\"\\\" extend type Query { a: Int }\")"
+  want_result: [{"x": {"Extensions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}]}}]
+- note: "graphql/schema: a directive definition with directives"
+  query: "x := graphql.parse_schema(\"directive @a @b on FIELD extend directive @a @c\")"
+  want_result: [{"x": {"DirectiveExtensions": [{"Description": "", "Directives": [{"Location": "", "Name": "c"}], "IsRepeatable": false, "Name": "a"}], "Directives": [{"Description": "", "Directives": [{"Location": "", "Name": "b"}], "IsRepeatable": false, "Locations": ["FIELD"], "Name": "a"}]}}]
+- note: "graphql/schema: a directive definition with repeatable after a directive"
+  query: "x := graphql.parse_schema(\"directive @a @b repeatable on FIELD\")"
+  want_result: [{"x": {"Directives": [{"Description": "", "Directives": [{"Location": "", "Name": "b"}], "IsRepeatable": true, "Locations": ["FIELD"], "Name": "a"}]}}]
+- note: "graphql/schema: a schema object with a type without a position"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Strin\"}}]}]})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:-1:-1: Undefined type Strin."
+- note: "graphql/schema: a schema object with an empty object"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]},{\"Kind\":\"OBJECT\",\"Name\":\"T\"}]})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:-1:-1: OBJECT T: must define one or more fields."
+- note: "graphql/schema: a schema object with a built-in type"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]},{\"Kind\":\"OBJECT\",\"Name\":\"__T\",\"BuiltIn\":true,\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]}]})"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": true, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "__T"}]}]}]
+- note: "graphql/schema: a schema object with a type name with two underscores"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]},{\"Kind\":\"OBJECT\",\"Name\":\"__T\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]}]})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:-1:-1: Name \"__T\" must not begin with \"__\", which is reserved by GraphQL introspection."
+- note: "graphql/schema: a schema object with a directive extension"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]}],\"DirectiveExtensions\":[{\"Name\":\"nope\",\"Directives\":[{\"Name\":\"deprecated\"}]}]})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:-1:-1: Cannot extend directive @nope because it is not defined."
+- note: "graphql/schema: a schema object with a directive with directives"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]}],\"Directives\":[{\"Name\":\"d\",\"Locations\":[\"FIELD\"],\"Directives\":[{\"Name\":\"nope\"}]}]})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:-1:-1: Undefined directive nope."
+- note: "graphql/schema: a schema object with a union member twice"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]},{\"Kind\":\"UNION\",\"Name\":\"U\",\"Types\":[\"Query\",\"Query\"]}]})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:-1:-1: Union type U can only include type Query once."
+- note: "graphql/schema: a schema object with a schema root twice"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]}],\"Schema\":[{\"OperationTypes\":[{\"Operation\":\"query\",\"Type\":\"Query\"},{\"Operation\":\"query\",\"Type\":\"Query\"}]}]})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:-1:-1: There can be only one query type in schema."
+- note: "graphql/schema: a schema object with two schemas"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]}],\"Schema\":[{},{}]})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:-1:-1: Cannot have multiple schema entry points, consider schema extensions instead."
+- note: "graphql/schema: a schema object with an unknown operation"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]}],\"Schema\":[{\"OperationTypes\":[{\"Operation\":\"other\",\"Type\":\"Query\"}]}]})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Schema does not support operation type \"query\"\n in GraphQL string at location 1:1"
+- note: "graphql/schema: a schema object with types in byte order"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]},{\"Kind\":\"OBJECT\",\"Name\":\"\uff21\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"N1\"}}]},{\"Kind\":\"OBJECT\",\"Name\":\"\ud83d\ude00\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"N2\"}}]}]})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse: Error in gqlparser SchemaDocument to Schema conversion: input:-1:-1: Undefined type N1."
+- note: "graphql/schema: a schema object with a kind that is not known"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]},{\"Kind\":\"OTHER\",\"Name\":\"T\"}]})"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Kind": "OTHER", "Name": "T"}]}]}]
+- note: "graphql/schema: a schema object with an undefined argument type in an interface"
+  query: "x := graphql.parse(\"{ a }\", {\"Definitions\":[{\"Kind\":\"OBJECT\",\"Name\":\"Query\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]},{\"Kind\":\"INPUT_OBJECT\",\"Name\":\"I\",\"Interfaces\":[\"J\"],\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]},{\"Kind\":\"INTERFACE\",\"Name\":\"J\",\"Fields\":[{\"Name\":\"a\",\"Type\":{\"NamedType\":\"Int\"}}]}]})"
+  want_result: [{"x": [{"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Interfaces": ["J"], "Kind": "INPUT_OBJECT", "Name": "I"}, {"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "INTERFACE", "Name": "J"}]}]}]
+- note: "graphql/schema: is_valid with a schema that is not valid"
+  query: "x := graphql.is_valid(\"{ a }\", \"type Query { a: Int }\\ninput A { a: A! }\")"
+  want_result: [{"x": false}]
+- note: "graphql/schema: schema_is_valid with a cycle"
+  query: "x := graphql.schema_is_valid(\"type Query { a: Int }\\ninput A { a: A! }\")"
+  want_result: [{"x": false}]
+- note: "graphql/schema: schema_is_valid with a prelude scalar"
+  query: "x := graphql.schema_is_valid(\"scalar Int type Query { a: Int }\")"
+  want_result: [{"x": false}]
+- note: "graphql/schema: schema_is_valid with a prelude directive"
+  query: "x := graphql.schema_is_valid(\"directive @include(if: Boolean!) on FIELD type Query { a: Int }\")"
+  want_result: [{"x": true}]
+- note: "graphql/schema: parse_and_verify with a schema that is not valid"
+  query: "x := graphql.parse_and_verify(\"{ a }\", \"type Query { a: Int }\\nunion U = Query | Query\")"
+  want_result: [{"x": [false, {}, {}]}]
+- note: "graphql/schema: parse_and_verify with a valid schema"
+  query: "x := graphql.parse_and_verify(\"{ a }\", \"type Query { a: Int }\\nunion U = Query\")"
+  want_result: [{"x": [true, {"Operations": [{"Description": "", "Name": "", "Operation": "query", "SelectionSet": [{"Alias": "a", "Name": "a"}]}]}, {"Definitions": [{"BuiltIn": false, "Description": "", "Fields": [{"Description": "", "Name": "a", "Type": {"NamedType": "Int", "NonNull": false}}], "Kind": "OBJECT", "Name": "Query"}, {"BuiltIn": false, "Description": "", "Kind": "UNION", "Name": "U", "Types": ["Query"]}]}]}]

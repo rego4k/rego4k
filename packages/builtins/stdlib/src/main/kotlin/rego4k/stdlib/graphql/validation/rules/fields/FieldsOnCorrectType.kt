@@ -35,7 +35,7 @@ private fun suggestedTypeNames(schema: Schema, parent: Definition, name: String)
     val objectTypes = ArrayList<String>()
     val interfaceTypes = ArrayList<String>()
     val interfaceUsageCount = HashMap<String, Int>()
-    for (possibleType in schema.possibleTypes(parent)) {
+    for (possibleType in schema.possibleTypes(parent.name)) {
         if (possibleType.field(name) == null) continue
         objectTypes += possibleType.name
         for (possibleInterface in possibleType.interfaces) {
