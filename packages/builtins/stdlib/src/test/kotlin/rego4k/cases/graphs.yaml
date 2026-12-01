@@ -1,0 +1,19 @@
+# The graph builtins (`reachable.go` in OPA). The expected results come from OPA 1.23.0.
+cases:
+- note: "graph.reachable_paths/a cycle ends a path at the node before the cycle"
+  query: "x := graph.reachable_paths({\"a\": [\"b\"], \"b\": [\"c\", \"a\"], \"c\": []}, {\"a\"})"
+  want_result:
+  - x: [["a", "b"], ["a", "b", "c"]]
+- note: "graph.reachable_paths/a node with an edge to itself"
+  query: "x := graph.reachable_paths({\"a\": [\"a\"]}, [\"a\"])"
+  want_result:
+  - x: [["a", "a"]]
+- note: "graph.reachable_paths/a cycle after the first node"
+  query: "x := graph.reachable_paths({\"a\": [\"b\"], \"b\": [\"c\"], \"c\": [\"b\"]}, {\"a\"})"
+  want_result:
+  - x: [["a", "b", "c"]]
+- note: "graph.reachable_paths/a node that is not in the graph, and edges that are not a collection"
+  query: "x := graph.reachable_paths(input.g, [\"a\", \"z\"])"
+  input: {"g": {"a": ["b", "x"], "b": 1}}
+  want_result:
+  - x: [["a"], ["a", "b"]]

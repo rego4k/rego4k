@@ -286,6 +286,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `GoTemplate` implements the part of `text/template` that `strings.render_template` uses.
     - `fastjson/FastJson.kt` is a port of the parser of `valyala/fastjson`. jwx, the JWT library of OPA, reads a JWS
       header and finds the `keys` of a JWK set with it. Its error messages are in the messages of `io.jwt.*`.
+    - `globintersection/` is a port of glob-intersection v0.2.0, which `regex.globs_match` uses. Its algorithm is not
+      a correct intersection: for example, `a.*` and `a` do not intersect. The port keeps this behaviour of OPA.
     - `zoneinfo/ZoneAbbreviations.kt` reads the zone abbreviations from the TZif files of the system, as Go does.
       Java's names are not Go's names, for example `BRT` and `-03` for `America/Sao_Paulo`.
     - `asn1/` reads DER as Go's `encoding/asn1` (`Fields.kt`, with Go's errors) and as cryptobyte (`DerReader.kt`).

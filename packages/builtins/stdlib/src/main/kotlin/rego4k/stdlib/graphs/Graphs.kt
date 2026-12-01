@@ -29,6 +29,28 @@ internal object Graphs {
         else -> emptyList()
     }
 
+    /**
+     * OPA's `pathBuilder`: adds to [paths] each path from [path] through [node]. A path ends at a node with no edges, before
+     * a node that is not in [graph], and before a node that the path [reached] already. Thus a cycle gives a path too.
+     */
+    private fun addPaths(graph: Obj, node: Value, path: List<Value>, reached: Set<Value>, paths: MutableSet<Value>) {
+        if (node !in graph) {
+            paths.add(Arr(path))
+            return
+        }
+        val nodePath = path + node
+        val edges = neighbours(graph, node)
+        if (edges.isEmpty()) {
+            paths.add(Arr(nodePath))
+            return
+        }
+        val nodeReached = reached + node
+        for (neighbour in edges) {
+            if (neighbour in nodeReached) paths.add(Arr(nodePath))
+            else addPaths(graph, neighbour, nodePath, nodeReached, paths)
+        }
+    }
+
     val all = listOf(
         Builtin.generative("walk", Type.function(Type.ANY, result = ArrayType(listOf(Type.arrayOf(Type.ANY), Type.ANY), null))) { args ->
             val out = ArrayList<Value>()
@@ -51,14 +73,12 @@ internal object Graphs {
             val g = args.obj(0)
             val initial = items(args[1]) ?: throw typeError(2, args[1], "set", "array")
             val paths = LinkedHashSet<Value>()
-            fun dfs(n: Value, path: List<Value>) {
-                if (n !in g) { if (path.isNotEmpty()) paths.add(Arr(path)); return }
-                val p = path + n
-                val next = neighbours(g, n).filter { it !in p }
-                if (next.isEmpty()) { paths.add(Arr(p)); return }
-                next.forEach { dfs(it, p) }
+            for (node in initial) {
+                if (node !in g) continue
+                val edges = neighbours(g, node)
+                if (edges.isEmpty()) paths.add(Arr(listOf(node)))
+                for (neighbour in edges) addPaths(g, neighbour, listOf(node), setOf(node), paths)
             }
-            initial.forEach { dfs(it, emptyList()) }
             SetV(paths)
         },
     )
