@@ -5,11 +5,15 @@ import rego4k.ast.Module
 import rego4k.ast.Rule
 import rego4k.ast.sources.Span
 import rego4k.ast.terms.Call
+import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Var
 import rego4k.ast.traversals.terms
 import rego4k.bundles.packagePath
+import rego4k.values.Str
 
 /**
  * `rego.metadata.chain()` gives the annotations of the rule that calls it, of its package, and of each package above it.
+ * As in OPA, it also gives the `subpackages` annotation of the package at the path of the rule.
  * A package annotation is on a `package` declaration, with `scope: package` or `scope: subpackages`. It can be
  * in a module that has no reachable rule. Then tree shaking must keep the `package` declaration of that module.
  *
@@ -31,14 +35,15 @@ import rego4k.bundles.packagePath
  * If no kept rule calls `rego.metadata.chain()`, the package annotations have no effect, and the result is empty.
  */
 internal fun chainPackageDeclarations(modules: Map<RegoFileName, Module>, kept: Map<RegoFileName, Set<Span>>): Set<RegoFileName> {
-    val chainPackages = modules.filter { (name, m) -> m.rules.any { it.span in kept[name].orEmpty() && it.callsMetadataChain() } }
-        .values.map { it.packagePath() }.toSet()
+    val chainRules = modules.flatMap { (name, m) -> m.rules.filter { it.span in kept[name].orEmpty() && it.callsMetadataChain() }.map { m to it } }
+    val chainPackages = chainRules.map { (m, _) -> m.packagePath() }.toSet()
+    val chainRulePaths = chainRules.map { (m, rule) -> m.packagePath() + rule.groundPath() }.toSet()
     return modules.filterValues { module ->
         val pkg = module.packagePath()
         module.annotations.any {
             when (it.scope) {
                 "package" -> pkg in chainPackages
-                "subpackages" -> chainPackages.any { chain -> chain.startsWith(pkg) }
+                "subpackages" -> pkg in chainRulePaths || chainPackages.any { chain -> chain.startsWith(pkg) }
                 else -> false
             }
         }
@@ -46,5 +51,9 @@ internal fun chainPackageDeclarations(modules: Map<RegoFileName, Module>, kept: 
 }
 
 private fun Rule.callsMetadataChain() = terms().any { it is Call && it.opName == "rego.metadata.chain" }
+
+/** The path of the rule in its package, up to the first key that is not a string: `a.b[x]` gives `["a", "b"]`. */
+private fun Rule.groundPath(): List<String> =
+    listOf((head.ref.head as Var).name) + head.ref.path.map { ((it as? Scalar)?.value as? Str)?.value }.takeWhile { it != null }.requireNoNulls()
 
 private fun List<String>.startsWith(prefix: List<String>) = size >= prefix.size && subList(0, prefix.size) == prefix

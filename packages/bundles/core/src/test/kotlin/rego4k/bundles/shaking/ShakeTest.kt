@@ -15,6 +15,7 @@ import rego4k.bundles.bundleOf
 import rego4k.bundles.errors.BundleException
 import rego4k.bundles.files.DataFile
 import rego4k.bundles.files.DataFileName
+import rego4k.encodings.JsonReader
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
@@ -225,6 +226,30 @@ class ShakeTest {
         val shaken = bundle.shake(rego, "authz/rules/allow")
         assertEquals(RegoFile("# METADATA\n# title: Authorization\n# scope: subpackages\npackage authz\n"), shaken.modules[RegoFileName("authz/meta.rego")])
         assertEquals(Bool.TRUE, shaken.compile(rego).eval("data.authz.rules.allow"))
+    }
+
+    /** OPA 1.23.0 gives these chains. The chain of a rule has the block at the path of the rule, also a `subpackages` block. */
+    @Test
+    fun `the subpackages block at the path of a kept rule that calls rego metadata chain stays`() {
+        val sub = "# METADATA\n# title: Sub\n# scope: subpackages\npackage authz.allow\n"
+        val policy = "package authz\n\nallow[x] := rego.metadata.chain() if x := \"c\"\n"
+        val shaken = bundleOf(mapOf("authz/allow/meta.rego" to sub, "authz/policy.rego" to policy)).shake(rego, "authz/allow/c")
+        assertEquals(
+            JsonReader.parse("""[{"path": ["authz", "allow"]}, {"annotations": {"scope": "subpackages", "title": "Sub"}, "path": ["authz", "allow"]}]"""),
+            shaken.compile(rego).eval("data.authz.allow.c"),
+        )
+    }
+
+    @Test
+    fun `the document block at a package path above a kept rule that calls rego metadata chain stays`() {
+        val lib = "package lib\n\n# METADATA\n# title: Doc\n# scope: document\nx[k] := 1 if k := \"q\"\n"
+        val x = "package lib.x\n\nc := rego.metadata.chain()\n"
+        val policy = "package authz\n\ndecision := data.lib.x.c\n"
+        val shaken = bundleOf(mapOf("lib/lib.rego" to lib, "lib/x/x.rego" to x, "authz/policy.rego" to policy)).shake(rego, "authz/decision")
+        assertEquals(
+            JsonReader.parse("""[{"path": ["lib", "x", "c"]}, {"annotations": {"scope": "document", "title": "Doc"}, "path": ["lib", "x"]}]"""),
+            shaken.compile(rego).eval("data.authz.decision"),
+        )
     }
 
     @Test
