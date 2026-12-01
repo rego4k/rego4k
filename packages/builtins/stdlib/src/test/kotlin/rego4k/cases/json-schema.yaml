@@ -22,3 +22,529 @@ cases:
   query: "x := json.match_schema({}, \"true\")"
   strict_error: true
   want_result: [{"x": [true, []]}]
+- note: "json.verify_schema/compile: {\"properties\": {\"a\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": {"a": 1}}
+  want_result: [{"x": [false, "jsonschema: Expected: Valid Schema, given: Invalid JSON"]}]
+- note: "json.verify_schema/compile: {\"properties\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": 1}
+  want_result: [{"x": [false, "jsonschema: Properties must be of type object"]}]
+- note: "json.verify_schema/compile: {\"properties\": {\"a\": {\"type\": \"foo\"}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": {"a": {"type": "foo"}}}
+  want_result: [{"x": [false, "jsonschema: has a primitive type that is NOT VALID -- given: /foo/ Expected valid values are:[array boolean integer number null object string]"]}]
+- note: "json.verify_schema/compile: {\"items\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"items": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: Valid Schema/Array Of Schemas, given: items"]}]
+- note: "json.verify_schema/compile: {\"items\": [1]}"
+  query: "x := json.verify_schema(input)"
+  input: {"items": [1]}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: Valid Schema/Array Of Schemas, given: items"]}]
+- note: "json.verify_schema/compile: {\"items\": [{\"type\": 3}]}"
+  query: "x := json.verify_schema(input)"
+  input: {"items": [{"type": 3}]}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"not\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"not": 1}
+  want_result: [{"x": [false, "jsonschema: not must be of an object"]}]
+- note: "json.verify_schema/compile: {\"not\": {\"type\": \"x\"}}"
+  query: "x := json.verify_schema(input)"
+  input: {"not": {"type": "x"}}
+  want_result: [{"x": [false, "jsonschema: has a primitive type that is NOT VALID -- given: /x/ Expected valid values are:[array boolean integer number null object string]"]}]
+- note: "json.verify_schema/compile: {\"definitions\": {\"a\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"definitions": {"a": 1}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: Array Of Schemas, given: definitions"]}]
+- note: "json.verify_schema/compile: {\"definitions\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"definitions": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: Array Of Schemas, given: definitions"]}]
+- note: "json.verify_schema/compile: {\"definitions\": {\"a\": {\"minimum\": \"x\"}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"definitions": {"a": {"minimum": "x"}}}
+  want_result: [{"x": [false, "jsonschema: minimum must be of a Number"]}]
+- note: "json.verify_schema/compile: {\"additionalProperties\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"additionalProperties": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: boolean/Valid Schema, given: additionalProperties"]}]
+- note: "json.verify_schema/compile: {\"additionalProperties\": {\"type\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"additionalProperties": {"type": 1}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"additionalItems\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"additionalItems": "x"}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: boolean/Valid Schema, given: additionalItems"]}]
+- note: "json.verify_schema/compile: {\"patternProperties\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"patternProperties": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: Valid Schema, given: patternProperties"]}]
+- note: "json.verify_schema/compile: {\"patternProperties\": {\"a\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"patternProperties": {"a": 1}}
+  want_result: [{"x": [false, "jsonschema: Expected: Valid Schema, given: Invalid JSON"]}]
+- note: "json.verify_schema/compile: {\"patternProperties\": {\"(\": {}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"patternProperties": {"(": {}}}
+  want_result: [{"x": [false, "jsonschema: Invalid regex pattern '('"]}]
+- note: "json.verify_schema/compile: {\"propertyNames\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"propertyNames": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: Valid Schema, given: patternProperties"]}]
+- note: "json.verify_schema/compile: {\"dependencies\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"dependencies": 1}
+  want_result: [{"x": [false, "jsonschema: dependencies must be of type object"]}]
+- note: "json.verify_schema/compile: {\"dependencies\": {\"a\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"dependencies": {"a": 1}}
+  want_result: [{"x": [false, "jsonschema: Dependency must be of type Schema Or Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"dependencies\": {\"a\": [1]}}"
+  query: "x := json.verify_schema(input)"
+  input: {"dependencies": {"a": [1]}}
+  want_result: [{"x": [false, "jsonschema: Dependency must be of type Schema Or Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"dependencies\": {\"a\": {\"type\": 1}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"dependencies": {"a": {"type": 1}}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"multipleOf\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"multipleOf": "x"}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: Number, given: multipleOf"]}]
+- note: "json.verify_schema/compile: {\"multipleOf\": 0}"
+  query: "x := json.verify_schema(input)"
+  input: {"multipleOf": 0}
+  want_result: [{"x": [false, "jsonschema: multipleOf must be strictly greater than 0"]}]
+- note: "json.verify_schema/compile: {\"minimum\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"minimum": "x"}
+  want_result: [{"x": [false, "jsonschema: minimum must be of a Number"]}]
+- note: "json.verify_schema/compile: {\"maximum\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"maximum": "x"}
+  want_result: [{"x": [false, "jsonschema: maximum must be of a Number"]}]
+- note: "json.verify_schema/compile: {\"exclusiveMinimum\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"exclusiveMinimum": "x"}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: boolean/number, given: exclusiveMinimum"]}]
+- note: "json.verify_schema/compile: {\"exclusiveMinimum\": true}"
+  query: "x := json.verify_schema(input)"
+  input: {"exclusiveMinimum": true}
+  want_result: [{"x": [false, "jsonschema: exclusiveMinimum cannot be used without minimum"]}]
+- note: "json.verify_schema/compile: {\"exclusiveMaximum\": true}"
+  query: "x := json.verify_schema(input)"
+  input: {"exclusiveMaximum": true}
+  want_result: [{"x": [false, "jsonschema: exclusiveMaximum cannot be used without maximum"]}]
+- note: "json.verify_schema/compile: {\"exclusiveMaximum\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"exclusiveMaximum": "x"}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: boolean/number, given: exclusiveMaximum"]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"exclusiveMinimum\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema", "exclusiveMinimum": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: boolean, given: exclusiveMinimum"]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"exclusiveMinimum\": true}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema", "exclusiveMinimum": true}
+  want_result: [{"x": [false, "jsonschema: exclusiveMinimum cannot be used without minimum"]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-07/schema\", \"exclusiveMinimum\": true}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-07/schema", "exclusiveMinimum": true}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: number, given: exclusiveMinimum"]}]
+- note: "json.verify_schema/compile: {\"minLength\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"minLength": "x"}
+  want_result: [{"x": [false, "jsonschema: minLength must be of an integer"]}]
+- note: "json.verify_schema/compile: {\"minLength\": -1}"
+  query: "x := json.verify_schema(input)"
+  input: {"minLength": -1}
+  want_result: [{"x": [false, "jsonschema: minLength must be greater than or equal to 0"]}]
+- note: "json.verify_schema/compile: {\"minLength\": 1.5}"
+  query: "x := json.verify_schema(input)"
+  input: {"minLength": 1.5}
+  want_result: [{"x": [false, "jsonschema: minLength must be of an integer"]}]
+- note: "json.verify_schema/compile: {\"minLength\": 1.0}"
+  query: "x := json.verify_schema({\"minLength\": 1.0})"
+  want_result: [{"x": [false, "jsonschema: minLength must be of an integer"]}]
+- note: "json.verify_schema/compile: {\"maxLength\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"maxLength": "x"}
+  want_result: [{"x": [false, "jsonschema: maxLength must be of an integer"]}]
+- note: "json.verify_schema/compile: {\"minLength\": 3, \"maxLength\": 2}"
+  query: "x := json.verify_schema(input)"
+  input: {"minLength": 3, "maxLength": 2}
+  want_result: [{"x": [false, "jsonschema: minLength cannot be greater than maxLength"]}]
+- note: "json.verify_schema/compile: {\"pattern\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"pattern": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: string, given: pattern"]}]
+- note: "json.verify_schema/compile: {\"pattern\": \"(\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"pattern": "("}
+  want_result: [{"x": [false, "jsonschema: pattern must be a valid regex"]}]
+- note: "json.verify_schema/compile: {\"format\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"format": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: string, given: format"]}]
+- note: "json.verify_schema/compile: {\"minProperties\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"minProperties": "x"}
+  want_result: [{"x": [false, "jsonschema: minProperties must be of an integer"]}]
+- note: "json.verify_schema/compile: {\"maxProperties\": -1}"
+  query: "x := json.verify_schema(input)"
+  input: {"maxProperties": -1}
+  want_result: [{"x": [false, "jsonschema: maxProperties must be greater than or equal to 0"]}]
+- note: "json.verify_schema/compile: {\"minProperties\": 3, \"maxProperties\": 2}"
+  query: "x := json.verify_schema(input)"
+  input: {"minProperties": 3, "maxProperties": 2}
+  want_result: [{"x": [false, "jsonschema: minProperties cannot be greater than maxProperties"]}]
+- note: "json.verify_schema/compile: {\"required\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"required": 1}
+  want_result: [{"x": [false, "jsonschema: required must be of an array"]}]
+- note: "json.verify_schema/compile: {\"required\": [1]}"
+  query: "x := json.verify_schema(input)"
+  input: {"required": [1]}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: string, given: required"]}]
+- note: "json.verify_schema/compile: {\"required\": [\"a\", \"a\"]}"
+  query: "x := json.verify_schema(input)"
+  input: {"required": ["a", "a"]}
+  want_result: [{"x": [false, "jsonschema: required items must be unique"]}]
+- note: "json.verify_schema/compile: {\"minItems\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"minItems": "x"}
+  want_result: [{"x": [false, "jsonschema: minItems must be of an integer"]}]
+- note: "json.verify_schema/compile: {\"maxItems\": -2}"
+  query: "x := json.verify_schema(input)"
+  input: {"maxItems": -2}
+  want_result: [{"x": [false, "jsonschema: maxItems must be greater than or equal to 0"]}]
+- note: "json.verify_schema/compile: {\"uniqueItems\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"uniqueItems": 1}
+  want_result: [{"x": [false, "jsonschema: uniqueItems must be of a boolean"]}]
+- note: "json.verify_schema/compile: {\"contains\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"contains": 1}
+  want_result: [{"x": [false, "jsonschema: Expected: Valid Schema, given: Invalid JSON"]}]
+- note: "json.verify_schema/compile: {\"enum\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"enum": 1}
+  want_result: [{"x": [false, "jsonschema: enum must be of an array"]}]
+- note: "json.verify_schema/compile: {\"enum\": [1, 1]}"
+  query: "x := json.verify_schema(input)"
+  input: {"enum": [1, 1]}
+  want_result: [{"x": [false, "jsonschema: enum items must be unique"]}]
+- note: "json.verify_schema/compile: {\"oneOf\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"oneOf": 1}
+  want_result: [{"x": [false, "jsonschema: oneOf must be of an array"]}]
+- note: "json.verify_schema/compile: {\"oneOf\": [1]}"
+  query: "x := json.verify_schema(input)"
+  input: {"oneOf": [1]}
+  want_result: [{"x": [false, "jsonschema: Expected: Valid Schema, given: Invalid JSON"]}]
+- note: "json.verify_schema/compile: {\"anyOf\": [1]}"
+  query: "x := json.verify_schema(input)"
+  input: {"anyOf": [1]}
+  want_result: [{"x": [false, "jsonschema: Expected: Valid Schema, given: Invalid JSON"]}]
+- note: "json.verify_schema/compile: {\"allOf\": [{\"type\": 1}]}"
+  query: "x := json.verify_schema(input)"
+  input: {"allOf": [{"type": 1}]}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"if\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"if": 1}
+  want_result: [{"x": [false, "jsonschema: if must be of an object"]}]
+- note: "json.verify_schema/compile: {\"then\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"then": 1}
+  want_result: [{"x": [false, "jsonschema: then must be of an object"]}]
+- note: "json.verify_schema/compile: {\"else\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"else": 1}
+  want_result: [{"x": [false, "jsonschema: else must be of an object"]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-06/schema\", \"if\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-06/schema", "if": 1}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"type\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"type": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"type\": [1]}"
+  query: "x := json.verify_schema(input)"
+  input: {"type": [1]}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"type\": [\"string\", \"string\"]}"
+  query: "x := json.verify_schema(input)"
+  input: {"type": ["string", "string"]}
+  want_result: [{"x": [false, "jsonschema: string type is duplicated"]}]
+- note: "json.verify_schema/compile: {\"type\": \"foo\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"type": "foo"}
+  want_result: [{"x": [false, "jsonschema: has a primitive type that is NOT VALID -- given: /foo/ Expected valid values are:[array boolean integer number null object string]"]}]
+- note: "json.verify_schema/compile: {\"title\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"title": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: string, given: title"]}]
+- note: "json.verify_schema/compile: {\"description\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"description": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: string, given: description"]}]
+- note: "json.verify_schema/compile: {\"$ref\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: string, given: $ref"]}]
+- note: "json.verify_schema/compile: {\"$id\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$id": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: string, given: $id"]}]
+- note: "json.verify_schema/compile: {\"$schema\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": 1}
+  want_result: [{"x": [false, "jsonschema: $schema must be of type string"]}]
+- note: "json.verify_schema/compile: {\"properties\": {\"a\": true}}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": {"a": true}}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"properties\": {\"a\": true}}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema", "properties": {"a": true}}
+  want_result: [{"x": [false, "jsonschema: Expected: Valid Schema, given: Invalid JSON"]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"items\": true}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema", "items": true}
+  want_result: [{"x": [false, "jsonschema: Expected: Valid Schema, given: Invalid JSON"]}]
+- note: "json.verify_schema/compile: {\"items\": true, \"not\": false}"
+  query: "x := json.verify_schema(input)"
+  input: {"items": true, "not": false}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"title\": 1, \"type\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"title": 1, "type": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: string, given: title"]}]
+- note: "json.verify_schema/compile: {\"type\": 1, \"properties\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"type": 1, "properties": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"properties\": 1, \"items\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": 1, "items": 1}
+  want_result: [{"x": [false, "jsonschema: Properties must be of type object"]}]
+- note: "json.verify_schema/compile: {\"maxLength\": 1, \"minLength\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"maxLength": 1, "minLength": "x"}
+  want_result: [{"x": [false, "jsonschema: minLength must be of an integer"]}]
+- note: "json.verify_schema/compile: {\"required\": 1, \"minProperties\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"required": 1, "minProperties": "x"}
+  want_result: [{"x": [false, "jsonschema: minProperties must be of an integer"]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"propertyNames\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema", "propertyNames": 1}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"contains\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema", "contains": 1}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"const\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema", "const": 1}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"if\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema", "if": 1}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"contains\": {\"type\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"contains": {"type": 1}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"enum\": []}"
+  query: "x := json.verify_schema(input)"
+  input: {"enum": []}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"multipleOf\": -1}"
+  query: "x := json.verify_schema(input)"
+  input: {"multipleOf": -1}
+  want_result: [{"x": [false, "jsonschema: multipleOf must be strictly greater than 0"]}]
+- note: "json.verify_schema/compile: {\"minLength\": 10000000000000000000000}"
+  query: "x := json.verify_schema(input)"
+  input: {"minLength": 10000000000000000000000}
+  want_result: [{"x": [false, "jsonschema: minLength must be of an integer"]}]
+- note: "json.verify_schema/compile: {\"minItems\": 100.0}"
+  query: "x := json.verify_schema({\"minItems\": 100.0})"
+  want_result: [{"x": [false, "jsonschema: minItems must be of an integer"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/definitions/nope\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/definitions/nope"}
+  want_result: [{"x": [false, "jsonschema: Object has no key 'definitions'"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/definitions/x\", \"type\": 1, \"definitions\": {\"x\": {}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/definitions/x", "type": 1, "definitions": {"x": {}}}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/properties/x\", \"properties\": {\"x\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/properties/x", "properties": {"x": 1}}
+  want_result: [{"x": [false, "jsonschema: Valid Schema must be of type object"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/properties/x\", \"properties\": {\"x\": {}}, \"type\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/properties/x", "properties": {"x": {}}, "type": 1}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/items\", \"items\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/items", "items": 1}
+  want_result: [{"x": [false, "jsonschema: Valid Schema must be of type object"]}]
+- note: "json.verify_schema/compile: {\"properties\": {\"a\": {\"$ref\": \"#/definitions/x\", \"type\": 1}}, \"definitions\": {\"x\": {}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": {"a": {"$ref": "#/definitions/x", "type": 1}}, "definitions": {"x": {}}}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"properties\": {\"a\": {\"$ref\": \"#/definitions/x\"}}, \"definitions\": {\"x\": {\"type\": 1}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": {"a": {"$ref": "#/definitions/x"}}, "definitions": {"x": {"type": 1}}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"properties\": {\"a\": {\"$ref\": \"#/foo\"}}, \"foo\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": {"a": {"$ref": "#/foo"}}, "foo": 1}
+  want_result: [{"x": [false, "jsonschema: Valid Schema must be of type object"]}]
+- note: "json.verify_schema/compile: {\"properties\": {\"a\": {\"$ref\": \"#/foo\"}}, \"foo\": {\"type\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": {"a": {"$ref": "#/foo"}}, "foo": {"type": 1}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#\", \"type\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#", "type": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"x.json\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "x.json"}
+  want_result: [{"x": [false, "jsonschema: Reference /x.json must be canonical"]}]
+- note: "json.verify_schema/compile: {\"$id\": \"http://example.com/root.json\", \"properties\": {\"a\": {\"$ref\": \"#/definitions/x\"}}, \"definitions\": {\"x\": {\"type\": 1}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"$id": "http://example.com/root.json", "properties": {"a": {"$ref": "#/definitions/x"}}, "definitions": {"x": {"type": 1}}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"id\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema", "id": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: string, given: id"]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"$id\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema", "$id": 1}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"id\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"id": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: string, given: id"]}]
+- note: "json.verify_schema/compile: {\"id\": \"x\", \"$id\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"id": "x", "$id": 1}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://example.com/other\", \"if\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://example.com/other", "if": 1}
+  want_result: [{"x": [false, "jsonschema: if must be of an object"]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-04/schema#\", \"if\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-04/schema#", "if": 1}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"$schema\": \"http://json-schema.org/draft-07/schema#\", \"exclusiveMinimum\": true}"
+  query: "x := json.verify_schema(input)"
+  input: {"$schema": "http://json-schema.org/draft-07/schema#", "exclusiveMinimum": true}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: number, given: exclusiveMinimum"]}]
+- note: "json.verify_schema/compile: {\"properties\": {\"a\": {\"$schema\": \"http://json-schema.org/draft-04/schema\", \"exclusiveMinimum\": 1}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": {"a": {"$schema": "http://json-schema.org/draft-04/schema", "exclusiveMinimum": 1}}}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"minimum\": 1, \"exclusiveMinimum\": true, \"maximum\": 0, \"exclusiveMaximum\": \"x\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"minimum": 1, "exclusiveMinimum": true, "maximum": 0, "exclusiveMaximum": "x"}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: boolean/number, given: exclusiveMaximum"]}]
+- note: "json.verify_schema/compile: {\"const\": {\"a\": 1}, \"enum\": [{\"a\": 1}, {\"a\": 1.0}]}"
+  query: "x := json.verify_schema(input)"
+  input: {"const": {"a": 1}, "enum": [{"a": 1}, {"a": 1.0}]}
+  want_result: [{"x": [false, "jsonschema: enum items must be unique"]}]
+- note: "json.verify_schema/compile: {\"enum\": [1, 1.0]}"
+  query: "x := json.verify_schema(input)"
+  input: {"enum": [1, 1.0]}
+  want_result: [{"x": [false, "jsonschema: enum items must be unique"]}]
+- note: "json.verify_schema/compile: {\"enum\": [\"a\", \"a \"]}"
+  query: "x := json.verify_schema(input)"
+  input: {"enum": ["a", "a "]}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"items\": [true, 1]}"
+  query: "x := json.verify_schema(input)"
+  input: {"items": [true, 1]}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: Valid Schema/Array Of Schemas, given: items"]}]
+- note: "json.verify_schema/compile: {\"properties\": {\"a\": {}, \"b\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": {"a": {}, "b": 1}}
+  want_result: [{"x": [false, "jsonschema: Expected: Valid Schema, given: Invalid JSON"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"x.json#/a\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "x.json#/a"}
+  want_result: [{"x": [false, "jsonschema: Reference /x.json#/a must be canonical"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"/x.json\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "/x.json"}
+  want_result: [{"x": [false, "jsonschema: Reference /x.json must be canonical"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#foo\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#foo"}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/a~1b\", \"a/b\": {\"type\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/a~1b", "a/b": {"type": 1}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/a~0b\", \"a~b\": {\"type\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/a~0b", "a~b": {"type": 1}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/items/5\", \"items\": [{}]}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/items/5", "items": [{}]}
+  want_result: [{"x": [false, "jsonschema: Out of bound array[0,1] index '5'"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/items/0\", \"items\": [{\"type\": 1}]}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/items/0", "items": [{"type": 1}]}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/items/x\", \"items\": [{}]}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/items/x", "items": [{}]}
+  want_result: [{"x": [false, "jsonschema: Invalid array index 'x'"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/title/x\", \"title\": \"t\"}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/title/x", "title": "t"}
+  want_result: [{"x": [false, "jsonschema: Invalid token reference 'x'"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/a/b\", \"a\": {}}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/a/b", "a": {}}
+  want_result: [{"x": [false, "jsonschema: Object has no key 'b'"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/a%20b\", \"a b\": {\"type\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/a%20b", "a b": {"type": 1}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#a\", \"a\": {\"type\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#a", "a": {"type": 1}}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"\", \"type\": 1}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "", "type": 1}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"$ref\": \"#/\", \"\": {\"type\": 1}}"
+  query: "x := json.verify_schema(input)"
+  input: {"$ref": "#/", "": {"type": 1}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"properties\": {\"a\": {\"$ref\": \"#/definitions/x\"}, \"b\": {\"$ref\": \"#/definitions/x\"}}, \"definitions\": {\"x\": {\"$ref\": \"#/definitions/y\"}, \"y\": {\"type\": 1}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"properties": {"a": {"$ref": "#/definitions/x"}, "b": {"$ref": "#/definitions/x"}}, "definitions": {"x": {"$ref": "#/definitions/y"}, "y": {"type": 1}}}
+  want_result: [{"x": [false, "jsonschema: Invalid type. Expected: type, given: string/Array Of Strings"]}]
+- note: "json.verify_schema/compile: {\"definitions\": {\"x\": {\"$ref\": \"#/definitions/x\"}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"definitions": {"x": {"$ref": "#/definitions/x"}}}
+  want_result: [{"x": [true, null]}]
+- note: "json.verify_schema/compile: {\"allOf\": [{\"$ref\": \"#/definitions/x\"}], \"definitions\": {\"x\": {\"type\": \"string\", \"minLength\": \"x\"}}}"
+  query: "x := json.verify_schema(input)"
+  input: {"allOf": [{"$ref": "#/definitions/x"}], "definitions": {"x": {"type": "string", "minLength": "x"}}}
+  want_result: [{"x": [false, "jsonschema: minLength must be of an integer"]}]

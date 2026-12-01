@@ -17,49 +17,10 @@ import rego4k.stdlib.regex.RegexCache
 internal class JsonSchema(private val regexes: RegexCache) {
     class SchemaError(msg: String) : Exception(msg)
 
-    private val primitive = listOf("array", "boolean", "integer", "number", "null", "object", "string")
-
-    /** gojsonschema's check of a whole schema: it must be an object or a boolean. */
-    private fun checkRoot(s: Value) {
-        if (s !is Obj && s !is Bool) throw SchemaError("schema is invalid")
-        checkSchema(s)
-    }
-
-    private fun checkSchema(s: Value) {
-        when (s) {
-            is Obj -> {
-                when (val t = s["type"]) {
-                    is Str -> checkType(t.value)
-                    is Arr -> t.items.forEach { checkType((it as? Str)?.value ?: throw SchemaError("type must be a string or array of strings")) }
-                    null -> {}
-                    // The words of gojsonschema, which swaps "expected" and "given" here.
-                    else -> throw SchemaError("Invalid type. Expected: type, given: string/Array Of Strings")
-                }
-                for ((k, v) in s.entries) {
-                    when ((k as? Str)?.value) {
-                        "pattern" -> if (v is Str && !isValidRegex(v.value)) throw SchemaError("pattern must be a valid regex")
-                        "patternProperties" -> (v as? Obj)?.entries?.forEach {
-                            val regex = (it.key as Str).value
-                            if (!isValidRegex(regex)) throw SchemaError("Invalid regex pattern '$regex'")
-                            checkSchema(it.value)
-                        }
-                        "properties", "definitions", "\$defs", "dependencies" -> (v as? Obj)?.entries?.forEach { checkSchema(it.value) }
-                        "items" -> if (v is Arr) v.items.forEach { checkSchema(it) } else checkSchema(v)
-                        "allOf", "anyOf", "oneOf" -> (v as? Arr)?.items?.forEach { checkSchema(it) }
-                        "not", "additionalProperties", "additionalItems", "if", "then", "else", "contains", "propertyNames" -> checkSchema(v)
-                    }
-                }
-            }
-            is Bool -> {}
-            else -> throw SchemaError("Invalid type. Expected: object, given: ${s.typeName}")
-        }
-    }
+    /** gojsonschema's checks of a whole schema (see [JsonSchemaParser]). */
+    private fun checkRoot(s: Value) = JsonSchemaParser(s, ::isValidRegex).parse()
 
     private fun isValidRegex(pattern: String) = try { regexes.compile(pattern); true } catch (e: BuiltinException) { false }
-
-    private fun checkType(t: String) {
-        if (t !in primitive) throw SchemaError("has a primitive type that is NOT VALID -- given: /$t/ Expected valid values are:[array boolean integer number null object string]")
-    }
 
     data class Err(val field: String, val type: String, val desc: String)
 
@@ -82,18 +43,10 @@ internal class JsonSchema(private val regexes: RegexCache) {
 
     fun validate(root: Value, doc: Value): List<Err> {
         val errs = ArrayList<Err>()
-        fun resolve(ref: String): Value {
-            if (!ref.startsWith("#")) throw SchemaError("unsupported \$ref $ref")
-            var cur: Value = root
-            for (seg in ref.removePrefix("#").split('/').filter { it.isNotEmpty() }) {
-                cur = (cur as? Obj)?.get(seg.replace("~1", "/").replace("~0", "~")) ?: throw SchemaError("unresolved \$ref $ref")
-            }
-            return cur
-        }
         fun go(s: Value, v: Value, field: String, out: MutableList<Err>) {
             if (s is Bool) { if (!s.value) out += Err(field, "false", "False always fails validation"); return }
             if (s !is Obj) return
-            (s["\$ref"] as? Str)?.let { go(resolve(it.value), v, field, out); return }
+            (s["\$ref"] as? Str)?.let { go(resolveRef(root, it.value), v, field, out); return }
             val types = when (val t = s["type"]) { is Str -> listOf(t.value); is Arr -> t.items.map { (it as Str).value }; else -> null }
             if (types != null && types.none { typeMatches(it, v) }) {
                 out += Err(field, "invalid_type", "Invalid type. Expected: ${types.joinToString("|")}, given: ${goType(v)}")
