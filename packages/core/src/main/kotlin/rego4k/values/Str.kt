@@ -35,7 +35,7 @@ class Str : Value {
         utf8 = bytes.copyOf()
         isValidUtf8 = validUtf8(utf8)
         value = if (isValidUtf8) String(utf8, Charsets.UTF_8) else buildString(utf8.size) {
-            forEachRune(onRune = { appendCodePoint(it) }, onInvalidByte = { append('�') })
+            forEachRune(onRune = { appendCodePoint(it) }, onInvalidByte = { append('\uFFFD') })
         }
     }
 
@@ -72,9 +72,22 @@ class Str : Value {
     /** The hash of the text. Equal bytes have equal text, so equal strings have equal hashes. */
     override fun hashCode() = value.hashCode()
 
-    private companion object {
+    companion object {
+        /**
+         * The string of the bytes of [parts], with the bytes of [separator] between them, as Go's `strings.Join` gives.
+         * The result keeps each byte that is not UTF-8.
+         */
+        fun join(parts: List<Str>, separator: Str = Str("")): Str =
+            if (separator.isValidUtf8 && parts.all { it.isValidUtf8 }) Str(parts.joinToString(separator.value) { it.value })
+            else Str(java.io.ByteArrayOutputStream().apply {
+                parts.forEachIndexed { i, part ->
+                    if (i > 0) write(separator.utf8)
+                    write(part.utf8)
+                }
+            }.toByteArray())
+
         /** [text] with U+FFFD for each lone surrogate. If [text] has no lone surrogate, the result is [text]. */
-        fun withoutLoneSurrogates(text: String): String {
+        private fun withoutLoneSurrogates(text: String): String {
             if (text.none { it.isSurrogate() }) return text
             val sb = StringBuilder(text.length)
             var i = 0
@@ -84,14 +97,14 @@ class Str : Value {
                     sb.append(c).append(text[i + 1])
                     i += 2
                 } else {
-                    sb.append(if (c.isSurrogate()) '�' else c)
+                    sb.append(if (c.isSurrogate()) '\uFFFD' else c)
                     i++
                 }
             }
             return sb.toString()
         }
 
-        fun validUtf8(b: ByteArray): Boolean {
+        private fun validUtf8(b: ByteArray): Boolean {
             var i = 0
             while (i < b.size) {
                 val size = sequenceSize(b, i)
@@ -102,7 +115,7 @@ class Str : Value {
         }
 
         /** The code point of the valid UTF-8 sequence of [size] bytes at [i]. */
-        fun codePoint(b: ByteArray, i: Int, size: Int): Int {
+        private fun codePoint(b: ByteArray, i: Int, size: Int): Int {
             fun bits(k: Int) = b[i + k].toInt() and 0x3F
             val b0 = b[i].toInt() and 0xFF
             return when (size) {
@@ -114,7 +127,7 @@ class Str : Value {
         }
 
         /** The size of the valid UTF-8 sequence at [i], or 0. The ranges of the second byte are those of Go's `utf8.first`. */
-        fun sequenceSize(b: ByteArray, i: Int): Int {
+        private fun sequenceSize(b: ByteArray, i: Int): Int {
             val b0 = b[i].toInt() and 0xFF
             fun continuation(k: Int, range: IntRange = 0x80..0xBF) = i + k < b.size && (b[i + k].toInt() and 0xFF) in range
             return when (b0) {

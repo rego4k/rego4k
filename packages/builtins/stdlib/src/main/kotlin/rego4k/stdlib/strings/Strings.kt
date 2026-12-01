@@ -6,25 +6,31 @@ import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.codepoints.cps
 import rego4k.stdlib.codepoints.mapCodePoints
+import rego4k.stdlib.codepoints.runeRange
+import rego4k.stdlib.codepoints.runes
 import rego4k.stdlib.codepoints.str
 import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.GoTemplate
 
-/** The string builtins, for example `concat`, `split`, `sprintf` and `strings.*`. */
+/**
+ * The string builtins, for example `concat`, `split`, `sprintf` and `strings.*`.
+ * As in OPA, a builtin that Go implements with a function of `strings` works on the bytes of its strings, for example
+ * `concat`, `split` and `startswith`. A builtin that reads runes, for example `indexof` and `upper`, reads the text.
+ */
 internal object Strings {
-    private fun strColl(args: List<Value>, i: Int): List<String> {
+    private fun strColl(args: List<Value>, i: Int): List<Str> {
         val items: Iterable<Value> = when (val c = args[i]) {
             is Arr -> c.items
             is SetV -> c
             else -> throw typeError(i + 1, c, "set", "array")
         }
-        return items.map { (it as? Str)?.value ?: throw elementError(i + 1, args[i], it, "string") }
+        return items.map { it as? Str ?: throw elementError(i + 1, args[i], it, "string") }
     }
 
-    private fun strOrColl(args: List<Value>, i: Int): List<String> = when (val v = args[i]) {
-        is Str -> listOf(v.value)
+    private fun strOrColl(args: List<Value>, i: Int): List<Str> = when (val v = args[i]) {
+        is Str -> listOf(v)
         is Arr, is SetV -> (if (v is Arr) v.items else (v as SetV).toList()).map {
-            (it as? Str)?.value ?: throw elementError(i + 1, v, it, "string")
+            it as? Str ?: throw elementError(i + 1, v, it, "string")
         }
         else -> throw typeError(i + 1, v, "string", "set", "array")
     }
@@ -39,21 +45,23 @@ internal object Strings {
         return -1
     }
 
-    private fun trimLeftCut(s: String, cut: String): String {
-        val set = cut.cps().toSet()
-        val c = s.cps()
+    /**
+     * Go's `strings.Trim`, `strings.TrimLeft` and `strings.TrimRight`: [s] without the runes of [cut] at the [left]
+     * and at the [right]. A byte that is not UTF-8 is the rune U+FFFD. The result keeps the bytes of [s].
+     */
+    private fun trimCut(s: Str, cut: Str, left: Boolean, right: Boolean): Str {
+        val set = cut.value.cps().toSet()
+        val c = s.value.cps()
         var i = 0
-        while (i < c.size && c[i] in set) i++
-        return c.str(i)
+        var j = c.size
+        if (left) while (i < j && c[i] in set) i++
+        if (right) while (j > i && c[j - 1] in set) j--
+        return s.runeRange(i, j)
     }
 
-    private fun trimRightCut(s: String, cut: String): String {
-        val set = cut.cps().toSet()
-        val c = s.cps()
-        var j = c.size
-        while (j > 0 && c[j - 1] in set) j--
-        return c.str(0, j)
-    }
+    /** Go's `strings.Split`. An empty separator gives each rune, and keeps each byte that is not UTF-8. */
+    private fun split(s: Str, separator: Str): List<Str> =
+        if (separator.value.isEmpty()) s.runes() else withBytes(listOf(s, separator)) { text(s).split(text(separator)).map { str(it) } }
 
     private fun isGoSpace(c: Int) = c == ' '.code || c in 0x09..0x0d || c == 0x85 || c == 0xA0 || Character.isSpaceChar(c)
 
@@ -65,12 +73,12 @@ internal object Strings {
     /**
      * Like Go's `strings.NewReplacer` with the generic algorithm. At each position, the matching pattern with
      * the highest priority wins. The earliest pattern has the highest priority.
-     * As in Go, the algorithm works on the UTF-8 bytes. Thus an empty pattern inserts its replacement before each
-     * byte, and a character of more than one byte becomes one U+FFFD for each byte.
+     * As in Go, the algorithm works on the bytes. Thus an empty pattern inserts its replacement before each byte,
+     * also inside a character of more than one byte.
      */
-    private fun goReplace(s: String, pairs: List<Pair<String, String>>): String {
-        val src = s.toByteArray()
-        val patterns = pairs.map { (old, new) -> old.toByteArray() to new.toByteArray() }
+    private fun goReplace(s: Str, pairs: List<Pair<Str, Str>>): Str {
+        val src = s.bytes()
+        val patterns = pairs.map { (old, new) -> old.bytes() to new.bytes() }
         val out = java.io.ByteArrayOutputStream()
         var i = 0
         var prevMatchEmpty = false
@@ -86,7 +94,7 @@ internal object Strings {
                 i++
             }
         }
-        return Str(out.toByteArray()).value
+        return Str(out.toByteArray())
     }
 
     private fun ByteArray.startsWith(prefix: ByteArray, at: Int) =
@@ -94,12 +102,21 @@ internal object Strings {
 
     val all = listOf(
         Builtin("concat", Type.function(ScalarType.STRING, Type.anyOf(Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = ScalarType.STRING)) { args ->
-            val join = args.str(0)
-            Str(strColl(args, 1).joinToString(join))
+            val separator = args.strValue(0)
+            Str.join(strColl(args, 1), separator)
         },
-        Builtin("contains", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(args.str(0).contains(args.str(1))) },
-        Builtin("startswith", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(args.str(0).startsWith(args.str(1))) },
-        Builtin("endswith", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(args.str(0).endsWith(args.str(1))) },
+        Builtin("contains", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
+            val s = args.strValue(0); val sub = args.strValue(1)
+            withBytes(listOf(s, sub)) { Bool(text(s).contains(text(sub))) }
+        },
+        Builtin("startswith", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
+            val s = args.strValue(0); val prefix = args.strValue(1)
+            withBytes(listOf(s, prefix)) { Bool(text(s).startsWith(text(prefix))) }
+        },
+        Builtin("endswith", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
+            val s = args.strValue(0); val suffix = args.strValue(1)
+            withBytes(listOf(s, suffix)) { Bool(text(s).endsWith(text(suffix))) }
+        },
         Builtin("lower", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.str(0).mapCodePoints(Character::toLowerCase)) },
         Builtin("upper", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.str(0).mapCodePoints(Character::toUpperCase)) },
         Builtin("indexof", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.NUMBER)) { args ->
@@ -116,57 +133,69 @@ internal object Strings {
             Arr(out)
         },
         Builtin("replace", Type.function(ScalarType.STRING, ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args ->
-            val old = args.str(1)
-            Str(if (old.isEmpty()) goReplace(args.str(0), listOf(old to args.str(2))) else args.str(0).replace(old, args.str(2)))
+            val s = args.strValue(0); val old = args.strValue(1); val new = args.strValue(2)
+            if (old.value.isEmpty()) goReplace(s, listOf(old to new))
+            else withBytes(listOf(s, old, new)) { str(text(s).replace(text(old), text(new))) }
         },
         Builtin("strings.replace_n", Type.function(Type.objectOf(ScalarType.STRING, ScalarType.STRING), ScalarType.STRING, result = ScalarType.STRING)) { args ->
             val patterns = args.obj(0)
-            val s = args.str(1)
+            val s = args.strValue(1)
             val pairs = patterns.entries.map { (k, v) ->
-                ((k as? Str)?.value ?: throw OperandTypeException("operand 1 non-string key found in pattern object")) to
-                    ((v as? Str)?.value ?: throw OperandTypeException("operand 1 non-string value found in pattern object"))
+                (k as? Str ?: throw OperandTypeException("operand 1 non-string key found in pattern object")) to
+                    (v as? Str ?: throw OperandTypeException("operand 1 non-string value found in pattern object"))
             }
-            Str(goReplace(s, pairs))
+            goReplace(s, pairs)
         },
         Builtin("split", Type.function(ScalarType.STRING, ScalarType.STRING, result = Type.arrayOf(ScalarType.STRING))) { args ->
-            val s = args.str(0); val d = args.str(1)
-            if (d.isEmpty()) Arr(s.cps().map { Str(String(Character.toChars(it))) })
-            else Arr(s.split(d).map { Str(it) })
+            Arr(split(args.strValue(0), args.strValue(1)))
         },
         Builtin("substring", Type.function(ScalarType.STRING, ScalarType.NUMBER, ScalarType.NUMBER, result = ScalarType.STRING)) { args ->
-            val s = args.str(0).cps()
+            val str = args.strValue(0)
+            val s = str.value.cps()
             val start = args.int(1)
             val len = args.int(2)
             if (start < 0) throw BuiltinException("negative offset")
-            if (start >= s.size) Str("")
+            // OPA gives the operand itself, with its bytes. Else it gives the text of the runes.
+            if (start == 0L && len >= s.size) str
+            else if (start >= s.size) Str("")
             else if (len < 0) Str(s.str(start.toInt()))
             else Str(s.str(start.toInt(), (start + minOf(len, s.size - start)).toInt()))
         },
-        Builtin("trim", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(trimRightCut(trimLeftCut(args.str(0), args.str(1)), args.str(1))) },
-        Builtin("trim_left", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(trimLeftCut(args.str(0), args.str(1))) },
-        Builtin("trim_right", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(trimRightCut(args.str(0), args.str(1))) },
-        Builtin("trim_prefix", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.str(0).removePrefix(args.str(1))) },
-        Builtin("trim_suffix", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.str(0).removeSuffix(args.str(1))) },
+        Builtin("trim", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> trimCut(args.strValue(0), args.strValue(1), left = true, right = true) },
+        Builtin("trim_left", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> trimCut(args.strValue(0), args.strValue(1), left = true, right = false) },
+        Builtin("trim_right", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> trimCut(args.strValue(0), args.strValue(1), left = false, right = true) },
+        Builtin("trim_prefix", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args ->
+            val s = args.strValue(0); val prefix = args.strValue(1)
+            withBytes(listOf(s, prefix)) { str(text(s).removePrefix(text(prefix))) }
+        },
+        Builtin("trim_suffix", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args ->
+            val s = args.strValue(0); val suffix = args.strValue(1)
+            withBytes(listOf(s, suffix)) { str(text(s).removeSuffix(text(suffix))) }
+        },
         Builtin("trim_space", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args ->
-            val c = args.str(0).cps()
+            val s = args.strValue(0)
+            val c = s.value.cps()
             var i = 0; var j = c.size
             while (i < j && isGoSpace(c[i])) i++
             while (j > i && isGoSpace(c[j - 1])) j--
-            Str(c.str(i, j))
+            s.runeRange(i, j)
         },
-        Builtin("strings.reverse", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.str(0).cps().reversedArray().str()) },
+        Builtin("strings.reverse", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str.join(args.strValue(0).runes().reversed()) },
         Builtin("strings.count", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.NUMBER)) { args ->
-            val s = args.str(0); val sub = args.str(1)
-            if (sub.isEmpty()) Num(s.codePointCount(0, s.length) + 1)
-            else { var n = 0; var i = s.indexOf(sub); while (i >= 0) { n++; i = s.indexOf(sub, i + sub.length) }; Num(n) }
+            val s = args.strValue(0); val sub = args.strValue(1)
+            if (sub.value.isEmpty()) Num(s.value.codePointCount(0, s.value.length) + 1)
+            else withBytes(listOf(s, sub)) {
+                val t = text(s); val u = text(sub)
+                var n = 0; var i = t.indexOf(u); while (i >= 0) { n++; i = t.indexOf(u, i + u.length) }; Num(n)
+            }
         },
         Builtin("strings.any_prefix_match", Type.function(Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = ScalarType.BOOLEAN)) { args ->
             val ss = strOrColl(args, 0); val ps = strOrColl(args, 1)
-            Bool(ss.any { s -> ps.any { s.startsWith(it) } })
+            withBytes(ss + ps) { Bool(ss.any { s -> ps.any { text(s).startsWith(text(it)) } }) }
         },
         Builtin("strings.any_suffix_match", Type.function(Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = ScalarType.BOOLEAN)) { args ->
             val ss = strOrColl(args, 0); val ps = strOrColl(args, 1)
-            Bool(ss.any { s -> ps.any { s.endsWith(it) } })
+            withBytes(ss + ps) { Bool(ss.any { s -> ps.any { text(s).endsWith(text(it)) } }) }
         },
         Builtin("format_int", Type.function(ScalarType.NUMBER, ScalarType.NUMBER, result = ScalarType.STRING)) { args ->
             val n = args.num(0)
@@ -181,16 +210,14 @@ internal object Strings {
             GoFmt.sprintf(fmt, list.map { GoFmt.arg(it) })
         },
         Builtin("strings.split_n", Type.function(ScalarType.STRING, ScalarType.STRING, ScalarType.NUMBER, result = Type.arrayOf(ScalarType.STRING))) { args ->
-            val s = args.str(0)
-            val d = args.str(1)
+            val parts = split(args.strValue(0), args.strValue(1))
             val n = args.int(2)
-            val parts = if (d.isEmpty()) s.cps().map { String(Character.toChars(it)) } else s.split(d)
             val sel = when {
                 n == 0L -> emptyList()
                 n > 0 -> parts.take(minOf(n, parts.size.toLong()).toInt())
                 else -> parts.drop(maxOf(parts.size + n, 0L).toInt())
             }
-            Arr(sel.map { Str(it) })
+            Arr(sel)
         },
         Builtin("strings.render_template", Type.function(ScalarType.STRING, Type.objectOf(ScalarType.STRING, Type.ANY), result = ScalarType.STRING)) { args ->
             try { Str(GoTemplate.render(args.str(0), args.obj(1))) } catch (e: GoTemplate.TemplateError) { throw BuiltinException(e.message ?: "template error") }

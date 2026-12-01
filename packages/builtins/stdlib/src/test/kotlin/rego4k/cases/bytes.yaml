@@ -52,3 +52,31 @@ cases:
   query: 'x := [base64.encode(sprintf("%v-%s", [hex.decode("ff"), hex.decode("fe")])), base64.encode(sprintf("%5s|", [hex.decode("ff")])), base64.encode(sprintf("%-3.2s|", [hex.decode("ff6162")])), base64.encode(sprintf("%.1q", [hex.decode("ff6162")]))]'
   want_result:
   - x: ["/y3+", "ICAgIP98", "/2EgfA==", "Ilx4ZmYi"]
+- note: "bytes/concat, split and replace work on bytes"
+  query: 'x := [base64.encode(concat("", [hex.decode("61ff62"), "c"])), base64.encode(concat(hex.decode("61ff62"), ["c", "d"])), [base64.encode(s) | some s in split(hex.decode("61ff62"), "")], [base64.encode(s) | some s in split(hex.decode("61ff62"), hex.decode("ff"))], [base64.encode(s) | some s in split(hex.decode("61ff62"), "\ufffd")], base64.encode(replace(hex.decode("61ff62"), "a", "c")), base64.encode(replace(hex.decode("61ff62"), hex.decode("ff"), "c")), base64.encode(replace(hex.decode("61ff62"), "", "c")), base64.encode(strings.replace_n({"a": "c"}, hex.decode("61ff62")))]'
+  want_result:
+  - x: ["Yf9iYw==", "Y2H/YmQ=", ["YQ==", "/w==", "Yg=="], ["YQ==", "Yg=="], ["Yf9i"], "Y/9i", "YWNi", "Y2Fj/2NiYw==", "Y/9i"]
+- note: "bytes/strings.split_n works on bytes"
+  query: 'x := [[base64.encode(s) | some s in strings.split_n(hex.decode("61ff62"), "", 2)], [base64.encode(s) | some s in strings.split_n(hex.decode("61ff62"), hex.decode("ff"), 2)]]'
+  want_result:
+  - x: [["YQ==", "/w=="], ["YQ==", "Yg=="]]
+- note: "bytes/the trim builtins keep the bytes, and read a byte that is not UTF-8 as U+FFFD"
+  query: 'x := [base64.encode(trim(hex.decode("61ff62"), "a")), base64.encode(trim(hex.decode("61ff62"), hex.decode("ff"))), base64.encode(trim_left(hex.decode("61ff62"), "a")), base64.encode(trim_right(hex.decode("61ff62"), "b")), base64.encode(trim_prefix(hex.decode("61ff62"), "a")), base64.encode(trim_suffix(hex.decode("61ff62"), "b")), base64.encode(trim_space(concat("", [" ", hex.decode("ff"), "\t"]))), base64.encode(trim(concat("", [hex.decode("ff"), "a", hex.decode("fe")]), "\ufffd"))]'
+  want_result:
+  - x: ["/2I=", "Yf9i", "/2I=", "Yf8=", "/2I=", "Yf8=", "/w==", "YQ=="]
+- note: "bytes/startswith, endswith, contains and strings.count compare bytes, and indexof counts runes"
+  query: 'x := [startswith(hex.decode("61ff62"), "a"), endswith(hex.decode("61ff62"), "b"), contains(hex.decode("61ff62"), "\ufffd"), contains(hex.decode("61ff62"), hex.decode("ff")), indexof(hex.decode("61ff62"), "b"), indexof(hex.decode("61ff62"), "\ufffd"), strings.count(hex.decode("61ff62"), "\ufffd"), strings.count(hex.decode("61ff62"), ""), indexof_n(hex.decode("61ff62"), "b"), strings.any_prefix_match(hex.decode("61ff62"), "a"), strings.any_suffix_match(hex.decode("61ff62"), hex.decode("ff62"))]'
+  want_result:
+  - x: [true, true, false, true, 2, 1, 0, 4, [2], true, true]
+- note: "bytes/substring gives the operand itself or the text of its runes"
+  query: 'x := [base64.encode(substring(hex.decode("61ff62"), 0, 2)), base64.encode(substring(hex.decode("61ff62"), 1, 5)), base64.encode(substring(hex.decode("61ff62"), 0, 5))]'
+  want_result:
+  - x: ["Ye+/vQ==", "77+9Yg==", "Yf9i"]
+- note: "bytes/strings.reverse keeps the bytes, and lower and upper give U+FFFD"
+  query: 'x := [base64.encode(strings.reverse(hex.decode("61ff62"))), base64.encode(strings.reverse(hex.decode("ffe282ac61"))), base64.encode(lower(hex.decode("41ff"))), base64.encode(upper(hex.decode("41ff")))]'
+  want_result:
+  - x: ["Yv9h", "YeKCrP8=", "Ye+/vQ==", "Qe+/vQ=="]
+- note: "bytes/a template string keeps the bytes of a string"
+  query: 'x := $"a{hex.decode("ff")}b{[hex.decode("ff")]}" == concat("", ["a", hex.decode("ff"), "b[\"\\xff\"]"])'
+  want_result:
+  - x: true

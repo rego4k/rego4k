@@ -66,7 +66,7 @@ internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuatio
         val arity = arityOf(t.opName) ?: t.args.size
         evalCall(t, arity, ctx, env, k)
     }
-    is TemplateString -> k(Str(t.parts.joinToString("") { part -> if (part is String) part else placeholderText(part as Term, ctx, env) }))
+    is TemplateString -> k(Str.join(t.parts.map { part -> if (part is String) Str(part) else placeholderText(part as Term, ctx, env) }))
 }
 
 /**
@@ -94,22 +94,22 @@ private fun Evaluator.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env, k: Val
 /**
  * The text of one placeholder of a template string. The placeholder is a var, a scalar, or the set comprehension that the
  * compiler makes of any other placeholder, as OPA does (see `placeholder` in the resolution). The set of a placeholder
- * has no value or one value. A string goes in without quotes, and other values go in as Rego text. An undefined
- * placeholder gives `<undefined>`.
+ * has no value or one value. A string goes in with its bytes and without quotes, and other values go in as Rego text.
+ * An undefined placeholder gives `<undefined>`.
  *
  * ```rego
  * $"n={[1, "s"]} s={"s"}"       # "n=[1, \"s\"] s=s"
  * $"a{input.nope}b"             # "a<undefined>b"
  * ```
  */
-private fun Evaluator.placeholderText(part: Term, ctx: Ctx, env: Env): String {
+private fun Evaluator.placeholderText(part: Term, ctx: Ctx, env: Env): Str {
     var value: Value? = null
     evalTerm(part, ctx, env) { value = it; false }
     val text = if (part is SetCompr) (value as SetV).firstOrNull() else value
     return when (text) {
-        null -> "<undefined>"
-        is Str -> text.value
-        else -> RegoText.format(text)
+        null -> Str("<undefined>")
+        is Str -> text
+        else -> Str(RegoText.format(text))
     }
 }
 
