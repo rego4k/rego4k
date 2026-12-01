@@ -1,0 +1,94 @@
+package rego4k.evaluator.rules.indexes
+
+import rego4k.ast.terms.Term
+import rego4k.ast.terms.Var
+import rego4k.evaluator.rules.indexes.conditions.IndexRef
+import rego4k.evaluator.rules.indexes.conditions.RefIndex
+import rego4k.evaluator.rules.indexes.conditions.elements
+import rego4k.evaluator.rules.indexes.conditions.items
+import rego4k.evaluator.rules.indexes.conditions.scalarOf
+import rego4k.values.Value
+import java.util.BitSet
+
+/**
+ * A level of the trie of a [RuleIndex] (OPA's `levelDetail`): it reads the value at [ref], and continues in the nodes
+ * that the value reaches. A rule reaches a node of the level by its conditions on [ref] (see [insert]).
+ */
+internal class Level(private val ref: IndexRef) {
+    /** The node of the rules that only need the value to be defined, or that admit an object or a set. */
+    private var any: TrieNode? = null
+
+    /** The node of the rules with no condition on [ref]. */
+    private var undefined: TrieNode? = null
+
+    private var array: ArrayTrie? = null
+    private val scalars = HashMap<Value, TrieNode>()
+
+    /** The nodes of the rules that need an element of a collection (`"a" in input.xs`), by the element. */
+    private val members = HashMap<Value, TrieNode>()
+
+    /** The nodes where the alternative values of a rule meet again (see [insertAlternatives]), by value. */
+    private val alternatives = HashMap<Value, MutableList<TrieNode>>()
+    private val memberAlternatives = HashMap<Value, MutableList<TrieNode>>()
+
+    /** The node of the rules with no condition on [ref]. */
+    fun insertUndefined(): TrieNode = undefined ?: TrieNode().also { undefined = it }
+
+    /** The node that a path with the condition [index] on [ref] continues from (OPA's `insertInto`). */
+    fun insert(index: RefIndex): TrieNode {
+        return if (index.member) members.getOrPut(scalarOf(index.value)!!) { TrieNode() } else insertValue(index.value)
+    }
+
+    /** OPA's `insertValue`: a var, an object and a set go to [any]. */
+    private fun insertValue(value: Term): TrieNode {
+        if (value is Var) return anyNode()
+        scalarOf(value)?.let { return scalars.getOrPut(it) { TrieNode() } }
+        items(value)?.let { return (array ?: ArrayTrie().also { array = it }).insert(it, 0) }
+        return anyNode()
+    }
+
+    private fun anyNode(): TrieNode = any ?: TrieNode().also { any = it }
+
+    /**
+     * The one node that a path with the alternative scalar [values] on [ref] continues from (OPA's
+     * `insertAlternatives`). Each value reaches this node.
+     */
+    fun insertAlternatives(values: List<RefIndex>): TrieNode {
+        val converge = TrieNode()
+        for (index in values) {
+            val keys = if (index.member) memberAlternatives else alternatives
+            keys.getOrPut(scalarOf(index.value)!!) { mutableListOf() } += converge
+        }
+        return converge
+    }
+
+    /**
+     * Adds the rules that the value at [ref] reaches to [hits] (OPA's `traverse`). An undefined value reaches only the
+     * rules with no condition on [ref].
+     */
+    fun traverse(resolve: (IndexRef) -> Term?, hits: BitSet) {
+        undefined?.traverse(resolve, hits)
+        val value = resolve(ref) ?: return
+        any?.traverse(resolve, hits)
+        traverseValue(value, resolve, hits)
+        if (members.isNotEmpty() || memberAlternatives.isNotEmpty()) traverseMembers(value, resolve, hits)
+    }
+
+    /** OPA's `traverseMembers`: each scalar element of a collection reaches the nodes of its member conditions. */
+    private fun traverseMembers(collection: Term, resolve: (IndexRef) -> Term?, hits: BitSet) {
+        for (element in elements(collection)) {
+            val scalar = scalarOf(element) ?: continue
+            members[scalar]?.traverse(resolve, hits)
+            memberAlternatives[scalar]?.forEach { it.traverse(resolve, hits) }
+        }
+    }
+
+    /** OPA's `traverseValue`: an array goes into the array trie, and a scalar to its nodes. */
+    private fun traverseValue(value: Term, resolve: (IndexRef) -> Term?, hits: BitSet) {
+        items(value)?.let { array?.traverse(it, 0, resolve, hits) }
+        val scalar = scalarOf(value) ?: return
+        scalars[scalar]?.traverse(resolve, hits)
+        alternatives[scalar]?.forEach { it.traverse(resolve, hits) }
+    }
+}
+

@@ -400,11 +400,17 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - Complete rules and functions call the continuation at their first solution, and cache its value. Then they
     evaluate the other solutions to find conflicts (`evalVirtualComplete`, `evalFunc`). If all the rules have the same
     constant value, the evaluator stops after the first solution (`IndexResult.EarlyExit`, `rules/EarlyExit.kt`).
-  - `rules/RuleIndex.kt` copies the effect of OPA's rule index: a rule or a function rule whose conditions on the
-    input, the base data or the args cannot hold is not evaluated, so its errors do not occur. `rules/RefIndices.kt`
-    reads the conditions of a body as OPA's `refindices` does. It supports the equality conditions, the refs alone
-    and `in` of OPA's index, not `glob.match`, `startswith`, `or` and the others. The values of one ref are
-    alternatives, as in OPA's trie.
+  - `rules/indexes/` is a port of OPA's rule index (`v1/ast/index.go`): a rule or a function rule whose conditions on
+    the input, the base data or the args cannot hold is not evaluated, so its errors and conflicts do not occur.
+    `rules/Candidates.kt` builds one `RuleIndex` for the rules of each node, at its first use, and looks up the
+    candidates for each evaluation.
+    - `OpaBodies.kt` gives the body of a rule the form that OPA's compiler gives it, because the index reads that
+      form: `some x in xs` becomes `x = xs[k]`, `:=` and `==` become `=`, and the refs in the operands of a call move
+      into expressions of their own (`rewriteDynamics`).
+    - `conditions/RefIndices.kt` reads the conditions of each body, as OPA's `refindices` does. `RuleIndex.kt` puts
+      them in a trie, with one level for each ref with a value condition. `RefTable.sorted` gives the order of the
+      levels, as OPA's `Sorted`. If a rule has more than one value for a ref and one of them is not a scalar, the rule
+      ends at that level, and the trie does not examine its conditions on the levels below, as in OPA.
   - The cache key of a function call has the args, not the output argument. The output argument is unified with the
     head value before the body, as in OPA.
   - Each `Ctx` has its own recursion check. A function mock runs with no mocks, but with the caches of its `with`, as in OPA.
@@ -471,7 +477,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - A ref that reaches the target walks the term, and evaluates only the part at its end. An undefined part does not
     make the other parts undefined. A read below a ref or a comprehension of the term is undefined.
   - OPA's rule index does not evaluate the term. It finds a ref of the term defined, but equal to no constant. Thus
-    `indexKeeps` is a plain function.
+    the lookup of the rule index is a plain function.
   - A newer `with` below the target goes into the term (`merge`), as in OPA's `mergeTermWithValues`.
   - Limit: a read above the target, or a read of a collection with a ref in the term, gets a value with the refs
     evaluated. An undefined ref, or a ref with an error, leaves out its entry, item or element. OPA keeps the term in the value. If the result
@@ -485,7 +491,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `mergeTermWithValues` changes the value of `data.d` in place. Then the later expressions of the body read
     `data.d.a == {"b": 3}` (g7-2610). This is a fault of OPA: a `with` modifier must apply only to its expression.
     rego4k does not copy it. In a query, OPA keeps the value as a term, and the fault does not occur.
-  - An interleaved bench of the plain `indexKeeps` (main, branch, main, branch; each third case, 757 cases) gave a
+  - An interleaved bench of the plain function of the rule index (main, branch, main, branch; each third case, 757 cases) gave a
     geometric mean of 1.06 and 0.99 for the branch. Two runs of the same commit differed by 5% and 12%, so the
     effect is inside the noise.
 - **Data refs** walk the RuleNode tree and the base data together:

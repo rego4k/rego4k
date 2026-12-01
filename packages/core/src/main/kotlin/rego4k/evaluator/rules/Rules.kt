@@ -45,7 +45,7 @@ internal suspend fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Va
     val evaluation: RuleEvaluation = node to emptyList()
     if (evaluation in ctx.ruleValues) return ctx.ruleValues[evaluation]?.let { k(it) } ?: true
     return evaluateOnce(evaluation, ctx, { "rule ${ruleName(prefix)}" }) {
-        val rules = candidates(node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }, null, ctx)
+        val rules = candidates(node, null, ctx).map { it.branches }
         val stopAtFirst = earlyExit(rules)
         var first: Value? = null
         var more = true

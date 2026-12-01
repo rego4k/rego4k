@@ -11,6 +11,7 @@ import rego4k.evaluator.contexts.QueryState
 import rego4k.evaluator.rules.NodeRule
 import rego4k.evaluator.trampolines.Trampoline
 import rego4k.values.Value
+import rego4k.evaluator.rules.indexes.RuleIndex
 import java.time.Instant
 import java.util.IdentityHashMap
 
@@ -89,6 +90,9 @@ class Evaluator internal constructor(
 
     /** The memo for [rego4k.evaluator.rules.nodeRules]. It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
     internal val nodeRulesMemo = IdentityHashMap<RuleNode, List<NodeRule>>()
+
+    /** The memo of the rule index of each node (see [rego4k.evaluator.rules.candidates]). It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
+    internal val ruleIndexMemo = IdentityHashMap<RuleNode, RuleIndex>()
 
     /**
      * Evaluates [query] and returns one map of bindings for each solution, in the order of the solutions, in a [QueryResult].

@@ -829,3 +829,81 @@ cases:
   query: "glob.match(\"a\\\\\", data.lib.util.r1[i1], data.d.b.b, j1)"
   strict_error: true
   want_result: []
+- note: "rule-index/trie/a composite alternative drops the levels below it"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	input.a in [[1], [2]]
+    	input.b in ["x", "y"]
+    }
+  input: {"a": [1], "b": "z"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/trie/a level above a composite alternative excludes a rule"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	input.b in ["x", "y"]
+    	input.a in [[1], [2]]
+    }
+  input: {"a": [1], "b": "z"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/trie/a ref with more conditions is a higher level"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	input.a in [[1], [2]]
+    	input.b in ["x", "y"]
+    }
+
+    r if {
+    	input.b == "w"
+    }
+  input: {"a": [1], "b": "z"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/trie/a ref with one value is a higher level than a ref with alternatives"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	input.a in [[1], [2]]
+    	input.b == "x"
+    }
+  input: {"a": [1], "b": "z"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/trie/an excluded else branch gives its place to the next branch"
+  modules:
+  - |
+    package p
+
+    r := 1 if {
+    	input.a == "x"
+    } else := 2 if {
+    	input.a == "y"
+    } else := 3 if {
+    	1 / 0 == 1
+    	input.a == "z"
+    }
+  input: {"a": "q"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []

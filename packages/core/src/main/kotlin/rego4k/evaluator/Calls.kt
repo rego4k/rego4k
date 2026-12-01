@@ -173,7 +173,7 @@ internal suspend fun Evaluator.callUserFunction(path: List<String>, node: RuleNo
     val evaluation: RuleEvaluation = node to args
     ctx.ruleValues[evaluation]?.let { return k(it) }
     return evaluateOnce(evaluation, ctx, { "function data.${path.joinToString(".")}" }) {
-        val rules = candidates(node.rules.filter { it.kind == RuleKind.FUNCTION && !it.isDefault }, args, ctx)
+        val rules = candidates(node, args, ctx).map { it.branches }
         val stopAtFirst = earlyExit(rules)
         var first: Value? = null
         var more = true
