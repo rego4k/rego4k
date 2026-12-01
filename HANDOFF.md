@@ -219,9 +219,21 @@ The modules are:
 - `verification/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
+- `verification/mutation`: The mutation testing with PIT (`./gradlew pitest`, plugin `mutation`). See "Mutation testing"
+  in `README.md`.
+  - PIT mutates the main classes of core and stdlib. It runs the tests of these modules (without the ArchUnit tests)
+    and `FuzzGateTest`, the fuzz gate as a JUnit test. The tests of stdlib read files by a relative path, so the
+    `pitest` task runs in the directory of stdlib.
+  - `check` does not run `FuzzGateTest` (`tasks.test` is disabled in this module), because it needs the opa binary.
+  - `-Pmutate=rego4k.values.*` mutates one package. `targetTests` stays `rego4k.*`: else PIT runs only the tests in
+    the mutated packages.
+  - PIT stops the JVM of a test at its time limit. Before, each stopped fuzz gate left its OPA servers running. A
+    shutdown hook did not help. Now `sh` runs each server of `OpaServer`, and stops it when the standard input of `sh`
+    closes (`STOP_WITH_STDIN`). The operating system closes it when the JVM stops in any way, also with `kill -9`.
+    On 2026-12-01, the machine had 13 OPA servers from earlier runs with no parent process.
 - `.github/`: The GitHub Actions build. See "The GitHub Actions build" in `README.md`.
   - `workflows/build.yml`: for each push and pull request, the jobs `check`, `fuzz-gate` and `benchmark` (`benchGate`).
-  - `workflows/nightly.yml`: each night, `benchNightly` and `fuzzNightly`.
+  - `workflows/nightly.yml`: each night, `benchNightly`, `fuzzNightly` and `pitest`.
   - `actions/setup` installs JDK 21 and Gradle with its caches. `actions/bench-tools` runs `fetchBenchTools` and keeps
     `.bench-tools` in a cache, with a key from the files that give the versions.
   - Nobody can push from the devcontainer, so the workflows did not run on GitHub yet. `actionlint` 1.7.12 found no

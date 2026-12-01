@@ -46,6 +46,9 @@ error. Thus the gate also sees a known difference whose values or error change.
 The gate is deterministic: the same code gives the same list. A run of rego4k that takes more than 5 s can make the
 gate fail on a slow machine. The pools of the gate do not have the regex patterns of `-Pslow` for this reason.
 
+The fuzzer flag `--gate=FILE` runs the gate: `Gate.kt` holds its seed and its number of programs. The mutation testing
+runs the same gate as a JUnit test (`FuzzGateTest` in `verification/mutation`). See "Mutation testing" in the README of the root.
+
 ## The nightly run
 
 `./gradlew fuzzNightly` runs 50000 generated programs with a new seed each day: the date, for example 20261130.

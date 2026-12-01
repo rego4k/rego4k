@@ -63,8 +63,11 @@ private fun digest(d: Difference): String =
 
 private fun compared(o: Outcome) = if (o is Outcome.Failure && o.code !in BUILTIN_ERRORS) o.code else o.toString()
 
-/** The seed of the generated cases of the gate. The gate task gives it to the fuzzer. */
-private const val GATE_SEED = 1
+/** The seed of the generated programs of the gate. */
+internal const val GATE_SEED = 1L
+
+/** The number of generated programs of the gate. */
+internal const val GATE_COUNT = 4500
 
 private const val HEADER = """# The known differences between rego4k and OPA, for the cases of `./gradlew fuzzGate` (seed $GATE_SEED).
 # Each line is `<case name><tab><kind><tab><digest>`. The digest is a hash of the outcomes of both engines.

@@ -271,6 +271,7 @@ rego4k must give the same results as OPA, and it must not get much slower withou
 | The benchmark thresholds on every 10th case | `./gradlew benchGate` | each push |
 | The benchmark thresholds on all the cases | `./gradlew benchNightly` | each night |
 | The long fuzz run: 50000 programs with the date as the seed | `./gradlew fuzzNightly` | each night |
+| The mutation testing of core and stdlib, against the tests and the fuzz gate | `./gradlew pitest` | each night |
 
 ### Benchmark thresholds
 
@@ -281,13 +282,49 @@ than the times when the machine is slower. The margins find large changes only: 
 `benchGate` fails if rego4k becomes approximately 1.6 times slower. See "Thresholds" in
 [verification/benchmark/README.md](verification/benchmark/README.md).
 
+### Mutation testing
+
+`./gradlew pitest` runs [PIT](https://pitest.org) on the main code of `rego4k-core` and `rego4k-builtins-stdlib`.
+PIT makes small changes (mutants) to the bytecode, for example a changed operator or a removed call. Then it runs the
+tests against each mutant. A mutant that no test finds (a survivor) shows a gap in the tests. The report is in
+`verification/mutation/build/reports/pitest/`. `-Pmutate=rego4k.values.*` mutates only the classes of one package.
+`check` does not run PIT, because it is slow.
+
+All the classes take too long for one night. `rego4k.values` has 322 mutants and 2% of the bytecode, and it took
+more than 70 minutes with 2 threads. Thus `-Pshard=k/40` divides the classes, sorted by name, into 40 shards with
+about the same size of bytecode. Each night mutates one shard, by the day of the year. Thus the nightly build mutates
+all the classes in 40 nights.
+
+PIT runs these layers against each mutant:
+- the tests of core and stdlib, with the conformance suite and the cases of rego4k,
+- the fuzz gate, as the JUnit test `FuzzGateTest` in `verification/mutation`.
+
+PIT runs the tests that cover a mutant from the fastest to the slowest, and it stops at the first test that fails.
+The fuzz gate takes about 30 s, so it runs only for the mutants that the faster tests do not find. A JUnit test is
+the simplest way to add this layer: PIT gives it this order with no plugin. The module `verification/mutation` holds
+the test, so that `check` does not need the opa binary.
+
+PIT does not run the benchmark against a mutant, for these reasons:
+- PIT changes a class only in its own JVM. The benchmark runs rego4k in a separate JVM, interleaved with native OPA.
+- A benchmark of one mutant takes minutes, and core and stdlib have thousands of mutants.
+- PIT stops a mutant that makes a test much slower. The mutant gets `TIMED_OUT`, and PIT counts it as found. The time
+  limit of a test is 1.25 times its normal time, plus 4 s.
+
+Thus a mutant that makes rego4k slower but not wrong, and that stays in this time limit, is not found. `benchNightly`
+finds such a change when somebody commits it.
+
+PIT has no support for Kotlin of its own. The Kotlin plugin of Arcmutate needs a paid licence, so the build uses plain
+PIT. PIT removes some mutants in the code that the Kotlin compiler generates, but not all. Thus some survivors are in
+generated code, for example in the `equals` of a data class.
+
+
 ### The GitHub Actions build
 
 [.github/workflows/build.yml](.github/workflows/build.yml) runs for each push and pull request. It has three jobs that
 run in parallel, each on its own runner: `check`, `fuzz-gate` and `benchmark` (`benchPrepare`, then `benchGate`).
 Thus the benchmark does not share its runner with the other jobs.
 [.github/workflows/nightly.yml](.github/workflows/nightly.yml) runs each night at 02:00 UTC, and when you start it
-("Run workflow"). Its jobs are `benchmark` (`benchNightly`) and `fuzz` (`fuzzNightly`). A new difference in the long
+("Run workflow"). Its jobs are `benchmark` (`benchNightly`), `fuzz` (`fuzzNightly`) and `mutation` (`pitest`). A new difference in the long
 fuzz run does not fail the job. Examine its report.
 
 The jobs get the tools with `./gradlew fetchBenchTools` (pinned versions, with checksums). They keep the Gradle caches
@@ -300,6 +337,7 @@ To see the results, do these steps:
 4. Download the files from the "Artifacts" part at the bottom of the page of the run:
    - `benchmark`: `report.html` and the results of the benchmark.
    - `fuzz-nightly`: the report of the long fuzz run, with one YAML file for each group of differences.
+   - `mutation-report`: the report of PIT. Open `index.html`.
    - `conformance-report`: the result of each conformance case. The `check` job keeps it only if it fails.
 
 ## Build
@@ -308,6 +346,7 @@ To see the results, do these steps:
 ./gradlew check       # the tests (with the conformance suite), the warnings, and the unused-code check
 ./gradlew bench       # the benchmark; then build/bench/report.html
 ./gradlew benchGate   # the benchmark thresholds on every 10th case (about 6 minutes)
+./gradlew pitest      # the mutation testing (slow); -Pmutate=rego4k.values.* for one package
 ```
 
 The build needs JDK 21. `settings.gradle.kts` finds the modules: each directory with a `build.gradle.kts` is a module.
@@ -381,11 +420,3 @@ In these cases, rego4k gives a different result from OPA, on purpose:
   - OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. For
     example, OPA accepts `q contains x if { x = 1; {"a" | x} > unbound }`, and its evaluation fails with
     `eval_internal_error`. rego4k gives "var unbound is unsafe".
-
-## Next
-
-1. **Mutation testing.** Make small changes (mutants) to the code of rego4k on purpose, for example a changed operator
-   or a removed condition, and check that the tests find each one. A mutant that no test finds shows a gap in the
-   tests. Run each mutant against all the layers: the conformance cases, the fuzz gate, and the benchmark with its
-   thresholds (a mutant that makes rego4k much slower must fail the benchmark). Use a tool such as PIT for the JVM,
-   and run it each night, because it is slow.

@@ -1,5 +1,5 @@
-# The slow checks, each night: the full benchmark with its thresholds and the long fuzz run with a new seed.
-# The jobs run in parallel, each on its own runner. See "Verification" in README.md.
+# The slow checks, each night: the full benchmark with its thresholds, the long fuzz run with a new seed, and the
+# mutation testing. The jobs run in parallel, each on its own runner. See "Verification" in README.md.
 name: nightly
 
 on:
@@ -44,3 +44,17 @@ jobs:
           name: fuzz-nightly
           path: build/fuzz-nightly/
 
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/bench-tools
+      # All the classes take too long for one night. Each night mutates one of 40 shards, by the day of the year.
+      - run: ./gradlew pitest -Pshard="$(( 10#$(date +%j) % 40 ))/40"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report
+          path: verification/mutation/build/reports/pitest/

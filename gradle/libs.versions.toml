@@ -4,10 +4,13 @@ http4k = "6.61.0.0"
 junit = "5.13.4"
 graal = "25.6.5.1"
 asm = "9.8"
+pitest = "1.30.2"
+pitest-junit5 = "1.2.3"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 http4k-core = { module = "org.http4k:http4k-core", version.ref = "http4k" }
+pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version = "1.19.0" }
 http4k-format-core = { module = "org.http4k:http4k-format-core", version.ref = "http4k" }
 http4k-format-jackson = { module = "org.http4k:http4k-format-jackson", version.ref = "http4k" }
 http4k-format-gson = { module = "org.http4k:http4k-format-gson", version.ref = "http4k" }

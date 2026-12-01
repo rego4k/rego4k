@@ -37,16 +37,22 @@ import kotlin.random.Random
  * - `--case=N`: only the generated program N, to examine one failure again.
  * - `--workers=N`: the number of threads. Each thread has its own OPA engines.
  * - `--slow`: also generate the regex and glob patterns that take exponential time in a backtracking engine.
- * - `--known=FILE`: the fuzz gate. Compare the differences with the known differences in FILE (see [gate]), and do not
- *   write the report. `--update` writes FILE again.
+ * - `--gate=FILE`: the fuzz gate. Run the first [GATE_COUNT] generated programs of seed [GATE_SEED]. Compare the
+ *   differences with the known differences in FILE (see [gate]), and do not write the report. `--update` writes FILE again.
  */
 fun main(argv: Array<String>) {
+    if (!fuzz(argv)) exitProcess(1)
+}
+
+/** Runs the fuzzer with the arguments of [main]. Returns false if the fuzz gate fails. */
+fun fuzz(argv: Array<String>): Boolean {
     val opa = File(argv[0])
     require(opa.canExecute()) { "$opa is not executable. Run ./gradlew fetchBenchTools, or set OPA_BIN." }
     val out = File(argv[2]).apply { deleteRecursively(); mkdirs() }
     val flags = argv.drop(3).associate { it.removePrefix("--").substringBefore('=') to it.substringAfter('=') }
-    val seed = flags["seed"]?.toLong() ?: 1
-    val count = flags["count"]?.toInt()
+    val known = flags["gate"]?.let { File(it) }
+    val seed = if (known != null) GATE_SEED else flags["seed"]?.toLong() ?: 1
+    val count = if (known != null) GATE_COUNT else flags["count"]?.toInt()
     val batches: List<() -> List<Item>> = when (val mode = flags["mode"] ?: "generate") {
         "generate" -> {
             val builtins = capabilities(opa)
@@ -68,9 +74,9 @@ fun main(argv: Array<String>) {
     }
     println("${batches.size} batches: ${tally.line()}")
     println(tally.profile())
-    val known = flags["known"]?.let { File(it) }
-    if (known == null) report(tally, opa, workers, out)
-    else if (!gate(tally.differences.values.flatten().associate { (item, d) -> item.case.name to d }, known, "update" in flags)) exitProcess(1)
+    if (known != null) return gate(tally.differences.values.flatten().associate { (item, d) -> item.case.name to d }, known, "update" in flags)
+    report(tally, opa, workers, out)
+    return true
 }
 
 /**
