@@ -67,49 +67,40 @@ internal class MovedTerms(private val names: UniqueNames, private val location: 
  * the loop of the body, not with a nested call for each operator.
  *
  * The calls move in the order in which the evaluator evaluates them in place (see `evalList`): the args of a call before
- * the call, from left to right, and the items of a set and the entries of an object in OPA's order of terms. Thus the
- * order of the evaluation and of the errors does not change. The new expressions have the `with` modifiers of [e].
+ * the call, from left to right, the head and the path of a ref from left to right, and the items of a set and the
+ * entries of an object in OPA's order of terms. Thus the order of the evaluation and of the errors does not change.
+ * The new expressions have the `with` modifiers of [e].
  *
- * The calls stay in place in a term with a call in a ref, or with a template string. The vars of a ref path can bind
- * the args of a call in the path. A template string is a call in OPA, but the evaluator evaluates it in place. If only
- * the other calls moved, the order of the calls would change. The arguments of `print` are closures (see
- * [printArgsInClosures]), so their calls move into the bodies of the closures.
+ * A call in a ref path moves too, as in OPA (`expandExprRef`). If its args are not bound, the safety order puts the ref
+ * first. Then the ref enumerates the keys for the var of the call, and the call checks each key. A template string is a
+ * call in OPA (`internal.template_string`), so it moves as one term. Its parts are closures in OPA, so their calls stay
+ * in them. The arguments of `print` are closures too (see [printArgsInClosures]), so their calls move into the bodies
+ * of the closures.
  *
  * ```rego
  * x := 1 + 2 * 3          # mul(2, 3, $local0); plus(1, $local0, $local1); x := $local1
  * count(input.xs) > 0     # count(input.xs, $local0); gt($local0, 0)
- * input.a[count(x)] > 0   # no change: a call is in a ref path
+ * z = input[z + 1]        # plus(z, 1, $local0); z = input[$local0]: the safety order puts the ref first
  * ```
  */
 internal fun Resolver.moveNestedCalls(e: Expr): Body {
     val term = (e.kind as? TermExpr)?.term ?: return listOf(e)
-    if (keepsCallsInPlace(term)) return listOf(e)
     val before = mutableListOf<Expr>()
+    fun moveCall(call: Call) { before += Expr(TermExpr(call), e.with, e.location) }
     val move = DeepRecursiveFunction<Term, Term> { t ->
         when (t) {
             is Call -> {
                 val args = t.args.map { callRecursive(it) }
-                newVar().also { v -> before += Expr(TermExpr(Call(t.op, args + v, t.location)), e.with, e.location) }
+                newVar().also { v -> moveCall(Call(t.op, args + v, t.location)) }
             }
+            is TemplateString -> newVar().also { v -> moveCall(Call(Ref(Var("eq"), emptyList()), listOf(v, t), e.location)) }
+            is Ref -> Ref(callRecursive(t.head), t.path.map { callRecursive(it) })
             is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
             is SetTerm -> SetTerm(t.items.sortedWith(::compareTerms).map { callRecursive(it) })
             is ObjectTerm -> ObjectTerm(t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.map { (k, v) -> callRecursive(k) to callRecursive(v) })
-            else -> t
+            is Var, is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr -> t
         }
     }
     val moved = if (term is Call) Call(term.op, term.args.map { move(it) }, term.location) else move(term)
     return if (before.isEmpty()) listOf(e) else before + e.copy(kind = TermExpr(moved))
 }
-
-/** True if [term] has a template string, or a call in a ref, outside closures. See [moveNestedCalls]. */
-private fun keepsCallsInPlace(term: Term): Boolean = DeepRecursiveFunction<Pair<Term, Boolean>, Boolean> { (t, inRef) ->
-    when (t) {
-        is TemplateString -> true
-        is Call -> inRef || t.args.any { callRecursive(it to false) }
-        is Ref -> callRecursive(t.head to true) || t.path.any { callRecursive(it to true) }
-        is ArrayTerm -> t.items.any { callRecursive(it to inRef) }
-        is SetTerm -> t.items.any { callRecursive(it to inRef) }
-        is ObjectTerm -> t.entries.any { (k, v) -> callRecursive(k to inRef) || callRecursive(v to inRef) }
-        is Var, is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr -> false
-    }
-}(term to false)

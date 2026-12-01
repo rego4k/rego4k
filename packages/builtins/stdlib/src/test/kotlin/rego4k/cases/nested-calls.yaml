@@ -33,3 +33,27 @@ cases:
 - note: "nested-calls/an undefined argument of print"
   query: "print(input.nope + 1); x := 1"
   want_result: [{"x":1}]
+# A call in a ref path moves too. If its args are not bound, the ref enumerates the keys for the var of the call.
+- note: "nested-calls/a call in a ref path with an unbound arg"
+  input: [0, {"a": -1}, 3]
+  query: "z = input[input[1].a + z]"
+  want_result: [{"z":3}]
+- note: "nested-calls/a call in a ref path with an unbound arg, no solution"
+  input: [1, {"a": 1}, 3]
+  query: "z = input[input[1].a + z]"
+  want_result: []
+- note: "nested-calls/a call in a ref path before an undefined ref"
+  query: "x := input.nope[div(1, 0)]"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+# A template string is a call in OPA. Thus it moves as one term.
+- note: "nested-calls/a template string before an undefined ref"
+  query: "x := [input.nope, $\"{div(1, 0)}\"]"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "nested-calls/a template string in a ref path"
+  input: {"a1": 2}
+  query: "x := 1; y := input[$\"a{x}\"]"
+  want_result: [{"x":1,"y":2}]

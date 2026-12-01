@@ -220,8 +220,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       that is not a pattern, each head key or value (of a rule or a comprehension), and each `with` value that has
       a ref, a call or a comprehension. Thus the refs in these terms can bind vars.
       As OPA does (`expandExpr`), each call that is nested in an expression moves into an expression of its own before it
-      (`moveNestedCalls`), in the order in which `evalList` evaluates the calls in place. The calls stay in place in a
-      term with a call in a ref or with a template string. Each argument of `print` becomes a set comprehension, as in OPA.
+      (`moveNestedCalls`), in the order in which `evalList` evaluates the calls in place. A call in a ref path moves too.
+      If its args are not bound, the safety order puts the ref first, and the ref enumerates the keys for the var of
+      the call. A template string moves as one term, because OPA makes it a call.
+      Each argument of `print` becomes a set comprehension, as in OPA.
     - `Not.kt`: As OPA does, the compiler evaluates the calls and the refs of a `not` of one term before the `not`.
       Thus `not input.x < 5` is undefined if `input.x` is undefined. It moves the calls before the safety order,
       and the refs after it. A module that enables `not { }` keeps these terms in the `not`, as OPA does.
@@ -344,8 +346,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   19999 levels deep. The compiler steps that read the terms of the source use `DeepRecursiveFunction` or a loop with a
   stack (`LocalVars`, `Expansion`, `FunctionCalls`, the resolution, `Nodes.kt` and `collectVars`). The resolution moves
   the nested calls into expressions of their own (`moveNestedCalls`), so the safety order and the evaluator get one
-  expression for each call. `LongInputsTest` has chains of 20000 operators. A chain in a ref path or in a template
-  string stays in place, and the evaluator still uses the stack in proportion to its depth.
+  expression for each call. `LongInputsTest` has chains of 20000 operators, also in a ref path. A chain in a
+  template string stays in place, and the evaluator still uses the stack in proportion to its depth.
 - **Closures in long bodies:** The safety checks (`PrintCalls`, `UnsafeVars`, `compiler/safety`) and the resolution
   (`Scope.hasLocal`) get the safe vars of the bodies around a closure as a function, and do not copy them for each
   closure. `UnsafeVars` computes the outputs of the ordered expressions again only if one of them has a var that is not
@@ -357,7 +359,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   value, and then looks for a conflict, as OPA does. Thus an expression that reads a rule or calls a user function
   needs a nested call, and so does `some x in xs`. Each such nested call uses about 5 KB to 7 KB of stack. On a stack of
   1 MB, the evaluator does about 150 levels of a chain of rules, and about 100 to 150 expressions that read rules in one
-  body. A chain in a ref path or a template string also stays recursive. OPA has no such limit, because Go's stacks
+  body. A chain in a template string also stays recursive. OPA has no such limit, because Go's stacks
   grow (to a maximum of 1 GB). To evaluate more, run the query on a thread with a larger stack.
 - **Deep values:** `JsonReader`, `JsonWriter`, `RegoText` and `Value.compareTo` use loops with a stack, not recursion.
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.
