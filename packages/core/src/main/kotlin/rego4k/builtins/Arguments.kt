@@ -9,6 +9,10 @@ fun typeError(pos: Int, got: Value, vararg expected: String): OperandTypeExcepti
         "operand $pos must be ${if (expected.size == 1) expected[0] else "one of {${expected.joinToString(", ")}}"} but got ${got.typeName}"
     )
 
+/** OPA's `NewOperandElementErr`: an element of the collection [composite] is not [expected], for example "array of strings". */
+fun elementError(pos: Int, composite: Value, got: Value, expected: String): OperandTypeException =
+    OperandTypeException("operand $pos must be ${composite.typeName} of ${expected}s but got ${composite.typeName} containing ${got.typeName}")
+
 fun List<Value>.num(i: Int): Num = this[i] as? Num ?: throw typeError(i + 1, this[i], "number")
 fun List<Value>.str(i: Int): String = (this[i] as? Str)?.value ?: throw typeError(i + 1, this[i], "string")
 fun List<Value>.bool(i: Int): Boolean = (this[i] as? Bool)?.value ?: throw typeError(i + 1, this[i], "boolean")

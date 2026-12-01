@@ -67,7 +67,7 @@ internal object Objects {
         },
         Builtin("object.union", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), result = Type.objectOf(Type.ANY, Type.ANY))) { args -> unionObjects(args.obj(0), args.obj(1)) },
         Builtin("object.union_n", Type.function(Type.arrayOf(Type.objectOf(Type.ANY, Type.ANY)), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
-            val list = args.arr(0).items.map { it as? Obj ?: throw OperandTypeException("operand 1 must be array of objects but got array containing ${it.typeName}") }
+            val list = args.arr(0).items.map { it as? Obj ?: throw elementError(1, args[0], it, "object") }
             list.fold(Obj.EMPTY) { acc, o -> unionObjects(acc, o) }
         },
         Builtin("object.subset", Type.function(Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = ScalarType.BOOLEAN)) { args ->

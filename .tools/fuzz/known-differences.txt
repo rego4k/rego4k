@@ -5,9 +5,7 @@
 # packages/builtins/stdlib/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
 # See .tools/fuzz/README.md.
 g1-100/strict	MESSAGES	ea96a8e62336
-g1-1004/strict	MESSAGES	4390b56d56b8
 g1-1020/strict	MESSAGES	ca3661f128c1
-g1-1043/strict	MESSAGES	f83306ce25ba
 g1-1066/strict	MESSAGES	fba898664588
 g1-1075/in-rule	VALUES	92efd58edbc7
 g1-1075/layout	VALUES	92efd58edbc7
@@ -35,11 +33,10 @@ g1-1217/strict	REGO4K_ERROR	477db63feff7
 g1-1217/swapped	VALUES	49ebe29f982e
 g1-1217/withs-reversed	VALUES	49ebe29f982e
 g1-1238/strict	MESSAGES	2d29f52878bc
-g1-1241/strict	MESSAGES	e81c91c15bdd
+g1-1241/strict	MESSAGES	d2851d047ac6
 g1-1322/strict	MESSAGES	ea96a8e62336
 g1-1362/in-rule	VALUES	e283ff74d623
 g1-1493/strict	MESSAGES	97d9cc658ee3
-g1-1515/strict	MESSAGES	ae452a392487
 g1-1546/strict	MESSAGES	f4f7cf5dcd93
 g1-1580/in-rule	VALUES	853c760cfa19
 g1-1580/layout	VALUES	853c760cfa19
@@ -77,7 +74,6 @@ g1-2440/strict	MESSAGES	98433a9472ff
 g1-2444/strict	ERROR_CODES	2ef714022051
 g1-2460/strict	MESSAGES	ea96a8e62336
 g1-2469/strict	REGO4K_ERROR	bd8b066ada02
-g1-248/strict	MESSAGES	8e78aace69fb
 g1-2530/layout	VALUES	c4fd5d88e7d5
 g1-2530/original	VALUES	c4fd5d88e7d5
 g1-2530/reversed	VALUES	c4fd5d88e7d5
@@ -114,7 +110,6 @@ g1-3077/layout	VALUES	add92b162857
 g1-3077/original	VALUES	add92b162857
 g1-3077/strict	VALUES	add92b162857
 g1-3090/strict	MESSAGES	ea96a8e62336
-g1-312/strict	MESSAGES	8e267755d097
 g1-3159/strict	MESSAGES	9729eb8637b8
 g1-3170/strict	MESSAGES	ea96a8e62336
 g1-3176/strict	MESSAGES	ea96a8e62336
@@ -146,7 +141,6 @@ g1-352/withs-reversed	OPA_ERROR	8333d1e18896
 g1-3559/strict	MESSAGES	ad3a7e772e23
 g1-3563/strict	MESSAGES	50a32bb00751
 g1-3565/strict	MESSAGES	9c3d518d247c
-g1-3631/strict	MESSAGES	e81c91c15bdd
 g1-3651/strict	MESSAGES	acd89dbeeff4
 g1-3739/in-rule	VALUES	9487c06020f9
 g1-3739/layout	VALUES	8cd914d4eb28
@@ -162,19 +156,15 @@ g1-3980/layout	VALUES	b04119083e6a
 g1-3980/original	VALUES	b04119083e6a
 g1-3980/strict	VALUES	b04119083e6a
 g1-3980/withs-reversed	VALUES	b04119083e6a
-g1-4032/strict	MESSAGES	48abc7fb2c6f
-g1-4116/strict	MESSAGES	11c840a5b340
 g1-4160/strict	MESSAGES	9c3d518d247c
 g1-4204/strict	OPA_ERROR	c86ed6c6073a
 g1-4237/strict	MESSAGES	ea96a8e62336
-g1-4243/strict	MESSAGES	d08f3a360d9a
 g1-425/layout	DUPLICATES	27da05a914a1
 g1-425/original	DUPLICATES	27da05a914a1
 g1-425/reversed	DUPLICATES	27da05a914a1
 g1-425/strict	DUPLICATES	27da05a914a1
 g1-425/swapped	DUPLICATES	27da05a914a1
 g1-4282/strict	ERROR_CODES	0915fa4b1f52
-g1-4351/strict	MESSAGES	563986fdeca0
 g1-4360/in-rule	VALUES	5b9801c2b081
 g1-4360/layout	VALUES	5b9801c2b081
 g1-4360/original	VALUES	5b9801c2b081
@@ -204,5 +194,4 @@ g1-705/original	VALUES	ad3608e470c4
 g1-705/reversed	VALUES	ad3608e470c4
 g1-705/strict	VALUES	ad3608e470c4
 g1-705/withs-reversed	VALUES	ad3608e470c4
-g1-912/strict	MESSAGES	3c59f7c39501
 g1-959/strict	MESSAGES	86fb364aed0b

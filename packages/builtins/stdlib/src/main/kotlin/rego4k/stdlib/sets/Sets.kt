@@ -12,11 +12,11 @@ internal object Sets {
         setOp("and") { a, c -> SetV(a.filter { it in c }) },
         setOp("or") { a, c -> SetV(a + c) },
         Builtin("intersection", Type.function(Type.setOf(Type.setOf(Type.ANY)), result = Type.setOf(Type.ANY))) { args ->
-            val sets = args.set(0).map { it as? SetV ?: throw OperandTypeException("operand 1 must be set of sets but got set containing ${it.typeName}") }
+            val sets = args.set(0).map { it as? SetV ?: throw typeError(1, it, "set") }
             if (sets.isEmpty()) SetV.EMPTY else SetV(sets.first().filter { x -> sets.all { x in it } })
         },
         Builtin("union", Type.function(Type.setOf(Type.setOf(Type.ANY)), result = Type.setOf(Type.ANY))) { args ->
-            val sets = args.set(0).map { it as? SetV ?: throw OperandTypeException("operand 1 must be set of sets but got set containing ${it.typeName}") }
+            val sets = args.set(0).map { it as? SetV ?: throw typeError(1, it, "set") }
             SetV(sets.flatten())
         },
     )

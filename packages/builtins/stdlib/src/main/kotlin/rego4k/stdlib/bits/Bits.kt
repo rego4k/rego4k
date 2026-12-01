@@ -8,9 +8,15 @@ import rego4k.values.*
 
 /** The bit builtins: `bits.and`, `bits.or`, `bits.xor`, `bits.negate`, `bits.lsh` and `bits.rsh`. They accept only integers. */
 internal object Bits {
+    /** OPA's `BigIntOperand`: the argument [i] as an integer. */
+    private fun integer(args: List<Value>, i: Int): BigInteger {
+        val n = args[i] as? Num ?: throw typeError(i + 1, args[i], "integer")
+        return n.toBigIntegerOrNull() ?: throw OperandTypeException("operand ${i + 1} must be integer number but got floating-point number")
+    }
+
     private fun bitsOp(name: String, f: (BigInteger, BigInteger) -> BigInteger) = Builtin(name, Type.function(ScalarType.NUMBER, ScalarType.NUMBER, result = ScalarType.NUMBER)) { args ->
-        val x = args.num(0).toBigIntegerOrNull() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number")
-        val y = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
+        val x = integer(args, 0)
+        val y = integer(args, 1)
         Num(f(x, y))
     }
 
@@ -21,7 +27,7 @@ internal object Bits {
         bitsOp("bits.lsh") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftLeft(y.toInt()) },
         bitsOp("bits.rsh") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftRight(y.toInt()) },
         Builtin("bits.negate", Type.function(ScalarType.NUMBER, result = ScalarType.NUMBER)) { args ->
-            Num(args.num(0).toBigIntegerOrNull()?.not() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number"))
+            Num(integer(args, 0).not())
         },
     )
 }

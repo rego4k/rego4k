@@ -87,3 +87,68 @@ cases:
   strict_error: true
   want_error_code: eval_type_error
   want_error: "http.send: operand 1 invalid request parameters(s): {\"x\"}"
+- note: "bits.and/an operand that is not a number must be an integer"
+  query: "x := bits.and(input.a, 1) with input.a as [1]"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "bits.and: operand 1 must be integer but got array"
+- note: "bits.rsh/the second operand that is not a number must be an integer"
+  query: "x := bits.rsh(1, input.a) with input.a as [1]"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "bits.rsh: operand 2 must be integer but got array"
+- note: "bits.negate/an operand that is not a number must be an integer"
+  query: "x := bits.negate(input.a) with input.a as null"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "bits.negate: operand 1 must be integer but got null"
+- note: "sum/an element of a set that is not a number"
+  query: "x := sum({null, 1} | input.a) with input.a as set()"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "sum: operand 1 must be set of numbers but got set containing null"
+- note: "product/an element of an array that is not a number"
+  query: "x := product(input.a) with input.a as [1, \"a\"]"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "product: operand 1 must be array of numbers but got array containing string"
+- note: "concat/an element of a set that is not a string"
+  query: "x := concat(\"q\", {false, \"a\"} | input.a) with input.a as set()"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "concat: operand 2 must be set of strings but got set containing boolean"
+- note: "concat/an element of an array that is not a string"
+  query: "x := concat(\"q\", input.a) with input.a as [\"a\", 1]"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "concat: operand 2 must be array of strings but got array containing number"
+- note: "concat/the join operand comes first"
+  query: "x := concat(input.a, input.a) with input.a as [1]"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "concat: operand 1 must be string but got array"
+- note: "concat/one element that is not a string"
+  query: "x := concat(\"q\", input.a) with input.a as [1]"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "concat: operand 2 must be array of strings but got array containing number"
+- note: "intersection/an element that is not a set"
+  query: "x := intersection({\"a\", {1}} | input.a) with input.a as set()"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "intersection: operand 1 must be set but got string"
+- note: "union/an element that is not a set"
+  query: "x := union({null} | input.a) with input.a as set()"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "union: operand 1 must be set but got null"
+- note: "regex.template_match/the pattern operand comes first"
+  query: "x := regex.template_match(input.a, \"a\", input.a, \"}\") with input.a as true"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "regex.template_match: operand 1 must be string but got boolean"
+- note: "regex.template_match/the end delimiter"
+  query: "x := regex.template_match(\"a\", \"a\", \"{\", \"}}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: end delimiter has to be exactly one character long but is 1 long"

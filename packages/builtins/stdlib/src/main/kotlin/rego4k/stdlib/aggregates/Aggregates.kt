@@ -17,10 +17,8 @@ internal object Aggregates {
             is SetV -> c
             else -> throw typeError(1, c, "set", "array")
         }
-        return items.map { it as? Num ?: throw OperandTypeException("operand 1 must be one of {set, array} containing numbers but got ${c(args[0])}") }
+        return items.map { it as? Num ?: throw elementError(1, args[0], it, "number") }
     }
-
-    private fun c(v: Value) = v.typeName
 
     private fun sumOf(nums: List<Num>): Num {
         return nums.fold(Num.ZERO, Numbers.plus)

@@ -19,13 +19,13 @@ internal object Strings {
             is SetV -> c
             else -> throw typeError(i + 1, c, "set", "array")
         }
-        return items.map { (it as? Str)?.value ?: throw OperandTypeException("operand ${i + 1} must be one of {set, array} containing strings but got ${args[i].typeName} containing ${it.typeName}") }
+        return items.map { (it as? Str)?.value ?: throw elementError(i + 1, args[i], it, "string") }
     }
 
     private fun strOrColl(args: List<Value>, i: Int): List<String> = when (val v = args[i]) {
         is Str -> listOf(v.value)
         is Arr, is SetV -> (if (v is Arr) v.items else (v as SetV).toList()).map {
-            (it as? Str)?.value ?: throw OperandTypeException("operand ${i + 1} must be ${v.typeName} of strings but got ${v.typeName} containing ${it.typeName}")
+            (it as? Str)?.value ?: throw elementError(i + 1, v, it, "string")
         }
         else -> throw typeError(i + 1, v, "string", "set", "array")
     }
@@ -94,7 +94,10 @@ internal object Strings {
         at + prefix.size <= size && prefix.indices.all { this[at + it] == prefix[it] }
 
     val all = listOf(
-        Builtin("concat", Type.function(ScalarType.STRING, Type.anyOf(Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = ScalarType.STRING)) { args -> Str(strColl(args, 1).joinToString(args.str(0))) },
+        Builtin("concat", Type.function(ScalarType.STRING, Type.anyOf(Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = ScalarType.STRING)) { args ->
+            val join = args.str(0)
+            Str(strColl(args, 1).joinToString(join))
+        },
         Builtin("contains", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(args.str(0).contains(args.str(1))) },
         Builtin("startswith", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(args.str(0).startsWith(args.str(1))) },
         Builtin("endswith", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(args.str(0).endsWith(args.str(1))) },

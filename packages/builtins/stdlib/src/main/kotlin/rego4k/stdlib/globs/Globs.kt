@@ -13,8 +13,8 @@ internal object Globs {
     private fun delimiters(arg: Value): Set<Int> = when (arg) {
         is Null -> emptySet()
         is Arr -> arg.items.map { item ->
-            val runes = ((item as? Str) ?: throw OperandTypeException("operand 2 must be array of strings but got array containing ${item.typeName}")).value.codePoints().toArray()
-            runes.singleOrNull() ?: throw OperandTypeException("operand 2 must be array of runes but got array containing string")
+            val runes = ((item as? Str) ?: throw elementError(2, arg, item, "string")).value.codePoints().toArray()
+            runes.singleOrNull() ?: throw elementError(2, arg, item, "rune")
         }.toSet().ifEmpty { setOf('.'.code) }
         else -> throw typeError(2, arg, "array", "null")
     }
