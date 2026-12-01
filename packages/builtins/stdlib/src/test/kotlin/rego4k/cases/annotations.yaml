@@ -253,3 +253,21 @@ cases:
   query: "true"
   want_error_code: rego_type_error
   want_error: "subpackages annotation redeclared"
+- note: "annotations/a YAML error has the line of the source"
+  modules:
+  - "package p\n\n# METADATA\n# title: [a\nr := 1\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "test-0.rego:4: rego_parse_error: yaml: line 1: did not find expected ',' or ']'\n\t# title: [a\n\t^"
+- note: "annotations/an empty block has the line of the source"
+  modules:
+  - "package p\n\n\t# METADATA\n# title: x\n# METADATA\n#\nr := 1\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "test-0.rego:5: rego_parse_error: expected METADATA block, found whitespace\n\t# METADATA\n\t^"
+- note: "annotations/a scope error does not have the line of the source"
+  modules:
+  - "package p\n\n# METADATA\n# scope: package\nr := 1\n"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "test-0.rego:3: rego_parse_error: annotation scope 'package' must be applied to package (have rule)"

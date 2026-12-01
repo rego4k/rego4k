@@ -68,11 +68,18 @@ private fun Grammar.missingPackage(first: Int): Nothing {
 /**
  * The `# METADATA` blocks of each statement: the package [Span], an [Import] or a [Rule].
  * As in OPA, a block belongs to the first statement below its first row. A statement can have more than one block.
+ * As each parse error, an error in the YAML of a block has the line of the source and a `^` below the error.
+ * As in OPA, an error of the scope of a block does not have them.
  */
 private fun Grammar.annotations(statements: List<Any>, builtins: Builtins): Map<Any, List<Annotations.Block>> {
     val rows = statements.map { location(it.start()).row }
     val out = HashMap<Any, MutableList<Annotations.Block>>()
-    for (block in Annotations.blocks(commentList(), builtins)) {
+    val blocks = try {
+        Annotations.blocks(commentList(), builtins)
+    } catch (e: RegoException) {
+        throw error(offset(e.location!!), e.message)
+    }
+    for (block in blocks) {
         val statement = statements.getOrNull(rows.indexOfFirst { it > block.location.row })
         Annotations.checkScope(block, statement?.let { statementName(it) })
         out.getOrPut(statement!!) { mutableListOf() } += block

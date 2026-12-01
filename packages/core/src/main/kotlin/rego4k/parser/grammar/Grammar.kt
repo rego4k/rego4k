@@ -92,6 +92,9 @@ internal class Grammar(val file: String, val src: String) {
         parser.parse(input)?.let { Output(it.payload.at(location(input.offset, it.nextInput.offset)), it.nextInput) }
     }
 
+    /** The offset of [location] in the source text. */
+    fun offset(location: Location): Int = lineStarts[location.row - 1] + location.col - 1
+
     fun location(offset: Int): Location {
         var idx = lineStarts.binarySearch(offset)
         if (idx < 0) idx = -idx - 2
