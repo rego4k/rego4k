@@ -269,10 +269,15 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-bundles-signing` now. Move
    them to a module that bundle signing and decision signing can both use. Compare the format with existing formats,
    for example in-toto attestations and DSSE envelopes, before you choose.
-9. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
+9. **Parse without `# METADATA`.** Today a module with a `# METADATA` block needs the `yaml.unmarshal` builtin
+   (`rego4k-builtins-yaml`, with snakeyaml), or the parser gives an error. Add an option to the parser that skips the
+   annotations: the blocks stay comments, and `rego.metadata.rule()` and `rego.metadata.chain()` give no annotations.
+   Then an application whose policies have annotations, but that does not use them, needs no YAML dependency. The
+   option must be explicit, because a policy that reads its annotations gives a different result without them.
+10. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
-10. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+11. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 
