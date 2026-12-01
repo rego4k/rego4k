@@ -4,7 +4,6 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ArrayType
 import java.math.BigInteger
-import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.RSAPrivateCrtKey
 import java.security.cert.X509Certificate
 import java.time.ZoneOffset
@@ -12,6 +11,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Base64
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.stdlib.encodings.Base64 as GoBase64
 import rego4k.stdlib.go.GoUrl
 import rego4k.stdlib.keys.Der
 import rego4k.stdlib.keys.Keys
@@ -22,14 +22,9 @@ internal object X509 {
     private fun b64u(b: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
     private fun unsigned(i: BigInteger): ByteArray = i.toByteArray().let { if (it.size > 1 && it[0].toInt() == 0) it.copyOfRange(1, it.size) else it }
 
-    /** Like Go's `base64.StdEncoding.DecodeString`. Padding is necessary. */
-    fun goStdDecode(s: String): ByteArray {
-        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-        val bad = s.indexOfFirst { it !in alphabet && it != '=' }
-        if (bad >= 0) throw BuiltinException("illegal base64 data at input byte $bad")
-        if (s.length % 4 != 0) throw BuiltinException("illegal base64 data at input byte ${s.length - s.length % 4}")
-        return try { Base64.getDecoder().decode(s) } catch (e: IllegalArgumentException) { throw BuiltinException("illegal base64 data at input byte ${s.indexOf('=')}") }
-    }
+    /** Go's `base64.StdEncoding.DecodeString`. */
+    private fun goStdDecode(s: String): ByteArray =
+        try { GoBase64.std.decode(s) } catch (e: GoBase64.CorruptInputException) { throw BuiltinException(e.message ?: "illegal base64 data") }
 
     /** Accepts PEM text, base64 of PEM, or base64 of DER. Returns (isPem, bytes-or-text). */
     private fun pemOrDer(s: String): Pair<String?, ByteArray?> {
@@ -150,19 +145,12 @@ internal object X509 {
 
     // ------------------------------------------------------------------ keys
 
-    fun privateKeyJwk(k: java.security.PrivateKey): Obj = when (k) {
-        is RSAPrivateCrtKey -> Obj.of(
-            "kty" to Str("RSA"), "n" to Str(b64u(unsigned(k.modulus))), "e" to Str(b64u(unsigned(k.publicExponent))),
-            "d" to Str(b64u(unsigned(k.privateExponent))), "p" to Str(b64u(unsigned(k.primeP))), "q" to Str(b64u(unsigned(k.primeQ))),
-            "dp" to Str(b64u(unsigned(k.primeExponentP))), "dq" to Str(b64u(unsigned(k.primeExponentQ))), "qi" to Str(b64u(unsigned(k.crtCoefficient))),
-        )
-        is ECPrivateKey -> {
-            val size = (k.params.curve.field.fieldSize + 7) / 8
-            val crv = when (size) { 32 -> "P-256"; 48 -> "P-384"; else -> "P-521" }
-            Obj.of("kty" to Str("EC"), "crv" to Str(crv), "d" to Str(b64u(unsigned(k.s).let { ByteArray(maxOf(0, size - it.size)) + it })))
-        }
-        else -> Obj.of("kty" to Str(k.algorithm))
-    }
+    /** The JWK of an RSA private key, as `crypto.x509.parse_rsa_private_key` gives it. */
+    private fun rsaPrivateKeyJwk(k: RSAPrivateCrtKey): Obj = Obj.of(
+        "kty" to Str("RSA"), "n" to Str(b64u(unsigned(k.modulus))), "e" to Str(b64u(unsigned(k.publicExponent))),
+        "d" to Str(b64u(unsigned(k.privateExponent))), "p" to Str(b64u(unsigned(k.primeP))), "q" to Str(b64u(unsigned(k.primeQ))),
+        "dp" to Str(b64u(unsigned(k.primeExponentP))), "dq" to Str(b64u(unsigned(k.primeExponentQ))), "qi" to Str(b64u(unsigned(k.crtCoefficient))),
+    )
 
     private fun privateKeysFromPem(pem: String): List<java.security.PrivateKey> = Keys.pemBlocks(pem).mapNotNull { b ->
         try {
@@ -223,7 +211,7 @@ internal object X509 {
             val leaf = Keys.parseCertificate(certBlocks[0].bytes)
             Obj(listOf(
                 Str("Certificate") to Arr(certBlocks.map { Str(b64.encodeToString(it.bytes)) }),
-                Str("PrivateKey") to privateKeyJwk(keys[0]),
+                Str("PrivateKey") to GoPrivateKeys.json(keys[0]),
                 Str("Leaf") to certToValue(leaf),
             ))
         },
@@ -231,13 +219,13 @@ internal object X509 {
             val s = args.str(0)
             val pem = if (s.startsWith("-----BEGIN")) s else String(goStdDecode(s), Charsets.ISO_8859_1)
             val key = privateKeysFromPem(pem).firstOrNull() as? RSAPrivateCrtKey ?: throw BuiltinException("failed to parse PEM block containing the key")
-            privateKeyJwk(key)
+            rsaPrivateKeyJwk(key)
         },
         Builtin("crypto.parse_private_keys", Type.function(ScalarType.STRING, result = Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY)))) { args ->
             val s = args.str(0)
             if (s.isEmpty()) return@Builtin Null
             val pem = if (s.startsWith("-----BEGIN")) s else try { String(goStdDecode(s), Charsets.ISO_8859_1) } catch (e: BuiltinException) { return@Builtin Arr.EMPTY }
-            Arr(privateKeysFromPem(pem).map { privateKeyJwk(it) })
+            Arr(privateKeysFromPem(pem).map { GoPrivateKeys.json(it) })
         },
     )
 }
