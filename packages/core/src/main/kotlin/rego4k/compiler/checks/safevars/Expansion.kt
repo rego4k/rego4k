@@ -84,16 +84,17 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
 
     /**
      * [e] with a new var that captures its value, as OPA's `rego` package does before the compiler examines a query
-     * (`rewriteQueryToCaptureValue`). A term `t` becomes `t = $q0`. A call without an output argument gets the output
-     * argument `$q0`. Thus the var is an output of the expression in the safety check, as in OPA.
+     * (`rewriteQueryToCaptureValue`). A term `t` becomes `t = $_q0`. A call without an output argument gets the output
+     * argument `$_q0`. Thus the var is an output of the expression in the safety check, as in OPA. As in OPA, the var is a
+     * wildcard: if the expression is unsafe, the var is unsafe too, and the error is "var _ is unsafe".
      *
      * ```rego
-     * [1 | data.d[x]] < input[x]      # lt([1 | data.d[x]], input[x], $q0): the closure can use x of the same expression
+     * [1 | data.d[x]] < input[x]      # lt([1 | data.d[x]], input[x], $_q0): the closure can use x of the same expression
      * ```
      */
     private fun captured(e: Expr): Expr {
         val t = (e.kind as? TermExpr)?.term ?: return e
-        val capture = Var("\$q${names.next()}")
+        val capture = Var("\$_q${names.next()}")
         return when {
             t !is Call -> e.copy(kind = TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(t, capture), null)))
             t.opName != "eq" && t.opName != "assign" && arity(t.opName) == t.args.size -> e.copy(kind = TermExpr(t.copy(args = t.args + capture)))

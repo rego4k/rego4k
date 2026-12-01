@@ -84,8 +84,8 @@ class RegoApiTest {
 
     @Test
     fun `an error in a query gives the row and the column, as in OPA`() {
-        val e = assertThrows<RegoException> { policy.query("x := 1; [y, z] == [1, x]") }
-        assertEquals("1:9: rego_unsafe_var_error: var y is unsafe", e.fullMessage)
+        val e = assertThrows<RegoException> { policy.query("x := 1; z := y + x") }
+        assertEquals("1:14: rego_unsafe_var_error: var y is unsafe", e.fullMessage)
     }
 
     @Test

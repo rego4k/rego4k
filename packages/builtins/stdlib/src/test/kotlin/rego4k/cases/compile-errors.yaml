@@ -234,3 +234,13 @@ cases:
   query: "data.p"
   want_error_code: rego_compile_error
   want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: declared var x unused\ntest-0.rego:5: rego_type_error: match error\n\tleft  : string\n\tright : number"
+- note: "compileerrors/query with an unsafe call that OPA captures"
+  # OPA's rego package gives the call an output var, a wildcard. It is unsafe too. OPA does not sort the errors of a query,
+  # so the order of the two errors of one location can change.
+  query: "x > 1"
+  want_error_code: rego_unsafe_var_error
+  want_error: "1:1: rego_unsafe_var_error: var _ is unsafe"
+- note: "compileerrors/query with type errors of calls that OPA captures"
+  query: "count(1); upper(2)"
+  want_error_code: rego_type_error
+  want_error: "2 errors occurred:\n1:1: rego_type_error: count: invalid argument(s)\n\thave: (number, ???)\n\twant: (collection: any<...>, n: number)\n1:11: rego_type_error: upper: invalid argument(s)\n\thave: (number, ???)\n\twant: (x: string, y: string)"
