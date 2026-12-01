@@ -1,8 +1,7 @@
 package rego4k.evaluator.contexts
 
+import rego4k.ast.terms.Term
 import rego4k.builtins.BuiltinContext
-import java.util.Collections
-import java.util.IdentityHashMap
 
 /** The state of one query. The context of the query and all its [Ctx.child] contexts share it. */
 internal class QueryState(
@@ -12,8 +11,8 @@ internal class QueryState(
     val builtinContext: BuiltinContext,
 ) {
     /**
-     * The lazy `with` overrides that the evaluator evaluates now, in any context. A read of one of them in its own
-     * value finds no value. See [rego4k.evaluator.documents.readLazy].
+     * The parts of lazy `with` values that the evaluator evaluates now, in any context. A read of one of them in its own
+     * evaluation finds no value. See [rego4k.evaluator.documents.evalLazyRootRef].
      */
-    val lazyInProgress: MutableSet<LazyOverride> = Collections.newSetFromMap(IdentityHashMap())
+    val lazyInProgress = HashSet<Pair<LazyOverride, Term>>()
 }

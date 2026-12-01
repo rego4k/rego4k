@@ -312,6 +312,44 @@ cases:
   data: {"d":{"a":1}}
   query: "y := [z | z := data.p.q with data.q.x as data.d.a]"
   want_result: [{"y": []}]
+# A read of a lazy value evaluates only the part of the value that it reads, as OPA does.
+- note: "with/a read of a lazy object does not evaluate its other parts"
+  query: "y := [x | x := input.b with input as {\"a\": data.nope, \"b\": 1}]"
+  want_result: [{"y": [1]}]
+- note: "with/a read of a lazy array does not evaluate its other parts"
+  query: "y := [x | x := input[1] with input as [data.nope, 1]]"
+  want_result: [{"y": [1]}]
+- note: "with/a read of a lazy data value does not evaluate its other parts"
+  query: "y := [x | x := data.q.b with data.q as {\"a\": data.nope, \"b\": 1}]"
+  want_result: [{"y": [1]}]
+- note: "with/a rule reads a part of a lazy value"
+  modules:
+  - |
+    package p
+
+    f(v) := input.b + v
+    g := input.b
+  query: "y := [[x, z] | x := data.p.f(1) with input as {\"a\": data.nope, \"b\": 1}; z := data.p.g with input as {\"a\": data.nope, \"b\": 1}]"
+  want_result: [{"y": [[2, 1]]}]
+- note: "with/each key of a lazy object, in the order of the key terms"
+  data: {"d":{"a":1}}
+  query: "y := [[k, x] | x := input[k] with input as {data.d.a: 2, \"c\": 3, \"b\": data.d.a, \"a\": data.nope}]"
+  want_result: [{"y": [["b", 1], ["c", 3], [1, 2]]}]
+- note: "with/each index of a lazy array"
+  data: {"d":{"a":1}}
+  query: "y := [[k, x] | x := input[k] with input as [data.nope, 1, data.d.a]]"
+  want_result: [{"y": [[1, 1], [2, 1]]}]
+- note: "with/a read below each element of a lazy array"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := input[_].a with input as [data.d, {\"a\": 5}]]"
+  want_result: [{"y": [5]}]
+- note: "with/a key of a lazy object that is a ref is not equal to its value"
+  data: {"d":{"a":1}}
+  query: "y := [x | x := input[1] with input as {data.d.a: 2, \"b\": 1}]"
+  want_result: [{"y": []}]
+- note: "with/a lazy value reads the other parts of the value"
+  query: "y := [x | x := input.a with input as {\"a\": input.b, \"b\": 1}]"
+  want_result: [{"y": [1]}]
 # As OPA does, the calls of all the with values of an expression come before the other with values.
 - note: "with/the calls of the with values come first, in a query"
   modules:

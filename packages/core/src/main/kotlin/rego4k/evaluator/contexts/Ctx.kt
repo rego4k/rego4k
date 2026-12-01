@@ -2,8 +2,6 @@ package rego4k.evaluator.contexts
 
 import rego4k.compiler.compiled.RuleNode
 import rego4k.values.Value
-import java.util.IdentityHashMap
-import rego4k.evaluator.documents.setPath
 
 /**
  * The evaluation context: the documents that a query sees, and the caches of the values that it computed from them.
@@ -39,31 +37,16 @@ internal class Ctx(
     val virtualDocs: Cache<RuleNode, Value> = Cache(),
 ) {
     /** The input document, or null if the query has no input. Then `input` is undefined. */
-    var input = input
-        private set
+    val input = input
 
     /**
      * The `with` overrides of data, as (path, value), the oldest first.
      * For `with data.roles.alice as "admin"`, the path is `["roles", "alice"]`.
      */
-    var dataOverrides = dataOverrides
-        private set
+    val dataOverrides = dataOverrides
 
-    /** The lazy `with` overrides of `input` and `data` that are not in [input] and [dataOverrides] yet, the oldest first. */
-    var lazyOverrides = lazyOverrides
-        private set
-
-    /** The value of each lazy override that a read evaluated in this context, or null if the value is undefined. */
-    val lazyValues = IdentityHashMap<LazyOverride, Value?>()
-
-    /**
-     * Puts the value of the lazy override [lazy] into the documents: into [input] or into [dataOverrides].
-     * A ref reads the documents only after this. Thus the caches do not hold a value that the override changes.
-     */
-    fun resolve(lazy: LazyOverride, value: Value) {
-        lazyOverrides = lazyOverrides - lazy
-        if (lazy.root == "input") input = setPath(input, lazy.path, value) else dataOverrides = dataOverrides + (lazy.path to value)
-    }
+    /** The lazy `with` overrides of `input` and `data`, the oldest first. Their targets are not in [input] and [dataOverrides]. */
+    val lazyOverrides = lazyOverrides
 
     /** A context with other documents and empty caches. It has the same [query]. */
     fun child(

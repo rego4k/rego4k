@@ -42,22 +42,19 @@ internal suspend fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueCon
 }
 
 /**
- * Evaluates a ref whose head is the unbound var [root]: `input` or `data`. If a lazy `with` value of [root] can be at
- * the [path], the evaluator evaluates it first (see [readLazy]).
+ * Evaluates a ref whose head is the unbound var [root]: `input` or `data`. If the context has lazy `with` values of
+ * [root], the read meets them first (see [evalLazyRootRef]).
  */
-private suspend fun Evaluator.evalRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+internal suspend fun Evaluator.evalRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     if (ctx.lazyOverrides.any { it.root == root }) return evalLazyRootRef(root, path, ctx, env, k)
     return readRootRef(root, path, ctx, env, k)
 }
 
-/** The part of [evalRootRef] for a [root] with lazy `with` values: the ref is undefined if [readLazy] says so. */
-private suspend fun Evaluator.evalLazyRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
-    if (!readLazy(root, path.map { knownValue(it, env) }, ctx)) return true
-    return readRootRef(root, path, ctx, env, k)
-}
-
-/** Reads the [path] in the document [root], after the lazy `with` values. See [evalRootRef]. */
-private suspend fun Evaluator.readRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+/**
+ * Reads the [path] in the document [root] of [ctx], without its lazy `with` values. Any root other than `input` and
+ * `data` is a bug of the compiler, because it orders each body so that a var is bound before a term reads it.
+ */
+internal suspend fun Evaluator.readRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     if (root == "data") return evalDataRef(path, this.root, emptyList(), 0, ctx, env, k)
     if (root != "input") throw RegoException(RegoException.INTERNAL, "var $root is unbound")
     val input = ctx.input ?: return true

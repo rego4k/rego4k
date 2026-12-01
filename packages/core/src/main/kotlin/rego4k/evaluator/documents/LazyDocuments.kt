@@ -1,110 +1,153 @@
 package rego4k.evaluator.documents
 
 import rego4k.ast.terms.*
-import rego4k.values.Num
-import rego4k.values.Value
-import rego4k.values.index
+import rego4k.ast.traversals.compareTerms
+import rego4k.values.*
 import rego4k.evaluator.Evaluator
-import rego4k.evaluator.evalTerm
+import rego4k.evaluator.ValueContinuation
 import rego4k.evaluator.constantValue
+import rego4k.evaluator.evalTerm
+import rego4k.evaluator.knownValue
+import rego4k.evaluator.unifyValue
 import rego4k.evaluator.contexts.Ctx
+import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.LazyOverride
 
-// The lazy `with` overrides of `input` and `data`: OPA evaluates them only when a ref reads their targets.
+// The lazy `with` values of `input` and `data`: OPA evaluates a part of a value only when a ref reads it.
 
 /**
- * Prepares a read of [root] (`input` or `data`) along the [keys] of a ref, in [ctx]. A key is null if it is not known
- * before the read, for example an unbound var. For each lazy override of [root] (see [LazyOverride]):
- * - If the read does not meet the target of the override, nothing happens.
- * - If the read goes below a ref or a comprehension of the value, or to a key that the value does not have, the read
- *   is undefined. OPA does not evaluate the value there: it finds no key in the term.
- * - If not, the evaluator evaluates the value, and puts it into the documents of [ctx]. If the value is undefined,
- *   a read at the target or below it is undefined.
- *
- * Returns false if the read is undefined.
+ * Evaluates a ref whose head is [root] (`input` or `data`) along [path], in [ctx], which has lazy `with` values of
+ * [root] (see [LazyOverride]). A key of the path is not known before the read if it is a pattern or needs an evaluation.
+ * - If the known keys reach the target of a lazy value, the read walks the term of the value (see [walkLazy]).
+ * - If the read [meets] the targets of lazy values above them, the read evaluates these values (see [readAbove]).
+ * - If not, the read does not see the lazy values.
  *
  * ```rego
- * [x | x := input with input as data.d]         # [data.d]
- * [x | x := input.a with input as data.d]       # []: the read goes below the ref data.d
- * [x | x := input.a with input as {"a": data.d}] # [data.d]
+ * [x | x := input.b with input as {"a": data.nope, "b": 1}]   # [1]: the read does not evaluate data.nope
+ * [x | x := input.a with input as data.d]                     # []: the read goes below the ref data.d
+ * [x | x := input.a with input as {"a": data.d}]              # [data.d]
  * ```
  */
-internal suspend fun Evaluator.readLazy(root: String, keys: List<Value?>, ctx: Ctx): Boolean {
-    for (lazy in ctx.lazyOverrides.filter { it.root == root }) {
-        val reach = reach(lazy, keys) ?: continue
-        if (reach == Reach.UNDEFINED) return false
-        val value = evaluate(lazy, ctx)
-        if (value != null) ctx.resolve(lazy, value) else if (reach == Reach.AT_OR_BELOW) return false
-    }
-    return true
-}
-
-/** Where a read meets the target of a lazy override. */
-private enum class Reach {
-    /** The read is above the target: it reads the target as a part of its value. */
-    ABOVE,
-
-    /** The read is at the target, or below it in an array or object of the value. */
-    AT_OR_BELOW,
-
-    /**
-     * The read is undefined, as in OPA: it goes below a ref or a comprehension of the value, or to a key that the
-     * value does not have. OPA finds a key of an object of the value only if the key term is equal to the key.
-     */
-    UNDEFINED,
-}
-
-/** Where a read along [keys] meets the target of [lazy], or null if it does not meet it. */
-private fun reach(lazy: LazyOverride, keys: List<Value?>): Reach? {
-    for ((i, key) in lazy.path.withIndex()) {
-        if (i == keys.size || keys[i] == null) return Reach.ABOVE
-        if (keys[i] != key) return null
-    }
-    var t = lazy.term
-    for (key in keys.drop(lazy.path.size)) {
-        if (t is Ref || t is ArrayCompr || t is SetCompr || t is ObjectCompr) return Reach.UNDEFINED
-        if (key == null) return Reach.AT_OR_BELOW
-        t = when (t) {
-            is ObjectTerm -> t.entries.firstOrNull { (k, _) -> constant(k, lazy) == key }?.second
-            is ArrayTerm -> (key as? Num)?.toIntOrNull()?.let { t.items.getOrNull(it) }
-            else -> return Reach.AT_OR_BELOW
-        } ?: return Reach.UNDEFINED
-    }
-    return Reach.AT_OR_BELOW
-}
-
-/** The value of the key term [t] of [lazy] if it is a constant or a bound var. If not, null. */
-private fun constant(t: Term, lazy: LazyOverride): Value? = when (t) {
-    is Scalar -> t.value
-    is Var -> lazy.env[t.name]
-    else -> null
+internal suspend fun Evaluator.evalLazyRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    val keys = path.map { knownValue(it, env) }
+    val met = ctx.lazyOverrides.filter { it.root == root && meets(it.path, keys) }
+    val reached = met.firstOrNull { reaches(it.path, keys) }
+    if (reached != null) return walkLazy(reached, reached.term, path, reached.path.size, ctx, env, k)
+    if (met.isNotEmpty()) return readAbove(met, root, path, ctx, env, k)
+    return readRootRef(root, path, ctx, env, k)
 }
 
 /**
- * The value of [lazy], evaluated one time in [ctx] with the vars of [LazyOverride.env]. A read of the target
- * in the value itself finds no value, also in another context.
- */
-private suspend fun Evaluator.evaluate(lazy: LazyOverride, ctx: Ctx): Value? {
-    if (lazy in ctx.lazyValues) return ctx.lazyValues[lazy]
-    if (!ctx.query.lazyInProgress.add(lazy)) return null
-    try {
-        var value: Value? = null
-        evalTerm(lazy.term, ctx, lazy.env) { value = it; false }
-        ctx.lazyValues[lazy] = value
-        return value
-    } finally {
-        ctx.query.lazyInProgress.remove(lazy)
-    }
-}
-
-/**
- * Returns true if a read along [keys] meets the target [path] of a lazy override: the read is at the target, above it
+ * Returns true if a read along [keys] meets the target [path] of a lazy value: the read is at the target, above it
  * or below it. A key is null if it is not known before the read. It agrees with each key of the path.
  */
 internal fun meets(path: List<Value>, keys: List<Value?>) = path.zip(keys).all { (p, key) -> key == null || key == p }
 
+/** Returns true if the known [keys] of a read reach the target [path] of a lazy value: the read is at the target or below it. */
+private fun reaches(path: List<Value>, keys: List<Value?>) = keys.size >= path.size && path.indices.all { keys[it] == path[it] }
+
 /**
- * The term that OPA's rule index finds at [keys] of [root] (`input` or `data`) in [ctx], where a lazy override of
+ * Walks the part [t] of the value of [lazy] along [path] from index [i], and calls [k] with each value at the end of
+ * the path. The walk finds a key in the term as OPA does (see [part]):
+ * - In a constant part, the walk continues in its value (see [walkPath]).
+ * - A pattern takes each key of an object term or a set term, in OPA's order of terms, and each index of an array term.
+ * - Below a ref or a comprehension, the read is undefined.
+ *
+ * At the end of the path, the evaluator evaluates the part (see [lazyValue]).
+ */
+private suspend fun Evaluator.walkLazy(lazy: LazyOverride, t: Term, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    val constant = constantValue(t, lazy.env)
+    if (constant != null) return walkPath(constant, path, i, ctx, env, k, false)
+    if (i == path.size) {
+        val value = lazyValue(lazy, t, ctx) ?: return true
+        return k(value)
+    }
+    val p = path[i]
+    if (isPattern(p, env)) return walkLazyPattern(lazy, t, path, i, ctx, env, k)
+    return evalTerm(p, ctx, env) { key -> part(lazy, t, key)?.let { walkLazy(lazy, it, path, i + 1, ctx, env, k) } ?: true }
+}
+
+/**
+ * The part of [walkLazy] for the pattern at index [i] of [path]: the walk tries each key of the part [t]. It evaluates
+ * a key term that is not a constant. OPA does this when it unifies the pattern with the key term.
+ */
+private suspend fun Evaluator.walkLazyPattern(lazy: LazyOverride, t: Term, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    val children = when (t) {
+        is ObjectTerm -> t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }
+        is SetTerm -> t.items.sortedWith(::compareTerms).map { it to it }
+        is ArrayTerm -> t.items.mapIndexed { j, item -> Scalar(Num(j)) to item }
+        else -> return true
+    }
+    for ((key, child) in children) {
+        val keyValue = lazyValue(lazy, key, ctx) ?: continue
+        if (!unifyValue(path[i], keyValue, ctx, env) { walkLazy(lazy, child, path, i + 1, ctx, env, k) }) return false
+    }
+    return true
+}
+
+/**
+ * Reads [path] of [root] above the targets of the lazy values [met], in [ctx]. There, OPA finds a collection that
+ * holds the term of a value. If the result of the query holds a ref or a comprehension of the term, OPA cannot write
+ * the result as JSON. Its error is `illegal value: data.d` for a ref and `arraycomprehension requires evaluation` for
+ * a comprehension. rego4k cannot hold a term in a value. Thus it evaluates each value (see [lazyValue]), and reads a
+ * child of [ctx] whose documents hold these values. If a value is undefined, the read is undefined.
+ *
+ * ```rego
+ * [x | x := input with input.a as data.d]         # rego4k: the value of data.d at "a". OPA: "illegal value: data.d"
+ * [x | x := count(input) with input.a as data.d]  # [1], as in OPA
+ * ```
+ */
+private suspend fun Evaluator.readAbove(met: List<LazyOverride>, root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    var input = ctx.input
+    var dataOverrides = ctx.dataOverrides
+    for (lazy in met) {
+        val value = lazyValue(lazy, lazy.term, ctx) ?: return true
+        if (root == "input") input = setPath(input, lazy.path, value) else dataOverrides = dataOverrides + (lazy.path to value)
+    }
+    return readRootRef(root, path, ctx.child(input = input, dataOverrides = dataOverrides, lazyOverrides = ctx.lazyOverrides - met.toSet()), env, k)
+}
+
+/**
+ * The value of the part [t] of the value of [lazy], evaluated in [ctx], or null if it is undefined. In a collection,
+ * the evaluator evaluates each ref and comprehension, and leaves out an undefined one: an object leaves out its entry,
+ * a set its item, and an array its element. OPA keeps them unevaluated there (see [readAbove]).
+ * A read of a ref or a comprehension in its own evaluation finds no value, also in another context.
+ *
+ * ```rego
+ * [x | x := input with input as [z | z := 1]]               # [[1]]
+ * [x | x := input with input as {"a": data.nope, "b": 1}]   # [{"b": 1}]. OPA: "illegal value: data.nope"
+ * [x | x := input.a with input.a as input.a]                # []. OPA overflows its stack.
+ * ```
+ */
+private suspend fun Evaluator.lazyValue(lazy: LazyOverride, t: Term, ctx: Ctx): Value? {
+    val constant = constantValue(t, lazy.env)
+    if (constant != null) return constant
+    return when (t) {
+        is ArrayTerm -> Arr(t.items.mapNotNull { lazyValue(lazy, it, ctx) })
+        is SetTerm -> SetV(t.items.mapNotNull { lazyValue(lazy, it, ctx) })
+        is ObjectTerm -> Obj(t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.mapNotNull { (key, value) ->
+            val keyValue = lazyValue(lazy, key, ctx) ?: return@mapNotNull null
+            lazyValue(lazy, value, ctx)?.let { keyValue to it }
+        })
+        else -> evaluate(lazy, t, ctx)
+    }
+}
+
+/** The first value of the term [t] of [lazy] in [ctx], or null if it has none or if it is in its own evaluation. See [lazyValue]. */
+private suspend fun Evaluator.evaluate(lazy: LazyOverride, t: Term, ctx: Ctx): Value? {
+    val part = lazy to t
+    if (!ctx.query.lazyInProgress.add(part)) return null
+    try {
+        var value: Value? = null
+        evalTerm(t, ctx, lazy.env) { value = it; false }
+        return value
+    } finally {
+        ctx.query.lazyInProgress.remove(part)
+    }
+}
+
+/**
+ * The term that OPA's rule index finds at [keys] of [root] (`input` or `data`) in [ctx], where a lazy value of
  * [root] [meets] the read, or null if the read is undefined. The index does not evaluate the lazy value:
  * - It finds a ref or a comprehension of the value as a term, which is defined, but equal to no constant.
  * - It finds a constant part of the value as a [Scalar] with its value.
@@ -112,7 +155,7 @@ internal fun meets(path: List<Value>, keys: List<Value?>) = path.zip(keys).all {
  *
  * ```rego
  * r := 1 if input.x == 1
- * [y | y := r with input.x as data.d.a]          # []: the index finds the ref data.d.a, which is not equal to 1
+ * [y | y := r with input.x as data.d.a]                # []: the index finds the ref data.d.a, which is not equal to 1
  * [y | y := r with input as {"x": 1, "y": data.nope}]  # [1]: the index finds the constant 1
  * ```
  */

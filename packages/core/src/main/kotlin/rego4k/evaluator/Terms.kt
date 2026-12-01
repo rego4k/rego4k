@@ -12,9 +12,8 @@ import rego4k.ast.traversals.terms
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.trampolines.checkpoint
-import rego4k.evaluator.documents.docValue
 import rego4k.evaluator.documents.evalRef
-import rego4k.evaluator.documents.readLazy
+import rego4k.evaluator.documents.evalRootRef
 import rego4k.parser.body
 
 // Terms: variables, collections, comprehensions, template strings and lists of terms.
@@ -37,7 +36,7 @@ internal suspend fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueCon
     is Scalar -> k(t.value)
     is Var -> {
         val v = env[t.name]
-        if (v != null) k(v) else evalRoot(t.name, ctx, k)
+        if (v != null) k(v) else evalRootRef(t.name, emptyList(), ctx, env, k)
     }
     is Ref -> evalRef(t, ctx, env, k)
     is ArrayTerm -> evalList(t.items, ctx, env) { k(Arr(it)) }
@@ -55,19 +54,6 @@ internal suspend fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueCon
         evalCall(t, arity, ctx, env, k)
     }
     is TemplateString -> evalTemplateString(t, ctx, env, k)
-}
-
-/**
- * Evaluates the unbound var [name]: `input` or `data`, the root of a document. Any other unbound var is a bug of the
- * compiler, because it orders each body so that a var is bound before a term reads it.
- */
-private suspend fun Evaluator.evalRoot(name: String, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
-    val root = when (name) {
-        "input" -> if (readLazy("input", emptyList(), ctx)) ctx.input else null
-        "data" -> if (readLazy("data", emptyList(), ctx)) docValue(emptyList(), ctx) else null
-        else -> throw RegoException(RegoException.INTERNAL, "var $name is unbound")
-    }
-    return root == null || k(root)
 }
 
 /** Evaluates the [head] of an array or set comprehension for each solution of its [body], and calls [k] with all the values. */
