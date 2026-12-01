@@ -642,3 +642,31 @@ cases:
   query: "x := regex.globs_match(\"[\\u00e9-\\u00fc]\", \"\\u00f6\")"
   want_result:
   - x: true
+- note: "regex/regex.match checks its operands before it compiles the pattern"
+  input: {"v": 1}
+  query: "x := regex.match(\"\\\\\", input.v)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "regex.match: operand 2 must be string but got number"
+- note: "regex/regex.split checks its operands before it compiles the pattern"
+  input: {"v": 1}
+  query: "x := regex.split(\"\\\\\", input.v)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "regex.split: operand 2 must be string but got number"
+- note: "regex/regex.find_n checks its operands before it compiles the pattern"
+  query: "x := regex.find_n(\"\\\\\", \"a\", 1.5)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "regex.find_n: operand 3 must be integer number but got floating-point number"
+- note: "regex/regex.find_all_string_submatch_n checks its operands before it compiles the pattern"
+  query: "x := regex.find_all_string_submatch_n(\"\\\\\", \"a\", 1.5)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "regex.find_all_string_submatch_n: operand 3 must be integer number but got floating-point number"
+- note: "regex/regex.replace checks its operands before it compiles the pattern"
+  input: {"v": 1}
+  query: "x := regex.replace(\"a\", \"\\\\\", input.v)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "regex.replace: operand 3 must be string but got number"
