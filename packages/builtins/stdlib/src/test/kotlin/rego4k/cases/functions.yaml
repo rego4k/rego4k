@@ -115,3 +115,13 @@ cases:
     r := f(0)
   query: "y := data.p.r with data.p.f as data.p.g"
   want_result: [{"y": 11}]
+- note: "functions/an arg with the name of a builtin is a local var"
+  modules:
+  - |
+    package a
+
+    f(count) := count
+    g(x, count) := y if { y := count + x }
+    h([count]) := count
+  query: "x := data.a.f(1); y := data.a.g(1, 2); z := data.a.h([3])"
+  want_result: [{"x": 1, "y": 3, "z": 3}]

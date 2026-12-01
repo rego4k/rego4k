@@ -64,13 +64,14 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     fun rule(rule: Rule.Defined, metadata: RuleMetadata): Rule.Defined {
         this.metadata = metadata
         val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { collectVars(it, s, includeClosures = false) } }
-        scopes.addLast(args.associateWithTo(mutableMapOf()) { it })
+        // As in OPA, each arg gets a unique name. Thus an arg with the name of a builtin or a rule is a local var: `f(count) := count`.
+        scopes.addLast(args.associateWithTo(mutableMapOf()) { unique(it) })
         val body = exprs(rule.body).toMutableList()
         val head = rule.head
         val location = rule.location
         fun evaluated(t: Term) = term(t, location, body).let { if (requiresEval(it)) hoist(it, location, body) else it }
         val path = head.ref.path.map { t -> term(t, location, body).let { if (it is Var || it is Scalar) it else hoist(it, location, body) } }
-        val expanded = head.copy(ref = Ref(head.ref.head, path), key = head.key?.let(::evaluated), value = head.value?.let(::evaluated))
+        val expanded = head.copy(ref = Ref(head.ref.head, path), args = head.args?.map(::renamed), key = head.key?.let(::evaluated), value = head.value?.let(::evaluated))
         scopes.removeLast()
         return rule.copy(head = expanded, body = body, elseRule = null)
     }
