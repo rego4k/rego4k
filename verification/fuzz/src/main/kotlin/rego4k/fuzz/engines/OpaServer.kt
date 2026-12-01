@@ -50,7 +50,7 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
     private fun start(): Process {
         do port = ServerSocket(0).use { it.localPort } while (!TAKEN.add(port))
         base = "http://127.0.0.1:$port"
-        val started = ProcessBuilder(opa.absolutePath, "run", "--server", "--addr", "127.0.0.1:$port",
+        val started = ProcessBuilder("sh", "-c", STOP_WITH_STDIN, opa.absolutePath, "run", "--server", "--addr", "127.0.0.1:$port",
             "--log-level", "error", "--disable-telemetry", "--skip-version-check")
             .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
         val deadline = System.nanoTime() + 20_000_000_000L
@@ -65,8 +65,14 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
     }
 
     private fun restart() {
-        process.destroyForcibly().waitFor()
+        stop()
         process = start()
+    }
+
+    /** Closes the standard input of the server, so that `sh` stops it (see [STOP_WITH_STDIN]). */
+    private fun stop() {
+        process.outputStream.close()
+        if (!process.waitFor(5, TimeUnit.SECONDS)) process.destroyForcibly().waitFor()
     }
 
     private fun healthy() = try {
@@ -137,12 +143,18 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
         return Response(response.statusCode(), response.body())
     }
 
-    override fun close() {
-        process.destroy()
-        if (!process.waitFor(5, TimeUnit.SECONDS)) process.destroyForcibly()
-    }
+    override fun close() = stop()
 
     companion object {
+        /**
+         * The script of `sh` that runs the server (`$0` with the args `$@`). The server must stop when this JVM stops
+         * in any way, also without `close`: for example, PIT stops a JVM at the time limit of a test. Then the operating
+         * system closes the standard input of `sh`. A second process reads the standard input (as fd 3, because a
+         * process in the background reads `/dev/null`), and stops the server when it ends. `sh` ends with the server.
+         */
+        private const val STOP_WITH_STDIN =
+            "exec 3<&0; \"\$0\" \"\$@\" <&- & server=\$!; (cat <&3 > /dev/null; kill \$server 2> /dev/null) & wait \$server"
+
         /** The ports that the servers of this process use or used. */
         private val TAKEN = ConcurrentHashMap.newKeySet<Int>()
 
