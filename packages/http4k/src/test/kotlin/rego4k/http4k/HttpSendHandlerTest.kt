@@ -124,6 +124,11 @@ class HttpSendHandlerTest {
     }
 
     @Test
+    fun `the builtin declares that it calls yaml unmarshal, so that tree shaking keeps it`() {
+        assertEquals(setOf("yaml.unmarshal"), Builtins.httpSend(testApp())["http.send"]!!.calls)
+    }
+
+    @Test
     fun `without yaml unmarshal, the builtin does not decode YAML`() {
         val yaml: HttpHandler = { Response(Status.OK).header("Content-Type", "application/yaml").body("a: 1") }
         assertEquals(Null, query(yaml, """x := http.send({"method": "get", "url": "http://h/x"}).body"""))

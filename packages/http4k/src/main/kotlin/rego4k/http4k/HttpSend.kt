@@ -38,7 +38,7 @@ import rego4k.types.Type
  * cannot be reproduced from its input and data. See "A query result can be reproduced" in the README of rego4k.
  */
 fun Builtins.Companion.httpSend(handler: HttpHandler): Builtins = Builtins.of(
-    Builtin("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
+    Builtin("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal")) { args ->
         send(handler, args.obj(0))
     },
 )
