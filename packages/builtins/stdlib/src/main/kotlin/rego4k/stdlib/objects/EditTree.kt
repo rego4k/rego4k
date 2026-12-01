@@ -8,8 +8,7 @@ import rego4k.values.*
  *
  * A child of an object or a set that a patch deletes stays as a tombstone. Thus a later patch that goes through the
  * deleted key fails ("cannot unfold the already deleted scalar node"), but a patch can insert the key again.
- * This port keeps the elements of an array in a list. OPA reads an element that no patch touched from the original
- * array, with its original index, so OPA can give a different element after an insertion before it.
+ * An array keeps its original elements and its edits apart ([ArrayEdits]), as in OPA.
  */
 internal class EditTree(private var value: Value?) {
     class EditError(message: String) : Exception(message)
@@ -18,14 +17,52 @@ internal class EditTree(private var value: Value?) {
     private class Edit(val key: Value, val tree: EditTree?, val composite: Boolean)
 
     private val edits = LinkedHashMap<Value, Edit>()
-    private var elements: MutableList<EditTree>? = elementsOf(value)
-
-    private fun elementsOf(v: Value?) = (v as? Arr)?.items?.mapTo(ArrayList()) { EditTree(it) }
+    private var array: ArrayEdits? = (value as? Arr)?.let { ArrayEdits(it.items) }
 
     private fun reset(v: Value?) {
         value = v
         edits.clear()
-        elements = elementsOf(v)
+        array = (v as? Arr)?.let { ArrayEdits(it.items) }
+    }
+
+    /**
+     * The edits of an array, as OPA keeps them (`insertions` and `eliminated`). [live] has an entry for each element
+     * of the result: true for an element that a patch inserted (its tree is in [children] at the same index), and false
+     * for the next original element that no patch deleted. [eliminated] marks the original elements that patches deleted.
+     */
+    private class ArrayEdits(val original: List<Value>) {
+        val live = MutableList(original.size) { false }
+        val eliminated = BooleanArray(original.size)
+        val children = HashMap<Int, EditTree>()
+
+        /** Moves the children at [from] and after it by [by]. */
+        private fun shift(from: Int, by: Int) {
+            val moved = children.filterKeys { it >= from }
+            moved.keys.forEach { children.remove(it) }
+            moved.forEach { (i, tree) -> children[i + by] = tree }
+        }
+
+        fun insert(i: Int, tree: EditTree) {
+            shift(i, 1)
+            live.add(i, true)
+            children[i] = tree
+        }
+
+        /** OPA's array `Delete`. An original element at [i] is the n-th original element that is not deleted. */
+        fun delete(i: Int) {
+            children.remove(i)
+            shift(i + 1, -1)
+            if (!live[i]) {
+                val n = live.subList(0, i).count { !it }
+                eliminated[eliminated.indices.filter { !eliminated[it] }[n]] = true
+            }
+            live.removeAt(i)
+        }
+
+        fun render(): Arr {
+            val survivors = original.indices.filter { !eliminated[it] }.iterator()
+            return Arr(live.indices.map { i -> if (live[i]) children.getValue(i).render()!! else original[survivors.next()] })
+        }
     }
 
     /** OPA's `Render`: the value with the edits. A deleted root has no value. */
@@ -37,7 +74,7 @@ internal class EditTree(private var value: Value?) {
                     edits.values.mapNotNull { e -> e.tree?.let { e.key to it.render()!! } },
             )
             is SetV -> if (edits.isEmpty()) v else SetV(v.filter { it !in edits } + edits.values.mapNotNull { it.tree?.render() })
-            is Arr -> Arr(elements!!.map { it.render()!! })
+            is Arr -> array!!.render()
             else -> v
         }
     }
@@ -74,10 +111,10 @@ internal class EditTree(private var value: Value?) {
                 putEdit(key, v)
             }
             is Arr -> {
-                val list = elements!!
-                val i = toIndex(list.size, key)
-                if (i < 0 || i > list.size) throw EditError("index for array insertion out of bounds")
-                EditTree(v).also { list.add(i, it) }
+                val edits = array!!
+                val i = toIndex(edits.live.size, key)
+                if (i < 0 || i > edits.live.size) throw EditError("index for array insertion out of bounds")
+                EditTree(v).also { edits.insert(i, it) }
             }
             else -> throw EditError("expected composite type, found value: ${RegoText.format(current)} (type: ${goType(current)})")
         }
@@ -104,10 +141,10 @@ internal class EditTree(private var value: Value?) {
                 edits[key] = Edit(key, null, isComposite(child))
             }
             is Arr -> {
-                val list = elements!!
-                val i = toIndex(list.size, key)
-                if (i < 0 || i > list.size - 1) throw EditError("index for array delete out of bounds")
-                list.removeAt(i)
+                val edits = array!!
+                val i = toIndex(edits.live.size, key)
+                if (i < 0 || i > edits.live.size - 1) throw EditError("index for array delete out of bounds")
+                edits.delete(i)
             }
             else -> throw EditError("expected composite type, found value: ${RegoText.format(current)} (type: ${goType(current)})")
         }
@@ -138,10 +175,14 @@ internal class EditTree(private var value: Value?) {
                 }
             }
             is Arr -> {
-                val list = elements!!
-                val i = toIndex(list.size, key)
-                if (i !in list.indices) throw EditError("path $i does not exist in array term ${RegoText.format(current)}")
-                list[i].unfold(rest)
+                // As in OPA, an index without an edit reads the original element at that index, also after an
+                // insertion or a deletion before it. Then that element replaces the element at the index.
+                val edits = array!!
+                val i = toIndex(edits.live.size, key)
+                edits.children[i]?.let { return it.unfold(rest) }
+                val original = edits.original.getOrNull(i) ?: throw EditError("path $i does not exist in array term ${RegoText.format(current)}")
+                delete(Num(i))
+                insert(Num(i), original).unfold(rest)
             }
             else -> throw EditError("expected composite type for path ${RegoText.format(key)}, found value: ${RegoText.format(current)} (type: ${goType(current)})")
         }

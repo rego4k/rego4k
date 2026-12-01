@@ -239,3 +239,41 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "json.patch: path \"b\" does not exist in object term {\"a\": 1}"
+- note: "json.patch/after an insertion, copy reads the original element at the index of from, and that element replaces the element there"
+  query: "x := json.patch([1, 2, 3], [{\"op\": \"add\", \"path\": \"/0\", \"value\": 9}, {\"op\": \"copy\", \"from\": \"/2\", \"path\": \"/-\"}])"
+  want_result:
+  - x: [9, 1, 3, 3, 3]
+- note: "json.patch/after an insertion, move reads the original element at the index of from"
+  query: "x := json.patch([1, 2, 3], [{\"op\": \"add\", \"path\": \"/0\", \"value\": 9}, {\"op\": \"move\", \"from\": \"/2\", \"path\": \"/-\"}])"
+  want_result:
+  - x: [9, 1, 3, 3]
+- note: "json.patch/after an insertion, test compares the original element at its index and keeps it there"
+  query: "x := json.patch([1, 2, 3], [{\"op\": \"add\", \"path\": \"/0\", \"value\": 9}, {\"op\": \"test\", \"path\": \"/2\", \"value\": 3}])"
+  want_result:
+  - x: [9, 1, 3, 3]
+- note: "json.patch/after an insertion, test fails for the element at the index"
+  query: "x := json.patch([1, 2, 3], [{\"op\": \"add\", \"path\": \"/0\", \"value\": 9}, {\"op\": \"test\", \"path\": \"/2\", \"value\": 2}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: value from EditTree != patch value.\n\nExpected: 2\n\nFound: 3"
+- note: "json.patch/after a deletion, copy reads the original element at the index"
+  query: "x := json.patch([1, 2, 3], [{\"op\": \"remove\", \"path\": \"/0\"}, {\"op\": \"copy\", \"from\": \"/0\", \"path\": \"/-\"}])"
+  want_result:
+  - x: [1, 3, 1]
+- note: "json.patch/a path into an array after an insertion goes into the original element at the index"
+  query: "x := json.patch([[1], [2], [3]], [{\"op\": \"add\", \"path\": \"/0\", \"value\": 9}, {\"op\": \"add\", \"path\": \"/2/0\", \"value\": 8}])"
+  want_result:
+  - x: [9, [1], [8, 3], [3]]
+- note: "json.patch/an index after the end of the original array does not exist, also when an insertion made the array longer"
+  query: "x := json.patch([[1]], [{\"op\": \"add\", \"path\": \"/0\", \"value\": [2]}, {\"op\": \"add\", \"path\": \"/1/0\", \"value\": 8}])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.patch: path 1 does not exist in array term [[1]]"
+- note: "json.patch/an index after the end of the original array, after an insertion"
+  query: "x := json.patch([1], [{\"op\": \"add\", \"path\": \"/-\", \"value\": [2]}, {\"op\": \"add\", \"path\": \"/1/0\", \"value\": 8}])"
+  want_result:
+  - x: [1, [8, 2]]
+- note: "json.patch/an element that a patch inserted"
+  query: "x := json.patch([1], [{\"op\": \"add\", \"path\": \"/1\", \"value\": 2}, {\"op\": \"add\", \"path\": \"/1\", \"value\": 3}, {\"op\": \"remove\", \"path\": \"/0\"}, {\"op\": \"copy\", \"from\": \"/1\", \"path\": \"/-\"}])"
+  want_result:
+  - x: [3, 2, 2]
