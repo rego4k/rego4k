@@ -11,7 +11,7 @@ import rego4k.ast.terms.ObjectTerm
 import rego4k.ast.terms.SetCompr
 import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.Term
-import rego4k.parser.body
+import rego4k.parser.bodyBefore
 import rego4k.ast.traversals.terms
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.commaList
@@ -34,7 +34,7 @@ internal val Grammar.braces: Parser<Term> by parser {
         char('}').parse(open.nextInput)?.let { return@Parser Output(ObjectTerm(emptyList()), it.nextInput) }
         val bar = inOrder(space, char('|'), space)
         val colon = inOrder(space, char(':'), space)
-        val bodyToEnd = inOrder(body, space, token("}")).map { (body, _, _) -> body }
+        val bodyToEnd = inOrder(bodyBefore("}"), space, token("}")).map { (body, _, _) -> body }
         // As in OPA, a comma can come after the `{`. Then the braces hold a set or an object: `{, 1}` is `{1}`.
         val comma = inOrder(char(','), space).parse(open.nextInput)
         val first = comma?.nextInput ?: open.nextInput
@@ -50,13 +50,13 @@ internal val Grammar.braces: Parser<Term> by parser {
                 bodyToEnd.parse(b.nextInput)?.let { body -> return@Parser Output(ObjectCompr(key.payload, value.payload, body.payload), body.nextInput) }
             }
             val entry = inOrder(term, colon, term).map { (key, _, value) -> key to value }
-            val items = inOrder(commaList(entry), space, token("}")).parse(first) ?: return@Parser null
+            val items = inOrder(commaList(entry, "}"), space, token("}")).parse(first) ?: return@Parser null
             val (entries, _, _) = items.payload
             // As in OPA, if two keys are the same term, the later value replaces the earlier value.
             val unique = LinkedHashMap<Term, Term>().apply { entries.forEach { (key, value) -> put(key, value) } }
             return@Parser Output(ObjectTerm(unique.toList()), items.nextInput)
         }
-        val items = inOrder(commaList(term), space, token("}")).parse(first) ?: return@Parser null
+        val items = inOrder(commaList(term, "}"), space, token("}")).parse(first) ?: return@Parser null
         val (terms, _, _) = items.payload
         Output(SetTerm(terms), items.nextInput)
     }

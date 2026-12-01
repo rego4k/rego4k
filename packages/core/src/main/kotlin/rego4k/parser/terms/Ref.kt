@@ -81,6 +81,6 @@ private val Grammar.suffix: Parser<Suffix> by parser {
     oneOf(
         inOrder(char('.'), located(anyWord.map { Scalar(Str(it)) })).map { (_, key) -> Suffix.Path(key) },
         inOrder(char('['), space, ref { infixTerm }, space, token("]")).map { (_, _, key, _, _) -> Suffix.Path(key) },
-        inOrder(char('('), space, commaList(ref { term }), space, token(")")).map { (_, _, args, _, _) -> Suffix.Args(args) },
+        inOrder(char('('), space, commaList(ref { term }, ")"), space, token(")")).map { (_, _, args, _, _) -> Suffix.Args(args) },
     )
 }

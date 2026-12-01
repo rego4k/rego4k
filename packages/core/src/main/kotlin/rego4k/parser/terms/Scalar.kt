@@ -75,7 +75,10 @@ private fun Grammar.numberValue(text: String, start: Int): Num {
 private val LOG2_10 = ln(10.0) / ln(2.0)
 private const val MAX_BINARY_EXPONENT = 100_000
 
-/** A string: `"..."` with escapes, or a raw string in backticks. */
+/**
+ * A string: `"..."` with escapes, or a raw string in backticks. A string without its closing quote fails, and the parse
+ * error is the error of OPA's scanner ([rego4k.parser.grammar.scannerError]).
+ */
 internal val Grammar.string: Parser<String> by parser { oneOf(doubleQuoted, rawString) }
 
 private val Grammar.doubleQuoted: Parser<String> by parser {
@@ -89,11 +92,11 @@ private val Grammar.doubleQuoted: Parser<String> by parser {
         while (i < s.length && s[i] != '"') {
             when (s[i]) {
                 '\\' -> { escapes = true; i = readEscape(s, i + 1, sb) }
-                '\n' -> throw error(input.offset, "non-terminated string")
+                '\n' -> return@Parser fail(input, "string")
                 else -> { if (s[i] < ' ') controls = true; sb.append(s[i++]) }
             }
         }
-        if (i >= s.length) throw error(input.offset, "non-terminated string")
+        if (i >= s.length) return@Parser fail(input, "string")
         // As in OPA, a string with an escape must be valid JSON, and JSON does not allow a control character.
         if (escapes && controls) throw error(input.offset, "illegal string literal: ${s.substring(input.offset, i + 1)}")
         Output(sb.toString(), input.copy(offset = i + 1))
@@ -105,7 +108,7 @@ private val Grammar.rawString: Parser<String> by parser {
         val s = input.value
         if (input.offset >= s.length || s[input.offset] != '`') return@Parser fail(input, "string")
         val end = s.indexOf('`', input.offset + 1)
-        if (end < 0) throw error(input.offset, "non-terminated string")
+        if (end < 0) return@Parser fail(input, "string")
         Output(s.substring(input.offset + 1, end), input.copy(offset = end + 1))
     }
 }

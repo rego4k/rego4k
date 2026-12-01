@@ -96,3 +96,63 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected number token: expected var\n\timport data.x as 1\n\t                 ^"
+- note: "parse-errors/a non-terminated string in the value of a rule gives three errors"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\nr := `abc\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 3 errors occurred:\na.rego:2: rego_parse_error: non-terminated string\n\tr := `abc\n\t     ^\na.rego:2: rego_parse_error: illegal token\n\tr := `abc\n\t     ^\na.rego:2: rego_parse_error: illegal token\n\tr := `abc\n\t     ^"
+- note: "parse-errors/a non-terminated string in an else value gives two errors"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\np := 1 if false\\n  else := \\\"fallbac\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:3: rego_parse_error: non-terminated string\n\t  else := \"fallbac\n\t          ^\na.rego:3: rego_parse_error: illegal token\n\t  else := \"fallbac\n\t          ^"
+- note: "parse-errors/an unexpected token after an item of an array has a note, and the value of the rule has a note"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\nr := [1, 2\\nq := 1\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:3: rego_parse_error: unexpected identifier token: expected \",\" or \"]\"\n\tq := 1\n\t^\na.rego:3: rego_parse_error: unexpected identifier token: expected rule value term (e.g., r := <VALUE> { ... })\n\tq := 1\n\t^"
+- note: "parse-errors/an unexpected keyword in the value of a rule gives an error without a note, then the note of the value"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\nr := as.x\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected as keyword\n\tr := as.x\n\t     ^\na.rego:2: rego_parse_error: unexpected as keyword: expected rule value term (e.g., r := <VALUE> { ... })\n\tr := as.x\n\t     ^"
+- note: "parse-errors/an unexpected token after an expression of a body has a note"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\np if {\\n  input.x input.y\\n}\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: unexpected identifier token: expected \\n or ; or }\n\t  input.x input.y\n\t          ^"
+- note: "parse-errors/the end of the source after an expression of a body has a note"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\np if {\\n  data.cfg.fl\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: unexpected eof token: expected \\n or ; or }\n\t  data.cfg.fl\n\t            ^"
+- note: "parse-errors/an unexpected token after an argument of a call has a note"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\np if {\\n  f(1 2)\\n}\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: unexpected number token: expected \",\" or \")\"\n\t  f(1 2)\n\t      ^"
+- note: "parse-errors/an illegal character in the value of a rule gives two errors"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\nr := \\u00e9\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: illegal token\n\tr := \u00e9\n\t     ^\na.rego:2: rego_parse_error: illegal token\n\tr := \u00e9\n\t     ^"
+- note: "parse-errors/the key of a contains rule has a note"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\nr contains [1 2]\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected number token: expected \",\" or \"]\"\n\tr contains [1 2]\n\t              ^\na.rego:2: rego_parse_error: unexpected number token: expected rule key term (e.g., r contains <VALUE> { ... })\n\tr contains [1 2]\n\t              ^"
+- note: "parse-errors/the value of a function has a note"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\nf(x) := [1 2]\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected number token: expected \",\" or \"]\"\n\tf(x) := [1 2]\n\t           ^\na.rego:2: rego_parse_error: unexpected number token: expected function value term (e.g., f(...) := <VALUE> { ... })\n\tf(x) := [1 2]\n\t           ^"
+- note: "parse-errors/the value of a default rule has a note"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\ndefault r := [1 2]\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected number token: expected \",\" or \"]\"\n\tdefault r := [1 2]\n\t                ^\na.rego:2: rego_parse_error: unexpected number token: expected default rule value term (e.g., default r := <VALUE>)\n\tdefault r := [1 2]\n\t                ^"
+- note: "parse-errors/the end of the source in the braces of a body is not a set"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\np if {\\n  input.foo\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:4: rego_parse_error: unexpected eof token\n\t  input.foo\n\t          ^"

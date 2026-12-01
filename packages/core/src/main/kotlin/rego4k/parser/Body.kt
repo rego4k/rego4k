@@ -32,7 +32,18 @@ internal val Grammar.body: Parser<Body> by parser {
     }
 }
 
+/**
+ * A [body] before the token [end]. If a token that is not `;` or [end] comes after an expression on the same line,
+ * OPA's note is `expected \n or ; or }`.
+ */
+internal fun Grammar.bodyBefore(end: String): Parser<Body> = Parser { input ->
+    body.parse(input)?.also { out ->
+        val at = lineSpace.parse(out.nextInput)!!.nextInput.offset
+        if (src.getOrNull(at) != '\n' && src.getOrNull(at) != ';' && !src.startsWith(end, at)) note(at, "expected \\n or ; or $end")
+    }
+}
+
 /** `{ ... }`: a body in braces. It can be empty. */
 internal val Grammar.braceBody: Parser<Body> by parser {
-    inOrder(token("{"), space, optional(body), space, token("}")).map { (_, _, body, _, _) -> body ?: emptyList() }
+    inOrder(token("{"), space, optional(bodyBefore("}")), space, token("}")).map { (_, _, body, _, _) -> body ?: emptyList() }
 }

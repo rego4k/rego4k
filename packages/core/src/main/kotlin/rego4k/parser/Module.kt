@@ -122,6 +122,7 @@ private val Grammar.packageKey: Parser<Term> by parser {
 private val Grammar.statement: Parser<List<Any>> by parser {
     val statement = oneOf(importDecl.map { listOf(it) }, defaultRule.map { listOf(it) }, definedRules)
     Parser { input ->
+        statementStarts += input.offset
         checkKeywordRuleName(input.offset, default = false)
         statement.parse(input)
     }

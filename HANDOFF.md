@@ -206,6 +206,16 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - The whitespace parsers keep each comment in `Grammar.comments`. Thus a `#` in a string is not a comment.
   - `Grammar.error` makes a parse error as OPA's parser does. Its details are the line of the source and a `^` below the error.
     A character that no token of OPA starts with is an "illegal token" (`illegalCharacter`).
+  - OPA's parser can give more than one error at the token where the parse stops. Each construct that fails there adds
+    an error, from the inside out. `RegoException.errors` holds all the errors, and `rego.parse_module` gives them all.
+    - `Grammar.note` adds OPA's note of a construct that finds an unexpected token after a complete part, for example
+      `expected "," or "]"` after an item of an array, or `expected \n or ; or }` after an expression of a body.
+    - `Grammar.noted` adds the note of a construct that fails because a part of it failed, for example
+      `expected rule value term (e.g., r := <VALUE> { ... })`. Then OPA's first error is for the part, without a note.
+    - After an error of OPA's scanner (`scannerError`, for example "non-terminated string"), each error of the parser
+      is "illegal token".
+    - `Grammar.speculative` forgets the failures of a form that OPA tries and does not keep, for example braces after
+      `if` that do not hold a set.
     A module without `package` is "empty module" or "package expected", but a parse error of its statements comes first.
     `Annotations.kt` finds the `# METADATA` blocks in the comments as OPA does. A block belongs to the first
     statement below its first row, and its scope must fit that statement.

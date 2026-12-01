@@ -11,7 +11,14 @@ open class RegoException(
     override val message: String,
     val location: Location? = null,
     val details: String? = null,
+    private val following: List<RegoException> = emptyList(),
 ) : RuntimeException(format(code, message, location, details)) {
+
+    /** All the errors, as OPA reports them: this error, then the errors after it. Only a parse gives more than one error. */
+    val errors: List<RegoException> get() = listOf(this) + following
+
+    /** This error, with the [following] errors after it. */
+    fun with(following: List<RegoException>) = RegoException(code, message, location, details, following)
 
     /** The error in the format `file:row: code: message`, and the [details] on the next lines. OPA prints errors in this format. */
     val fullMessage: String get() = format(code, message, location, details)

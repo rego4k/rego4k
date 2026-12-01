@@ -7,7 +7,7 @@ import parser4k.inOrder
 import rego4k.ast.terms.ArrayCompr
 import rego4k.ast.terms.ArrayTerm
 import rego4k.ast.terms.Term
-import rego4k.parser.body
+import rego4k.parser.bodyBefore
 import rego4k.ast.traversals.terms
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.commaList
@@ -24,7 +24,7 @@ internal val Grammar.brackets: Parser<Term> by parser {
         val open = inOrder(char('['), space).parse(input) ?: return@Parser fail(input, "'['")
         // As in OPA, a comma can come after the `[`. Then the brackets hold an array: `[, 1]` is `[1]`.
         inOrder(char(','), space).parse(open.nextInput)?.let { comma ->
-            val items = inOrder(commaList(term), space, token("]")).parse(comma.nextInput)
+            val items = inOrder(commaList(term, "]"), space, token("]")).parse(comma.nextInput)
             val (terms, _, _) = items?.payload?.takeIf { (terms, _, _) -> terms.isNotEmpty() } ?: return@Parser fail(comma.nextInput, "term")
             return@Parser Output(ArrayTerm(terms), items.nextInput)
         }
@@ -33,13 +33,13 @@ internal val Grammar.brackets: Parser<Term> by parser {
         // If no body comes after the `|`, the `|` is a set union in the first item, as in OPA: `[a | b, c]`.
         unary.parse(open.nextInput)?.let { head ->
             inOrder(space, char('|'), space).parse(head.nextInput)?.let { bar ->
-                inOrder(body, space, token("]")).parse(bar.nextInput)?.let { rest ->
+                inOrder(bodyBefore("]"), space, token("]")).parse(bar.nextInput)?.let { rest ->
                     val (body, _, _) = rest.payload
                     return@Parser Output(ArrayCompr(head.payload, body), rest.nextInput)
                 }
             }
         }
-        val items = inOrder(commaList(term), space, token("]")).parse(open.nextInput) ?: return@Parser null
+        val items = inOrder(commaList(term, "]"), space, token("]")).parse(open.nextInput) ?: return@Parser null
         val (terms, _, _) = items.payload
         Output(ArrayTerm(terms), items.nextInput)
     }

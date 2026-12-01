@@ -7,7 +7,7 @@ import rego4k.ast.exprkinds.Every
 import rego4k.ast.exprkinds.ExprKind
 import rego4k.ast.terms.Call
 import rego4k.ast.terms.Var
-import rego4k.parser.body
+import rego4k.parser.bodyBefore
 import rego4k.parser.terms.infixTerm
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.keyword
@@ -33,7 +33,7 @@ internal val Grammar.every: Parser<ExprKind> by parser {
         if ((key != null && key !is Var) || value !is Var) return@Parser fail(start, "variable")
         val open = inOrder(space, token("{"), space).parse(head.nextInput)?.nextInput ?: return@Parser null
         if (token("}").parse(open) != null) throw error(open.offset, "found empty body")
-        val rest = inOrder(body, space, token("}")).parse(open) ?: return@Parser null
+        val rest = inOrder(bodyBefore("}"), space, token("}")).parse(open) ?: return@Parser null
         Output(Every(key, value, domain, rest.payload.first), rest.nextInput)
     }
 }

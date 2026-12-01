@@ -34,6 +34,25 @@ internal class Grammar(val file: String, val src: String) {
     private var furthestExpected = ""
     private var furthestMessage: String? = null
 
+    /**
+     * OPA's notes for the error at [furthest], in the order of OPA's errors. OPA gives an error for each note, for example
+     * `unexpected q token: expected "," or "]"`. A parser that finds an unexpected token after a complete part adds a
+     * note with [note]. A parser that fails because a part of it failed adds a note with [noted].
+     */
+    private val notes = LinkedHashSet<String>()
+
+    /** True if the first of the [notes] comes from [noted]. Then OPA's first error is for the part that failed, without a note. */
+    private var firstNoteFromPart = false
+
+    /** The number of failures at [furthest]. [noted] uses it to find if a part failed at [furthest]. */
+    private var furthestFailures = 0
+
+    /**
+     * The offsets where the parser tried to read a statement of a module. After an error of OPA's scanner, OPA's parser
+     * does not try to read a statement, so it gives no more errors there.
+     */
+    val statementStarts = HashSet<Int>()
+
     private var wildcards = 0
 
     /**
@@ -103,12 +122,59 @@ internal class Grammar(val file: String, val src: String) {
 
     /** Records a failure at [input] for the error message, and returns no output. */
     fun fail(input: Input, expected: String): Output<Nothing>? {
-        if (input.offset > furthest) furthestMessage = null
-        if (input.offset > furthest || (input.offset == furthest && furthestMessage == null)) {
-            furthest = input.offset
-            furthestExpected = expected
-        }
+        reach(input.offset)
+        if (input.offset == furthest && furthestMessage == null) furthestExpected = expected
         return null
+    }
+
+    /** Makes [offset] the [furthest] offset if it is further, and counts a failure there. */
+    private fun reach(offset: Int) {
+        if (offset > furthest) {
+            furthest = offset
+            furthestMessage = null
+            furthestExpected = ""
+            notes.clear()
+        }
+        if (offset == furthest) furthestFailures++
+    }
+
+    /** Records OPA's [note] for an unexpected token at [offset], which comes after a complete part. */
+    fun note(offset: Int, note: String) {
+        reach(offset)
+        if (offset == furthest) {
+            if (notes.isEmpty()) firstNoteFromPart = false
+            notes += note
+        }
+    }
+
+    /**
+     * The result of [parse]. If it is null, the parse forgets the failures of [parse], as OPA's parser does after it tries
+     * a form of the source text and the form does not fit.
+     */
+    fun <T> speculative(parse: () -> T?): T? {
+        val saved = Failure(furthest, furthestExpected, furthestMessage, notes.toList(), firstNoteFromPart)
+        return parse() ?: null.also {
+            furthest = saved.offset
+            furthestExpected = saved.expected
+            furthestMessage = saved.message
+            notes.clear()
+            notes += saved.notes
+            firstNoteFromPart = saved.firstNoteFromPart
+        }
+    }
+
+    /** The record of the furthest failure, which [speculative] restores. */
+    private class Failure(val offset: Int, val expected: String, val message: String?, val notes: List<String>, val firstNoteFromPart: Boolean)
+
+    /** [parser], with OPA's [note] for its failure if a part of it failed at the [furthest] offset. */
+    fun <T> noted(parser: Parser<T>, note: String): Parser<T> = Parser { input ->
+        val failures = furthestFailures
+        parser.parse(input) ?: null.also {
+            if (furthestFailures != failures && furthest >= input.offset) {
+                if (notes.isEmpty()) firstNoteFromPart = true
+                notes += note
+            }
+        }
     }
 
     /**
@@ -116,10 +182,8 @@ internal class Grammar(val file: String, val src: String) {
      * has this message. A different parser can still read the text, so the parser does not throw the error at once.
      */
     fun failWith(offset: Int, message: String): Output<Nothing>? {
-        if (offset >= furthest) {
-            furthest = offset
-            furthestMessage = message
-        }
+        reach(offset)
+        if (offset == furthest) furthestMessage = message
         return null
     }
 
@@ -137,15 +201,31 @@ internal class Grammar(val file: String, val src: String) {
         val out = inOrder(space, parser, space).parse(Input(src, if (src.startsWith('﻿')) 1 else 0))
         if (out == null || out.nextInput.offset < src.length) {
             val at = maxOf(furthest, out?.nextInput?.offset ?: 0)
-            illegalCharacter(src, at)?.let { throw error(at, it) }
+            val notes = if (at == furthest) notes.toList() else emptyList()
+            // OPA gives an error for the part that failed, unless a note is for it, and an error for each note.
+            val partFailed = notes.isEmpty() || firstNoteFromPart
+            scannerError(src, at)?.let { message ->
+                // After an error of OPA's scanner, the token is illegal. Each error of the parser is "illegal token".
+                // A character that no token starts with is an illegal token without an error of the scanner.
+                val parserErrors = if (at in statementStarts) 0 else (if (partFailed) 1 else 0) + notes.size
+                val messages = listOf(message).filter { it != "illegal token" } + List(parserErrors) { "illegal token" }
+                throw errors(at, messages.ifEmpty { listOf("illegal token") })
+            }
             furthestMessage?.takeIf { at == furthest }?.let { throw error(at, it) }
+            val token = if (src.substring(at).isBlank()) "eof token" else tokenAt(at)
+                ?: throw error(at, "unexpected input near '${src.substring(at).takeWhile { it != '\n' }.take(30)}' (expected $furthestExpected)")
             // After a `.`, OPA expects an identifier: `package foo.` is "unexpected eof token: expected identifier".
-            if (src.substring(at).isBlank()) throw error(src.length, "unexpected eof token" + if (furthestExpected == "identifier") ": expected identifier" else "")
-            tokenAt(at)?.let { throw error(at, "unexpected $it") }
-            throw error(at, "unexpected input near '${src.substring(at).takeWhile { it != '\n' }.take(30)}' (expected $furthestExpected)")
+            val first = "unexpected $token" + if (notes.isEmpty() && token == "eof token" && furthestExpected == "identifier") ": expected identifier" else ""
+            throw errors(if (token == "eof token") src.length else at, listOfNotNull(first.takeIf { partFailed }) + notes.map { "unexpected $token: $it" })
         }
         val (_, result, _) = out.payload
         return result
+    }
+
+    /** The parse errors with the [messages], all at [offset], as one exception. */
+    private fun errors(offset: Int, messages: List<String>): RegoException {
+        val errors = messages.map { error(offset, it) }
+        return errors.first().with(errors.drop(1))
     }
 
     /**

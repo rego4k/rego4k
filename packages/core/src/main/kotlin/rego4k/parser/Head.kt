@@ -40,7 +40,7 @@ internal val Grammar.headRef: Parser<Ref> by parser {
 
 /** The parameters of a function: `(x, y)`. */
 internal val Grammar.functionArgs: Parser<List<Term>> by parser {
-    inOrder(char('('), space, commaList(term), space, token(")")).map { (_, _, args, _, _) -> args }
+    inOrder(char('('), space, commaList(term, ")"), space, token(")")).map { (_, _, args, _, _) -> args }
 }
 
 /** `:=` (true) or `=` (false), before the value of a rule. */
@@ -56,7 +56,24 @@ internal val Grammar.assignOperator: Parser<Boolean> by parser {
     }
 }
 
-/** `:= value` or `= value`: whether the operator is `:=`, and the value. */
-internal val Grammar.headValue: Parser<Pair<Boolean, Term>> by parser {
-    inOrder(space, assignOperator, space, infixTerm).map { (_, assign, _, value) -> assign to value }
+/**
+ * `:= value` or `= value`: whether the operator is `:=`, and the value. If the value is not a term, [note] gives OPA's
+ * note for the operator, or null if OPA has no note (in an `else` branch).
+ */
+internal fun Grammar.headValue(note: (assign: Boolean) -> String?): Parser<Pair<Boolean, Term>> = Parser { input ->
+    val op = inOrder(space, assignOperator, space).parse(input) ?: return@Parser null
+    val assign = op.payload.second
+    val value = note(assign)?.let { noted(infixTerm, it) } ?: infixTerm
+    value.parse(op.nextInput)?.let { Output(assign to it.payload, it.nextInput) }
+}
+
+/**
+ * OPA's note if the value of a rule is not a term. [name] is the text of the head ref. The note depends on the operator
+ * ([assign] is true for `:=`) and on the kind of the rule: a [function], a [default] rule or another rule.
+ */
+internal fun valueNote(name: String, assign: Boolean, function: Boolean, default: Boolean) = when {
+    !assign -> "expected rule value term (e.g., $name[<nil>] = <VALUE> { ... })"
+    function -> "expected function value term (e.g., $name(...) := <VALUE> { ... })"
+    default -> "expected default rule value term (e.g., default $name := <VALUE>)"
+    else -> "expected rule value term (e.g., $name := <VALUE> { ... })"
 }

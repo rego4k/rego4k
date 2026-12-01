@@ -22,6 +22,7 @@ import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.ast.terms.text
 import rego4k.ast.terms.typeName
 import rego4k.ast.traversals.collectVars
 import rego4k.parser.terms.infixTerm
@@ -41,11 +42,13 @@ import rego4k.parser.grammar.space
 internal val Grammar.defaultRule: Parser<Rule> by parser {
     Parser { input ->
         inOrder(keyword("default"), space).parse(input)?.let { checkKeywordRuleName(it.nextInput.offset, default = true) }
-        val out = inOrder(keyword("default"), space, headRef, optional(functionArgs), optional(headValue)).parse(input) ?: return@Parser null
-        val (_, _, ref, parens, value) = out.payload
+        val start = inOrder(keyword("default"), space, headRef, optional(functionArgs)).parse(input) ?: return@Parser null
+        val (_, _, ref, parens) = start.payload
+        val value = headValue { valueNote(ref.text(), it, function = !parens.isNullOrEmpty(), default = true) }.parse(start.nextInput)
+        val out = value ?: start
         val loc = location(input.offset)
         val args = parens?.let(::functionArgsOrNull)
-        val (assign, v) = value ?: (false to Scalar(Bool.TRUE).takeIf { ref.path.size != 1 || args != null })
+        val (assign, v) = value?.payload ?: (false to Scalar(Bool.TRUE).takeIf { ref.path.size != 1 || args != null })
         if (v == null) throw error(input.offset, "illegal default rule (must have a value)")
         notConstant(v)?.let { throw error(input.offset, "illegal default rule (value cannot contain ${it.typeName})") }
         val names = HashSet<String>()
@@ -122,9 +125,11 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
                 "unexpected contains keyword: the contains keyword can only be used with multi-value rule definitions " +
                     "(e.g., ${src.substring(input.offset, ref.nextInput.offset)} contains <VALUE> { ... })",
             )
-            inOrder(space, infixTerm).parse(keyword.nextInput)?.also { cur = it.nextInput }?.payload?.second
+            val key = noted(infixTerm, "expected rule key term (e.g., ${ref.payload.text()} contains <VALUE> { ... })")
+            inOrder(space, key).parse(keyword.nextInput)?.also { cur = it.nextInput }?.payload?.second
         }
-        val value = (if (contains == null) headValue.parse(cur) else null)?.also { cur = it.nextInput }?.payload
+        val value = (if (contains == null) headValue { valueNote(ref.payload.text(), it, function = args != null, default = false) }.parse(cur) else null)
+            ?.also { cur = it.nextInput }?.payload
         val head = Head(ref.payload, args, key = contains, value = value?.second, assign = value?.first ?: false)
         val kind = if (args != null) "function" else "rule"
 
@@ -143,7 +148,7 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
             if (atKeywordRefStart(keyword("else"), at) == null) break // `else.foo := 1` is a rule, as in OPA.
             if (head.ref.path.any { hasVars(it) }) throw error(at.offset, "else keyword cannot be used on rules with variables in head")
             if (contains != null) throw error(at.offset, "else keyword cannot be used on multi-value rules")
-            val e = elseClause(kind).parse(at)!!
+            val e = elseClause(kind).parse(at) ?: return@Parser null
             elses += e.payload
             cur = e.nextInput
         }
@@ -186,7 +191,9 @@ private fun Grammar.ruleBody(kind: String, location: Location): Parser<Body> = P
  */
 private val Grammar.ifBody: Parser<Body> by parser {
     Parser { input ->
-        val one = expr.parse(input)?.takeUnless { input.value.startsWith("{", input.offset) && (it.payload.kind as? TermExpr)?.term is SetTerm }
+        val braces = input.value.startsWith("{", input.offset)
+        // OPA tries the braces as a set first. If they do not hold a set, the errors of the try are not errors of the body.
+        val one = if (!braces) expr.parse(input) else speculative { expr.parse(input)?.takeUnless { (it.payload.kind as? TermExpr)?.term is SetTerm } }
         one?.let { Output(listOf(it.payload), it.nextInput) } ?: braceBody.parse(input)
     }
 }
@@ -198,7 +205,9 @@ private class Else(val value: Pair<Boolean, Term>?, val body: Body, val location
 private fun Grammar.elseClause(kind: String): Parser<Else> = Parser { input ->
     val loc = location(input.offset)
     var cur: Input = keyword("else").parse(input)!!.nextInput
-    val value = headValue.parse(cur)?.also { cur = it.nextInput }
+    val value = headValue { null }.parse(cur)?.also { cur = it.nextInput }
+    // As in OPA, if the value after `:=` or `=` is not a term, the error is the error of the term.
+    if (value == null && inOrder(space, assignOperator).parse(cur) != null) return@Parser null
     val body = ruleBody(kind, loc).parse(cur)?.also { cur = it.nextInput }
     if (value == null && body == null) {
         val at = space.parse(cur)!!.nextInput

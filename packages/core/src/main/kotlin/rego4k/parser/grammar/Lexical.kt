@@ -28,6 +28,20 @@ internal fun illegalCharacter(s: String, i: Int): String? {
 }
 
 /**
+ * The error of OPA's scanner for the token at [offset] of [s], or null if the token has no error: an illegal character
+ * ([illegalCharacter]), or a string without its closing quote.
+ */
+internal fun scannerError(s: String, offset: Int): String? {
+    illegalCharacter(s, offset)?.let { return it }
+    val terminated = when (s.getOrNull(offset)) {
+        '"' -> closingQuote(s, offset + 1) != null
+        '`' -> s.indexOf('`', offset + 1) >= 0
+        else -> true
+    }
+    return if (terminated) null else "non-terminated string"
+}
+
+/**
  * The token of OPA's scanner at [offset], as OPA's parser names it in the error "unexpected ... token", for example
  * `assign token`, `identifier token` or `if keyword`. Null for a template string, which OPA reads in more than one token.
  */
@@ -68,8 +82,8 @@ private fun tokenEnd(s: String, start: Int): Int {
         c == '#' -> s.indexOf('\n', start).let { if (it < 0) s.length else it }
         c == '`' -> after(s.indexOf('`', start + 1).let { if (it < 0) s.length else it })
         c == '$' && next == '`' -> after(s.indexOf('`', start + 2).let { if (it < 0) s.length else it })
-        c == '"' -> stringEnd(s, start + 1)
-        c == '$' && next == '"' -> stringEnd(s, start + 2)
+        c == '"' -> closingQuote(s, start + 1)?.let { it + 1 } ?: lineEnd(s, start)
+        c == '$' && next == '"' -> closingQuote(s, start + 2)?.let { it + 1 } ?: lineEnd(s, start)
         isIdentStart(c) -> (start + 1 until s.length).firstOrNull { !isIdentPart(s[it]) } ?: s.length
         c in '0'..'9' -> (start + 1 until s.length).firstOrNull { i ->
             val d = s[i]
@@ -79,12 +93,15 @@ private fun tokenEnd(s: String, start: Int): Int {
     }
 }
 
-/** The end of a string whose text starts at [i]: after the closing `"`, or at the end of the line. */
-private fun stringEnd(s: String, i: Int): Int {
+/** The offset of the `"` that closes a string whose text starts at [i], or null if the line ends before it. */
+private fun closingQuote(s: String, i: Int): Int? {
     var j = i
     while (j < s.length && s[j] != '"' && s[j] != '\n') j += if (s[j] == '\\') 2 else 1
-    return if (j < s.length && s[j] == '"') j + 1 else minOf(j, s.length)
+    return j.takeIf { it < s.length && s[it] == '"' }
 }
+
+/** The offset of the end of the line at [i]. */
+private fun lineEnd(s: String, i: Int): Int = s.indexOf('\n', i).let { if (it < 0) s.length else it }
 
 /** The operators and the punctuation of OPA's scanner, with their names. A longer symbol comes before its prefix. */
 private val OPERATOR_TOKENS = listOf(
@@ -190,14 +207,22 @@ internal fun Grammar.readEscape(s: String, i: Int, sb: StringBuilder): Int {
     return i + 1
 }
 
-/** Zero or more [item]s with commas between them. A comma after the last item is allowed. */
-internal fun <T> Grammar.commaList(item: Parser<T>): Parser<List<T>> = Parser { input ->
+/**
+ * Zero or more [item]s with commas between them, before the token [end]. A comma after the last item is allowed.
+ * If a token that is not a comma or [end] comes after an item, the note of OPA is `expected "," or "]"`.
+ */
+internal fun <T> Grammar.commaList(item: Parser<T>, end: String): Parser<List<T>> = Parser { input ->
     val out = mutableListOf<T>()
     val first = item.parse(input) ?: return@Parser Output(out, input)
     out += first.payload
     var cur = first.nextInput
     while (true) {
-        val comma = inOrder(space, char(','), space).parse(cur) ?: break
+        val comma = inOrder(space, char(','), space).parse(cur)
+        if (comma == null) {
+            val at = space.parse(cur)!!.nextInput.offset
+            if (!src.startsWith(end, at)) note(at, "expected \",\" or \"$end\"")
+            break
+        }
         val next = item.parse(comma.nextInput)
         if (next == null) { cur = comma.nextInput; break }
         out += next.payload
