@@ -4,10 +4,11 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.stdlib.strings.withBytes
 
 /** The glob builtins: `glob.match` and `glob.quote_meta`. */
 internal object Globs {
-    private val cache = java.util.concurrent.ConcurrentHashMap<Pair<String, Set<Int>>, GlobPattern>()
+    private val cache = java.util.concurrent.ConcurrentHashMap<Pair<Str, Set<Int>>, GlobPattern>()
 
     /** The delimiters of `glob.match`. Each one must be one rune. An empty array gives `.`, and null gives no delimiter. */
     private fun delimiters(arg: Value): Set<Int> = when (arg) {
@@ -21,15 +22,18 @@ internal object Globs {
 
     val all = listOf(
         Builtin("glob.match", Type.function(ScalarType.STRING, Type.anyOf(ScalarType.NULL, Type.arrayOf(ScalarType.STRING)), ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
-            val pattern = args.str(0)
+            val pattern = args.strValue(0)
             val delimiters = delimiters(args[1])
-            Bool(cache.getOrPut(pattern to delimiters) { GlobPattern(pattern, delimiters) }.matches(args.str(2)))
+            Bool(cache.getOrPut(pattern to delimiters) { GlobPattern(pattern, delimiters) }.matches(args.strValue(2)))
         },
         Builtin("glob.quote_meta", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args ->
-            val s = args.str(0)
-            val sb = StringBuilder()
-            for (c in s) { if (c in "*?\\[]{}") sb.append('\\'); sb.append(c) }
-            Str(sb.toString())
+            // Go's `glob.QuoteMeta` escapes bytes, so it keeps a byte that is not UTF-8.
+            val s = args.strValue(0)
+            withBytes(listOf(s)) {
+                val sb = StringBuilder()
+                for (c in text(s)) { if (c in "*?\\[]{}") sb.append('\\'); sb.append(c) }
+                str(sb.toString())
+            }
         },
     )
 }

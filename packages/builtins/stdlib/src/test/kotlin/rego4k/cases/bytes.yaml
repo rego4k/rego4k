@@ -178,3 +178,31 @@ cases:
   query: 'x := [base64.encode(regex.replace(hex.decode("61ff62"), "a", "c")), base64.encode(regex.replace(hex.decode("61ff62"), "�", "c")), base64.encode(regex.replace("xay", "a", hex.decode("ff"))), base64.encode(regex.replace(hex.decode("61ff62"), "(.)b", concat("", ["$1", hex.decode("fe")])))]'
   want_result:
   - x: ["Y/9i", "YWNi", "eP95", "Yf/+"]
+- note: "bytes/a glob pattern with a byte that is not UTF-8 is a syntax error at the byte"
+  query: 'x := glob.match(hex.decode("61626364ff"), [], "a")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 4: invalid UTF-8 sequence"
+- note: "bytes/the position of a byte that is not UTF-8 in a glob pattern counts bytes"
+  query: 'x := glob.match(hex.decode("c3a9ff"), [], "a")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 2: invalid UTF-8 sequence"
+- note: "bytes/in a class of a glob pattern, a byte that is not UTF-8 ends the input"
+  query: 'x := glob.match(concat("", ["[", hex.decode("ff"), "]"]), [], "a")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 1: unexpected end of input"
+- note: "bytes/after a backslash, a byte that is not UTF-8 gives a trailing backslash"
+  query: 'x := glob.match(concat("", ["\\", hex.decode("ff")]), [], "a")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "glob.match: glob: syntax error at 1: trailing backslash"
+- note: "bytes/glob.match reads a byte of the input that is not UTF-8 as U+FFFD, but a text compares bytes"
+  query: 'x := [glob.match("a�", [], hex.decode("61ff")), glob.match("a?", [], hex.decode("61ff")), glob.match("a*b", [], hex.decode("61ff62")), glob.match("[�]", [], hex.decode("ff")), glob.match("?", [], hex.decode("e282")), glob.match("*b", [], hex.decode("ff62")), glob.match("a*", ["�"], hex.decode("61ff62"))]'
+  want_result:
+  - x: [false, true, true, true, false, true, false]
+- note: "bytes/glob.quote_meta keeps a byte that is not UTF-8"
+  query: 'x := base64.encode(glob.quote_meta(hex.decode("ff2a")))'
+  want_result:
+  - x: "/1wq"

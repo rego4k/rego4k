@@ -1,6 +1,7 @@
 package rego4k.stdlib.globs
 
 import rego4k.builtins.BuiltinException
+import rego4k.values.Str
 import rego4k.stdlib.globs.GlobLexer.Type
 import java.util.BitSet
 
@@ -13,14 +14,19 @@ import java.util.BitSet
  * - `{a,b}` matches one of the alternatives.
  * - `\` makes the next rune literal.
  *
+ * As in gobwas, the matcher reads a byte of the input that is not UTF-8 as one rune. A wildcard, a class and a separator
+ * read it as U+FFFD. A text compares bytes, so the text U+FFFD does not match such a byte.
+ *
  * The parser follows `Compiler.Compile` in `parse.go`. The matcher does not port the backtracking of `match.go`:
  * it computes the set of the end positions of each node, so that the time is polynomial for each pattern.
  */
-internal class GlobPattern(pattern: String, private val separators: Set<Int>) {
+internal class GlobPattern(pattern: Str, private val separators: Set<Int>) {
     private val root: Node = Parser(GlobLexer(pattern)).parse()
 
-    fun matches(s: String): Boolean {
-        val input = s.codePoints().toArray()
+    fun matches(s: Str): Boolean {
+        val runes = ArrayList<Int>()
+        s.forEachRune(onRune = { runes += it }, onInvalidByte = { runes += INVALID })
+        val input = runes.toIntArray()
         return root.ends(input, BitSet().apply { set(0) })[input.size]
     }
 
@@ -39,7 +45,7 @@ internal class GlobPattern(pattern: String, private val separators: Set<Int>) {
     /** A node that matches one rune: `?` or a class. */
     private class OneRune(val accepts: (Int) -> Boolean) : Node {
         override fun ends(input: IntArray, starts: BitSet) = BitSet().also { ends ->
-            starts.stream().filter { it < input.size && accepts(input[it]) }.forEach { ends.set(it + 1) }
+            starts.stream().filter { it < input.size && accepts(rune(input[it])) }.forEach { ends.set(it + 1) }
         }
     }
 
@@ -48,10 +54,18 @@ internal class GlobPattern(pattern: String, private val separators: Set<Int>) {
         override fun ends(input: IntArray, starts: BitSet) = BitSet().also { ends ->
             var reached = false
             for (i in 0..input.size) {
-                reached = starts[i] || (reached && input[i - 1] !in separators)
+                reached = starts[i] || (reached && rune(input[i - 1]) !in separators)
                 if (reached) ends.set(i)
             }
         }
+    }
+
+    private companion object {
+        /** A byte of the input that is not UTF-8. A text never has it, because the lexer rejects such a byte. */
+        const val INVALID = -2
+
+        /** The rune that a wildcard, a class or a separator reads: U+FFFD for a byte that is not UTF-8. */
+        fun rune(r: Int) = if (r == INVALID) 0xFFFD else r
     }
 
     private class Sequence(val nodes: List<Node>) : Node {
