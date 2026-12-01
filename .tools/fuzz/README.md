@@ -187,6 +187,9 @@ OPA evaluates each transformed program too. Thus a transformation can also chang
   `strict_error` in the suite. In the other cases, a builtin error makes the call undefined.
 - If OPA cannot run a case (for example, a conflict of data and rules, or a time-out), the fuzzer counts the case as
   unsupported. The fuzzer prints the number of unsupported cases for each reason.
+- An `eval_internal_error` of OPA is a fault of OPA, not of the policy (`engines/OpaFailure.kt`). For example, a lazy
+  `with` value gets to a builtin, or the query compiler keeps `print` in the domain of `every`. rego4k does not copy
+  these faults, so the fuzzer counts such a case as unsupported.
 
 ## Output
 

@@ -391,6 +391,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     of the query holds the term, OPA cannot write it as JSON: `illegal value: data.d`, or
     `arraycomprehension requires evaluation`. The server gives the code `internal_error`, so the fuzzer counts such a
     case as not supported. rego4k cannot keep a term in a `Value`.
+  - If a builtin gets the term, OPA gives `eval_internal_error`: "built-in function internal.member_3 called with
+    operand 3 that requires evaluation". OPA's source says that this error "indicates a bug in OPA". rego4k does not
+    copy it, and the fuzzer counts each `eval_internal_error` of OPA as not supported (`engines/OpaFailure.kt`).
   - An interleaved bench of the plain `indexKeeps` (main, branch, main, branch; each third case, 757 cases) gave a
     geometric mean of 1.06 and 0.99 for the branch. Two runs of the same commit differed by 5% and 12%, so the
     effect is inside the noise.
