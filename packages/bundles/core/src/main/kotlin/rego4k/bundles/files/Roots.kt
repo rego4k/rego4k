@@ -19,8 +19,8 @@ import rego4k.values.*
  */
 class Roots(val paths: List<List<String>>) {
     init {
-        for (a in paths) for (b in paths) {
-            if (a !== b && a.startsWith(b)) throw BundleException("manifest has overlapped roots: ${text(a)} and ${text(b)}")
+        for ((i, a) in paths.withIndex()) for (b in paths.drop(i + 1)) {
+            if (a.startsWith(b) || b.startsWith(a)) throw BundleException("manifest has overlapped roots: ${text(a)} and ${text(b)}")
         }
     }
 

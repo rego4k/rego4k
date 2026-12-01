@@ -80,6 +80,14 @@ class ManifestTest {
         assertEquals("manifest has unknown rego-version 3 for file '/p.rego'", error("""{"file_rego_versions": {"/p.rego": 3}}"""))
     }
 
+    /** OPA checks the roots, then `rego_version`, then `file_rego_versions`. It names two roots in the order of the manifest. */
+    @Test
+    fun `the checks of the manifest come in the order of OPA`() {
+        assertEquals("manifest has overlapped roots: 'a' and 'a/b'", error("""{"rego_version": 5, "roots": ["a", "a/b"]}"""))
+        assertEquals("manifest has overlapped roots: 'a/b' and 'a'", error("""{"roots": ["a/b", "a"]}"""))
+        assertEquals("manifest has unknown rego-version 5", error("""{"file_rego_versions": {"x": 7}, "rego_version": 5}"""))
+    }
+
     @Test
     fun `the Rego version of a module comes from the first pattern that matches its path with a slash at the start`() {
         val manifest = Manifest("""{"rego_version": 1, "file_rego_versions": {"/v0/*.rego": 0, "/{a,b}/[!x]?.rego": 2}}""")

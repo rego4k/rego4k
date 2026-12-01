@@ -29,9 +29,9 @@ value class Manifest(val text: String) {
             ints("file_rego_versions")
             intPointer("rego_version")
         }
+        roots
         read { intPointer("rego_version") }?.let { checkRegoVersion(it, "manifest has unknown rego-version $it") }
         fileRegoVersions.forEach { (pattern, version) -> checkRegoVersion(version, "manifest has unknown rego-version $version for file '$pattern'") }
-        roots
     }
 
     /** The `roots` of the manifest. If it has none, the bundle owns the whole data document: [Roots.ALL]. */

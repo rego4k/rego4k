@@ -27,6 +27,18 @@ YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [
 - **v0 Rego.** A bundle with `rego_version: 0` causes a `BundleException`. rego4k reads only Rego v1.
 - **Delta bundles.** In OPA, a delta bundle is not a complete bundle: it is a set of changes to the data of a bundle that a running OPA already has. A bundle server sends delta bundles to OPA when the data changes often, so that OPA does not download the whole bundle again. rego4k is a library, not a server: it has no bundle service and no store of activated bundles. An application that uses rego4k loads a complete bundle, and it can change its data before the evaluation. Thus delta bundles have no use in rego4k.
 
+## Differences from OPA
+
+- **The order of errors.** If a bundle has more than one error, rego4k can report a different error first than OPA.
+  OPA examines all the files when it reads a bundle. rego4k examines some files only when it needs them:
+  1. `Bundle.read` examines the paths, the manifest, the `wasm` entries and the modules at duplicate paths.
+     For these checks, it uses the order of OPA.
+  2. `Bundle.compile` parses the modules, and examines the package of each module against the roots.
+  3. `Bundle.data` parses the data files, merges them, and examines their paths against the roots.
+
+  For example, OPA reports a module outside the roots before a bad `wasm` entry. `Bundle.read` reports the `wasm` entry,
+  because it does not parse modules. The parser needs the builtins of a `Rego`, and `Bundle.read` has no `Rego`.
+
 ## Why it is a separate module
 
 The engine does not need bundles to evaluate Rego. This module keeps [`rego4k-core`](../../core/README.md) tight.

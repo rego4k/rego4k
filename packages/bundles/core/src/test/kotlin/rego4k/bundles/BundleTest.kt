@@ -139,6 +139,13 @@ class BundleTest {
         assertEquals("bundle contains multiple manifest files: \".manifest\" and \".manifest\"", e.message)
     }
 
+    /** OPA reads the files in the order of the archive. Thus it reads the first manifest before it finds the second. */
+    @Test
+    fun `a bad first manifest is an error before a second manifest, as in OPA`() {
+        val e = assertThrows<BundleException> { Bundle.read(ByteArrayInputStream(archive(".manifest" to """{"revision": 5}""", ".manifest" to "{}"))) }
+        assertEquals("bundle load failed on manifest decode: json: cannot unmarshal number into Go struct field Manifest.revision of type string", e.message)
+    }
+
     private fun wasmManifest(roots: String, vararg entries: Pair<String, String>) =
         """{$roots"wasm": [${entries.joinToString { (entrypoint, module) -> """{"entrypoint": "$entrypoint", "module": "$module"}""" }}]}"""
 

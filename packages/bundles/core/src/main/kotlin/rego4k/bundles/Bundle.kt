@@ -125,8 +125,9 @@ data class Bundle(
                 if (isRootFile(path, "patch.json")) throw BundleException("delta bundles are not supported: $path")
             }
             val manifests = files.filter { (path, _) -> isRootFile(path, Manifest.FILE_NAME) }
+            // As OPA does, read the first manifest before the check for a second manifest.
+            val manifest = manifests.firstOrNull()?.let { Manifest(String(it.second)) }
             if (manifests.size > 1) throw BundleException("bundle contains multiple manifest files: ${manifests.joinToString(" and ") { "\"${it.first}\"" }}")
-            val manifest = manifests.singleOrNull()?.let { Manifest(String(it.second)) }
             val wasmModules = files.filter { (path, _) -> path.substringAfterLast('/') == WasmModule.FILE_NAME }.groupBy({ it.first }, { WasmModule(it.second) })
             manifest?.checkWasm(wasmModules.keys)
             val modules = files.filter { (path, _) -> path.endsWith(".rego") }.map { (path, bytes) -> normalize(path) to String(bytes) }
