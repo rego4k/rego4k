@@ -96,6 +96,7 @@ class BundleTest {
         assertThrows<BundleException> { bundleOf(mapOf(".manifest" to """{"file_rego_versions": {"/a.rego": 0}}""", "a.rego" to "package a\n")) }
     }
 
+    /** `opa build -b` gives these messages. `opa eval -b` ignores `x/.signatures.json`: see [Bundle] for the reason that rego4k does not. */
     @Test
     fun `a manifest, a signature file and a patch file must be at the root, as in OPA`() {
         for (path in listOf("x/.manifest", "x/.signatures.json", "x/patch.json")) {

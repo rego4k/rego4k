@@ -32,6 +32,10 @@ import java.nio.file.Path
  * [read] ignores all other files. These bundles cause a [BundleException]:
  * - A module with v0 Rego, by `rego_version` or `file_rego_versions` of the manifest. rego4k reads only Rego v1.
  * - A signed bundle (`.signatures.json`), because [read] cannot verify it. Use `SignedBundle.read` of `rego4k-bundles-signing`.
+ * - A `.signatures.json` file that is not at the root, for example `x/.signatures.json`. `opa build` and OPA with a
+ *   verification config reject it. `opa eval -b` ignores it, because it does not verify signatures, and it also ignores
+ *   a `.signatures.json` at the root. rego4k does not copy `opa eval`: [read] never ignores a signature, so that a user
+ *   does not think that rego4k verified a bundle. Also, OPA warns that such bundles will fail to load in a future release.
  * - A delta bundle (`patch.json`). It is a change to the data of a bundle that a running OPA has. rego4k has no such state.
  *
  * The bundle keeps the original bytes of each file. [write] writes them with no change.
