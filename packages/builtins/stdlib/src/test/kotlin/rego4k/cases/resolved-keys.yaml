@@ -1,0 +1,57 @@
+# The keys of an object literal after OPA resolves the names (`resolveRefs`). Two keys with the same ref are one key,
+# for example the rule `r` and `data.p.r`. The last value replaces the first value.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "resolvedkeys/a rule and its ref are one key"
+  modules:
+  - |
+    package p
+
+    r1 := "a"
+
+    r := {r1: 1, data.p.r1: 2}
+  query: "x := data.p.r"
+  want_result: [{"x": {"a": 2}}]
+- note: "resolvedkeys/the last value replaces the first value"
+  modules:
+  - |
+    package p
+
+    r1 := "a"
+
+    r := {data.p.r1: 1, "b": 3, r1: 2}
+  query: "x := data.p.r"
+  want_result: [{"x": {"a": 1, "b": 3}}]
+- note: "resolvedkeys/an import and its ref are one key"
+  modules:
+  - |
+    package p
+
+    r1 := "a"
+
+    import data.p.r1 as s
+
+    r := {s: 1, data.p.r1: 2}
+  query: "x := data.p.r"
+  want_result: [{"x": {"a": 2}}]
+- note: "resolvedkeys/a var of the replaced value is unsafe"
+  modules:
+  - |
+    package p
+
+    r1 := "a"
+
+    r if { 1, z in {r1: data.q[z], data.p.r1: 2} }
+  query: "x := data.p.r"
+  want_error_code: rego_unsafe_var_error
+  want_error: "1 error occurred: test-0.rego:5: rego_unsafe_var_error: var z is unsafe"
+- note: "resolvedkeys/the replaced value is not evaluated"
+  modules:
+  - |
+    package p
+
+    r1 := "a"
+
+    r := {r1: 1 / 0, data.p.r1: 2}
+  query: "x := data.p.r"
+  want_result: [{"x": {"a": 2}}]

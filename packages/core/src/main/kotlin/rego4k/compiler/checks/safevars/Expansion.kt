@@ -17,6 +17,7 @@ import rego4k.ast.traversals.collectVars
 import rego4k.compiler.RuleMetadata
 import rego4k.compiler.resolution.UniqueNames
 import rego4k.compiler.TEMPLATE_STRING
+import rego4k.compiler.uniqueKeys
 import rego4k.compiler.isPrintCall
 import rego4k.values.Str
 
@@ -244,8 +245,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
             is Ref -> ref(callRecursive(t.head), t.path.map { callRecursive(it) }, location, support)
             is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
             is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
-            // In an object literal with a scalar key two times, the last value replaces the first value, as in OPA.
-            is ObjectTerm -> ObjectTerm(t.entries.associate { it }.map { (k, v) -> callRecursive(k) to callRecursive(v) })
+            is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries, ::renamed).map { (k, v) -> callRecursive(k) to callRecursive(v) })
             is ArrayCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> t.copy(head = h[0], body = b) }
             is SetCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> t.copy(head = h[0], body = b) }
             is ObjectCompr -> comprehension(listOf(t.key, t.value), t.body, location) { h, b -> t.copy(key = h[0], value = h[1], body = b) }

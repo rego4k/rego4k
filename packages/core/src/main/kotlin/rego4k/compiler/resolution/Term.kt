@@ -5,6 +5,7 @@ import rego4k.ast.Expr
 import rego4k.ast.With
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
+import rego4k.compiler.uniqueKeys
 import rego4k.parser.body
 
 // The resolution of terms: vars, refs, calls and comprehensions.
@@ -24,7 +25,7 @@ internal fun Resolver.resolveTerm(term: Term, scope: Scope): Term = DeepRecursiv
         }
         is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
         is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
-        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> callRecursive(k) to callRecursive(v) })
+        is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries) { resolveTerm(it, scope) }.map { (k, v) -> callRecursive(k) to callRecursive(v) })
         is ArrayCompr -> MovedTerms(names, null).let { moved ->
             val head = moved.moveIfEvaluated(t.head)
             comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ArrayCompr(resolveTerm(head, s), b) }

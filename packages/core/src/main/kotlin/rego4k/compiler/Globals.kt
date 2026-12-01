@@ -3,8 +3,10 @@ package rego4k.compiler
 import rego4k.values.Str
 import rego4k.ast.Import
 import rego4k.ast.Module
+import rego4k.ast.traversals.compareTerms
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.compiler.typecheck.errors.text
 import rego4k.errors.RegoException
@@ -43,4 +45,19 @@ internal fun duplicateImports(modules: List<Module>): List<RegoException> = modu
             RegoException(RegoException.COMPILE, "import must not shadow $text", imp.location)
         }
     }
+}
+
+/**
+ * The entries of an object literal, where the keys that are the same name are one key, as in OPA. For example, the keys
+ * `r` and `data.p.r` are one key in `package p`. [name] gives the term of a var or a ref key after the resolution of the
+ * global names. OPA resolves the keys in the order of the terms, so the entry with the last key in that order stays.
+ * It stays at the place of the first entry with the key.
+ */
+internal inline fun uniqueKeys(entries: List<Pair<Term, Term>>, name: (Term) -> Term): List<Pair<Term, Term>> {
+    val kept = LinkedHashMap<Term, Pair<Term, Term>>()
+    for (entry in entries) {
+        val key = entry.first.let { if (it is Var || it is Ref) name(it) else it }
+        kept[key] = kept[key]?.takeIf { compareTerms(entry.first, it.first) < 0 } ?: entry
+    }
+    return kept.values.toList()
 }
