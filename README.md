@@ -232,7 +232,10 @@ In these cases, rego4k gives a different result from OPA, on purpose:
   some divisions of large numbers, with a Go `big.Float` (`arithmetic.go`). `SetString` gives this `big.Float` a
   mantissa of 64 bits, so OPA loses precision. rego4k computes these numbers exactly. For example,
   `round(12345678901234567890123)` is `12345678901234567889920` in OPA. `floor(1e30 + 0.5)` is
-  `1000000000000000000024696061952` in OPA. The two results differ only for numbers of more than 19 significant digits.
+  `1000000000000000000024696061952` in OPA. The two results differ only for a number that a mantissa of 64 bits cannot
+  hold. Such a number has more than 19 significant digits, or an exponent of 28 or more. For example, `ceil(1e28)` is
+  `9999999999999999999731564544` in OPA. `ceil(1e400)` is `10000000000000000000281880683947...` (401 digits) in OPA,
+  and exactly 10 to the power 400 in rego4k.
 - **Regex with `java.util.regex`.** OPA uses Go's RE2 engine. `Builtins.stdlib` uses `java.util.regex`, because it
   has no dependencies. Its syntax, its semantics and its running time are different from RE2. For example, it
   accepts `(?=a)`, it rejects `[[:alpha:]]`, its `$` also matches before a final `\n`, and it backtracks:
@@ -252,6 +255,12 @@ In these cases, rego4k gives a different result from OPA, on purpose:
     example, with `x = "p"`, `some y in {x, "p"}` gives 2 solutions in OPA. In rego4k, a set has no duplicates.
   - If OPA reads a var that an object key of its own pattern binds, for example after `v = {v: 1}`, OPA crashes.
     rego4k gives no solution for that expression, as OPA does, and it does not crash later.
+  - An object term with two keys that become equal has one key and two values in OPA. For example, with `x = "a"`,
+    `o := {"a": 1, x: 2}` gives `{"a": 2}` and `count(o) == 1`, but `o.a` is 1, and `some v in o` gives 1 two times.
+    In rego4k, the later key wins: `o.a` is 2, and `some v in o` gives 2 one time.
+  - If an expression calls `print` and has a `with` value with a comprehension, a local var of the comprehension
+    gets the argument of `print` in the result of the query. For example, `print("p") with input.a as [x | y := 1]`
+    gives the binding `y = ["p"]` in OPA. rego4k gives no binding.
 
 ## Next
 
