@@ -286,3 +286,23 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: unexpected eof token\n\tx <=\n\t   ^"
+- note: "parse-errors/a call and an operator without a right operand is a body that ends early"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nf(1) <\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected eof token\n\tf(1) <\n\t     ^"
+- note: "parse-errors/a call and an operator is a body, not a function"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nf.g(1) < 2\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: rule name conflicts with built-in function"
+- note: "parse-errors/a call with with is a body, not a function"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nf(1) with input as 1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: expressions using with keyword cannot be used for rule head"
+- note: "parse-errors/a call without arguments and an operator is a body"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nf() < 2\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: rule name conflicts with built-in function"

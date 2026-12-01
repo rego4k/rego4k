@@ -136,6 +136,9 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
         if (body == null) {
             if (contains == null && value == null) {
                 if (parens == null) return@Parser fail(cur, "rule")
+                // As in OPA, a call without a value and a body is a body statement. It is a function only if the call is
+                // the whole expression. Thus `f(1) < 2` is a body.
+                if (speculative { expr.parse(input) }?.nextInput?.offset != cur.offset) return@Parser fail(cur, "rule")
                 if (parens.isEmpty()) throw RegoException.parse(loc, "rule argument list must take at least one argument")
             }
             return@Parser Output(listOf(Rule.Defined(head, emptyList(), location = loc, span = Span(input.offset, cur.offset))), cur)
