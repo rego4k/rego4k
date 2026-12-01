@@ -335,10 +335,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - **Many rules:** The checks of the rules of a policy (`RuleConflicts`, `RuleGraph`, `Recursion`, the order of the type
   checker) take a time that grows linearly with the number of rules, and they use loops, not a recursion over a chain of
   rules. `LongInputsTest` compiles 20000 rules, and a chain of 20000 rules (`r0 := r1`, `r1 := r2`, ...).
-- **Limit: the evaluation of a long chain of rules.** The evaluation of a rule that uses another rule is a nested call:
-  about 6.5 KB of stack for each rule of the chain. Thus a stack of 1 MB evaluates a chain of about 150 rules, and a
-  chain of 10000 rules needs about 65 MB. OPA has no such limit, because Go's stacks grow (to a maximum of 1 GB).
-  To evaluate a longer chain, run the query on a thread with a larger stack.
+- **Limit: nested calls that the CPS design needs.** A complete rule or a function calls the continuation at its first
+  value, and then looks for a conflict, as OPA does. Thus an expression that reads a rule or calls a user function
+  needs a nested call, and so does `some x in xs`. Each such nested call uses about 5 KB to 7 KB of stack. On a stack of
+  1 MB, the evaluator does about 150 levels of a chain of rules, and about 100 to 150 expressions that read rules in one
+  body. A chain in a ref path or a template string also stays recursive. OPA has no such limit, because Go's stacks
+  grow (to a maximum of 1 GB). To evaluate more, run the query on a thread with a larger stack.
 - **Deep values:** `JsonReader`, `JsonWriter`, `RegoText` and `Value.compareTo` use loops with a stack, not recursion.
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.
   Thus the stack does not grow with the depth of nesting. `DeepNestingTest` runs a depth of 10000 (OPA's limit) on a
