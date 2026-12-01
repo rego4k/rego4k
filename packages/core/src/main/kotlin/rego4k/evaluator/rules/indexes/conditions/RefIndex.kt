@@ -29,8 +29,14 @@ internal class IndexRef(val root: String, val path: List<Value>, val location: L
  * - A var: the value must be defined. A var other than [ANY] also names the ref (`x := input.a`).
  * - A scalar or an array: the value must match it (see `Level`). An object or a set admits any value.
  * - If [member] is true, the value must be a collection with the scalar [value] as an element (`"a" in input.xs`).
+ * - With a [glob], the value can also be a string that splits into the array [value] (`glob.match`).
  */
-internal class RefIndex(val ref: IndexRef, val value: Term, val member: Boolean = false) {
+internal class RefIndex(
+    val ref: IndexRef,
+    val value: Term,
+    val member: Boolean = false,
+    val glob: GlobSplit? = null,
+) {
     val isVar get() = value is Var
 
     /** True if the value is not a scalar, so that a level cannot key it among its alternatives (OPA's `isComposite`). */

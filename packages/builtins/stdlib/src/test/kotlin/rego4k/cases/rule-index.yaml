@@ -1293,3 +1293,98 @@ cases:
   query: "x := data.p.r"
   strict_error: true
   want_result: []
+- note: "rule-index/glob/a glob pattern excludes a rule"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	glob.match("a.*", [], input.g)
+    }
+  input: {"g": "b.c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/glob/a glob pattern keeps a rule"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	glob.match("a.*", [], input.g)
+    }
+  input: {"g": "a.c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/glob/the segments must have the same number"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	glob.match("a.*", [], input.g)
+    }
+  input: {"g": "a.c.d"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/glob/the delimiters of the call split the value"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	glob.match("a:*", [":"], input.g)
+    }
+  input: {"g": "b:c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/glob/a pattern with a special character is not indexed"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	glob.match("a?.*", [], input.g)
+    }
+  input: {"g": "b.c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/glob/an arg of a function"
+  modules:
+  - |
+    package p
+
+    f(x) if {
+    	1 / 0 == 1
+    	glob.match("a.*", [], x)
+    }
+  query: "x := data.p.f(\"b.c\")"
+  strict_error: true
+  want_result: []
+- note: "rule-index/glob/the segments of a string match the array condition of another rule"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	input.g == ["b", "c"]
+    }
+
+    r if glob.match("x.*", [], input.g)
+  input: {"g": "b.c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"

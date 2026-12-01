@@ -61,6 +61,7 @@ internal class RefIndices(
         val operands = t.args
         when (t.opName to operands.size) {
             "eq" to 2 -> if (!updateEqWildcardRef(operands[0], operands[1], constants)) updateEq(operands[0], operands[1], constants)
+            "glob.match" to 3 -> updateGlobMatch(operands)
             "internal.member_2" to 2 -> updateMember(operands[0], operands[1], constants)
         }
     }

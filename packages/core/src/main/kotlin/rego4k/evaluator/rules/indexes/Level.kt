@@ -2,6 +2,7 @@ package rego4k.evaluator.rules.indexes
 
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.evaluator.rules.indexes.conditions.GlobSplit
 import rego4k.evaluator.rules.indexes.conditions.IndexRef
 import rego4k.evaluator.rules.indexes.conditions.RefIndex
 import rego4k.evaluator.rules.indexes.conditions.elements
@@ -27,6 +28,8 @@ internal class Level(private val ref: IndexRef) {
     /** The nodes of the rules that need an element of a collection (`"a" in input.xs`), by the element. */
     private val members = HashMap<Value, TrieNode>()
 
+    private val globs = mutableListOf<GlobSplit>()
+
     /** The nodes where the alternative values of a rule meet again (see [insertAlternatives]), by value. */
     private val alternatives = HashMap<Value, MutableList<TrieNode>>()
     private val memberAlternatives = HashMap<Value, MutableList<TrieNode>>()
@@ -36,6 +39,7 @@ internal class Level(private val ref: IndexRef) {
 
     /** The node that a path with the condition [index] on [ref] continues from (OPA's `insertInto`). */
     fun insert(index: RefIndex): TrieNode {
+        index.glob?.let { if (it !in globs) globs += it }
         return if (index.member) members.getOrPut(scalarOf(index.value)!!) { TrieNode() } else insertValue(index.value)
     }
 
@@ -56,6 +60,7 @@ internal class Level(private val ref: IndexRef) {
     fun insertAlternatives(values: List<RefIndex>): TrieNode {
         val converge = TrieNode()
         for (index in values) {
+            index.glob?.let { if (it !in globs) globs += it }
             val keys = if (index.member) memberAlternatives else alternatives
             keys.getOrPut(scalarOf(index.value)!!) { mutableListOf() } += converge
         }
@@ -72,6 +77,7 @@ internal class Level(private val ref: IndexRef) {
         any?.traverse(resolve, hits)
         traverseValue(value, resolve, hits)
         if (members.isNotEmpty() || memberAlternatives.isNotEmpty()) traverseMembers(value, resolve, hits)
+        for (glob in globs) glob.segments(value)?.let { array?.traverse(it, 0, resolve, hits) }
     }
 
     /** OPA's `traverseMembers`: each scalar element of a collection reaches the nodes of its member conditions. */
@@ -91,4 +97,3 @@ internal class Level(private val ref: IndexRef) {
         alternatives[scalar]?.forEach { it.traverse(resolve, hits) }
     }
 }
-

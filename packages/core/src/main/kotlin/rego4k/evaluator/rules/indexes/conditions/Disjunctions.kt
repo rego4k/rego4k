@@ -78,7 +78,7 @@ private fun RefIndices.indexApart(domains: Map<String, Binding>, update: (RefInd
     update(s)
     val alts = s.paths()
     if (alts.size == 1 && alts[0].isEmpty()) return Operand(emptyList(), s.memberships)
-    return Operand(alts.map { alt -> alt.map { if (it.isVar) RefIndex(it.ref, ANY) else it } }, s.memberships)
+    return Operand(alts.map { alt -> alt.map { if (it.isVar) RefIndex(it.ref, ANY, glob = it.glob) else it } }, s.memberships)
 }
 
 /**
