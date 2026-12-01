@@ -49,7 +49,18 @@ internal class Safety(val arity: (String) -> Int?) {
         val usage = HashMap<String, Int>()
         body.forEach { e -> mutableSetOf<String>().also { allVars(e, it) }.forEach { usage.merge(it, 1, Int::plus) } }
         while (remaining.isNotEmpty()) {
-            val next = firstSafe(remaining, bound, usage) ?: withClosuresAsLocal { firstSafe(remaining, bound, usage) }
+            // As in OPA, a pass adds each expression that is safe, in the order of the body. Then the next pass starts.
+            val before = out.size
+            val pass = remaining.iterator()
+            while (pass.hasNext()) {
+                val e = pass.next()
+                val vars = safeOutputs(e, bound, usage) ?: continue
+                pass.remove()
+                outputs += vars
+                out += e
+            }
+            if (out.size > before) continue
+            val next = withClosuresAsLocal { firstSafe(remaining, bound, usage) }
             if (next == null) {
                 val unsafe = mutableSetOf<String>()
                 remaining.forEach { allVars(it, unsafe) }

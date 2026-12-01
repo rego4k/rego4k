@@ -1,0 +1,27 @@
+# The order of the expressions of a body for safety (`reorderBodyForSafety` in OPA). OPA examines the body in passes.
+# A pass adds each expression that is safe, in the order of the body. An expression that waits for a var comes after
+# the expressions of the same pass, also after the expressions that do not need the var.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "safetyorder/an expression that waits in a rule"
+  modules:
+  - |
+    package p
+
+    r if { z = 1 / (y - 1); y = 1; false }
+  query: "data.p.r"
+  strict_error: true
+  want_result: []
+- note: "safetyorder/an expression that waits in a comprehension"
+  query: "x := [z | z = 1 / (y - 1); y = 1; false]"
+  strict_error: true
+  want_result: [{"x": []}]
+- note: "safetyorder/two passes"
+  modules:
+  - |
+    package p
+
+    r if { z = 1 / (w - 1); w = y; y = 1; false }
+  query: "data.p.r"
+  strict_error: true
+  want_result: []

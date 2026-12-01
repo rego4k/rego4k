@@ -281,6 +281,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       Thus `not input.x < 5` is undefined if `input.x` is undefined. It moves the calls before the safety order,
       and the refs after it. A module that enables `not { }` keeps these terms in the `not`, as OPA does.
   - `safety/`: `Safety.kt` orders each body so that an expression comes after the expressions that bind its vars.
+    As in OPA, it makes passes over the body. A pass adds each expression that is safe, in the order of the body.
     `Outputs.kt` gives the vars that an expression binds. `Evaluable.kt` tells if a term can be evaluated.
     The rule for "can be evaluated" is in `ast/traversals/Evaluable.kt`. The evaluator uses the same rule
     (`canEval`) to order the terms of a list. Thus the two cannot disagree.
