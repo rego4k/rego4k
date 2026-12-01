@@ -60,9 +60,12 @@ internal fun Grammar.binaryOperators(
 /**
  * `-1` or `-x`. As in OPA, whitespace can come after the `-`, and only a number or a ref that starts with a var
  * can come after it. A negative number is a number literal: `- 1` is `-1`. For a ref, the parser makes `minus(0, x)`.
+ *
+ * At the end of the source, this parser records its failure for the error message. parser4k's `oneOf` does not try its
+ * parsers there, so they record no failure.
  */
 internal val Grammar.unary: Parser<Term> by parser {
-    oneOf(
+    val unary = oneOf(
         postfixTerm,
         Parser { input ->
             val minus = inOrder(char('-'), space).parse(input) ?: return@Parser null
@@ -76,4 +79,5 @@ internal val Grammar.unary: Parser<Term> by parser {
             }
         },
     )
+    Parser { input -> if (input.offset == src.length) fail(input, "term") else unary.parse(input) }
 }
