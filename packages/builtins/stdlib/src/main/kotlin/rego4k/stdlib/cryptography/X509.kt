@@ -6,7 +6,9 @@ import rego4k.types.ArrayType
 import java.math.BigInteger
 import java.security.interfaces.RSAPrivateCrtKey
 import java.security.cert.X509Certificate
+import java.time.Instant
 import java.util.Base64
+import java.util.Date
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.encodings.Base64 as GoBase64
@@ -55,12 +57,13 @@ internal object X509 {
     private fun javaCerts(certs: List<Certificate>): List<X509Certificate>? =
         try { certs.map { Keys.parseCertificate(it.raw) } } catch (e: CertificateException) { null }
 
-    private fun verifyChain(certs: List<X509Certificate>): Boolean {
+    /** The chain [certs] with the leaf first is valid at the [timestamp] of the query, and each certificate is signed by the next. */
+    private fun verifyChain(certs: List<X509Certificate>, timestamp: Instant): Boolean {
         if (certs.isEmpty()) return false
         return try {
             for (i in certs.indices) {
                 val c = certs[i]
-                c.checkValidity()
+                c.checkValidity(Date.from(timestamp))
                 val issuer = if (i + 1 < certs.size) certs[i + 1] else c
                 c.verify(issuer.publicKey)
             }
@@ -102,7 +105,7 @@ internal object X509 {
             val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@Pure Arr(listOf(Bool.FALSE, Arr.EMPTY)) }
             // The input has the root first and the leaf last. The builtin reports the verified chain with the leaf first, as Go's `Verify` does.
             val chain = certs.reversed()
-            if (javaCerts(chain)?.let { verifyChain(it) } == true) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) }))) else Arr(listOf(Bool.FALSE, Arr.EMPTY))
+            if (javaCerts(chain)?.let { verifyChain(it, timestamp) } == true) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) }))) else Arr(listOf(Bool.FALSE, Arr.EMPTY))
         },
         Builtin.Pure("crypto.x509.parse_and_verify_certificates_with_options", Type.function("certs" to ScalarType.STRING, "options" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))), null))) { args ->
             val input = args.str(0)
@@ -111,7 +114,7 @@ internal object X509 {
             val verifyOptions = VerifyOptions.of(options)
             // The input has the root first and the leaf last, and at least 2 certificates.
             val chain = certs.reversed()
-            if (certs.size >= 2 && javaCerts(chain)?.let { VerifyOptions.verify(it, verifyOptions) } == true) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) })))
+            if (certs.size >= 2 && javaCerts(chain)?.let { VerifyOptions.verify(it, verifyOptions, timestamp) } == true) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) })))
             else Arr(listOf(Bool.FALSE, Arr.EMPTY))
         },
         Builtin.Pure("crypto.x509.parse_certificate_request", Type.function("csr" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->

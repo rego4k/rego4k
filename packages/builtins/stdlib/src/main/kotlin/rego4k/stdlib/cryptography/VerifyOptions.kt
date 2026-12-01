@@ -1,6 +1,7 @@
 package rego4k.stdlib.cryptography
 
 import java.security.cert.X509Certificate
+import java.time.Instant
 import java.util.Date
 import rego4k.builtins.*
 import rego4k.values.*
@@ -75,10 +76,11 @@ internal class VerifyOptions(val dnsName: String, val currentTime: Date?, val ke
         /**
          * Go's `Certificate.Verify` for a chain with the leaf first and the root last: each certificate is valid at
          * the time, each is signed by the next, the leaf matches the DNS name, and one requested usage is allowed by
-         * each certificate. Without requested usages, Go requests server authentication.
+         * each certificate. Without requested usages, Go requests server authentication. Without a time in the [options],
+         * the time is the [timestamp] of the query.
          */
-        fun verify(chain: List<X509Certificate>, options: VerifyOptions): Boolean = try {
-            val time = options.currentTime ?: Date()
+        fun verify(chain: List<X509Certificate>, options: VerifyOptions, timestamp: Instant): Boolean = try {
+            val time = options.currentTime ?: Date.from(timestamp)
             chain.forEachIndexed { i, cert ->
                 cert.checkValidity(time)
                 cert.verify(chain.getOrElse(i + 1) { cert }.publicKey)
