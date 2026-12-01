@@ -264,8 +264,11 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     private fun templateCall(t: TemplateString): Call = Call(TEMPLATE_STRING, listOf(ArrayTerm(t.parts.map { part ->
         when (part) {
             is Var -> SetTerm(listOf(part))
-            is Term -> fresh(part).let { x -> SetCompr(x, listOf(eq(x, part, null))) }
-            is Expr -> fresh(t).let { x -> SetCompr(x, listOf(eq(x, (part.kind as TermExpr).term, part.location).copy(with = part.with))) }
+            // OPA makes a new term of a call, without a location.
+            is Term -> fresh(part).let { x -> SetCompr(x, listOf(eq(x, part, null)), if (part is Call) null else part.location) }
+            is Expr -> (part.kind as TermExpr).term.let { term ->
+                fresh(t).let { x -> SetCompr(x, listOf(eq(x, term, part.location).copy(with = part.with)), if (term is Call) null else term.location) }
+            }
             else -> Scalar(Str(part as String))
         }
     })), null)

@@ -1,0 +1,93 @@
+# The parts of template strings. A part that is not a var must use only the vars that its body binds
+# (`rewriteTemplateStrings` in OPA). Else the error is "var x is undeclared".
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "templatevars/a var part is unsafe"
+  modules:
+  - |
+    package p
+
+    r := x if x := $"{unbound}"
+  query: "data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "1 error occurred: test-0.rego:3: rego_unsafe_var_error: var unbound is unsafe"
+- note: "templatevars/a var in an object part is undeclared"
+  modules:
+  - |
+    package p
+
+    r := x if x := $"{{null: unbound}}"
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: test-0.rego:3: rego_compile_error: var unbound is undeclared"
+- note: "templatevars/a var in a call part is undeclared without a location"
+  modules:
+  - |
+    package p
+
+    r if { x := $"{y + 1}" }
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: rego_compile_error: var y is undeclared"
+- note: "templatevars/a var that the body binds later"
+  modules:
+  - |
+    package p
+
+    r := x if { x := $"{[y]}"; y := 1 }
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: test-0.rego:3: rego_compile_error: var y referenced above"
+- note: "templatevars/a var of a comprehension part"
+  modules:
+  - |
+    package p
+
+    r if { x := $"{[y | y := 1]}" }
+  query: "data.p"
+  want_result: [{}]
+- note: "templatevars/a parameter of a function"
+  modules:
+  - |
+    package p
+
+    f(a) := $"{[a]}"
+
+    r := f(1)
+  query: "data.p"
+  want_result: [{}]
+- note: "templatevars/two vars in a part"
+  modules:
+  - |
+    package p
+
+    r if { x := $"{[b, a]}" }
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: var a is undeclared\ntest-0.rego:3: rego_compile_error: var b is undeclared"
+- note: "templatevars/a part in a comprehension"
+  modules:
+  - |
+    package p
+
+    r if { x := [z | some z in [1]; $"{[z, w]}"] }
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "3 errors occurred:\ntest-0.rego:3: rego_compile_error: var w is undeclared\ntest-0.rego:3: rego_compile_error: var w is undeclared\ntest-0.rego:3: rego_compile_error: var z is undeclared"
+- note: "templatevars/a part in every"
+  modules:
+  - |
+    package p
+
+    r if { every k, v in [1] { $"{[k, v, w]}" } }
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "4 errors occurred:\ntest-0.rego:3: rego_compile_error: var k is undeclared\ntest-0.rego:3: rego_compile_error: var v is undeclared\ntest-0.rego:3: rego_compile_error: var w is undeclared\ntest-0.rego:3: rego_compile_error: var w is undeclared"
+- note: "templatevars/a query"
+  query: "x := $\"{[y]}\""
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: 1:9: rego_compile_error: var y is undeclared"
+- note: "templatevars/a query that binds the var"
+  query: "x := $\"{[y]}\"; y := 1"
+  want_error_code: rego_compile_error
+  want_error: "1 error occurred: 1:16: rego_compile_error: var y referenced above"

@@ -15,6 +15,7 @@ import rego4k.compiler.checks.safevars.UnsafeVars
 import rego4k.compiler.checks.safevars.DynamicTerms
 import rego4k.compiler.checks.safevars.Expansion
 import rego4k.compiler.checks.safevars.PrintCalls
+import rego4k.compiler.checks.safevars.TemplateStrings
 import rego4k.compiler.typecheck.Dependents
 import rego4k.compiler.typecheck.RuleTypes
 import rego4k.compiler.typecheck.TypedRule
@@ -56,8 +57,8 @@ internal val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_
  * A stage with an error stops the compile, and the compile throws all its errors (`checks/Errors.kt`):
  * 1. It examines the names of the imports of each module (`duplicateImports` in `Globals.kt`). These errors do not stop the
  *    compile. Then it examines the declarations of local vars (`checks/LocalVars.kt`).
- * 2. It does the rewrites of OPA (`checks/safevars/Expansion.kt`), and examines the arguments of `print`
- *    (`checks/safevars/PrintCalls.kt`).
+ * 2. It does the rewrites of OPA (`checks/safevars/Expansion.kt`). Then it examines the parts of template strings
+ *    (`checks/safevars/TemplateStrings.kt`), and then the arguments of `print` (`checks/safevars/PrintCalls.kt`).
  * 3. It examines the targets of the `with` modifiers (`checks/WithTargets.kt`).
  * 4. It examines the conflicts of rules (`checks/RuleConflicts.kt`).
  * 5. For each rule, it resolves the names (`resolution/`): globals become refs, and locals get unique names.
@@ -101,6 +102,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
                 .also { subjects += expansion.subjects }
         }
         val defined = branches.mapNotNull { (_, r) -> r as? Rule.Defined }
+        errors.stage(defined.flatMap { TemplateStrings(arity).check(it) })
         errors.stage(defined.flatMap { PrintCalls(arity).check(it) })
         errors.stage(metadata.errors)
         val rulePaths = modules.flatMap { m -> m.rules.map { packagePath(m.pkg) + headPath(it.head.ref).first } }.toSet()
@@ -166,6 +168,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         val arity = { name: String -> policy.functionArity(name) ?: builtinArity(name) }
         val expansion = Expansion(emptyMap(), names, arity)
         val expanded = expansion.query(body)
+        throwAll(TemplateStrings(arity).check(expanded))
         throwAll(PrintCalls(arity).check(expanded))
         throwAll(WithTargets({ policy.root.find(it)?.rules?.isNotEmpty() == true }, builtinNames, generative).check(body))
         val resolved = runCatching { Resolver(emptyMap(), arity, names).resolveQuery(body) }
