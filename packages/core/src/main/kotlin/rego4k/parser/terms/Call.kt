@@ -48,7 +48,7 @@ internal fun Grammar.binaryOperators(
             val afterOp = op.nextInput
             if (symbol == "|" && afterOp.offset < afterOp.value.length && afterOp.value[afterOp.offset] == '|') continue // `||` is not `|`
             val right = inOrder(space, operand).parse(afterOp) ?: continue
-            left = call(name, listOf(left, right.payload.second), location(at.offset))
+            left = call(name, listOf(left, right.payload.second), location(input.offset))
             cur = right.nextInput
             continue@next
         }

@@ -42,7 +42,7 @@ internal val Grammar.postfixTerm: Parser<Term> by parser {
                 is Suffix.Args -> {
                     val op = callOperator(t) ?: return@Parser fail(cur, "call operator")
                     if (op.path.isEmpty() && (op.head as Var).name == "set" && sx.args.isEmpty()) SetTerm(emptyList())
-                    else Call(op, sx.args, location(sx.offset))
+                    else Call(op, sx.args, location(input.offset))
                 }
             }
             cur = s.nextInput
@@ -70,20 +70,15 @@ internal val Grammar.refTerm: Parser<Ref> by parser {
 private sealed interface Suffix {
     /** `.name` or `[term]`. */
     data class Path(val term: Term) : Suffix
-    /** `(args)`, at [offset]. */
-    data class Args(val args: List<Term>, val offset: Int) : Suffix
+    /** `(args)`. */
+    data class Args(val args: List<Term>) : Suffix
 }
 
 private val Grammar.suffix: Parser<Suffix> by parser {
     oneOf(
         inOrder(char('.'), anyWord).map { (_, name) -> Suffix.Path(Scalar(Str(name))) },
         inOrder(char('['), space, ref { infixTerm }, space, token("]")).map { (_, _, key, _, _) -> Suffix.Path(key) },
-        Parser { input ->
-            inOrder(char('('), space, commaList(ref { term }), space, token(")")).parse(input)?.let { out ->
-                val (_, _, args, _, _) = out.payload
-                Output(Suffix.Args(args, input.offset), out.nextInput)
-            }
-        },
+        inOrder(char('('), space, commaList(ref { term }), space, token(")")).map { (_, _, args, _, _) -> Suffix.Args(args) },
     )
 }
 

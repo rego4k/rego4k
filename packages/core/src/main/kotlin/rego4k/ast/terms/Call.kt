@@ -17,6 +17,8 @@ import rego4k.ast.sources.Location
  * -x                      # Call(Ref(minus), [0, x])
  * split(s, "/", parts)    # Call(Ref(split), [s, "/", parts]): an extra argument receives the result
  * ```
+ *
+ * As in OPA, the [location] of a call is the start of its term: the operator of `count(xs)`, and the left operand of `a + b`.
  */
 data class Call(val op: Ref, val args: List<Term>, val location: Location? = null) : Term {
     /** The dotted name of the operator, for example `"count"`, `"plus"` or `"data.lib.check"`. */

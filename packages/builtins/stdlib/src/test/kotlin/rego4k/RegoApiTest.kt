@@ -87,4 +87,15 @@ class RegoApiTest {
         val e = assertThrows<RegoException> { policy.query("x := 1; [y, z] == [1, x]") }
         assertEquals("1:9: rego_unsafe_var_error: var y is unsafe", e.fullMessage)
     }
+
+    @Test
+    fun `an error of a call is at the start of the call, as in OPA`() {
+        val source = "package p\nr := y if {\n  y := input.x\n    / 0\n}\ns := count(\n  input.x)\n"
+        val p = Rego(Builtins.stdlib).compile(mapOf(RegoFileName("p.rego") to RegoFile(source)))
+        val input = Obj.of("x" to Num(3))
+        val div = assertThrows<RegoException> { p.query("x := data.p.r", input = input, strictBuiltinErrors = true) }
+        assertEquals("p.rego:3: eval_builtin_error: div: divide by zero", div.fullMessage)
+        val count = assertThrows<RegoException> { p.query("x := data.p.s", input = input, strictBuiltinErrors = true) }
+        assertEquals("p.rego:6", count.location.toString())
+    }
 }
