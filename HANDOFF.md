@@ -569,12 +569,20 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - **Long collections:** `evalList`, `unifyItems` and `unifyPairs` use a loop for each element that binds no var and
   gives one value, and a nested call only for the other elements. Thus the stack does not grow with the size of a
   collection. The search for the next term continues from the last term, so the loop is linear in the size.
-  `LargeCollectionsTest` runs 100000 elements on a stack of 512 KB, with a time limit of 5 s.
+  `LargeCollectionsTest` runs 100000 elements on a stack of 512 KB, and fails if the time is not linear (see below).
 - **Long bodies:** `evalBody` evaluates one expression, and calls itself for the next expression in
   the continuation. The trampoline keeps the stack small (see "Deep evaluations"). An expression with `with` modifiers
   runs in the context of its modifiers, and the expressions after it run in the context of the body. `LongInputsTest`
-  runs a rule body and a query of 20000 expressions on a stack of 512 KB, with a time limit of 5 s. Thus it fails if a
-  step becomes quadratic.
+  runs a rule body and a query of 20000 expressions on a stack of 512 KB. It fails if a step becomes quadratic.
+- **Linear time in the tests:** the tests of long inputs (`onSmallStackInLinearTime` in stdlib, and the
+  `LongInputsTest` of `rego4k-lsp`) run each case for the size n / 10 two times (the first run warms the JIT compiler),
+  then for the size n. A case fails if n takes more than 30 times as long as n / 10, and more than 1 s. A linear step
+  gives a ratio of about 10, a quadratic step about 100. A busy machine makes both times longer, so it does not fail
+  the tests. Before, a fixed limit of 5 s failed sometimes at a load of 19 to 36 on 12 cores.
+  - Measured at a load of 23 to 34: the ratios were 2.5 to 13 for the runs of more than 1 s. With a deliberate
+    quadratic loop over the source text in `RegoParser`, 18 cases of stdlib failed (for example 12912 ms for 100000
+    elements and 276 ms for 10000), and the `LongInputsTest` of `rego4k-lsp` failed (107419 ms and 1477 ms). The cases
+    where the quadratic loop was a small part of the time passed: the test finds a step that dominates the time.
 - **Deep terms:** The parser makes a tree of calls for a chain of operators: `1 + 1 + ... + 1` with 20000 operands is
   19999 levels deep. The compiler steps that read the terms of the source use `DeepRecursiveFunction` or a loop with a
   stack (`LocalVars`, `Expansion`, `FunctionCalls`, the resolution, `Nodes.kt` and `collectVars`). The walk over the names
@@ -585,7 +593,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   also in a ref path and in a template string.
 - **Nested terms:** `LongInputsTest` parses each kind of brackets, comprehensions and template strings nested 10000
   levels deep on a stack of 512 KB (see `Nesting` in the parser notes). It also parses each kind nested 30 levels deep
-  in less than 1 s. Thus it fails if the time of the parse grows exponentially with the depth again. An object key
+  in less than 10 s (a parse that doubles its time with each level takes minutes). Thus it fails if the time of the
+  parse grows exponentially with the depth again. An object key
   nested 10000 levels deep still overflows the stack: the parser puts the keys in a map, and the hash of a term is a
   recursion over the term.
   - The compiler cannot compile all of these terms yet. Some of its steps are a recursion over nested collections and

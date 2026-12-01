@@ -9,13 +9,16 @@ import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.time.Duration
 
-/** RE2 matches in linear time. `java.util.regex` backtracks: it does not finish this match in 60 s. OPA takes 10 ms. */
+/**
+ * RE2 matches in linear time. `java.util.regex` backtracks: it does not finish this match in 60 s. OPA takes 10 ms.
+ * The limit is 10 s, so that a slow or busy machine does not fail the test.
+ */
 class LinearTimeTest {
     @Test
-    fun `a pattern that backtracks in java util regex finishes in less than 1 s`() {
+    fun `a pattern that backtracks in java util regex finishes in less than 10 s`() {
         val policy = Rego(Builtins.stdlib + Builtins.re2).compile(emptyMap())
         val input = Obj.of("text" to Str("a".repeat(52) + "b"))
-        assertTimeoutPreemptively(Duration.ofSeconds(1)) {
+        assertTimeoutPreemptively(Duration.ofSeconds(10)) {
             assertEquals(Bool.FALSE, policy.eval("regex.match(`^(.*a){12}$`, input.text)", input))
         }
     }
