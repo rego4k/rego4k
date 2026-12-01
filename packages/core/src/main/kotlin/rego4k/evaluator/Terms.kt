@@ -160,6 +160,22 @@ internal fun knownValue(t: Term, env: Env): Value? = when (t) {
     else -> null
 }
 
+/**
+ * The value of [t] if it has one without an evaluation: a constant, a bound var, or a collection of these. If not, null.
+ *
+ * ```rego
+ * [1, {"a": x}]     # [1, {"a": 2}] if x is 2
+ * [1, input.a]      # null: a ref needs an evaluation
+ * ```
+ */
+internal fun constantValue(t: Term, env: Env): Value? = when (t) {
+    is Scalar, is Var -> knownValue(t, env)
+    is ArrayTerm -> Arr(t.items.map { constantValue(it, env) ?: return null })
+    is SetTerm -> SetV(t.items.map { constantValue(it, env) ?: return null })
+    is ObjectTerm -> Obj(t.entries.map { (constantValue(it.first, env) ?: return null) to (constantValue(it.second, env) ?: return null) })
+    else -> null
+}
+
 /** The part of [evalList] for a list with a term that is not a constant or a bound var. */
 private suspend fun Evaluator.evalTerms(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
     val values = arrayOfNulls<Value>(terms.size)

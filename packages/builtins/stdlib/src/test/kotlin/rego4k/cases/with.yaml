@@ -273,6 +273,45 @@ cases:
     r := 2
   query: "x := [y | y := input with input.a as data.p.r with input as 3]"
   want_result: [{"x": [3]}]
+# OPA's rule index does not evaluate a lazy value. A ref of the value is defined, but equal to no constant.
+- note: "with/the rule index does not evaluate a lazy ref"
+  modules:
+  - |
+    package p
+
+    r := 1 if input.x == 1
+    r := 2 if input.x == 2
+  data: {"d":{"a":1}}
+  query: "y := [z | z := data.p.r with input.x as data.d.a]"
+  want_result: [{"y": []}]
+- note: "with/the rule index finds a lazy ref defined"
+  modules:
+  - |
+    package p
+
+    s := 7 if input.x
+  data: {"d":{"a":1}}
+  query: "y := [z | z := data.p.s with input.x as data.d.a]"
+  want_result: [{"y": [7]}]
+- note: "with/the rule index does not evaluate a lazy ref, so its error does not occur"
+  modules:
+  - |
+    package p
+
+    r := 1 if input.x == 1
+    boom := 1
+    boom := 2
+  query: "y := [z | z := data.p.r with input.x as data.p.boom]"
+  want_result: [{"y": []}]
+- note: "with/the rule index does not evaluate a lazy data ref"
+  modules:
+  - |
+    package p
+
+    q := 1 if data.q.x == 1
+  data: {"d":{"a":1}}
+  query: "y := [z | z := data.p.q with data.q.x as data.d.a]"
+  want_result: [{"y": []}]
 # As OPA does, the calls of all the with values of an expression come before the other with values.
 - note: "with/the calls of the with values come first, in a query"
   modules:

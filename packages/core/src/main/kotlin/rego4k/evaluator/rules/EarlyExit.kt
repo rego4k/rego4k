@@ -3,6 +3,8 @@ package rego4k.evaluator.rules
 import rego4k.ast.terms.*
 import rego4k.ast.Rule
 import rego4k.values.*
+import rego4k.evaluator.constantValue
+import rego4k.evaluator.contexts.Env
 
 /**
  * Returns true if the evaluator can stop at the first solution of the [branches] of complete rules or functions, as OPA
@@ -19,15 +21,7 @@ import rego4k.values.*
  * ```
  */
 internal fun earlyExit(branches: List<List<Rule.Defined>>): Boolean {
-    val values = branches.flatten().map { constantValue(it.head.value ?: Scalar(Bool.TRUE)) }
+    val env = Env()
+    val values = branches.flatten().map { constantValue(it.head.value ?: Scalar(Bool.TRUE), env) }
     return values.all { it != null } && values.distinct().size <= 1
-}
-
-/** The value of [t] if it is a constant: a scalar, or a collection of constants. If not, null. */
-private fun constantValue(t: Term): Value? = when (t) {
-    is Scalar -> t.value
-    is ArrayTerm -> Arr(t.items.map { constantValue(it) ?: return null })
-    is SetTerm -> SetV(t.items.map { constantValue(it) ?: return null })
-    is ObjectTerm -> Obj(t.entries.map { (constantValue(it.first) ?: return null) to (constantValue(it.second) ?: return null) })
-    else -> null
 }

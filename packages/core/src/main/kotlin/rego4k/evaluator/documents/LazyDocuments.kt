@@ -3,8 +3,10 @@ package rego4k.evaluator.documents
 import rego4k.ast.terms.*
 import rego4k.values.Num
 import rego4k.values.Value
+import rego4k.values.index
 import rego4k.evaluator.Evaluator
 import rego4k.evaluator.evalTerm
+import rego4k.evaluator.constantValue
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.LazyOverride
 
@@ -94,6 +96,51 @@ private suspend fun Evaluator.evaluate(lazy: LazyOverride, ctx: Ctx): Value? {
         ctx.query.lazyInProgress.remove(lazy)
     }
 }
+
+/**
+ * Returns true if a read along [keys] meets the target [path] of a lazy override: the read is at the target, above it
+ * or below it. A key is null if it is not known before the read. It agrees with each key of the path.
+ */
+internal fun meets(path: List<Value>, keys: List<Value?>) = path.zip(keys).all { (p, key) -> key == null || key == p }
+
+/**
+ * The term that OPA's rule index finds at [keys] of [root] (`input` or `data`) in [ctx], where a lazy override of
+ * [root] [meets] the read, or null if the read is undefined. The index does not evaluate the lazy value:
+ * - It finds a ref or a comprehension of the value as a term, which is defined, but equal to no constant.
+ * - It finds a constant part of the value as a [Scalar] with its value.
+ * - Above the target, it finds objects that hold the value.
+ *
+ * ```rego
+ * r := 1 if input.x == 1
+ * [y | y := r with input.x as data.d.a]          # []: the index finds the ref data.d.a, which is not equal to 1
+ * [y | y := r with input as {"x": 1, "y": data.nope}]  # [1]: the index finds the constant 1
+ * ```
+ */
+internal fun indexTerm(root: String, keys: List<Value>, ctx: Ctx): Term? {
+    val lazy = ctx.lazyOverrides.first { it.root == root && meets(it.path, keys) }
+    if (keys.size < lazy.path.size) return makeTree(lazy.path.subList(keys.size, lazy.path.size), lazy.term)
+    var t = lazy.term
+    for (key in keys.subList(lazy.path.size, keys.size)) t = part(lazy, t, key) ?: return null
+    return constantValue(t, lazy.env)?.let(::Scalar) ?: t
+}
+
+/**
+ * The part at [key] of the part [t] of the value of [lazy], as OPA finds it in the term (`Find`), or null if there is
+ * none. In an object, a key term must be equal to [key]: a key term with a ref is equal to no key. A constant gives
+ * the part of its value. A ref or a comprehension has no parts.
+ */
+private fun part(lazy: LazyOverride, t: Term, key: Value): Term? {
+    constantValue(t, lazy.env)?.let { return it.index(key)?.let(::Scalar) }
+    return when (t) {
+        is ObjectTerm -> t.entries.firstOrNull { (k, _) -> constantValue(k, lazy.env) == key }?.second
+        is ArrayTerm -> (key as? Num)?.toIntOrNull()?.let { t.items.getOrNull(it) }
+        is SetTerm -> t.items.firstOrNull { constantValue(it, lazy.env) == key }
+        else -> null
+    }
+}
+
+/** The term [t] in objects along [keys], as OPA makes the parts of a document above the target of a `with` (`makeTree`). */
+private fun makeTree(keys: List<Value>, t: Term): Term = keys.foldRight(t) { key, child -> ObjectTerm(listOf(Scalar(key) to child)) }
 
 /** Returns true if the `with` value [t] has a ref or a comprehension. Then it is lazy: see [LazyOverride]. */
 internal fun isLazy(t: Term): Boolean = when (t) {

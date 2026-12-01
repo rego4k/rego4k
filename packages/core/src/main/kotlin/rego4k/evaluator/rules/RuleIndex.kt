@@ -8,7 +8,8 @@ import rego4k.ast.traversals.terms
 import rego4k.evaluator.Evaluator
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.documents.baseDoc
-import rego4k.evaluator.documents.readLazy
+import rego4k.evaluator.documents.indexTerm
+import rego4k.evaluator.documents.meets
 import rego4k.parser.body
 import rego4k.values.Num
 import rego4k.values.Str
@@ -38,7 +39,7 @@ import rego4k.values.index
  * # With input.role = "user", OPA does not evaluate the rule, so the error of 1 / 0 does not occur.
  * ```
  */
-internal suspend fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value>?, ctx: Ctx): Boolean {
+internal fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value>?, ctx: Ctx): Boolean {
     if (branch.terms().any { it is Call && it.opName == "print" }) return true
     val names = HashMap<String, IndexRef>()
     val constants = HashMap<String, Value>()
@@ -60,7 +61,7 @@ internal suspend fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value
         if (e.with.isNotEmpty()) continue
         if (t is Ref) {
             val ref = indexRef(t)
-            if (ref != null && resolve(ref, args, ctx) == null) return false
+            if (ref != null && !holds(ref, null, args, ctx)) return false
             continue
         }
         if (t !is Call || t.args.size != 2 || t.opName !in setOf("eq", "assign", "equal")) continue
@@ -68,11 +69,11 @@ internal suspend fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value
             val ref = indexRef(a)
             val value = constant(b)
             if (ref != null && value != null) {
-                if (resolve(ref, args, ctx) != value) return false
+                if (!holds(ref, value, args, ctx)) return false
                 break
             }
             if (ref != null && b is Var) {
-                if (resolve(ref, args, ctx) == null) return false
+                if (!holds(ref, null, args, ctx)) return false
                 if (t.opName != "equal") names.putIfAbsent(b.name, ref)
                 break
             }
@@ -87,7 +88,7 @@ internal suspend fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value
  * with [args] (null for rules). A rule with no candidate branch is not in the list. An excluded branch is not
  * evaluated, and the next `else` branch takes its place, as in OPA (`baseDocEqIndex.gather`).
  */
-internal suspend fun Evaluator.candidates(rules: List<CompiledRule>, args: List<Value>?, ctx: Ctx): List<List<Rule.Defined>> =
+internal fun Evaluator.candidates(rules: List<CompiledRule>, args: List<Value>?, ctx: Ctx): List<List<Rule.Defined>> =
     rules.map { r -> r.elseChain.filter { indexKeeps(it, args, ctx) } }.filter { it.isNotEmpty() }
 
 /**
@@ -96,11 +97,21 @@ internal suspend fun Evaluator.candidates(rules: List<CompiledRule>, args: List<
  */
 private class IndexRef(val root: String, val path: List<Value>)
 
-/** The value of [ref] in [ctx], for a function call with [args], as OPA's index reads it, or null if it is undefined. */
-private suspend fun Evaluator.resolve(ref: IndexRef, args: List<Value>?, ctx: Ctx): Value? = when (ref.root) {
-    "data" -> if (readLazy("data", ref.path, ctx)) baseDoc(ref.path, ctx) else null
-    "input" -> if (readLazy("input", ref.path, ctx)) ref.path.fold(ctx.input) { v, key -> v?.index(key) } else null
-    else -> ref.path.drop(1).fold(args?.get(ref.path.first().toString().toInt())) { v, key -> v?.index(key) }
+/**
+ * Returns true if [ref] is defined in [ctx], for a function call with [args], and if [value] is not null, if [ref] has
+ * [value]. As OPA's index does, it does not evaluate a lazy `with` value (see [indexTerm]).
+ */
+private fun Evaluator.holds(ref: IndexRef, value: Value?, args: List<Value>?, ctx: Ctx): Boolean {
+    if (ctx.lazyOverrides.any { it.root == ref.root && meets(it.path, ref.path) }) {
+        val term = indexTerm(ref.root, ref.path, ctx) ?: return false
+        return value == null || (term as? Scalar)?.value == value
+    }
+    val found = when (ref.root) {
+        "data" -> baseDoc(ref.path, ctx)
+        "input" -> ref.path.fold(ctx.input) { v, key -> v?.index(key) }
+        else -> ref.path.drop(1).fold(args?.get(ref.path.first().toString().toInt())) { v, key -> v?.index(key) }
+    } ?: return false
+    return value == null || found == value
 }
 
 /** Returns true if the data path [path] has rules, so OPA does not index it (`TreeNode.isVirtual`). */
