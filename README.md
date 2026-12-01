@@ -261,6 +261,14 @@ In these cases, rego4k gives a different result from OPA, on purpose:
   - If an expression calls `print` and has a `with` value with a comprehension, a local var of the comprehension
     gets the argument of `print` in the result of the query. For example, `print("p") with input.a as [x | y := 1]`
     gives the binding `y = ["p"]` in OPA. rego4k gives no binding.
+  - OPA's safety check keeps the outputs of a call that it cannot order yet in a buffer, and gives them to an `every`
+    that it examines next (`outputVarsForExpr`). Thus a var can become safe without an expression that binds it. For
+    example, OPA accepts the query `y[s] < sprintf(s, ["a"]); every z in ["p"] { y; z }; y = {"a": "a"}`, although `s`
+    is unsafe, and its evaluation fails with `eval_internal_error`. rego4k gives "var _ is unsafe", as OPA does
+    without the `every`.
+  - OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. For
+    example, OPA accepts `q contains x if { x = 1; {"a" | x} > unbound }`, and its evaluation fails with
+    `eval_internal_error`. rego4k gives "var unbound is unsafe".
 
 ## Next
 
