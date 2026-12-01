@@ -111,3 +111,95 @@ cases:
     r if { print(1) with input as x }
   query: "x := data.p.r"
   want_result: [{"x": true}]
+- note: "print/the key of every is safe for an output in its body"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    r if { every i in [1] { f(i, n); print(n) } }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "print/a comprehension in the head sees only the args, not the vars of the body"
+  modules:
+  - |
+    package p
+
+    r contains [0 | print(j)] if { neq(2, null, j) }
+  query: "x := 1"
+  want_error_code: rego_compile_error
+  want_error: "var j is undeclared"
+- note: "print/a comprehension in the value of the head does not see a declared var of the body"
+  modules:
+  - |
+    package p
+
+    r := [0 | print(j)] if { j := 1 }
+  query: "x := 1"
+  want_error_code: rego_compile_error
+  want_error: "var j is undeclared"
+- note: "print/a comprehension in the head sees the args"
+  modules:
+  - |
+    package p
+
+    r(j) := [0 | print(j)] if { true }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "print/a comprehension in the domain of every does not see a var of the body after it"
+  modules:
+  - |
+    package p
+
+    r if { every m in {1 | print(n)} { m }; n := 1 }
+  query: "x := 1"
+  want_error_code: rego_compile_error
+  want_error: "var n is undeclared"
+- note: "print/a comprehension in the domain of every does not see a var of the body before it"
+  modules:
+  - |
+    package p
+
+    r if { n := 1; every m in {1 | print(n)} { m } }
+  query: "x := 1"
+  want_error_code: rego_compile_error
+  want_error: "var n is undeclared"
+- note: "print/a comprehension in the body of every sees the key of every"
+  modules:
+  - |
+    package p
+
+    r if { every m in [1] { y := [1 | print(m)] } }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "print/a var of some that a comprehension uses before its value is undeclared"
+  modules:
+  - |
+    package p
+
+    r if { some x; z := [1 | print(x)]; x = 1 }
+  query: "x := 1"
+  want_error_code: rego_compile_error
+  want_error: "var x is undeclared"
+- note: "print/a var of some before its value is undeclared"
+  modules:
+  - |
+    package p
+
+    r if { some x; print(x); x = 1 }
+  query: "x := 1"
+  want_error_code: rego_compile_error
+  want_error: "var x is undeclared"
+- note: "print/a var of some after its value is declared"
+  modules:
+  - |
+    package p
+
+    r if { some x; x = 1; z := [1 | print(x)] }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "print/a var of some in a query before its value is undeclared"
+  query: "some x; z := [1 | print(x)]; x = 1"
+  want_error_code: rego_compile_error
+  want_error: "var x is undeclared"

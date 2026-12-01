@@ -20,6 +20,8 @@ import rego4k.compiler.TEMPLATE_STRING
 import rego4k.compiler.uniqueKeys
 import rego4k.compiler.isPrintCall
 import rego4k.values.Str
+import java.util.Collections
+import java.util.IdentityHashMap
 
 /**
  * The rewrites that OPA does before its safety check, on a rule or a query as the parser gives it. The safety check
@@ -51,6 +53,13 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     /** For each new var, the term that it stands for. An error shows the term in place of the var. */
     val subjects = HashMap<String, Term>()
 
+    /**
+     * The expressions that compute a term of the head of a rule or the domain of `every`. OPA's check of `print`
+     * ([PrintCalls]) examines their closures apart from the body around them. The set holds the expressions themselves,
+     * not equal copies.
+     */
+    val detached: MutableSet<Expr> = Collections.newSetFromMap(IdentityHashMap())
+
     private fun fresh(subject: Term) = Var("\$e${names.next()}").also { subjects[it.name] = subject }
 
     private fun unique(name: String) = "$name\$e${names.next()}"
@@ -67,14 +76,16 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { collectVars(it, s, includeClosures = false) } }
         // As in OPA, each arg gets a unique name. Thus an arg with the name of a builtin or a rule is a local var: `f(count) := count`.
         scopes.addLast(args.associateWithTo(mutableMapOf()) { unique(it) })
-        val body = exprs(rule.body).toMutableList()
+        val body = exprs(rule.body)
+        val headExprs = mutableListOf<Expr>()
         val head = rule.head
         val location = rule.location
-        fun evaluated(t: Term) = term(t, location, body).let { if (requiresEval(it)) hoist(it, location, body) else it }
-        val path = head.ref.path.map { t -> term(t, location, body).let { if (it is Var || it is Scalar) it else hoist(it, location, body) } }
-        val expanded = head.copy(ref = Ref(head.ref.head, path), args = head.args?.map { term(it, location, body) }, key = head.key?.let(::evaluated), value = head.value?.let(::evaluated))
+        fun evaluated(t: Term) = term(t, location, headExprs).let { if (requiresEval(it)) hoist(it, location, headExprs) else it }
+        val path = head.ref.path.map { t -> term(t, location, headExprs).let { if (it is Var || it is Scalar) it else hoist(it, location, headExprs) } }
+        val expanded = head.copy(ref = Ref(head.ref.head, path), args = head.args?.map { term(it, location, headExprs) }, key = head.key?.let(::evaluated), value = head.value?.let(::evaluated))
         scopes.removeLast()
-        return rule.copy(head = expanded, body = body, elseRule = null)
+        detached += headExprs
+        return rule.copy(head = expanded, body = body + headExprs, elseRule = null)
     }
 
     /** A query: a body at the top level, with the captures of OPA's `rego` package (see [rego4k.compiler.QueryCaptures]). */
@@ -149,6 +160,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
             })
         }
         val extras = mutableListOf<Expr>()
+        val domainExprs = mutableListOf<Expr>()
         val kind = when (val k = e.kind) {
             is TermExpr -> when (val t = k.term) {
                 is Call -> TermExpr(Call(operator(t.op), t.args.map { term(if (t.opName == "print") printArg(it, e.location) else it, e.location, extras) }, t.location))
@@ -162,7 +174,8 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
             }
             is Every -> {
                 val domain = fresh(k.domain)
-                expr(eq(domain, k.domain, e.location).copy(with = withs)).forEach { extras += it }
+                domainExprs += expr(eq(domain, k.domain, e.location).copy(with = withs)).map { it.copy(with = withs) }
+                detached += domainExprs
                 val keyValue = mutableSetOf<String>().also { s -> listOfNotNull(k.key, k.value).forEach { patternVars(it, s) } }
                 scopes.addLast(keyValue.associateWithTo(mutableMapOf()) { unique(it) })
                 Every(k.key?.let { term(it, e.location, extras) }, term(k.value, e.location, extras), domain, exprs(k.body))
@@ -183,7 +196,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
             }
             is SomeDecl -> k
         }
-        return support + extras.map { it.copy(with = withs) } + e.copy(kind = kind, with = withs)
+        return support + domainExprs + extras.map { it.copy(with = withs) } + e.copy(kind = kind, with = withs)
     }
 
     /** An argument of `print` in a set comprehension, as OPA does (`rewritePrintCalls`): `x` becomes `{$e0 | $e0 = x}`. */

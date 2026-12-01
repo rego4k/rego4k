@@ -1,6 +1,9 @@
 package rego4k.compiler
 
 import rego4k.ast.Body
+import rego4k.ast.Expr
+import java.util.Collections
+import java.util.IdentityHashMap
 import rego4k.ast.Module
 import rego4k.ast.Rule
 import rego4k.compiler.checks.CompileErrors
@@ -94,16 +97,17 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         val metadata = Metadata(modules)
         val arity = functionArities(modules).let { functions -> { name: String -> functions[name] ?: builtinArity(name) } }
         val subjects = HashMap<String, Term>()
+        val detached: MutableSet<Expr> = Collections.newSetFromMap(IdentityHashMap())
         val branches = modules.flatMap { m ->
             val pkg = packagePath(m.pkg)
             val expansion = Expansion(moduleGlobals(m, globalsByPackage.getValue(pkg)), names, arity)
             m.rules.flatMap { rule -> generateSequence(rule) { (it as? Rule.Defined)?.elseRule }.map { rule to it } }
                 .map { (rule, r) -> pkg to if (r is Rule.Defined) expansion.rule(r, metadata.of(pkg, rule)) else r }
-                .also { subjects += expansion.subjects }
+                .also { subjects += expansion.subjects; detached += expansion.detached }
         }
         val defined = branches.mapNotNull { (_, r) -> r as? Rule.Defined }
         errors.stage(defined.flatMap { TemplateStrings(arity).check(it) })
-        errors.stage(defined.flatMap { PrintCalls(arity).check(it) })
+        errors.stage(defined.flatMap { PrintCalls(arity, detached::contains).check(it) })
         errors.stage(metadata.errors)
         val rulesByPath = modules.flatMap { m -> m.rules.map { (packagePath(m.pkg) + headPath(it.head.ref).first) to it } }.groupBy({ it.first }, { it.second })
         val withTargets = WithTargets(rulesByPath::containsKey, builtinNames, generative)
@@ -170,7 +174,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         val expansion = Expansion(emptyMap(), names, arity)
         val expanded = expansion.query(captures.captured(body))
         throwAll(TemplateStrings(arity).check(expanded))
-        throwAll(PrintCalls(arity).check(expanded))
+        throwAll(PrintCalls(arity, expansion.detached::contains).check(expanded))
         throwAll(WithTargets({ policy.root.find(it)?.rules?.isNotEmpty() == true }, builtinNames, generative).check(body))
         // Without checks, a captured false gives a result in OPA's `rego` package. The evaluator gives none, as OPA's
         // `topdown` package and its conformance suite do. Thus it evaluates such a query without captures.
