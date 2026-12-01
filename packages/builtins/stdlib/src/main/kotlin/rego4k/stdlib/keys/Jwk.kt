@@ -4,7 +4,6 @@ import rego4k.encodings.JsonReader
 import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.fastjson.FastJson
 import rego4k.stdlib.go.fastjson.FastJson.get
-import rego4k.stdlib.keys.Keys.JKey
 import rego4k.stdlib.keys.Keys.KeyError
 import rego4k.values.*
 import rego4k.stdlib.go.x509.nistPointError
@@ -21,12 +20,11 @@ import java.util.Base64
  *    Then it checks that the required members exist.
  * 4. The `Validate` of the key checks the values, for example the length of `x` and the point of an EC key.
  *
- * After these checks, [Keys.parseJwk] makes the key. jwx makes the key of Go only when it signs or verifies, so the
- * errors of [Keys.parseJwk] are not the errors of jwx.
+ * The result is a [JwkKey]. As in jwx, it makes the key only when a builtin signs or verifies.
  */
 internal object Jwk {
     /** jwx's `jwk.Parse`: the keys of a JWK set or of a single JWK. */
-    fun parse(text: String): List<JKey> {
+    fun parse(text: String): List<JwkKey> {
         val header = try { FastJson.parse(text) } catch (e: FastJson.ParseError) { null }
         if (header?.get("keys") != null) {
             return try { parseSet(text) } catch (e: KeyError) { throw KeyError("jwk.Parse: failed to unmarshal JWK set: ${e.message}") }
@@ -35,10 +33,10 @@ internal object Jwk {
     }
 
     /** jwx's `set.UnmarshalJSON`, after Go's `json.Unmarshal` checked the syntax of the whole text. */
-    private fun parseSet(text: String): List<JKey> {
+    private fun parseSet(text: String): List<JwkKey> {
         try { JsonReader.parse(text) } catch (e: JsonReader.JsonError) { throw KeyError(e.message ?: "invalid JSON") }
         val set = FastJson.parsePrefix(text) as FastJson.Obj
-        val keys = ArrayList<JKey>()
+        val keys = ArrayList<JwkKey>()
         for ((name, value) in set.members) {
             if (stringOf(name) != "keys") continue
             if (value !is FastJson.Arr) throw KeyError("failed to decode \"keys\": expected '[' but got ${goToken(value)}")
@@ -59,20 +57,20 @@ internal object Jwk {
     }
 
     /** jwx's `jwk.ParseKey`, for a JSON value. */
-    private fun parseKey(key: FastJson.Value): JKey {
+    private fun parseKey(key: FastJson.Value): JwkKey {
         val (kty, private) = try { probe(key) } catch (e: KeyError) {
             throw KeyError("jwk.ParseKey: jwk.Parse: failed to probe data: probe: failed to unmarshal data: ${e.message}")
         }
         val type = KeyType.entries.firstOrNull { it.kty == kty && (it.private == private || it == KeyType.OCT) }
             ?: throw KeyError("jwk.ParseKey: invalid key type from JSON ($kty)")
-        val members = try { checkMembers(key as FastJson.Obj, type) } catch (e: KeyError) {
+        val jwk = try { checkMembers(key as FastJson.Obj, type) } catch (e: KeyError) {
             val goType = "(*jwk.${type.goName})"
             throw KeyError("jwk.ParseKey: failed to unmarshal JSON into key $goType: failed to unmarshal JSON into key $goType: ${e.message}")
         }
-        validate(type, members)?.let {
+        validate(jwk)?.let {
             throw KeyError("jwk.ParseKey: jwk.Parse: key validation failed: key validation failed: jwk.${type.validationName}: $it")
         }
-        return Keys.parseJwk(JsonReader.parse(key.json) as Obj, kty)
+        return jwk
     }
 
     /**
@@ -107,7 +105,7 @@ internal object Jwk {
      * and the required members in the order of their checks. A symmetric key ignores `d`. The [validationName] is in the
      * messages of `Validate`. An EC or OKP key has a `crv`.
      */
-    private enum class KeyType(
+    enum class KeyType(
         val kty: String, val private: Boolean, val goName: String, val validationName: String, val bytes: Set<String>, val required: List<String>,
     ) {
         RSA_PUBLIC("RSA", false, "rsaPublicKey", "RSAPublicKey", setOf("e", "n"), listOf("e", "n")),
@@ -120,7 +118,7 @@ internal object Jwk {
     }
 
     /** The members of each key type that hold a string. */
-    private val stringMembers = setOf("kid", "use", "x5t", "x5t#S256", "x5u")
+    private val stringMembers = setOf("use", "x5t", "x5t#S256", "x5u")
 
     /** The names of jwx's registry of algorithms: the signature, key encryption and content encryption algorithms. */
     private val algorithms = setOf(
@@ -135,17 +133,16 @@ internal object Jwk {
     /** jwx's elliptic curves. secp256k1 needs a build tag of jwx, which OPA does not set. */
     private val curves = setOf("Ed25519", "Ed448", "P-256", "P-384", "P-521", "X25519", "X448")
 
-    /** The members of a key that the validation of jwx uses: the decoded base64 members (the last of each name), and `crv`. */
-    private class Members(val bytes: Map<String, ByteArray>, val crv: String)
-
     /**
      * jwx's generated `UnmarshalJSON` of a key type: the members in order, then the required members. A name must match exactly.
      * An `alg` must be in the registry of algorithms, and a `crv` of an EC or OKP key must be a known curve.
      */
-    private fun checkMembers(key: FastJson.Obj, type: KeyType): Members {
+    private fun checkMembers(key: FastJson.Obj, type: KeyType): JwkKey {
         val present = HashSet<String>()
         val bytes = HashMap<String, ByteArray>()
         var crv = ""
+        var alg: String? = null
+        var kid: String? = null
         for ((rawName, value) in key.members) {
             val name = stringOf(rawName)
             fun typeError(): Nothing = throw KeyError("json: cannot unmarshal ${goKind(value)} into Go value of type string")
@@ -155,13 +152,15 @@ internal object Jwk {
                 // The probe accepts only a string or null for `kty`.
                 name == "kty" -> stringOrNull(value).let { if (it != type.kty) throw KeyError("invalid kty value for RSAPublicKey ($it)") }
                 name == "alg" -> try {
-                    val alg = stringOrNull(value) ?: typeError()
-                    if (alg !in algorithms) throw KeyError("invalid key value: ${quotedPreview(alg)}: invalid key algorithm")
+                    val algorithm = stringOrNull(value) ?: typeError()
+                    if (algorithm !in algorithms) throw KeyError("invalid key value: ${quotedPreview(algorithm)}: invalid key algorithm")
+                    alg = algorithm
                 } catch (e: KeyError) { memberError(e) }
                 name == "crv" && "crv" in type.required -> try {
                     crv = try { stringOrNull(value) ?: typeError() } catch (e: KeyError) { throw KeyError("failed to unmarshal EllipticCurveAlgorithm: ${e.message}") }
                     if (crv !in curves) throw KeyError("unknown EllipticCurveAlgorithm: ${GoFmt.goQuote(crv)}")
                 } catch (e: KeyError) { memberError(e) }
+                name == "kid" -> kid = try { readString() } catch (e: KeyError) { memberError(e) }
                 name in stringMembers -> try { readString() } catch (e: KeyError) { memberError(e) }
                 name in type.bytes -> try {
                     bytes[name] = decodeBase64(readString()) ?: throw KeyError("expected base64 encoded []byte (string)")
@@ -170,7 +169,7 @@ internal object Jwk {
             present += name
         }
         type.required.firstOrNull { it !in present }?.let { throw KeyError("required field $it is missing") }
-        return Members(bytes, crv)
+        return JwkKey(type, bytes, crv, alg, kid)
     }
 
     /** Go's `%q` of an algorithm in jwx's error: at most 64 code points, then `...`. */
@@ -181,11 +180,12 @@ internal object Jwk {
     private val ecdsaKeySizes = mapOf("P-256" to 32, "P-384" to 48, "P-521" to 66)
 
     /**
-     * jwx's `Validate` of a key of the [type] with the decoded [members]: the message of the first error, or null.
+     * jwx's `Validate` of the [key]: the message of the first error, or null.
      * The required members exist. OPA does not set a minimum size of an RSA modulus or exponent.
      */
-    private fun validate(type: KeyType, members: Members): String? {
-        val bytes = members.bytes
+    private fun validate(key: JwkKey): String? {
+        val type = key.type
+        val bytes = key.bytes
         fun empty(name: String) = bytes[name]?.isEmpty() ?: true
         return when (type.kty) {
             "oct" -> if (empty("k")) "missing \"k\" field" else null
@@ -201,7 +201,7 @@ internal object Jwk {
                 }
             }
             "EC" -> {
-                val crv = members.crv
+                val crv = key.crv
                 val size = ecdsaKeySizes[crv] ?: return "invalid curve algorithm ${GoFmt.goQuote(crv)}: unknown elliptic curve algorithm: ${GoFmt.goQuote(crv)}"
                 val x = bytes.getValue("x")
                 val y = bytes.getValue("y")
@@ -219,12 +219,12 @@ internal object Jwk {
                 val d = bytes["d"]
                 when {
                     x.isEmpty() -> "missing \"x\" field"
-                    members.crv == "Ed25519" && x.size != 32 -> "ed25519: wrong public key size"
-                    members.crv == "X25519" && x.size != 32 -> "x25519: wrong public key size"
+                    key.crv == "Ed25519" && x.size != 32 -> "ed25519: wrong public key size"
+                    key.crv == "X25519" && x.size != 32 -> "x25519: wrong public key size"
                     !type.private -> null
                     d == null || d.isEmpty() -> "missing \"d\" field"
-                    members.crv == "Ed25519" && d.size != 32 -> "ed25519: wrong private key size"
-                    members.crv == "X25519" && d.size != 32 -> "x25519: wrong private key size"
+                    key.crv == "Ed25519" && d.size != 32 -> "ed25519: wrong private key size"
+                    key.crv == "X25519" && d.size != 32 -> "x25519: wrong private key size"
                     else -> null
                 }
             }

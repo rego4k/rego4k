@@ -1,0 +1,609 @@
+# The JWT builtins with JWKs of each type and each algorithm. jwx makes the Go key of a JWK only when it signs or
+# verifies, so a key of the wrong type gives an error then. The expected results come from OPA 1.23.0.
+cases:
+- note: "io.jwt.encode_sign/HS256 with an RSA private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. []byte is required: keyconv: failed to produce []byte from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/RS256 with an RSA private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  want_result:
+  - x: 3
+- note: "io.jwt.encode_sign/PS256 with an RSA private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  want_result:
+  - x: 3
+- note: "io.jwt.encode_sign/ES256 with an RSA private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/ES384 with an RSA private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/EdDSA with an RSA private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/HS256 with an RSA public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPublicKey. []byte is required: keyconv: failed to produce []byte from *jwk.rsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPublicKey'"
+- note: "io.jwt.encode_sign/RS256 with an RSA public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPublicKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.rsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPublicKey'"
+- note: "io.jwt.encode_sign/PS256 with an RSA public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPublicKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.rsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPublicKey'"
+- note: "io.jwt.encode_sign/ES256 with an RSA public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPublicKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.rsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPublicKey'"
+- note: "io.jwt.encode_sign/ES384 with an RSA public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPublicKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.rsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPublicKey'"
+- note: "io.jwt.encode_sign/EdDSA with an RSA public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPublicKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.rsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPublicKey'"
+- note: "io.jwt.encode_sign/HS256 with an RSA private key without p and q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\", \"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. []byte is required: keyconv: failed to produce []byte from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/RS256 with an RSA private key without p and q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\", \"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: failed to export jwk.Key to raw format: missing \"q\" value"
+- note: "io.jwt.encode_sign/PS256 with an RSA private key without p and q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\", \"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: failed to export jwk.Key to raw format: missing \"q\" value"
+- note: "io.jwt.encode_sign/ES256 with an RSA private key without p and q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\", \"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/ES384 with an RSA private key without p and q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\", \"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/EdDSA with an RSA private key without p and q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"e\": \"AQAB\", \"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/HS256 with an RSA private key without q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. []byte is required: keyconv: failed to produce []byte from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/RS256 with an RSA private key without q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: failed to export jwk.Key to raw format: missing \"q\" value"
+- note: "io.jwt.encode_sign/PS256 with an RSA private key without q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: failed to export jwk.Key to raw format: missing \"q\" value"
+- note: "io.jwt.encode_sign/ES256 with an RSA private key without q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/ES384 with an RSA private key without q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/EdDSA with an RSA private key without q"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"dp\": \"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\", \"dq\": \"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"qi\": \"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/HS256 with an EC private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\", \"d\": \"HmI6tnX68S96mPl4hYo2xpIhC45z-R1kL3DKtVdIyao\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.ecdsaPrivateKey. []byte is required: keyconv: failed to produce []byte from *jwk.ecdsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.ecdsaPrivateKey'"
+- note: "io.jwt.encode_sign/RS256 with an EC private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\", \"d\": \"HmI6tnX68S96mPl4hYo2xpIhC45z-R1kL3DKtVdIyao\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.ecdsaPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.ecdsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.ecdsaPrivateKey'"
+- note: "io.jwt.encode_sign/PS256 with an EC private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\", \"d\": \"HmI6tnX68S96mPl4hYo2xpIhC45z-R1kL3DKtVdIyao\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.ecdsaPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.ecdsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.ecdsaPrivateKey'"
+- note: "io.jwt.encode_sign/ES256 with an EC private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\", \"d\": \"HmI6tnX68S96mPl4hYo2xpIhC45z-R1kL3DKtVdIyao\"}), \".\"))"
+  want_result:
+  - x: 3
+- note: "io.jwt.encode_sign/ES384 with an EC private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\", \"d\": \"HmI6tnX68S96mPl4hYo2xpIhC45z-R1kL3DKtVdIyao\"}), \".\"))"
+  want_result:
+  - x: 3
+- note: "io.jwt.encode_sign/EdDSA with an EC private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\", \"d\": \"HmI6tnX68S96mPl4hYo2xpIhC45z-R1kL3DKtVdIyao\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.ecdsaPrivateKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.ecdsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.ecdsaPrivateKey'"
+- note: "io.jwt.encode_sign/HS256 with an EC public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.ecdsaPublicKey. []byte is required: keyconv: failed to produce []byte from *jwk.ecdsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.ecdsaPublicKey'"
+- note: "io.jwt.encode_sign/RS256 with an EC public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.ecdsaPublicKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.ecdsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.ecdsaPublicKey'"
+- note: "io.jwt.encode_sign/PS256 with an EC public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.ecdsaPublicKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.ecdsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.ecdsaPublicKey'"
+- note: "io.jwt.encode_sign/ES256 with an EC public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.ecdsaPublicKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.ecdsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.ecdsaPublicKey'"
+- note: "io.jwt.encode_sign/ES384 with an EC public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.ecdsaPublicKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.ecdsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.ecdsaPublicKey'"
+- note: "io.jwt.encode_sign/EdDSA with an EC public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"y\": \"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.ecdsaPublicKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.ecdsaPublicKey: jwk.Export: no suitable exporter found for key type '*jwk.ecdsaPublicKey'"
+- note: "io.jwt.encode_sign/HS256 with an Ed25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  want_result:
+  - x: 3
+- note: "io.jwt.encode_sign/RS256 with an Ed25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with ed25519.PrivateKey (was *rsa.PrivateKey)"
+- note: "io.jwt.encode_sign/PS256 with an Ed25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with ed25519.PrivateKey (was *rsa.PrivateKey)"
+- note: "io.jwt.encode_sign/ES256 with an Ed25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with ed25519.PrivateKey (was *ecdsa.PrivateKey)"
+- note: "io.jwt.encode_sign/ES384 with an Ed25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with ed25519.PrivateKey (was *ecdsa.PrivateKey)"
+- note: "io.jwt.encode_sign/EdDSA with an Ed25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  want_result:
+  - x: 3
+- note: "io.jwt.encode_sign/HS256 with an Ed25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  want_result:
+  - x: 3
+- note: "io.jwt.encode_sign/RS256 with an Ed25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with ed25519.PublicKey (was *rsa.PrivateKey)"
+- note: "io.jwt.encode_sign/PS256 with an Ed25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with ed25519.PublicKey (was *rsa.PrivateKey)"
+- note: "io.jwt.encode_sign/ES256 with an Ed25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with ed25519.PublicKey (was *ecdsa.PrivateKey)"
+- note: "io.jwt.encode_sign/ES384 with an Ed25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with ed25519.PublicKey (was *ecdsa.PrivateKey)"
+- note: "io.jwt.encode_sign/EdDSA with an Ed25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with ed25519.PublicKey (was *ed25519.PrivateKey)"
+- note: "io.jwt.encode_sign/HS256 with a symmetric key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0\"}), \".\"))"
+  want_result:
+  - x: 3
+- note: "io.jwt.encode_sign/RS256 with a symmetric key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.symmetricKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.symmetricKey: jwk.Export: no suitable exporter found for key type '*jwk.symmetricKey'"
+- note: "io.jwt.encode_sign/PS256 with a symmetric key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.symmetricKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.symmetricKey: jwk.Export: no suitable exporter found for key type '*jwk.symmetricKey'"
+- note: "io.jwt.encode_sign/ES256 with a symmetric key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.symmetricKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.symmetricKey: jwk.Export: no suitable exporter found for key type '*jwk.symmetricKey'"
+- note: "io.jwt.encode_sign/ES384 with a symmetric key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.symmetricKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.symmetricKey: jwk.Export: no suitable exporter found for key type '*jwk.symmetricKey'"
+- note: "io.jwt.encode_sign/EdDSA with a symmetric key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"oct\", \"k\": \"c2VjcmV0\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.symmetricKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.symmetricKey: jwk.Export: no suitable exporter found for key type '*jwk.symmetricKey'"
+- note: "io.jwt.encode_sign/HS256 with an RSA private key without dp, dq and qi"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. []byte is required: keyconv: failed to produce []byte from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/RS256 with an RSA private key without dp, dq and qi"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\"}), \".\"))"
+  want_result:
+  - x: 3
+- note: "io.jwt.encode_sign/PS256 with an RSA private key without dp, dq and qi"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\"}), \".\"))"
+  want_result:
+  - x: 3
+- note: "io.jwt.encode_sign/ES256 with an RSA private key without dp, dq and qi"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/ES384 with an RSA private key without dp, dq and qi"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/EdDSA with an RSA private key without dp, dq and qi"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"d\": \"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\", \"e\": \"AQAB\", \"kty\": \"RSA\", \"n\": \"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\", \"p\": \"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\", \"q\": \"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.rsaPrivateKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.rsaPrivateKey: jwk.Export: no suitable exporter found for key type '*jwk.rsaPrivateKey'"
+- note: "io.jwt.encode_sign/HS256 with an Ed25519 private key with the x of another key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. []byte is required: keyconv: failed to produce []byte from *jwk.okpPrivateKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPrivateKey: failed to build private key: ed25519: invalid x value given d value"
+- note: "io.jwt.encode_sign/RS256 with an Ed25519 private key with the x of another key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPrivateKey: failed to build private key: ed25519: invalid x value given d value"
+- note: "io.jwt.encode_sign/PS256 with an Ed25519 private key with the x of another key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPrivateKey: failed to build private key: ed25519: invalid x value given d value"
+- note: "io.jwt.encode_sign/ES256 with an Ed25519 private key with the x of another key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPrivateKey: failed to build private key: ed25519: invalid x value given d value"
+- note: "io.jwt.encode_sign/ES384 with an Ed25519 private key with the x of another key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPrivateKey: failed to build private key: ed25519: invalid x value given d value"
+- note: "io.jwt.encode_sign/EdDSA with an Ed25519 private key with the x of another key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPrivateKey: failed to build private key: ed25519: invalid x value given d value"
+- note: "io.jwt.encode_sign/HS256 with an Ed448 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed448\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. []byte is required: keyconv: failed to produce []byte from *jwk.okpPublicKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPublicKey: failed to build public key: invalid curve algorithm Ed448"
+- note: "io.jwt.encode_sign/RS256 with an Ed448 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed448\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPublicKey: failed to build public key: invalid curve algorithm Ed448"
+- note: "io.jwt.encode_sign/PS256 with an Ed448 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed448\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPublicKey: failed to build public key: invalid curve algorithm Ed448"
+- note: "io.jwt.encode_sign/ES256 with an Ed448 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed448\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPublicKey: failed to build public key: invalid curve algorithm Ed448"
+- note: "io.jwt.encode_sign/ES384 with an Ed448 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed448\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPublicKey: failed to build public key: invalid curve algorithm Ed448"
+- note: "io.jwt.encode_sign/EdDSA with an Ed448 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"OKP\", \"crv\": \"Ed448\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPublicKey: failed to build public key: invalid curve algorithm Ed448"
+- note: "io.jwt.encode_sign/HS256 with an X25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. []byte is required: keyconv: failed to produce []byte from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PublicKey (was *[]uint8)"
+- note: "io.jwt.encode_sign/RS256 with an X25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PublicKey (was *rsa.PrivateKey)"
+- note: "io.jwt.encode_sign/PS256 with an X25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PublicKey (was *rsa.PrivateKey)"
+- note: "io.jwt.encode_sign/ES256 with an X25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PublicKey (was *ecdsa.PrivateKey)"
+- note: "io.jwt.encode_sign/ES384 with an X25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PublicKey (was *ecdsa.PrivateKey)"
+- note: "io.jwt.encode_sign/EdDSA with an X25519 public key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPublicKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.okpPublicKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PublicKey (was *ed25519.PrivateKey)"
+- note: "io.jwt.encode_sign/HS256 with an X25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"HS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. []byte is required: keyconv: failed to produce []byte from *jwk.okpPrivateKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PrivateKey (was *[]uint8)"
+- note: "io.jwt.encode_sign/RS256 with an X25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"RS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PrivateKey (was *rsa.PrivateKey)"
+- note: "io.jwt.encode_sign/PS256 with an X25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"PS256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *rsa.PrivateKey is required: failed to produce rsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PrivateKey (was *rsa.PrivateKey)"
+- note: "io.jwt.encode_sign/ES256 with an X25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES256\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PrivateKey (was *ecdsa.PrivateKey)"
+- note: "io.jwt.encode_sign/ES384 with an X25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"ES384\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. *ecdsa.PrivateKey is required: keyconv: failed to produce ecdsa.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PrivateKey (was *ecdsa.PrivateKey)"
+- note: "io.jwt.encode_sign/EdDSA with an X25519 private key"
+  query: "x := count(split(io.jwt.encode_sign({\"alg\": \"EdDSA\"}, {}, {\"kty\": \"OKP\", \"crv\": \"X25519\", \"x\": \"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\", \"d\": \"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\"}), \".\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwsbb.Sign: invalid key type *jwk.okpPrivateKey. ed25519.PrivateKey is required: failed to produce ed25519.PrivateKey from *jwk.okpPrivateKey: jwk.Export: failed to assign key: argument to AssignIfCompatible() must be compatible with *ecdh.PrivateKey (was *ed25519.PrivateKey)"
+- note: "io.jwt.verify_rs256/an RSA private key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"dp\\\": \\\"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\\\", \\\"dq\\\": \\\"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"q\\\": \\\"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\\\", \\\"qi\\\": \\\"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_es256/an RSA private key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"dp\\\": \\\"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\\\", \\\"dq\\\": \\\"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"q\\\": \\\"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\\\", \\\"qi\\\": \\\"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_eddsa/an RSA private key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"dp\\\": \\\"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\\\", \\\"dq\\\": \\\"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"q\\\": \\\"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\\\", \\\"qi\\\": \\\"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_rs256/an RSA public key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"e\\\": \\\"AQAB\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_es256/an RSA public key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"e\\\": \\\"AQAB\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_eddsa/an RSA public key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"e\\\": \\\"AQAB\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_rs256/an RSA private key without p and q"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"e\\\": \\\"AQAB\\\", \\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: jwk.Export: failed to export jwk.Key to raw format: missing \"q\" value"
+- note: "io.jwt.verify_es256/an RSA private key without p and q"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"e\\\": \\\"AQAB\\\", \\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_es256: jwk.Export: failed to export jwk.Key to raw format: missing \"q\" value"
+- note: "io.jwt.verify_eddsa/an RSA private key without p and q"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"e\\\": \\\"AQAB\\\", \\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_eddsa: jwk.Export: failed to export jwk.Key to raw format: missing \"q\" value"
+- note: "io.jwt.verify_rs256/an RSA private key without q"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"dp\\\": \\\"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\\\", \\\"dq\\\": \\\"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"qi\\\": \\\"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: jwk.Export: failed to export jwk.Key to raw format: missing \"q\" value"
+- note: "io.jwt.verify_es256/an RSA private key without q"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"dp\\\": \\\"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\\\", \\\"dq\\\": \\\"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"qi\\\": \\\"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_es256: jwk.Export: failed to export jwk.Key to raw format: missing \"q\" value"
+- note: "io.jwt.verify_eddsa/an RSA private key without q"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"dp\\\": \\\"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\\\", \\\"dq\\\": \\\"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"qi\\\": \\\"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_eddsa: jwk.Export: failed to export jwk.Key to raw format: missing \"q\" value"
+- note: "io.jwt.verify_rs256/an EC private key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\\\", \\\"y\\\": \\\"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\\\", \\\"d\\\": \\\"HmI6tnX68S96mPl4hYo2xpIhC45z-R1kL3DKtVdIyao\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_es256/an EC private key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\\\", \\\"y\\\": \\\"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\\\", \\\"d\\\": \\\"HmI6tnX68S96mPl4hYo2xpIhC45z-R1kL3DKtVdIyao\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_eddsa/an EC private key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\\\", \\\"y\\\": \\\"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\\\", \\\"d\\\": \\\"HmI6tnX68S96mPl4hYo2xpIhC45z-R1kL3DKtVdIyao\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_rs256/an EC public key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\\\", \\\"y\\\": \\\"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_es256/an EC public key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\\\", \\\"y\\\": \\\"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_eddsa/an EC public key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"EC\\\", \\\"crv\\\": \\\"P-256\\\", \\\"x\\\": \\\"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\\\", \\\"y\\\": \\\"mU9R695S-7eejyqQOTweMXp2028be6CG4L0mxAu7_Y8\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_rs256/an Ed25519 private key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\", \\\"d\\\": \\\"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_es256/an Ed25519 private key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\", \\\"d\\\": \\\"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_eddsa/an Ed25519 private key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\", \\\"d\\\": \\\"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_rs256/an Ed25519 public key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_es256/an Ed25519 public key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_eddsa/an Ed25519 public key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_rs256/a symmetric key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"c2VjcmV0\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_es256/a symmetric key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"c2VjcmV0\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_eddsa/a symmetric key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"oct\\\", \\\"k\\\": \\\"c2VjcmV0\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_rs256/an RSA private key without dp, dq and qi"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"q\\\": \\\"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_es256/an RSA private key without dp, dq and qi"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"q\\\": \\\"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_eddsa/an RSA private key without dp, dq and qi"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"q\\\": \\\"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_rs256/an Ed25519 private key with the x of another key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\\\", \\\"d\\\": \\\"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPrivateKey: failed to build private key: ed25519: invalid x value given d value"
+- note: "io.jwt.verify_es256/an Ed25519 private key with the x of another key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\\\", \\\"d\\\": \\\"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_es256: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPrivateKey: failed to build private key: ed25519: invalid x value given d value"
+- note: "io.jwt.verify_eddsa/an Ed25519 private key with the x of another key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed25519\\\", \\\"x\\\": \\\"hQDG8gQsU1YvpTg0ZtiWlpWPG61wY9qkZ08o2Dz9Cqw\\\", \\\"d\\\": \\\"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_eddsa: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPrivateKey: failed to build private key: ed25519: invalid x value given d value"
+- note: "io.jwt.verify_rs256/an Ed448 public key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed448\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPublicKey: failed to build public key: invalid curve algorithm Ed448"
+- note: "io.jwt.verify_es256/an Ed448 public key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed448\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_es256: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPublicKey: failed to build public key: invalid curve algorithm Ed448"
+- note: "io.jwt.verify_eddsa/an Ed448 public key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"Ed448\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_eddsa: jwk.Export: failed to export jwk.Key to raw format: jwk.OKPPublicKey: failed to build public key: invalid curve algorithm Ed448"
+- note: "io.jwt.verify_rs256/an X25519 public key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"X25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_es256/an X25519 public key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"X25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_eddsa/an X25519 public key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"X25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_rs256/an X25519 private key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"X25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\", \\\"d\\\": \\\"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_es256/an X25519 private key"
+  query: "x := io.jwt.verify_es256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"X25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\", \\\"d\\\": \\\"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_eddsa/an X25519 private key"
+  query: "x := io.jwt.verify_eddsa(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"kty\\\": \\\"OKP\\\", \\\"crv\\\": \\\"X25519\\\", \\\"x\\\": \\\"Id4njGpYSdvXWmV20Ex-Lv71Sw_1PoVI3X3uWkvtlS4\\\", \\\"d\\\": \\\"7Aj3K6mzH8w08ddVl1aYbNxTqYTzgAyaPQRVD3RPYjk\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.verify_rs256/a token signed by an RSA private key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.fDsvFFH_Y8xv2kyHKeg5gMfpnFiEQyWDgP4cYeBVROnHhsjUntP3_3QagCACbj1rUGtdHbDXtTyCZIIiEGvztmsESVjZZX-RB9vG0wCftAgC1coPxX0yIvAWREu5GExS4zouHS0YalgUn5CjqKKKCuZo06cH_zJ_qY8Pj_qmTvE\", \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"dp\\\": \\\"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\\\", \\\"dq\\\": \\\"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"q\\\": \\\"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\\\", \\\"qi\\\": \\\"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\\\"}\")"
+  want_result:
+  - x: false
+- note: "io.jwt.decode_verify/a token signed by an RSA private key"
+  query: "[x, _, _] := io.jwt.decode_verify(\"eyJhbGciOiJSUzI1NiJ9.e30.fDsvFFH_Y8xv2kyHKeg5gMfpnFiEQyWDgP4cYeBVROnHhsjUntP3_3QagCACbj1rUGtdHbDXtTyCZIIiEGvztmsESVjZZX-RB9vG0wCftAgC1coPxX0yIvAWREu5GExS4zouHS0YalgUn5CjqKKKCuZo06cH_zJ_qY8Pj_qmTvE\", {\"cert\": \"{\\\"d\\\": \\\"A8OBkSjtN2ZCf6PFCbdq8AYa1h6ufv3g6mA3F2to7sADM4uEIvSvQxXgh6er2ungZVsOtT0uHmxkFvVpHU40sfFnH8YRS4W7CN42rYbS0CjmcRY6bsSlKTa8nDSO0u22TCgJwNWg0ehFXyObcsLFw1xQCF3uUoeaXgepN-iMV-E\\\", \\\"dp\\\": \\\"ukz4xo9ZjvNk1fTXh4G2Z80PLLRTfrIN5box4049QNkzhpUglD_Qb24Qz_yAMHPxmocql_kL0SEcFt7OIzO-KQ\\\", \\\"dq\\\": \\\"ytGhHCT90H4iF7VDW3Ov6bGn9riWTjyDNWb0ct2TH3OwoQI9k1k5uFU9uDbzV5VPyroIb0Ggjqi_S7kqr3gcgQ\\\", \\\"e\\\": \\\"AQAB\\\", \\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"p\\\": \\\"9xUlzO4fUCzHtZLaKE0eP0CkwKy-T1gMLwUMkh1bMzEmgaH3r-OX0wZGZPoZpiNFGKXuNI-Fyk102-akFJZOmQ\\\", \\\"q\\\": \\\"7Gn69o6dmkfqiRErpCqY1JZyH5660nsNfHn_iOWnsMTFqtmHKjZCz9coa8TAZN2lz2FFZZnJ32eohphcj4e0NQ\\\", \\\"qi\\\": \\\"q8tDbkQ5zlq5QlWBNRhrtsGZ9KS2oScvgK5g0JQ0RHWk73vNBqoTc__jLn44KDGob1MtHGGeKcJCw1HhIJuNTA\\\"}\"})"
+  want_result:
+  - x: true
+- note: "io.jwt.verify_rs256/a token signed by an RSA public key"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.fDsvFFH_Y8xv2kyHKeg5gMfpnFiEQyWDgP4cYeBVROnHhsjUntP3_3QagCACbj1rUGtdHbDXtTyCZIIiEGvztmsESVjZZX-RB9vG0wCftAgC1coPxX0yIvAWREu5GExS4zouHS0YalgUn5CjqKKKCuZo06cH_zJ_qY8Pj_qmTvE\", \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"e\\\": \\\"AQAB\\\"}\")"
+  want_result:
+  - x: true
+- note: "io.jwt.decode_verify/a token signed by an RSA public key"
+  query: "[x, _, _] := io.jwt.decode_verify(\"eyJhbGciOiJSUzI1NiJ9.e30.fDsvFFH_Y8xv2kyHKeg5gMfpnFiEQyWDgP4cYeBVROnHhsjUntP3_3QagCACbj1rUGtdHbDXtTyCZIIiEGvztmsESVjZZX-RB9vG0wCftAgC1coPxX0yIvAWREu5GExS4zouHS0YalgUn5CjqKKKCuZo06cH_zJ_qY8Pj_qmTvE\", {\"cert\": \"{\\\"kty\\\": \\\"RSA\\\", \\\"n\\\": \\\"5C3Ivgt01BCNl90ciIPTWJRznspjYtd7cTrXauxtcptXR-z6qjrISxqrWGFz8UD2G9CmyjdDZjBurTt1ZPXRJxecxaJZWuEdc8iZEUjgnxdMT6JfINFKL6t0YHPTShAP8P1VkxJhvJT1ctYYOBym9Vgi1VcRgG4BSH4GmNwQ2a0\\\", \\\"e\\\": \\\"AQAB\\\"}\"})"
+  want_result:
+  - x: true

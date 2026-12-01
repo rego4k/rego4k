@@ -1,40 +1,30 @@
 package rego4k.stdlib.keys
 
 import java.math.BigInteger
-import java.security.AlgorithmParameters
-import java.security.Key
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.Signature
+import java.security.GeneralSecurityException
 import java.security.cert.CertificateFactory
-import java.security.spec.ECGenParameterSpec
-import java.security.spec.ECParameterSpec
-import java.security.spec.ECPoint
-import java.security.spec.ECPrivateKeySpec
-import java.security.spec.ECPublicKeySpec
-import java.security.spec.EdECPoint
 import java.security.spec.EdECPrivateKeySpec
-import java.security.spec.EdECPublicKeySpec
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.NamedParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.PSSParameterSpec
 import java.security.spec.RSAPrivateCrtKeySpec
-import java.security.spec.RSAPublicKeySpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
-import rego4k.values.*
 
 /** PEM, JWK and signature helpers that the JWT and X.509 builtins share. */
 internal object Keys {
     class KeyError(msg: String) : Exception(msg)
 
-    /** A key to sign or verify with. It is an asymmetric [Key] or HMAC secret bytes. */
-    class JKey(val key: Key?, val secret: ByteArray?, val alg: String?, val kid: String?)
+    /** OPA's `verificationKey`: a key of a PEM block or a JWK, with the `alg` and the `kid` of the JWK. */
+    class VerificationKey(val alg: String?, val kid: String?, val key: GoKey)
 
     data class PemBlock(val type: String, val bytes: ByteArray, val rest: String)
 
@@ -90,69 +80,25 @@ internal object Keys {
     fun parseCertificate(der: ByteArray): java.security.cert.X509Certificate =
         CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as java.security.cert.X509Certificate
 
-    /** The same as `getKeysFromCertOrJWK` in OPA. */
-    fun keysFromCertOrJwk(s: String): List<JKey> {
+    /**
+     * OPA's `parseKeysFromCertOrJWK`. jwx exports each key of a JWK set into a Go key of any type, so a key that Go
+     * cannot make is an error. OPA ignores a key with an algorithm that a JWT cannot have.
+     */
+    fun keysFromCertOrJwk(s: String): List<VerificationKey> {
         val block = pemDecode(s)
         if (block != null) {
             if (block.rest.isNotBlank()) throw KeyError("extra data after a PEM certificate block")
-            return when (block.type) {
-                "CERTIFICATE" -> {
-                    val cert = try { parseCertificate(block.bytes) } catch (e: Exception) { throw KeyError("failed to parse a PEM certificate: ${e.message}") }
-                    listOf(JKey(cert.publicKey, null, null, null))
-                }
-                "PUBLIC KEY" -> listOf(JKey(try { parsePublicKeyDer(block.bytes) } catch (e: KeyError) { throw KeyError("failed to parse a PEM public key: ${e.message}") }, null, null, null))
+            val key = when (block.type) {
+                "CERTIFICATE" -> try { parseCertificate(block.bytes).publicKey } catch (e: Exception) { throw KeyError("failed to parse a PEM certificate: ${e.message}") }
+                "PUBLIC KEY" -> try { parsePublicKeyDer(block.bytes) } catch (e: KeyError) { throw KeyError("failed to parse a PEM public key: ${e.message}") }
                 else -> throw KeyError("failed to extract a Key from the PEM certificate")
             }
+            return listOf(VerificationKey(null, null, GoKey.of(key)))
         }
-        return try { Jwk.parse(s) } catch (e: Exception) { throw KeyError("failed to parse a JWK key (set): jwk.ParseString: failed to parse string: ${e.message}") }
-    }
-
-    private fun b64u(s: String): ByteArray = Base64.getUrlDecoder().decode(s.trimEnd('='))
-    private fun bigU(s: String) = BigInteger(1, b64u(s))
-
-    private fun curveParams(crv: String): ECParameterSpec {
-        val name = when (crv) { "P-256" -> "secp256r1"; "P-384" -> "secp384r1"; "P-521" -> "secp521r1"; else -> throw KeyError("unsupported curve $crv") }
-        val p = AlgorithmParameters.getInstance("EC")
-        p.init(ECGenParameterSpec(name))
-        return p.getParameterSpec(ECParameterSpec::class.java)
-    }
-
-    /** Makes the key of the JWK [o]. The probe of jwx found its [kty], also for a member name with other case. */
-    fun parseJwk(o: Obj, kty: String): JKey {
-        fun f(name: String): String? = (o[name] as? Str)?.value
-        val alg = f("alg")
-        val kid = f("kid")
-        return when (kty) {
-            "RSA" -> {
-                val n = bigU(f("n") ?: throw KeyError("missing n")); val e = bigU(f("e") ?: throw KeyError("missing e"))
-                val d = f("d")
-                val key: Key = if (d != null) {
-                    KeyFactory.getInstance("RSA").generatePrivate(RSAPrivateCrtKeySpec(n, e, bigU(d), bigU(f("p")!!), bigU(f("q")!!), bigU(f("dp")!!), bigU(f("dq")!!), bigU(f("qi")!!)))
-                } else KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(n, e))
-                JKey(key, null, alg, kid)
-            }
-            "EC" -> {
-                val params = curveParams(f("crv") ?: throw KeyError("missing crv"))
-                val d = f("d")
-                val key: Key = if (d != null) KeyFactory.getInstance("EC").generatePrivate(ECPrivateKeySpec(bigU(d), params))
-                else KeyFactory.getInstance("EC").generatePublic(ECPublicKeySpec(ECPoint(bigU(f("x")!!), bigU(f("y")!!)), params))
-                JKey(key, null, alg, kid)
-            }
-            "OKP" -> {
-                if (f("crv") != "Ed25519") throw KeyError("unsupported curve ${f("crv")}")
-                val d = f("d")
-                val key: Key = if (d != null) KeyFactory.getInstance("Ed25519").generatePrivate(EdECPrivateKeySpec(NamedParameterSpec.ED25519, b64u(d)))
-                else {
-                    val xb = b64u(f("x")!!)
-                    val odd = (xb.last().toInt() and 0x80) != 0
-                    xb[xb.size - 1] = (xb.last().toInt() and 0x7f).toByte()
-                    val y = BigInteger(1, xb.reversedArray())
-                    KeyFactory.getInstance("Ed25519").generatePublic(EdECPublicKeySpec(NamedParameterSpec.ED25519, EdECPoint(odd, y)))
-                }
-                JKey(key, null, alg, kid)
-            }
-            "oct" -> JKey(null, b64u(f("k") ?: throw KeyError("missing k")), alg, kid)
-            else -> throw KeyError("unsupported kty $kty")
+        val keys = try { Jwk.parse(s) } catch (e: KeyError) { throw KeyError("failed to parse a JWK key (set): jwk.ParseString: failed to parse string: ${e.message}") }
+        return keys.mapNotNull { jwk ->
+            val key = jwk.export(JwkKey.Destination.ANY)
+            if (jwk.alg != null && !knownAlg(jwk.alg)) null else VerificationKey(jwk.alg, jwk.kid, key)
         }
     }
 
@@ -184,28 +130,60 @@ internal object Keys {
         return mac.doFinal(data)
     }
 
-    fun verify(alg: String, key: JKey, data: ByteArray, sig: ByteArray): Boolean = try {
-        if (alg.startsWith("HS")) {
-            val secret = key.secret ?: return false
-            MessageDigest.isEqual(hmac(alg, secret, data), sig)
-        } else {
-            val pub = when (val k = key.key) {
-                is PublicKey -> k
-                else -> return false
+    /**
+     * OPA's verification of a signature with the [key], as the `io.jwt.verify_*` builtins do it. The key must be the
+     * public key of the algorithm, or the secret bytes for HMAC.
+     */
+    fun verify(alg: String, key: GoKey, data: ByteArray, sig: ByteArray): Boolean = try {
+        when {
+            alg.startsWith("HS") -> key is GoKey.Bytes && MessageDigest.isEqual(hmac(alg, key.bytes, data), sig)
+            else -> {
+                val public = when {
+                    alg.startsWith("RS") || alg.startsWith("PS") -> (key as? GoKey.RsaPublicKey)?.let { KeyFactory.getInstance("RSA").generatePublic(it.spec) }
+                    alg.startsWith("ES") -> (key as? GoKey.EcdsaPublicKey)?.let { KeyFactory.getInstance("EC").generatePublic(it.spec) }
+                    else -> (key as? GoKey.Ed25519PublicKey)?.let { ed25519PublicKey(it.x) }
+                }
+                public != null && signatureFor(alg).run {
+                    initVerify(public)
+                    update(data)
+                    verify(sig)
+                }
             }
-            val s = signatureFor(alg)
-            s.initVerify(pub)
-            s.update(data)
-            s.verify(sig)
         }
-    } catch (e: Exception) { false }
+    } catch (e: GeneralSecurityException) { false }
 
-    fun sign(alg: String, key: JKey, data: ByteArray): ByteArray {
-        if (alg.startsWith("HS")) return hmac(alg, key.secret ?: throw KeyError("invalid key for $alg"), data)
-        val priv = key.key as? PrivateKey ?: throw KeyError("invalid key for $alg: a private key is required")
-        val s = signatureFor(alg)
-        s.initSign(priv)
-        s.update(data)
-        return s.sign()
+    /** The prefix of the DER of an Ed25519 `SubjectPublicKeyInfo`, before the 32 bytes of the key. */
+    private val ed25519Prefix = byteArrayOf(0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00)
+
+    private fun ed25519PublicKey(x: ByteArray): PublicKey = KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(ed25519Prefix + x))
+
+    /**
+     * Signs [data] with [alg] and the [key] that [JwkKey.signingKey] gave. As Go does, it computes the CRT values of an
+     * RSA key that does not have them. Go also checks that the values of an RSA key agree, but this function does not.
+     */
+    fun sign(alg: String, key: GoKey, data: ByteArray): ByteArray = try {
+        val private = when (key) {
+            is GoKey.Bytes -> return hmac(alg, key.bytes, data)
+            is GoKey.RsaPrivateKey -> rsaPrivateKey(key)
+            is GoKey.EcdsaPrivateKey -> KeyFactory.getInstance("EC").generatePrivate(key.spec)
+            is GoKey.Ed25519PrivateKey -> KeyFactory.getInstance("Ed25519").generatePrivate(EdECPrivateKeySpec(NamedParameterSpec.ED25519, key.seed))
+            else -> throw KeyError("${key.goType} cannot sign")
+        }
+        signatureFor(alg).run {
+            initSign(private)
+            update(data)
+            sign()
+        }
+    } catch (e: GeneralSecurityException) {
+        throw KeyError(e.message ?: "invalid key")
+    }
+
+    private fun rsaPrivateKey(key: GoKey.RsaPrivateKey): PrivateKey {
+        val (dp, dq, qi) = key.crt ?: try {
+            listOf(key.d.mod(key.p - BigInteger.ONE), key.d.mod(key.q - BigInteger.ONE), key.q.modInverse(key.p))
+        } catch (e: ArithmeticException) {
+            throw KeyError("crypto/rsa: invalid prime")
+        }
+        return KeyFactory.getInstance("RSA").generatePrivate(RSAPrivateCrtKeySpec(key.n, key.e, key.d, key.p, key.q, dp, dq, qi))
     }
 }

@@ -10,6 +10,7 @@ import rego4k.encodings.*
 import rego4k.stdlib.go.fastjson.FastJson
 import rego4k.stdlib.go.fastjson.FastJson.get
 import rego4k.stdlib.go.fastjson.FastJson.string
+import rego4k.stdlib.keys.GoKey
 import rego4k.stdlib.keys.Jwk
 import rego4k.stdlib.keys.Keys
 import rego4k.values.*
@@ -98,10 +99,10 @@ internal object Tokens {
         decodeHeader(t)
         val header = parseHeader(t.decodedHeader)
         val data = (t.header + "." + t.payload).toByteArray()
-        if (header.kid.isNotEmpty()) keys.firstOrNull { it.kid == header.kid }?.let { return Keys.verify(alg, it, data, sig) }
+        if (header.kid.isNotEmpty()) keys.firstOrNull { it.kid == header.kid }?.let { return Keys.verify(alg, it.key, data, sig) }
         for (k in keys) {
             if (k.alg != null && k.alg != header.alg) continue
-            if (Keys.verify(alg, k, data, sig)) return true
+            if (Keys.verify(alg, k.key, data, sig)) return true
         }
         return false
     }
@@ -113,7 +114,7 @@ internal object Tokens {
     }
 
     fun decodeVerify(jwt0: String, c: Obj, nowNanos: Long): Value {
-        var keys: List<Keys.JKey>? = null
+        var keys: List<Keys.VerificationKey>? = null
         var secret = ""
         var cAlg = ""; var cIss = ""; var cAud = ""
         var time: Double? = null
@@ -148,11 +149,7 @@ internal object Tokens {
             val sig = decodeSignature(t)
             if (!Keys.knownAlg(h.alg)) throw BuiltinException("unknown JWS algorithm: ${h.alg}")
             val data = (t.header + "." + t.payload).toByteArray()
-            val ok = if (keys != null) {
-                val byKid = if (h.kid.isNotEmpty()) keys.firstOrNull { it.kid == h.kid } else null
-                if (byKid != null) Keys.verify(h.alg, byKid, data, sig)
-                else keys.any { Keys.verify(h.alg, it, data, sig) }
-            } else Keys.verify(h.alg, Keys.JKey(null, secret.toByteArray(), null, null), data, sig)
+            val ok = if (keys != null) verifyWithAny(keys, h, data, sig) else Keys.verify(h.alg, GoKey.Bytes(secret.toByteArray()), data, sig)
             if (!ok) return unverified
             val p = try { String(b64urlDecode(t.payload), Charsets.UTF_8) } catch (e: BuiltinException) { throw BuiltinException("JWT payload had invalid encoding: ${e.message}") }
             if (h.cty.uppercase() == "JWT") { jwt = p; continue }
@@ -184,6 +181,16 @@ internal object Tokens {
         return Arr(listOf(Bool.TRUE, header, payload))
     }
 
+    /**
+     * OPA's `tokenConstraints.verify` with the [keys] of the constraint `cert`. It verifies with jwx's `jwsbb.Verify`, which
+     * uses the public key of a private key.
+     */
+    private fun verifyWithAny(keys: List<Keys.VerificationKey>, header: Header, data: ByteArray, sig: ByteArray): Boolean {
+        fun verify(key: Keys.VerificationKey) = Keys.verify(header.alg, key.key.public(), data, sig)
+        if (header.kid.isNotEmpty()) keys.firstOrNull { it.kid == header.kid }?.let { return verify(it) }
+        return keys.any { (it.alg == null || it.alg == header.alg) && verify(it) }
+    }
+
     /** An error of jwx's `jwsbb.HeaderGetString`. */
     private class HeaderError(message: String) : Exception(message)
 
@@ -196,7 +203,7 @@ internal object Tokens {
 
     /** OPA's `commonBuiltinJWTEncodeSign`, with the checks in its order. */
     fun encodeSign(headers: String, payload: String, jwk: String): String {
-        val keys = try { Jwk.parse(jwk) } catch (e: Exception) { throw BuiltinException(e.message ?: "invalid JWK") }
+        val keys = try { Jwk.parse(jwk) } catch (e: Keys.KeyError) { throw BuiltinException(e.message!!) }
         val key = keys.firstOrNull() ?: throw BuiltinException("no keys found in JWK set")
         val alg = try { headerString(headers, "alg") } catch (e: HeaderError) { throw BuiltinException("missing or invalid 'alg' header: ${e.message}") }
         if (!Keys.knownAlg(alg)) throw BuiltinException("unknown JWS algorithm: $alg")
@@ -204,7 +211,7 @@ internal object Tokens {
         if ((typ == null || typ == "JWT") && !JsonReader.isValid(payload)) throw BuiltinException("type is JWT but payload is not JSON")
         val enc = Base64.getUrlEncoder().withoutPadding()
         val signingInput = enc.encodeToString(headers.toByteArray()) + "." + enc.encodeToString(payload.toByteArray())
-        val sig = try { Keys.sign(alg, key, signingInput.toByteArray()) } catch (e: Keys.KeyError) { throw BuiltinException(e.message ?: "signing failed") }
+        val sig = try { Keys.sign(alg, key.signingKey(alg), signingInput.toByteArray()) } catch (e: Keys.KeyError) { throw BuiltinException(e.message!!) }
         return signingInput + "." + enc.encodeToString(sig)
     }
 
