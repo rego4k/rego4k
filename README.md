@@ -36,6 +36,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`. |
 | [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
+| [`packages/lsp`](packages/lsp/README.md) | `rego4k-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover and the outline. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | [`verification/fuzz`](verification/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
 | `verification/unused-code` | | The check that fails the build if a declaration has no use. |
@@ -300,10 +301,7 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-bundles-signing` now. Move
    them to a module that bundle signing and decision signing can both use. Compare the format with existing formats,
    for example in-toto attestations and DSSE envelopes, before you choose.
-6. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
-   for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
-   declaration. The LSP will also need spans for expressions and terms.
-7. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+6. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 

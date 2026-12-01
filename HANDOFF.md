@@ -143,7 +143,16 @@ The modules are:
   - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
     A golden test fixes the hash of one bundle, because users keep these hashes.
-- `verification/benchmark`: The benchmark (see below).
+- `packages/lsp` (`rego4k-lsp`): A language server for Rego v1 files, with Eclipse lsp4j. See its README.
+  - `RegoLanguageServer(builtins, debounce)` is an lsp4j `LanguageServer`. `main` starts it on stdio with
+    `Builtins.stdlib + Builtins.yaml`. `./gradlew :lsp:installDist` writes the start script (convention plugin `lsp`).
+  - Diagnostics: the server compiles all the files of the workspace (the workspace folders and the open documents)
+    together, after the changes stop for the `debounce` time. If a file does not parse, it publishes only the parse errors.
+  - Names: `resolution/` resolves each name of a module to a `Target` (a data path, a local var of a `Scope`, or a builtin),
+    with OPA's rules for globals: the rules of the package, the imports, `data` and `input`. `indexes/Index` answers
+    the definition and references requests. It needs the locations of the terms, which the parser gives with their text.
+  - `OpaModulesTest` opens the modules of each OPA case. Each case must have no diagnostics, and no request may fail. A
+    module whose tests have a name that starts with `Opa` (`Opa*Test.kt`) downloads the suite (`fetchOpaTests`).
 - `verification/fuzz`: Differential testing against native OPA. `./gradlew fuzz -Pseed=1 -Pcount=10000` generates programs,
   evaluates them in rego4k and in OPA, and writes the differences to `build/fuzz/`. See `verification/fuzz/README.md`.
   - `./gradlew fuzzGate` compares a fixed run (4500 programs, about 30 s) with `known-differences.txt`.
@@ -201,6 +210,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - `ast/`: one file for each node class. `ast/sources/` has `Location`, `Span` and `Comment`. `ast/traversals/` has `Nodes.kt`
   (`Rule.terms()` and `Rule.exprs()`: each term and each expression of a rule) and `Vars.kt` (the vars of terms and expressions).
   - Each term has a `location`, as in OPA: the start of its first token, and its source text. The parser sets it.
+    The name and each key of a rule head and of a package path have a location too, for the language server.
     The location does not take part in `equals` and `hashCode`, so the compiler can compare terms. `copy` keeps it.
   - An error of an evaluation in a query gives the text of the term, for example `x / 0: eval_builtin_error: ...`.
     A parse error and a compile error give `row:col` in a query (`Location.position`), as in OPA.

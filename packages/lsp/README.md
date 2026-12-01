@@ -1,0 +1,122 @@
+# rego4k-lsp
+
+`rego4k-lsp` is a language server for Rego v1 files. It uses the Language Server Protocol (LSP), so each editor that has
+an LSP client can use it. It uses the parser and the compiler of rego4k, so its errors are the errors of OPA.
+
+## Features
+
+- **Diagnostics.** The server compiles all the modules of the workspace together, because a change in one file can give
+  an error in another file. The diagnostics are the errors of the parser and of the compiler, with OPA's messages and codes.
+  - The range of an error is the source text of its term. If the error has no term, the range is the word at its location.
+  - If a file does not parse, the diagnostics are only the parse errors. A compile without that file can give errors
+    that are not correct, for example for a call of a function in that file.
+  - The server waits until the changes stop for 200 ms. Then it compiles one time and publishes the diagnostics of each file.
+- **Go to definition and references** for these names:
+  - rules: single-value, multi-value (`contains`) and partial rules, `default` rules, functions, and their `else`
+    branches. A rule can be in a different module or a different package.
+  - refs through `data.`, for example `data.lib.roles.admin`, and through imports. An import alias goes to its package.
+  - a path above rules goes to the rules below it, for example `roles` for `roles.reader` and `roles.writer`. A path
+    below a rule goes to the rule, for example `data.app.users.alice` for the rule `users`.
+  - local vars, in their scope. A var in a comprehension or in `every` is a different var from a var with the same name outside it,
+    unless the var outside it occurs first or is declared. A var that has the name of a rule refers to the rule, unless `:=`,
+    `some` or the args of a function declare it.
+  - the `else` keyword goes to its rule.
+- **Hover** on the same names:
+  - a builtin: its signature with OPA's names of the args and of the result, and the types. The builtins come from the
+    `Builtins` that the server has.
+  - a rule or a function: its kind, its data path, the first line of each definition, and the `title` and the `description`
+    of its `# METADATA` blocks.
+  - a package: its data path and the number of its modules.
+- **Document symbols** (the outline): the package of the file, with its rules and functions.
+
+The server reads the `.rego` files of the workspace folders when it starts. If the client can watch files, the server
+asks it for the changes to `.rego` files on the disk. The text of an open document replaces the text of the file.
+
+The editor sends the full text of a document after each change (`TextDocumentSyncKind.Full`). The positions are in
+UTF-16 characters, as the LSP requires by default.
+
+## Why it is a separate module
+
+The server depends on [Eclipse lsp4j](https://github.com/eclipse-lsp4j/lsp4j) 1.0.0 (Eclipse Public License 2.0), and on gson
+through lsp4j. An application that only evaluates policies does not need them. Thus `rego4k-core` stays without them.
+
+The server uses only the public API of core: `Rego` to parse and compile, the AST with its source locations, and the
+builtins with their types. `PackageDependenciesTest` checks this.
+
+## Start the server
+
+The server reads the protocol on its standard input and writes it on its standard output.
+
+```sh
+./gradlew :lsp:installDist
+packages/lsp/build/install/rego4k-lsp/bin/rego4k-lsp
+```
+
+The `main` function gives the server `Builtins.stdlib + Builtins.yaml`, so that the parser can read `# METADATA` blocks.
+
+### Use it from an editor
+
+Configure the editor to start the script above for files with the language id `rego`. For example:
+
+- Neovim (0.11 or later):
+  ```lua
+  vim.lsp.config('rego4k', {
+    cmd = { '/path/to/rego4k-lsp' },
+    filetypes = { 'rego' },
+    root_markers = { '.git' },
+  })
+  vim.lsp.enable('rego4k')
+  ```
+- Helix (`languages.toml`):
+  ```toml
+  [language-server.rego4k]
+  command = "/path/to/rego4k-lsp"
+
+  [[language]]
+  name = "rego"
+  language-servers = ["rego4k"]
+  ```
+- VS Code: VS Code needs an extension to start a language server. Use a generic LSP client extension, and give it the
+  command `/path/to/rego4k-lsp` for the language `rego`. This repository does not have a VS Code extension.
+
+### Use it in a process
+
+`RegoLanguageServer` is an lsp4j `LanguageServer`. Connect it to a client with lsp4j, for example in a test or in an
+editor plugin that runs on the JVM:
+
+```kotlin
+val server = RegoLanguageServer(Builtins.stdlib + Builtins.yaml)
+val launcher = LSPLauncher.createServerLauncher(server, input, output)
+server.connect(launcher.remoteProxy)
+launcher.startListening()
+```
+
+The default builtins are `Builtins.stdlib`. Without `Builtins.yaml`, a `# METADATA` block is a parse error.
+
+## Structure
+
+The packages are layers, from the bottom up:
+- `workspaces`: the files of the workspace (`Workspace`), with their text (`SourceFile`) and their parse (`ParsedFile`).
+  `SourceFile` converts the positions of rego4k to the positions of the LSP.
+- `resolution`: the names of one module. `ModuleNames` finds the definitions of the package and of the rules, and
+  `RuleOccurrences` finds each name in a rule and resolves it to a `Target`: a data path, a local var of a `Scope`, or a builtin.
+- `indexes`: `Index` holds the names of all the modules, and answers the requests for definitions and references.
+- `diagnostics`: the errors of the parser and the compiler as LSP diagnostics, and the `Debouncer`.
+- `hovers` and `outlines`: the hovers and the document symbols.
+- `rego4k.lsp`: the server (`RegoLanguageServer`), its services, and `main`.
+
+## Tests
+
+The tests start the server and an lsp4j client in the same process, connected by pipes (`sessions/LspSession.kt`).
+- `DiagnosticsTest`, `NavigationTest`, `HoversTest` and `OutlineTest` examine each feature on small workspaces.
+- `OpaModulesTest` opens the modules of each case of OPA's conformance suite as a workspace. Each case must have no
+  diagnostics, because each module compiles in OPA. The test sends a definition, a references and a hover request at
+  the start of each word, and asks for the outline of each module. No request may fail.
+
+## Limits
+
+- The server does not complete code, format code or rename names.
+- The server does not resolve the names in `input`, and it does not know the base data documents.
+- A file that is not in a workspace folder becomes a part of the workspace when the editor opens it.
+- The server does not change the URIs that the client sends. If the client writes the URI of a file in a different form
+  from Java (`Path.toUri`), the workspace can have the file two times.
