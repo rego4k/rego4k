@@ -1,6 +1,6 @@
 package rego4k.stdlib.go.asn1
 
-import rego4k.stdlib.go.goString
+import rego4k.values.Str
 
 /** The characters of a PrintableString, with `*` and `&`, which Go also permits. */
 internal fun isPrintable(b: Byte): Boolean {
@@ -11,7 +11,7 @@ internal fun isPrintable(b: Byte): Boolean {
 internal fun isNumeric(b: Byte): Boolean = b.toInt().toChar() in '0'..'9' || b.toInt() == ' '.code
 
 /** Tells if [content] is valid UTF-8, as Go's `utf8.Valid`. */
-internal fun isUtf8(content: ByteArray): Boolean = goString(content).toByteArray(Charsets.UTF_8).contentEquals(content)
+internal fun isUtf8(content: ByteArray): Boolean = Str(content).isValidUtf8
 
 /** The 16-bit units of a BMPString, without a terminator of two zero bytes. Null if the length is odd. */
 internal fun bmpUnits(content: ByteArray): List<Int>? {
@@ -30,7 +30,7 @@ internal fun asn1String(tag: Int, content: ByteArray): String = when (tag) {
     Tags.IA5_STRING -> if (content.all { it >= 0 }) ascii(content) else throw Asn1Error.syntax("IA5String contains invalid character")
     Tags.UTF8_STRING -> if (isUtf8(content)) String(content, Charsets.UTF_8) else throw Asn1Error.syntax("invalid UTF-8 string")
     Tags.BMP_STRING -> utf16Decode(bmpUnits(content) ?: throw Asn1Error.syntax("invalid BMPString"))
-    else -> goString(content)
+    else -> Str(content).value
 }
 
 private fun ascii(content: ByteArray) = String(content, Charsets.US_ASCII)

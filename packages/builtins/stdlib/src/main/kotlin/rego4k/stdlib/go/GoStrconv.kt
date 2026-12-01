@@ -3,6 +3,7 @@ package rego4k.stdlib.go
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
+import rego4k.values.Str
 
 /** Ports of Go's `strconv` package: the text of a float64 and the quotes of strings and runes. */
 internal object GoStrconv {
@@ -40,7 +41,7 @@ internal object GoStrconv {
     /** Go's `appendQuotedWith`. */
     private fun quoteWith(bytes: ByteArray, quote: Char, asciiOnly: Boolean): String {
         val sb = StringBuilder().append(quote)
-        forEachRune(bytes, onRune = { escapedRune(sb, it, quote, asciiOnly) }, onInvalidByte = { sb.append("\\x%02x".format(it)) })
+        Str(bytes).forEachRune(onRune = { escapedRune(sb, it, quote, asciiOnly) }, onInvalidByte = { sb.append("\\x%02x".format(it)) })
         return sb.append(quote).toString()
     }
 

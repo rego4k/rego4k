@@ -8,7 +8,6 @@ import java.math.RoundingMode
 import rego4k.builtins.*
 import rego4k.stdlib.codepoints.mapCodePoints
 import rego4k.stdlib.go.GoFloat
-import rego4k.stdlib.go.goString
 import rego4k.stdlib.numbers.isInOpaRange
 import rego4k.values.*
 
@@ -84,7 +83,7 @@ internal object Units {
     /** The text of [unit] in an error message. Go cuts the first byte of the unit, so a character of more than one byte becomes U+FFFD. */
     private fun firstByteAndLowerCase(unit: String): String {
         val bytes = unit.toByteArray()
-        return goString(bytes.copyOf(1)) + goString(bytes.copyOfRange(1, bytes.size)).mapCodePoints(Character::toLowerCase)
+        return Str(bytes.copyOf(1)).value + Str(bytes.copyOfRange(1, bytes.size)).value.mapCodePoints(Character::toLowerCase)
     }
 
     private fun parse(raw: String): Num {

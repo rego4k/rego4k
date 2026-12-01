@@ -15,6 +15,9 @@ fun elementError(pos: Int, composite: Value, got: Value, expected: String): Oper
 
 fun List<Value>.num(i: Int): Num = this[i] as? Num ?: throw typeError(i + 1, this[i], "number")
 fun List<Value>.str(i: Int): String = (this[i] as? Str)?.value ?: throw typeError(i + 1, this[i], "string")
+
+/** The bytes of a string operand, for a builtin that reads the bytes of a string, as `base64.encode` does (see [Str]). */
+fun List<Value>.bytes(i: Int): ByteArray = (this[i] as? Str)?.bytes() ?: throw typeError(i + 1, this[i], "string")
 fun List<Value>.bool(i: Int): Boolean = (this[i] as? Bool)?.value ?: throw typeError(i + 1, this[i], "boolean")
 fun List<Value>.arr(i: Int): Arr = this[i] as? Arr ?: throw typeError(i + 1, this[i], "array")
 fun List<Value>.obj(i: Int): Obj = this[i] as? Obj ?: throw typeError(i + 1, this[i], "object")

@@ -38,8 +38,8 @@ private class JsonText {
             is SetV -> GoValue.Slice(value.map { callRecursive(it) })
             is Obj -> {
                 val start = line
-                val entries = value.entries.map { (k, v) -> JsonWriter.keyString(k) to v }.sortedWith { a, b -> Str.compareCodePoints(a.first, b.first) }
-                GoValue.Map(entries.associate { (k, v) -> GoValue.Str(key(k, start)) to callRecursive(v) }, stringKeys = true)
+                val entries = value.entries.map { (k, v) -> JsonWriter.jsonKey(k) to v }.sortedWith { a, b -> a.first.compareTo(b.first) }
+                GoValue.Map(entries.associate { (k, v) -> GoValue.Str(key(k.value, start)) to callRecursive(v) }, stringKeys = true)
             }
         }
     }

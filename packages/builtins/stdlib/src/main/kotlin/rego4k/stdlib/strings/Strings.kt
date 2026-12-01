@@ -9,7 +9,6 @@ import rego4k.stdlib.codepoints.mapCodePoints
 import rego4k.stdlib.codepoints.str
 import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.GoTemplate
-import rego4k.stdlib.go.goString
 
 /** The string builtins, for example `concat`, `split`, `sprintf` and `strings.*`. */
 internal object Strings {
@@ -87,7 +86,7 @@ internal object Strings {
                 i++
             }
         }
-        return goString(out.toByteArray())
+        return Str(out.toByteArray()).value
     }
 
     private fun ByteArray.startsWith(prefix: ByteArray, at: Int) =

@@ -47,7 +47,7 @@ private fun canonical(v: Value, sb: StringBuilder = StringBuilder()): String {
             sb.append('{')
             v.entries.forEachIndexed { i, (k, x) ->
                 if (i > 0) sb.append(',')
-                JsonWriter.quote(JsonWriter.keyString(k), sb, escapeHtml = false)
+                JsonWriter.quote(JsonWriter.jsonKey(k).value, sb, escapeHtml = false)
                 sb.append(':')
                 canonical(x, sb)
             }

@@ -335,8 +335,8 @@ class JsonReader private constructor(private val s: String) {
  *
  * The output:
  * - It is compact: there are no spaces. [pretty] gives the indented form of `json.MarshalIndent`.
- * - Object keys are in order of their code points, as Go sorts map keys. A key that is not a string
- *   becomes its JSON text ([keyString]), for example `{1.0: "a", [1]: "b"}` becomes `{"1.0":"a","[1]":"b"}`.
+ * - Object keys are in the order of their bytes, as Go sorts map keys. A key that is not a string
+ *   becomes its JSON text ([jsonKey]), for example `{1.0: "a", [1]: "b"}` becomes `{"1.0":"a","[1]":"b"}`.
  * - Sets become arrays, in the order of the set.
  * - `<`, `>` and `&` become `\u003c`, `\u003e` and `\u0026` if `escapeHtml` is true, as in Go's `json.Marshal`.
  *   U+2028 and U+2029 always become escapes. Backspace and form feed become `\b` and `\f`, as in Go 1.22 and later.
@@ -367,7 +367,7 @@ object JsonWriter {
             if (x is String) { sb.append(x); continue }
             val (value, depth) = x as Nested
             // The elements of a collection: the key text of a member of an object (or null), and the value.
-            val elements: List<Pair<String?, Value>> = when (value) {
+            val elements: List<Pair<Str?, Value>> = when (value) {
                 is Null -> { sb.append("null"); continue }
                 is Bool -> { sb.append(value.value); continue }
                 is Num -> { sb.append(value.text); continue }
@@ -383,7 +383,7 @@ object JsonWriter {
             for (i in elements.indices.reversed()) {
                 val (key, element) = elements[i]
                 todo += Nested(element, depth + 1)
-                val keyText = key?.let { buildString { quote(it, this, escapeHtml); append(if (indent == null) ":" else ": ") } } ?: ""
+                val keyText = key?.let { buildString { quote(it.value, this, escapeHtml); append(if (indent == null) ":" else ": ") } } ?: ""
                 todo += (if (i > 0) "," else "") + newline(depth + 1) + keyText
             }
         }
@@ -394,14 +394,14 @@ object JsonWriter {
      * The JSON key of the object key [k], as OPA makes it: a string stays the same, and another value becomes its
      * compact JSON text, for example `1.0`, `null` or `[1,"a"]`.
      */
-    fun keyString(k: Value) = if (k is Str) k.value else write(k).toString()
+    fun jsonKey(k: Value): Str = k as? Str ?: Str(write(k).toString())
 
     /**
-     * The entries of [o] with their JSON keys, in the order of the code points of the keys. If two keys have the same
-     * JSON key, for example `1` and `"1"`, the key that is later in the order of values wins, as in OPA.
+     * The entries of [o] with their JSON keys, in the order of the bytes of the keys, as Go sorts map keys. If two keys
+     * have the same JSON key, for example `1` and `"1"`, the key that is later in the order of values wins, as in OPA.
      */
-    private fun jsonEntries(o: Obj): Map<String, Value> =
-        o.entries.associate { (k, x) -> keyString(k) to x }.toSortedMap(Str::compareCodePoints)
+    private fun jsonEntries(o: Obj): Map<Str, Value> =
+        o.entries.associate { (k, x) -> jsonKey(k) to x }.toSortedMap(naturalOrder<Value>())
 
     fun quote(s: String, sb: StringBuilder, escapeHtml: Boolean = true) {
         sb.append('"')

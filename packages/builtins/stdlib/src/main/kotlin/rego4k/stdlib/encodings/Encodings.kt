@@ -10,7 +10,6 @@ import java.nio.charset.StandardCharsets
 import rego4k.values.*
 import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.GoUrl
-import rego4k.stdlib.go.goString
 
 /** The encoding builtins: base64, hex, URL query and JSON. The `rego4k-builtins-yaml` module has the YAML builtins. */
 internal object Encodings {
@@ -18,7 +17,7 @@ internal object Encodings {
     private val base64UrlEncoder = java.util.Base64.getUrlEncoder()
 
     private fun decodeBase64(base64: Base64, s: String): String =
-        try { goString(base64.decode(s)) } catch (e: Base64.CorruptInputException) { throw BuiltinException(e.message!!) }
+        try { Str(base64.decode(s)).value } catch (e: Base64.CorruptInputException) { throw BuiltinException(e.message!!) }
 
     /** OPA adds the padding that some base64url encoders omit (RFC 7515, Appendix C). */
     private fun padBase64Url(s: String): String = if (s.endsWith("=")) s else when (s.toByteArray().size % 4) {
@@ -42,7 +41,7 @@ internal object Encodings {
             value(src.size - 1)
             throw BuiltinException("encoding/hex: odd length hex string")
         }
-        return goString(out)
+        return Str(out).value
     }
 
     private fun queryEscape(s: String): String = URLEncoder.encode(s, StandardCharsets.UTF_8).replace("*", "%2A").replace("%7E", "~")
@@ -51,16 +50,16 @@ internal object Encodings {
         try { GoUrl.queryUnescape(s) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message!!) }
 
     val all = listOf(
-        Builtin("base64.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64Encoder.encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64Encoder.encodeToString(args.bytes(0))) },
         Builtin("base64.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(decodeBase64(Base64.std, args.str(0))) },
         Builtin("base64.is_valid", Type.function(ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
             val s = (args[0] as? Str)?.value ?: return@Builtin Bool.FALSE
             Bool(try { Base64.std.decode(s); true } catch (e: Base64.CorruptInputException) { false })
         },
-        Builtin("base64url.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64UrlEncoder.encodeToString(args.str(0).toByteArray())) },
-        Builtin("base64url.encode_no_pad", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64UrlEncoder.withoutPadding().encodeToString(args.str(0).toByteArray())) },
+        Builtin("base64url.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64UrlEncoder.encodeToString(args.bytes(0))) },
+        Builtin("base64url.encode_no_pad", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64UrlEncoder.withoutPadding().encodeToString(args.bytes(0))) },
         Builtin("base64url.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(decodeBase64(Base64.url, padBase64Url(args.str(0)))) },
-        Builtin("hex.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.str(0).toByteArray().joinToString("") { "%02x".format(it) }) },
+        Builtin("hex.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.bytes(0).joinToString("") { "%02x".format(it) }) },
         Builtin("hex.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(hexDecode(args.str(0))) },
         Builtin("urlquery.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(queryEscape(args.str(0))) },
         Builtin("urlquery.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(queryUnescape(args.str(0))) },

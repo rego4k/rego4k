@@ -24,7 +24,7 @@ sealed class Value : Comparable<Value> {
                     is Null -> {}
                     is Bool -> a.value.compareTo((b as Bool).value).let { if (it != 0) return it }
                     is Num -> a.value.compareTo((b as Num).value).let { if (it != 0) return it }
-                    is Str -> Str.compareCodePoints(a.value, (b as Str).value).let { if (it != 0) return it }
+                    is Str -> a.compareBytes(b as Str).let { if (it != 0) return it }
                     is Arr, is Obj, is SetV -> open += a.elements() to b.elements()
                 }
             }

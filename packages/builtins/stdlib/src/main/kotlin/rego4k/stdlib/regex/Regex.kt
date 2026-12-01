@@ -37,13 +37,11 @@ internal object Regex {
         Builtin("regex.template_match", Type.function(ScalarType.STRING, ScalarType.STRING, ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
             val pattern = args.str(0)
             val match = args.str(1)
-            val start = args.str(2)
-            val end = args.str(3)
-            // OPA counts UTF-8 bytes. Its message for the end delimiter gives the length of the start delimiter.
-            val startLength = start.toByteArray().size
+            // OPA counts bytes. Its message for the end delimiter gives the length of the start delimiter.
+            val startLength = args.bytes(2).size
             if (startLength != 1) throw BuiltinException("start delimiter has to be exactly one character long but is $startLength long")
-            if (end.toByteArray().size != 1) throw BuiltinException("end delimiter has to be exactly one character long but is $startLength long")
-            Bool(regexes.compile(RegexTemplate.pattern(regexes, pattern, start[0], end[0])).find(match, 0) != null)
+            if (args.bytes(3).size != 1) throw BuiltinException("end delimiter has to be exactly one character long but is $startLength long")
+            Bool(regexes.compile(RegexTemplate.pattern(regexes, pattern, args.str(2)[0], args.str(3)[0])).find(match, 0) != null)
         },
     )
 }

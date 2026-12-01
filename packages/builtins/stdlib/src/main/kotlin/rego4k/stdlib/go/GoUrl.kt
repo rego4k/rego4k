@@ -1,5 +1,7 @@
 package rego4k.stdlib.go
 
+import rego4k.values.Str
+
 /**
  * A port of Go's `net/url.Parse`, for `uri.parse`, `providers.aws.sign_req` and the URIs of a certificate request.
  * It does not check the IP address in the brackets of a host, as Go's `netip.ParseAddr` does.
@@ -174,7 +176,7 @@ internal object GoUrl {
                 i++
             }
         }
-        return goString(out.toByteArray())
+        return Str(out.toByteArray()).value
     }
 
     private fun escape(s: String, mode: Int): String {

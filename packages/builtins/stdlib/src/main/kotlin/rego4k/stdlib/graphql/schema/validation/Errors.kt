@@ -19,4 +19,4 @@ internal fun validateName(position: Position?, name: String) {
 }
 
 /** The [names] in the order of Go's `sort.Strings`: the order of their UTF-8 bytes. */
-internal fun sorted(names: Collection<String>): List<String> = names.sortedWith { a, b -> Str.compareCodePoints(a, b) }
+internal fun sorted(names: Collection<String>): List<String> = names.sortedWith(compareBy { Str(it) })

@@ -2,7 +2,6 @@ package rego4k.stdlib.go.x509.certificates
 
 import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.asn1.DerReader
-import rego4k.stdlib.go.goString
 import rego4k.stdlib.go.asn1.Tags
 import rego4k.stdlib.go.net.ipString
 import rego4k.stdlib.go.net.parseIp
@@ -65,7 +64,7 @@ private fun ByteArray?.orEmpty() = this ?: ByteArray(0)
 
 /** The text of a constraint: an IA5String. Go reads the bytes as UTF-8, and rejects a code point above 127. */
 private fun constraintText(data: ByteArray): String {
-    val text = goString(data)
+    val text = Str(data).value
     if (text.any { it.code > 127 }) throw X509Error("x509: invalid constraint value: x509: ${GoFmt.goQuote(text)} cannot be encoded as an IA5String")
     return text
 }

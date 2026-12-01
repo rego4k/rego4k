@@ -10,7 +10,6 @@ import rego4k.stdlib.go.asn1.parseBoolean
 import rego4k.stdlib.go.asn1.parseInt64
 import rego4k.stdlib.go.asn1.parseInteger
 import rego4k.stdlib.go.asn1.parseOid
-import rego4k.stdlib.go.goString
 import rego4k.stdlib.go.x509.SubjectAltNames
 import rego4k.stdlib.go.x509.X509Error
 import rego4k.stdlib.go.x509.bytesValue
@@ -179,7 +178,7 @@ internal class Extensions {
             if (!point.peek(0xa0)) continue
             val name = DerReader(point.read(0xa0) ?: invalid())
             val fullName = DerReader(name.read(0xa0) ?: invalid())
-            while (fullName.peek(0x86)) crlDistributionPoints += goString(fullName.read(0x86) ?: invalid())
+            while (fullName.peek(0x86)) crlDistributionPoints += Str(fullName.read(0x86) ?: invalid()).value
         }
     }
 
@@ -200,7 +199,7 @@ internal class Extensions {
             val access = DerReader(accesses.read(Tags.SEQUENCE) ?: invalid())
             val method = access.read(Tags.OBJECT_IDENTIFIER)?.let { orNull { parseOid(it) } } ?: invalid()
             if (!access.peek(0x86)) continue
-            val uri = goString(access.read(0x86) ?: invalid())
+            val uri = Str(access.read(0x86) ?: invalid()).value
             when (method) {
                 ocsp -> ocspServer += uri
                 caIssuers -> issuingCertificateUrl += uri
