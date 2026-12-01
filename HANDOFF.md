@@ -57,7 +57,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
     rego4k does not copy this. It uses a type with an empty name.
   - json.match_schema: It implements the common keywords.
   - strings.render_template: It implements a subset of text/template.
-  - http.send: It has no TLS options and no caching options.
+  - http.send: It has no TLS options and no caching options. `rego4k-http4k` has a replacement that copies OPA (see below).
   - rego.parse_module: It gives AST JSON for the common node types.
   - x509 output: `crypto.x509.parse_certificate_request` and the certificate builtins give all the fields of Go. Some
     errors for DER that is not valid are not Go's errors: Go's text of the field `RawAttributes` has an address, and
@@ -86,6 +86,15 @@ The modules are:
   - This module holds the conformance tests, because these tests need both modules.
 - `packages/http4k` (`rego4k-http4k`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
   documents of an application that uses an http4k `Json`. It holds the Jackson, Gson and Moshi round-trip tests.
+  - `Builtins.httpSend(handler)` (`HttpSend.kt`) is an `http.send` that sends each request to an http4k `HttpHandler`.
+    Add it after `Builtins.stdlib`. It copies OPA: the request object, the checks and messages, the response object,
+    the decode of the body, `raise_error: false`, the redirects, the retries and the cache of a query. The handler has the
+    TLS configuration and the time-outs. The module README lists the differences from OPA.
+  - `send/` holds the steps of the builtin, and `go/` holds the ports of Go that it needs (`strconv`, `time.ParseDuration`,
+    `mime.ParseMediaType`, the canonical header names and `%q`).
+  - OPA puts the location of the call in some errors with `raise_error: false`. `BuiltinContext.location` gives it.
+  - `http-send.yaml` holds the cases with OPA's results. `HttpSendOpaTest` compares them with OPA on a local server (it
+    needs `OPA_BIN` or `.bench-tools/opa`). `HttpSendTest` compares them with rego4k and an in-memory handler.
 - `packages/builtins/yaml` (`rego4k-builtins-yaml`): `Builtins.yaml` (`yaml.unmarshal`, `yaml.marshal`, `yaml.is_valid`), with snakeyaml.
   - Other code uses `yaml.unmarshal` through `BuiltinContext.call` if the engine has it: the parser for `# METADATA`
     (without it, a block is a parse error, unless `MetadataBlocks.COMMENTS`), and `http.send` for YAML responses (without it, no decode).

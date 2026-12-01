@@ -33,7 +33,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | [`packages/builtins/stdlib`](packages/builtins/stdlib/README.md) | `rego4k-builtins-stdlib` | OPA's standard library: `Builtins.stdlib`. |
 | [`packages/builtins/yaml`](packages/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
-| [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
+| [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`. |
 | [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
@@ -143,6 +143,21 @@ result without them: `rego.metadata.rule()` gives `{}`, and `rego.metadata.chain
 the same option (`ProcessAnnotation`). The annotations have no other effect in rego4k: the compiler does not use the
 `schemas` of an annotation, and tree shaking keeps a block as a comment.
 
+### `http.send` can run on an http4k `HttpHandler`
+
+The `http.send` of `Builtins.stdlib` uses `java.net.http`. `rego4k-http4k` has a replacement that sends each request
+to an http4k `HttpHandler` that the application gives. Add it after `Builtins.stdlib`, so that it replaces the standard builtin:
+
+```kotlin
+Rego(Builtins.stdlib + Builtins.httpSend(routes("/users/{id}" bind GET to { Response(OK).body("{}") })))   // a test, in memory
+Rego(Builtins.stdlib + Builtins.httpSend(ClientFilters.BearerAuth(token).then(JavaHttpClient())))         // production
+```
+
+A test then runs a policy that calls `http.send` in the same process, with no network. A production engine gives an
+http4k client with its own filters, for example for authentication, time-outs and metrics. The builtin gives the same
+results as OPA's `http.send`. The handler has the TLS configuration and the time-outs. See the
+[README of `rego4k-http4k`](packages/http4k/README.md).
+
 ### The parser uses parser4k
 
 The parser uses [parser4k](https://github.com/fork-handles/forkhandles/tree/trunk/parser4k) combinators, not a
@@ -251,12 +266,7 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    tests. Run each mutant against all the layers: the conformance cases, the fuzz gate, and the benchmark with its
    thresholds (a mutant that makes rego4k much slower must fail the benchmark). Use a tool such as PIT for the JVM,
    and run it each night, because it is slow.
-4. **`http.send` on an http4k `HttpHandler`.** A replacement for the `http.send` builtin in `rego4k-http4k`, that sends
-   each request to an `HttpHandler` that the application gives. A test can then give an in-memory handler, so a policy
-   that calls `http.send` runs in the same process with no network. A production engine can give an http4k client,
-   with its own filters for authentication, time-outs and metrics. Because a later builtin replaces an earlier one
-   with the same name, the application adds it after `Builtins.stdlib`.
-5. **Pure and impure builtins.** See "A query result can be reproduced".
+4. **Pure and impure builtins.** See "A query result can be reproduced".
    - Make the two kinds types: `Builtin.Pure` and `Builtin.Impure`. A pure builtin gets a supertype of
      `BuiltinContext` that has the timestamp of the query, and that can call only pure builtins. Give each builtin of
      `Builtins.stdlib` its kind, and put the impure builtins in a separate `Builtins` value.
@@ -273,7 +283,7 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    - Add a pure mode to `Rego`, which rejects impure builtins when they are registered.
    - Check if `json.verify_schema` and `json.match_schema` fetch remote schemas. OPA marks them as non-deterministic
      for that reason. If rego4k never fetches, they are pure.
-6. **Signed decisions.** Sign the output of a query, so that a reader can prove which policy gave which output for
+5. **Signed decisions.** Sign the output of a query, so that a reader can prove which policy gave which output for
    which input, and when. The signed output has these fields:
    - the output, as JSON;
    - the timestamp of the query (see "A query result can be reproduced");
@@ -290,10 +300,10 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-bundles-signing` now. Move
    them to a module that bundle signing and decision signing can both use. Compare the format with existing formats,
    for example in-toto attestations and DSSE envelopes, before you choose.
-7. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
+6. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
-8. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+7. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 
