@@ -152,3 +152,15 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "regex.template_match: end delimiter has to be exactly one character long but is 1 long"
+- note: "graph.reachable/the initial vertices must be an array or a set"
+  input: {"s": "a"}
+  query: "x := graph.reachable({}, input.s)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "graph.reachable: operand 2 must be {array, set} but got string"
+- note: "graph.reachable_paths/the initial vertices must be an array or a set"
+  input: {"s": "a"}
+  query: "x := graph.reachable_paths({}, input.s)"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "graph.reachable_paths: operand 2 must be {array, set} but got string"

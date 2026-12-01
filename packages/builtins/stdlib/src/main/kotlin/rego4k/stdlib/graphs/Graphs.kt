@@ -59,7 +59,7 @@ internal object Graphs {
         },
         Builtin("graph.reachable", Type.function("graph" to Type.objectOf(Type.ANY, Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY))), "initial" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "output" to Type.setOf(Type.ANY))) { args ->
             val g = args.obj(0)
-            val initial = items(args[1]) ?: throw typeError(2, args[1], "set", "array")
+            val initial = items(args[1]) ?: throw typeError(2, args[1], "{array, set}")
             val seen = LinkedHashSet<Value>()
             val queue = ArrayDeque(initial)
             while (queue.isNotEmpty()) {
@@ -71,7 +71,7 @@ internal object Graphs {
         },
         Builtin("graph.reachable_paths", Type.function("graph" to Type.objectOf(Type.ANY, Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY))), "initial" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "output" to Type.setOf(Type.arrayOf(Type.ANY)))) { args ->
             val g = args.obj(0)
-            val initial = items(args[1]) ?: throw typeError(2, args[1], "set", "array")
+            val initial = items(args[1]) ?: throw typeError(2, args[1], "{array, set}")
             val paths = LinkedHashSet<Value>()
             for (node in initial) {
                 if (node !in g) continue
