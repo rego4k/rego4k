@@ -20,7 +20,13 @@ class Debouncer(private val delay: Duration) : AutoCloseable {
         waiting = executor.schedule(task, delay.inWholeMilliseconds, TimeUnit.MILLISECONDS)
     }
 
+    /**
+     * Cancels the task that waits, and stops the thread after the task that runs. It does not interrupt the task that runs.
+     * An interrupt closes an interruptible channel, for example a pipe to the client, while the task writes to it.
+     */
+    @Synchronized
     override fun close() {
-        executor.shutdownNow()
+        waiting?.cancel(false)
+        executor.shutdown()
     }
 }
