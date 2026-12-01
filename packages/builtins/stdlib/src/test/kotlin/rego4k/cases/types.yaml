@@ -252,6 +252,21 @@ cases:
 - note: "types/the types of an every body"
   query: "every y in [1] { y = \"a\"; 1 = \"b\" }"
   want_result: []
+# OPA examines the comprehensions in the body of `every` in the environment around `every`.
+- note: "types/a comprehension in every"
+  query: "every x in [1] { x; y := [1 | count(1)]; y }"
+  want_error_code: rego_type_error
+  want_error: "count: invalid argument(s)"
+- note: "types/a comprehension in every has no types of the every vars, from the fuzzer"
+  data: {"d":{"c":2}}
+  modules:
+  - |
+    package p
+
+    q contains i if { every z, k in {"p": null} { v := [0 | {"a": 1, "p": 0} == {z: data.d.c}] with input.a as k }; i := 1 }
+  query: "x = data.p.q"
+  want_error_code: rego_type_error
+  want_error: "match error"
 # A with modifier on data changes the types of the rules that it can change (withEnv and dependentRuleRefs in OPA).
 - note: "types/with on base data keeps the types of the rules"
   modules:

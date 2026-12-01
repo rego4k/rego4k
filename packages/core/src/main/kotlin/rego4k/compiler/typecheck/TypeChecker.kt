@@ -25,6 +25,7 @@ import rego4k.values.Value
  * The type checker of bodies (`typeChecker` in `check.go` of OPA). It examines each expression of a body in order:
  * the refs, the closures, the calls of functions with the types of their arguments, and the unification of `=`.
  * A var gets the type of the first expression that binds it. As in OPA, the checker does not examine the body of `every`.
+ * But it examines the comprehensions in the body of `every`, in the environment around `every` (`checkClosures` in OPA).
  *
  * [subjects] gives the term that each var of the compiler stands for, for the messages. If [equalsAsUnification] is true,
  * `a == b` is examined as `a = b`, as OPA does for the rules of a module. [dependents] gives the rules that a `with`
@@ -81,7 +82,10 @@ internal class TypeChecker(
         is ObjectCompr -> termExprs(t.key) + termExprs(t.value) + t.body.flatMap(::exprs)
     }
 
-    /** The errors of the comprehensions of [e]. A comprehension with an error hides the comprehensions in it. */
+    /**
+     * The errors of the comprehensions of [e], also in the body of `every`. A comprehension with an error hides the
+     * comprehensions in it.
+     */
     private fun closures(env: TypeEnv, e: Expr): List<RegoException> {
         val errors = mutableListOf<RegoException>()
         fun term(t: Term) {
@@ -114,7 +118,7 @@ internal class TypeChecker(
     private fun exprTerms(e: Expr): List<Term> = when (val k = e.kind) {
         is TermExpr -> listOf(k.term)
         is Not -> exprTerms(k.expr)
-        is Every -> listOfNotNull(k.key, k.value, k.domain)
+        is Every -> listOfNotNull(k.key, k.value, k.domain) + k.body.flatMap(::exprTerms)
         is Block -> k.body.flatMap(::exprTerms)
         is Logic -> exprTerms(k.left) + exprTerms(k.right)
         is SomeIn, is SomeDecl -> emptyList()
