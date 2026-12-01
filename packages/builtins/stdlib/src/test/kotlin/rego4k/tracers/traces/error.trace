@@ -1,6 +1,6 @@
-Enter query 
+Enter query
 | Enter expr data.app.ratio
-| | Enter rule error.rego:6 
+| | Enter rule error.rego:6
 | | | Enter expr error.rego:6 div(input.a, input.b, $local2)
 | | | | Read input.a = 1
 | | | | Read input.b = 0

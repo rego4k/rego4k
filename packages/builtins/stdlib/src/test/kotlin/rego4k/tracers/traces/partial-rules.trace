@@ -1,6 +1,6 @@
-Enter query 
+Enter query
 | Enter expr data.app
-| | Enter rule partial-rules.rego:6 
+| | Enter rule partial-rules.rego:6
 | | | Enter expr partial-rules.rego:7 some item in input.items
 | | | | Read input.items = [{"id": "a", "price": 5}, {"id": "b", "price": 50}]
 | | | Exit expr partial-rules.rego:7 some item in input.items {item: {"id": "a", "price": 5}}
@@ -16,17 +16,17 @@ Enter query
 | | | | Read item.id = "b"
 | | | | Unify partial-rules.rego:6 eq($term7, item.id) {$term7: "b"}
 | | | Exit expr partial-rules.rego:6 eq($term7, item.id) {item: {"id": "b", "price": 50}, $term7: "b"}
-| | Exit rule partial-rules.rego:6  {item: {"id": "b", "price": 50}, $term7: "b"}
+| | Exit rule partial-rules.rego:6 {item: {"id": "b", "price": 50}, $term7: "b"}
 | | Member data.app.expensive contains "b"
-| | Redo rule partial-rules.rego:6 
+| | Redo rule partial-rules.rego:6
 | | | Redo expr partial-rules.rego:6 eq($term7, item.id)
 | | | Fail expr partial-rules.rego:6 eq($term7, item.id)
 | | | Redo expr partial-rules.rego:8 item.price > 10
 | | | Fail expr partial-rules.rego:8 item.price > 10
 | | | Redo expr partial-rules.rego:7 some item in input.items
 | | | Fail expr partial-rules.rego:7 some item in input.items
-| | Fail rule partial-rules.rego:6 
-| | Enter rule partial-rules.rego:11 
+| | Fail rule partial-rules.rego:6
+| | Enter rule partial-rules.rego:11
 | | | Enter expr partial-rules.rego:11 some item in input.items
 | | | | Read input.items = [{"id": "a", "price": 5}, {"id": "b", "price": 50}]
 | | | Exit expr partial-rules.rego:11 some item in input.items {item: {"id": "a", "price": 5}}
@@ -38,9 +38,9 @@ Enter query
 | | | | Read item.price = 5
 | | | | Unify partial-rules.rego:11 eq($term9, item.price) {$term9: 5}
 | | | Exit expr partial-rules.rego:11 eq($term9, item.price) {item: {"id": "a", "price": 5}, $term8: "a", $term9: 5}
-| | Exit rule partial-rules.rego:11  {item: {"id": "a", "price": 5}, $term8: "a", $term9: 5}
+| | Exit rule partial-rules.rego:11 {item: {"id": "a", "price": 5}, $term8: "a", $term9: 5}
 | | Value data.app.prices.a = 5
-| | Redo rule partial-rules.rego:11 
+| | Redo rule partial-rules.rego:11
 | | | Redo expr partial-rules.rego:11 eq($term9, item.price)
 | | | Fail expr partial-rules.rego:11 eq($term9, item.price)
 | | | Redo expr partial-rules.rego:11 eq($term8, item.id)
@@ -55,20 +55,20 @@ Enter query
 | | | | Read item.price = 50
 | | | | Unify partial-rules.rego:11 eq($term9, item.price) {$term9: 50}
 | | | Exit expr partial-rules.rego:11 eq($term9, item.price) {item: {"id": "b", "price": 50}, $term8: "b", $term9: 50}
-| | Exit rule partial-rules.rego:11  {item: {"id": "b", "price": 50}, $term8: "b", $term9: 50}
+| | Exit rule partial-rules.rego:11 {item: {"id": "b", "price": 50}, $term8: "b", $term9: 50}
 | | Value data.app.prices.b = 50
-| | Redo rule partial-rules.rego:11 
+| | Redo rule partial-rules.rego:11
 | | | Redo expr partial-rules.rego:11 eq($term9, item.price)
 | | | Fail expr partial-rules.rego:11 eq($term9, item.price)
 | | | Redo expr partial-rules.rego:11 eq($term8, item.id)
 | | | Fail expr partial-rules.rego:11 eq($term8, item.id)
 | | | Redo expr partial-rules.rego:11 some item in input.items
 | | | Fail expr partial-rules.rego:11 some item in input.items
-| | Fail rule partial-rules.rego:11 
+| | Fail rule partial-rules.rego:11
 | | Read data.app = {"expensive": {"b"}, "prices": {"a": 5, "b": 50}}
 | Exit expr data.app
-Exit query 
-Redo query 
+Exit query
+Redo query
 | Redo expr data.app
 | Fail expr data.app
-Fail query 
+Fail query

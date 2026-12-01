@@ -46,7 +46,7 @@ sealed interface TraceEvent {
     ) : TraceEvent {
         /** The string form shows the [bindings] at an [Op.EXIT]. */
         override fun toString(): String {
-            val step = "${op.name.lowercase().replaceFirstChar(Char::uppercase)} ${node.name.lowercase()} ${source(location)}"
+            val step = "${op.name.lowercase().replaceFirstChar(Char::uppercase)} ${node.name.lowercase()} ${source(location)}".trimEnd()
             return line(depth, if (op == Op.EXIT && bindings.isNotEmpty()) "$step ${text(bindings)}" else step)
         }
     }

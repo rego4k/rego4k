@@ -31,7 +31,7 @@ class DebuggerTest {
         val first = start("data.app.allow")
         assertEquals("paused", first.text("status"))
         assertEquals(1, first.int("steps"))
-        assertEquals("Enter query ", first.event().text("text"))
+        assertEquals("Enter query", first.event().text("text"))
         assertEquals(JsonReader.parse(INPUT), first["input"])
         assertEquals(JsonReader.parse(DATA), first["data"])
     }

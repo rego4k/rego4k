@@ -1,10 +1,10 @@
-Enter query 
+Enter query
 | Enter expr data.app.ok
-| | Enter rule nested-bodies.rego:8 
+| | Enter rule nested-bodies.rego:8
 | | | Enter expr nested-bodies.rego:9 every x in doubled { x > 1 }
-| | | | Enter rule nested-bodies.rego:6 
+| | | | Enter rule nested-bodies.rego:6
 | | | | | Enter expr nested-bodies.rego:6 eq($term8, [y$10 | ...])
-| | | | | | Enter comprehension 
+| | | | | | Enter comprehension
 | | | | | | | Enter expr nested-bodies.rego:6 some x in input.xs
 | | | | | | | | Read input.xs = [1, 2, 3]
 | | | | | | | Exit expr nested-bodies.rego:6 some x in input.xs {x$9: 1}
@@ -13,8 +13,8 @@ Enter query
 | | | | | | | Enter expr nested-bodies.rego:6 y := x * 2
 | | | | | | | | Unify nested-bodies.rego:6 y := x * 2 {y$10: 2}
 | | | | | | | Exit expr nested-bodies.rego:6 y := x * 2 {x$9: 1, $local11: 2, y$10: 2}
-| | | | | | Exit comprehension  {x$9: 1, $local11: 2, y$10: 2}
-| | | | | | Redo comprehension 
+| | | | | | Exit comprehension {x$9: 1, $local11: 2, y$10: 2}
+| | | | | | Redo comprehension
 | | | | | | | Redo expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Fail expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Redo expr nested-bodies.rego:6 y := x * 2
@@ -26,8 +26,8 @@ Enter query
 | | | | | | | Enter expr nested-bodies.rego:6 y := x * 2
 | | | | | | | | Unify nested-bodies.rego:6 y := x * 2 {y$10: 4}
 | | | | | | | Exit expr nested-bodies.rego:6 y := x * 2 {x$9: 2, $local11: 4, y$10: 4}
-| | | | | | Exit comprehension  {x$9: 2, $local11: 4, y$10: 4}
-| | | | | | Redo comprehension 
+| | | | | | Exit comprehension {x$9: 2, $local11: 4, y$10: 4}
+| | | | | | Redo comprehension
 | | | | | | | Redo expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Fail expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Redo expr nested-bodies.rego:6 y := x * 2
@@ -39,18 +39,18 @@ Enter query
 | | | | | | | Enter expr nested-bodies.rego:6 y := x * 2
 | | | | | | | | Unify nested-bodies.rego:6 y := x * 2 {y$10: 6}
 | | | | | | | Exit expr nested-bodies.rego:6 y := x * 2 {x$9: 3, $local11: 6, y$10: 6}
-| | | | | | Exit comprehension  {x$9: 3, $local11: 6, y$10: 6}
-| | | | | | Redo comprehension 
+| | | | | | Exit comprehension {x$9: 3, $local11: 6, y$10: 6}
+| | | | | | Redo comprehension
 | | | | | | | Redo expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Fail expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Redo expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Fail expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Redo expr nested-bodies.rego:6 some x in input.xs
 | | | | | | | Fail expr nested-bodies.rego:6 some x in input.xs
-| | | | | | Fail comprehension 
+| | | | | | Fail comprehension
 | | | | | | Unify nested-bodies.rego:6 eq($term8, [y$10 | ...]) {$term8: [2, 4, 6]}
 | | | | | Exit expr nested-bodies.rego:6 eq($term8, [y$10 | ...]) {$term8: [2, 4, 6]}
-| | | | Exit rule nested-bodies.rego:6  {$term8: [2, 4, 6]}
+| | | | Exit rule nested-bodies.rego:6 {$term8: [2, 4, 6]}
 | | | | Value data.app.doubled = [2, 4, 6]
 | | | | Read data.app.doubled = [2, 4, 6]
 | | | | Unify nested-bodies.rego:9 every x in doubled { x > 1 } {$domain13: [2, 4, 6]}
@@ -76,27 +76,27 @@ Enter query
 | | | Exit not nested-bodies.rego:10 not input.blocked {$domain13: [2, 4, 6]}
 | | | Enter expr nested-bodies.rego:11 small with input.xs as [1]
 | | | | Enter with nested-bodies.rego:11 small with input.xs as [1]
-| | | | | Enter rule nested-bodies.rego:14 
+| | | | | Enter rule nested-bodies.rego:14
 | | | | | | Enter expr nested-bodies.rego:14 count(input.xs) < 2
 | | | | | | | Read input.xs = [1]
 | | | | | | Exit expr nested-bodies.rego:14 count(input.xs) < 2 {$local14: 1}
 | | | | | | Enter expr nested-bodies.rego:14 count(input.xs) < 2
 | | | | | | Exit expr nested-bodies.rego:14 count(input.xs) < 2 {$local14: 1}
-| | | | | Exit rule nested-bodies.rego:14  {$local14: 1}
+| | | | | Exit rule nested-bodies.rego:14 {$local14: 1}
 | | | | | Value data.app.small = true
 | | | | | Read data.app.small = true
 | | | | Exit with nested-bodies.rego:11 small with input.xs as [1] {$domain13: [2, 4, 6]}
 | | | Exit expr nested-bodies.rego:11 small with input.xs as [1] {$domain13: [2, 4, 6]}
-| | Exit rule nested-bodies.rego:8  {$domain13: [2, 4, 6]}
+| | Exit rule nested-bodies.rego:8 {$domain13: [2, 4, 6]}
 | | Value data.app.ok = true
 | | Read data.app.ok = true
 | Exit expr data.app.ok
-Exit query 
-Redo query 
+Exit query
+Redo query
 | Redo expr data.app.ok
-| | Redo rule nested-bodies.rego:6 
+| | Redo rule nested-bodies.rego:6
 | | | Redo expr nested-bodies.rego:6 eq($term8, [y$10 | ...])
 | | | Fail expr nested-bodies.rego:6 eq($term8, [y$10 | ...])
-| | Fail rule nested-bodies.rego:6 
+| | Fail rule nested-bodies.rego:6
 | Fail expr data.app.ok
-Fail query 
+Fail query
