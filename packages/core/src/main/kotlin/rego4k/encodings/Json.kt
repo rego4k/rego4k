@@ -41,6 +41,14 @@ class JsonReader private constructor(private val s: String, private val invalidB
         return value()
     }
 
+    /** One value, with only whitespace after it ([parse]). */
+    private fun parsed(): Value {
+        val v = try { first() } catch (e: JsonError) { throw if (e.message == "EOF") unexpectedEnd() else e }
+        ws()
+        if (i < s.length) throw invalidCharacter("after top-level value")
+        return checked(v)
+    }
+
     /** Throws the [numberError] if there is one. Returns [v]. */
     private fun checked(v: Value): Value = numberError?.let { throw JsonError(it) } ?: v
 
@@ -196,12 +204,10 @@ class JsonReader private constructor(private val s: String, private val invalidB
          * Reads [s] as Go's `json.Unmarshal` does: one value, with only whitespace after it. A number that OPA cannot
          * evaluate is an error. Use it for documents, for example a data file of a bundle.
          */
-        fun parse(s: String): Value = JsonReader(s).run {
-            val v = try { first() } catch (e: JsonError) { throw if (e.message == "EOF") unexpectedEnd() else e }
-            ws()
-            if (i < s.length) throw invalidCharacter("after top-level value")
-            checked(v)
-        }
+        fun parse(s: String): Value = JsonReader(s).parsed()
+
+        /** As [parse] of the text of [s]. A message shows a byte that is not UTF-8 as Go does, for example `'\xff'`. */
+        fun parse(s: Str): Value = of(s).parsed()
 
         /**
          * Reads the text of [text] as OPA's `util.UnmarshalJSON` does, for `json.unmarshal`. A message shows a byte that is
@@ -228,6 +234,9 @@ class JsonReader private constructor(private val s: String, private val invalidB
 
         /** The first JSON value in [s]. As in Go's `json.Decoder.Decode`, the text after the value has no effect. */
         fun parseFirst(s: String): Value = JsonReader(s).run { checked(first()) }
+
+        /** As [parseFirst] of the text of [s]. A message shows a byte that is not UTF-8 as Go does, for example `'\xff'`. */
+        fun parseFirst(s: Str): Value = of(s).run { checked(first()) }
 
         /**
          * A reader of the text of [s]. Go reads each byte that is not UTF-8 in a string as U+FFFD, as the text has it.

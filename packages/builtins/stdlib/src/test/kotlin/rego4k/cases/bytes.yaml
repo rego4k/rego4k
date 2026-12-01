@@ -227,3 +227,31 @@ cases:
   query: 'x := [base64.encode(sprintf(hex.decode("ff2573"), ["a"])), base64.encode(sprintf(concat("", ["%", hex.decode("ff")]), ["a"]))]'
   want_result:
   - x: ["/2E=", "JSHvv70oc3RyaW5nPWEp"]
+- note: "bytes/io.jwt.decode reads each byte that is not UTF-8 in a string of the payload as U+FFFD"
+  query: 'x := io.jwt.decode(concat("", ["eyJhbGciOiJIUzI1NiJ9.", base64url.encode_no_pad(hex.decode("7b2261223a22e282227d")), ".e30"]))[1]'
+  want_result:
+  - x: {"a": "\ufffd\ufffd"}
+- note: "bytes/the message of io.jwt.decode for a header that is not JSON shows the byte"
+  query: 'x := io.jwt.decode(concat("", [base64url.encode_no_pad(hex.decode("7b22616c67223a22485332353622ff7d")), ".e30.e30"]))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.decode: bad JWT header: invalid JSON: invalid character '\\xff' after object key:value pair"
+- note: "bytes/io.jwt.encode_sign_raw signs the bytes of the header and of the payload"
+  query: 'x := [io.jwt.encode_sign_raw("{\"alg\":\"HS256\"}", hex.decode("22ff22"), "{\"kty\":\"oct\",\"k\":\"YQ\"}"), io.jwt.encode_sign_raw(concat("", ["{\"alg\":\"HS256\",\"x\":\"", hex.decode("ff"), "\"}"]), "{}", "{\"kty\":\"oct\",\"k\":\"YQ\"}")]'
+  want_result:
+  - x: ["eyJhbGciOiJIUzI1NiJ9.Iv8i.VSTWYU2PK0O1_IEXDO_pjgsZwblZ1ZkWzKnahBYJAWY", "eyJhbGciOiJIUzI1NiIsIngiOiL_In0.e30.YkBbuaxDuvJT8ZUg5e5w6UWShnP8zgY5InkNThgpess"]
+- note: "bytes/the message of jwk.Parse shows a byte that is not UTF-8 as Go does"
+  query: 'x := io.jwt.encode_sign_raw("{\"alg\":\"HS256\"}", "{}", hex.decode("ac20c3"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: failed to probe data: probe: failed to unmarshal data: invalid character '\\xac' looking for beginning of value"
+- note: "bytes/the message of a JWK key of a verify builtin shows a byte that is not UTF-8 as Go does"
+  query: 'x := io.jwt.verify_rs256("a.b.c", concat("", ["{\"kty\":\"RSA\"", hex.decode("ff"), "}"]))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: failed to probe data: probe: failed to unmarshal data: invalid character '\\xff' after object key:value pair"
+- note: "bytes/the message of fastjson for a JWS header quotes a byte that is not UTF-8"
+  query: 'x := io.jwt.encode_sign_raw(concat("", ["{\"alg\":\"HS256\"", hex.decode("ff"), "}"]), "{}", "{\"kty\":\"oct\",\"k\":\"YQ\"}")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: missing or invalid 'alg' header: cannot parse JSON: cannot parse object: missing ',' after object value; unparsed tail: \"\\xff}\""

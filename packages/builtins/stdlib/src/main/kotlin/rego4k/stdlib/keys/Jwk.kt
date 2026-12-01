@@ -24,8 +24,8 @@ import java.util.Base64
  */
 internal object Jwk {
     /** jwx's `jwk.Parse`: the keys of a JWK set or of a single JWK. */
-    fun parse(text: String): List<JwkKey> {
-        val header = try { FastJson.parse(text) } catch (e: FastJson.ParseError) { null }
+    fun parse(text: Str): List<JwkKey> {
+        val header = try { FastJson.parse(text.bytes()) } catch (e: FastJson.ParseError) { null }
         if (header?.get("keys") != null) {
             return try { parseSet(text) } catch (e: KeyError) { throw KeyError("jwk.Parse: failed to unmarshal JWK set: ${e.message}") }
         }
@@ -33,9 +33,9 @@ internal object Jwk {
     }
 
     /** jwx's `set.UnmarshalJSON`, after Go's `json.Unmarshal` checked the syntax of the whole text. */
-    private fun parseSet(text: String): List<JwkKey> {
+    private fun parseSet(text: Str): List<JwkKey> {
         try { JsonReader.parse(text) } catch (e: JsonReader.JsonError) { throw KeyError(e.message ?: "invalid JSON") }
-        val set = FastJson.parsePrefix(text) as FastJson.Obj
+        val set = FastJson.parsePrefix(text.bytes()) as FastJson.Obj
         val keys = ArrayList<JwkKey>()
         for ((name, value) in set.members) {
             if (stringOf(name) != "keys") continue
@@ -48,12 +48,12 @@ internal object Jwk {
     }
 
     /** The first value of [text], as Go's `json.Decoder.Decode` reads it. The text after it has no effect. */
-    private fun decode(text: String): FastJson.Value {
+    private fun decode(text: Str): FastJson.Value {
         try { JsonReader.parseFirst(text) } catch (e: JsonReader.JsonError) {
             val message = if (e.message == "unexpected end of JSON input") "unexpected EOF" else e.message
             throw KeyError("jwk.ParseKey: jwk.Parse: failed to probe data: probe: failed to unmarshal data: $message")
         }
-        return FastJson.parsePrefix(text)
+        return FastJson.parsePrefix(text.bytes())
     }
 
     /** jwx's `jwk.ParseKey`, for a JSON value. */

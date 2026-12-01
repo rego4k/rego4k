@@ -1,5 +1,7 @@
 package rego4k.stdlib.go.fastjson
 
+import rego4k.values.Str
+
 import rego4k.stdlib.go.GoStrconv
 
 /**
@@ -24,8 +26,7 @@ internal object FastJson {
     private const val MAX_DEPTH = 300
 
     /** Go's `fastjson.Parser.Parse`. */
-    fun parse(text: String): Value {
-        val s = text.toByteArray()
+    fun parse(s: ByteArray): Value {
         val start = skipWs(s, 0)
         val (v, end) = try { value(s, start, 0) } catch (e: Failure) {
             throw ParseError("cannot parse JSON: ${e.message}; unparsed tail: ${quotedEnds(s, e.tail)}")
@@ -39,8 +40,7 @@ internal object FastJson {
      * The first value of [text]. The text after it has no effect. fastjson has no such function: jwx reads a key with
      * Go's `json.Decoder`, and the caller uses this function only for a text that the decoder accepts.
      */
-    fun parsePrefix(text: String): Value {
-        val s = text.toByteArray()
+    fun parsePrefix(s: ByteArray): Value {
         return try { value(s, skipWs(s, 0), 0).first } catch (e: Failure) { throw ParseError(e.message ?: "cannot parse JSON") }
     }
 
@@ -74,7 +74,7 @@ internal object FastJson {
         return GoStrconv.quote(shown)
     }
 
-    private fun text(s: ByteArray, from: Int, to: Int) = String(s, from, to - from, Charsets.UTF_8)
+    private fun text(s: ByteArray, from: Int, to: Int) = Str(s.copyOfRange(from, to)).value
 
     private fun startsWith(s: ByteArray, i: Int, word: String) = i + word.length <= s.size && text(s, i, i + word.length) == word
 

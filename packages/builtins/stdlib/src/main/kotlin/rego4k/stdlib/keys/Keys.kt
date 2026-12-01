@@ -1,5 +1,6 @@
 package rego4k.stdlib.keys
 
+import rego4k.values.Str
 import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.MessageDigest
@@ -84,8 +85,8 @@ internal object Keys {
      * OPA's `parseKeysFromCertOrJWK`. jwx exports each key of a JWK set into a Go key of any type, so a key that Go
      * cannot make is an error. OPA ignores a key with an algorithm that a JWT cannot have.
      */
-    fun keysFromCertOrJwk(s: String): List<VerificationKey> {
-        val block = pemDecode(s)
+    fun keysFromCertOrJwk(s: Str): List<VerificationKey> {
+        val block = pemDecode(s.value)
         if (block != null) {
             if (block.rest.isNotBlank()) throw KeyError("extra data after a PEM certificate block")
             val key = when (block.type) {
