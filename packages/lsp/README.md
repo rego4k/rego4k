@@ -112,6 +112,9 @@ The tests start the server and an lsp4j client in the same process, connected by
 - `OpaModulesTest` opens the modules of each case of OPA's conformance suite as a workspace. Each case must have no
   diagnostics, because each module compiles in OPA. The test sends a definition, a references and a hover request at
   the start of each word, and asks for the outline of each module. No request may fail.
+- `LongInputsTest` runs the steps of the requests on a module with chains of 20000 operators, on a stack of 512 KB and
+  in a time limit of 5 s. The walk over the names of a rule (`RuleOccurrences`) is deep-recursive, so a deep term does
+  not overflow the stack.
 
 ## Limits
 

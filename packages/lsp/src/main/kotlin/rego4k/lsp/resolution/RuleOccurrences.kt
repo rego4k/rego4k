@@ -47,6 +47,73 @@ internal class RuleOccurrences(private val file: SourceFile, private val globals
     private val declarations: MutableSet<Var> = Collections.newSetFromMap(IdentityHashMap())
     private val found = mutableListOf<Occurrence>()
 
+    /**
+     * The walk of an expression in its scope. The walks of the expressions and of the terms are deep-recursive, so a deep
+     * term, for example a chain of 20000 operators, does not overflow the stack. The two walks come before `init`,
+     * because `init` uses them.
+     */
+    private val walkExpr: DeepRecursiveFunction<Pair<Expr, Scope>, Unit> = DeepRecursiveFunction { (e, scope) ->
+        when (val kind = e.kind) {
+            is TermExpr -> {
+                val t = kind.term
+                if (t is Call && t.opName == "assign") declare(t.args[0], scope)
+                walkTerm.callRecursive(t to scope)
+            }
+            is SomeDecl -> kind.vars.forEach { declare(it, scope); walkTerm.callRecursive(it to scope) }
+            is SomeIn -> {
+                listOfNotNull(kind.key, kind.value).forEach { declare(it, scope) }
+                listOfNotNull(kind.key, kind.value, kind.collection).forEach { walkTerm.callRecursive(it to scope) }
+            }
+            is Every -> {
+                walkTerm.callRecursive(kind.domain to scope)
+                val inner = Scope(scope)
+                listOfNotNull(kind.key, kind.value).forEach { declare(it, inner); walkTerm.callRecursive(it to inner) }
+                kind.body.forEach { callRecursive(it to inner) }
+            }
+            is Block -> kind.body.forEach { callRecursive(it to scope) }
+            is Not -> callRecursive(kind.expr to scope)
+            is Logic -> { callRecursive(kind.left to scope); callRecursive(kind.right to scope) }
+        }
+        // A `with` target is `input`, a data path, a function or a builtin. It is never a local var.
+        e.with.forEach { w ->
+            val head = w.target.head
+            if (head is Var) use(head, w.target.path, scope, w.target)
+            walkTerm.callRecursive(w.value to scope)
+        }
+    }
+
+    /** The walk of a term in its scope (see [walkExpr]). */
+    private val walkTerm: DeepRecursiveFunction<Pair<Term, Scope>, Unit> = DeepRecursiveFunction { (t, scope) ->
+        when (t) {
+            is Var -> use(t, emptyList(), scope, null)
+            is Scalar -> {}
+            is Ref -> {
+                val head = t.head
+                if (head is Var) use(head, t.path, scope, null) else callRecursive(head to scope)
+                t.path.forEach { callRecursive(it to scope) }
+            }
+            is Call -> {
+                val head = t.op.head
+                if (head is Var) use(head, t.op.path, scope, t.op) else callRecursive(head to scope)
+                t.op.path.forEach { callRecursive(it to scope) }
+                t.args.forEach { callRecursive(it to scope) }
+            }
+            is ArrayTerm -> t.items.forEach { callRecursive(it to scope) }
+            is SetTerm -> t.items.forEach { callRecursive(it to scope) }
+            is ObjectTerm -> t.entries.forEach { (k, v) -> callRecursive(k to scope); callRecursive(v to scope) }
+            is ArrayCompr -> Scope(scope).let { inner -> callRecursive(t.head to inner); t.body.forEach { walkExpr.callRecursive(it to inner) } }
+            is SetCompr -> Scope(scope).let { inner -> callRecursive(t.head to inner); t.body.forEach { walkExpr.callRecursive(it to inner) } }
+            is ObjectCompr -> Scope(scope).let { inner ->
+                callRecursive(t.key to inner)
+                callRecursive(t.value to inner)
+                t.body.forEach { walkExpr.callRecursive(it to inner) }
+            }
+            is TemplateString -> t.parts.forEach { part ->
+                if (part is Term) callRecursive(part to scope) else if (part is Expr) walkExpr.callRecursive(part to scope)
+            }
+        }
+    }
+
     val occurrences: List<Occurrence>
 
     init {
@@ -73,62 +140,9 @@ internal class RuleOccurrences(private val file: SourceFile, private val globals
         occurrences = found.map { if (it in firsts) it.copy(declaration = true) else it }
     }
 
-    private fun body(body: Body, scope: Scope) = body.forEach { expr(it, scope) }
+    private fun body(body: Body, scope: Scope) = body.forEach { walkExpr(it to scope) }
 
-    private fun expr(e: Expr, scope: Scope) {
-        when (val kind = e.kind) {
-            is TermExpr -> {
-                val t = kind.term
-                if (t is Call && t.opName == "assign") declare(t.args[0], scope)
-                term(t, scope)
-            }
-            is SomeDecl -> kind.vars.forEach { declare(it, scope); term(it, scope) }
-            is SomeIn -> {
-                listOfNotNull(kind.key, kind.value).forEach { declare(it, scope) }
-                listOfNotNull(kind.key, kind.value, kind.collection).forEach { term(it, scope) }
-            }
-            is Every -> {
-                term(kind.domain, scope)
-                val inner = Scope(scope)
-                listOfNotNull(kind.key, kind.value).forEach { declare(it, inner); term(it, inner) }
-                body(kind.body, inner)
-            }
-            is Block -> body(kind.body, scope)
-            is Not -> expr(kind.expr, scope)
-            is Logic -> { expr(kind.left, scope); expr(kind.right, scope) }
-        }
-        // A `with` target is `input`, a data path, a function or a builtin. It is never a local var.
-        e.with.forEach { w ->
-            val head = w.target.head
-            if (head is Var) use(head, w.target.path, scope, w.target)
-            term(w.value, scope)
-        }
-    }
-
-    private fun term(t: Term, scope: Scope) {
-        when (t) {
-            is Var -> use(t, emptyList(), scope, null)
-            is Scalar -> {}
-            is Ref -> {
-                val head = t.head
-                if (head is Var) use(head, t.path, scope, null) else term(head, scope)
-                t.path.forEach { term(it, scope) }
-            }
-            is Call -> {
-                val head = t.op.head
-                if (head is Var) use(head, t.op.path, scope, t.op) else term(head, scope)
-                t.op.path.forEach { term(it, scope) }
-                t.args.forEach { term(it, scope) }
-            }
-            is ArrayTerm -> t.items.forEach { term(it, scope) }
-            is SetTerm -> t.items.forEach { term(it, scope) }
-            is ObjectTerm -> t.entries.forEach { (k, v) -> term(k, scope); term(v, scope) }
-            is ArrayCompr -> Scope(scope).let { inner -> term(t.head, inner); body(t.body, inner) }
-            is SetCompr -> Scope(scope).let { inner -> term(t.head, inner); body(t.body, inner) }
-            is ObjectCompr -> Scope(scope).let { inner -> term(t.key, inner); term(t.value, inner); body(t.body, inner) }
-            is TemplateString -> t.parts.forEach { part -> if (part is Term) term(part, scope) else if (part is Expr) expr(part, scope) }
-        }
-    }
+    private fun term(t: Term, scope: Scope) = walkTerm(t to scope)
 
     /** Records [v]. The parser gives no location to the vars that it makes, for example the name of an operator such as `plus`. */
     private fun use(v: Var, keys: List<Term>, scope: Scope, call: Ref?) {
@@ -137,13 +151,19 @@ internal class RuleOccurrences(private val file: SourceFile, private val globals
         uses += Use(v, keys, scope, call)
     }
 
-    /** Declares each var of the pattern [t] in [scope], for example `x` and `y` in `[x, {"k": y}] := ...`. */
+    /**
+     * Declares each var of the pattern [t] in [scope], for example `x` and `y` in `[x, {"k": y}] := ...`. The function
+     * uses a stack, not a recursion, so a deep pattern does not overflow the stack.
+     */
     private fun declare(t: Term, scope: Scope) {
-        when (t) {
-            is Var -> if (!t.isWildcard) { scope.declared += t.name; declarations += t }
-            is ArrayTerm -> t.items.forEach { declare(it, scope) }
-            is ObjectTerm -> t.entries.forEach { (_, v) -> declare(v, scope) }
-            else -> {}
+        val pending = ArrayDeque(listOf(t))
+        while (pending.isNotEmpty()) {
+            when (val next = pending.removeLast()) {
+                is Var -> if (!next.isWildcard) { scope.declared += next.name; declarations += next }
+                is ArrayTerm -> pending += next.items
+                is ObjectTerm -> pending += next.entries.map { it.second }
+                else -> {}
+            }
         }
     }
 

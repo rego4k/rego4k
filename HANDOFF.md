@@ -467,7 +467,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   step becomes quadratic.
 - **Deep terms:** The parser makes a tree of calls for a chain of operators: `1 + 1 + ... + 1` with 20000 operands is
   19999 levels deep. The compiler steps that read the terms of the source use `DeepRecursiveFunction` or a loop with a
-  stack (`LocalVars`, `Expansion`, `FunctionCalls`, the resolution, `Nodes.kt` and `collectVars`). The resolution moves
+  stack (`LocalVars`, `Expansion`, `FunctionCalls`, the resolution, `Nodes.kt` and `collectVars`). The walk over the names
+  of a rule in `rego4k-lsp` (`RuleOccurrences`) is also deep-recursive (its `LongInputsTest`). The resolution moves
   the nested calls into expressions of their own (`moveNestedCalls`), so the safety order and the evaluator get one
   expression for each call. As OPA does, the resolution makes each placeholder of a template string a set
   comprehension, so the calls of a placeholder move into its body. `LongInputsTest` has chains of 20000 operators,
