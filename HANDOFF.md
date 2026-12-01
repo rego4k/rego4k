@@ -269,7 +269,13 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `GoTime` implements the Go time layouts.
     - `GoUrl` is a port of `net/url.Parse`.
     - `GoTemplate` implements the part of `text/template` that `strings.render_template` uses.
+    - `fastjson/FastJson.kt` is a port of the parser of `valyala/fastjson`. jwx, the JWT library of OPA, reads a JWS
+      header and finds the `keys` of a JWK set with it. Its error messages are in the messages of `io.jwt.*`.
+    - `zoneinfo/ZoneAbbreviations.kt` reads the zone abbreviations from the TZif files of the system, as Go does.
+      Java's names are not Go's names, for example `BRT` and `-03` for `America/Sao_Paulo`.
   - `keys/` holds PEM, JWK, DER and signatures. The `tokens/` and `cryptography/` packages use them.
+    `Jwk.kt` has the checks of jwx's `jwk.Parse` and their messages. The checks of the values of `alg` and `crv`,
+    and the key validation of jwx, are not ported.
   - `codepoints/` holds the functions for the code points of a string.
   - `regex/` holds the regex builtins. They compile a pattern with a `RegexEngine` (`RegexEngine.kt`).
     `Builtins.regex(engine)` in `Stdlib.kt` gives the builtins that compile a regex, the JSON Schema builtins too.
