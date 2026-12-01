@@ -266,8 +266,8 @@ rego4k must give the same results as OPA, and it must not get much slower withou
 
 | Layer | Command | When |
 |---|---|---|
-| The unit tests, the 2538 cases of OPA's conformance suite and the cases of rego4k | `./gradlew check` | each commit (pre-commit hook) |
-| The fuzz gate: 4500 generated programs, compared with native OPA | `./gradlew fuzzGate` | each commit (pre-commit hook) |
+| The unit tests, the 2538 cases of OPA's conformance suite and the cases of rego4k | `./gradlew check` | each commit (pre-commit hook), each push |
+| The fuzz gate: 4500 generated programs, compared with native OPA | `./gradlew fuzzGate` | each commit (pre-commit hook), each push |
 | The benchmark thresholds on every 10th case | `./gradlew benchGate` | each push |
 | The benchmark thresholds on all the cases | `./gradlew benchNightly` | each night |
 | The long fuzz run: 50000 programs with the date as the seed | `./gradlew fuzzNightly` | each night |
@@ -280,6 +280,27 @@ example `strings` or `crypto`. The two engines run interleaved on the same machi
 than the times when the machine is slower. The margins find large changes only: on a machine with a low load,
 `benchGate` fails if rego4k becomes approximately 1.6 times slower. See "Thresholds" in
 [verification/benchmark/README.md](verification/benchmark/README.md).
+
+### The GitHub Actions build
+
+[.github/workflows/build.yml](.github/workflows/build.yml) runs for each push and pull request. It has three jobs that
+run in parallel, each on its own runner: `check`, `fuzz-gate` and `benchmark` (`benchPrepare`, then `benchGate`).
+Thus the benchmark does not share its runner with the other jobs.
+[.github/workflows/nightly.yml](.github/workflows/nightly.yml) runs each night at 02:00 UTC, and when you start it
+("Run workflow"). Its jobs are `benchmark` (`benchNightly`) and `fuzz` (`fuzzNightly`). A new difference in the long
+fuzz run does not fail the job. Examine its report.
+
+The jobs get the tools with `./gradlew fetchBenchTools` (pinned versions, with checksums). They keep the Gradle caches
+and `.bench-tools` between runs.
+
+To see the results, do these steps:
+1. Open the "Actions" tab of the repository on GitHub, and select the workflow `build` or `nightly`.
+2. Select a run. The page shows each job with a mark for success or failure.
+3. Select a job to see its log. The log of `benchGate` and `benchNightly` has the table of the ratios and the maximums.
+4. Download the files from the "Artifacts" part at the bottom of the page of the run:
+   - `benchmark`: `report.html` and the results of the benchmark.
+   - `fuzz-nightly`: the report of the long fuzz run, with one YAML file for each group of differences.
+   - `conformance-report`: the result of each conformance case. The `check` job keeps it only if it fails.
 
 ## Build
 
@@ -363,10 +384,7 @@ In these cases, rego4k gives a different result from OPA, on purpose:
 
 ## Next
 
-1. **A GitHub Actions build.** Run all the checks for each push and pull request: `./gradlew check` (with the OPA
-   conformance suite and the cases of rego4k), the fuzz gate, and the benchmark with its thresholds. Run the long
-   fuzz run with a new seed each night.
-2. **Mutation testing.** Make small changes (mutants) to the code of rego4k on purpose, for example a changed operator
+1. **Mutation testing.** Make small changes (mutants) to the code of rego4k on purpose, for example a changed operator
    or a removed condition, and check that the tests find each one. A mutant that no test finds shows a gap in the
    tests. Run each mutant against all the layers: the conformance cases, the fuzz gate, and the benchmark with its
    thresholds (a mutant that makes rego4k much slower must fail the benchmark). Use a tool such as PIT for the JVM,

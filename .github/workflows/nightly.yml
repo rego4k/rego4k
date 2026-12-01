@@ -1,0 +1,46 @@
+# The slow checks, each night: the full benchmark with its thresholds and the long fuzz run with a new seed.
+# The jobs run in parallel, each on its own runner. See "Verification" in README.md.
+name: nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/bench-tools
+      - run: ./gradlew benchPrepare
+      - run: ./gradlew benchNightly
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark
+          path: |
+            build/bench/report.html
+            build/bench/*.json
+            build/bench/worker-*.log
+
+  # The seed is the date. A new difference does not fail the job: examine the report.
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/bench-tools
+      - run: ./gradlew fuzzNightly
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-nightly
+          path: build/fuzz-nightly/
+

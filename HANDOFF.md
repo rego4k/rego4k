@@ -219,6 +219,13 @@ The modules are:
 - `verification/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
+- `.github/`: The GitHub Actions build. See "The GitHub Actions build" in `README.md`.
+  - `workflows/build.yml`: for each push and pull request, the jobs `check`, `fuzz-gate` and `benchmark` (`benchGate`).
+  - `workflows/nightly.yml`: each night, `benchNightly` and `fuzzNightly`.
+  - `actions/setup` installs JDK 21 and Gradle with its caches. `actions/bench-tools` runs `fetchBenchTools` and keeps
+    `.bench-tools` in a cache, with a key from the files that give the versions.
+  - Nobody can push from the devcontainer, so the workflows did not run on GitHub yet. `actionlint` 1.7.12 found no
+    errors, and each command ran locally. The first runs on GitHub must confirm the thresholds on its runners.
 
 `./gradlew check` runs the tests and the unused-code check. The compiler treats all warnings as errors.
 

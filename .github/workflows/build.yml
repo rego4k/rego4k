@@ -1,0 +1,56 @@
+# The build of each push and pull request. The three jobs run in parallel, each on its own runner.
+# Thus the benchmark does not share its machine with the other jobs. See "Verification" in README.md.
+name: build
+
+on:
+  push:
+  pull_request:
+
+# A new push to a branch stops the build of the earlier push.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: ./gradlew check
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: conformance-report
+          path: packages/builtins/stdlib/build/opa-report.tsv
+
+  fuzz-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/bench-tools
+      - run: ./gradlew fuzzGate
+
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/bench-tools
+      - run: ./gradlew benchPrepare
+      - run: ./gradlew benchGate
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark
+          path: |
+            build/bench/report.html
+            build/bench/*.json
+            build/bench/worker-*.log

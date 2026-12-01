@@ -1,0 +1,10 @@
+name: setup
+description: Installs JDK 21 and Gradle. Gradle keeps its caches (the wrapper and the dependencies) between runs.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 21
+    - uses: gradle/actions/setup-gradle@v6

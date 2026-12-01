@@ -1,0 +1,13 @@
+name: bench-tools
+description: >-
+  Gets the pinned tools of the fuzzer and the benchmark (opa, GraalVM and d3) into .bench-tools.
+  The cache key holds the files that give the versions and the checksums, so a new version gets a new cache.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v6
+      with:
+        path: .bench-tools
+        key: bench-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle.properties', 'gradle/libs.versions.toml', 'gradle/plugins/src/main/kotlin/bench.gradle.kts') }}
+    - run: ./gradlew fetchBenchTools
+      shell: bash
