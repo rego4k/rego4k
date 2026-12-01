@@ -57,6 +57,9 @@ internal class DerReader(private val data: ByteArray) {
         return element
     }
 
+    /** cryptobyte's `PeekASN1Tag`: true if the next element has the [tag] byte. */
+    fun peek(tag: Int): Boolean = offset < data.size && data[offset].toInt() and 0xff == tag
+
     /** The content of the next element, if it has the [tag]. */
     fun read(tag: Int): ByteArray? = readElement()?.takeIf { it.tag == tag }?.content
 }

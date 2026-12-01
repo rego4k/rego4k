@@ -2,7 +2,7 @@ package rego4k.stdlib.keys
 
 /** A minimal DER reader. */
 internal object Der {
-    class Node(val tag: Int, val content: ByteArray, val children: List<Node>, val raw: ByteArray)
+    class Node(val tag: Int, val content: ByteArray, val children: List<Node>)
 
     fun parse(b: ByteArray): Node = read(b, 0).first
 
@@ -22,6 +22,6 @@ internal object Der {
             var j = 0
             while (j < content.size) { val (c, next) = read(content, j); children += c; j = next }
         }
-        return Node(tag, content, children, b.copyOfRange(start, i + len)) to i + len
+        return Node(tag, content, children) to i + len
     }
 }

@@ -53,8 +53,8 @@ internal fun x509Value(der: DerReader): Value {
         Tags.BIT_STRING -> (orNull { parseBitString(content) } ?: throw X509Error("invalid ASN.1 BIT STRING")).toValue()
         Tags.OCTET_STRING -> bytesValue(content)
         Tags.OBJECT_IDENTIFIER -> oidValue(orNull { parseOid(content) } ?: throw X509Error("invalid ASN.1 OBJECT IDENTIFIER"))
-        Tags.UTC_TIME -> Str(utcTime(content, false) ?: throw X509Error("x509: malformed UTCTime"))
-        Tags.GENERALIZED_TIME -> Str(generalizedTime(content) ?: throw X509Error("x509: malformed GeneralizedTime"))
+        Tags.UTC_TIME -> Str(utcTime(content) ?: throw X509Error("x509: malformed UTCTime"))
+        Tags.GENERALIZED_TIME -> Str(generalizedTime(content, false) ?: throw X509Error("x509: malformed GeneralizedTime"))
         Tags.BOOLEAN -> Bool(orNull { parseBoolean(content) } ?: throw X509Error("invalid ASN.1 BOOLEAN"))
         Tags.NULL -> Null
         else -> Obj.of(
@@ -91,8 +91,8 @@ internal fun asn1Value(element: Element): Value {
         Tags.INTEGER -> Num(parseInt64(content))
         Tags.BIT_STRING -> parseBitString(content).toValue()
         Tags.OBJECT_IDENTIFIER -> oidValue(parseOid(content))
-        Tags.UTC_TIME -> time(utcTime(content, true))
-        Tags.GENERALIZED_TIME -> time(generalizedTime(content))
+        Tags.UTC_TIME -> time(utcTime(content))
+        Tags.GENERALIZED_TIME -> time(generalizedTime(content, true))
         Tags.OCTET_STRING -> bytesValue(content)
         else -> Null
     }

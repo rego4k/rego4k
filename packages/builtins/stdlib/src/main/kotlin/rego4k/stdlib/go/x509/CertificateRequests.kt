@@ -63,7 +63,7 @@ internal fun parseCertificateRequest(der: ByteArray): Value {
         "PublicKeyAlgorithm" to Num(algorithm), "PublicKey" to key, "Subject" to subjectValue, "Attributes" to list(attributes),
         "Extensions" to list(extensions.map { it.toValue() }), "ExtraExtensions" to Null,
         "DNSNames" to list(sans?.dnsNames.orEmpty()), "EmailAddresses" to list(sans?.emailAddresses.orEmpty()),
-        "IPAddresses" to list(sans?.ipAddresses.orEmpty()), "URIs" to list(sans?.uris.orEmpty()),
+        "IPAddresses" to list(sans?.ipAddresses.orEmpty()), "URIs" to list(sans?.uris.orEmpty().map(::uriValue)),
     )
 }
 

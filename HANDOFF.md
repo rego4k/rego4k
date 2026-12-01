@@ -57,10 +57,10 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - strings.render_template: It implements a subset of text/template.
   - http.send: It has no TLS options and no caching options.
   - rego.parse_module: It gives AST JSON for the common node types.
-  - x509 output: `crypto.x509.parse_certificate_request` gives all the fields of Go. Some of its errors for DER that is not
-    valid are not Go's errors: Go's text of the field `RawAttributes` has an address, and cryptobyte and encoding/asn1
-    have different rules for rare encodings, for example tags with a high tag number. `url.Parse` does not check the IP
-    address in the brackets of a host. The certificates give only the fields that the cases use.
+  - x509 output: `crypto.x509.parse_certificate_request` and the certificate builtins give all the fields of Go. Some
+    errors for DER that is not valid are not Go's errors: Go's text of the field `RawAttributes` has an address, and
+    cryptobyte and encoding/asn1 have different rules for rare encodings, for example tags with a high tag number.
+    `url.Parse` does not check the IP address in the brackets of a host. Java verifies the certificate chains, not a port of Go.
 - These tasks are not done:
   - The parser4k upstream branches. See the list at the end of this file.
   - The README and the docs.
@@ -292,7 +292,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       Java's names are not Go's names, for example `BRT` and `-03` for `America/Sao_Paulo`.
     - `asn1/` reads DER as Go's `encoding/asn1` (`Fields.kt`, with Go's errors) and as cryptobyte (`DerReader.kt`).
     - `x509/` is a port of `x509.ParseCertificateRequest` of Go 1.27.4, with which OPA 1.23.0 is built. It gives the JSON
-      of all the fields of `x509.CertificateRequest`. The certificates use only its `pkix.Name` (`Names.kt`).
+      of all the fields of `x509.CertificateRequest`.
+    - `x509/certificates/` is a port of `x509.ParseCertificates` of Go 1.27.4. It gives the JSON of all the fields of
+      `x509.Certificate`: `Extensions.kt` has `processExtensions`, `NameConstraints.kt` and `Policies.kt` have their parts.
+    - `net/` has the IP addresses of Go's `net` package: `net.ParseIP` and `IP.String`.
   - `keys/` holds PEM, JWK, DER and signatures. The `tokens/` and `cryptography/` packages use them.
     `Jwk.kt` has the checks of jwx's `jwk.Parse` and their messages: the members, the values of `alg` and `crv`,
     and the key validation. Its result is a `JwkKey`. As in jwx, `JwkKey.export` makes the Go key (`GoKey`) only when

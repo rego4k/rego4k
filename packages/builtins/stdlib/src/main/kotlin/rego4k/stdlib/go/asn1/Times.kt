@@ -9,22 +9,25 @@ private val utcTimePattern = Regex("(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d
 private val generalizedTimePattern = Regex("(\\d{4})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(?:\\.(\\d{0,8}[1-9]))?(Z|[+-]\\d{4})")
 
 /**
- * The content of a UTCTime (layout `060102150405Z0700`), or null if it is not valid. A year below 50 is in the 21st century.
- * encoding/asn1 also accepts a time without seconds ([secondsOptional]), cryptobyte does not.
+ * The content of a UTCTime (layout `060102150405Z0700`, or `0601021504Z0700` without seconds), or null if it is not valid.
+ * A year below 50 is in the 21st century. encoding/asn1 and cryptobyte have the same rules.
  */
-internal fun utcTime(content: ByteArray, secondsOptional: Boolean): String? {
+internal fun utcTime(content: ByteArray): String? {
     val m = utcTimePattern.matchEntire(String(content, Charsets.ISO_8859_1)) ?: return null
     val (yy, month, day, hour, minute, second, zone) = m.destructured
-    if (second.isEmpty() && !secondsOptional) return null
     val year = yy.toInt().let { if (it < 50) 2000 + it else 1900 + it }
     return rfc3339(year, month, day, hour, minute, second.ifEmpty { "00" }, "", zone)
 }
 
-/** The content of a GeneralizedTime (layout `20060102150405.999999999Z0700`), or null if it is not valid. */
-internal fun generalizedTime(content: ByteArray): String? {
+/**
+ * The content of a GeneralizedTime, or null if it is not valid. encoding/asn1 has the layout `20060102150405.999999999Z0700`.
+ * cryptobyte has the layout `20060102150405Z0700`, so it does not accept a [fraction] of a second.
+ */
+internal fun generalizedTime(content: ByteArray, fraction: Boolean): String? {
     val m = generalizedTimePattern.matchEntire(String(content, Charsets.ISO_8859_1)) ?: return null
-    val (year, month, day, hour, minute, second, fraction, zone) = m.destructured
-    return rfc3339(year.toInt(), month, day, hour, minute, second, fraction, zone)
+    val (year, month, day, hour, minute, second, digits, zone) = m.destructured
+    if (digits.isNotEmpty() && !fraction) return null
+    return rfc3339(year.toInt(), month, day, hour, minute, second, digits, zone)
 }
 
 private fun rfc3339(year: Int, month: String, day: String, hour: String, minute: String, second: String, fraction: String, zone: String): String? {

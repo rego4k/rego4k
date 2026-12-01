@@ -6,6 +6,11 @@ import rego4k.types.ArrayType
 import java.math.BigInteger
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.stdlib.go.net.ipString
+import rego4k.stdlib.go.net.parseAddr
+import rego4k.stdlib.go.net.parseIp
+import rego4k.stdlib.go.net.to4
+import rego4k.stdlib.go.net.v4InV6Prefix
 
 /**
  * IP address and CIDR builtins, ports of `cidr.go` in OPA with the semantics of Go's `net` package. As in Go, an IP
@@ -13,17 +18,9 @@ import rego4k.values.*
  * Literals do not cause DNS lookups.
  */
 internal object Net {
-    private val v4InV6Prefix = ByteArray(12) { if (it >= 10) 0xff.toByte() else 0 }
 
     /** Go's `net.IPNet`: an IP address and a mask. Their lengths can differ, as in the networks of `net.cidr_merge`. */
     class IpNet(val ip: ByteArray, val mask: ByteArray)
-
-    /** Go's `IP.To4`: the 4 bytes of an IPv4 address, also of an IPv4-mapped IPv6 address, or null. */
-    private fun to4(ip: ByteArray): ByteArray? = when {
-        ip.size == 4 -> ip
-        ip.size == 16 && ip.copyOfRange(0, 12).contentEquals(v4InV6Prefix) -> ip.copyOfRange(12, 16)
-        else -> null
-    }
 
     private fun prefixMask(ones: Int, bytes: Int) = ByteArray(bytes) { i -> (0xff00 shr minOf(8, maxOf(0, ones - 8 * i))).toByte() }
 
@@ -58,95 +55,11 @@ internal object Net {
         return nn.indices.all { (nn[it].toInt() and m[it].toInt()) == (ip[it].toInt() and m[it].toInt()) }
     }
 
-    /** Go's `IP.String`. */
-    fun format(ip: ByteArray): String {
-        to4(ip)?.let { b -> return b.joinToString(".") { (it.toInt() and 0xff).toString() } }
-        val groups = IntArray(8) { ((ip[2 * it].toInt() and 0xff) shl 8) or (ip[2 * it + 1].toInt() and 0xff) }
-        // The longest run of zero groups, with a length of 2 or more, becomes "::". The first run wins a tie.
-        var bestStart = -1; var bestLen = 0
-        var i = 0
-        while (i < 8) {
-            if (groups[i] == 0) {
-                var j = i
-                while (j < 8 && groups[j] == 0) j++
-                if (j - i > bestLen && j - i >= 2) { bestStart = i; bestLen = j - i }
-                i = j
-            } else i++
-        }
-        val sb = StringBuilder()
-        i = 0
-        while (i < 8) {
-            if (i == bestStart) { sb.append("::"); i += bestLen; continue }
-            if (sb.isNotEmpty() && !sb.endsWith(":")) sb.append(':')
-            sb.append(Integer.toHexString(groups[i]))
-            i++
-        }
-        return sb.toString()
-    }
-
     /** Go's `IPNet.String`. */
     private fun format(n: IpNet): String {
         val (nn, m) = networkNumberAndMask(n) ?: return "<nil>"
-        return format(nn) + "/" + onesOf(m)
+        return ipString(nn) + "/" + onesOf(m)
     }
-
-    private fun parseV4(s: String): ByteArray? {
-        val parts = s.split('.')
-        if (parts.size != 4) return null
-        val out = ByteArray(4)
-        for ((i, p) in parts.withIndex()) {
-            if (p.isEmpty() || p.length > 3 || !p.all { it in '0'..'9' }) return null
-            if (p.length > 1 && p[0] == '0') return null
-            val n = p.toInt()
-            if (n > 255) return null
-            out[i] = n.toByte()
-        }
-        return out
-    }
-
-    private fun parseV6(s: String): ByteArray? {
-        if (s.isEmpty()) return null
-        var str = s
-        var tail: ByteArray? = null
-        // An embedded IPv4 suffix
-        val lastColon = str.lastIndexOf(':')
-        if (lastColon >= 0 && str.substring(lastColon + 1).contains('.')) {
-            tail = parseV4(str.substring(lastColon + 1)) ?: return null
-            str = str.substring(0, lastColon + 1) + "0:0"
-        }
-        val dbl = str.indexOf("::")
-        if (dbl >= 0 && str.indexOf("::", dbl + 1) >= 0) return null
-        fun groups(p: String): List<Int>? {
-            if (p.isEmpty()) return emptyList()
-            return p.split(':').map { g ->
-                if (g.isEmpty() || g.length > 4 || !g.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }) return null
-                g.toInt(16)
-            }
-        }
-        val all: List<Int> = if (dbl >= 0) {
-            val head = groups(str.substring(0, dbl)) ?: return null
-            val rest = groups(str.substring(dbl + 2)) ?: return null
-            if (head.size + rest.size > 7) return null
-            head + List(8 - head.size - rest.size) { 0 } + rest
-        } else groups(str)?.takeIf { it.size == 8 } ?: return null
-        val out = ByteArray(16)
-        all.forEachIndexed { i, g -> out[2 * i] = (g shr 8).toByte(); out[2 * i + 1] = g.toByte() }
-        if (tail != null) System.arraycopy(tail, 0, out, 12, 4)
-        return out
-    }
-
-    /**
-     * Go's `netip.ParseAddr` without a zone: 4 bytes for IPv4, 16 bytes for IPv6. `net.ParseIP` and `net.ParseCIDR`
-     * reject an address with a zone such as `%eth0`.
-     */
-    private fun parseAddr(s: String): ByteArray? = when {
-        s.contains('%') -> null
-        s.contains(':') -> parseV6(s)
-        else -> parseV4(s)
-    }
-
-    /** Go's `net.ParseIP`: the address with 16 bytes, or null. */
-    fun parseIp(s: String): ByteArray? = parseAddr(s)?.let { if (it.size == 4) v4InV6Prefix + it else it }
 
     /** Go's `net.ParseCIDR`: the network, with its address masked. The prefix length has decimal digits. */
     private fun parseCidr(s: String): IpNet? {
@@ -280,7 +193,7 @@ internal object Net {
             var x = BigInteger(1, n.ip)
             val last = BigInteger(1, lastIp(n))
             while (x <= last) {
-                out += Str(format(toBytes(x, n.ip.size)))
+                out += Str(ipString(toBytes(x, n.ip.size)))
                 x = x.add(BigInteger.ONE)
             }
             SetV(out)
@@ -302,9 +215,9 @@ internal object Net {
         },
         Builtin("net.lookup_ip_addr", Type.function(ScalarType.STRING, result = Type.setOf(ScalarType.STRING))) { args ->
             val s = args.str(0)
-            parseIp(s)?.let { return@Builtin SetV.of(Str(format(it))) }
+            parseIp(s)?.let { return@Builtin SetV.of(Str(ipString(it))) }
             val addrs = try { java.net.InetAddress.getAllByName(s) } catch (e: Exception) { throw BuiltinException("lookup $s: no such host") }
-            SetV(addrs.map { Str(format(it.address)) })
+            SetV(addrs.map { Str(ipString(it.address)) })
         },
     )
 }

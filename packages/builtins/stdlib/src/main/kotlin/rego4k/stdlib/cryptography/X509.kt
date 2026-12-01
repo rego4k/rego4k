@@ -6,18 +6,17 @@ import rego4k.types.ArrayType
 import java.math.BigInteger
 import java.security.interfaces.RSAPrivateCrtKey
 import java.security.cert.X509Certificate
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.Base64
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.encodings.Base64 as GoBase64
-import rego4k.stdlib.go.GoUrl
 import rego4k.stdlib.go.asn1.Asn1Error
 import rego4k.stdlib.go.asn1.parseOid
 import rego4k.stdlib.go.x509.X509Error
-import rego4k.stdlib.go.x509.nameValue
 import rego4k.stdlib.go.x509.parseCertificateRequest
+import rego4k.stdlib.go.x509.certificates.Certificate
+import rego4k.stdlib.go.x509.certificates.parseCertificates
+import java.security.cert.CertificateException
 import rego4k.stdlib.keys.Der
 import rego4k.stdlib.keys.Keys
 
@@ -31,62 +30,30 @@ internal object X509 {
     private fun goStdDecode(s: String): ByteArray =
         try { GoBase64.std.decode(s) } catch (e: GoBase64.CorruptInputException) { throw BuiltinException(e.message ?: "illegal base64 data") }
 
-    /** Accepts PEM text, base64 of PEM, or base64 of DER. Returns (isPem, bytes-or-text). */
-    private fun pemOrDer(s: String): Pair<String?, ByteArray?> {
-        if (s.startsWith("-----BEGIN")) return s to null
-        val raw = goStdDecode(s)
-        val text = String(raw, Charsets.ISO_8859_1)
-        return if (text.startsWith("-----BEGIN")) text to null else null to raw
-    }
-
-    /** The JSON of the `pkix.Name` of a Name of a certificate. Java has already checked the certificate. */
-    private fun name(der: Der.Node): Value = nameValue(der.raw)
-
-    private fun listOrNull(xs: List<String>): Value = if (xs.isEmpty()) Null else Arr(xs.map { Str(it) })
-
-    private val rfc3339 = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")
-
-    fun certToValue(c: X509Certificate): Obj {
-        val tbs = Der.parse(c.tbsCertificate)
-        // tbs: [0] version?, serial, sigAlg, issuer, validity, subject, spki, ...
-        val idx = if (tbs.children[0].tag == 0xa0) 1 else 0
-        val issuer = name(tbs.children[idx + 2])
-        val subject = name(tbs.children[idx + 4])
-        val sans = try { c.subjectAlternativeNames } catch (e: Exception) { null } ?: emptyList()
-        fun san(type: Int) = sans.filter { it[0] == type }.map { it[1].toString() }
-        val out = ArrayList<Pair<Value, Value>>()
-        out += Str("Raw") to Str(b64.encodeToString(c.encoded))
-        out += Str("RawTBSCertificate") to Str(b64.encodeToString(c.tbsCertificate))
-        out += Str("RawSubjectPublicKeyInfo") to Str(b64.encodeToString(c.publicKey.encoded))
-        out += Str("Signature") to Str(b64.encodeToString(c.signature))
-        out += Str("Version") to Num(c.version)
-        out += Str("SerialNumber") to Num(c.serialNumber)
-        out += Str("Issuer") to issuer
-        out += Str("Subject") to subject
-        out += Str("NotBefore") to Str(rfc3339.format(c.notBefore.toInstant().atOffset(ZoneOffset.UTC)))
-        out += Str("NotAfter") to Str(rfc3339.format(c.notAfter.toInstant().atOffset(ZoneOffset.UTC)))
-        out += Str("IsCA") to Bool(c.basicConstraints >= 0)
-        out += Str("BasicConstraintsValid") to Bool(c.basicConstraints >= 0 || c.getExtensionValue("2.5.29.19") != null)
-        out += Str("DNSNames") to listOrNull(san(2))
-        out += Str("EmailAddresses") to listOrNull(san(1))
-        out += Str("IPAddresses") to listOrNull(san(7))
-        out += Str("URIs") to listOrNull(san(6)).let { v -> if (v is Arr) Arr(v.items.map { u -> Obj.of("Scheme" to Str(GoUrl.parse((u as Str).value).scheme)) }) else v }
-        out += Str("URIStrings") to listOrNull(san(6))
-        return Obj(out)
-    }
-
-    fun parseCerts(s: String): List<X509Certificate> {
-        val (pem, der) = pemOrDer(s)
-        if (pem != null) {
-            val blocks = Keys.pemBlocks(pem).filter { it.type == "CERTIFICATE" }
-            if (blocks.isEmpty()) throw BuiltinException("failed to find any PEM certificates")
-            return blocks.map { try { Keys.parseCertificate(it.bytes) } catch (e: Exception) { throw BuiltinException("x509: malformed certificate") } }
+    /**
+     * OPA's `getX509CertsFromString`: the certificates of PEM text, of base64 of PEM, or of base64 of DER. Each PEM block
+     * must be a certificate.
+     */
+    fun parseCerts(s: String): List<Certificate> {
+        fun pemCertificates(pem: String) = Keys.pemBlocks(pem).map { block ->
+            if (block.type != "CERTIFICATE") throw BuiltinException("PEM block type is '${block.type}', expected CERTIFICATE")
+            block.bytes
+        }.fold(ByteArray(0)) { all, bytes -> all + bytes }
+        val der = if (s.startsWith("-----BEGIN")) pemCertificates(s) else {
+            val decoded = goStdDecode(s)
+            val text = String(decoded, Charsets.ISO_8859_1)
+            if (text.startsWith("-----BEGIN")) pemCertificates(text) else decoded
         }
-        return try {
-            java.security.cert.CertificateFactory.getInstance("X.509").generateCertificates(der!!.inputStream()).map { it as X509Certificate }
-                .ifEmpty { throw BuiltinException("x509: malformed certificate") }
-        } catch (e: java.security.cert.CertificateException) { throw BuiltinException("x509: malformed certificate") }
+        return try { parseCertificates(der) } catch (e: X509Error) { throw BuiltinException(e.message!!) }
     }
+
+    /** OPA's `extendedCert`: the JSON of Go's `x509.Certificate`, with the text of each URI in `URIStrings`. */
+    private fun certToValue(c: Certificate): Value =
+        c.value.with(Str("URIStrings"), if (c.uris.isEmpty()) Null else Arr(c.uris.map { Str(it.string()) }))
+
+    /** The Java certificates of the chain, for the verification. A certificate that Java cannot read fails the verification. */
+    private fun javaCerts(certs: List<Certificate>): List<X509Certificate>? =
+        try { certs.map { Keys.parseCertificate(it.raw) } } catch (e: CertificateException) { null }
 
     private fun verifyChain(certs: List<X509Certificate>): Boolean {
         if (certs.isEmpty()) return false
@@ -135,7 +102,7 @@ internal object X509 {
             val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@Builtin Arr(listOf(Bool.FALSE, Arr.EMPTY)) }
             // The input has the root first and the leaf last. The builtin reports the verified chain with the leaf first, as Go's `Verify` does.
             val chain = certs.reversed()
-            if (verifyChain(chain)) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) }))) else Arr(listOf(Bool.FALSE, Arr.EMPTY))
+            if (javaCerts(chain)?.let { verifyChain(it) } == true) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) }))) else Arr(listOf(Bool.FALSE, Arr.EMPTY))
         },
         Builtin("crypto.x509.parse_and_verify_certificates_with_options", Type.function(ScalarType.STRING, Type.objectOf(ScalarType.STRING, Type.ANY), result = ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))), null))) { args ->
             val input = args.str(0)
@@ -144,7 +111,7 @@ internal object X509 {
             val verifyOptions = VerifyOptions.of(options)
             // The input has the root first and the leaf last, and at least 2 certificates.
             val chain = certs.reversed()
-            if (certs.size >= 2 && VerifyOptions.verify(chain, verifyOptions)) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) })))
+            if (certs.size >= 2 && javaCerts(chain)?.let { VerifyOptions.verify(it, verifyOptions) } == true) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) })))
             else Arr(listOf(Bool.FALSE, Arr.EMPTY))
         },
         Builtin("crypto.x509.parse_certificate_request", Type.function(ScalarType.STRING, result = Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
@@ -168,12 +135,12 @@ internal object X509 {
             if (certBlocks.isEmpty()) throw BuiltinException("tls: failed to find any PEM data in certificate input")
             val keys = privateKeysFromPem(pemText(args.str(1)))
             if (keys.isEmpty()) throw BuiltinException("tls: failed to find any PEM data in key input")
-            val leaf = Keys.parseCertificate(certBlocks[0].bytes)
-            Obj(listOf(
-                Str("Certificate") to Arr(certBlocks.map { Str(b64.encodeToString(it.bytes)) }),
-                Str("PrivateKey") to GoPrivateKeys.json(keys[0]),
-                Str("Leaf") to certToValue(leaf),
-            ))
+            // Go's `tls.Certificate`. Its leaf is an `x509.Certificate`, without the `URIStrings` of OPA.
+            val leaf = try { parseCertificates(certBlocks[0].bytes).first() } catch (e: X509Error) { throw BuiltinException(e.message!!) }
+            Obj.of(
+                "Certificate" to Arr(certBlocks.map { Str(b64.encodeToString(it.bytes)) }), "PrivateKey" to GoPrivateKeys.json(keys[0]),
+                "OCSPStaple" to Null, "SignedCertificateTimestamps" to Null, "SupportedSignatureAlgorithms" to Null, "Leaf" to leaf.value,
+            )
         },
         Builtin("crypto.x509.parse_rsa_private_key", Type.function(ScalarType.STRING, result = Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
             val s = args.str(0)

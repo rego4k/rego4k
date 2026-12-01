@@ -14,6 +14,10 @@ internal object GoUrl {
         /** Go's `User != nil`: the authority has a userinfo before an `@`. */
         var hasUser = false
 
+        /** The user name of the userinfo, and its password or null if the userinfo has no `:`. */
+        var username = ""
+        var password: String? = null
+
         /** Go's `ForceQuery`: the URL ends with one `?`. */
         var forceQuery = false
 
@@ -25,7 +29,55 @@ internal object GoUrl {
             return h
         }
         val port: String get() = splitHostPort(host).second
+
+        /** Go's `URL.String`: the URL again as text, with the escapes of Go. */
+        fun string(): String {
+            val sb = StringBuilder()
+            if (scheme.isNotEmpty()) sb.append(scheme).append(':')
+            if (opaque.isNotEmpty()) {
+                sb.append(opaque)
+            } else {
+                if ((scheme.isNotEmpty() || host.isNotEmpty() || hasUser) && !(omitHost && host.isEmpty() && !hasUser)) {
+                    if (host.isNotEmpty() || path.isNotEmpty() || hasUser) sb.append("//")
+                    if (hasUser) {
+                        sb.append(escape(username, USER))
+                        password?.let { sb.append(':').append(escape(it, USER)) }
+                        sb.append('@')
+                    }
+                    if (host.isNotEmpty()) sb.append(escape(host, HOST))
+                }
+                var escapedPath = escapedPath()
+                if (omitHost && host.isEmpty() && !hasUser && escapedPath.startsWith("//")) {
+                    // A path that starts with "//" would become an authority.
+                    sb.append("%2F")
+                    escapedPath = escapedPath.substring(1)
+                }
+                if (escapedPath.isNotEmpty() && escapedPath[0] != '/' && host.isNotEmpty()) sb.append('/')
+                // A first segment with a colon would become a scheme.
+                if (sb.isEmpty() && escapedPath.substringBefore('/').contains(':')) sb.append("./")
+                sb.append(escapedPath)
+            }
+            if (forceQuery || rawQuery.isNotEmpty()) sb.append('?').append(rawQuery)
+            if (fragment.isNotEmpty()) sb.append('#').append(escapedFragment())
+            return sb.toString()
+        }
+
+        /** Go's `EscapedPath`: the raw path if it is a valid escape of the path. */
+        private fun escapedPath(): String = when {
+            rawPath.isNotEmpty() && validEncoded(rawPath, PATH) && runCatching { unescape(rawPath, PATH) }.getOrNull() == path -> rawPath
+            path == "*" -> "*"
+            else -> escape(path, PATH)
+        }
+
+        /** Go's `EscapedFragment`: the raw fragment if it is a valid escape of the fragment. */
+        private fun escapedFragment(): String =
+            if (rawFragment.isNotEmpty() && validEncoded(rawFragment, FRAGMENT) && runCatching { unescape(rawFragment, FRAGMENT) }.getOrNull() == fragment) rawFragment
+            else escape(fragment, FRAGMENT)
     }
+
+    /** Go's `validEncoded`: [s] has no byte that Go escapes in the [mode], except the sub-delimiters, `[`, `]` and `%`. */
+    private fun validEncoded(s: String, mode: Int): Boolean =
+        s.toByteArray(Charsets.UTF_8).all { b -> b.toInt().toChar() in "!$&'()*+,;=:@[]%" || b >= 0 && !shouldEscape(b.toInt().toChar(), mode) }
 
     private fun splitHostPort(host: String): Pair<String, String> {
         var h = host
@@ -217,7 +269,9 @@ internal object GoUrl {
                 val userinfo = authority.substring(0, at)
                 if (!validUserinfo(userinfo)) throw UrlError("net/url: invalid userinfo")
                 // The user name and the password are unescaped separately.
-                userinfo.split(":", limit = 2).forEach { unescape(it, USER) }
+                val parts = userinfo.split(":", limit = 2).map { unescape(it, USER) }
+                url.username = parts[0]
+                url.password = parts.getOrNull(1)
                 url.hasUser = true
             }
         } else if (url.scheme.isNotEmpty() && rest.startsWith("/")) {
