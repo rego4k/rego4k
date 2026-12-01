@@ -33,7 +33,8 @@ private fun Evaluator.ruleIndex(node: RuleNode): RuleIndex = ruleIndexMemo.getOr
         node.hasCompleteRules -> node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }.map { it.elseChain }
         else -> nodeRules(node).map { listOf(it.branch) }
     }
-    RuleIndex(groups) { it.root == "data" && isVirtual(it.path) }
+    val complete = node.hasFunctions || node.hasCompleteRules
+    RuleIndex(groups, { it.root == "data" && isVirtual(it.path) }, mayEarlyExit = complete && earlyExit(groups))
 }
 
 /**

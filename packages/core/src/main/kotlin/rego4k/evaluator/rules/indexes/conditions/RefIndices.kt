@@ -13,7 +13,7 @@ import rego4k.values.Num
  * (`refindices` in `v1/ast/index.go`). The body has the form that OPA's compiler gives it (see `opaBody`).
  *
  * Each of the [entries] must hold. A ref can have more than one entry with a value. These values are alternatives:
- * `input.a == "a"; input.a in ["b"]` admits "a" and "b".
+ * `input.a == "a"; input.a in ["b"]` admits "a" and "b". Each of the [memberships] must hold too.
  *
  * [args] are the args of a function rule. [isVirtual] tells if a ref has rules. All the rules of an index share the
  * [table]. [elements] are the locals that are elements of a collection at a ref: see `Memberships.kt`.
@@ -21,6 +21,7 @@ import rego4k.values.Num
 internal class RefIndices(val args: List<Term>?, val isVirtual: (IndexRef) -> Boolean, val table: RefTable) {
     val entries = mutableListOf<RefIndex>()
     val elements = HashMap<String, IndexRef>()
+    val memberships = mutableListOf<Membership>()
 
     /**
      * Reads the conditions of [e] (OPA's `Update`). The index does not read an expression with `with` or `not`.
@@ -29,7 +30,10 @@ internal class RefIndices(val args: List<Term>?, val isVirtual: (IndexRef) -> Bo
     fun update(e: Expr, constants: MutableMap<String, Term>) {
         if (e.with.isNotEmpty() || e.kind is Not) return
         val t = (plugRefs(e, constants).kind as? TermExpr)?.term ?: return
-        if (t is Ref) return updateEq(t, ANY, mutableMapOf())
+        if (t is Ref) {
+            if (!updateCollectionKey(t)) updateEq(t, ANY, mutableMapOf())
+            return
+        }
         if (t !is Call) return
         val operands = t.args
         when (t.opName to operands.size) {
@@ -57,6 +61,13 @@ internal class RefIndices(val args: List<Term>?, val isVirtual: (IndexRef) -> Bo
         }
         if (!seen) table.count(index.ref, 1)
         entries += index
+    }
+
+    /** Adds the membership [m], if the rule does not have it. */
+    fun recordMembership(m: Membership) {
+        if (m in memberships) return
+        memberships += m
+        table.count(table.intern(m.key), 1)
     }
 
     /**

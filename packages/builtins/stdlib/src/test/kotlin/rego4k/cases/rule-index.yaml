@@ -963,3 +963,137 @@ cases:
   query: "x := data.p.r"
   strict_error: true
   want_result: []
+- note: "rule-index/key/a key of a base data collection"
+  modules:
+  - |
+    package p
+
+    r contains 1 if {
+    	1 / 0 == 1
+    	data.groups.admins[input.user]
+    }
+  data: {"groups": {"admins": {"alice": true}}}
+  input: {"user": "bob"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: [{"x": []}]
+- note: "rule-index/key/a key of a base data collection keeps a rule"
+  modules:
+  - |
+    package p
+
+    r contains 1 if {
+    	1 / 0 == 1
+    	data.groups.admins[input.user]
+    }
+  data: {"groups": {"admins": {"alice": true}}}
+  input: {"user": "alice"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/key/a complete rule with one value does not examine the collection"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	data.groups.admins[input.user]
+    }
+  data: {"groups": {"admins": {"alice": true}}}
+  input: {"user": "bob"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/key/complete rules with two values examine the collection"
+  modules:
+  - |
+    package p
+
+    r := 1 if {
+    	1 / 0 == 1
+    	data.groups.admins[input.user]
+    }
+
+    r := 2 if input.nope
+  data: {"groups": {"admins": {"alice": true}}}
+  input: {"user": "bob"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/key/a set holds its elements"
+  modules:
+  - |
+    package p
+
+    r contains 1 if {
+    	1 / 0 == 1
+    	data.groups.admins[input.user]
+    }
+  data: {"groups": {"admins": ["bob"]}}
+  input: {"user": "bob"}
+  query: "x := data.p.r with data.groups.admins as {\"alice\"}"
+  strict_error: true
+  want_result: [{"x": []}]
+- note: "rule-index/key/an array holds each key"
+  modules:
+  - |
+    package p
+
+    r contains 1 if {
+    	1 / 0 == 1
+    	data.groups.admins[input.user]
+    }
+  data: {"groups": {"admins": ["alice"]}}
+  input: {"user": "bob"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/key/an element of an input collection as the key"
+  modules:
+  - |
+    package p
+
+    r contains 1 if {
+    	x := input.users[_]
+    	1 / 0 == 1
+    	data.groups.admins[x]
+    }
+  data: {"groups": {"admins": {"alice": true}}}
+  input: {"users": ["bob", "carol"]}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: [{"x": []}]
+- note: "rule-index/key/an element of an input collection as the key keeps a rule"
+  modules:
+  - |
+    package p
+
+    r contains 1 if {
+    	x := input.users[_]
+    	1 / 0 == 1
+    	data.groups.admins[x]
+    }
+  data: {"groups": {"admins": {"alice": true}}}
+  input: {"users": ["bob", "alice"]}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/key/an undefined key excludes a rule"
+  modules:
+  - |
+    package p
+
+    r contains 1 if {
+    	1 / 0 == 1
+    	data.groups.admins[input.user]
+    }
+  data: {"groups": {"admins": {"alice": true}}}
+  input: {}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: [{"x": []}]

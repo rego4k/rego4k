@@ -4,6 +4,8 @@ import rego4k.ast.Rule
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.terms
 import rego4k.evaluator.rules.indexes.conditions.*
+import rego4k.values.Obj
+import rego4k.values.SetV
 import java.util.BitSet
 
 /** The branches of the group [group] of a [RuleIndex] that the index keeps, in order: a rule and its `else` branches. */
@@ -15,7 +17,9 @@ internal class Candidate(val group: Int, val branches: List<Rule.Defined>)
  * and conflicts do not occur.
  *
  * Each of the [groups] is a rule and its `else` branches. Each branch has an id: its position in the flat list of the
- * branches. [isVirtual] tells if a ref has rules: OPA does not index such a ref.
+ * branches. [isVirtual] tells if a ref has rules: OPA does not index such a ref. [mayEarlyExit] tells if the evaluator
+ * can stop at the first solution of the rules (see `earlyExit`). If it cannot, the index also examines the memberships
+ * of the rules (OPA's `consultsCollections`).
  *
  * The index reads the conditions of each branch (see [RefIndices]) and puts them in a trie. Each ref with a value
  * condition is a level of the trie, in the order of [RefTable.sorted]. The path of a branch goes through the levels
@@ -31,13 +35,15 @@ internal class Candidate(val group: Int, val branches: List<Rule.Defined>)
  * # With input.role = "user", OPA does not evaluate the rule, so the error of 1 / 0 does not occur.
  * ```
  */
-internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef) -> Boolean) {
+internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef) -> Boolean, private val mayEarlyExit: Boolean) {
     private val branches = groups.flatten()
     private val groupOf = groups.flatMapIndexed { g, branches -> branches.map { g } }
     private val root = TrieNode()
 
     /** For each id, the refs that must be defined and that are not levels of the trie. */
     private val required = HashMap<Int, List<IndexRef>>()
+
+    private val memberships = HashMap<Int, List<Membership>>()
 
     init {
         val table = RefTable()
@@ -50,6 +56,7 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
         val valued = conditions.flatMap { it.entries }.filter { !it.isVar }.map { it.ref }.toSet()
         val (levels, unvalued) = table.sorted().partition { it in valued }
         for ((id, c) in conditions.withIndex()) {
+            if (c.memberships.isNotEmpty()) memberships[id] = c.memberships
             insertPath(levels, c.entries, id)
             unvalued.filter { ref -> c.entries.any { it.ref == ref } }.takeIf { it.isNotEmpty() }?.let { required[id] = it }
         }
@@ -88,7 +95,7 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
 
     /**
      * The candidates for the values that [resolve] gives (OPA's `Lookup` and `gather`): the groups with a branch that
-     * the walk of the trie reaches, and whose required refs are defined. The first branch of a
+     * the walk of the trie reaches, whose required refs are defined and whose memberships hold. The first branch of a
      * group that the index keeps comes first, and the next kept `else` branch takes the place of an excluded one.
      */
     fun lookup(resolve: (IndexRef) -> Term?): List<Candidate> {
@@ -98,7 +105,8 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
         var kept = mutableListOf<Rule.Defined>()
         var id = hits.nextSetBit(0)
         while (id >= 0) {
-            if (required[id].orEmpty().all { resolve(it) != null }) {
+            val defined = required[id].orEmpty().all { resolve(it) != null }
+            if (defined && (mayEarlyExit || memberships[id].orEmpty().all { it.holds(resolve) })) {
                 if (candidates.lastOrNull()?.group != groupOf[id]) {
                     kept = mutableListOf()
                     candidates += Candidate(groupOf[id], kept)
@@ -109,6 +117,28 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
         }
         return candidates
     }
+}
+
+/**
+ * Returns true if the membership holds for the values that [resolve] gives (OPA's `inCollections`): the value at the
+ * key is a key of one of the collections. A collection that is not an object or a set holds each key.
+ */
+private fun Membership.holds(resolve: (IndexRef) -> Term?): Boolean {
+    val value = resolve(key) ?: return false
+    val keys = if (each) elements(value) else listOf(value)
+    return keys.any { k -> collections.any { holdsKey(resolve(it) ?: return@any false, k) } }
+}
+
+/** Returns true if [collection] has the key [key]: an object with the key, a set with the element, or another value. */
+private fun holdsKey(collection: Term, key: Term): Boolean = when (collection) {
+    is ObjectTerm -> collection.entries.any { it.first == key }
+    is SetTerm -> key in collection.items
+    is Scalar -> when (val v = collection.value) {
+        is Obj -> (key as? Scalar)?.let { v[it.value] } != null
+        is SetV -> (key as? Scalar)?.let { it.value in v } == true
+        else -> true
+    }
+    else -> true
 }
 
 /** Returns true if OPA does not index [branch]: it has a `print` call. OPA must not lose the output of `print`. */

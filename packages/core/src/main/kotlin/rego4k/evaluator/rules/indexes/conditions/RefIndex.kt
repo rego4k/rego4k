@@ -8,7 +8,7 @@ import rego4k.values.SetV
 import rego4k.values.Value
 import java.util.Objects
 
-// The conditions that OPA's rule index reads from the body of a rule (`refindex` in `v1/ast/index.go`).
+// The conditions that OPA's rule index reads from the body of a rule (`refindex` and `membership` in `v1/ast/index.go`).
 
 /**
  * A ref that the index reads: its [root] and its [path]. The root is `input`, `data`, or `args` for the args of a
@@ -36,6 +36,13 @@ internal class RefIndex(val ref: IndexRef, val value: Term, val member: Boolean 
     /** True if the value is not a scalar, so that a level cannot key it among its alternatives (OPA's `isComposite`). */
     val isComposite get() = scalarOf(value) == null
 }
+
+/**
+ * A condition that the value at [key] is a key of one of the [collections] of the base data (OPA's `membership`):
+ * `data.groups.admins[input.user]`. If [each] is true, the value at [key] is a collection, and one of its elements
+ * must be such a key: `x := input.users[_]; data.groups.admins[x]`.
+ */
+internal data class Membership(val key: IndexRef, val collections: List<IndexRef>, val each: Boolean)
 
 /** The var of the condition "the value is defined" for a ref alone (OPA's `anyValue`). */
 internal val ANY = Var("__any__")
