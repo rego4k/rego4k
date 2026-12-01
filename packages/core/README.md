@@ -6,12 +6,14 @@
 
 - `Rego`: the entry point. It compiles modules into a `Policy`. A `Policy` runs queries with `eval`, `query` or `prepare`.
 - `values/`: the documents (input, data and results) are `Value`s: `Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj` and `SetV`.
-- `builtins/`: `Builtin` and `Builtins`. Use them to give an engine its builtins.
+- `builtins/`: `Builtin` and `Builtins`. Use them to give an engine its builtins. Each builtin is `Builtin.Pure` or
+  `Builtin.Impure`. A pure builtin gets a `PureBuiltinContext`, with the timestamp of the query. An impure builtin gets
+  a `BuiltinContext`. With `pure = true`, `Rego` rejects each impure builtin.
 - `ast/`, `parser/`, `compiler/` and `evaluator/`: the AST, the parser, the compiler and the evaluator.
 - `encodings/`: `JsonReader` and `JsonWriter`, for the JSON text that builtins read and write.
 
 ```kotlin
-val rego = Rego(Builtins.of(Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }))
+val rego = Rego(Builtins.of(Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }))
 val policy = rego.compile(mapOf(RegoFileName("example.rego") to RegoFile(source)))
 val greeting = policy.eval("data.example.greeting", input = Obj.of("user" to Str("bob")))
 ```
@@ -56,7 +58,8 @@ Core is the engine with no builtins, not even `==` or `+`. It has no dependencie
 Keep core tight. Put builtins and integrations in other modules.
 
 Give the engine the builtins that it needs:
-- `Builtins.stdlib` from [`rego4k-builtins-stdlib`](../builtins/stdlib/README.md), for OPA's standard library.
+- `Builtins.stdlib` and `Builtins.impure` from [`rego4k-builtins-stdlib`](../builtins/stdlib/README.md), for the pure
+  and the impure builtins of OPA's standard library.
 - `Builtins.yaml` from [`rego4k-builtins-yaml`](../builtins/yaml/README.md), for the `yaml.*` builtins.
 - Your own `Builtin`s.
 

@@ -10,8 +10,8 @@ import rego4k.types.Type
 
 /**
  * The `http.send` builtin, which sends each request of a policy to [handler]. It replaces the `http.send` of
- * `Builtins.stdlib`, which uses `java.net.http`. Add it after `Builtins.stdlib`, because a later builtin replaces an
- * earlier builtin with the same name.
+ * `Builtins.impure`, which uses `java.net.http`. Add it after `Builtins.impure`, because a later builtin replaces an
+ * earlier builtin with the same name. `Builtins.stdlib` has no `http.send`, because the builtin is impure.
  *
  * A test can give an in-memory handler. Then a policy that calls `http.send` runs in the same process, with no network:
  * ```
@@ -34,8 +34,9 @@ import rego4k.types.Type
  * - `cache`, `force_cache`, `force_cache_duration_seconds` and `caching_mode`: the builtin has no cache across queries,
  *   as `opa eval` has none. To cache responses across queries, give the handler a caching filter.
  *
- * The builtin is impure: its result depends on the handler, not only on its arguments. Thus a query that calls it
- * cannot be reproduced from its input and data. See "A query result can be reproduced" in the README of rego4k.
+ * The builtin is impure ([Builtin.Impure]): its result depends on the handler, not only on its arguments. Thus a query
+ * that calls it cannot be reproduced from its input and data, and a pure `Rego` rejects it. See "A query result can be
+ * reproduced" in the README of rego4k.
  */
 fun Builtins.Companion.httpSend(handler: HttpHandler): Builtins = Builtins.of(
     Builtin.Impure("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal")) { args ->

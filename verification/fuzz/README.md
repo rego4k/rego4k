@@ -203,7 +203,7 @@ the input while the signature stays the same. The summary on stdout shows the fi
 
 ## Engines
 
-- `Rego4kEngine.kt`: rego4k with `Builtins.stdlib + Builtins.yaml`.
+- `Rego4kEngine.kt`: rego4k with `Builtins.stdlib + Builtins.impure + Builtins.yaml`.
 - `Opa.kt`: native OPA, the oracle. It uses one of these engines for each case:
   - `OpaServer.kt`: one `opa run --server` process for each worker thread. For each case, the engine replaces the data,
     adds the modules, evaluates the query with `POST /v1/query`, and deletes the modules. It is fast.

@@ -38,7 +38,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - Third-party crypto and GraphQL dependencies are still not permitted.
 - `./gradlew test` passes:
   - **All 2538 OPA v1.23.0 cases pass** in approximately 3 s.
-  - `OpaConformanceTest` runs all the cases two times: with `Builtins.stdlib + Builtins.yaml`, and with
+  - `OpaConformanceTest` runs all the cases two times: with `Builtins.stdlib + Builtins.impure + Builtins.yaml`, and with
     `Builtins.re2` added. The cases in `cases/re2/` run only with RE2. The report puts `re2:` before the id of a case of the second run.
   - `RegoApiTest` passes. It has round trips with Jackson, Gson and Moshi, and a custom builtin.
   - Each run writes `packages/builtins/stdlib/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
@@ -76,18 +76,32 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 
 The modules are:
 - `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
-  - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `Builtins.stdlib + Builtin(...)`.
+  - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `Builtins.stdlib + Builtin.Pure(...)`.
+  - Each builtin is `Builtin.Pure` or `Builtin.Impure` (see "A query result can be reproduced" in `README.md`). A pure
+    builtin gets a `PureBuiltinContext`: the timestamp of the query, and `call` for pure builtins. An impure builtin
+    gets a `BuiltinContext`, the subtype with the memo and the location of the call.
+  - `Rego` reads the timestamp of each query from its `InstantSource` (`timestamps`). `time.now_ns`, the expiry checks of
+    `io.jwt.decode_verify` and the x509 verification use it. With `pure = true`, `Rego` rejects each impure builtin.
+  - `Builtins` rejects a builtin whose `calls` name an impure builtin, because `call` reaches only pure builtins.
   - The evaluator itself handles only `=`, `:=` and `print`.
   - `Rego` adds the builtins `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces their calls
     with the metadata of the rule. In a query, a call gives an error of the builtin, as in OPA.
-- `packages/builtins/stdlib` (`rego4k-builtins-stdlib`): The OPA standard library, `Builtins.stdlib`.
-  - `Builtins.stdlib` is an extension property in `Stdlib.kt`. To use it, `import rego4k.stdlib.stdlib`.
+- `packages/builtins/stdlib` (`rego4k-builtins-stdlib`): The OPA standard library: the pure builtins in `Builtins.stdlib`,
+  and the impure builtins in `Builtins.impure`.
+  - `Builtins.stdlib` and `Builtins.impure` are extension properties in `Stdlib.kt`. To use them, `import rego4k.stdlib.stdlib`
+    and `import rego4k.stdlib.impure`.
+  - `Builtins.impure` holds `rand.intn`, `uuid.rfc4122`, `http.send`, `net.lookup_ip_addr` and `opa.runtime`. It also
+    replaces 7 time builtins and the 2 builtins that sign a JWT. The pure time builtins know only UTC and the fixed
+    offsets of a timestamp text (`go/TimeZones.kt`, `FIXED`). The pure JWT builtins do not sign with `ES*` and `PS*`.
+    `PureTimeTest` compares the pure time builtins with OPA in 5 time zones of the host (`TZ`).
+  - The tests of the kinds are in the package `rego4k.kinds`. `BuiltinKindsTest` checks the impure builtins against
+    the list in `README.md`.
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
   - This module holds the conformance tests, because these tests need both modules.
 - `packages/http4k` (`rego4k-http4k`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
   documents of an application that uses an http4k `Json`. It holds the Jackson, Gson and Moshi round-trip tests.
   - `Builtins.httpSend(handler)` (`HttpSend.kt`) is an `http.send` that sends each request to an http4k `HttpHandler`.
-    Add it after `Builtins.stdlib`. It copies OPA: the request object, the checks and messages, the response object,
+    Add it after `Builtins.impure`. It copies OPA: the request object, the checks and messages, the response object,
     the decode of the body, `raise_error: false`, the redirects, the retries and the cache of a query. The handler has the
     TLS configuration and the time-outs. The module README lists the differences from OPA.
   - `send/` holds the steps of the builtin, and `go/` holds the ports of Go that it needs (`strconv`, `time.ParseDuration`,
@@ -96,10 +110,10 @@ The modules are:
   - `http-send.yaml` holds the cases with OPA's results. `HttpSendOpaTest` compares them with OPA on a local server (it
     needs `OPA_BIN` or `.bench-tools/opa`). `HttpSendTest` compares them with rego4k and an in-memory handler.
 - `packages/builtins/yaml` (`rego4k-builtins-yaml`): `Builtins.yaml` (`yaml.unmarshal`, `yaml.marshal`, `yaml.is_valid`), with snakeyaml.
-  - Other code uses `yaml.unmarshal` through `BuiltinContext.call` if the engine has it: the parser for `# METADATA`
+  - Other code uses `yaml.unmarshal` through `PureBuiltinContext.call` if the engine has it: the parser for `# METADATA`
     (without it, a block is a parse error, unless `MetadataBlocks.COMMENTS`), and `http.send` for YAML responses (without it, no decode).
     `rego.parse_module` does not read annotations, so it does not call `yaml.unmarshal`.
-  - The full OPA library is `Builtins.stdlib + Builtins.yaml`. The conformance tests and the bench use it.
+  - The full OPA library is `Builtins.stdlib + Builtins.impure + Builtins.yaml`. The conformance tests, the fuzz tests and the bench use it.
 - `packages/builtins/re2` (`rego4k-builtins-re2`): `Builtins.re2`, the builtins that compile a regex, with re2j (RE2) as the engine.
   - `Builtins.stdlib` uses `java.util.regex`. Its syntax, its semantics and its running time are not Go's. With
     `Builtins.stdlib + Builtins.re2`, the regex builtins behave as in OPA.
@@ -145,7 +159,7 @@ The modules are:
     A golden test fixes the hash of one bundle, because users keep these hashes.
 - `packages/lsp` (`rego4k-lsp`): A language server for Rego v1 files, with Eclipse lsp4j. See its README.
   - `RegoLanguageServer(builtins, debounce)` is an lsp4j `LanguageServer`. `main` starts it on stdio with
-    `Builtins.stdlib + Builtins.yaml`. `./gradlew :lsp:installDist` writes the start script (convention plugin `lsp`).
+    `Builtins.stdlib + Builtins.impure + Builtins.yaml`. `./gradlew :lsp:installDist` writes the start script (convention plugin `lsp`).
   - Diagnostics: the server compiles all the files of the workspace (the workspace folders and the open documents)
     together, after the changes stop for the `debounce` time. If a file does not parse, it publishes only the parse errors.
   - Names: `resolution/` resolves each name of a module to a `Target` (a data path, a local var of a `Scope`, or a builtin),
@@ -203,8 +217,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - `types/`: The types of values, as OPA's type checker sees them (`v1/types` in OPA). `Type.kt` has the scalar types and
   the functions that make types (`Type.function`, `Type.arrayOf`, ...). Each composite type has its own file. `Types.kt` has
   the operations of OPA on types (`or`, `keys`, `values`, `select`, ...).
-- `builtins/`: The API that a builtin uses. There is one file for each class: `Builtin`, `Builtins` (the builtins of
-  an engine, by name), `BuiltinContext`, `BuiltinException`, `OperandTypeException` and `BuiltinHalt`.
+- `builtins/`: The API that a builtin uses. There is one file for each class: `Builtin` (with its kinds `Builtin.Pure`
+  and `Builtin.Impure`), `Builtins` (the builtins of an engine, by name), `PureBuiltinContext`, `BuiltinContext` and
+  `BuiltinHalt`. `BuiltinException.kt` also holds its subclass `OperandTypeException`.
   `Arguments.kt` holds the functions that read the arguments of a builtin, for example `args.str(0)`.
   - A later builtin in `Builtins` replaces an earlier builtin with the same name.
 - `ast/`: one file for each node class. `ast/sources/` has `Location`, `Span` and `Comment`. `ast/traversals/` has `Nodes.kt`
@@ -379,9 +394,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - A set term and an object term evaluate their items in OPA's order of terms, not in the order of the source.
   - If base data and rules have the same path, the base data wins. OPA rejects such a policy.
   - Packages and the parents of functions exist as `{}`.
-- `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib` from the builtins of the categories.
+- `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib` and `Builtins.impure` from the builtins of the categories.
   - Each category of builtins in the OPA policy reference has a package, for example `strings/`, `numbers/` and `tokens/`.
-  - Each category package has an object with the name of the category, for example `Strings`. Its `all` property holds the builtins.
+  - Each category package has an object with the name of the category, for example `Strings`. Its `all` property holds the pure builtins. If the category has impure builtins, its `impure` property holds them.
   - `go/` holds the ports of Go:
     - `GoFloat` emulates `big.Float` for arithmetic.
     - `GoFmt` implements `sprintf`.
@@ -413,7 +428,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `GoRegexp.kt` holds the functions of Go's `regexp` package that do not depend on the engine: `FindAll`, `Split`,
       `ReplaceAll` and `Expand`, with Go's rules for empty matches.
     - `RegexTemplate.kt` makes the pattern of `regex.template_match`, as OPA does.
-- `Rego.kt`: The public API on Values (`Rego(Builtins.stdlib + Builtin(...)).compile(...).query(...)`).
+- `Rego.kt`: The public API on Values (`Rego(Builtins.stdlib + Builtin.Pure(...)).compile(...).query(...)`).
   It is the only file in the root package `rego4k`.
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
 - `encodings/`: `JsonReader`/`JsonWriter` in `Json.kt` (JSON text, as Go's `encoding/json`).
@@ -544,11 +559,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     match each comprehension, but an array, an object or a scalar can match only a comprehension of its own kind. A ref
     goes before a comprehension. Thus `{1 | data.p.r} = input.o` does not evaluate `data.p.r` if `input.o` is an object.
 - **`every`:** As OPA does, the compiler binds the domain to a new var in an expression before `every`. Thus a ref in the domain can bind vars. If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
-- **Builtin API (public):** `Builtin(name, type) { ctx, args -> Value? }`, with a `FunctionType` from `rego4k.types`,
+- **Builtin API (public):** `Builtin.Pure(name, type) { args -> Value? }` or `Builtin.Impure(name, type) { args -> Value? }`, with a `FunctionType` from `rego4k.types`,
   for example `Type.function(ScalarType.STRING, result = ScalarType.NUMBER)`. The compiler examines each call with the type.
-  - `Builtin(name, arity)` makes a builtin with arguments and a result of any type.
+  - `Builtin.Pure(name, arity)` makes a builtin with arguments and a result of any type.
   - Each builtin of the standard library has the type of OPA's `capabilities/v1.23.0.json`.
-  - There is also a generative variant for `walk`.
+  - There is also a generative variant for `walk`: `Builtin.Pure.generative`.
   - `BuiltinException` and `OperandTypeException` are in the package `rego4k.builtins`.
 - **Arithmetic must give the same results as OPA** (see `v1/topdown/arithmetic.go`):
   - Int operations are exact.

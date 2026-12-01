@@ -5,7 +5,7 @@ language of the Open Policy Agent (OPA), in Kotlin. It runs Rego (v1 syntax) in 
 sidecar process and no WebAssembly runtime. It passes all 2538 cases of OPA's v1 conformance suite (OPA v1.23.0).
 
 ```kotlin
-val rego = Rego(Builtins.stdlib + Builtins.yaml)
+val rego = Rego(Builtins.stdlib + Builtins.yaml)                // the pure builtins of OPA's library
 val policy = rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(source)))
 
 val input = Jackson.toValue(Jackson.parse(requestBody))        // rego4k-http4k
@@ -30,7 +30,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | Module | Artifact | Contents |
 |---|---|---|
 | [`packages/core`](packages/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
-| [`packages/builtins/stdlib`](packages/builtins/stdlib/README.md) | `rego4k-builtins-stdlib` | OPA's standard library: `Builtins.stdlib`. |
+| [`packages/builtins/stdlib`](packages/builtins/stdlib/README.md) | `rego4k-builtins-stdlib` | OPA's standard library: the pure builtins in `Builtins.stdlib`, and the impure builtins in `Builtins.impure`. |
 | [`packages/builtins/yaml`](packages/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`. |
@@ -49,9 +49,10 @@ Core has no builtins, not even `==` or `+`. In Rego, operators are calls of buil
 and the engine treats all of them in the same way. You give an engine its builtins as a `Builtins` value:
 
 ```kotlin
-Rego(Builtins.stdlib)                                                    // OPA's library
-Rego(Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })   // and one of your own
-Rego(Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))   // only your own
+Rego(Builtins.stdlib)                                                    // the pure builtins of OPA's library
+Rego(Builtins.stdlib + Builtins.impure)                                  // and the impure builtins of OPA's library
+Rego(Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })   // and one of your own
+Rego(Builtins.of(Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))   // only your own
 ```
 
 An engine can also get fewer builtins. `Builtins.only` keeps the builtins with the given names. For example, a
@@ -74,15 +75,19 @@ must prove something about production. Thus rego4k copies the behaviour of Go an
 - `sprintf` copies Go's `fmt`. The time builtins copy Go's time layouts. The URL builtins copy Go's `net/url`.
 - Error messages are OPA's, because builtins show them and the conformance tests examine them.
 
-The conformance suite is the test of this. `./gradlew test` downloads it and runs all of its cases.
+The conformance suite is the test of this. `./gradlew test` downloads it and runs all of its cases, with the full
+library `Builtins.stdlib + Builtins.impure + Builtins.yaml`. Without `Builtins.impure`, a pure builtin fails where OPA's
+result depends on randomness or on the time zone data (see the next section).
 
 ### A query result can be reproduced
 
 A policy decides. A test must prove that it decides correctly, and an audit must show why it decided. Both need the
-same result each time. Thus each builtin is pure or impure:
+same result each time. Thus each builtin is pure or impure, and the kind is a type:
 - **`Builtin.Pure`** depends only on its arguments and on the timestamp of the query. For example `count`, `sprintf`,
   `regex.match`, `time.now_ns`, the expiry checks of `io.jwt.decode_verify` and of x509 certificates, and the `time.*`
   builtins in UTC. Also `print`, `trace` and `test.sleep`: they write output or wait, but they do not change a result.
+  `json.verify_schema` and `json.match_schema` are pure too: OPA can fetch a remote schema, but rego4k reads only a
+  `$ref` in the same schema.
 - **`Builtin.Impure`** depends on something more:
   - **randomness:** `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of `io.jwt.encode_sign` and
     `io.jwt.encode_sign_raw`, because these signatures use a random value. The `HS*`, `RS*` and `EdDSA` signatures are
@@ -91,21 +96,35 @@ same result each time. Thus each builtin is pure or impure:
   - **the host:** `opa.runtime`;
   - **the time zone data:** `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`, `time.format`,
     `time.add_date` and `time.diff` with a named zone, with `"Local"`, or with a zone abbreviation such as `MST`. The
-    rules of named zones come from the time zone data of the JVM, and they change when it changes.
+    rules of named zones come from the time zone data of the JVM, and they change when it changes. OPA looks for a
+    zone abbreviation in the zone of the host, so its result also depends on `TZ`.
 
-The timestamp of the query is an input, like `input` itself. The application gives it to the query, and all calls of
-`time.now_ns` in one query give the same value, as in OPA. A random seed is not such an input: the values that come
-from a seed depend on the algorithm and on the order of the calls, and both can change between versions.
+`Builtins.stdlib` holds only the pure builtins. It is the default, because an application must decide to give up
+reproducible results. `Builtins.impure` holds the impure builtins. It also replaces the pure builtins that sign a JWT
+or read a zone. The pure ones fail with a clear message where they need randomness or the time zone data:
+
+```kotlin
+Rego(Builtins.stdlib)                        // time.date([0, "Europe/Paris"]) fails: add Builtins.impure
+Rego(Builtins.stdlib + Builtins.impure)      // OPA's full library, as in OPA
+Rego(Builtins.stdlib, pure = true)           // rejects each impure builtin when the builtins are registered
+```
+
+The timestamp of the query is an input, like `input` itself. `Rego` reads it one time for each query from an
+`InstantSource` (`InstantSource.system()` by default), and all calls of `time.now_ns` in one query give the same value,
+as in OPA. The x509 builtins also verify a certificate at this timestamp. A test can give a fixed timestamp:
+`Rego(Builtins.stdlib, timestamps = InstantSource.fixed(instant))`. A random seed is not such an input: the values that
+come from a seed depend on the algorithm and on the order of the calls, and both can change between versions.
 
 To reproduce the result of a query that calls no impure builtin, store these items:
 - the version of the policy, for example the hash of its bundle (see `Bundle.hash`);
 - the input, the data that the query got, and the timestamp;
 - the version of rego4k and of its builtins, because a fix can change a result.
 
-A pure builtin gets a supertype of `BuiltinContext`. It has the timestamp, and it can call only other pure builtins.
-A runtime can declare that it is pure: then it rejects each impure builtin when the builtin is registered. Nothing can stop a pure builtin that calls the network on purpose.
-The kinds prevent mistakes, not malice. A policy cannot measure time inside one query, for example the time of an
-`http.send`. That is correct: a policy decides, and the application measures. See [Next](#next).
+A pure builtin gets a `PureBuiltinContext`, the supertype of `BuiltinContext`. It has the timestamp, and it can call
+only pure builtins. A builtin declares the builtins that it calls in `Builtin.calls`, and `Builtins` rejects a builtin
+that calls an impure builtin. With `pure = true`, `Rego` rejects each impure builtin. Nothing can stop a pure builtin
+that calls the network on purpose. The kinds prevent mistakes, not malice. A policy cannot measure time inside one
+query, for example the time of an `http.send`. That is correct: a policy decides, and the application measures.
 
 ### Documents are Values. JSON is at the edge
 
@@ -147,8 +166,9 @@ the same option (`ProcessAnnotation`). The annotations have no other effect in r
 
 ### `http.send` can run on an http4k `HttpHandler`
 
-The `http.send` of `Builtins.stdlib` uses `java.net.http`. `rego4k-http4k` has a replacement that sends each request
-to an http4k `HttpHandler` that the application gives. Add it after `Builtins.stdlib`, so that it replaces the standard builtin:
+The `http.send` of `Builtins.impure` uses `java.net.http`. `rego4k-http4k` has a replacement that sends each request
+to an http4k `HttpHandler` that the application gives. Add it after `Builtins.impure`, so that it replaces the
+standard builtin. It is impure, so a pure `Rego` rejects it:
 
 ```kotlin
 Rego(Builtins.stdlib + Builtins.httpSend(routes("/users/{id}" bind GET to { Response(OK).body("{}") })))   // a test, in memory
@@ -295,24 +315,7 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    tests. Run each mutant against all the layers: the conformance cases, the fuzz gate, and the benchmark with its
    thresholds (a mutant that makes rego4k much slower must fail the benchmark). Use a tool such as PIT for the JVM,
    and run it each night, because it is slow.
-4. **Pure and impure builtins.** See "A query result can be reproduced".
-   - Make the two kinds types: `Builtin.Pure` and `Builtin.Impure`. A pure builtin gets a supertype of
-     `BuiltinContext` that has the timestamp of the query, and that can call only pure builtins. Give each builtin of
-     `Builtins.stdlib` its kind, and put the impure builtins in a separate `Builtins` value.
-   - Divide `io.jwt.encode_sign` and `io.jwt.encode_sign_raw` in the same way as the `time.*` builtins below. The pure
-     builtins sign with `HS*`, `RS*` and `EdDSA`. With `ES*` or `PS*`, they fail with a clear message. An impure set
-     replaces them, and adds the `ES*` and `PS*` signatures.
-   - Divide the `time.*` builtins. The pure builtins compute in UTC, and with the fixed offsets that the text of a
-     timestamp gives, such as `+02:00`. With a named zone, `"Local"` or a zone abbreviation, they fail with a clear
-     message. An impure set (for example `Builtins.timeZones`) replaces them with the full support of the time zone
-     data.
-   - Give `Rego` the timestamp of each query, with `InstantSource.system()` as the default for production. Today
-     `BuiltinContext` reads `System.currentTimeMillis()`, and `crypto.x509.parse_and_verify_certificates` reads the
-     JVM clock directly, so it ignores the time of the query.
-   - Add a pure mode to `Rego`, which rejects impure builtins when they are registered.
-   - Check if `json.verify_schema` and `json.match_schema` fetch remote schemas. OPA marks them as non-deterministic
-     for that reason. If rego4k never fetches, they are pure.
-5. **Signed decisions.** Sign the output of a query, so that a reader can prove which policy gave which output for
+4. **Signed decisions.** Sign the output of a query, so that a reader can prove which policy gave which output for
    which input, and when. The signed output has these fields:
    - the output, as JSON;
    - the timestamp of the query (see "A query result can be reproduced");
@@ -329,7 +332,7 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-bundles-signing` now. Move
    them to a module that bundle signing and decision signing can both use. Compare the format with existing formats,
    for example in-toto attestations and DSSE envelopes, before you choose.
-6. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+5. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 
