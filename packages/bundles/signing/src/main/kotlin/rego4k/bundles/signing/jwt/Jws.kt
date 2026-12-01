@@ -4,7 +4,6 @@ import rego4k.bundles.errors.BundleException
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.values.Obj
-import rego4k.values.Value
 import java.util.Base64
 
 /**
@@ -16,7 +15,8 @@ import java.util.Base64
  * // header {"alg":"RS256"}, payload {"files":[]}
  * ```
  */
-internal class Jws(val header: Obj, val payload: Value, val signingInput: ByteArray, val signature: ByteArray) {
+/** [payload] is the JSON text of the payload. Its reader needs the text, because Go reads the members of an object in the order of the text. */
+internal class Jws(val header: Obj, val payload: String, val signingInput: ByteArray, val signature: ByteArray) {
     companion object {
         private val encoder = Base64.getUrlEncoder().withoutPadding()
         private val decoder = Base64.getUrlDecoder()
@@ -24,7 +24,7 @@ internal class Jws(val header: Obj, val payload: Value, val signingInput: ByteAr
         fun parse(token: String): Jws {
             val parts = token.split('.')
             if (parts.size != 3) throw BundleException("failed to split compact JWT: expected 3 parts")
-            val header = json(parts[0], "header") as? Obj ?: throw BundleException("the JWT header is not a JSON object")
+            val header = JsonReader.parse(json(parts[0], "header")) as? Obj ?: throw BundleException("the JWT header is not a JSON object")
             return Jws(header, json(parts[1], "payload"), "${parts[0]}.${parts[1]}".toByteArray(), base64(parts[2], "signature"))
         }
 
@@ -35,8 +35,9 @@ internal class Jws(val header: Obj, val payload: Value, val signingInput: ByteAr
             return input + "." + encoder.encodeToString(sign(input.toByteArray()))
         }
 
-        private fun json(part: String, name: String): Value = try {
-            JsonReader.parse(String(base64(part, name)))
+        /** The JSON text in [part]. If it is not valid JSON, this function throws a [BundleException]. */
+        private fun json(part: String, name: String): String = try {
+            String(base64(part, name)).also { JsonReader.parse(it) }
         } catch (e: JsonReader.JsonError) {
             throw BundleException("the JWT $name is not valid JSON: ${e.message}", e)
         }

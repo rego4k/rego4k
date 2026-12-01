@@ -268,6 +268,15 @@ class SignedBundleTest {
         )) assertEquals(message, assertThrows<BundleException> { SignedBundle.verify(signedWith(payload), hmac, rego) }.message, payload)
     }
 
+    /** OPA 1.23.0 gives the same results: the last claim in the text that selects a field counts. */
+    @Test
+    fun `of two claims that select one field, the last claim in the text counts`() {
+        val file = """{"name": "p.rego", "hash": "$policyHash", "algorithm": "SHA-256"}"""
+        SignedBundle.verify(signedWith("""{"files": [], "FILES": [$file]}"""), hmac, rego)
+        val e = assertThrows<BundleException> { SignedBundle.verify(signedWith("""{"FILES": [$file], "files": []}"""), hmac, rego) }
+        assertEquals("file p.rego not included in bundle signature", e.message)
+    }
+
     @Test
     fun `a signature with base64 padding is an error, as in Go's RawURLEncoding`() {
         val e = assertThrows<BundleException> { SignedBundle.verify(signedWith("""{"files": []}""", signatureSuffix = "="), hmac, rego) }

@@ -31,6 +31,28 @@ class ManifestTest {
         )) assertEquals("$decode $message", error(manifest), manifest)
     }
 
+    /** Go sets the field for each key in the order of the text. Thus the last key counts, and each key must have the type of the field. */
+    @Test
+    fun `of two keys that select one field, the last key in the text counts, as in Go`() {
+        assertEquals(listOf(listOf("b")), Manifest("""{"roots": ["a"], "Roots": ["b"]}""").roots.paths)
+        assertEquals(listOf(listOf("a")), Manifest("""{"Roots": ["b"], "roots": ["a"]}""").roots.paths)
+        assertEquals(Roots.ALL.paths, Manifest("""{"roots": ["b"], "Roots": null}""").roots.paths)
+        Manifest("""{"wasm": [{"Module": "x", "module": "policy.wasm", "entrypoint": "p"}]}""").checkWasm(setOf("policy.wasm"))
+        val wasm = assertThrows<BundleException> { Manifest("""{"wasm": [{"module": "policy.wasm", "Module": "x", "entrypoint": "p"}]}""").checkWasm(setOf("policy.wasm")) }
+        assertEquals("manifest references wasm module 'x' but the module file does not exist", wasm.message)
+    }
+
+    @Test
+    fun `each key that selects a field must have the type of the field, as in Go`() {
+        val decode = "bundle load failed on manifest decode: json: cannot unmarshal"
+        for ((manifest, message) in listOf(
+            """{"roots": ["a"], "ROOTS": 5}""" to "number into Go struct field Manifest.ROOTS of type []string",
+            """{"ROOTS": 5, "roots": ["a"]}""" to "number into Go struct field Manifest.ROOTS of type []string",
+            """{"roots": 5, "roots": ["a"]}""" to "number into Go struct field Manifest.roots of type []string",
+            """{"ROOTS": [1]}""" to "number into Manifest.ROOTS.0 of type string",
+        )) assertEquals("$decode $message", error(manifest), manifest)
+    }
+
     @Test
     fun `a key selects a field without case, and the text after the object has no effect`() {
         assertEquals(listOf(listOf("p")), Manifest("""{"Revision": "x", "ROOTS": ["p"]} x""").roots.paths)

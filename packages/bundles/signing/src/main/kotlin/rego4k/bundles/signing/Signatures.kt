@@ -25,7 +25,7 @@ internal class Signatures(val tokens: List<String>, val plugin: String) {
          * Null if [text] sets no `signatures` and no `plugin`, for example `{}` or `null`. OPA then reads the bundle as unsigned.
          */
         fun parse(text: String): Signatures? = try {
-            val struct = GoStruct.of(JsonReader.parseFirst(text), "bundle.SignaturesConfig")
+            val struct = GoStruct.of(text, "bundle.SignaturesConfig")
             val tokens = struct.strings("signatures")
             val plugin = struct.string("plugin").orEmpty()
             if (tokens == null && plugin.isEmpty()) null else Signatures(tokens.orEmpty(), plugin)
