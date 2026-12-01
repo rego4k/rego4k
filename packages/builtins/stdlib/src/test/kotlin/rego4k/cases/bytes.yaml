@@ -117,3 +117,12 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "yaml.unmarshal: yaml: invalid Unicode character"
+- note: "bytes/a message of json.unmarshal shows a byte that is not UTF-8 as Go does"
+  query: 'x := json.unmarshal(hex.decode("ff41"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.unmarshal: invalid character '\\xff' looking for beginning of value"
+- note: "bytes/json.unmarshal reads a byte that is not UTF-8 in a string as U+FFFD"
+  query: 'x := [json.unmarshal(hex.decode("22ff22")), json.unmarshal(hex.decode("22e28222"))]'
+  want_result:
+  - x: ["\ufffd", "\ufffd\ufffd"]

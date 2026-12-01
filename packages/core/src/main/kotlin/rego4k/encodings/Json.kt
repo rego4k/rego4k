@@ -23,7 +23,7 @@ import rego4k.values.*
  * - **Strings are valid Unicode.** An unpaired surrogate (in an escape such as `\ud800`, or in the text) becomes
  *   U+FFFD, because a Go string cannot hold it. [sanitize] does the same for strings that come from other sources.
  */
-class JsonReader private constructor(private val s: String) {
+class JsonReader private constructor(private val s: String, private val invalidBytes: Map<Int, Int> = emptyMap()) {
     private var i = 0
 
     /**
@@ -123,8 +123,11 @@ class JsonReader private constructor(private val s: String) {
     private fun peek(c: Char) = i < s.length && s[i] == c
 
     /** Go's `unexpected end of JSON input`, or an invalid character at [i] with the [where] of Go's message. */
-    private fun invalidCharacter(where: String): JsonError =
-        if (i >= s.length) unexpectedEnd() else JsonError("invalid character ${quoteRune(s.codePointAt(i))} $where")
+    private fun invalidCharacter(where: String): JsonError = when {
+        i >= s.length -> unexpectedEnd()
+        i in invalidBytes -> JsonError("invalid character '\\x${"%02x".format(invalidBytes.getValue(i))}' $where")
+        else -> JsonError("invalid character ${quoteRune(s.codePointAt(i))} $where")
+    }
 
     private fun literal(w: String) {
         for (k in w.indices) {
@@ -201,10 +204,11 @@ class JsonReader private constructor(private val s: String) {
         }
 
         /**
-         * Reads [s] as OPA's `util.UnmarshalJSON` does, for `json.unmarshal`. Go's `json.Decoder` reads the first value.
+         * Reads the text of [text] as OPA's `util.UnmarshalJSON` does, for `json.unmarshal`. A message shows a byte that is
+         * not UTF-8 as Go does, for example `'\xff'`. Go's `json.Decoder` reads the first value.
          * Then OPA reads one more token: any token except `null` is an error. Thus `1 null x` gives 1.
          */
-        fun unmarshal(s: String): Value = JsonReader(s).run {
+        fun unmarshal(text: Str): Value = of(text).run {
             val v = try { first() } catch (e: JsonError) { throw if (e.message == UNEXPECTED_END) JsonError("unexpected EOF") else e }
             checked(v)
             ws()
@@ -224,6 +228,17 @@ class JsonReader private constructor(private val s: String) {
 
         /** The first JSON value in [s]. As in Go's `json.Decoder.Decode`, the text after the value has no effect. */
         fun parseFirst(s: String): Value = JsonReader(s).run { checked(first()) }
+
+        /**
+         * A reader of the text of [s]. Go reads each byte that is not UTF-8 in a string as U+FFFD, as the text has it.
+         * Outside a string, Go's message shows the byte, so the reader keeps the byte of each such U+FFFD of the text.
+         */
+        private fun of(s: Str): JsonReader {
+            val invalidBytes = HashMap<Int, Int>()
+            var at = 0 // the index in the text
+            s.forEachRune(onRune = { at += Character.charCount(it) }, onInvalidByte = { invalidBytes[at] = it; at++ })
+            return JsonReader(s.value, invalidBytes)
+        }
 
         private const val UNEXPECTED_END = "unexpected end of JSON input"
         private fun unexpectedEnd() = JsonError(UNEXPECTED_END)
