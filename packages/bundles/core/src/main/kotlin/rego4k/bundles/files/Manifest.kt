@@ -27,9 +27,9 @@ value class Manifest(val text: String) {
             }
             strings("roots")
             ints("file_rego_versions")
-            int("rego_version", "int")
+            intPointer("rego_version")
         }
-        read { int("rego_version", "int") }?.let { checkRegoVersion(it, "manifest has unknown rego-version $it") }
+        read { intPointer("rego_version") }?.let { checkRegoVersion(it, "manifest has unknown rego-version $it") }
         fileRegoVersions.forEach { (pattern, version) -> checkRegoVersion(version, "manifest has unknown rego-version $version for file '$pattern'") }
         roots
     }
@@ -43,7 +43,7 @@ value class Manifest(val text: String) {
      * `file_rego_versions` that matches `/` and [path], in the order of the patterns. Else `rego_version`, else null.
      */
     fun regoVersion(path: String): Long? =
-        fileRegoVersions.entries.firstOrNull { (pattern, _) -> globRegex(pattern).matches("/$path") }?.value ?: read { int("rego_version", "int") }
+        fileRegoVersions.entries.firstOrNull { (pattern, _) -> globRegex(pattern).matches("/$path") }?.value ?: read { intPointer("rego_version") }
 
     /**
      * Checks the `wasm` entries of the manifest, as OPA does when it reads a bundle. Each entry has an `entrypoint`

@@ -37,6 +37,7 @@ class ManifestTest {
         assertEquals(listOf(listOf("b")), Manifest("""{"roots": ["a"], "Roots": ["b"]}""").roots.paths)
         assertEquals(listOf(listOf("a")), Manifest("""{"Roots": ["b"], "roots": ["a"]}""").roots.paths)
         assertEquals(Roots.ALL.paths, Manifest("""{"roots": ["b"], "Roots": null}""").roots.paths)
+        assertEquals(null, Manifest("""{"rego_version": 5, "Rego_Version": null}""").regoVersion("p.rego"))
         Manifest("""{"wasm": [{"Module": "x", "module": "policy.wasm", "entrypoint": "p"}]}""").checkWasm(setOf("policy.wasm"))
         val wasm = assertThrows<BundleException> { Manifest("""{"wasm": [{"module": "policy.wasm", "Module": "x", "entrypoint": "p"}]}""").checkWasm(setOf("policy.wasm")) }
         assertEquals("manifest references wasm module 'x' but the module file does not exist", wasm.message)

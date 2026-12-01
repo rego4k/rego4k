@@ -11,7 +11,7 @@ import rego4k.values.*
  * - Go sets the field for each key in the order of the text. Thus if two keys select one field, the last key counts,
  *   and each of the two keys must have the type of the field.
  * - A key that selects no field has no effect.
- * - A `null` value sets a list or a map to no value. It has no effect on a string, a bool or a number.
+ * - A `null` value sets a list, a map or a pointer to no value. It has no effect on a string, a bool or a number.
  * - A value of the wrong type causes a [BundleException], with the message of Go. The message has the key as the text has it.
  *
  * Each function gives the value of a field, or null if the object does not set it.
@@ -31,6 +31,9 @@ class GoStruct private constructor(private val members: List<Pair<String, GoJson
 
     /** A field of the Go type [goType]: `int` or `int64`. The number must be an integer, in the range of 64 bits. */
     fun int(field: String, goType: String): Long? = scalar(field, goType) { value, key -> int(value, key, goType) }
+
+    /** A field of the Go type `*int`. Unlike an `int`, a `null` value sets it to no value. Go's messages name its type `int`. */
+    fun intPointer(field: String): Long? = collection(field) { json, key -> int(json.scalar() ?: throw mismatch(kind(json), key, "int"), key, "int") }
 
     fun strings(field: String): List<String>? = collection(field) { json, key ->
         array(json, key, "[]string").mapIndexed { i, item -> (item.scalar() as? Str ?: throw mismatch(kind(item), "$key.$i", "string", isField = false)).value }
