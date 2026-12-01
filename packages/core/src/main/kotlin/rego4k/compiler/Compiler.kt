@@ -167,7 +167,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         throwAll(LocalVars.check(body))
         val arity = { name: String -> policy.functionArity(name) ?: builtinArity(name) }
         val expansion = Expansion(emptyMap(), names, arity)
-        val expanded = expansion.query(body)
+        val expanded = expansion.query(body, generative)
         throwAll(TemplateStrings(arity).check(expanded))
         throwAll(PrintCalls(arity).check(expanded))
         throwAll(WithTargets({ policy.root.find(it)?.rules?.isNotEmpty() == true }, builtinNames, generative).check(body))

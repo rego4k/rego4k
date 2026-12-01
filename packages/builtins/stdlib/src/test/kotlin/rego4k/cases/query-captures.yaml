@@ -1,0 +1,35 @@
+# The vars that OPA's rego package adds to a query to capture the value of each expression (`rewriteQueryToCaptureValue`).
+# If the query has more than one expression, or iterates, OPA adds an expression of each var after the query.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "querycaptures/the var of a call with a closure that waits"
+  modules:
+  - |
+    package lib.util
+
+    r2(y, z) := [3, "a"]
+  query: "[v | n := [1, data.lib.util.r2(false, i)]] < j; data.lib.util.r2(true, i, j); i = data.p.r1[_][v]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "1 error occurred: 1:1: rego_unsafe_var_error: var _ is unsafe"
+- note: "querycaptures/a closure that waits in one expression"
+  modules:
+  - |
+    package lib.util
+
+    r2(y, z) := [3, "a"]
+  query: "[v | v := 1] < input.x[i]"
+  want_result: []
+- note: "querycaptures/a closure that waits for a later expression"
+  modules:
+  - |
+    package lib.util
+
+    r2(y, z) := [3, "a"]
+  query: "[v | n := i] < j; j = 1; i = 2"
+  want_error_code: rego_unsafe_var_error
+  want_error: "1 error occurred: 1:1: rego_unsafe_var_error: var v is unsafe"
+- note: "querycaptures/an unsafe call"
+  query: "x > 1"
+  want_error_code: rego_unsafe_var_error
+  # OPA does not sort the errors of a query. The order of the two errors of one location can change.
+  want_error: "1:1: rego_unsafe_var_error: var x is unsafe"
