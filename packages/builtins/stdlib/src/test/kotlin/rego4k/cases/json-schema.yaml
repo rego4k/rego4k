@@ -4,3 +4,21 @@ cases:
   query: "x := json.match_schema({\"a\": 2}, \"{\\\"type\\\": \\\"string\\\"}\")"
   want_result:
   - x: [false, [{"desc": "Invalid type. Expected: string, given: object", "error": "(Root): Invalid type. Expected: string, given: object", "field": "(Root)", "type": "invalid_type"}]]
+- note: "json.match_schema/a schema that is a number is invalid"
+  query: "x := json.match_schema({}, \"1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.match_schema: schema is invalid"
+- note: "json.match_schema/a schema that is an array is invalid"
+  query: "x := json.match_schema({}, \"[]\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "json.match_schema: schema is invalid"
+- note: "json.verify_schema/a schema that is a number is invalid"
+  query: "x := json.verify_schema(\"1\")"
+  strict_error: true
+  want_result: [{"x": [false, "jsonschema: schema is invalid"]}]
+- note: "json.match_schema/a schema that is a boolean is valid"
+  query: "x := json.match_schema({}, \"true\")"
+  strict_error: true
+  want_result: [{"x": [true, []]}]

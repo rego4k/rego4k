@@ -19,7 +19,13 @@ internal class JsonSchema(private val regexes: RegexCache) {
 
     private val primitive = listOf("array", "boolean", "integer", "number", "null", "object", "string")
 
-    fun checkSchema(s: Value) {
+    /** gojsonschema's check of a whole schema: it must be an object or a boolean. */
+    private fun checkRoot(s: Value) {
+        if (s !is Obj && s !is Bool) throw SchemaError("schema is invalid")
+        checkSchema(s)
+    }
+
+    private fun checkSchema(s: Value) {
         when (s) {
             is Obj -> {
                 when (val t = s["type"]) {
@@ -163,13 +169,13 @@ internal class JsonSchema(private val regexes: RegexCache) {
 
     val all = listOf(
         Builtin("json.verify_schema", Type.function("schema" to Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.anyOf(ScalarType.NULL, ScalarType.STRING)), null))) { args ->
-            try { checkSchema(asValue(args[0])); Arr(listOf(Bool.TRUE, Null)) } catch (e: SchemaError) { Arr(listOf(Bool.FALSE, Str("jsonschema: ${e.message}"))) }
+            try { checkRoot(asValue(args[0])); Arr(listOf(Bool.TRUE, Null)) } catch (e: SchemaError) { Arr(listOf(Bool.FALSE, Str("jsonschema: ${e.message}"))) }
         },
         Builtin("json.match_schema", Type.function("document" to Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), "schema" to Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(ObjectType(listOf(Str("desc") to ScalarType.STRING, Str("error") to ScalarType.STRING, Str("field") to ScalarType.STRING, Str("type") to ScalarType.STRING), null))), null))) { args ->
             val errs = try {
                 val doc = asValue(args[0])
                 val schema = asValue(args[1])
-                checkSchema(schema)
+                checkRoot(schema)
                 validate(schema, doc)
             } catch (e: SchemaError) { throw BuiltinException(e.message ?: "invalid schema") }
             Arr(listOf(Bool(errs.isEmpty()), Arr(errs.map { e ->
