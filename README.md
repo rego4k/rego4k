@@ -210,6 +210,14 @@ In these cases, rego4k gives a different result from OPA, on purpose:
 - **The depth of nesting of JSON and YAML.** OPA gives an error for JSON or YAML with more than 10000 levels of
   nesting (`exceeded max depth`). rego4k has no limit on the depth. It reads, compares and writes values without
   recursion, so a deep value does not overflow the stack.
+- **Faults in OPA.** rego4k does not copy these faults of OPA 1.23.0:
+  - A `with` on a part of a document that another `with` replaces changes the source of the replacement. For example,
+    `with data.d as data.p.base with data.d.a as {}` also changes `data.p.base` in OPA, and the change stays after the
+    `with`. In rego4k, a `with` changes only its target.
+  - A set term with two items that become equal gives each item when OPA iterates over it, but `count` gives 1. For
+    example, with `x = "p"`, `some y in {x, "p"}` gives 2 solutions in OPA. In rego4k, a set has no duplicates.
+  - If OPA reads a var that an object key of its own pattern binds, for example after `v = {v: 1}`, OPA crashes.
+    rego4k gives no solution for that expression, as OPA does, and it does not crash later.
 
 ## Next
 
