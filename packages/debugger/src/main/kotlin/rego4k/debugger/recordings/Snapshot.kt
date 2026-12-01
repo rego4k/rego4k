@@ -1,0 +1,27 @@
+package rego4k.debugger.recordings
+
+import rego4k.evaluator.tracers.TraceEvent
+import rego4k.values.Value
+
+/** The state of an evaluation in a debugger, at a pause or at the end. See [Recording]. */
+data class Snapshot(
+    val status: Status,
+    /** The number of steps of the evaluation until now. */
+    val steps: Int,
+    /** The step where the evaluation pauses, or null at the end. */
+    val event: TraceEvent?,
+    /** The bindings of the last step that shows bindings: a port of a node or a unification. */
+    val bindings: Map<String, Value>,
+    /** The path of the last read in `input` or `data`, or null if there is none yet. See [DocumentIndex]. */
+    val read: DocumentPath?,
+    /** The output document until now (see [OutputDocument]). */
+    val output: Value,
+    /** The path in [output] of the last value that the rules gave, or null if there is none yet. */
+    val changed: List<Value>?,
+    /** The last lines of the trace, the newest last. */
+    val trace: List<String>,
+    /** The results of the query, when the [status] is [Status.DONE]. */
+    val results: List<Map<String, Value>>,
+    /** The error, when the [status] is [Status.FAILED]. */
+    val error: String?,
+)

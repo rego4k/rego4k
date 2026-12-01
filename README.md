@@ -23,7 +23,7 @@ rego4k is a third choice: a library that evaluates Rego in the same process, wit
 
 But the main reason is a different one. We want to see how a policy makes its decision: to step through the Rego,
 and to see which part of the input each step examines. OPA's evaluator is not built for that. An engine that we
-control, in a language and runtime that we know, is. See [Next](#next).
+control, in a language and runtime that we know, is. [`rego4k-debugger`](packages/debugger/README.md) is that debugger.
 
 ## Modules
 
@@ -39,6 +39,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
 | [`packages/decisions`](packages/decisions/README.md) | `rego4k-decisions` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by the signature and by a new evaluation. |
 | [`packages/lsp`](packages/lsp/README.md) | `rego4k-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover and the outline. |
+| [`packages/debugger`](packages/debugger/README.md) | `rego4k-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :debugger:run`. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | [`verification/fuzz`](verification/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
 | `verification/unused-code` | | The check that fails the build if a declaration has no use. |
@@ -349,10 +350,3 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    tests. Run each mutant against all the layers: the conformance cases, the fuzz gate, and the benchmark with its
    thresholds (a mutant that makes rego4k much slower must fail the benchmark). Use a tool such as PIT for the JVM,
    and run it each night, because it is slow.
-4. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
-   At each step it highlights the part of the input JSON that the step examines, and it renders the output document
-   as the rules make it, live.
-
-The design of the evaluator is for this. It is a continuation-passing evaluator over an environment with an undo trail.
-Each step (an expression, a unification, a ref into the input, a rule value) is a separate call. Thus a tracer can
-record each step, the bindings at that step, and the path in the input that the step reads.

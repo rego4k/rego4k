@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>rego4k debugger</title>
+  <link rel="stylesheet" href="debugger.css">
+</head>
+<body>
+<header>
+  <h1>rego4k debugger</h1>
+  <label class="query">Query <input id="query" spellcheck="false" value="data.app.allow"></label>
+  <div class="controls">
+    <button id="start" title="Start a session (Ctrl+Enter)">Debug</button>
+    <button id="step_into" title="Step into (F11)" disabled>Step into</button>
+    <button id="step_over" title="Step over (F10)" disabled>Step over</button>
+    <button id="step_out" title="Step out (Shift+F11)" disabled>Step out</button>
+    <button id="continue" title="Continue (F8)" disabled>Continue</button>
+    <button id="stop" title="Stop" disabled>Stop</button>
+    <button id="edit" title="Edit the modules and the documents" disabled>Edit</button>
+  </div>
+</header>
+<div id="status" class="status">Write a policy, an input and a query. Then click Debug.</div>
+<main>
+  <section class="sources">
+    <div class="tabs" id="tabs"></div>
+    <div id="editor-pane">
+      <textarea id="editor" spellcheck="false"></textarea>
+    </div>
+    <div id="code" class="code" hidden></div>
+    <div class="documents" id="documents-editors">
+      <label>Input (JSON) <textarea id="input" spellcheck="false"></textarea></label>
+      <label>Data (JSON) <textarea id="data" spellcheck="false"></textarea></label>
+    </div>
+  </section>
+  <section class="panels">
+    <div class="panel"><h2>Step</h2><div id="step" class="step"></div></div>
+    <div class="panel"><h2>Bindings</h2><table id="bindings"></table></div>
+    <div class="panel"><h2>Input <span id="read" class="read"></span></h2><div id="input-tree" class="tree"></div></div>
+    <div class="panel"><h2>Output document</h2><div id="output-tree" class="tree"></div></div>
+    <div class="panel"><h2>Data</h2><div id="data-tree" class="tree"></div></div>
+    <div class="panel"><h2>Result</h2><div id="result" class="tree"></div></div>
+    <div class="panel wide"><h2>Trace</h2><pre id="trace" class="trace"></pre></div>
+  </section>
+</main>
+<script src="debugger.js"></script>
+</body>
+</html>
