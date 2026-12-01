@@ -174,6 +174,20 @@ class ShakeTest {
         assertEquals(Str("Allow"), shaken.compile(rego).eval("data.authz.allow"))
     }
 
+    /** OPA 1.23.0 gives `{}` for `deny`: the block belongs to `unused`. Without the block, the text of `allow` has the same behaviour. */
+    @Test
+    fun `a METADATA block in the body of a kept rule does not move to an other rule when its rule is removed`() {
+        val policy = "package authz\n\nallow if {\n\tinput.x\n# METADATA\n# title: Unused\n\tinput.y\n}\n\nunused := 1\n\ndeny := rego.metadata.rule()\n"
+        val bundle = bundleOf(mapOf("authz/policy.rego" to policy))
+        val shaken = bundle.shake(rego, "authz/allow", "authz/deny")
+        assertEquals(
+            RegoFile("package authz\n\nallow if {\n\tinput.x\n\tinput.y\n}\n\ndeny := rego.metadata.rule()\n"),
+            shaken.modules[RegoFileName("authz/policy.rego")],
+        )
+        assertEquals(Obj.EMPTY, shaken.compile(rego).eval("data.authz.deny"))
+        bundle.shake(rego, "authz/allow")
+    }
+
     @Test
     fun `a JSON data file keeps the original text of the reachable values`() {
         val policy = "package authz\n\nallow := sprintf(\"%v %v\", [data.cfg.a, data.cfg.limits.b])\n"
