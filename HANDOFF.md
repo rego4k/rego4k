@@ -150,6 +150,22 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `Num.text` is the text of a number, as OPA writes it. A number from source or JSON keeps its literal text
     (`1.0`, `1E2`, `-0`). A computed number gets the text of Go's `big.Float` (`Num.format`). Equality stays numeric.
   - `JsonWriter` and `RegoText` write `Num.text`. An object key that is not a string becomes its compact JSON text.
+  - A `Str` holds bytes, as a Go string does. The bytes are usually UTF-8, but `base64.decode`, `base64url.decode`,
+    `hex.decode` and `urlquery.decode` can give any bytes. The KDoc of `Str` tells the design.
+    - `equals`, `hashCode` and the order of values use the bytes. `Str.value` is the text: each byte that is not
+      UTF-8 is one U+FFFD, as in a Go `range` loop. `Str.bytes()` gives a copy of the bytes.
+    - A builtin that Go implements on bytes reads `args.bytes(i)` or `args.strValue(i)`, for example the hashes,
+      `base64.encode`, `concat`, `split` and `startswith`. A builtin that reads runes reads the text, for example
+      `indexof`, `upper` and `count`. `strings/ByteTexts.kt` and `codepoints/CodePoints.kt` (`runes`, `runeRange`)
+      help the string builtins to keep the bytes.
+    - `JsonWriter` writes the text, so a byte that is not UTF-8 becomes U+FFFD, as in OPA. `RegoText` writes it as
+      `\xff`, as Go's `strconv.Quote` does. `sprintf` writes the bytes for `%s` and `%v`.
+    - `yaml.unmarshal` and `yaml.is_valid` reject bytes that are not UTF-8, with the messages of libyaml.
+    - These builtins still read the text, not the bytes: the regex and glob builtins (except the check of the
+      pattern), `uri.parse`, `io.jwt.*` (except the HMAC secret), `json.unmarshal` (only its messages differ),
+      `units.*` and `strings.render_template`. Many messages quote the text, where Go writes `\xff`.
+    - An A/B bench on 757 cases (`--every=3`, 2 rounds) gave a change of +0.3% and -0.5% in the geometric mean.
+      Two runs of the same commit differed by 5% to 6%, so the cost of the bytes is not measurable.
 - `errors/`: `RegoException`, the error of a parse, a compile or an evaluation. It uses the OPA error codes.
 - `types/`: The types of values, as OPA's type checker sees them (`v1/types` in OPA). `Type.kt` has the scalar types and
   the functions that make types (`Type.function`, `Type.arrayOf`, ...). Each composite type has its own file. `Types.kt` has
