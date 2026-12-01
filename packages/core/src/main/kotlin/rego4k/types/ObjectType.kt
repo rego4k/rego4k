@@ -22,7 +22,10 @@ class ObjectType(static: List<Pair<Value, Type?>>, val dynamic: Pair<Type?, Type
     override fun hashCode() = static.hashCode() * 31 + dynamic.hashCode()
 
     override fun toString(): String {
-        val props = static.joinToString(", ") { (k, v) -> "${if (k is Str) k.value else k}: ${v ?: "???"}" }
+        val props = static.joinToString(", ") { (k, v) -> "${keyText(k)}: ${v ?: "???"}" }
         return "object" + (if (static.isEmpty()) "" else "<$props>") + (dynamic?.let { (k, v) -> "[${k ?: "???"}: ${v ?: "???"}]" } ?: "")
     }
 }
+
+/** A static key of an object type, as OPA prints it: a string without quotes, and another value as Rego text. */
+internal fun keyText(key: Value): String = if (key is Str) key.value else key.toString()

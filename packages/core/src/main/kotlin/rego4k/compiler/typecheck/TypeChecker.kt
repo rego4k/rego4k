@@ -10,6 +10,12 @@ import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
+import rego4k.compiler.typecheck.errors.TypeError
+import rego4k.compiler.typecheck.errors.argError
+import rego4k.compiler.typecheck.errors.errorLocation
+import rego4k.compiler.typecheck.errors.matchError
+import rego4k.compiler.typecheck.errors.params
+import rego4k.compiler.typecheck.errors.undefinedFunction
 import rego4k.errors.RegoException
 import rego4k.types.AnyType
 import rego4k.types.FunctionType
@@ -17,6 +23,7 @@ import rego4k.types.Type
 import rego4k.types.isNil
 import rego4k.types.keys
 import rego4k.types.or
+import rego4k.types.unifies
 import rego4k.types.values
 import rego4k.values.Str
 import rego4k.values.Value
@@ -170,7 +177,7 @@ internal class TypeChecker(
     private fun checkWith(env: TypeEnv, e: Expr): TypeError? = e.with.firstNotNullOfOrNull { w ->
         val target = env.refType(w.target) as? FunctionType ?: return@firstNotNullOfOrNull null
         val value = env.type(w.value) as? FunctionType ?: return@firstNotNullOfOrNull null
-        if (unifies(target, value)) null else argError(e.errorLocation, refToName(w.target), "arity mismatch", value.args, target.args)
+        if (unifies(target, value)) null else argError(e.errorLocation, refToName(w.target), "arity mismatch", value.args, params(target, withResult = false))
     }
 
     private fun checkEq(env: TypeEnv, e: Expr, call: Call): TypeError? {
@@ -205,14 +212,14 @@ internal class TypeChecker(
         val t = env.refType(functionRef(name)) ?: return undefinedFunction(e.errorLocation, name)
         if (t is AnyType && t.of.isEmpty()) return null
         val f = t as? FunctionType ?: return undefinedFunction(e.errorLocation, name)
-        val want = f.args + listOfNotNull(f.result)
+        val want = params(f, withResult = f.result != null)
         val args = call.args
         val pre = args.map(env::type)
         if (args.size > want.size) return argError(e.errorLocation, name, "too many arguments", pre, want)
         if (args.size < f.args.size) return argError(e.errorLocation, name, "too few arguments", pre, want)
         args.forEachIndexed { i, arg ->
-            if (pre[i] != null && !isNil(pre[i]) && !unifies(pre[i], want[i])) return argError(e.errorLocation, name, "invalid argument(s)", pre, want)
-            if (!unify1(env, arg, want[i], false)) return argError(e.errorLocation, name, "invalid argument(s)", args.map(env::type), want)
+            if (pre[i] != null && !isNil(pre[i]) && !unifies(pre[i], want[i].type)) return argError(e.errorLocation, name, "invalid argument(s)", pre, want)
+            if (!unify1(env, arg, want[i].type, false)) return argError(e.errorLocation, name, "invalid argument(s)", args.map(env::type), want)
         }
         return null
     }

@@ -3,43 +3,15 @@ package rego4k.compiler.typecheck
 import rego4k.ast.terms.*
 import rego4k.types.AnyType
 import rego4k.types.ArrayType
-import rego4k.types.FunctionType
 import rego4k.types.ObjectType
 import rego4k.types.SetType
 import rego4k.types.Type
-import rego4k.types.compareTypes
 import rego4k.types.isNil
 import rego4k.types.or
+import rego4k.types.unifies
 import rego4k.types.values
 
-// The unification of terms with types, as in `check.go` of OPA: `unify1`, `unify2` and `unifies`.
-
-/** True if a value can have the type [a] and the type [b]. An unknown type unifies with nothing. */
-internal fun unifies(a: Type?, b: Type?): Boolean {
-    if (a == null || b == null) return false
-    if (a is AnyType && unifiesAny(a, b)) return true
-    if (b is AnyType && unifiesAny(b, a)) return true
-    if (a is AnyType || b is AnyType) return false
-    return when (a) {
-        is ArrayType -> b is ArrayType && unifiesStatic(a, b) && unifiesStatic(b, a) &&
-            (a.dynamic == null || b.dynamic == null || unifies(a.dynamic, b.dynamic))
-        is ObjectType -> b is ObjectType && unifiesStatic(a, b) && unifiesStatic(b, a) &&
-            (a.dynamic?.second == null || b.dynamic?.second == null || unifies(a.dynamic.second, b.dynamic.second))
-        // A set type without an element type is the empty set. It is a member of each set type.
-        is SetType -> b is SetType && (a.of == null || b.of == null || unifies(values(a), values(b)))
-        is FunctionType -> b is FunctionType && a.args.size == b.args.size && a.args.zip(b.args).all { (x, y) -> unifies(x, y) }
-        else -> compareTypes(a, b) == 0
-    }
-}
-
-private fun unifiesAny(a: AnyType, b: Type): Boolean = b !is FunctionType && (a.of.isEmpty() || a.of.any { unifies(it, b) })
-
-private fun unifiesStatic(a: ArrayType, b: ArrayType) = a.static.indices.all { unifies(a.select(it), b.select(it)) }
-
-private fun unifiesStatic(a: ObjectType, b: ObjectType) = a.static.all { (k, v) ->
-    val tb = b.select(k)
-    if (tb == null) a.dynamic?.second != null || b.dynamic?.second != null else unifies(v, tb)
-}
+// The unification of terms with types, as in `check.go` of OPA: `unify1` and `unify2`. `unifies` is in `rego4k.types`.
 
 /**
  * Unifies the term [term] with the type [t] in [env]: a var without a type gets the type [t], and the parts of a composite

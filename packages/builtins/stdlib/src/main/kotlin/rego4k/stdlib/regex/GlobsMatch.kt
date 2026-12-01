@@ -13,7 +13,7 @@ import rego4k.values.*
  */
 internal object GlobsMatch {
     val all = listOf(
-        Builtin("regex.globs_match", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
+        Builtin("regex.globs_match", Type.function("glob1" to ScalarType.STRING, "glob2" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
             val lhs = args.str(0)
             val rhs = args.str(1)
             Bool(try { nonEmpty(lhs, rhs) } catch (e: GlobError) { throw BuiltinException(e.message!!) })

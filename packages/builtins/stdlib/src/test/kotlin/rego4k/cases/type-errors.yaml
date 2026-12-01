@@ -1,0 +1,433 @@
+# The messages of type errors: the names of the arguments of a builtin, the types that OPA elides in a long line, and the
+# details of an undefined ref.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "typeerrors/type errors in two rules"
+  modules:
+  - |
+    package p
+
+    r1 if count(1)
+
+    r2 if upper(2)
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_type_error: count: invalid argument(s)\n\thave: (number)\n\twant: (collection: any<...>, n: number)\ntest-0.rego:5: rego_type_error: upper: invalid argument(s)\n\thave: (number)\n\twant: (x: string, y: string)"
+- note: "typeerrors/type errors in one rule"
+  modules:
+  - |
+    package p
+
+    r1 if { count(1); upper(2) }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_type_error: count: invalid argument(s)\n\thave: (number)\n\twant: (collection: any<...>, n: number)\ntest-0.rego:3: rego_type_error: upper: invalid argument(s)\n\thave: (number)\n\twant: (x: string, y: string)"
+- note: "typeerrors/unused var and type error"
+  modules:
+  - |
+    package p
+
+    r1 if { some x; true }
+
+    r2 if count(1)
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: declared var x unused\ntest-0.rego:5: rego_type_error: count: invalid argument(s)\n\thave: (number)\n\twant: (collection: any<...>, n: number)"
+- note: "typeerrors/duplicate import and type error"
+  modules:
+  - |
+    package p
+
+    import data.a
+    import data.b.a
+
+    r2 if count(1)
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\ntest-0.rego:4: rego_compile_error: import must not shadow import data.a\ntest-0.rego:6: rego_type_error: count: invalid argument(s)\n\thave: (number)\n\twant: (collection: any<...>, n: number)"
+- note: "typeerrors/arity mismatch"
+  modules:
+  - |
+    package p
+
+    r1 if count(1, 2)
+
+    r2 if upper(1, 2, 3)
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:5: rego_type_error: upper: arity mismatch\n\thave: (number, number, number)\n\twant: (x: string)"
+- note: "typeerrors/arity mismatch in a head"
+  modules:
+  - |
+    package p
+
+    r := upper(1, 2)
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: upper: arity mismatch\n\thave: (number, number, ???)\n\twant: (x: string)"
+- note: "typeerrors/too many arguments"
+  modules:
+  - |
+    package p
+
+    r if { x := [1]; concat("a", x, "b", 1) }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: concat: arity mismatch\n\thave: (string, ???, string, number)\n\twant: (delimiter: string, collection: any<array[string], set[string]>)"
+- note: "typeerrors/invalid argument with a name"
+  modules:
+  - |
+    package p
+
+    r := x if x := object.get(1, "a", 2)
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: object.get: invalid argument(s)\n\thave: (number, string, number, ???)\n\twant: (object: object[any: any], key: any, default: any, value: any)"
+- note: "typeerrors/invalid argument of sprintf"
+  modules:
+  - |
+    package p
+
+    r := x if x := sprintf(1, [])
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: sprintf: invalid argument(s)\n\thave: (number, array, ???)\n\twant: (format: string, values: array[any], output: string)"
+- note: "typeerrors/a long type is elided"
+  modules:
+  - |
+    package p
+
+    r := x if x := json.patch({"a": 1}, {"op": "add"})
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: json.patch: invalid argument(s)\n\thave: (object<a: number>, object<op: string>, ???)\n\twant: (target: any, patches: array[...], output: any)"
+- note: "typeerrors/an object argument is elided"
+  modules:
+  - |
+    package p
+
+    r := x if x := object.union({"a": {"b": {"c": 1}}, "long_key_name": [1, 2, 3]}, 1)
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: object.union: invalid argument(s)\n\thave: (object<...>, number, ???)\n\twant: (a: object[any: any], b: object[any: any], output: object[any: any])"
+- note: "typeerrors/an array argument is elided"
+  modules:
+  - |
+    package p
+
+    r := x if x := concat("a", [{"b": [1, 2]}, {"c": "long string value"}, 3, 4, 5, 6])
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: concat: invalid argument(s)\n\thave: (string, array<...>, ???)\n\twant: (delimiter: string, collection: any<array[string], set[string]>, output: string)"
+- note: "typeerrors/a set argument is elided"
+  modules:
+  - |
+    package p
+
+    r := x if x := concat("a", {{"b": [1, 2]}, {"c": "long string value"}, 3, 4, 5, 6})
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: concat: invalid argument(s)\n\thave: (string, set[...], ???)\n\twant: (delimiter: string, collection: any<array[string], set[string]>, output: string)"
+- note: "typeerrors/an operator"
+  modules:
+  - |
+    package p
+
+    r := x if x := 1 + "a"
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: plus: invalid argument(s)\n\thave: (number, string, ???)\n\twant: (x: number, y: number, z: number)"
+- note: "typeerrors/an operator with a set"
+  modules:
+  - |
+    package p
+
+    r := x if x := {1} - "a"
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: minus: invalid argument(s)\n\thave: (set[number], string, ???)\n\twant: (x: any<number, set[any]>, y: any<number, set[any]>, z: any<number, set[any]>)"
+- note: "typeerrors/a call of a user function"
+  modules:
+  - |
+    package p
+
+    f(x) := x + 1
+
+    r := y if y := f("a")
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:5: rego_type_error: data.p.f: invalid argument(s)\n\thave: (string, ???)\n\twant: (number, number)"
+- note: "typeerrors/match error with objects"
+  modules:
+  - |
+    package p
+
+    r if { x := {"a": 1}; x = {"a": "b"} }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: match error\n\tleft  : object<a: number>\n\tright : object<a: string>\n\thint  : both sides are objects but their types differ, so they can never be equal (see https://www.openpolicyagent.org/docs/errors/rego-type-error/match-error)"
+- note: "typeerrors/match error with arrays"
+  modules:
+  - |
+    package p
+
+    r if { x := [1]; x = ["b"] }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: match error\n\tleft  : array<number>\n\tright : array<string>\n\thint  : both sides are arrays but their types differ, so they can never be equal (see https://www.openpolicyagent.org/docs/errors/rego-type-error/match-error)"
+- note: "typeerrors/match error with sets"
+  modules:
+  - |
+    package p
+
+    r if { x := {1}; x = {"b"} }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: match error\n\tleft  : set[number]\n\tright : set[string]\n\thint  : both sides are sets but their types differ, so they can never be equal (see https://www.openpolicyagent.org/docs/errors/rego-type-error/match-error)"
+- note: "typeerrors/a long match error"
+  modules:
+  - |
+    package p
+
+    r if { x := {"aaaaaaaa": 1, "bbbbbbbbbb": [1, 2, 3], "cccccccccc": {"d": 1}}; x = {"aaaaaaaa": "b", "bbbbbbbbbb": [1, 2, 3], "cccccccccc": {"d": 1}} }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: match error\n\tleft  : object<aaaaaaaa: number, ...>\n\tright : object<aaaaaaaa: string, ...>\n\thint  : both sides are objects but their types differ, so they can never be equal (see https://www.openpolicyagent.org/docs/errors/rego-type-error/match-error)"
+- note: "typeerrors/a long match error with arrays"
+  modules:
+  - |
+    package p
+
+    r if { x := [1, "aaaaaaaaaaaaaaaa", {"bbbbbbbbbbbb": 1}, [1, 2, 3]]; x = [1, "aaaaaaaaaaaaaaaa", {"bbbbbbbbbbbb": 1}, [1, 2, "c"]] }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: match error\n\tleft  : array<number, string, object<bbbbbbbbbbbb: number>, array<number, number, number>>\n\tright : array<number, string, object<bbbbbbbbbbbb: number>, array<number, number, string>>\n\thint  : both sides are arrays but their types differ, so they can never be equal (see https://www.openpolicyagent.org/docs/errors/rego-type-error/match-error)"
+- note: "typeerrors/undefined ref of a missing key"
+  modules:
+  - |
+    package p
+
+    r if { x := {"a": 1, "b": 2}; x.c }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x.c\n\tx.c\n\t  ^\n\t  have: \"c\"\n\t  want (one of): [\"a\" \"b\"]"
+- note: "typeerrors/undefined ref of a number"
+  modules:
+  - |
+    package p
+
+    r if { x := 1; x.c }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x.c\n\tx.c\n\t^\n\thave: number"
+- note: "typeerrors/undefined ref of a string key in an array"
+  modules:
+  - |
+    package p
+
+    r if { x := [1, 2]; x.c }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x.c\n\tx.c\n\t  ^\n\t  have: \"c\"\n\t  want (type): number"
+- note: "typeerrors/undefined ref out of bounds"
+  modules:
+  - |
+    package p
+
+    r if { x := [1, 2]; x[2] }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x[2]\n\tx[2]\n\t  ^\n\t  index 2 out of bounds for array of length 2"
+- note: "typeerrors/undefined ref with a negative index"
+  modules:
+  - |
+    package p
+
+    r if { x := [1, 2]; x[-1] }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x[-1]\n\tx[-1]\n\t  ^\n\t  index -1 out of bounds for array of length 2"
+- note: "typeerrors/undefined ref in an empty object"
+  modules:
+  - |
+    package p
+
+    r if { x := {}; x.a }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x.a\n\tx.a\n\t  ^\n\t  have: \"a\"\n\t  want (one of): []"
+- note: "typeerrors/undefined ref with a var of the wrong type"
+  modules:
+  - |
+    package p
+
+    r if { x := [1, 2]; y := "a"; x[y] }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x[y]\n\tx[y]\n\t  ^\n\t  have (type): string\n\t  want (type): number"
+- note: "typeerrors/undefined ref of a rule"
+  modules:
+  - |
+    package p
+
+    q := {"a": 1}
+
+    r if { q.b }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:5: rego_type_error: undefined ref: data.p.q.b\n\tdata.p.q.b\n\t         ^\n\t         have: \"b\"\n\t         want (one of): [\"a\"]"
+- note: "typeerrors/undefined ref of a rule value"
+  modules:
+  - |
+    package p
+
+    q := 1
+
+    r if { q.b }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:5: rego_type_error: undefined ref: data.p.q.b\n\tdata.p.q.b\n\t^^^^^^^^\n\thave: number"
+- note: "typeerrors/undefined ref into a package"
+  modules:
+  - |
+    package p
+
+    q := 1
+
+    r if { data.p[1] }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:5: rego_type_error: undefined ref: data.p[1]\n\tdata.p[1]\n\t       ^\n\t       have (type): number\n\t       want (one of): [\"q\"]"
+- note: "typeerrors/undefined ref with a nested key"
+  modules:
+  - |
+    package p
+
+    r if { x := {"a": {"b": 1}}; x.a.c }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x.a.c\n\tx.a.c\n\t    ^\n\t    have: \"c\"\n\t    want (one of): [\"b\"]"
+- note: "typeerrors/undefined ref with keys of an any"
+  modules:
+  - |
+    package p
+
+    q := {"a": 1} if input.x
+    q := {"b": 1} if input.y
+
+    r if { q.c }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:6: rego_type_error: undefined ref: data.p.q.c\n\tdata.p.q.c\n\t         ^\n\t         have: \"c\"\n\t         want (one of): [\"a\" \"b\"]"
+- note: "typeerrors/undefined ref with a composite key"
+  modules:
+  - |
+    package p
+
+    r if { x := [1, 2]; x[[1]] }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x[[1]]\n\tx[[1]]\n\t  ^\n\t  have (type): array<number>\n\t  want (type): number"
+- note: "typeerrors/undefined ref in a query"
+  query: "x := {\"a\": 1}; x.b"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: 1:16: rego_type_error: undefined ref: x.b\n\tx.b\n\t  ^\n\t  have: \"b\"\n\t  want (one of): [\"a\"]"
+- note: "typeerrors/function used as a ref"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    r if { f.a }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:5: rego_type_error: function data.p.f.a used as reference, not called\n\tdata.p.f.a\n\t^^^^^^^^\n\thave: (any) => any"
+- note: "typeerrors/with of a function with another arity"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    g(x, y) := x
+
+    r if { f(1) with f as g }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:7: rego_type_error: data.p.f: arity mismatch\n\thave: (any, any)\n\twant: (any)"
+- note: "typeerrors/with of a builtin with another arity"
+  modules:
+  - |
+    package p
+
+    g(x, y) := x
+
+    r if { upper("a") with upper as g }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:5: rego_type_error: upper: arity mismatch\n\thave: (any, any)\n\twant: (x: string)"
+- note: "typeerrors/query with two type errors"
+  query: "x := count(1); y := upper(2)"
+  want_error_code: rego_type_error
+  want_error: "2 errors occurred:\n1:6: rego_type_error: count: invalid argument(s)\n\thave: (number, ???)\n\twant: (collection: any<...>, n: number)\n1:21: rego_type_error: upper: invalid argument(s)\n\thave: (number, ???)\n\twant: (x: string, y: string)"
+- note: "typeerrors/function used as a value"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    r if { x := data.p.f }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:5: rego_type_error: function data.p.f used as reference, not called\n\tdata.p.f\n\t^^^^^^^^\n\thave: (any) => any"
+- note: "typeerrors/function used as a ref with a var"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    r if { data.p.f[x] }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:5: rego_type_error: function data.p.f[x] used as reference, not called\n\tdata.p.f[x]\n\t^^^^^^^^\n\thave: (any) => any"
+- note: "typeerrors/function used as a value by its name"
+  modules:
+  - |
+    package p
+
+    f(x) := x
+
+    r if { x := f }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:5: rego_type_error: function data.p.f used as reference, not called\n\tdata.p.f\n\t^^^^^^^^\n\thave: (any) => any"
+- note: "typeerrors/undefined ref with a key that is not ASCII"
+  modules:
+  - |
+    package p
+
+    r if { x := {"é": 1}; x.b }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x.b\n\tx.b\n\t  ^\n\t  have: \"b\"\n\t  want (one of): [\"é\"]"
+- note: "typeerrors/undefined ref with scalar keys of each type"
+  modules:
+  - |
+    package p
+
+    r if { x := {1: 1, true: 3, null: 4, "a": 2}; x.b }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x.b\n\tx.b\n\t  ^\n\t  have: \"b\"\n\t  want (one of): [null true 1 \"a\"]"
+- note: "typeerrors/undefined ref after a key that is not ASCII"
+  modules:
+  - |
+    package p
+
+    r if { x := {"é": {"a": 1}}; x["é"].b }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x[\"é\"].b\n\tx[\"é\"].b\n\t        ^\n\t        have: \"b\"\n\t        want (one of): [\"a\"]"

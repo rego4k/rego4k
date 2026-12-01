@@ -47,7 +47,7 @@ class Builtin private constructor(
          *
          * For example, `walk(x, [path, value])` gives one result for each node of `x`:
          * ```
-         * Builtin.generative("walk", Type.function(Type.ANY, result = ArrayType(listOf(Type.arrayOf(Type.ANY), Type.ANY), null))) { args -> nodesOf(args[0]) }
+         * Builtin.generative("walk", Type.function("x" to Type.ANY, result = "output" to ArrayType(listOf(Type.arrayOf(Type.ANY), Type.ANY), null))) { args -> nodesOf(args[0]) }
          * ```
          */
         fun generative(name: String, type: FunctionType, fn: BuiltinContext.(List<Value>) -> List<Value>): Builtin =

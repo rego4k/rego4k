@@ -9,7 +9,7 @@ import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.compiler.packagePath
-import rego4k.compiler.typecheck.text
+import rego4k.compiler.typecheck.errors.text
 import rego4k.errors.RegoException
 import rego4k.values.Str
 import rego4k.values.Value

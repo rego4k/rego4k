@@ -34,13 +34,13 @@ internal object Cryptography {
     }
 
     val all = listOf(
-        Builtin("crypto.md5", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(hash("MD5", args.bytes(0))) },
-        Builtin("crypto.sha1", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(hash("SHA-1", args.bytes(0))) },
-        Builtin("crypto.sha256", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(hash("SHA-256", args.bytes(0))) },
-        Builtin("crypto.hmac.md5", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(safeHmac("HmacMD5", args.bytes(0), args.bytes(1))) },
-        Builtin("crypto.hmac.sha1", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(safeHmac("HmacSHA1", args.bytes(0), args.bytes(1))) },
-        Builtin("crypto.hmac.sha256", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(safeHmac("HmacSHA256", args.bytes(0), args.bytes(1))) },
-        Builtin("crypto.hmac.sha512", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(safeHmac("HmacSHA512", args.bytes(0), args.bytes(1))) },
-        Builtin("crypto.hmac.equal", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(MessageDigest.isEqual(args.bytes(0), args.bytes(1))) },
+        Builtin("crypto.md5", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str(hash("MD5", args.bytes(0))) },
+        Builtin("crypto.sha1", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str(hash("SHA-1", args.bytes(0))) },
+        Builtin("crypto.sha256", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str(hash("SHA-256", args.bytes(0))) },
+        Builtin("crypto.hmac.md5", Type.function("x" to ScalarType.STRING, "key" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str(safeHmac("HmacMD5", args.bytes(0), args.bytes(1))) },
+        Builtin("crypto.hmac.sha1", Type.function("x" to ScalarType.STRING, "key" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str(safeHmac("HmacSHA1", args.bytes(0), args.bytes(1))) },
+        Builtin("crypto.hmac.sha256", Type.function("x" to ScalarType.STRING, "key" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str(safeHmac("HmacSHA256", args.bytes(0), args.bytes(1))) },
+        Builtin("crypto.hmac.sha512", Type.function("x" to ScalarType.STRING, "key" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str(safeHmac("HmacSHA512", args.bytes(0), args.bytes(1))) },
+        Builtin("crypto.hmac.equal", Type.function("mac1" to ScalarType.STRING, "mac2" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(MessageDigest.isEqual(args.bytes(0), args.bytes(1))) },
     ) + X509.all
 }

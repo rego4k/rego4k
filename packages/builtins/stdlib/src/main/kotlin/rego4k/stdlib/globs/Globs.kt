@@ -21,12 +21,12 @@ internal object Globs {
     }
 
     val all = listOf(
-        Builtin("glob.match", Type.function(ScalarType.STRING, Type.anyOf(ScalarType.NULL, Type.arrayOf(ScalarType.STRING)), ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
+        Builtin("glob.match", Type.function("pattern" to ScalarType.STRING, "delimiters" to Type.anyOf(ScalarType.NULL, Type.arrayOf(ScalarType.STRING)), "match" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
             val pattern = args.strValue(0)
             val delimiters = delimiters(args[1])
             Bool(cache.getOrPut(pattern to delimiters) { GlobPattern(pattern, delimiters) }.matches(args.strValue(2)))
         },
-        Builtin("glob.quote_meta", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args ->
+        Builtin("glob.quote_meta", Type.function("pattern" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args ->
             // Go's `glob.QuoteMeta` escapes bytes, so it keeps a byte that is not UTF-8.
             val s = args.strValue(0)
             withBytes(listOf(s)) {

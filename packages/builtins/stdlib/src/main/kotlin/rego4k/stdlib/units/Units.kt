@@ -117,7 +117,7 @@ internal object Units {
     private fun integer(i: BigInteger) = Num(BigDecimal(i), i.toString())
 
     val all = listOf(
-        Builtin("units.parse", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args -> parse(args.strValue(0)) },
-        Builtin("units.parse_bytes", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args -> parseBytes(args.str(0)) },
+        Builtin("units.parse", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.NUMBER)) { args -> parse(args.strValue(0)) },
+        Builtin("units.parse_bytes", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.NUMBER)) { args -> parseBytes(args.str(0)) },
     )
 }

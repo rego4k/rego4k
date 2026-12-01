@@ -77,10 +77,10 @@ internal object JsonPaths {
     private val pathsType = Type.anyOf(Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))))
 
     val all = listOf(
-        Builtin("json.filter", Type.function(Type.objectOf(Type.ANY, Type.ANY), pathsType, result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin("json.filter", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "paths" to pathsType, result = "filtered" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
             filter(args.obj(0), PathTree.of(parsePaths(args[1])))
         },
-        Builtin("json.remove", Type.function(Type.objectOf(Type.ANY, Type.ANY), pathsType, result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin("json.remove", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "paths" to pathsType, result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
             remove(args.obj(0), PathTree.of(parsePaths(args[1])))
         },
     )

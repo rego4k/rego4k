@@ -8,6 +8,6 @@ import rego4k.values.*
 /** The builtin `opa.runtime`. It gives an empty object, because rego4k has no OPA runtime. */
 internal object Opa {
     val all = listOf(
-        Builtin("opa.runtime", Type.function(result = Type.objectOf(ScalarType.STRING, Type.ANY))) { Obj.EMPTY },
+        Builtin("opa.runtime", Type.function(result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY))) { Obj.EMPTY },
     )
 }

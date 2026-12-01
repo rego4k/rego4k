@@ -11,6 +11,7 @@ import rego4k.values.Value
  *
  * ```
  * Type.function(Type.arrayOf(ScalarType.NUMBER), result = ScalarType.NUMBER)   // the type of `sum` for arrays: (array[number]) => number
+ * Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING)     // the type of `upper`, with the names of OPA
  * Type.anyOf(ScalarType.STRING, ScalarType.NUMBER)                             // any<number, string>
  * ```
  */
@@ -39,6 +40,10 @@ sealed interface Type : Comparable<Type> {
 
         /** A function with the types of its [args] and of its [result]. */
         fun function(vararg args: Type, result: Type): FunctionType = FunctionType(args.asList(), result)
+
+        /** A function with the names and the types of its [args] and of its [result]. */
+        fun function(vararg args: Pair<String, Type>, result: Pair<String, Type>): FunctionType =
+            FunctionType(args.map { it.second }, result.second, args.map { it.first } + result.first)
 
         /** A function that takes [arity] arguments of any type and gives a result of any type. */
         fun anyFunction(arity: Int): FunctionType = FunctionType(List(arity) { ANY }, ANY)

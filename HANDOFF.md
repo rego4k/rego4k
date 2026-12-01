@@ -257,8 +257,13 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `RuleTypes.kt`: the types of the rules, in the order of their dependencies. A `CompiledPolicy` keeps them for the queries.
     - `TypeChecker.kt`: the check of a body: calls, `=`, `in` and `with`. As in OPA, it does not examine the body of `every`.
     - `Dependents.kt`: the rules that a `with` modifier on `data` can change. They have any type in the expression.
-    - `TypeEnv.kt`: the types of vars and refs. `RefChecker.kt`: the keys of refs. `Unification.kt`: OPA's `unify1`,
-      `unify2` and `unifies`. `TypeErrors.kt`: the messages.
+    - `TypeEnv.kt`: the types of vars and refs. `RefChecker.kt`: the keys of refs. `Unification.kt`: OPA's `unify1`
+      and `unify2`. `unifies` is in `rego4k.types`.
+    - `errors/`: the messages of type errors, as OPA writes them. `TypeErrors.kt` has the errors of calls and of `=`.
+      `RefErrors.kt` has the errors of refs, with a `^` below the key that fails. `Elision.kt` writes the types with
+      less detail if a line is longer than 80 characters (`check_elide.go` in OPA).
+    - A builtin declares OPA's names of its arguments and of its result, for example
+      `Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING)`. A type error shows them.
   - `compiled/`: the output of the compiler. The evaluator and tree shaking use only this package.
   - `resolution/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
     The compiler gives each local in a nested scope a unique name `name$N`.

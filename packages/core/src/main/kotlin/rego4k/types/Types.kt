@@ -111,3 +111,30 @@ internal fun typeOf(v: Value): Type = when (v) {
     is Obj -> ObjectType(v.entries.map { (k, x) -> k to typeOf(x) }, null)
     is SetV -> SetType(v.fold(null as Type?) { r, x -> or(r, typeOf(x)) })
 }
+
+/** True if a value can have the type [a] and the type [b] (`unifies` in OPA). An unknown type unifies with nothing. */
+internal fun unifies(a: Type?, b: Type?): Boolean {
+    if (a == null || b == null) return false
+    if (a is AnyType && unifiesAny(a, b)) return true
+    if (b is AnyType && unifiesAny(b, a)) return true
+    if (a is AnyType || b is AnyType) return false
+    return when (a) {
+        is ArrayType -> b is ArrayType && unifiesStatic(a, b) && unifiesStatic(b, a) &&
+            (a.dynamic == null || b.dynamic == null || unifies(a.dynamic, b.dynamic))
+        is ObjectType -> b is ObjectType && unifiesStatic(a, b) && unifiesStatic(b, a) &&
+            (a.dynamic?.second == null || b.dynamic?.second == null || unifies(a.dynamic.second, b.dynamic.second))
+        // A set type without an element type is the empty set. It is a member of each set type.
+        is SetType -> b is SetType && (a.of == null || b.of == null || unifies(values(a), values(b)))
+        is FunctionType -> b is FunctionType && a.args.size == b.args.size && a.args.zip(b.args).all { (x, y) -> unifies(x, y) }
+        else -> compareTypes(a, b) == 0
+    }
+}
+
+private fun unifiesAny(a: AnyType, b: Type): Boolean = b !is FunctionType && (a.of.isEmpty() || a.of.any { unifies(it, b) })
+
+private fun unifiesStatic(a: ArrayType, b: ArrayType) = a.static.indices.all { unifies(a.select(it), b.select(it)) }
+
+private fun unifiesStatic(a: ObjectType, b: ObjectType) = a.static.all { (k, v) ->
+    val tb = b.select(k)
+    if (tb == null) a.dynamic?.second != null || b.dynamic?.second != null else unifies(v, tb)
+}

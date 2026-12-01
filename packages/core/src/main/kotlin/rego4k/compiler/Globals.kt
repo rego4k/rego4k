@@ -6,7 +6,7 @@ import rego4k.ast.Module
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
-import rego4k.compiler.typecheck.text
+import rego4k.compiler.typecheck.errors.text
 import rego4k.errors.RegoException
 
 // The global names of a module: the rules of its package, and its imports. Each name stands for a ref.

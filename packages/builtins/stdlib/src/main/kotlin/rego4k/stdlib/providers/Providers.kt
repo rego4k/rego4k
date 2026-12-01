@@ -26,7 +26,7 @@ internal object Providers {
     private val requiredConfig = listOf("aws_access_key", "aws_secret_access_key", "aws_service", "aws_region")
 
     val all = listOf(
-        Builtin("providers.aws.sign_req", Type.function(Type.objectOf(ScalarType.STRING, Type.ANY), Type.objectOf(ScalarType.STRING, Type.ANY), ScalarType.NUMBER, result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin("providers.aws.sign_req", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), "aws_config" to Type.objectOf(ScalarType.STRING, Type.ANY), "time_ns" to ScalarType.NUMBER, result = "signed_request" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
             // The checks of OPA's `builtinAWSSigV4SignReq`, in its order and with its messages and operand numbers.
             val req = args.obj(0)
             val cfg = args[1] as? Obj ?: throw typeError(1, args[1], "object")

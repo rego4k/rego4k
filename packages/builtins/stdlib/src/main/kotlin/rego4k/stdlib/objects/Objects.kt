@@ -35,7 +35,7 @@ internal object Objects {
     }
 
     val all = listOf(
-        Builtin("object.get", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.ANY, Type.ANY, result = Type.ANY)) { args ->
+        Builtin("object.get", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "key" to Type.ANY, "default" to Type.ANY, result = "value" to Type.ANY)) { args ->
             val o = args.obj(0)
             val key = args[1]
             if (key is Arr) {
@@ -44,8 +44,8 @@ internal object Objects {
                 cur ?: args[2]
             } else o[key] ?: args[2]
         },
-        Builtin("object.keys", Type.function(Type.objectOf(Type.ANY, Type.ANY), result = Type.setOf(Type.ANY))) { args -> SetV(args.obj(0).keys) },
-        Builtin("object.remove", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin("object.keys", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), result = "value" to Type.setOf(Type.ANY))) { args -> SetV(args.obj(0).keys) },
+        Builtin("object.remove", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "keys" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val o = args.obj(0)
             val keys: Collection<Value> = when (val k = args[1]) {
                 is Arr -> k.items
@@ -55,7 +55,7 @@ internal object Objects {
             }
             Obj(o.entries.filter { it.key !in keys }.map { it.key to it.value })
         },
-        Builtin("object.filter", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin("object.filter", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "keys" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "filtered" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val o = args.obj(0)
             val keys: Collection<Value> = when (val k = args[1]) {
                 is Arr -> k.items
@@ -65,12 +65,12 @@ internal object Objects {
             }
             Obj(o.entries.filter { it.key in keys }.map { it.key to it.value })
         },
-        Builtin("object.union", Type.function(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), result = Type.objectOf(Type.ANY, Type.ANY))) { args -> unionObjects(args.obj(0), args.obj(1)) },
-        Builtin("object.union_n", Type.function(Type.arrayOf(Type.objectOf(Type.ANY, Type.ANY)), result = Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin("object.union", Type.function("a" to Type.objectOf(Type.ANY, Type.ANY), "b" to Type.objectOf(Type.ANY, Type.ANY), result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args -> unionObjects(args.obj(0), args.obj(1)) },
+        Builtin("object.union_n", Type.function("objects" to Type.arrayOf(Type.objectOf(Type.ANY, Type.ANY)), result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
             val list = args.arr(0).items.map { it as? Obj ?: throw elementError(1, args[0], it, "object") }
             list.fold(Obj.EMPTY) { acc, o -> unionObjects(acc, o) }
         },
-        Builtin("object.subset", Type.function(Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = ScalarType.BOOLEAN)) { args ->
+        Builtin("object.subset", Type.function("super" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), "sub" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "result" to ScalarType.BOOLEAN)) { args ->
             val sup = args[0]; val sub = args[1]
             val sameKind = (sup is Obj && sub is Obj) || (sup is SetV && sub is SetV) || (sup is Arr && (sub is Arr || sub is SetV))
             if (!sameKind) throw OperandTypeException("both arguments object.subset must be of the same type or array and set")

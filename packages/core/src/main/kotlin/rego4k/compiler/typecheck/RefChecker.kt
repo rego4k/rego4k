@@ -10,12 +10,23 @@ import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.*
+import rego4k.compiler.typecheck.errors.invalidRef
+import rego4k.compiler.typecheck.errors.refOutOfBounds
+import rego4k.compiler.typecheck.errors.unsupportedRef
 import rego4k.errors.RegoException
+import rego4k.types.AnyType
+import rego4k.types.ArrayType
 import rego4k.types.FunctionType
+import rego4k.types.ObjectType
+import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.keys
 import rego4k.types.select
+import rego4k.types.unifies
 import rego4k.types.values
+import rego4k.values.Num
+import rego4k.values.Str
+import rego4k.values.Value
 
 /**
  * Examines the refs of one expression (`refChecker` in OPA): each key of a ref must be a key that the value can have.
@@ -53,21 +64,24 @@ internal class RefChecker(private val env: TypeEnv, private val subjects: Map<St
     }
 
     private fun check(ref: Ref, location: Location?): RegoException? {
-        if (env.refType(ref) is FunctionType) return functionAsRef(location, ref, subjects)
-        return checkRef(env, env.tree, listOf(ref.head) + ref.path, 0, ref, location)
+        // OPA gives the location of the head of the ref.
+        val at = ref.head.location ?: location
+        env.refType(ref)?.let { if (it is FunctionType) return unsupportedRef(at, ref, ref.path.size, it, subjects) }
+        return checkRef(env, env.tree, listOf(ref.head) + ref.path, 0, ref, at)
     }
 
     private fun checkRef(curr: TypeEnv, node: TypeTree, terms: List<Term>, idx: Int, ref: Ref, location: Location?): RegoException? {
         if (idx == terms.size) return null
         val head = terms[idx]
+        val invalid = { have: Type?, want: Type? -> invalidRef(location, ref, idx, have, want, node.children.keys.toList(), subjects) }
         // The first two keys of a ref into the rule tree are names. OPA moves a ref in a ref into a var before the check.
-        if ((idx == 1 || idx == 2) && head !is Var && head !is Ref && !(head is Scalar && head.value is rego4k.values.Str)) return undefinedRef(location, ref, subjects)
+        if ((idx == 1 || idx == 2) && head !is Var && head !is Ref && !(head is Scalar && head.value is Str)) return invalid(env.type(head), ScalarType.STRING)
         if (head is Var && idx != 0) {
             val t = keys(env.extent(node))
             val exist = env.type(head)
-            if (exist != null) { if (!unifies(t, exist)) return undefinedRef(location, ref, subjects) } else env.putVar(head.name, t)
+            if (exist != null) { if (!unifies(t, exist)) return invalid(exist, t) } else env.putVar(head.name, t)
         }
-        val key = if (idx == 0) (head as? Var)?.let { rego4k.values.Str(it.name) } else (head as? Scalar)?.value
+        val key = if (idx == 0) (head as? Var)?.let { Str(it.name) } else (head as? Scalar)?.value
         val child = key?.let { node.children[it] }
         if (child == null) {
             val next = curr.next
@@ -87,30 +101,43 @@ internal class RefChecker(private val env: TypeEnv, private val subjects: Map<St
     private fun checkLeaf(t: Type?, terms: List<Term>, idx: Int, ref: Ref, location: Location?): RegoException? {
         if (idx == terms.size) return null
         val head = terms[idx]
+        val invalid = { have: Type?, want: Type?, oneOf: List<Value> -> invalidRef(location, ref, idx, have, want, oneOf, subjects) }
         if (isEmptyCollection(t)) {
             // A constant key cannot be in an empty collection. A var key iterates over nothing.
-            if (head is Scalar) return undefinedRef(location, ref, subjects)
+            if (head is Scalar) return invalid(null, null, emptyList())
             if (head is Var) {
                 val exist = env.type(head)
                 val keys = keys(t)
-                if (exist == null) env.putVar(head.name, Type.ANY) else if (keys != null && !unifies(exist, keys)) return undefinedRef(location, ref, subjects)
+                if (exist == null) env.putVar(head.name, Type.ANY) else if (keys != null && !unifies(exist, keys)) return invalid(exist, keys, emptyList())
             }
             return null
         }
-        val keys = keys(t) ?: return undefinedRef(location, ref, subjects)
+        val keys = keys(t) ?: return unsupportedRef(location, ref, idx - 1, t, subjects)
         when (head) {
             is Var -> {
                 val exist = env.type(head)
-                if (exist != null) { if (!unifies(exist, keys)) return undefinedRef(location, ref, subjects) } else env.putVar(head.name, keys)
+                if (exist != null) { if (!unifies(exist, keys)) return invalid(exist, keys, oneOf(t)) } else env.putVar(head.name, keys)
             }
-            is Ref -> env.refType(head)?.let { if (!unifies(it, keys)) return undefinedRef(location, ref, subjects) }
-            is ArrayTerm, is ObjectTerm, is SetTerm -> if (!unify1(env, head, keys, false)) return undefinedRef(location, ref, subjects)
+            is Ref -> env.refType(head)?.let { if (!unifies(it, keys)) return invalid(it, keys, oneOf(t)) }
+            is ArrayTerm, is ObjectTerm, is SetTerm -> if (!unify1(env, head, keys, false)) return invalid(env.type(head), keys, emptyList())
             is Scalar -> {
                 val child = select(t, head.value)
-                return if (child == null) undefinedRef(location, ref, subjects) else checkLeaf(child, terms, idx + 1, ref, location)
+                if (child != null) return checkLeaf(child, terms, idx + 1, ref, location)
+                val index = (head.value as? Num)?.toIntOrNull()
+                if (t is ArrayType && t.dynamic == null && index != null && (index < 0 || index >= t.static.size)) {
+                    return refOutOfBounds(location, ref, idx, index, t.static.size, subjects)
+                }
+                return invalid(null, keys, oneOf(t))
             }
             else -> {}
         }
         return checkLeaf(values(t), terms, idx + 1, ref, location)
+    }
+
+    /** The known keys of a value of type [t]: the static keys of an object, or of the objects of a union (`getOneOfForType` in OPA). */
+    private fun oneOf(t: Type?): List<Value> = when (t) {
+        is ObjectType -> t.static.map { it.first }
+        is AnyType -> t.of.flatMap(::oneOf)
+        else -> emptyList()
     }
 }

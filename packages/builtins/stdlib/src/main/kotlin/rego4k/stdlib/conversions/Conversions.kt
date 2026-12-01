@@ -26,7 +26,7 @@ internal object Conversions {
     }
 
     val all = listOf(
-        Builtin("to_number", Type.function(Type.anyOf(ScalarType.NULL, ScalarType.BOOLEAN, ScalarType.NUMBER, ScalarType.STRING), result = ScalarType.NUMBER)) { args ->
+        Builtin("to_number", Type.function("value" to Type.anyOf(ScalarType.NULL, ScalarType.BOOLEAN, ScalarType.NUMBER, ScalarType.STRING), result = "num" to ScalarType.NUMBER)) { args ->
             when (val v = args[0]) {
                 is Null -> Num.ZERO
                 is Bool -> if (v.value) Num.ONE else Num.ZERO

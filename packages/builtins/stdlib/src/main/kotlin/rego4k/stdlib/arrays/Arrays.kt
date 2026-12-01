@@ -8,8 +8,8 @@ import rego4k.values.*
 /** The array builtins: `array.concat`, `array.slice`, `array.reverse` and `array.flatten`. */
 internal object Arrays {
     val all = listOf(
-        Builtin("array.concat", Type.function(Type.arrayOf(Type.ANY), Type.arrayOf(Type.ANY), result = Type.arrayOf(Type.ANY))) { args -> Arr(args.arr(0).items + args.arr(1).items) },
-        Builtin("array.slice", Type.function(Type.arrayOf(Type.ANY), ScalarType.NUMBER, ScalarType.NUMBER, result = Type.arrayOf(Type.ANY))) { args ->
+        Builtin("array.concat", Type.function("x" to Type.arrayOf(Type.ANY), "y" to Type.arrayOf(Type.ANY), result = "z" to Type.arrayOf(Type.ANY))) { args -> Arr(args.arr(0).items + args.arr(1).items) },
+        Builtin("array.slice", Type.function("arr" to Type.arrayOf(Type.ANY), "start" to ScalarType.NUMBER, "stop" to ScalarType.NUMBER, result = "slice" to Type.arrayOf(Type.ANY))) { args ->
             val a = args.arr(0)
             val start = args.int(1)
             // As OPA does, a start after the end gives an empty array before the stop is read.
@@ -17,8 +17,8 @@ internal object Arrays {
             val stop = args.int(2).coerceIn(0, a.size.toLong())
             if (start >= stop) Arr.EMPTY else Arr(a.items.subList(start.coerceAtLeast(0).toInt(), stop.toInt()))
         },
-        Builtin("array.reverse", Type.function(Type.arrayOf(Type.ANY), result = Type.arrayOf(Type.ANY))) { args -> Arr(args.arr(0).items.reversed()) },
-        Builtin("array.flatten", Type.function(Type.arrayOf(Type.ANY), result = Type.arrayOf(Type.ANY))) { args ->
+        Builtin("array.reverse", Type.function("arr" to Type.arrayOf(Type.ANY), result = "rev" to Type.arrayOf(Type.ANY))) { args -> Arr(args.arr(0).items.reversed()) },
+        Builtin("array.flatten", Type.function("arr" to Type.arrayOf(Type.ANY), result = "flattened" to Type.arrayOf(Type.ANY))) { args ->
             Arr(args.arr(0).items.flatMap { if (it is Arr) it.items else listOf(it) })
         },
     )

@@ -7,7 +7,7 @@ import rego4k.values.*
 
 /** The type builtins: `is_number`, `is_string` and the other `is_` builtins, and `type_name`. */
 internal object Types {
-    private fun isType(name: String, f: (Value) -> Boolean) = Builtin(name, Type.function(Type.ANY, result = ScalarType.BOOLEAN)) { args -> Bool(f(args[0])) }
+    private fun isType(name: String, f: (Value) -> Boolean) = Builtin(name, Type.function("x" to Type.ANY, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(f(args[0])) }
 
     val all = listOf(
         isType("is_number") { it is Num },
@@ -17,6 +17,6 @@ internal object Types {
         isType("is_set") { it is SetV },
         isType("is_object") { it is Obj },
         isType("is_null") { it is Null },
-        Builtin("type_name", Type.function(Type.ANY, result = ScalarType.STRING)) { args -> Str(args[0].typeName) },
+        Builtin("type_name", Type.function("x" to Type.ANY, result = "type" to ScalarType.STRING)) { args -> Str(args[0].typeName) },
     )
 }
