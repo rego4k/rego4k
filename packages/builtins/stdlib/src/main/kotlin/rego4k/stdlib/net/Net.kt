@@ -270,7 +270,10 @@ internal object Net {
             val b = netOperand(args[1])
             Bool(contains(a, b.ip) || contains(b, a.ip))
         },
-        Builtin("net.cidr_is_valid", Type.function(ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(parseCidr(args.str(0)) != null) },
+        Builtin("net.cidr_is_valid", Type.function(ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
+            val s = (args[0] as? Str)?.value ?: return@Builtin Bool.FALSE
+            Bool(parseCidr(s) != null)
+        },
         Builtin("net.cidr_expand", Type.function(ScalarType.STRING, result = Type.setOf(ScalarType.STRING))) { args ->
             val n = cidrOrFail(args.str(0))
             val out = ArrayList<Value>()

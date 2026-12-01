@@ -1,0 +1,7 @@
+# The builtins `*.is_valid` give false for an operand that is not a string. They do not give a type error. The expected results come from OPA 1.23.0.
+cases:
+- note: "is_valid/an operand that is not a string gives false"
+  query: "x := [[a, b, c, d, e, f] | a := uri.is_valid(input.a); b := base64.is_valid(input.a); c := net.cidr_is_valid(input.a); d := json.is_valid(input.a); e := regex.is_valid(input.a); f := yaml.is_valid(input.a)] with input.a as null"
+  strict_error: true
+  want_result:
+  - x: [[false, false, false, false, false, false]]

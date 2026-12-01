@@ -54,7 +54,8 @@ internal object Encodings {
         Builtin("base64.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64Encoder.encodeToString(args.str(0).toByteArray())) },
         Builtin("base64.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(decodeBase64(Base64.std, args.str(0))) },
         Builtin("base64.is_valid", Type.function(ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
-            Bool(try { Base64.std.decode(args.str(0)); true } catch (e: Base64.CorruptInputException) { false })
+            val s = (args[0] as? Str)?.value ?: return@Builtin Bool.FALSE
+            Bool(try { Base64.std.decode(s); true } catch (e: Base64.CorruptInputException) { false })
         },
         Builtin("base64url.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64UrlEncoder.encodeToString(args.str(0).toByteArray())) },
         Builtin("base64url.encode_no_pad", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(base64UrlEncoder.withoutPadding().encodeToString(args.str(0).toByteArray())) },

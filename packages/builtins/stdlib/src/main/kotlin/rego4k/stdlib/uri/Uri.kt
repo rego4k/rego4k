@@ -23,7 +23,7 @@ internal object Uri {
             Obj(out)
         },
         Builtin("uri.is_valid", Type.function(ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
-            val s = args.str(0)
+            val s = (args[0] as? Str)?.value ?: return@Builtin Bool.FALSE
             Bool(s.isNotEmpty() && try { GoUrl.parse(s); true } catch (e: GoUrl.UrlError) { false })
         },
     )

@@ -214,6 +214,5 @@ g1-705/original	VALUES	ad3608e470c4
 g1-705/reversed	VALUES	ad3608e470c4
 g1-705/strict	VALUES	ad3608e470c4
 g1-705/withs-reversed	VALUES	ad3608e470c4
-g1-885/strict	REGO4K_ERROR	c906dc91f1e9
 g1-912/strict	MESSAGES	3c59f7c39501
 g1-959/strict	MESSAGES	86fb364aed0b
