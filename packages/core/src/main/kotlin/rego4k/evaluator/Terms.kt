@@ -66,7 +66,7 @@ internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuatio
         val arity = arityOf(t.opName) ?: t.args.size
         evalCall(t, arity, ctx, env, k)
     }
-    is TemplateString -> k(Str(t.parts.joinToString("") { part -> if (part is String) part else placeholderText(part, ctx, env) }))
+    is TemplateString -> k(Str(t.parts.joinToString("") { part -> if (part is String) part else placeholderText(part as Term, ctx, env) }))
 }
 
 /**
@@ -92,24 +92,25 @@ private fun Evaluator.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env, k: Val
 }
 
 /**
- * The text of one placeholder of a template string: a [Term], or an [Expr] with `with` modifiers.
- * The evaluator uses the first value of the placeholder. A string goes in without quotes, and other values go in
- * as Rego text. An undefined placeholder gives `<undefined>`.
+ * The text of one placeholder of a template string. The placeholder is a var, a scalar, or the set comprehension that the
+ * compiler makes of any other placeholder, as OPA does (see `placeholder` in the resolution). The set of a placeholder
+ * has no value or one value. A string goes in without quotes, and other values go in as Rego text. An undefined
+ * placeholder gives `<undefined>`.
  *
  * ```rego
- * $"a{[1, 2][_]}b"              # "a1b"
  * $"n={[1, "s"]} s={"s"}"       # "n=[1, \"s\"] s=s"
  * $"a{input.nope}b"             # "a<undefined>b"
  * ```
  */
-private fun Evaluator.placeholderText(part: Any, ctx: Ctx, env: Env): String {
-    val values = ArrayList<Value>()
-    if (part is Expr) {
-        val term = (part.kind as TermExpr).term
-        applyWiths(part.with, 0, ctx, ctx, env) { c -> evalTerm(term, c, env) { values += it; true } }
-    } else evalTerm(part as Term, ctx, env) { values += it; true }
-    val first = values.firstOrNull() ?: return "<undefined>"
-    return if (first is Str) first.value else RegoText.format(first)
+private fun Evaluator.placeholderText(part: Term, ctx: Ctx, env: Env): String {
+    var value: Value? = null
+    evalTerm(part, ctx, env) { value = it; false }
+    val text = if (part is SetCompr) (value as SetV).firstOrNull() else value
+    return when (text) {
+        null -> "<undefined>"
+        is Str -> text.value
+        else -> RegoText.format(text)
+    }
 }
 
 /**

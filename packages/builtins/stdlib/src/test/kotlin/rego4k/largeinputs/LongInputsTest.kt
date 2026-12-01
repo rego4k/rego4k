@@ -53,7 +53,8 @@ class LongInputsTest {
             Case("chain of refs with a with modifier", null, "x := ${(0 until N).joinToString(" + ") { "input.a" }} with input.a as 1", Num(N)),
             Case("chain of operators in not", null, "not $ones == 0; x := 1", Num(1)),
             Case("chain of operators in print", null, "print($ones); x := 1", Num(1)),
-            Case("chain of operators in a ref path", null, "x := {$N: 7}[$ones]", Num(7)),            Case(
+            Case("chain of operators in a ref path", null, "x := {$N: 7}[$ones]", Num(7)),
+            Case("chain of operators in a template string", null, "x := $\"{$ones}\"", Str("$N")),            Case(
                 "comprehensions in a rule body",
                 "package p\n\nr := x${N - 1} if {\nx0 := 0\n${(1 until N).joinToString("\n") { "x$it := count([y | y := x${it - 1}])" }}\n}\n",
                 "x := data.p.r", Num(1),

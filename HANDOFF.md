@@ -346,8 +346,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   19999 levels deep. The compiler steps that read the terms of the source use `DeepRecursiveFunction` or a loop with a
   stack (`LocalVars`, `Expansion`, `FunctionCalls`, the resolution, `Nodes.kt` and `collectVars`). The resolution moves
   the nested calls into expressions of their own (`moveNestedCalls`), so the safety order and the evaluator get one
-  expression for each call. `LongInputsTest` has chains of 20000 operators, also in a ref path. A chain in a
-  template string stays in place, and the evaluator still uses the stack in proportion to its depth.
+  expression for each call. As OPA does, the resolution makes each placeholder of a template string a set
+  comprehension, so the calls of a placeholder move into its body. `LongInputsTest` has chains of 20000 operators,
+  also in a ref path and in a template string.
 - **Closures in long bodies:** The safety checks (`PrintCalls`, `UnsafeVars`, `compiler/safety`) and the resolution
   (`Scope.hasLocal`) get the safe vars of the bodies around a closure as a function, and do not copy them for each
   closure. `UnsafeVars` computes the outputs of the ordered expressions again only if one of them has a var that is not
@@ -359,7 +360,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   value, and then looks for a conflict, as OPA does. Thus an expression that reads a rule or calls a user function
   needs a nested call, and so does `some x in xs`. Each such nested call uses about 5 KB to 7 KB of stack. On a stack of
   1 MB, the evaluator does about 150 levels of a chain of rules, and about 100 to 150 expressions that read rules in one
-  body. A chain in a template string also stays recursive. OPA has no such limit, because Go's stacks
+  body. OPA has no such limit, because Go's stacks
   grow (to a maximum of 1 GB). To evaluate more, run the query on a thread with a larger stack.
 - **Deep values:** `JsonReader`, `JsonWriter`, `RegoText` and `Value.compareTo` use loops with a stack, not recursion.
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.

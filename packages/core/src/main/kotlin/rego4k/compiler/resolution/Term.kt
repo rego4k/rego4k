@@ -2,6 +2,8 @@ package rego4k.compiler.resolution
 
 import rego4k.errors.RegoException
 import rego4k.ast.Expr
+import rego4k.ast.With
+import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.parser.body
 
@@ -40,13 +42,27 @@ internal fun Resolver.resolveTerm(term: Term, scope: Scope): Term = DeepRecursiv
             ?: Call(resolveOperator(t.op, t), t.args.map { callRecursive(it) }, t.location)
         is TemplateString -> TemplateString(t.parts.map {
             when (it) {
-                is Term -> callRecursive(it)
-                is Expr -> resolveExpr(it, scope)
+                is Var, is Scalar -> callRecursive(it)
+                is Term -> callRecursive(placeholder(it, emptyList()))
+                is Expr -> callRecursive(placeholder((it.kind as TermExpr).term, it.with))
                 else -> it
             }
         })
     }
 }(term)
+
+/**
+ * The closure of a placeholder of a template string, as OPA makes it (`rewriteTemplateStrings`): the set of the values
+ * of [t], with the `with` modifiers of the placeholder. A var or a scalar stays as it is. The calls of [t] move into the
+ * body of the closure (see [moveNestedCalls]). Thus a deep chain of operators in a placeholder does not overflow the stack.
+ *
+ * ```rego
+ * $"a{x + 1}"      # $"a{{$local0 | $local0 = x + 1}}"
+ * ```
+ */
+private fun Resolver.placeholder(t: Term, with: List<With>): SetCompr = newVar().let { v ->
+    SetCompr(v, listOf(Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), null)), with)))
+}
 
 /** A local becomes its unique name, and a global becomes its ref. Other vars stay as they are. */
 private fun Resolver.resolveVar(v: Var, scope: Scope): Term {
