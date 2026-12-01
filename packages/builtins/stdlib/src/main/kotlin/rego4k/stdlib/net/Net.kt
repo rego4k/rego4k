@@ -177,17 +177,17 @@ internal object Net {
     }
 
     val all = listOf(
-        Builtin("net.cidr_contains", Type.function("cidr" to ScalarType.STRING, "cidr_or_ip" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(cidrContains(args[0], args[1])) },
-        Builtin("net.cidr_intersects", Type.function("cidr1" to ScalarType.STRING, "cidr2" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("net.cidr_contains", Type.function("cidr" to ScalarType.STRING, "cidr_or_ip" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(cidrContains(args[0], args[1])) },
+        Builtin.Pure("net.cidr_intersects", Type.function("cidr1" to ScalarType.STRING, "cidr2" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
             val a = netOperand(args[0])
             val b = netOperand(args[1])
             Bool(contains(a, b.ip) || contains(b, a.ip))
         },
-        Builtin("net.cidr_is_valid", Type.function("cidr" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
-            val s = (args[0] as? Str)?.value ?: return@Builtin Bool.FALSE
+        Builtin.Pure("net.cidr_is_valid", Type.function("cidr" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+            val s = (args[0] as? Str)?.value ?: return@Pure Bool.FALSE
             Bool(parseCidr(s) != null)
         },
-        Builtin("net.cidr_expand", Type.function("cidr" to ScalarType.STRING, result = "hosts" to Type.setOf(ScalarType.STRING))) { args ->
+        Builtin.Pure("net.cidr_expand", Type.function("cidr" to ScalarType.STRING, result = "hosts" to Type.setOf(ScalarType.STRING))) { args ->
             val n = cidrOrFail(args.str(0))
             val out = ArrayList<Value>()
             var x = BigInteger(1, n.ip)
@@ -198,14 +198,14 @@ internal object Net {
             }
             SetV(out)
         },
-        Builtin("net.cidr_contains_matches", Type.function("cidrs" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY)))), "cidrs_or_ips" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY)))), result = "output" to Type.setOf(ArrayType(listOf(Type.ANY, Type.ANY), null)))) { args ->
+        Builtin.Pure("net.cidr_contains_matches", Type.function("cidrs" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY)))), "cidrs_or_ips" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY)))), result = "output" to Type.setOf(ArrayType(listOf(Type.ANY, Type.ANY), null)))) { args ->
             val out = ArrayList<Value>()
             for ((cidr1, key1) in cidrMatchTerms(args[0], 1)) for ((cidr2, key2) in cidrMatchTerms(args[1], 2)) {
                 if (cidrContains(cidr1, cidr2)) out.add(Arr(listOf(key1, key2)))
             }
             SetV(out)
         },
-        Builtin("net.cidr_merge", Type.function("addrs" to Type.anyOf(Type.arrayOf(Type.anyOf(ScalarType.STRING)), Type.setOf(ScalarType.STRING)), result = "output" to Type.setOf(ScalarType.STRING))) { args ->
+        Builtin.Pure("net.cidr_merge", Type.function("addrs" to Type.anyOf(Type.arrayOf(Type.anyOf(ScalarType.STRING)), Type.setOf(ScalarType.STRING)), result = "output" to Type.setOf(ScalarType.STRING))) { args ->
             val items: List<Value> = when (val v = args[0]) {
                 is Arr -> v.items
                 is SetV -> v.toList()
@@ -213,9 +213,13 @@ internal object Net {
             }
             SetV(merge(items.map(::mergeNetwork)).map(::Str))
         },
-        Builtin("net.lookup_ip_addr", Type.function("name" to ScalarType.STRING, result = "addrs" to Type.setOf(ScalarType.STRING))) { args ->
+    )
+
+    /** The impure builtin `net.lookup_ip_addr`: it asks the DNS of the host. */
+    val impure = listOf(
+        Builtin.Impure("net.lookup_ip_addr", Type.function("name" to ScalarType.STRING, result = "addrs" to Type.setOf(ScalarType.STRING))) { args ->
             val s = args.str(0)
-            parseIp(s)?.let { return@Builtin SetV.of(Str(ipString(it))) }
+            parseIp(s)?.let { return@Impure SetV.of(Str(ipString(it))) }
             val addrs = try { java.net.InetAddress.getAllByName(s) } catch (e: Exception) { throw BuiltinException("lookup $s: no such host") }
             SetV(addrs.map { Str(ipString(it.address)) })
         },

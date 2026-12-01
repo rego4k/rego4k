@@ -12,7 +12,8 @@ import java.time.Duration
 import rego4k.values.*
 import rego4k.stdlib.go.GoTime
 
-/** `http.send`, with `java.net.http`. It supports the common request options. It accepts the caching options but ignores them. */
+/** `http.send`, with `java.net.http`. It supports the common request options. It accepts the caching options but ignores them.
+ * It is impure, because it uses the network. */
 internal object Http {
     private val allowed = setOf(
         "method", "url", "body", "raw_body", "headers", "enable_redirect", "force_json_decode", "force_yaml_decode",
@@ -30,8 +31,8 @@ internal object Http {
         if (missing.isNotEmpty()) throw OperandTypeException("operand 1 missing required request parameters(s): ${RegoText.format(SetV(missing))}")
     }
 
-    val all = listOf(
-        Builtin("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal")) { args ->
+    val impure = listOf(
+        Builtin.Impure("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal")) { args ->
             val req = args.obj(0)
             validateRequestOperand(req)
             val raiseError = (req["raise_error"] as? Bool)?.value ?: true

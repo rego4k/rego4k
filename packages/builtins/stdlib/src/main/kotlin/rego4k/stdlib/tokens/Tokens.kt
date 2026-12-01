@@ -4,9 +4,11 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ArrayType
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.Base64
 import rego4k.builtins.*
 import rego4k.encodings.*
+import rego4k.stdlib.go.GoTime
 import rego4k.stdlib.go.fastjson.FastJson
 import rego4k.stdlib.go.fastjson.FastJson.get
 import rego4k.stdlib.go.fastjson.FastJson.string
@@ -113,7 +115,7 @@ internal object Tokens {
         return MessageDigest.isEqual(Keys.hmac(alg, secret, (t.header + "." + t.payload).toByteArray()), sig)
     }
 
-    fun decodeVerify(jwt0: String, c: Obj, nowNanos: Long): Value {
+    fun decodeVerify(jwt0: String, c: Obj, timestamp: Instant): Value {
         var keys: List<Keys.VerificationKey>? = null
         var secret = ByteArray(0)
         var cAlg = ""; var cIss = ""; var cAud = ""
@@ -134,7 +136,7 @@ internal object Tokens {
         val nKeys = (if (keys != null) 1 else 0) + (if (secret.isNotEmpty()) 1 else 0)
         if (nKeys > 1) throw BuiltinException("duplicate key constraints")
         if (nKeys < 1) throw BuiltinException("no key constraint")
-        val now = time ?: nowNanos.toDouble()
+        val now = time ?: GoTime.unixNano(timestamp).toDouble()
 
         var jwt = jwt0
         var header: Obj
@@ -216,20 +218,20 @@ internal object Tokens {
     }
 
     /** A builtin that verifies a token with a public key. As OPA does, it decodes the token before it reads the key, operand 2. */
-    private fun verifyBuiltin(name: String, alg: String) = Builtin(name, Type.function("jwt" to ScalarType.STRING, "certificate" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+    private fun verifyBuiltin(name: String, alg: String) = Builtin.Pure(name, Type.function("jwt" to ScalarType.STRING, "certificate" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
         val token = decodeJwt(args.str(0))
         Bool(verifyWithKeys(token, args.strValue(1), alg))
     }
 
     val all: List<Builtin> = listOf(
-        Builtin("io.jwt.decode", Type.function("jwt" to ScalarType.STRING, result = "output" to ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), ScalarType.STRING), null))) { args -> decode(args.str(0)) },
-        Builtin("io.jwt.decode_verify", Type.function("jwt" to ScalarType.STRING, "constraints" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args -> decodeVerify(args.str(0), args.obj(1), nowNanos) },
-        Builtin("io.jwt.verify_hs256", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS256")) },
-        Builtin("io.jwt.verify_hs384", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS384")) },
-        Builtin("io.jwt.verify_hs512", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS512")) },
-        Builtin("io.jwt.encode_sign_raw", Type.function("headers" to ScalarType.STRING, "payload" to ScalarType.STRING, "key" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args -> Str(encodeSign(args.strValue(0), args.strValue(1), args.strValue(2))) },
+        Builtin.Pure("io.jwt.decode", Type.function("jwt" to ScalarType.STRING, result = "output" to ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), ScalarType.STRING), null))) { args -> decode(args.str(0)) },
+        Builtin.Pure("io.jwt.decode_verify", Type.function("jwt" to ScalarType.STRING, "constraints" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args -> decodeVerify(args.str(0), args.obj(1), timestamp) },
+        Builtin.Pure("io.jwt.verify_hs256", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS256")) },
+        Builtin.Pure("io.jwt.verify_hs384", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS384")) },
+        Builtin.Pure("io.jwt.verify_hs512", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS512")) },
+        Builtin.Pure("io.jwt.encode_sign_raw", Type.function("headers" to ScalarType.STRING, "payload" to ScalarType.STRING, "key" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args -> Str(encodeSign(args.strValue(0), args.strValue(1), args.strValue(2))) },
         // As in OPA, an operand of any type becomes JSON. Only the type checker wants objects.
-        Builtin("io.jwt.encode_sign", Type.function("headers" to Type.objectOf(ScalarType.STRING, Type.ANY), "payload" to Type.objectOf(ScalarType.STRING, Type.ANY), "key" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ScalarType.STRING)) { args ->
+        Builtin.Pure("io.jwt.encode_sign", Type.function("headers" to Type.objectOf(ScalarType.STRING, Type.ANY), "payload" to Type.objectOf(ScalarType.STRING, Type.ANY), "key" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ScalarType.STRING)) { args ->
             Str(encodeSign(Str(JsonWriter.write(args[0]).toString()), Str(JsonWriter.write(args[1]).toString()), Str(JsonWriter.write(args[2]).toString())))
         },
     ) + listOf("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512").map { verifyBuiltin("io.jwt.verify_${it.lowercase()}", it) } +

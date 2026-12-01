@@ -9,6 +9,7 @@ import rego4k.bundles.Bundle
 import rego4k.bundles.shaking.shake
 import rego4k.encodings.JsonWriter
 import rego4k.errors.RegoException
+import rego4k.stdlib.impure
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
@@ -29,7 +30,7 @@ import java.io.File
  * builtins give different results, for example with `time.now_ns`.
  */
 class ShakenBuiltinsConformanceTest {
-    private val all = Builtins.stdlib + Builtins.yaml
+    private val all = Builtins.stdlib + Builtins.impure + Builtins.yaml
     private val rego = Rego(all)
     private val yaml = Rego(Builtins.yaml).compileModules(emptyList())
 

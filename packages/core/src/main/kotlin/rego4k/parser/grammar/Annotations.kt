@@ -18,10 +18,10 @@ internal object Annotations {
     class Block(val location: Location, val annotations: Obj)
 
     /**
-     * The blocks in [comments]. The `yaml.unmarshal` builtin of [builtins] reads the YAML.
+     * The blocks in [comments]. The `yaml.unmarshal` builtin of the [context] reads the YAML.
      * If there is no such builtin, a block is a parse error.
      */
-    fun blocks(comments: List<Comment>, builtins: Builtins): List<Block> {
+    fun blocks(comments: List<Comment>, context: PureBuiltinContext): List<Block> {
         val blocks = mutableListOf<Block>()
         var i = 0
         while (i < comments.size) {
@@ -32,7 +32,7 @@ internal object Annotations {
             val block = mutableListOf(comments[i])
             i++
             while (i < comments.size && comments[i].continues(comments[i - 1])) block += comments[i++]
-            blocks += Block(block[0].location, parse(block, builtins))
+            blocks += Block(block[0].location, parse(block, context))
         }
         return blocks
     }
@@ -43,13 +43,13 @@ internal object Annotations {
      * The annotations of the [block]: the comment `# METADATA`, then the comments with the YAML.
      * The errors of the fields are at the `# METADATA` comment. For a YAML error, see [yamlErrorLocation].
      */
-    private fun parse(block: List<Comment>, builtins: Builtins): Obj {
+    private fun parse(block: List<Comment>, context: PureBuiltinContext): Obj {
         val location = block[0].location
         val yaml = block.drop(1).joinToString("") { it.text.removePrefix(" ") + "\n" }
         if (yaml.isBlank()) throw RegoException.parse(location, "expected METADATA block, found whitespace")
-        if ("yaml.unmarshal" !in builtins) throw RegoException.parse(location, "METADATA needs the yaml.unmarshal builtin (rego4k-builtins-yaml), or MetadataBlocks.COMMENTS")
+        if ("yaml.unmarshal" !in context.builtins) throw RegoException.parse(location, "METADATA needs the yaml.unmarshal builtin (rego4k-builtins-yaml), or MetadataBlocks.COMMENTS")
         val parsed = try {
-            BuiltinContext(builtins).call("yaml.unmarshal", Str(yaml))
+            context.call("yaml.unmarshal", Str(yaml))
         } catch (e: BuiltinException) {
             yamlError(e.message ?: "yaml: invalid", block.drop(1))
         }

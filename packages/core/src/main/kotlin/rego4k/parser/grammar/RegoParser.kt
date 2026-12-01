@@ -1,6 +1,8 @@
 package rego4k.parser.grammar
 
 import rego4k.builtins.Builtins
+import rego4k.builtins.PureBuiltinContext
+import java.time.InstantSource
 import rego4k.ast.Body
 import rego4k.ast.Module
 import rego4k.parser.body
@@ -26,9 +28,10 @@ object RegoParser {
     /**
      * Parses a module. The parser reads the YAML of `# METADATA` blocks with the `yaml.unmarshal` builtin of [builtins].
      * If [builtins] has no `yaml.unmarshal` (see `rego4k-builtins-yaml`), a module with a `# METADATA` block is a parse error.
+     * The builtin gets the timestamp of the parse from [timestamps].
      */
-    fun parseModule(source: String, file: String = "module.rego", builtins: Builtins = Builtins.NONE): Module =
-        Grammar(file, source).parseModule(builtins)
+    fun parseModule(source: String, file: String = "module.rego", builtins: Builtins = Builtins.NONE, timestamps: InstantSource = InstantSource.system()): Module =
+        Grammar(file, source).parseModule(PureBuiltinContext(builtins, timestamps.instant()))
 
     /**
      * Parses a module, but not its `# METADATA` blocks: they stay comments, as in OPA's `ast.ParseModule`.

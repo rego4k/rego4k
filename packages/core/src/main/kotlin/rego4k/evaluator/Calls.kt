@@ -110,7 +110,10 @@ private suspend fun Evaluator.callBuiltin(name: String, args: List<Value>, call:
     val builtin = builtins[name] ?: throw RegoException(RegoException.TYPE, "undefined function $name", call.location)
     val results: List<Value> = try {
         ctx.query.builtinContext.location = call.location
-        builtin.impl(ctx.query.builtinContext, args)
+        when (builtin) {
+            is Builtin.Pure -> builtin.impl(ctx.query.builtinContext, args)
+            is Builtin.Impure -> builtin.impl(ctx.query.builtinContext, args)
+        }
     } catch (e: BuiltinHalt) {
         throw e.error
     } catch (e: RegoException) {

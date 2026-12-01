@@ -81,15 +81,15 @@ internal object GraphQL {
     private val queryOrSchema = Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY))
 
     val all = listOf(
-        Builtin("graphql.parse_query", Type.function("query" to ScalarType.STRING, result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args -> parsing { parseQuery(input(args.str(0))).toObject() } },
-        Builtin("graphql.parse_schema", Type.function("schema" to ScalarType.STRING, result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args -> parsing { parseSchema(input(args.str(0))).toObject() } },
-        Builtin("graphql.schema_is_valid", Type.function("schema" to queryOrSchema, result = "output" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("graphql.parse_query", Type.function("query" to ScalarType.STRING, result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args -> parsing { parseQuery(input(args.str(0))).toObject() } },
+        Builtin.Pure("graphql.parse_schema", Type.function("schema" to ScalarType.STRING, result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args -> parsing { parseSchema(input(args.str(0))).toObject() } },
+        Builtin.Pure("graphql.schema_is_valid", Type.function("schema" to queryOrSchema, result = "output" to ScalarType.BOOLEAN)) { args ->
             Bool(succeeds { schemaOf(schemaArg(args[0])) })
         },
-        Builtin("graphql.is_valid", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("graphql.is_valid", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ScalarType.BOOLEAN)) { args ->
             Bool(succeeds { val query = queryArg(args[0]); validated(schemaOf(schemaArg(args[1])), query) })
         },
-        Builtin("graphql.parse_and_verify", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args ->
+        Builtin.Pure("graphql.parse_and_verify", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args ->
             try {
                 val query = queryArg(args[0])
                 val queryObject = query.toObject()
@@ -98,7 +98,7 @@ internal object GraphQL {
                 Arr(listOf(Bool.TRUE, queryObject, schemaDoc.toObject()))
             } catch (_: BuiltinException) { Arr(listOf(Bool.FALSE, Obj.EMPTY, Obj.EMPTY)) }
         },
-        Builtin("graphql.parse", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args ->
+        Builtin.Pure("graphql.parse", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args ->
             val query = queryArg(args[0])
             val schemaDoc = schemaArg(args[1])
             val schema = schemaOf(schemaDoc)

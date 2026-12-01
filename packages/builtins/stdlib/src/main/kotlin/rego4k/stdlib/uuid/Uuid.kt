@@ -67,11 +67,15 @@ internal object Uuid {
     }
 
     val all = listOf(
-        Builtin("uuid.parse", Type.function("uuid" to ScalarType.STRING, result = "result" to Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
+        Builtin.Pure("uuid.parse", Type.function("uuid" to ScalarType.STRING, result = "result" to Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
             val s = args[0] as? Str ?: throw typeError(1, args[0], "string")
             parseUuid(s.value)?.let { uuidProperties(it) } // As in OPA, a string that is not a UUID gives no result, also with strict errors.
         },
-        Builtin("uuid.rfc4122", Type.function("k" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args ->
+    )
+
+    /** The impure builtin `uuid.rfc4122`: it gives a random UUID. */
+    val impure = listOf(
+        Builtin.Impure("uuid.rfc4122", Type.function("k" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args ->
             val key = args.str(0)
             memo.getOrPut("uuid.rfc4122" to key) { Str(java.util.UUID.randomUUID().toString()) }
         },

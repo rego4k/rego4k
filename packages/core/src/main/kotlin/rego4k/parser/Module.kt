@@ -22,7 +22,7 @@ import parser4k.inOrder
 import parser4k.map
 import parser4k.oneOf
 import parser4k.zeroOrMore
-import rego4k.builtins.Builtins
+import rego4k.builtins.PureBuiltinContext
 import rego4k.ast.Import
 import rego4k.ast.annotations.Annotation
 import rego4k.ast.Module
@@ -41,10 +41,10 @@ import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
 
 /**
- * Parses the source text as a module: `package`, then imports and rules. If [builtins] is not null, the `# METADATA` blocks
+ * Parses the source text as a module: `package`, then imports and rules. If [context] is not null, the `# METADATA` blocks
  * become annotations (see [rego4k.parser.grammar.RegoParser.parseModule]). If it is null, the blocks stay comments.
  */
-internal fun Grammar.parseModule(builtins: Builtins?): Module {
+internal fun Grammar.parseModule(context: PureBuiltinContext?): Module {
     val start = space.parse(Input(src, if (src.startsWith('\uFEFF')) 1 else 0))!!.nextInput
     if (keyword("package").parse(start) == null) missingPackage(start.offset)
     var packageSpan: Span? = null
@@ -54,7 +54,7 @@ internal fun Grammar.parseModule(builtins: Builtins?): Module {
     val (ref, statements) = parseAll(inOrder(pkg, zeroOrMore(inOrder(space, statement).map { (_, s) -> s }))).let { (ref, s) -> ref to s.flatten() }
     misplacedErrors(statements.filterIsInstance<Misplaced>())?.let { throw it }
     // A rule of a more body has no span and no annotations. The block above the statement belongs to the first rule.
-    val annotations: Map<Any, List<Annotations.Block>> = builtins?.let { annotations(listOf(packageSpan!!) + statements.filter { it !is Rule || it.span != null }, it) } ?: emptyMap()
+    val annotations: Map<Any, List<Annotations.Block>> = context?.let { annotations(listOf(packageSpan!!) + statements.filter { it !is Rule || it.span != null }, it) } ?: emptyMap()
     return Module(
         pkg = ref,
         imports = statements.filterIsInstance<Import>(),
@@ -132,11 +132,11 @@ private fun termStatementError(t: Term): String = when {
  * As each parse error, an error in the YAML of a block has the line of the source and a `^` below the error.
  * As in OPA, an error of the scope of a block does not have them.
  */
-private fun Grammar.annotations(statements: List<Any>, builtins: Builtins): Map<Any, List<Annotations.Block>> {
+private fun Grammar.annotations(statements: List<Any>, context: PureBuiltinContext): Map<Any, List<Annotations.Block>> {
     val rows = statements.map { location(it.start()).row }
     val out = HashMap<Any, MutableList<Annotations.Block>>()
     val blocks = try {
-        Annotations.blocks(commentList(), builtins)
+        Annotations.blocks(commentList(), context)
     } catch (e: RegoException) {
         throw error(offset(e.location!!), e.message)
     }

@@ -11,7 +11,7 @@ import rego4k.stdlib.stdlib
 import rego4k.values.*
 
 class RegoApiTest {
-    private val policy = Rego(Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }).compile(
+    private val policy = Rego(Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }).compile(
         mapOf(
             RegoFileName("example.rego") to RegoFile(
                 """
@@ -56,7 +56,7 @@ class RegoApiTest {
 
     @Test
     fun `the engine has only the builtins that you give it`() {
-        val rego = Rego(Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))
+        val rego = Rego(Builtins.of(Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))
         assertEquals(Str("yes"), rego.compile(mapOf(RegoFileName("p.rego") to RegoFile("package p\nx := pick(true, \"yes\", \"no\")"))).eval("data.p.x"))
 
         // Operators are builtins too: without the standard library, `==` is an undefined function.
@@ -66,7 +66,7 @@ class RegoApiTest {
 
     @Test
     fun `an unexpected exception in a builtin stops the query with an internal error`() {
-        val rego = Rego(Builtins.of(Builtin("crash", 0) { throw IllegalStateException("bug") }))
+        val rego = Rego(Builtins.of(Builtin.Pure("crash", 0) { throw IllegalStateException("bug") }))
         for (strict in listOf(false, true)) {
             val e = assertThrows<RegoException> { rego.compile(emptyMap()).query("x := crash()", strictBuiltinErrors = strict) }
             assertEquals(RegoException.INTERNAL, e.code)

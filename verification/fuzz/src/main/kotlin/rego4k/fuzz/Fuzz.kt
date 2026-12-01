@@ -16,6 +16,7 @@ import rego4k.fuzz.generation.Program
 import rego4k.fuzz.generation.shrink
 import rego4k.fuzz.generation.transformations
 import rego4k.fuzz.suite.suiteCases
+import rego4k.stdlib.impure
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import java.io.File
@@ -50,7 +51,7 @@ fun main(argv: Array<String>) {
             val arguments = Arguments.read(slow = "slow" in flags)
             (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i -> { generated(seed, i, builtins, arguments) } }
         }
-        "suite" -> suiteCases(File(argv[1]), Rego(Builtins.stdlib + Builtins.yaml)).let { if (count == null) it else it.take(count) }
+        "suite" -> suiteCases(File(argv[1]), Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml)).let { if (count == null) it else it.take(count) }
             .map { c -> { listOf(Item(c, null)) } }
         else -> throw IllegalArgumentException("unknown mode $mode")
     }

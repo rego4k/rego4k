@@ -16,7 +16,7 @@ internal object Bits {
 
     /** A builtin of two integers. [second] is OPA's name of the second argument. */
     private fun bitsOp(name: String, second: String, f: (BigInteger, BigInteger) -> BigInteger) =
-        Builtin(name, Type.function("x" to ScalarType.NUMBER, second to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER)) { args ->
+        Builtin.Pure(name, Type.function("x" to ScalarType.NUMBER, second to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER)) { args ->
         val x = integer(args, 0)
         val y = integer(args, 1)
         Num(f(x, y))
@@ -28,7 +28,7 @@ internal object Bits {
         bitsOp("bits.xor", "y", BigInteger::xor),
         bitsOp("bits.lsh", "s") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftLeft(y.toInt()) },
         bitsOp("bits.rsh", "s") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftRight(y.toInt()) },
-        Builtin("bits.negate", Type.function("x" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER)) { args ->
+        Builtin.Pure("bits.negate", Type.function("x" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER)) { args ->
             Num(integer(args, 0).not())
         },
     )

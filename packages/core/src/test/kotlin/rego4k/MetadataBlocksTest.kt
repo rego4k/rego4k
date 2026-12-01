@@ -10,7 +10,7 @@ import rego4k.values.*
 
 /** The tests of [MetadataBlocks]. Core has no YAML builtin, so the parser can read a `# METADATA` block only as a comment. */
 class MetadataBlocksTest {
-    private val builtins = Builtins.of(Builtin("equal", 2) { args -> Bool(args[0] == args[1]) })
+    private val builtins = Builtins.of(Builtin.Pure("equal", 2) { args -> Bool(args[0] == args[1]) })
 
     private val module = """
         package p

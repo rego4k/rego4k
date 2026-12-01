@@ -29,6 +29,7 @@ import org.eclipse.lsp4j.WorkspaceFolder
 import org.eclipse.lsp4j.launch.LSPLauncher
 import rego4k.builtins.Builtins
 import rego4k.lsp.RegoLanguageServer
+import rego4k.stdlib.impure
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import org.eclipse.lsp4j.services.LanguageClient
@@ -77,7 +78,7 @@ class LspSession(folder: Path? = null, debounce: Duration = 10.milliseconds) : A
     private val server: LanguageServer
 
     init {
-        val languageServer = RegoLanguageServer(Builtins.stdlib + Builtins.yaml, debounce)
+        val languageServer = RegoLanguageServer(Builtins.stdlib + Builtins.impure + Builtins.yaml, debounce)
         val serverLauncher = LSPLauncher.createServerLauncher(languageServer, Channels.newInputStream(toServer.source()), Channels.newOutputStream(toClient.sink()))
         languageServer.connect(serverLauncher.remoteProxy)
         serverLauncher.startListening()

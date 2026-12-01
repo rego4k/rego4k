@@ -2,6 +2,7 @@ package rego4k.lsp
 
 import org.eclipse.lsp4j.launch.LSPLauncher
 import rego4k.builtins.Builtins
+import rego4k.stdlib.impure
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import kotlin.system.exitProcess
@@ -11,7 +12,7 @@ import kotlin.system.exitProcess
  * so that it can read the `# METADATA` blocks. The process stops when the client sends `exit` or closes the input.
  */
 fun main() {
-    val server = RegoLanguageServer(Builtins.stdlib + Builtins.yaml, onExit = { exitProcess(0) })
+    val server = RegoLanguageServer(Builtins.stdlib + Builtins.impure + Builtins.yaml, onExit = { exitProcess(0) })
     val launcher = LSPLauncher.createServerLauncher(server, System.`in`, System.out)
     server.connect(launcher.remoteProxy)
     launcher.startListening().get()

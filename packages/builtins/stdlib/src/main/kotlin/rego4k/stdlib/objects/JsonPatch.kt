@@ -47,8 +47,8 @@ internal object JsonPatch {
     }
 
     val all = listOf(
-        Builtin("json.pointer_escape", Type.function("token" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
-        Builtin("json.patch", Type.function("target" to Type.ANY, "patches" to Type.arrayOf(ObjectType(listOf(Str("op") to ScalarType.STRING, Str("path") to Type.ANY), (Type.ANY to Type.ANY))), result = "output" to Type.ANY)) { args ->
+        Builtin.Pure("json.pointer_escape", Type.function("token" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
+        Builtin.Pure("json.patch", Type.function("target" to Type.ANY, "patches" to Type.arrayOf(ObjectType(listOf(Str("op") to ScalarType.STRING, Str("path") to Type.ANY), (Type.ANY to Type.ANY))), result = "output" to Type.ANY)) { args ->
             try { apply(args[0], args.arr(1).items) } catch (e: EditTree.EditError) { throw BuiltinException(e.message!!) }
         },
     )

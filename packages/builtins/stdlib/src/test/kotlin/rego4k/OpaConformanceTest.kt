@@ -14,6 +14,7 @@ import org.junit.jupiter.api.TestInstance
 import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.builtins.Builtins
+import rego4k.stdlib.impure
 import rego4k.stdlib.stdlib
 import java.io.File
 import java.math.BigDecimal
@@ -44,11 +45,11 @@ class OpaConformanceTest {
     private val executor = Executors.newCachedThreadPool { r -> Thread(null, r, "opa-case", 512L * 1024 * 1024).apply { isDaemon = true } }
 
     @TestFactory
-    fun opa(): List<DynamicNode> = suite("", Rego(Builtins.stdlib + Builtins.yaml))
+    fun opa(): List<DynamicNode> = suite("", Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml))
 
     @TestFactory
     fun re2(): List<DynamicNode> {
-        val engine = Rego(Builtins.stdlib + Builtins.yaml + Builtins.re2)
+        val engine = Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml + Builtins.re2)
         return suite("re2:", engine) + container("re2:", "rego4k-re2", File(REGO4K_CASES, "re2"), engine)
     }
 

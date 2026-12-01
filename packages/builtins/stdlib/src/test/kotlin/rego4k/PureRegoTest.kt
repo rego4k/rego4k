@@ -1,0 +1,54 @@
+package rego4k
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
+import org.junit.jupiter.api.assertThrows
+import rego4k.builtins.Builtin
+import rego4k.builtins.Builtins
+import rego4k.stdlib.impure
+import rego4k.stdlib.stdlib
+import rego4k.types.ScalarType
+import rego4k.types.Type
+import rego4k.values.*
+import rego4k.yaml.yaml
+
+/** A pure `Rego` rejects the impure builtins, and a builtin can call only pure builtins. */
+class PureRegoTest {
+    @TestFactory
+    fun `a pure Rego rejects each impure builtin`(): List<DynamicTest> = Builtins.impure.types.keys.map { name ->
+        DynamicTest.dynamicTest(name) {
+            val e = assertThrows<IllegalArgumentException> { Rego(Builtins.stdlib + Builtins.impure.only(setOf(name)), pure = true) }
+            assertEquals("a pure Rego cannot have impure builtins: $name", e.message)
+        }
+    }
+
+    @Test
+    fun `a pure Rego accepts the pure builtins, and print is pure`() {
+        val rego = Rego(Builtins.stdlib + Builtins.yaml, pure = true)
+        assertEquals(Num(3), rego.compile(emptyMap()).eval("count([1, 2, 3])"))
+        assertEquals(listOf(emptyMap<String, Value>()), rego.compile(emptyMap()).query("print(\"pure\")"))
+    }
+
+    @Test
+    fun `a Rego that is not pure accepts the impure builtins`() {
+        val rego = Rego(Builtins.stdlib + Builtins.impure)
+        assertEquals(Obj.EMPTY, rego.compile(emptyMap()).eval("opa.runtime()"))
+    }
+
+    @Test
+    fun `a builtin can call a pure builtin`() {
+        val twice = Builtin.Pure("twice", Type.function(ScalarType.STRING, result = ScalarType.STRING), calls = setOf("concat")) { args ->
+            call("concat", Str(""), Arr(listOf(args[0], args[0])))
+        }
+        assertEquals(Str("abab"), Rego(Builtins.stdlib + twice, pure = true).compile(emptyMap()).eval("twice(\"ab\")"))
+    }
+
+    @Test
+    fun `the builtins cannot have a builtin that calls an impure builtin`() {
+        val dice = Builtin.Pure("dice", Type.function(result = ScalarType.NUMBER), calls = setOf("rand.intn")) { call("rand.intn", Str("dice"), Num(6)) }
+        val e = assertThrows<IllegalArgumentException> { Builtins.impure + dice }
+        assertEquals("the builtin dice calls the impure builtin rand.intn. A builtin can call only pure builtins", e.message)
+    }
+}

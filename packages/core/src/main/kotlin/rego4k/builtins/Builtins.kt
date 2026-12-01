@@ -6,32 +6,48 @@ import rego4k.types.FunctionType
  * The builtins that an engine can call, by name. The engine has no other builtins: operators such as `==` and `+`
  * are builtins too. If two builtins have the same name, the later builtin replaces the earlier builtin.
  *
- * Core has no builtins. Two other modules supply them, as extension properties of `Builtins`:
- * - `Builtins.stdlib` is OPA's standard library, without the `yaml.*` builtins. It is in the `rego4k-builtins-stdlib` module.
- *   To use it, `import rego4k.stdlib.stdlib`.
+ * Core has no builtins. Other modules supply them, as extension properties of `Builtins`:
+ * - `Builtins.stdlib` is OPA's standard library, without the `yaml.*` builtins and without the impure builtins.
+ *   It is in the `rego4k-builtins-stdlib` module. To use it, `import rego4k.stdlib.stdlib`.
+ * - `Builtins.impure` holds the impure builtins of OPA's standard library (see [Builtin.Impure]), for example
+ *   `http.send`, `rand.intn` and the `time.*` builtins with the time zone data. It is in the same module. Add it after
+ *   `Builtins.stdlib`, because it replaces some builtins of `Builtins.stdlib`.
  * - `Builtins.yaml` holds the `yaml.*` builtins. It is in the `rego4k-builtins-yaml` module, because it is the only module
  *   that depends on snakeyaml. To use it, `import rego4k.yaml.yaml`.
  *   If an engine does not have `yaml.unmarshal`, the parser cannot read a `# METADATA` block.
  *
- * The full OPA library is `Builtins.stdlib + Builtins.yaml`.
+ * The full OPA library is `Builtins.stdlib + Builtins.impure + Builtins.yaml`.
  *
  * ```
- * Builtins.stdlib                                                       // OPA's standard library
- * Builtins.stdlib + Builtins.yaml                                       // and the yaml.* builtins
- * Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") }   // and a builtin of your own
- * Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] })  // only your own
+ * Builtins.stdlib                                                       // OPA's pure standard library
+ * Builtins.stdlib + Builtins.impure + Builtins.yaml                     // and the impure and the yaml.* builtins
+ * Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }   // and a builtin of your own
+ * Builtins.of(Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] })  // only your own
  * ```
+ *
+ * A builtin can call only pure builtins (see [Builtin.calls]). Thus the builtins cannot have a builtin that calls an
+ * impure builtin of the same `Builtins`.
  */
 @ConsistentCopyVisibility
 data class Builtins private constructor(private val byName: Map<String, Builtin>) {
+    init {
+        for (builtin in byName.values) {
+            val impure = builtin.calls.filter { byName[it] is Builtin.Impure }
+            require(impure.isEmpty()) { "the builtin ${builtin.name} calls the impure builtin ${impure.first()}. A builtin can call only pure builtins" }
+        }
+    }
+
     operator fun get(name: String): Builtin? = byName[name]
     operator fun contains(name: String) = name in byName
 
     /** The type of each builtin, by name. */
     val types: Map<String, FunctionType> get() = byName.mapValues { it.value.type }
 
-    /** The names of the generative builtins (see [Builtin.generative]). */
+    /** The names of the generative builtins (see [Builtin.Pure.generative]). */
     internal val generative: Set<String> get() = byName.filterValues { it.isGenerative }.keys
+
+    /** The names of the impure builtins (see [Builtin.Impure]). */
+    internal val impure: Set<String> get() = byName.filterValues { it is Builtin.Impure }.keys
 
     /**
      * Only the builtins with the [names]. A name that is not in these builtins has no effect.

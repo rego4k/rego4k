@@ -9,7 +9,7 @@ import rego4k.stdlib.go.GoUrl
 /** The URI builtins: `uri.parse` and `uri.is_valid`. They parse a URI as Go's `net/url` does. */
 internal object Uri {
     val all = listOf(
-        Builtin("uri.parse", Type.function("uri" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, ScalarType.STRING))) { args ->
+        Builtin.Pure("uri.parse", Type.function("uri" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, ScalarType.STRING))) { args ->
             val url = try { GoUrl.parse(args.strValue(0)) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message ?: "invalid URL") }
             val out = ArrayList<Pair<Value, Value>>()
             fun put(k: String, v: Str) { if (v.value.isNotEmpty()) out += Str(k) to v }
@@ -22,8 +22,8 @@ internal object Uri {
             put("fragment", url.fragment)
             Obj(out)
         },
-        Builtin("uri.is_valid", Type.function("uri" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
-            val s = args[0] as? Str ?: return@Builtin Bool.FALSE
+        Builtin.Pure("uri.is_valid", Type.function("uri" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+            val s = args[0] as? Str ?: return@Pure Bool.FALSE
             Bool(s.value.isNotEmpty() && try { GoUrl.parse(s); true } catch (e: GoUrl.UrlError) { false })
         },
     )

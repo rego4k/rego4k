@@ -35,7 +35,7 @@ import rego4k.stdlib.units.Units
 import rego4k.stdlib.uri.Uri
 import rego4k.stdlib.uuid.Uuid
 
-/** The builtins of each category, in the order of the OPA policy reference. */
+/** The pure builtins of each category, in the order of the OPA policy reference. */
 private val stdlib by lazy {
     Builtins.of(
         Comparisons.all +
@@ -57,24 +57,45 @@ private val stdlib by lazy {
             Cryptography.all +
             Graphs.all +
             GraphQL.all +
-            Http.all +
             Providers.all +
             Net.all +
             Uri.all +
             Uuid.all +
             Semver.all +
             Rego.all +
-            Opa.all +
             Tracing.all
     ) + Builtins.regex(JavaRegexEngine)
 }
 
+/** The impure builtins of each category, in the order of the OPA policy reference. */
+private val impure by lazy {
+    Builtins.of(
+        Numbers.impure +
+            Http.impure +
+            Net.impure +
+            Uuid.impure +
+            Opa.impure
+    )
+}
+
 /**
- * OPA's standard library, without the `yaml.*` builtins. The builtins that compile a regex use `java.util.regex`,
- * which is not RE2. For OPA's regex semantics, add the builtins of `rego4k-builtins-re2`: `Builtins.stdlib + Builtins.re2`.
+ * The pure builtins of OPA's standard library (see `Builtin.Pure`), without the `yaml.*` builtins. A query that calls
+ * only these builtins gives the same result for the same input, data and timestamp. For the impure builtins of OPA,
+ * add [impure]: `Builtins.stdlib + Builtins.impure`.
+ *
+ * The builtins that compile a regex use `java.util.regex`, which is not RE2. For OPA's regex semantics, add the
+ * builtins of `rego4k-builtins-re2`: `Builtins.stdlib + Builtins.re2`.
  */
 val Builtins.Companion.stdlib
     get() = rego4k.stdlib.stdlib
+
+/**
+ * The impure builtins of OPA's standard library (see `Builtin.Impure`): `rand.intn`, `uuid.rfc4122`, `http.send`,
+ * `net.lookup_ip_addr` and `opa.runtime`. Add them after [stdlib]: `Builtins.stdlib + Builtins.impure`.
+ * An application that adds them cannot reproduce the result of a query that calls them.
+ */
+val Builtins.Companion.impure
+    get() = rego4k.stdlib.impure
 
 /**
  * The builtins that compile a regex, with [engine]: the `regex.*` builtins except `regex.globs_match`, and

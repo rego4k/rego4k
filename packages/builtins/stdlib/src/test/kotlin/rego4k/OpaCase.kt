@@ -5,6 +5,7 @@ import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.builtins.Builtins
 import rego4k.compiler.compiled.RuleNode
+import rego4k.stdlib.impure
 import rego4k.stdlib.stdlib
 import java.io.File
 
@@ -13,7 +14,7 @@ import java.io.File
 fun main(args: Array<String>) {
     val root = File(args[0])
     val pattern = Regex(args[1])
-    val engine = Rego(Builtins.stdlib + Builtins.yaml)
+    val engine = Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml)
     root.walkTopDown().filter { it.name.endsWith(".yaml") }.sortedBy { it.path }.forEach { f ->
         val doc = Load(LoadSettings.builder().build()).loadFromString(f.readText()) as Map<String, Any?>
         for (c in doc["cases"] as List<Map<String, Any?>>) {

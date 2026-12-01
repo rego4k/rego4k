@@ -463,6 +463,9 @@ internal object GoTime {
         }
     }
 
+    /** Go's `t.UnixNano()`: the Unix time of [t] in nanoseconds. */
+    fun unixNano(t: Instant): BigInteger = BigInteger.valueOf(t.epochSecond).multiply(BILLION).add(BigInteger.valueOf(t.nano.toLong()))
+
     fun checkRange(ns: BigInteger): Num {
         if (ns < MIN_NS || ns > MAX_NS) throw BuiltinException("time outside of valid range")
         return Num(ns)

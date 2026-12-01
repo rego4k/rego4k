@@ -11,6 +11,7 @@ import rego4k.evaluator.contexts.QueryState
 import rego4k.evaluator.rules.NodeRule
 import rego4k.evaluator.trampolines.Trampoline
 import rego4k.values.Value
+import java.time.Instant
 import java.util.IdentityHashMap
 
 /**
@@ -93,19 +94,19 @@ class Evaluator internal constructor(
      * Evaluates [query] and returns one map of bindings for each solution, in the order of the solutions.
      * A map holds only the result vars that the solution binds. As in OPA, two solutions with the same bindings give
      * two maps. As in OPA's `rego` package, the compiler adds the checks of the captured values to the query
-     * (see [rego4k.compiler.QueryCaptures]).
+     * (see [rego4k.compiler.QueryCaptures]). Each builtin of the query gets the [timestamp].
      *
      * ```rego
      * x := [1, 2, 2][_]
      * # The solutions are {x: 1}, {x: 2} and {x: 2}. The result is [{x: 1}, {x: 2}, {x: 2}].
      * ```
      */
-    fun query(query: CompiledQuery, input: Value?, strict: Boolean = false): List<Map<String, Value>> {
+    fun query(query: CompiledQuery, input: Value?, timestamp: Instant, strict: Boolean): List<Map<String, Value>> {
         val ctx = Ctx(
             input = input,
             dataOverrides = emptyList(),
             functionOverrides = emptyMap(),
-            query = QueryState(strict, BuiltinContext(builtins))
+            query = QueryState(strict, BuiltinContext(builtins, timestamp))
         )
         val env = Env()
         val results = ArrayList<Map<String, Value>>()

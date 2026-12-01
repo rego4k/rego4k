@@ -10,6 +10,7 @@ import rego4k.values.*
 import rego4k.parser.grammar.RegoParser
 import rego4k.parser.parseModule
 import rego4k.types.Type
+import java.time.InstantSource
 
 /**
  * The entry point. It parses, compiles and evaluates Rego. The documents (input, data and results) are [Value]s.
@@ -21,15 +22,29 @@ import rego4k.types.Type
  * Your own builtins are the same as the standard ones. You can use them together with the standard library or in its place.
  *
  * ```
- * val rego = Rego(Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })
+ * val rego = Rego(Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })
  * val policy = rego.compile(mapOf(RegoFileName("policy.rego") to RegoFile(source)))
  * val allowed = policy.eval("data.example.allow", input = Obj.of("user" to Str("bob")))
  * ```
  *
  * [metadataBlocks] tells the parser what to do with a `# METADATA` block. By default, it reads the annotations of the block,
  * with the `yaml.unmarshal` builtin. With [MetadataBlocks.COMMENTS], the blocks stay comments and the engine needs no YAML.
+ *
+ * [timestamps] gives the timestamp of each query, for example for `time.now_ns`. The engine reads it one time when the
+ * query starts. The timestamp is an input of the query, as `input` is. A test can give a fixed timestamp:
+ * ```
+ * val rego = Rego(Builtins.stdlib, timestamps = InstantSource.fixed(Instant.parse("2026-01-01T00:00:00Z")))
+ * ```
+ *
+ * If [pure] is true, the engine rejects each impure builtin (see [Builtin.Impure]). Then the result of each query
+ * depends only on the policy, the input, the data and the timestamp, so a reader can reproduce it.
  */
-class Rego(builtins: Builtins = Builtins.NONE, private val metadataBlocks: MetadataBlocks = MetadataBlocks.ANNOTATIONS) {
+class Rego(
+    builtins: Builtins = Builtins.NONE,
+    private val metadataBlocks: MetadataBlocks = MetadataBlocks.ANNOTATIONS,
+    private val timestamps: InstantSource = InstantSource.system(),
+    pure: Boolean = false,
+) {
 
     /**
      * The builtins of the engine: the [builtins] that you give, and `rego.metadata.chain` and `rego.metadata.rule`.
@@ -37,9 +52,14 @@ class Rego(builtins: Builtins = Builtins.NONE, private val metadataBlocks: Metad
      * Thus these two builtins run only in a query, where they give an error, as in OPA.
      */
     val builtins = builtins + Builtins.of(
-        Builtin("rego.metadata.chain", Type.function(result = "chain" to Type.arrayOf(Type.ANY))) { outsideRule("rego.metadata.chain") },
-        Builtin("rego.metadata.rule", Type.function(result = "output" to Type.ANY)) { outsideRule("rego.metadata.rule") },
+        Builtin.Pure("rego.metadata.chain", Type.function(result = "chain" to Type.arrayOf(Type.ANY))) { outsideRule("rego.metadata.chain") },
+        Builtin.Pure("rego.metadata.rule", Type.function(result = "output" to Type.ANY)) { outsideRule("rego.metadata.rule") },
     )
+
+    init {
+        val impure = this.builtins.impure
+        require(!pure || impure.isEmpty()) { "a pure Rego cannot have impure builtins: ${impure.sorted().joinToString(", ")}" }
+    }
 
     private fun outsideRule(name: String): Nothing =
         throw BuiltinException("the $name function must only be called within the scope of a rule")
@@ -52,7 +72,7 @@ class Rego(builtins: Builtins = Builtins.NONE, private val metadataBlocks: Metad
      * (`rego4k-builtins-yaml`). With [MetadataBlocks.COMMENTS], a block stays a comment.
      */
     fun parse(name: RegoFileName, file: RegoFile): Module = when (metadataBlocks) {
-        MetadataBlocks.ANNOTATIONS -> RegoParser.parseModule(file.source, name.value, builtins)
+        MetadataBlocks.ANNOTATIONS -> RegoParser.parseModule(file.source, name.value, builtins, timestamps)
         MetadataBlocks.COMMENTS -> RegoParser.parseModuleWithoutAnnotations(file.source, name.value)
     }
 
@@ -81,7 +101,7 @@ class Rego(builtins: Builtins = Builtins.NONE, private val metadataBlocks: Metad
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
             fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false): List<Map<String, Value>> =
-                Evaluator(compiled, builtins, data).query(query, input, strictBuiltinErrors)
+                Evaluator(compiled, builtins, data).query(query, input, timestamps.instant(), strictBuiltinErrors)
         }
     }
 }

@@ -6,6 +6,7 @@ import rego4k.values.*
 import rego4k.yaml.yaml
 import rego4k.*
 import rego4k.builtins.Builtins
+import rego4k.stdlib.impure
 import rego4k.stdlib.stdlib
 import java.io.File
 import kotlin.random.Random
@@ -155,7 +156,7 @@ interface Runner { val label: String; fun open(c: BenchCase): Instance }
 
 class Rego4kRunner : Runner {
     override val label = "rego4k (${System.getProperty("java.vm.name")} ${System.getProperty("java.specification.version")})"
-    private val engine = Rego(Builtins.stdlib + Builtins.yaml)
+    private val engine = Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml)
     override fun open(c: BenchCase): Instance {
         val prepared = engine.compile(c.modules()).prepare("__r = $QUERY")
         val data = parseJson(c.dataJson)
