@@ -49,21 +49,38 @@ internal class Safety(val arity: (String) -> Int?) {
         val usage = HashMap<String, Int>()
         body.forEach { e -> mutableSetOf<String>().also { allVars(e, it) }.forEach { usage.merge(it, 1, Int::plus) } }
         while (remaining.isNotEmpty()) {
-            val idx = remaining.indexOfFirst { safeOutputs(it, bound, usage) != null }
-            if (idx < 0) {
+            val next = firstSafe(remaining, bound, usage) ?: withClosuresAsLocal { firstSafe(remaining, bound, usage) }
+            if (next == null) {
                 val unsafe = mutableSetOf<String>()
                 remaining.forEach { allVars(it, unsafe) }
                 unsafe.removeAll(bound)
                 val name = unsafe.filter { !it.startsWith("$") }.minOrNull() ?: unsafe.minOrNull() ?: "?"
                 throw RegoException(RegoException.UNSAFE_VAR, "var ${name.substringBefore('$')} is unsafe", remaining.first().location)
             }
-            val e = remaining.removeAt(idx)
-            outputs += safeOutputs(e, bound, usage)!!
+            val (e, vars) = next
+            remaining.remove(e)
+            outputs += vars
             out += e
         }
         val unsafeInHead = mutableSetOf<String>().also { s -> head.forEach { collectVars(it, s, includeClosures = false) } }.filterNot(bound)
         unsafeInHead.minOrNull()?.let { throw RegoException(RegoException.UNSAFE_VAR, "var ${it.substringBefore('\$')} is unsafe", body.firstOrNull()?.location) }
         return out
+    }
+
+    /** The first expression of [remaining] that is safe (see [safeOutputs]), and the vars that it binds. */
+    private fun firstSafe(remaining: List<Expr>, isBound: (String) -> Boolean, usage: Map<String, Int>): Pair<Expr, Set<String>>? =
+        remaining.firstNotNullOfOrNull { e -> safeOutputs(e, isBound, usage)?.let { e to it } }
+
+    /**
+     * Runs [f] with no body locals: each var of a closure or a nested body is then local to it. The order uses this only
+     * if no expression is safe otherwise. OPA's check ([rego4k.compiler.checks.safevars.UnsafeVars]) accepted the body
+     * before. Thus OPA has an order, for example for a closure that binds the vars of its own expression in a query:
+     * `[1 | data.d[x]] < input[x]`. As in OPA, the closure is evaluated with its vars unbound.
+     */
+    private fun <T> withClosuresAsLocal(f: () -> T): T {
+        val saved = bodyLocals
+        bodyLocals = emptySet()
+        try { return f() } finally { bodyLocals = saved }
     }
 
     /**

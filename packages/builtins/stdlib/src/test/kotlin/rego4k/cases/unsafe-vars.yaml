@@ -235,3 +235,37 @@ cases:
   query: "z := [\"b\"]; split(data.p.base[x], $\"{input}p{x}\", z)"
   want_error_code: rego_unsafe_var_error
   want_error: "var x is unsafe"
+# A closure can use the vars that a ref of its own expression binds, if the expression binds other vars too
+# ("closure-self" in reorderBodyForSafety). The rego package of OPA gives a query expression a var for its value. As
+# in OPA, the closure is evaluated with these vars unbound.
+- note: "unsafevars/a closure with the vars of its own expression, in a query"
+  data: {"d": [{"a": "k"}, {"a": "j"}]}
+  input: [{"k": 2}, 5]
+  query: "{data.d[x].a: 1 | true} < input[x]"
+  want_result: [{"x": 0}]
+- note: "unsafevars/a closure with the vars of its own expression and an output, in a rule"
+  data: {"d": [{"a": "k"}, {"a": "j"}]}
+  input: [{"k": 2}, 5]
+  modules:
+  - |
+    package p
+
+    r contains [x, z] if { lt([1 | data.d[x]], input[x], z) }
+  query: "x := data.p.r"
+  want_result: [{"x": [[0, true], [1, false]]}]
+- note: "unsafevars/a closure with only the vars of its own expression, in a rule"
+  data: {"d": [{"a": "k"}, {"a": "j"}]}
+  input: [{"k": 2}, 5]
+  modules:
+  - |
+    package p
+
+    s if { [1 | data.d[x]] < input[x] }
+  query: "x := data.p.s"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
+- note: "unsafevars/a closure without a binding of the vars of its own expression"
+  input: [{"k": 2}, 5]
+  query: "[1 | x] < input[x]"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var x is unsafe"
