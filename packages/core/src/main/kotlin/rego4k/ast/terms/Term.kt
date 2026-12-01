@@ -1,5 +1,8 @@
 package rego4k.ast.terms
 
+import rego4k.values.RegoText
+import rego4k.values.Str
+
 /**
  * A Rego term. A term is anything that can be an operand, from a literal to a comprehension.
  *
@@ -36,3 +39,26 @@ internal val Term.typeName: String
         is SetCompr -> "setcomprehension"
         is TemplateString -> "templatestring"
     }
+
+/**
+ * The term as Rego text, as OPA prints a term in an error, for example `input.users[0]` or `count(xs)`.
+ * [varText] gives the text of each var. A comprehension shows only its head, for example `[x | ...]`.
+ */
+fun Term.text(varText: (Var) -> String = { it.name }): String = when (this) {
+    is Var -> varText(this)
+    is Scalar -> RegoText.format(value)
+    is Ref -> head.text(varText) + path.joinToString("") { p ->
+        val v = (p as? Scalar)?.value
+        if (v is Str && IDENTIFIER.matches(v.value)) ".${v.value}" else "[${p.text(varText)}]"
+    }
+    is ArrayTerm -> items.joinToString(", ", "[", "]") { it.text(varText) }
+    is SetTerm -> if (items.isEmpty()) "set()" else items.joinToString(", ", "{", "}") { it.text(varText) }
+    is ObjectTerm -> entries.joinToString(", ", "{", "}") { (k, v) -> "${k.text(varText)}: ${v.text(varText)}" }
+    is Call -> refToName(op) + args.joinToString(", ", "(", ")") { it.text(varText) }
+    is ArrayCompr -> "[${head.text(varText)} | ...]"
+    is SetCompr -> "{${head.text(varText)} | ...}"
+    is ObjectCompr -> "{${key.text(varText)}: ${value.text(varText)} | ...}"
+    is TemplateString -> "\$\"...\""
+}
+
+private val IDENTIFIER = Regex("[a-zA-Z_][a-zA-Z0-9_]*")

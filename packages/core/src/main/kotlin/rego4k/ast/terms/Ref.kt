@@ -25,8 +25,10 @@ data class Ref(val head: Term, val path: List<Term>) : Term {
 /**
  * Returns the dotted name of a ref that has only a variable and string keys, for example a call operator.
  * Thus `data.lib.check` becomes `"data.lib.check"`, and `count` becomes `"count"`.
+ * Another ref has its [text], as OPA names it: the call `input[0](1)` has the operator `input[0]`. No function has such a name.
  */
-fun refToName(ref: Ref): String = buildString {
-    append((ref.head as Var).name)
-    ref.path.forEach { append('.').append(((it as Scalar).value as rego4k.values.Str).value) }
+fun refToName(ref: Ref): String {
+    val head = ref.head as? Var ?: return ref.text()
+    val keys = ref.path.map { ((it as? Scalar)?.value as? rego4k.values.Str)?.value ?: return ref.text() }
+    return (listOf(head.name) + keys).joinToString(".")
 }

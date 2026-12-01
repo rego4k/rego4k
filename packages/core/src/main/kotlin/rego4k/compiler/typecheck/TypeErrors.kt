@@ -6,8 +6,6 @@ import rego4k.ast.sources.Location
 import rego4k.ast.terms.*
 import rego4k.errors.RegoException
 import rego4k.types.Type
-import rego4k.values.RegoText
-import rego4k.values.Str
 
 // The type errors, with the messages of OPA. The first line of a message is the same as in OPA.
 
@@ -45,21 +43,6 @@ internal val Expr.errorLocation: Location? get() = location ?: ((kind as? TermEx
  * [t] as Rego text, as OPA prints a term in an error. A var that the compiler made stands for the term of [subjects] that it
  * replaces, and a local var shows its name without the unique suffix (`x$e0` is `x`).
  */
-internal fun text(t: Term, subjects: Map<String, Term>): String = when (t) {
-    is Var -> subjects[t.name]?.let { text(it, subjects) } ?: if (t.isWildcard) "_" else t.name.substringBefore('$').ifEmpty { "_" }
-    is Scalar -> RegoText.format(t.value)
-    is Ref -> text(t.head, subjects) + t.path.joinToString("") { p ->
-        val v = (p as? Scalar)?.value
-        if (v is Str && IDENTIFIER.matches(v.value)) ".${v.value}" else "[${text(p, subjects)}]"
-    }
-    is ArrayTerm -> t.items.joinToString(", ", "[", "]") { text(it, subjects) }
-    is SetTerm -> if (t.items.isEmpty()) "set()" else t.items.joinToString(", ", "{", "}") { text(it, subjects) }
-    is ObjectTerm -> t.entries.joinToString(", ", "{", "}") { (k, v) -> "${text(k, subjects)}: ${text(v, subjects)}" }
-    is Call -> refToName(t.op) + t.args.joinToString(", ", "(", ")") { text(it, subjects) }
-    is ArrayCompr -> "[${text(t.head, subjects)} | ...]"
-    is SetCompr -> "{${text(t.head, subjects)} | ...}"
-    is ObjectCompr -> "{${text(t.key, subjects)}: ${text(t.value, subjects)} | ...}"
-    is TemplateString -> "\$\"...\""
+internal fun text(t: Term, subjects: Map<String, Term>): String = t.text { v ->
+    subjects[v.name]?.let { text(it, subjects) } ?: if (v.isWildcard) "_" else v.name.substringBefore('$').ifEmpty { "_" }
 }
-
-private val IDENTIFIER = Regex("[a-zA-Z_][a-zA-Z0-9_]*")

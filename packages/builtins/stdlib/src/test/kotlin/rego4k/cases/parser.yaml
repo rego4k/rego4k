@@ -319,3 +319,24 @@ cases:
   query: "true"
   want_error_code: rego_parse_error
   want_error: "illegal byte-order mark"
+- note: "parser/any ref or composite can be the operator of a call"
+  query: "x := [t | t := rego.parse_module(\"a.rego\", \"package p\\nr if input[0](1)\\ns if [1](2)\").rules[_].body[0].terms]"
+  want_result: [{"x": [[{"type":"ref","value":[{"type":"var","value":"input"},{"type":"number","value":0}]},{"type":"number","value":1}],[{"type":"ref","value":[{"type":"array","value":[{"type":"number","value":1}]}]},{"type":"number","value":2}]]}]
+- note: "parser/a call of a ref with a number key is an undefined function"
+  modules:
+  - "package p\nr if input[0](1)\n"
+  query: "true"
+  want_error_code: rego_type_error
+  want_error: "test-0.rego:2: rego_type_error: undefined function input[0]"
+- note: "parser/a call of a ref with a key that is not a name is an undefined function"
+  modules:
+  - "package p\nr if input.x[\"a-b\"](1)\n"
+  query: "true"
+  want_error_code: rego_type_error
+  want_error: "test-0.rego:2: rego_type_error: undefined function input.x[\"a-b\"]"
+- note: "parser/a call of an array is an undefined function"
+  modules:
+  - "package p\ns if [1](2)\n"
+  query: "true"
+  want_error_code: rego_type_error
+  want_error: "test-0.rego:2: rego_type_error: undefined function [1]"

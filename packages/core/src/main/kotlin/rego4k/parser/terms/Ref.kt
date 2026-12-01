@@ -40,8 +40,10 @@ internal val Grammar.postfixTerm: Parser<Term> by parser {
             t = when (val sx = s.payload) {
                 is Suffix.Path -> if (t is Ref) t.append(sx.term) else Ref(t, listOf(sx.term))
                 is Suffix.Args -> {
-                    val op = callOperator(t) ?: return@Parser fail(cur, "call operator")
-                    if (op.path.isEmpty() && (op.head as Var).name == "set" && sx.args.isEmpty()) SetTerm(emptyList())
+                    // As in OPA, any term with a path can be an operator (`input[0](1)`), but args cannot come after a call.
+                    if (t is Call) break
+                    val op = t as? Ref ?: Ref(t, emptyList())
+                    if (op == Ref(Var("set"), emptyList()) && sx.args.isEmpty()) SetTerm(emptyList())
                     else Call(op, sx.args, location(input.offset))
                 }
             }
@@ -80,11 +82,4 @@ private val Grammar.suffix: Parser<Suffix> by parser {
         inOrder(char('['), space, ref { infixTerm }, space, token("]")).map { (_, _, key, _, _) -> Suffix.Path(key) },
         inOrder(char('('), space, commaList(ref { term }), space, token(")")).map { (_, _, args, _, _) -> Suffix.Args(args) },
     )
-}
-
-/** The function that `t(...)` calls: a variable, or a ref with only names in its path, such as `strings.count`. */
-private fun callOperator(t: Term): Ref? = when (t) {
-    is Var -> Ref(t, emptyList())
-    is Ref -> t.takeIf { t.head is Var && t.path.all { it is Scalar && it.value is Str } }
-    else -> null
 }
