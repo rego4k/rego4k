@@ -49,7 +49,7 @@ internal object X509 {
 
     /** OPA's `extendedCert`: the JSON of Go's `x509.Certificate`, with the text of each URI in `URIStrings`. */
     private fun certToValue(c: Certificate): Value =
-        c.value.with(Str("URIStrings"), if (c.uris.isEmpty()) Null else Arr(c.uris.map { Str(it.string()) }))
+        c.value.with(Str("URIStrings"), if (c.uris.isEmpty()) Null else Arr(c.uris.map { it.string() }))
 
     /** The Java certificates of the chain, for the verification. A certificate that Java cannot read fails the verification. */
     private fun javaCerts(certs: List<Certificate>): List<X509Certificate>? =

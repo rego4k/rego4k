@@ -54,7 +54,7 @@ internal object Encodings {
         }
     }
 
-    private fun queryUnescape(s: String): Str =
+    private fun queryUnescape(s: Str): Str =
         try { GoUrl.queryUnescape(s) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message!!) }
 
     val all = listOf(
@@ -70,7 +70,7 @@ internal object Encodings {
         Builtin("hex.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.bytes(0).joinToString("") { "%02x".format(it) }) },
         Builtin("hex.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> hexDecode(args.bytes(0)) },
         Builtin("urlquery.encode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(queryEscape(args.bytes(0))) },
-        Builtin("urlquery.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> queryUnescape(args.str(0)) },
+        Builtin("urlquery.decode", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> queryUnescape(args.strValue(0)) },
         Builtin("urlquery.encode_object", Type.function(Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING))), result = ScalarType.STRING)) { args ->
             val o = args.obj(0)
             val parts = ArrayList<String>()
@@ -87,7 +87,7 @@ internal object Encodings {
             Str(parts.joinToString("&"))
         },
         Builtin("urlquery.decode_object", Type.function(ScalarType.STRING, result = Type.objectOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING)))) { args ->
-            val query = try { GoUrl.parseQuery(args.str(0)) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message!!) }
+            val query = try { GoUrl.parseQuery(args.strValue(0)) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message!!) }
             Obj(query.map { (k, v) -> k to Arr(v) })
         },
         Builtin("json.marshal", Type.function(Type.ANY, result = ScalarType.STRING)) { args -> Str(JsonWriter.write(args[0]).toString()) },

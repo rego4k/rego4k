@@ -206,3 +206,20 @@ cases:
   query: 'x := base64.encode(glob.quote_meta(hex.decode("ff2a")))'
   want_result:
   - x: "/1wq"
+- note: "bytes/uri.parse gives the bytes of an escape such as %ff"
+  query: 'x := [{k: base64.encode(v) | some k, v in uri.parse("http://a/%ff")}, {k: base64.encode(v) | some k, v in uri.parse("http://a/#%ff")}]'
+  want_result:
+  - x: [{"hostname": "YQ==", "path": "L/8=", "raw_path": "LyVmZg==", "scheme": "aHR0cA=="}, {"fragment": "/w==", "hostname": "YQ==", "path": "Lw==", "raw_path": "Lw==", "scheme": "aHR0cA=="}]
+- note: "bytes/uri.parse keeps the bytes of the URL that are not UTF-8"
+  query: 'x := {k: base64.encode(v) | some k, v in uri.parse(concat("", ["http://", hex.decode("ff"), "/", hex.decode("fe"), "?", hex.decode("fd"), "#", hex.decode("fc")]))}'
+  want_result:
+  - x: {"fragment": "/A==", "hostname": "/w==", "path": "L/4=", "raw_path": "L/4=", "raw_query": "/Q==", "scheme": "aHR0cA=="}
+- note: "bytes/the messages of uri.parse quote the bytes"
+  query: 'x := uri.parse(concat("", ["http://a/%", hex.decode("ff")]))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "uri.parse: parse \"http://a/%\\xff\": invalid URL escape \"%\\xff\""
+- note: "bytes/uri.is_valid accepts bytes that are not UTF-8"
+  query: 'x := uri.is_valid(hex.decode("ff"))'
+  want_result:
+  - x: true

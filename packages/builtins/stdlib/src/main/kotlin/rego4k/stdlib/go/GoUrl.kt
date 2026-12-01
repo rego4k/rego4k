@@ -5,20 +5,24 @@ import rego4k.values.Str
 /**
  * A port of Go's `net/url.Parse`, for `uri.parse`, `providers.aws.sign_req` and the URIs of a certificate request.
  * It does not check the IP address in the brackets of a host, as Go's `netip.ParseAddr` does.
+ *
+ * As in Go, the parser reads bytes, and the parts of a URL can hold bytes that are not UTF-8, for example the path of
+ * `/%ff`. In this file, each `String` is a byte text: it has one char for each byte (ISO-8859-1). The functions of the
+ * API take and give a [Str].
  */
 internal object GoUrl {
     class UrlError(msg: String) : Exception(msg)
 
     class Url {
-        var scheme = ""; var opaque = ""; var host = ""; var path = ""; var rawPath = ""
-        var rawQuery = ""; var fragment = ""; var rawFragment = ""
+        var scheme = EMPTY; var opaque = EMPTY; var host = EMPTY; var path = EMPTY; var rawPath = EMPTY
+        var rawQuery = EMPTY; var fragment = EMPTY; var rawFragment = EMPTY
 
         /** Go's `User != nil`: the authority has a userinfo before an `@`. */
         var hasUser = false
 
         /** The user name of the userinfo, and its password or null if the userinfo has no `:`. */
-        var username = ""
-        var password: String? = null
+        var username = EMPTY
+        var password: Str? = null
 
         /** Go's `ForceQuery`: the URL ends with one `?`. */
         var forceQuery = false
@@ -26,27 +30,25 @@ internal object GoUrl {
         /** Go's `OmitHost`: the URL has a scheme and a path that starts with `/`, but no authority. */
         var omitHost = false
 
-        val hostname: String get() {
-            val (h, _) = splitHostPort(host)
-            return h
-        }
-        val port: String get() = splitHostPort(host).second
+        val hostname: Str get() = splitHostPort(host.byteText()).first.str()
+        val port: Str get() = splitHostPort(host.byteText()).second.str()
 
         /** Go's `URL.String`: the URL again as text, with the escapes of Go. */
-        fun string(): String {
+        fun string(): Str {
             val sb = StringBuilder()
-            if (scheme.isNotEmpty()) sb.append(scheme).append(':')
+            val host = host.byteText()
+            if (scheme.isNotEmpty()) sb.append(scheme.byteText()).append(':')
             if (opaque.isNotEmpty()) {
-                sb.append(opaque)
+                sb.append(opaque.byteText())
             } else {
                 if ((scheme.isNotEmpty() || host.isNotEmpty() || hasUser) && !(omitHost && host.isEmpty() && !hasUser)) {
                     if (host.isNotEmpty() || path.isNotEmpty() || hasUser) sb.append("//")
                     if (hasUser) {
-                        sb.append(escape(Str(username), USER))
-                        password?.let { sb.append(':').append(escape(Str(it), USER)) }
+                        sb.append(escape(username, USER))
+                        password?.let { sb.append(':').append(escape(it, USER)) }
                         sb.append('@')
                     }
-                    if (host.isNotEmpty()) sb.append(escape(Str(host), HOST))
+                    if (host.isNotEmpty()) sb.append(escape(this.host, HOST))
                 }
                 var escapedPath = escapedPath()
                 if (omitHost && host.isEmpty() && !hasUser && escapedPath.startsWith("//")) {
@@ -59,27 +61,45 @@ internal object GoUrl {
                 if (sb.isEmpty() && escapedPath.substringBefore('/').contains(':')) sb.append("./")
                 sb.append(escapedPath)
             }
-            if (forceQuery || rawQuery.isNotEmpty()) sb.append('?').append(rawQuery)
+            if (forceQuery || rawQuery.isNotEmpty()) sb.append('?').append(rawQuery.byteText())
             if (fragment.isNotEmpty()) sb.append('#').append(escapedFragment())
-            return sb.toString()
+            return sb.toString().str()
         }
 
         /** Go's `EscapedPath`: the raw path if it is a valid escape of the path. */
-        private fun escapedPath(): String = when {
-            rawPath.isNotEmpty() && validEncoded(rawPath, PATH) && runCatching { unescape(rawPath, PATH).value }.getOrNull() == path -> rawPath
-            path == "*" -> "*"
-            else -> escape(Str(path), PATH)
+        private fun escapedPath(): String {
+            val raw = rawPath.byteText()
+            return when {
+                raw.isNotEmpty() && validEncoded(raw, PATH) && runCatching { unescape(raw, PATH) }.getOrNull() == path -> raw
+                path.byteText() == "*" -> "*"
+                else -> escape(path, PATH)
+            }
         }
 
         /** Go's `EscapedFragment`: the raw fragment if it is a valid escape of the fragment. */
-        private fun escapedFragment(): String =
-            if (rawFragment.isNotEmpty() && validEncoded(rawFragment, FRAGMENT) && runCatching { unescape(rawFragment, FRAGMENT).value }.getOrNull() == fragment) rawFragment
-            else escape(Str(fragment), FRAGMENT)
+        private fun escapedFragment(): String {
+            val raw = rawFragment.byteText()
+            return if (raw.isNotEmpty() && validEncoded(raw, FRAGMENT) && runCatching { unescape(raw, FRAGMENT) }.getOrNull() == fragment) raw
+            else escape(fragment, FRAGMENT)
+        }
     }
+
+    private val EMPTY = Str("")
+
+    /** The byte text of the string: one char for each byte. */
+    private fun Str.byteText(): String = String(bytes(), Charsets.ISO_8859_1)
+
+    /** The string of the bytes of a byte text. */
+    private fun String.str(): Str = Str(toByteArray(Charsets.ISO_8859_1))
+
+    private fun Str.isNotEmpty() = value.isNotEmpty()
+
+    /** Go's `strconv.Quote` of the bytes of a byte text, for a message. */
+    private fun quote(s: String): String = GoStrconv.quote(s.toByteArray(Charsets.ISO_8859_1))
 
     /** Go's `validEncoded`: [s] has no byte that Go escapes in the [mode], except the sub-delimiters, `[`, `]` and `%`. */
     private fun validEncoded(s: String, mode: Int): Boolean =
-        s.toByteArray(Charsets.UTF_8).all { b -> b.toInt().toChar() in "!$&'()*+,;=:@[]%" || b >= 0 && !shouldEscape(b.toInt().toChar(), mode) }
+        s.all { c -> c in "!$&'()*+,;=:@[]%" || c.code < 0x80 && !shouldEscape(c, mode) }
 
     private fun splitHostPort(host: String): Pair<String, String> {
         var h = host
@@ -120,24 +140,25 @@ internal object GoUrl {
     private fun isHex(c: Char) = c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
 
     /** Go's `url.QueryUnescape`: each `%XX` becomes its byte and each `+` becomes a space. */
-    fun queryUnescape(s: String): Str = unescape(s, QUERY_COMPONENT)
+    fun queryUnescape(s: Str): Str = unescape(s.byteText(), QUERY_COMPONENT)
 
     /**
      * Go's `url.ParseQuery`: the values of each key, in the order of the query. A key with `;` is an error, but the
      * other keys are still read. An error in a later key does not replace the first error of an escape.
      */
-    fun parseQuery(query: String): Map<Str, List<Str>> {
+    fun parseQuery(query: Str): Map<Str, List<Str>> {
         val values = LinkedHashMap<Str, MutableList<Str>>()
         var error: UrlError? = null
-        for (part in if (query.isEmpty()) emptyList() else query.split('&')) {
+        val text = query.byteText()
+        for (part in if (text.isEmpty()) emptyList() else text.split('&')) {
             if (part.contains(';')) {
                 error = UrlError("invalid semicolon separator in query")
                 continue
             }
             if (part.isEmpty()) continue
             try {
-                val key = queryUnescape(part.substringBefore('='))
-                values.getOrPut(key) { ArrayList() } += queryUnescape(part.substringAfter('=', ""))
+                val key = unescape(part.substringBefore('='), QUERY_COMPONENT)
+                values.getOrPut(key) { ArrayList() } += unescape(part.substringAfter('=', ""), QUERY_COMPONENT)
             } catch (e: UrlError) {
                 if (error == null) error = e
             }
@@ -146,38 +167,35 @@ internal object GoUrl {
         return values
     }
 
-    /** Go's `unescape`. Its result can hold bytes that are not UTF-8, for example `%FF`. */
+    /** Go's `unescape` of the byte text [s]. */
     private fun unescape(s: String, mode: Int): Str {
-        val bytes = s.toByteArray(Charsets.UTF_8)
         var i = 0
-        while (i < bytes.size) {
-            val c = bytes[i].toInt().toChar()
-            if (c == '%') {
-                if (i + 2 >= bytes.size || !isHex(bytes[i + 1].toInt().toChar()) || !isHex(bytes[i + 2].toInt().toChar())) {
-                    throw UrlError("invalid URL escape ${GoStrconv.quote(bytes.copyOfRange(i, minOf(i + 3, bytes.size)))}")
+        while (i < s.length) {
+            if (s[i] == '%') {
+                if (i + 2 >= s.length || !isHex(s[i + 1]) || !isHex(s[i + 2])) {
+                    throw UrlError("invalid URL escape ${quote(s.substring(i, minOf(i + 3, s.length)))}")
                 }
-                val esc = String(bytes, i, 3, Charsets.UTF_8)
-                if (mode == HOST && Character.digit(bytes[i + 1].toInt().toChar(), 16) < 8 && esc != "%25")
-                    throw UrlError("invalid URL escape ${GoFmt.goQuote(esc)}")
+                val esc = s.substring(i, i + 3)
+                if (mode == HOST && Character.digit(s[i + 1], 16) < 8 && esc != "%25")
+                    throw UrlError("invalid URL escape ${quote(esc)}")
                 i += 3
             } else {
-                val b = bytes[i].toInt() and 0xff
-                if ((mode == HOST || mode == ZONE) && b < 0x80 && shouldEscape(b.toChar(), mode))
-                    throw UrlError("invalid character ${GoFmt.goQuote(b.toChar().toString())} in host name")
+                if ((mode == HOST || mode == ZONE) && s[i].code < 0x80 && shouldEscape(s[i], mode))
+                    throw UrlError("invalid character ${quote(s[i].toString())} in host name")
                 i++
             }
         }
-        val out = java.io.ByteArrayOutputStream()
+        val out = StringBuilder()
         i = 0
-        while (i < bytes.size) {
-            if (bytes[i] == '%'.code.toByte()) {
-                out.write(Integer.parseInt(String(bytes, i + 1, 2, Charsets.US_ASCII), 16)); i += 3
+        while (i < s.length) {
+            if (s[i] == '%') {
+                out.append(s.substring(i + 1, i + 3).toInt(16).toChar()); i += 3
             } else {
-                out.write(if (mode == QUERY_COMPONENT && bytes[i] == '+'.code.toByte()) ' '.code else bytes[i].toInt())
+                out.append(if (mode == QUERY_COMPONENT && s[i] == '+') ' ' else s[i])
                 i++
             }
         }
-        return Str(out.toByteArray())
+        return out.toString().str()
     }
 
     private fun escape(s: Str, mode: Int): String {
@@ -194,30 +212,30 @@ internal object GoUrl {
         r in 'a'..'z' || r in 'A'..'Z' || r in '0'..'9' || r in "-._:~!$&'()*+,;=%@" || r.code >= 0x80
     }
 
-    private fun parseHost(scheme: String, host: String): String {
+    private fun parseHost(scheme: String, host: String): Str {
         val openBracket = host.lastIndexOf('[')
         if (openBracket > 0) throw UrlError("invalid IP-literal")
         if (openBracket == 0) {
             val i = host.lastIndexOf(']')
             if (i < 0) throw UrlError("missing ']' in host")
             val colonPort = host.substring(i + 1)
-            if (!validOptionalPort(colonPort)) throw UrlError("invalid port ${GoFmt.goQuote(colonPort)} after host")
+            if (!validOptionalPort(colonPort)) throw UrlError("invalid port ${quote(colonPort)} after host")
             val zone = host.substring(0, i).indexOf("%25")
             if (zone >= 0) {
                 val h1 = unescape(host.substring(0, zone), HOST)
                 val h2 = unescape(host.substring(zone, i), ZONE)
                 val h3 = unescape(host.substring(i), HOST)
-                return h1.value + h2.value + h3.value
+                return Str.join(listOf(h1, h2, h3))
             }
         } else {
             // A host of an http or https URL can have only one colon. Other hosts can be lists, for example of databases.
             val i = if (scheme == "http" || scheme == "https") host.indexOf(':') else host.lastIndexOf(':')
             if (i != -1) {
                 val colonPort = host.substring(i)
-                if (!validOptionalPort(colonPort)) throw UrlError("invalid port ${GoFmt.goQuote(colonPort)} after host")
+                if (!validOptionalPort(colonPort)) throw UrlError("invalid port ${quote(colonPort)} after host")
             }
         }
-        return unescape(host, HOST).value
+        return unescape(host, HOST)
     }
 
     private fun getScheme(raw: String): Pair<String, String> {
@@ -233,57 +251,59 @@ internal object GoUrl {
         return "" to raw
     }
 
-    fun parse(raw: String): Url {
+    fun parse(url: Str): Url {
+        val raw = url.byteText()
         val hash = raw.indexOf('#')
         val u = if (hash >= 0) raw.substring(0, hash) else raw
         val frag = if (hash >= 0) raw.substring(hash + 1) else ""
-        val url = try { parseNoFrag(u) } catch (e: UrlError) { throw UrlError("parse ${GoFmt.goQuote(u)}: ${e.message}") }
+        val parsed = try { parseNoFrag(u) } catch (e: UrlError) { throw UrlError("parse ${quote(u)}: ${e.message}") }
         if (frag.isNotEmpty()) {
-            val fragment = try { unescape(frag, FRAGMENT) } catch (e: UrlError) { throw UrlError("parse ${GoFmt.goQuote(raw)}: ${e.message}") }
-            url.fragment = fragment.value
-            url.rawFragment = if (escape(fragment, FRAGMENT) == frag) "" else frag
+            val fragment = try { unescape(frag, FRAGMENT) } catch (e: UrlError) { throw UrlError("parse ${quote(raw)}: ${e.message}") }
+            parsed.fragment = fragment
+            parsed.rawFragment = if (escape(fragment, FRAGMENT) == frag) EMPTY else frag.str()
         }
-        return url
+        return parsed
     }
 
     private fun parseNoFrag(raw: String): Url {
         if (raw.any { it.code < 0x20 || it.code == 0x7f }) throw UrlError("net/url: invalid control character in URL")
         val url = Url()
-        if (raw == "*") { url.path = "*"; return url }
+        if (raw == "*") { url.path = Str("*"); return url }
         var (scheme, rest) = getScheme(raw)
-        url.scheme = scheme.lowercase()
+        val lowerScheme = scheme.lowercase()
+        url.scheme = lowerScheme.str()
         if (rest.endsWith("?") && rest.count { it == '?' } == 1) { url.forceQuery = true; rest = rest.dropLast(1) }
         else {
             val q = rest.indexOf('?')
-            if (q >= 0) { url.rawQuery = rest.substring(q + 1); rest = rest.substring(0, q) }
+            if (q >= 0) { url.rawQuery = rest.substring(q + 1).str(); rest = rest.substring(0, q) }
         }
         if (!rest.startsWith("/")) {
-            if (url.scheme.isNotEmpty()) { url.opaque = rest; return url }
+            if (lowerScheme.isNotEmpty()) { url.opaque = rest.str(); return url }
             val seg = rest.substringBefore('/')
             if (seg.contains(':')) throw UrlError("first path segment in URL cannot contain colon")
         }
-        if ((url.scheme.isNotEmpty() || !rest.startsWith("///")) && rest.startsWith("//")) {
+        if ((lowerScheme.isNotEmpty() || !rest.startsWith("///")) && rest.startsWith("//")) {
             var authority = rest.substring(2)
             rest = ""
             val slash = authority.indexOf('/')
             if (slash >= 0) { rest = authority.substring(slash); authority = authority.substring(0, slash) }
             val at = authority.lastIndexOf('@')
-            url.host = parseHost(url.scheme, authority.substring(at + 1))
+            url.host = parseHost(lowerScheme, authority.substring(at + 1))
             if (at >= 0) {
                 val userinfo = authority.substring(0, at)
                 if (!validUserinfo(userinfo)) throw UrlError("net/url: invalid userinfo")
                 // The user name and the password are unescaped separately.
-                val parts = userinfo.split(":", limit = 2).map { unescape(it, USER).value }
+                val parts = userinfo.split(":", limit = 2).map { unescape(it, USER) }
                 url.username = parts[0]
                 url.password = parts.getOrNull(1)
                 url.hasUser = true
             }
-        } else if (url.scheme.isNotEmpty() && rest.startsWith("/")) {
+        } else if (lowerScheme.isNotEmpty() && rest.startsWith("/")) {
             url.omitHost = true
         }
         val path = unescape(rest, PATH)
-        url.path = path.value
-        url.rawPath = if (escape(path, PATH) == rest) "" else rest
+        url.path = path
+        url.rawPath = if (escape(path, PATH) == rest) EMPTY else rest.str()
         return url
     }
 }

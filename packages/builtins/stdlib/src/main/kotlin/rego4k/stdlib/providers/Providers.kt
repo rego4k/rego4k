@@ -41,7 +41,7 @@ internal object Providers {
             req["headers"]?.let { if (it !is Obj) throw typeError(0, it, "object") }
             val badReq = listOf("url", "method").filter { req[it] !is Str }
             if (badReq.isNotEmpty()) throw OperandTypeException("operand 1 invalid values for required request parameters(s): ${stringSet(badReq)}")
-            val url = try { GoUrl.parse((req["url"] as Str).value) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message ?: "invalid url") }
+            val url = try { GoUrl.parse(req["url"] as Str) } catch (e: GoUrl.UrlError) { throw BuiltinException(e.message ?: "invalid url") }
             val disablePayloadSigning = when (val d = cfg["disable_payload_signing"]) {
                 null -> false
                 is Bool -> d.value
@@ -73,12 +73,12 @@ internal object Providers {
             val amzDate = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").format(now)
             val date = DateTimeFormatter.ofPattern("yyyyMMdd").format(now)
             headers["x-amz-date"] = mutableListOf(amzDate); awsHeaders["x-amz-date"] = amzDate
-            headers["host"] = mutableListOf(url.host); awsHeaders["host"] = url.host
+            headers["host"] = mutableListOf(url.host.value); awsHeaders["host"] = url.host.value
 
             val canonical = StringBuilder()
             canonical.append(method).append('\n')
-            canonical.append(url.rawPath.ifEmpty { url.path }).append('\n')
-            canonical.append(url.rawQuery).append('\n')
+            canonical.append((if (url.rawPath.value.isEmpty()) url.path else url.rawPath).value).append('\n')
+            canonical.append(url.rawQuery.value).append('\n')
             for ((k, v) in headers) canonical.append(k).append(':').append(v.joinToString(",")).append('\n')
             canonical.append('\n')
             val signedHeaders = headers.keys.joinToString(";")

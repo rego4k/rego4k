@@ -45,17 +45,17 @@ private fun ia5(data: ByteArray): String? = if (data.all { it >= 0 }) String(dat
 
 /** The URL of a URI, with the checks of crypto/x509. */
 private fun parseUri(uri: String): GoUrl.Url {
-    val url = try { GoUrl.parse(uri) } catch (e: GoUrl.UrlError) { throw X509Error("x509: cannot parse URI ${GoFmt.goQuote(uri)}: ${e.message}") }
-    if (url.host.isNotEmpty() && !domainNameValid(url.host, false)) throw X509Error("x509: cannot parse URI ${GoFmt.goQuote(uri)}: invalid domain")
+    val url = try { GoUrl.parse(Str(uri)) } catch (e: GoUrl.UrlError) { throw X509Error("x509: cannot parse URI ${GoFmt.goQuote(uri)}: ${e.message}") }
+    if (url.host.value.isNotEmpty() && !domainNameValid(url.host.value, false)) throw X509Error("x509: cannot parse URI ${GoFmt.goQuote(uri)}: invalid domain")
     return url
 }
 
 /** The JSON of Go's `url.URL`. `User` is an object without fields, or null. */
 internal fun uriValue(url: GoUrl.Url): Value =
     Obj.of(
-        "Scheme" to Str(url.scheme), "Opaque" to Str(url.opaque), "User" to if (url.hasUser) Obj.EMPTY else Null, "Host" to Str(url.host),
-        "Path" to Str(url.path), "RawPath" to Str(url.rawPath), "OmitHost" to Bool(url.omitHost), "ForceQuery" to Bool(url.forceQuery),
-        "RawQuery" to Str(url.rawQuery), "Fragment" to Str(url.fragment), "RawFragment" to Str(url.rawFragment),
+        "Scheme" to url.scheme, "Opaque" to url.opaque, "User" to if (url.hasUser) Obj.EMPTY else Null, "Host" to url.host,
+        "Path" to url.path, "RawPath" to url.rawPath, "OmitHost" to Bool(url.omitHost), "ForceQuery" to Bool(url.forceQuery),
+        "RawQuery" to url.rawQuery, "Fragment" to url.fragment, "RawFragment" to url.rawFragment,
     )
 
 /**
