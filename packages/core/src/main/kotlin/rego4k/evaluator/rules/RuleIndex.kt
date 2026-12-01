@@ -2,7 +2,6 @@ package rego4k.evaluator.rules
 
 import rego4k.ast.Rule
 import rego4k.compiler.compiled.CompiledRule
-import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.terms
 import rego4k.evaluator.Evaluator
@@ -10,8 +9,9 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.documents.baseDoc
 import rego4k.evaluator.documents.indexTerm
 import rego4k.evaluator.documents.meets
-import rego4k.parser.body
-import rego4k.values.Num
+import rego4k.values.Arr
+import rego4k.values.Obj
+import rego4k.values.SetV
 import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.values.index
@@ -21,93 +21,28 @@ import rego4k.values.index
 
 /**
  * Returns true if OPA's rule index keeps [branch] (a rule or an `else` branch) as a candidate, in [ctx], for a
- * function call with [args] (null for a rule). The evaluator supports the conditions that the index of OPA reads from
- * an expression of the body without `with` and `not`:
- * - `ref = value`, `value = ref`, `ref == value` and `ref := value`, with a constant value: the ref must have this value.
- * - `x := ref` or `x = ref`, and a ref alone: the ref must be defined. Then x is a name of the ref.
- * - A ref in an arg of a call: the ref must be defined, because OPA moves it into `x = ref` (see [movedRefs]).
- * - `x := value`: x is a name of the constant value.
+ * function call with [args] (null for a rule). [RefIndices] reads the conditions of the body. For each ref, the
+ * value of the ref must satisfy one of its conditions (see [admits]).
  *
- * A ref is `input` or `data` with a path of constants (OPA does not index a ref to rules), an arg of the function, or
- * a name of such a ref. A rule with a `print` call is always a candidate, because OPA must not lose its output.
- * An excluded rule cannot succeed, so the index changes only which errors occur.
+ * A rule with a `print` call is always a candidate, because OPA must not lose its output. An excluded rule cannot
+ * succeed, so the index changes only which errors occur.
+ *
+ * The evaluator does not copy the order of the levels of OPA's trie. If a ref has more than one value and one of
+ * them is a composite, OPA does not examine the refs of the levels below that ref. The evaluator examines them.
  *
  * ```rego
  * allow if {
  *     1 / 0 == 1
- *     input.role == "admin"
+ *     input.role in ["admin", "owner"]
  * }
  * # With input.role = "user", OPA does not evaluate the rule, so the error of 1 / 0 does not occur.
  * ```
  */
 internal fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value>?, ctx: Ctx): Boolean {
     if (branch.terms().any { it is Call && it.opName == "print" }) return true
-    val names = HashMap<String, IndexRef>()
-    val constants = HashMap<String, Value>()
-    fun indexRef(t: Term): IndexRef? = when (t) {
-        is Var -> names[t.name] ?: branch.head.args?.indexOf(t)?.takeIf { it >= 0 }?.let { IndexRef("args", listOf(Num(it))) }
-            ?: if (t.name == "input" || t.name == "data") indexRef(Ref(t, emptyList())) else null
-        is Ref -> {
-            val head = (t.head as? Var)?.name ?: return null
-            val path = t.path.map { p -> (p as? Scalar)?.value ?: (p as? Var)?.let { v -> constants[v.name] } ?: return null }
-            when (head) {
-                "input", "data" -> IndexRef(head, path).takeIf { head == "input" || !isVirtual(path) }
-                else -> names[head]?.let { IndexRef(it.root, it.path + path) }
-            }
-        }
-        else -> null
-    }
-    fun constant(t: Term): Value? = (t as? Scalar)?.value ?: (t as? Var)?.let { constants[it.name] }
-    for (e in branch.body) {
-        val t = (e.kind as? TermExpr)?.term ?: continue
-        if (e.with.isNotEmpty()) continue
-        if (t is Ref) {
-            val ref = indexRef(t)
-            if (ref != null && !holds(ref, null, args, ctx)) return false
-            continue
-        }
-        if (t !is Call) continue
-        if (movedRefs(t).any { moved -> indexRef(moved)?.let { !holds(it, null, args, ctx) } == true }) return false
-        if (t.args.size != 2 || t.opName !in EQUALITIES) continue
-        for ((a, b) in listOf(t.args[0] to t.args[1], t.args[1] to t.args[0])) {
-            val ref = indexRef(a)
-            val value = constant(b)
-            if (ref != null && value != null) {
-                if (!holds(ref, value, args, ctx)) return false
-                break
-            }
-            if (ref != null && b is Var) {
-                if (!holds(ref, null, args, ctx)) return false
-                if (t.opName != "equal") names.putIfAbsent(b.name, ref)
-                break
-            }
-            if (a is Var && b is Scalar && t.opName != "equal") constants[a.name] = b.value
-        }
-    }
-    return true
-}
-
-private val EQUALITIES = setOf("eq", "assign", "equal")
-
-/**
- * The refs of the call [t] that OPA moves into expressions of their own, `__localN__ = ref` (`rewriteDynamics`), before
- * its index reads the body. Thus each of these refs must be defined. They are the refs in the args of a call, in
- * composites too, but not in closures. An operand of an equality that is a ref stays, but the refs in its path move.
- * The equalities are `=` and `:=`, and also `==` in a module, because OPA makes it `=` there.
- */
-private fun movedRefs(t: Call): List<Ref> {
-    val out = mutableListOf<Ref>()
-    fun moved(term: Term) {
-        when (term) {
-            is Ref -> { term.path.forEach(::moved); out += term }
-            is ArrayTerm -> term.items.forEach(::moved)
-            is SetTerm -> term.items.forEach(::moved)
-            is ObjectTerm -> term.entries.forEach { (k, v) -> moved(k); moved(v) }
-            else -> {}
-        }
-    }
-    for (arg in t.args) if (t.opName in EQUALITIES && arg is Ref) arg.path.forEach(::moved) else moved(arg)
-    return out
+    val indices = RefIndices(branch.head.args, ::isVirtual)
+    branch.body.forEach(indices::update)
+    return indices.entries.groupBy { it.ref }.all { (ref, entries) -> admits(ref, entries, args, ctx) }
 }
 
 /**
@@ -119,27 +54,67 @@ internal fun Evaluator.candidates(rules: List<CompiledRule>, args: List<Value>?,
     rules.map { r -> r.elseChain.filter { indexKeeps(it, args, ctx) } }.filter { it.isNotEmpty() }
 
 /**
- * A ref that the index reads: its [root] and its [path]. The root is `input`, `data`, or `args` for the args of a
- * function call. For example, `x.a` with the first arg x is `args[0].a` (OPA's `FunctionArgRootDocument`).
+ * Returns true if the value at [ref] in [ctx], for a function call with [args], satisfies the [conditions] of a
+ * branch: it is defined, and if a condition has a value, it satisfies one such condition. As OPA's index does, it
+ * does not evaluate a lazy `with` value (see [indexTerm]).
  */
-private class IndexRef(val root: String, val path: List<Value>)
+private fun Evaluator.admits(ref: IndexRef, conditions: List<RefIndex>, args: List<Value>?, ctx: Ctx): Boolean {
+    val found = if (ctx.lazyOverrides.any { it.root == ref.root && meets(it.path, ref.path) }) {
+        indexTerm(ref.root, ref.path, ctx)
+    } else {
+        when (ref.root) {
+            "data" -> baseDoc(ref.path, ctx)
+            "input" -> ref.path.fold(ctx.input) { v, key -> v?.index(key) }
+            else -> ref.path.drop(1).fold(args?.get(ref.path.first().toString().toInt())) { v, key -> v?.index(key) }
+        }?.let(::Scalar)
+    } ?: return false
+    val values = conditions.filter { it.value != null }
+    return values.isEmpty() || values.any { it.admits(found) }
+}
+
+/** Returns true if the value [found] satisfies this condition, which has a value. */
+private fun RefIndex.admits(found: Term): Boolean =
+    if (member) elements(found).any { scalarOf(it) == scalarOf(value!!) } else matches(found, value!!)
 
 /**
- * Returns true if [ref] is defined in [ctx], for a function call with [args], and if [value] is not null, if [ref] has
- * [value]. As OPA's index does, it does not evaluate a lazy `with` value (see [indexTerm]).
+ * Returns true if [found] matches [pattern], as a lookup in OPA's trie does:
+ * - A scalar matches an equal scalar.
+ * - An array matches an array of the same size. Each scalar item must be equal. Another item matches any item.
+ * - An object or a set matches any value.
  */
-private fun Evaluator.holds(ref: IndexRef, value: Value?, args: List<Value>?, ctx: Ctx): Boolean {
-    if (ctx.lazyOverrides.any { it.root == ref.root && meets(it.path, ref.path) }) {
-        val term = indexTerm(ref.root, ref.path, ctx) ?: return false
-        return value == null || (term as? Scalar)?.value == value
+private fun matches(found: Term, pattern: Term): Boolean {
+    val items = items(pattern)
+    if (items != null) {
+        val foundItems = items(found) ?: return false
+        return foundItems.size == items.size && items.indices.all { i -> scalarOf(items[i])?.let { it == scalarOf(foundItems[i]) } ?: true }
     }
-    val found = when (ref.root) {
-        "data" -> baseDoc(ref.path, ctx)
-        "input" -> ref.path.fold(ctx.input) { v, key -> v?.index(key) }
-        else -> ref.path.drop(1).fold(args?.get(ref.path.first().toString().toInt())) { v, key -> v?.index(key) }
-    } ?: return false
-    return value == null || found == value
+    val scalar = scalarOf(pattern) ?: return true
+    return scalarOf(found) == scalar
 }
+
+/** The items of [t] if it is an array, as terms. */
+private fun items(t: Term): List<Term>? = when (t) {
+    is ArrayTerm -> t.items
+    is Scalar -> (t.value as? Arr)?.items?.map(::Scalar)
+    else -> null
+}
+
+/** The elements of [t] if it is a collection: the items of an array or a set, or the values of an object. */
+private fun elements(t: Term): List<Term> = when (t) {
+    is ArrayTerm -> t.items
+    is SetTerm -> t.items
+    is ObjectTerm -> t.entries.map { it.second }
+    is Scalar -> when (val v = t.value) {
+        is Arr -> v.items.map(::Scalar)
+        is SetV -> v.map(::Scalar)
+        is Obj -> v.entries.map { Scalar(it.value) }
+        else -> emptyList()
+    }
+    else -> emptyList()
+}
+
+/** The value of [t] if it is a scalar (null, a boolean, a number or a string). */
+internal fun scalarOf(t: Term): Value? = (t as? Scalar)?.value?.takeIf { it !is Arr && it !is Obj && it !is SetV }
 
 /** Returns true if the data path [path] has rules, so OPA does not index it (`TreeNode.isVirtual`). */
 private fun Evaluator.isVirtual(path: List<Value>): Boolean {

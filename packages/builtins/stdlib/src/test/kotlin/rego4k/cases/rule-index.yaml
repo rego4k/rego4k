@@ -627,3 +627,205 @@ cases:
   query: "x := data.p.r2"
   strict_error: true
   want_result: [{"x": true}]
+- note: "rule-index/membership/a ref in a collection excludes a rule"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; input.a in ["x", "y"] }
+  input: {"a": "z"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/membership/a ref in a collection keeps a rule"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; input.a in ["x", "y"] }
+  input: {"a": "y"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/membership/the values of one ref are alternatives"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; input.a == "x"; input.a in ["y"] }
+  input: {"a": "y"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/membership/a ref in a collection with a ref is not indexed"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; input.a in [input.b, "x"] }
+  input: {"a": "z", "b": "w"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/membership/a local with a constant collection"
+  modules:
+  - |
+    package p
+
+    r if { xs := ["x"]; 1 / 0 == 1; input.a in xs }
+  input: {"a": "z"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/membership/an array in a collection must have the same scalars"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; input.a in [[1, "b"]] }
+  input: {"a": [1, "c"]}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/membership/an object in a collection admits each value"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; input.a in [{"k": 1}] }
+  input: {"a": "z"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/membership/the values of an object are the members"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; input.a in {"k": "x"} }
+  input: {"a": "k"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/membership/a constant in an input collection that does not hold it"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; "a" in input.xs }
+  input: {"xs": ["b"]}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/membership/a constant in the values of an input object"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; "a" in input.xs }
+  input: {"xs": {"k": "a"}}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/membership/a constant in an input value that is not a collection"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; "a" in input.xs }
+  input: {"xs": "a"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/membership/a local loses its ref when the ref gets a value"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; x := input.a; x == "x"; x in ["y"] }
+  input: {"a": "y"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/membership/an arg in a collection"
+  modules:
+  - |
+    package p
+
+    f(x) if { 1 / 0 == 1; x in ["a"] }
+  query: "x := data.p.f(\"b\")"
+  strict_error: true
+  want_result: []
+- note: "rule-index/membership/a constant in an arg is not indexed"
+  modules:
+  - |
+    package p
+
+    g(x) if { 1 / 0 == 1; "a" in x }
+  query: "x := data.p.g([\"b\"])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/membership/a ref in a base data collection is not indexed"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; input.a in data.d.xs }
+  data: {"d": {"xs": ["q"]}}
+  input: {"a": "z"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/membership/a ref in an empty collection must be defined"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; input.a in [] }
+  input: {"a": "z"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/membership/input in a collection"
+  modules:
+  - |
+    package p
+
+    r if { 1 / 0 == 1; input in ["x"] }
+  input: "z"
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/membership/an excluded rule does not report a conflict (g11-4177)"
+  modules:
+  - |
+    package p
+
+    q contains [] if { `if` = data.lib.util.r0; "if" in data.d }
+  - |
+    package lib.util
+
+    r0 := input[1][0]
+    r0 := "p"
+  data: {"d": {"xs": "b"}}
+  input: [false, ["a.b"]]
+  query: "[] = data.p.q[_]"
+  want_result: []
+- note: "rule-index/membership/a ref in the values of an object with a ref key (g11-2106)"
+  modules:
+  - |
+    package lib.util
+
+    r1["b"] := ["a"] if { net.cidr_intersects($"a", data.d.b.b); data.d.c[0] in {data.d.b.b: -0} }
+  data: {"d": {"c": [3], "b": {"b": "q"}}}
+  query: "glob.match(\"a\\\\\", data.lib.util.r1[i1], data.d.b.b, j1)"
+  strict_error: true
+  want_result: []
