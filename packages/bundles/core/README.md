@@ -38,6 +38,10 @@ YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [
 
   For example, OPA reports a module outside the roots before a bad `wasm` entry. `Bundle.read` reports the `wasm` entry,
   because it does not parse modules. The parser needs the builtins of a `Rego`, and `Bundle.read` has no `Rego`.
+- **Wasm modules in tree shaking.** A shaken bundle keeps each `policy.wasm` with no change. rego4k does not compile Rego
+  to WebAssembly, so it cannot make a smaller wasm module. Also, the manifest of the shaken bundle names each wasm module,
+  and OPA rejects a bundle without the wasm modules that its manifest names. Thus the hash of a shaken bundle changes
+  when a `policy.wasm` changes, also if the change has no effect on the entrypoints.
 
 ## Why it is a separate module
 
