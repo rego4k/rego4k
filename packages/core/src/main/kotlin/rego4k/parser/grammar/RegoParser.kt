@@ -30,5 +30,6 @@ object RegoParser {
     fun parseModule(source: String, file: String = "module.rego", builtins: Builtins = Builtins.NONE): Module =
         Grammar(file, source).parseModule(builtins)
 
-    fun parseQuery(source: String): Body = Grammar("query", source).run { parseAll(body) }
+    /** Parses a query. As in OPA, a query has no file name, so its errors give the row and the column: `1:5: ...`. */
+    fun parseQuery(source: String): Body = Grammar("", source).run { parseAll(body) }
 }

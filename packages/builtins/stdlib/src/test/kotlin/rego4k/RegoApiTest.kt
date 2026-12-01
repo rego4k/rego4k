@@ -79,6 +79,12 @@ class RegoApiTest {
         val e = assertThrows<RegoException> { policy.query("1 = \"a\"") }
         assertEquals("match error", e.message)
         assertEquals("\tleft  : number\n\tright : string", e.details)
-        assertEquals("query:1: rego_type_error: match error\n\tleft  : number\n\tright : string", e.fullMessage)
+        assertEquals("1:1: rego_type_error: match error\n\tleft  : number\n\tright : string", e.fullMessage)
+    }
+
+    @Test
+    fun `an error in a query gives the row and the column, as in OPA`() {
+        val e = assertThrows<RegoException> { policy.query("x := 1; [y, z] == [1, x]") }
+        assertEquals("1:9: rego_unsafe_var_error: var y is unsafe", e.fullMessage)
     }
 }
