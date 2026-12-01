@@ -117,3 +117,6 @@ cases:
   query: "true"
   want_error_code: rego_parse_error
   want_error: "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `title:<x` into ast.rawAnnotation\n  Hint: on line 3, symbol(s) ['<'] immediately following a key/value separator ':' is not a legal yaml space character"
+- note: "annotation-fields/rego.parse_module does not read METADATA blocks"
+  query: "x := object.keys(rego.parse_module(\"a.rego\", \"package p\\n# METADATA\\n# scope: banana\\n# title: t\\nr := 1\\n\").rules[0])"
+  want_result: [{"x":["body","head"]}]

@@ -30,6 +30,12 @@ object RegoParser {
     fun parseModule(source: String, file: String = "module.rego", builtins: Builtins = Builtins.NONE): Module =
         Grammar(file, source).parseModule(builtins)
 
+    /**
+     * Parses a module, but not its `# METADATA` blocks: they stay comments, as in OPA's `ast.ParseModule`.
+     * Thus a block with an error is not a parse error. `rego.parse_module` uses this function.
+     */
+    fun parseModuleWithoutAnnotations(source: String, file: String): Module = Grammar(file, source).parseModule(null)
+
     /** Parses a query. As in OPA, a query has no file name, so its errors give the row and the column: `1:5: ...`. */
     fun parseQuery(source: String): Body = Grammar("", source).run { parseAll(body) }
 }

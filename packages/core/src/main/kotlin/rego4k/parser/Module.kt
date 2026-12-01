@@ -30,8 +30,11 @@ import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
 
-/** Parses the source text as a module: `package`, then imports and rules. `# METADATA` blocks become annotations. */
-internal fun Grammar.parseModule(builtins: Builtins): Module {
+/**
+ * Parses the source text as a module: `package`, then imports and rules. If [builtins] is not null, the `# METADATA` blocks
+ * become annotations (see [rego4k.parser.grammar.RegoParser.parseModule]). If it is null, the blocks stay comments.
+ */
+internal fun Grammar.parseModule(builtins: Builtins?): Module {
     val start = space.parse(Input(src, if (src.startsWith('\uFEFF')) 1 else 0))!!.nextInput
     if (keyword("package").parse(start) == null) missingPackage(start.offset)
     var packageSpan: Span? = null
@@ -40,13 +43,13 @@ internal fun Grammar.parseModule(builtins: Builtins): Module {
     }
     val (ref, statements) = parseAll(inOrder(pkg, zeroOrMore(inOrder(space, statement).map { (_, s) -> s }))).let { (ref, s) -> ref to s.flatten() }
     // A rule of a more body has no span and no annotations. The block above the statement belongs to the first rule.
-    val annotations = annotations(listOf(packageSpan!!) + statements.filter { it !is Rule || it.span != null }, builtins)
+    val annotations: Map<Any, List<Annotations.Block>> = builtins?.let { annotations(listOf(packageSpan!!) + statements.filter { it !is Rule || it.span != null }, it) } ?: emptyMap()
     checkImportNames(statements.filterIsInstance<Import>())
     return Module(
         pkg = ref,
         imports = statements.filterIsInstance<Import>(),
         rules = statements.filterIsInstance<Rule>().map { r -> annotations[r]?.let { withAnnotations(r, it.map { b -> annotation(b, "rule") }) } ?: r },
-        annotations = annotations[packageSpan].orEmpty().map { annotation(it, "package") },
+        annotations = annotations[packageSpan!!].orEmpty().map { annotation(it, "package") },
         packageSpan = packageSpan,
     )
 }
