@@ -1,4 +1,4 @@
-package rego4k.bundles.shaking
+package rego4k.bundles.shaking.datafiles
 
 import rego4k.encodings.JsonReader
 import rego4k.values.Str

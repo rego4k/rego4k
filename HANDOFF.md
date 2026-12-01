@@ -118,8 +118,9 @@ The modules are:
     The users hash the shaken bundles, so a change to unreachable code must not change the bytes.
     - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
       The walk uses a stack of iterators, not a recursion, so a long chain of rules does not overflow the stack.
-    - `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its comments, and the imports that it uses.
-    - `ShakenData.kt` keeps only the reachable data.
+    - `modules/` makes the shaken modules. `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its
+      comments, and the imports that it uses. `MetadataBlocks.kt` and `MetadataChains.kt` keep the `# METADATA` blocks that the kept rules need.
+    - `datafiles/` makes the shaken data files. They keep only the reachable data.
   - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
     A golden test fixes the hash of one bundle, because users keep these hashes.

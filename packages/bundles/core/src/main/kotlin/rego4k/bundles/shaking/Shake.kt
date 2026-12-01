@@ -4,8 +4,9 @@ import rego4k.Rego
 import rego4k.errors.RegoException
 import rego4k.bundles.Bundle
 import rego4k.bundles.errors.BundleException
-import rego4k.bundles.files.DataFile
-import rego4k.bundles.files.DataFileName
+import rego4k.bundles.shaking.datafiles.shakenDataFile
+import rego4k.bundles.shaking.modules.chainPackageDeclarations
+import rego4k.bundles.shaking.modules.shakenSource
 
 /**
  * A bundle with only the rules and the data that the [entrypoints] can reach. An entrypoint is a path in the data document,
@@ -27,7 +28,7 @@ import rego4k.bundles.files.DataFileName
  * - Each module that has a reachable rule. It keeps the source text of the reachable rules and their comments,
  *   the `package` declaration, and the imports that the kept rules use. See [shakenSource].
  * - Each data file that has reachable data, with only the reachable data. If the file has only reachable data,
- *   its text does not change. If not, a JSON file keeps the original text of each reachable value (see [shakenJson]),
+ *   its text does not change. If not, a JSON file keeps the original text of each reachable value (see [rego4k.bundles.shaking.datafiles.shakenJson]),
  *   and a YAML file gets the reachable data again, as YAML.
  * - The `.manifest` and each wasm module, with no change. rego4k cannot shake a wasm module.
  *
@@ -78,22 +79,3 @@ private fun Bundle.check(rego: Rego) {
 
 private fun List<String>.startsWith(prefix: List<String>) = size >= prefix.size && subList(0, prefix.size) == prefix
 
-/**
- * The data file with only the data at [dataPaths], or null if it has none.
- * A JSON file keeps the original text of the kept values. A YAML file gets the kept data again, as YAML.
- */
-private fun shakenDataFile(rego: Rego, name: DataFileName, file: DataFile, dataPaths: Set<List<String>>): DataFile? {
-    val dir = name.dataPath
-    val relative = dataPaths.mapNotNull { p ->
-        when {
-            dir.startsWith(p) -> emptyList()
-            p.startsWith(dir) -> p.drop(dir.size)
-            else -> null
-        }
-    }
-    if (relative.isEmpty()) return null
-    if (relative.any { it.isEmpty() }) return file
-    val document = file.document(name, rego)
-    return if (name.isJson) shakenJson(file.text, relative)?.let { DataFile(it) }
-    else shakenData(document, relative)?.let { DataFile.yaml(it, rego) }
-}
