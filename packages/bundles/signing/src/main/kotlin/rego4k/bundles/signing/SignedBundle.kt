@@ -4,6 +4,7 @@ import rego4k.Rego
 import rego4k.bundles.Bundle
 import rego4k.bundles.archives.BundleArchive
 import rego4k.bundles.errors.BundleException
+import rego4k.bundles.files.isRootFile
 import rego4k.bundles.signing.config.VerificationConfig
 import rego4k.bundles.signing.files.FileInfo
 import rego4k.bundles.signing.files.Glob
@@ -19,7 +20,8 @@ import java.nio.file.Path
  * Reads signed bundles, as OPA does with a `signing` configuration. It verifies the signature in `.signatures.json`,
  * then it checks the digest of each file of the bundle:
  * - Each file must be in the signature, with the same digest, unless [VerificationConfig.excludeFiles] excludes it.
- *   This includes the files that a [Bundle] ignores, for example `policy.wasm`.
+ *   This includes the files that a [Bundle] ignores, for example `README.md`. As in OPA, the name of a file in the
+ *   signature is its path in the archive without a `/` at the start (see `BundleArchive`).
  * - Each file in the signature must be in the bundle.
  * - A path can have only one file. If a tar archive has a second entry with the path of a signed file, the signature
  *   does not include the second entry, as in OPA.
@@ -45,9 +47,9 @@ object SignedBundle {
 
     /** Verifies the [files] of a bundle, with their paths, and returns the bundle. */
     fun verify(files: List<Pair<String, ByteArray>>, config: VerificationConfig, rego: Rego): Bundle {
-        val (signatureFiles, contents) = files.partition { (path, _) -> path == SIGNATURES_FILE }
+        val (signatureFiles, contents) = files.partition { (path, _) -> isRootFile(path, SIGNATURES_FILE) }
         if (signatureFiles.size > 1) throw BundleException("bundle contains multiple signatures files: ${signatureFiles.joinToString(" and ") { "\"${it.first}\"" }}")
-        val bundle = Bundle.of(contents.filter { (path, _) -> Bundle.isBundleFile(path) }.map { (path, content) -> path to String(content) })
+        val bundle = Bundle.of(contents)
         val signatures = signatureFiles.singleOrNull()?.let { Signatures.parse(String(it.second)) }
         if (signatures == null) {
             if (config.signatureRequired) throw BundleException("bundle missing $SIGNATURES_FILE file")
@@ -61,7 +63,8 @@ object SignedBundle {
 
     private fun checkFiles(files: List<Pair<String, ByteArray>>, signed: MutableMap<String, FileInfo>, config: VerificationConfig, rego: Rego) {
         val excluded = config.excludeFiles.map { Glob(it) }
-        for ((path, content) in files) {
+        for ((archivePath, content) in files) {
+            val path = archivePath.removePrefix("/")
             if (excluded.any { it.matches(path) }) {
                 signed.remove(path)
                 continue

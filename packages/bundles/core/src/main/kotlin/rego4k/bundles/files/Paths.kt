@@ -25,7 +25,7 @@ internal fun cleanPath(path: String): String {
  * If [path] has the name [name] in an other directory, for example `x/.manifest`, this function throws a
  * [BundleException], as OPA does.
  */
-internal fun isRootFile(path: String, name: String): Boolean {
+fun isRootFile(path: String, name: String): Boolean {
     if (path.substringAfterLast('/') != name) return false
     if (cleanPath("/$path") != "/$name") throw BundleException("bundle file \"$path\" must be at the bundle root")
     return true

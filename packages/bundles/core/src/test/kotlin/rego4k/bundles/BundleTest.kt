@@ -6,6 +6,7 @@ import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.inputStream
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -134,5 +135,67 @@ class BundleTest {
     fun `two manifests at the same path are an error, as in OPA`() {
         val e = assertThrows<BundleException> { Bundle.read(ByteArrayInputStream(archive(".manifest" to "{}", ".manifest" to "{}"))) }
         assertEquals("bundle contains multiple manifest files: \".manifest\" and \".manifest\"", e.message)
+    }
+
+    private fun wasmManifest(roots: String, vararg entries: Pair<String, String>) =
+        """{$roots"wasm": [${entries.joinToString { (entrypoint, module) -> """{"entrypoint": "$entrypoint", "module": "$module"}""" }}]}"""
+
+    /** The `opa inspect` command of OPA 1.23.0 gives these messages. */
+    private fun wasmError(vararg files: Pair<String, String>) = assertThrows<BundleException> { Bundle.read(ByteArrayInputStream(archive(*files))) }.message
+
+    /** OPA uses the name of the tar entry with no change: `policy.wasm` is not `/policy.wasm`. */
+    @Test
+    fun `a wasm entry of the manifest must name a wasm module of the bundle, as in OPA`() {
+        Bundle.read(ByteArrayInputStream(archive("/policy.wasm" to "x", ".manifest" to wasmManifest("", "p/a" to "/policy.wasm"))))
+        Bundle.read(ByteArrayInputStream(archive("./x/policy.wasm" to "x", ".manifest" to wasmManifest("", "p/a" to "./x/policy.wasm"))))
+        assertEquals(
+            "manifest references wasm module '/policy.wasm' but the module file does not exist",
+            wasmError("policy.wasm" to "x", ".manifest" to wasmManifest("", "p/a" to "/policy.wasm")),
+        )
+        assertEquals(
+            "manifest references wasm module 'other.wasm' but the module file does not exist",
+            wasmError("other.wasm" to "x", ".manifest" to wasmManifest("", "p/a" to "other.wasm")),
+        )
+    }
+
+    @Test
+    fun `the entrypoint of a wasm entry must be under a root, as in OPA`() {
+        Bundle.read(ByteArrayInputStream(archive("policy.wasm" to "x", ".manifest" to wasmManifest(""""roots": ["p/a"], """, "p/a/b" to "policy.wasm"))))
+        for (entrypoint in listOf("p", "p/ab", "/p/a/b")) assertEquals(
+            "manifest roots [p/a] do not permit '$entrypoint' entrypoint for wasm module 'policy.wasm'",
+            wasmError("policy.wasm" to "x", ".manifest" to wasmManifest(""""roots": ["p/a"], """, entrypoint to "policy.wasm")),
+        )
+    }
+
+    @Test
+    fun `two wasm entries with the same entrypoint are an error, as in OPA`() {
+        assertEquals(
+            "entrypoint 'p/a' cannot be used by more than one wasm module",
+            wasmError("policy.wasm" to "x", "x/policy.wasm" to "y", ".manifest" to wasmManifest("", "p/a" to "policy.wasm", "p/a" to "x/policy.wasm")),
+        )
+    }
+
+    /** OPA reads each entrypoint as a path with URL escapes, for example `p/a%2Fb`. */
+    @Test
+    fun `an entrypoint with a bad URL escape is an error, as in OPA`() {
+        Bundle.read(ByteArrayInputStream(archive("policy.wasm" to "x", ".manifest" to wasmManifest("", "p/a%2Fb" to "policy.wasm"))))
+        for ((entrypoint, escape) in listOf("p/%zz" to "%zz", "p/%" to "%", "%4/p" to "%4")) assertEquals(
+            "failed to parse wasm module entrypoint '$entrypoint': invalid URL escape \"$escape\"",
+            wasmError("policy.wasm" to "x", ".manifest" to wasmManifest("", entrypoint to "policy.wasm")),
+        )
+    }
+
+    /** `opa build -t wasm` writes the paths `/policy.wasm` and `/.manifest`. A bundle directory gives the path `/policy.wasm`. */
+    @Test
+    fun `a bundle keeps its wasm modules and writes them again`(@TempDir dir: Path) {
+        val wasm = byteArrayOf(0, 97, 115, 109, -1)
+        val manifest = wasmManifest("", "p/a" to "/policy.wasm").toByteArray()
+        val archive = ByteArrayOutputStream().also { BundleArchive.write(listOf("/policy.wasm" to wasm, "/.manifest" to manifest), it) }.toByteArray()
+        val bundle = Bundle.read(ByteArrayInputStream(archive))
+        assertArrayEquals(wasm, bundle.wasmModules.getValue("/policy.wasm").bytes)
+        assertEquals(bundle, Bundle.read(ByteArrayInputStream(bytes(bundle))))
+        dir.resolve("policy.wasm").writeBytes(wasm)
+        dir.resolve(".manifest").writeBytes(manifest)
+        assertEquals(bundle, Bundle.read(dir))
     }
 }

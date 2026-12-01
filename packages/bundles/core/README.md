@@ -17,6 +17,9 @@ val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
 val shaken = bundle.shake(Rego(Builtins.stdlib + Builtins.yaml), "authz/allow")
 ```
 
+A bundle can have `policy.wasm` files, as `opa build -t wasm` writes them. rego4k does not run them, but it keeps them,
+and it checks the `wasm` entries of the manifest as OPA does.
+
 YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [`rego4k-builtins-yaml`](../../builtins/yaml/README.md).
 
 ## Gaps

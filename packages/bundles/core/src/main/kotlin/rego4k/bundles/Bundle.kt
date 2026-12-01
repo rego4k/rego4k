@@ -13,6 +13,7 @@ import rego4k.bundles.files.DataFile
 import rego4k.bundles.files.DataFileName
 import rego4k.bundles.files.Manifest
 import rego4k.bundles.files.Roots
+import rego4k.bundles.files.WasmModule
 import rego4k.bundles.files.isRootFile
 import rego4k.values.*
 import java.io.InputStream
@@ -26,13 +27,14 @@ import java.nio.file.Path
  * - `data.json`, `data.yaml` or `data.yml`: a data document. The directory of the file is its path in `data`.
  *   For example, the document in `roles/admin/data.json` is `data.roles.admin`.
  * - `.manifest`, at the root: a JSON object, for example with the `revision` and the `roots` of the bundle.
+ * - `policy.wasm`: a wasm module. rego4k does not run it, but it checks the `wasm` entries of the manifest, as OPA does.
  *
- * [read] ignores all other files, for example `policy.wasm`. These bundles cause a [BundleException]:
+ * [read] ignores all other files. These bundles cause a [BundleException]:
  * - A module with v0 Rego, by `rego_version` or `file_rego_versions` of the manifest. rego4k reads only Rego v1.
  * - A signed bundle (`.signatures.json`), because [read] cannot verify it. Use `SignedBundle.read` of `rego4k-bundles-signing`.
  * - A delta bundle (`patch.json`). It is a change to the data of a bundle that a running OPA has. rego4k has no such state.
  *
- * The bundle keeps the original text of each file. [write] writes it with no change.
+ * The bundle keeps the original bytes of each file. [write] writes them with no change.
  * A tar archive can have two data files at the same path. As OPA does, the bundle keeps both, and [data] merges them.
  *
  * ```
@@ -48,6 +50,8 @@ data class Bundle(
     /** The data files at each path, in the order of the archive. A path has more than one file only if a tar archive has two entries with that path. */
     val dataFiles: Map<DataFileName, List<DataFile>> = emptyMap(),
     val manifest: Manifest? = null,
+    /** The `policy.wasm` files, by their path in the archive, with no change: for example `/policy.wasm` (see [BundleArchive]). */
+    val wasmModules: Map<String, WasmModule> = emptyMap(),
 ) {
     /**
      * The data document: the data files, each at the path of its directory.
@@ -78,26 +82,28 @@ data class Bundle(
     val roots: Roots get() = manifest?.roots ?: Roots.ALL
 
     /** Writes the bundle as a `.tar.gz` file. The same bundle always gives the same bytes. */
-    fun write(out: OutputStream) = BundleArchive.write(files().map { (path, text) -> path to text.toByteArray() }, out)
+    fun write(out: OutputStream) = BundleArchive.write(files(), out)
 
     /** Writes the files of the bundle as an uncompressed tar archive. The same bundle always gives the same bytes. */
-    internal fun writeTar(out: OutputStream) = Tar.write(files().map { (path, text) -> path to text.toByteArray() }, out)
+    internal fun writeTar(out: OutputStream) = Tar.write(files(), out)
 
-    /** The text of each file of the bundle, with its path. [of] makes the same bundle from them. */
-    fun files(): List<Pair<String, String>> =
-        modules.map { (name, file) -> name.value to file.source } +
-            dataFiles.flatMap { (name, files) -> files.map { name.value to it.text } } +
-            listOfNotNull(manifest?.let { Manifest.FILE_NAME to it.text })
+    /** The bytes of each file of the bundle, with its path. [of] makes the same bundle from them. */
+    fun files(): List<Pair<String, ByteArray>> =
+        modules.map { (name, file) -> name.value to file.source.toByteArray() } +
+            dataFiles.flatMap { (name, files) -> files.map { name.value to it.text.toByteArray() } } +
+            listOfNotNull(manifest?.let { Manifest.FILE_NAME to it.text.toByteArray() }) +
+            wasmModules.map { (path, module) -> path to module.bytes }
 
     companion object {
         /** Reads a bundle from a `.tar.gz` file. A signed bundle causes a [BundleException]: see [of]. */
-        fun read(input: InputStream): Bundle = of(text(BundleArchive.read(input)))
+        fun read(input: InputStream): Bundle = of(BundleArchive.read(input))
 
         /** Reads a bundle from a directory. A signed bundle causes a [BundleException]: see [of]. */
-        fun read(dir: Path): Bundle = of(text(BundleArchive.read(dir)))
+        fun read(dir: Path): Bundle = of(BundleArchive.read(dir))
 
         /**
-         * The bundle of the [files], with their paths. It ignores the files that rego4k does not use, for example `policy.wasm`.
+         * The bundle of the [files], with their paths. It ignores the files that rego4k does not use, for example `README.md`.
+         * The bundle removes `./` and `/` at the start of the path of a module or a data file, but not of a wasm module.
          * A signed bundle (`.signatures.json`) causes a [BundleException], because this function cannot verify it.
          * To read a signed bundle, use `rego4k-bundles-signing`. A delta bundle (`patch.json`) also causes a [BundleException].
          *
@@ -106,38 +112,31 @@ data class Bundle(
          * as in `opa build`. `opa eval` and the OPA server keep only the last module, because they find a module by its path.
          * rego4k does not copy them, because then a module that is in the bundle has no effect, and no message tells the user.
          */
-        fun of(files: List<Pair<String, String>>): Bundle {
+        fun of(files: List<Pair<String, ByteArray>>): Bundle {
             for ((path, _) in files) {
                 if (isRootFile(path, ".signatures.json")) throw BundleException("$path: to read a signed bundle, verify it with rego4k-bundles-signing")
                 if (isRootFile(path, "patch.json")) throw BundleException("delta bundles are not supported: $path")
             }
             val manifests = files.filter { (path, _) -> isRootFile(path, Manifest.FILE_NAME) }
             if (manifests.size > 1) throw BundleException("bundle contains multiple manifest files: ${manifests.joinToString(" and ") { "\"${it.first}\"" }}")
-            val manifest = manifests.singleOrNull()?.let { Manifest(it.second) }
-            val modules = files.filter { (path, _) -> path.endsWith(".rego") }
+            val manifest = manifests.singleOrNull()?.let { Manifest(String(it.second)) }
+            val wasmModules = files.filter { (path, _) -> path.substringAfterLast('/') == WasmModule.FILE_NAME }.associate { (path, bytes) -> path to WasmModule(bytes) }
+            manifest?.checkWasm(wasmModules.keys)
+            val modules = files.filter { (path, _) -> path.endsWith(".rego") }.map { (path, bytes) -> normalize(path) to String(bytes) }
             for ((path, _) in modules) {
                 if (manifest?.regoVersion(path) == 0L) throw BundleException("v0 Rego is not supported. rego4k supports only Rego v1: $path")
             }
             modules.groupingBy { it.first }.eachCount().entries.firstOrNull { it.value > 1 }?.let { throw BundleException("duplicate module URL: ${it.key}") }
             return Bundle(
                 modules = modules.associate { (path, text) -> RegoFileName(path) to RegoFile(text) },
-                dataFiles = files.filter { (path, _) -> DataFileName.isDataFile(path) }.groupBy({ DataFileName(it.first) }, { DataFile(it.second) }),
+                dataFiles = files.filter { (path, _) -> DataFileName.isDataFile(path) }.groupBy({ DataFileName(normalize(it.first)) }, { DataFile(String(it.second)) }),
                 manifest = manifest,
+                wasmModules = wasmModules,
             )
         }
 
-        /** The text of the files that [of] reads. Other files can be binary, for example `policy.wasm`. */
-        private fun text(files: List<Pair<String, ByteArray>>): List<Pair<String, String>> =
-            files.filter { (path, _) -> isBundleFile(path) }.map { (path, content) -> path to String(content) }
-
-        /**
-         * True if [of] reads the file at [path]: a module, a data file or the manifest. Also true for `.signatures.json`
-         * and `patch.json`, so that [of] can reject them.
-         */
-        fun isBundleFile(path: String): Boolean {
-            val name = path.substringAfterLast('/')
-            return name == Manifest.FILE_NAME || name.endsWith(".rego") || DataFileName.isDataFile(path) || name == ".signatures.json" || name == "patch.json"
-        }
+        /** The path without `./` and `/` at the start. `opa build` writes paths such as `/data.json`. */
+        private fun normalize(path: String) = path.removePrefix("./").removePrefix("/")
 
         /** [data] with the document of [name] at the path of its directory. Two objects merge. Other values at the same path are a conflict. */
         private fun merge(data: Obj, name: DataFileName, document: Value): Obj =

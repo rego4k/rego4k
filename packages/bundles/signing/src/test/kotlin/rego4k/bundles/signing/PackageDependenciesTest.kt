@@ -16,6 +16,7 @@ class PackageDependenciesTest {
      * - `rego4k`, `values` and `encodings`: the engine (for YAML), the values, and the JSON of tokens and structured files.
      * - `bundles`, `bundles.archives` and `bundles.errors`: the bundle, its raw files, and `BundleException`.
      * - `bundles.gojson`: `GoStruct`, to read `.signatures.json` and the JWT payload as OPA reads them into Go structs.
+     * - `bundles.files`: `isRootFile`, to find `.signatures.json` at the root of the bundle, as OPA does.
      */
     @Test
     fun `the module uses only these packages of rego4k`() {
@@ -24,7 +25,7 @@ class PackageDependenciesTest {
                 resideOutsideOfPackage("rego4k..").or(
                     resideInAnyPackage(
                         "rego4k.bundles.signing..", "rego4k", "rego4k.values..", "rego4k.encodings..",
-                        "rego4k.bundles", "rego4k.bundles.archives..", "rego4k.bundles.errors..", "rego4k.bundles.gojson..",
+                        "rego4k.bundles", "rego4k.bundles.archives..", "rego4k.bundles.errors..", "rego4k.bundles.gojson..", "rego4k.bundles.files..",
                     ),
                 ),
             )

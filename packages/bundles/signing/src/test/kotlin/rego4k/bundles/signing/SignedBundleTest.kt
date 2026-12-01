@@ -81,7 +81,7 @@ class SignedBundleTest {
 
     @Test
     fun `verifies a signed bundle directory`(@TempDir dir: Path) {
-        for ((path, content) in files("RS256")) dir.resolve(path).apply { parent.createDirectories() }.writeBytes(content)
+        for ((path, content) in files("RS256")) dir.resolve(path.removePrefix("/")).apply { parent.createDirectories() }.writeBytes(content)
         assertEquals(Bool.TRUE, allowed(SignedBundle.read(dir, verification("RS256"), rego)))
     }
 
@@ -111,7 +111,7 @@ class SignedBundleTest {
     @Test
     fun `an RSA key with less than 1024 bits is an error, as in Go`() {
         val insecure = "crypto/rsa: 512-bit keys are insecure (see https://go.dev/pkg/crypto/rsa#hdr-Minimum_key_size)"
-        val sign = assertThrows<BundleException> { Bundle.of(listOf("a.rego" to "package a\n")).writeSigned(ByteArrayOutputStream(), SigningConfig(key("rsa512-private.pem")), rego) }
+        val sign = assertThrows<BundleException> { Bundle.of(listOf("a.rego" to "package a\n".toByteArray())).writeSigned(ByteArrayOutputStream(), SigningConfig(key("rsa512-private.pem")), rego) }
         assertEquals("failed to sign payload with RS256: $insecure", sign.message)
         val verify = assertThrows<BundleException> { SignedBundle.verify(files("RS256"), VerificationConfig(mapOf("default" to KeyConfig(key("rsa512-private.pem")))), rego) }
         assertEquals("failed to verify JWT signature: $insecure", verify.message)
@@ -119,7 +119,7 @@ class SignedBundleTest {
 
     @Test
     fun `signs with each kind of private key that OPA reads`() {
-        val bundle = Bundle.of(listOf("a.rego" to "package a\n"))
+        val bundle = Bundle.of(listOf("a.rego" to "package a\n".toByteArray()))
         for ((pem, algorithm, public) in listOf(
             Triple("rsa-private-pkcs1.pem", "RS256", "rsa-public.pem"),
             Triple("ec256-private-sec1.pem", "ES256", "ec256-public.pem"),
@@ -144,14 +144,14 @@ class SignedBundleTest {
 
     @Test
     fun `a file that changed after the signature fails`() {
-        val files = files("RS256").with("authz/policy.rego", "package authz\n\nallow := true\n")
+        val files = files("RS256").with("/authz/policy.rego", "package authz\n\nallow := true\n")
         val e = assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }
         assertEquals(true, e.message!!.startsWith("authz/policy.rego: digest mismatch"))
     }
 
     @Test
     fun `a JSON file keeps its digest when only its whitespace and key order change`() {
-        val files = files("RS256").with("data.json", "{ \"roles\" : {\"admin\": {\"users\": [\"alice\"]}}, \"limits\": {\"max\": 3} }")
+        val files = files("RS256").with("/data.json", "{ \"roles\" : {\"admin\": {\"users\": [\"alice\"]}}, \"limits\": {\"max\": 3} }")
         SignedBundle.verify(files, verification("RS256"), rego)
     }
 
@@ -165,23 +165,30 @@ class SignedBundleTest {
     /** OPA 1.23.0 gives the same message. The first entry uses the digest in the signature. */
     @Test
     fun `a second file at the path of a signed file is not in the signature, as in OPA`() {
-        val files = files("RS256") + ("data.json" to "{}".toByteArray())
+        val files = files("RS256") + ("/data.json" to "{}".toByteArray())
         assertEquals("file data.json not included in bundle signature", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
     }
 
     @Test
     fun `two signatures files are an error, as in OPA`() {
-        val files = files("RS256").let { it + it.single { (path, _) -> path == SignedBundle.SIGNATURES_FILE } }
+        val files = files("RS256").let { it + it.single { (path, _) -> path == "/${SignedBundle.SIGNATURES_FILE}" } }
         val e = assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }
-        assertEquals("bundle contains multiple signatures files: \".signatures.json\" and \".signatures.json\"", e.message)
+        assertEquals("bundle contains multiple signatures files: \"/.signatures.json\" and \"/.signatures.json\"", e.message)
     }
 
     /** OPA cannot verify a file at the same path as another file, because the signature has one digest for each path. */
     @Test
     fun `a bundle with two data files at the same path cannot be signed`() {
-        val bundle = Bundle.of(listOf("data.json" to """{"a": 1}""", "data.json" to """{"b": 2}"""))
+        val bundle = Bundle.of(listOf("data.json" to """{"a": 1}""".toByteArray(), "data.json" to """{"b": 2}""".toByteArray()))
         val e = assertThrows<BundleException> { bundle.writeSigned(ByteArrayOutputStream(), SigningConfig(key("rsa-private.pem")), rego) }
         assertEquals("OPA cannot verify a signed bundle with two files at the path data.json", e.message)
+    }
+
+    /** As OPA does, the reader removes only a `/` at the start of a path to find the file in the signature. */
+    @Test
+    fun `a file at a path that starts with dot and slash is not in the signature, as in OPA`() {
+        val files = files("RS256").without("/data.json") + ("./data.json" to files("RS256").single { it.first == "/data.json" }.second)
+        assertEquals("file ./data.json not included in bundle signature", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
     }
 
     @Test
@@ -193,13 +200,13 @@ class SignedBundleTest {
 
     @Test
     fun `each file in the signature must be in the bundle`() {
-        val e = assertThrows<BundleException> { SignedBundle.verify(files("RS256").without("data.json"), verification("RS256"), rego) }
+        val e = assertThrows<BundleException> { SignedBundle.verify(files("RS256").without("/data.json"), verification("RS256"), rego) }
         assertEquals("file(s) [data.json] specified in bundle signatures but not found in the target bundle", e.message)
     }
 
     @Test
     fun `a bundle with no signature fails, unless the signature is optional`() {
-        val files = files("RS256").without(SignedBundle.SIGNATURES_FILE)
+        val files = files("RS256").without("/${SignedBundle.SIGNATURES_FILE}")
         assertEquals("bundle missing .signatures.json file", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
         SignedBundle.verify(files, verification("RS256").copy(signatureRequired = false), rego)
     }
@@ -213,7 +220,7 @@ class SignedBundleTest {
     @Test
     fun `a signatures file with no signatures and no plugin is the same as no file`() {
         for (text in listOf("{}", "null", """{"signatures": null, "plugin": ""}""")) {
-            val files = files("RS256").with(SignedBundle.SIGNATURES_FILE, text)
+            val files = files("RS256").with("/${SignedBundle.SIGNATURES_FILE}", text)
             assertEquals("bundle missing .signatures.json file", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
             SignedBundle.verify(files, verification("RS256").copy(signatureRequired = false), rego)
         }
@@ -227,7 +234,7 @@ class SignedBundleTest {
             """{"signatures": "x"}""" to "json: cannot unmarshal string into Go struct field SignaturesConfig.signatures of type []string",
             """{"signatures": [1]}""" to "json: cannot unmarshal number into SignaturesConfig.signatures.0 of type string",
         )) {
-            val files = files("RS256").with(SignedBundle.SIGNATURES_FILE, text)
+            val files = files("RS256").with("/${SignedBundle.SIGNATURES_FILE}", text)
             assertEquals("bundle load failed on signatures decode: $message", assertThrows<BundleException> { SignedBundle.verify(files, verification("RS256"), rego) }.message)
         }
     }

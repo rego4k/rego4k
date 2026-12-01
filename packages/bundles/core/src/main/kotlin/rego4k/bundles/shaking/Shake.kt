@@ -29,7 +29,7 @@ import rego4k.bundles.files.DataFileName
  * - Each data file that has reachable data, with only the reachable data. If the file has only reachable data,
  *   its text does not change. If not, a JSON file keeps the original text of each reachable value (see [shakenJson]),
  *   and a YAML file gets the reachable data again, as YAML.
- * - The `.manifest`, with no change.
+ * - The `.manifest` and each wasm module, with no change. rego4k cannot shake a wasm module.
  *
  * The shaken bundle does not depend on code or data that the [entrypoints] cannot reach. Thus a change to unreachable code
  * does not change the bytes of the shaken bundle, and its hash shows only changes to the behaviour of the [entrypoints].
@@ -60,7 +60,7 @@ fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
         shakenSource(modules.getValue(name), module, kept[name].orEmpty(), keepPackage = name in packageDeclarations)?.let { name to it }
     }.toMap()
     val shakenDataFiles = dataFiles.mapValues { (name, files) -> files.mapNotNull { shakenDataFile(rego, name, it, reachability.dataPaths) } }.filterValues { it.isNotEmpty() }
-    return Bundle(shakenModules, shakenDataFiles, manifest).also { it.check(rego) }
+    return Bundle(shakenModules, shakenDataFiles, manifest, wasmModules).also { it.check(rego) }
 }
 
 /**

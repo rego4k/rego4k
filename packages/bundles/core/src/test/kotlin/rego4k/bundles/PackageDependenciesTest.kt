@@ -35,7 +35,7 @@ class PackageDependenciesTest {
      * - `errors`: `BundleException`.
      * - `archives`: the `.tar.gz` format.
      * - `gojson`: `GoStruct`, a JSON object as Go reads it into a struct. OPA reads the manifest and the signatures in this way.
-     * - `files`: the kinds of file in a bundle: `DataFileName`, `DataFile` and `Manifest`.
+     * - `files`: the kinds of file in a bundle: `DataFileName`, `DataFile`, `Manifest` and `WasmModule`.
      * - `bundles`: `Bundle`. It reads and writes the files of a bundle.
      * - `shaking`: tree shaking. It makes a smaller `Bundle` from a `Bundle`.
      * - `hashing`: the hash of the contents of a `Bundle`.

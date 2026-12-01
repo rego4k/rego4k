@@ -26,10 +26,12 @@ import java.io.OutputStream
  * the signature has one digest for each path.
  */
 fun Bundle.writeSigned(out: OutputStream, config: SigningConfig, rego: Rego) {
-    val files = files().map { (path, text) -> path to text.toByteArray() }
+    val files = files()
     files.groupingBy { it.first }.eachCount().entries.firstOrNull { it.value > 1 }
         ?.let { throw BundleException("OPA cannot verify a signed bundle with two files at the path ${it.key}") }
-    val infos = files.map { (path, content) -> FileInfo(path, fileDigest(path, content, HashAlgorithm.SHA256, rego).hex(), HashAlgorithm.SHA256.text) }
+    val infos = files.map { (path, content) ->
+        FileInfo(path.removePrefix("/"), fileDigest(path, content, HashAlgorithm.SHA256, rego).hex(), HashAlgorithm.SHA256.text)
+    }
     val signer = config.signer ?: JwtSigner
     val signatures = Signatures(listOf(signer.sign(infos, config)), signer.name)
     BundleArchive.write(files + (SignedBundle.SIGNATURES_FILE to signatures.text().toByteArray()), out)

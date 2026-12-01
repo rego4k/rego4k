@@ -45,6 +45,26 @@ value class Manifest(val text: String) {
     fun regoVersion(path: String): Long? =
         fileRegoVersions.entries.firstOrNull { (pattern, _) -> globRegex(pattern).matches("/$path") }?.value ?: read { int("rego_version", "int") }
 
+    /**
+     * Checks the `wasm` entries of the manifest, as OPA does when it reads a bundle. Each entry has an `entrypoint`
+     * and a `module`, for example `{"entrypoint": "authz/allow", "module": "/policy.wasm"}`.
+     * - The `module` must be in [modules], the paths of the wasm modules of the bundle (see `BundleArchive`).
+     * - The `entrypoint` must be under a root, and only one entry can have it.
+     * - Each `%` in the `entrypoint` must start a URL escape, for example `%2F`.
+     *
+     * If an entry is not valid, this function throws a [BundleException], with the message of OPA.
+     */
+    fun checkWasm(modules: Set<String>) {
+        val entries = read { structs("wasm", "bundle.WasmResolver")?.map { it.string("entrypoint").orEmpty() to it.string("module").orEmpty() } }.orEmpty()
+        val entrypoints = mutableSetOf<String>()
+        for ((entrypoint, module) in entries) {
+            if (module !in modules) throw BundleException("manifest references wasm module '$module' but the module file does not exist")
+            if (!roots.contain(entrypoint.split('/'))) throw BundleException("manifest roots $roots do not permit '$entrypoint' entrypoint for wasm module '$module'")
+            if (!entrypoints.add(entrypoint)) throw BundleException("entrypoint '$entrypoint' cannot be used by more than one wasm module")
+        }
+        for ((entrypoint, _) in entries) checkEscapes(entrypoint)
+    }
+
     /** The manifest as a JSON object. */
     val value: Obj get() = JsonReader.parseFirst(text) as? Obj ?: Obj.EMPTY
 
@@ -61,6 +81,19 @@ value class Manifest(val text: String) {
 
     companion object {
         const val FILE_NAME = ".manifest"
+
+        /**
+         * Throws a [BundleException] if a name of [entrypoint] has a `%` without two hex digits after it.
+         * OPA reads each name between two `/` with Go's `url.PathUnescape`. The message shows the bad escape, as Go does.
+         */
+        private fun checkEscapes(entrypoint: String) {
+            for (name in entrypoint.trim('/').split('/')) {
+                val bad = BAD_ESCAPE.find(name) ?: continue
+                throw BundleException("failed to parse wasm module entrypoint '$entrypoint': invalid URL escape \"${name.substring(bad.range.first).take(3)}\"")
+            }
+        }
+
+        private val BAD_ESCAPE = Regex("%(?![0-9A-Fa-f]{2})")
 
         private fun checkRegoVersion(version: Long, message: String) {
             if (version !in 0..2) throw BundleException(message)
