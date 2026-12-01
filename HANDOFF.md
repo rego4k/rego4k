@@ -275,11 +275,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     (`canEval`) to order the terms of a list. Thus the two cannot disagree.
     The compiler orders each nested body (a comprehension, an `every` body, a group) too. An unsafe var in a nested
     body, or a head var that the body does not bind, is an unsafe-var error.
-- `evaluator/`: A CPS evaluator over a mutable Env with undo.
+- `evaluator/`: A CPS evaluator over a mutable Env with undo. Its functions are suspend functions on a trampoline.
   - `Evaluator.kt` holds the state and `query`. Its KDoc tells how the continuations work. The other files hold
     the evaluation as extension functions on `Evaluator`, one file for each part. `documents/` holds the parts that
     read documents, `rules/` holds the evaluation of rules, and `contexts/` holds the state of an evaluation:
-    - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`.
+    - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`. `Queries.kt`: the body of a query.
     - `With.kt`: `with` modifiers.
     - `Terms.kt`: terms, comprehensions and template strings.
     - `documents/Refs.kt`: refs, and the walk of a data ref along the rule tree and the base data (OPA's `evalTree`).
@@ -292,6 +292,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `contexts/Env.kt` holds the bindings with the undo trail. `contexts/Ctx.kt` holds the input, the `with` overrides and the caches.
     `QueryState.kt`, `FunctionOverride.kt`, `RuleEvaluation.kt` and `Cache.kt` hold the parts of `Ctx`.
   - `documents/Values.kt` and `rules/RuleNodes.kt` hold small helpers on values and rule nodes.
+  - `trampolines/Trampoline.kt` runs the evaluation, so that the depth of the nested calls has no limit (see "Deep evaluations" below).
   - A ref evaluates only the rules that can give its keys, as OPA does. At a node with partial rules, the evaluator
     unifies the keys of the ref with the head ref of each rule before it evaluates the body (`evalVirtualPartial`).
     A partial rule with a var in its head ref includes the rules of the nodes below it. OPA ignores the `default`
@@ -355,7 +356,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 
 ## Evaluator design notes (implemented)
 - **CPS over a mutable env with undo.**
-  - The functions are `evalBody(body, i, ctx, env, k: () -> Boolean)` and `evalTerm(t, ctx, env, k: (Value) -> Boolean)`.
+  - The functions are `evalBody(body, i, ctx, env, k: Continuation)` and `evalTerm(t, ctx, env, k: ValueContinuation<Value>)`.
+    They are suspend functions, and `Continuation` and `ValueContinuation` are `fun interface`s with a suspend function.
   - If a continuation returns false, the enumeration stops. `not`, `every` and existence checks use this.
 - **`Ctx`** holds these items:
   - The input.
@@ -385,12 +387,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   gives one value, and a nested call only for the other elements. Thus the stack does not grow with the size of a
   collection. The search for the next term continues from the last term, so the loop is linear in the size.
   `LargeCollectionsTest` runs 100000 elements on a stack of 512 KB, with a time limit of 5 s.
-- **Long bodies:** `evalBody` and `evalQuery` use a loop for each expression that gives at most one solution
-  (`evalInLoop`), and a nested call only for an expression that can give more (for example `some x in xs`, or a ref
-  that binds a var). An expression with `with` modifiers runs in the context of its modifiers, and the expressions after
-  it run in the context of the body. For `some x in xs` with simple patterns, only the matches before the last match
-  need a nested call. The last match continues in the loop. `LongInputsTest` runs a rule body and a query of 20000
-  expressions on a stack of 512 KB, with a time limit of 5 s. Thus it fails if a step becomes quadratic.
+- **Long bodies:** `evalBody` and `evalQuery` evaluate one expression, and call themselves for the next expression in
+  the continuation. The trampoline keeps the stack small (see "Deep evaluations"). An expression with `with` modifiers
+  runs in the context of its modifiers, and the expressions after it run in the context of the body. `LongInputsTest`
+  runs a rule body and a query of 20000 expressions on a stack of 512 KB, with a time limit of 5 s. Thus it fails if a
+  step becomes quadratic.
 - **Deep terms:** The parser makes a tree of calls for a chain of operators: `1 + 1 + ... + 1` with 20000 operands is
   19999 levels deep. The compiler steps that read the terms of the source use `DeepRecursiveFunction` or a loop with a
   stack (`LocalVars`, `Expansion`, `FunctionCalls`, the resolution, `Nodes.kt` and `collectVars`). The resolution moves
@@ -405,12 +406,32 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - **Many rules:** The checks of the rules of a policy (`RuleConflicts`, `RuleGraph`, `Recursion`, the order of the type
   checker) take a time that grows linearly with the number of rules, and they use loops, not a recursion over a chain of
   rules. `LongInputsTest` compiles 20000 rules, and a chain of 20000 rules (`r0 := r1`, `r1 := r2`, ...).
-- **Limit: nested calls that the CPS design needs.** A complete rule or a function calls the continuation at its first
-  value, and then looks for a conflict, as OPA does. Thus an expression that reads a rule or calls a user function
-  needs a nested call, and so does each match of `some x in xs` before its last match. Each such nested call uses about 5 KB to 7 KB of stack. On a stack of
-  1 MB, the evaluator does about 150 levels of a chain of rules, and about 100 to 150 expressions that read rules in one
-  body. OPA has no such limit, because Go's stacks
-  grow (to a maximum of 1 GB). To evaluate more, run the query on a thread with a larger stack.
+- **Deep evaluations: the trampoline.** A complete rule or a function calls the continuation at its first value, and
+  then looks for a conflict, as OPA does. Thus each expression, each rule read and each function call is a nested call
+  of about 5 KB to 7 KB of the JVM stack. Before the trampoline, a stack of 1 MB gave about 150 levels of a chain of rules.
+  Go's stacks grow, so OPA has no such limit. Now the evaluation functions are suspend functions, and
+  `Trampoline.run` runs them. After 20 checkpoints, the trampoline suspends the evaluation: the calls return, their
+  frame objects stay on the heap, and the evaluation continues on an empty JVM stack. `evalBody`, `evalQuery`,
+  `evalList`, `unifyItems`, and the first value of a complete rule or a function do a checkpoint. Each cycle of nested
+  calls goes through one of them.
+  - Design: the trampoline is a hybrid. The calls run on the JVM stack, and only a bounce moves them to the heap. The
+    Kotlin compiler makes the frame objects, so the code keeps its CPS form. A classic trampoline with explicit frames
+    needs a rewrite of each function into steps. `DeepRecursiveFunction` puts each call on the heap. A prototype that
+    bounced at each checkpoint (as `DeepRecursiveFunction` does) was about 8% slower on the bench than a bounce after
+    20 checkpoints.
+  - Cost: a suspend function that does more work after a call allocates a frame object at each call. The first
+    prototype, with suspend lambdas as continuations, was 32% slower than the evaluator without a trampoline. With
+    `fun interface` continuations and tail calls in the hot functions, a short bench (one pass, each fourth case) was
+    4% slower for the median case, and 9% slower for the geometric mean.
+  - The evaluator has no loops for long bodies now: `evalBody` and `evalQuery` call themselves in the continuation.
+    The loops kept the stack small before the trampoline. The short bench was not slower without them.
+  - Rules for the code: a suspend function that only calls suspend functions as its last step (a tail call) has no frame
+    object. Thus a hot function moves a call that is not a tail call into a function of its own, for example
+    `evalRootRef` and `walkPattern`. `return if (c) f() else g()` is not a tail call for the compiler: write two `return`s.
+    Give no default value to a parameter of a suspend function, because the call through `$default` is not a tail call.
+  - `LongInputsTest` runs these cases on a stack of 512 KB: a chain of 10000 rules from its start, 10000 rule reads in a
+    rule body and in a query, a chain of 10000 functions, and chains of 10000 rules through `every`, comprehensions,
+    partial sets and `not`. OPA 1.23.0 gives the same results.
 - **Deep values:** `JsonReader`, `JsonWriter`, `RegoText` and `Value.compareTo` use loops with a stack, not recursion.
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.
   Thus the stack does not grow with the depth of nesting. `DeepNestingTest` runs a depth of 10000 (OPA's limit) on a
