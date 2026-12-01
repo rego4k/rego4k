@@ -548,3 +548,82 @@ cases:
   query: "x := data.p.a8"
   strict_error: true
   want_result: []
+- note: "rule-index/a ref in an arg of a builtin must be defined"
+  modules:
+  - |
+    package p
+
+    r0 := "a" if { io.jwt.verify_hs256("b", "x"); is_array(data.d.c) }
+  data: {"d": 0}
+  query: "x := data.p.r0"
+  strict_error: true
+  want_result: []
+- note: "rule-index/a ref in an arg of a builtin after a with on data"
+  modules:
+  - |
+    package p
+
+    r0["q"] := "a" if { io.jwt.verify_hs256("b", "x"); is_array(data.d.c) }
+  data: {"d": {"c": true}}
+  query: "x := data.p.r0 with data.d as 0"
+  strict_error: true
+  want_result: [{"x": {}}]
+- note: "rule-index/a ref to input in an arg of a builtin must be defined"
+  modules:
+  - |
+    package p
+
+    r0 := "a" if { io.jwt.verify_hs256("b", "x"); is_array(input.q) }
+  query: "x := data.p.r0"
+  strict_error: true
+  want_result: []
+- note: "rule-index/a ref in an array in an arg of a builtin must be defined"
+  modules:
+  - |
+    package p
+
+    r0 := "a" if { io.jwt.verify_hs256("b", "x"); count([input.q]) }
+  query: "x := data.p.r0"
+  strict_error: true
+  want_result: []
+- note: "rule-index/a ref in the path of a ref must be defined"
+  modules:
+  - |
+    package p
+
+    r0 := "a" if { io.jwt.verify_hs256("b", "x"); y := data.d[input.q] }
+  data: {"d": {"c": true}}
+  query: "x := data.p.r0"
+  strict_error: true
+  want_result: []
+- note: "rule-index/a defined ref in an arg of a builtin keeps the rule"
+  modules:
+  - |
+    package p
+
+    r0 := "a" if { io.jwt.verify_hs256("b", "x"); is_array(data.d) }
+  data: {"d": 0}
+  query: "x := data.p.r0"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_hs256: encoded JWT had no period separators"
+- note: "rule-index/input alone in an equality must have the value"
+  modules:
+  - |
+    package p
+
+    r0 if { 1 / 0; input = 2 }
+  query: "x := data.p.r0"
+  strict_error: true
+  want_result: []
+- note: "rule-index/a with value that reads the rule that it replaces"
+  modules:
+  - |
+    package p
+
+    r0[x] := 1 if { hex.decode("z", x); input = 2 }
+
+    r2 if { v := null with data.p.r0 as object.get(data.p.r0, "a", 1) }
+  query: "x := data.p.r2"
+  strict_error: true
+  want_result: [{"x": true}]

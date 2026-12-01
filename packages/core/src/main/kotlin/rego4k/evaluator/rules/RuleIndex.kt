@@ -25,6 +25,7 @@ import rego4k.values.index
  * an expression of the body without `with` and `not`:
  * - `ref = value`, `value = ref`, `ref == value` and `ref := value`, with a constant value: the ref must have this value.
  * - `x := ref` or `x = ref`, and a ref alone: the ref must be defined. Then x is a name of the ref.
+ * - A ref in an arg of a call: the ref must be defined, because OPA moves it into `x = ref` (see [movedRefs]).
  * - `x := value`: x is a name of the constant value.
  *
  * A ref is `input` or `data` with a path of constants (OPA does not index a ref to rules), an arg of the function, or
@@ -45,6 +46,7 @@ internal fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value>?, ctx:
     val constants = HashMap<String, Value>()
     fun indexRef(t: Term): IndexRef? = when (t) {
         is Var -> names[t.name] ?: branch.head.args?.indexOf(t)?.takeIf { it >= 0 }?.let { IndexRef("args", listOf(Num(it))) }
+            ?: if (t.name == "input" || t.name == "data") indexRef(Ref(t, emptyList())) else null
         is Ref -> {
             val head = (t.head as? Var)?.name ?: return null
             val path = t.path.map { p -> (p as? Scalar)?.value ?: (p as? Var)?.let { v -> constants[v.name] } ?: return null }
@@ -64,7 +66,9 @@ internal fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value>?, ctx:
             if (ref != null && !holds(ref, null, args, ctx)) return false
             continue
         }
-        if (t !is Call || t.args.size != 2 || t.opName !in setOf("eq", "assign", "equal")) continue
+        if (t !is Call) continue
+        if (movedRefs(t).any { moved -> indexRef(moved)?.let { !holds(it, null, args, ctx) } == true }) return false
+        if (t.args.size != 2 || t.opName !in EQUALITIES) continue
         for ((a, b) in listOf(t.args[0] to t.args[1], t.args[1] to t.args[0])) {
             val ref = indexRef(a)
             val value = constant(b)
@@ -81,6 +85,29 @@ internal fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value>?, ctx:
         }
     }
     return true
+}
+
+private val EQUALITIES = setOf("eq", "assign", "equal")
+
+/**
+ * The refs of the call [t] that OPA moves into expressions of their own, `__localN__ = ref` (`rewriteDynamics`), before
+ * its index reads the body. Thus each of these refs must be defined. They are the refs in the args of a call, in
+ * composites too, but not in closures. An operand of an equality that is a ref stays, but the refs in its path move.
+ * The equalities are `=` and `:=`, and also `==` in a module, because OPA makes it `=` there.
+ */
+private fun movedRefs(t: Call): List<Ref> {
+    val out = mutableListOf<Ref>()
+    fun moved(term: Term) {
+        when (term) {
+            is Ref -> { term.path.forEach(::moved); out += term }
+            is ArrayTerm -> term.items.forEach(::moved)
+            is SetTerm -> term.items.forEach(::moved)
+            is ObjectTerm -> term.entries.forEach { (k, v) -> moved(k); moved(v) }
+            else -> {}
+        }
+    }
+    for (arg in t.args) if (t.opName in EQUALITIES && arg is Ref) arg.path.forEach(::moved) else moved(arg)
+    return out
 }
 
 /**
