@@ -14,8 +14,12 @@ open class RegoException(
     private val following: List<RegoException> = emptyList(),
 ) : RuntimeException(format(code, message, location, details)) {
 
-    /** All the errors, as OPA reports them: this error, then the errors after it. Only a parse gives more than one error. */
+    /** All the errors, as OPA reports them: this error, then the errors after it. A parse or a compile can give more than one error. */
     val errors: List<RegoException> get() = listOf(this) + following
+
+    /** The text of all the [errors] as Go's `ast.Errors` writes it, for example `2 errors occurred:` and then one error on each line. */
+    val report: String get() =
+        if (following.isEmpty()) "1 error occurred: $fullMessage" else "${errors.size} errors occurred:\n" + errors.joinToString("\n") { it.fullMessage }
 
     /** This error, with the [following] errors after it. */
     fun with(following: List<RegoException>) = RegoException(code, message, location, details, following)

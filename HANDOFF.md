@@ -226,10 +226,14 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`),
     `Paths.kt` (data paths of packages and heads).
   - The compiler has stages in the order of the stages of OPA. A stage with an error stops the compile. Thus a program
-    with more than one error gets the error code of OPA. The KDoc of `Compiler` lists the stages.
+    with more than one error gets the errors of OPA. The KDoc of `Compiler` lists the stages.
   - `checks/`: the static checks of OPA. Each check gives a list of errors.
-    - `Errors.kt`: `CompileErrors` collects the errors of the stages. OPA sorts the errors by location (row, then column),
-      and then by their text. rego4k throws the first error. Some errors (for example "declared var x unused") do not stop the compile.
+    - `Errors.kt`: `CompileErrors` collects the errors of the stages. Some errors (for example "declared var x unused") do
+      not stop the compile. OPA sorts the errors by location (file, row, then column), and then by their text. An error
+      without a location comes last. The compile throws the first error, and `RegoException.errors` holds all of them.
+      `RegoException.report` gives their text as OPA does, for example "2 errors occurred: ...".
+    - OPA keeps at most 10 errors. For modules, it adds the error "error limit reached" after the 10th error and stops.
+      For a query, it adds this error only if the query has more than 10 errors.
     - `LocalVars.kt`: the declarations of local vars ("var x referenced above", "declared var x unused", ...).
     - `RuleConflicts.kt`: rules that conflict (`checkRuleConflicts` in OPA).
     - `FunctionCalls.kt`: calls with the wrong number of arguments.

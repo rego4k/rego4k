@@ -127,8 +127,8 @@ class OpaConformanceTest {
         } catch (e: RegoException) {
             if (wantCode == null && wantError == null) throw e
             if (wantCode != null && e.code != wantCode) throw AssertionError("expected error code $wantCode but got ${e.code}: ${e.message}", e)
-            if (wantError != null && !e.message.contains(wantError) && !e.toString().contains(wantError))
-                throw AssertionError("expected error containing '$wantError' but got: ${e.message}", e)
+            if (wantError != null && !e.report.contains(wantError))
+                throw AssertionError("expected error containing '$wantError' but got: ${e.report}", e)
             return
         }
         if (wantCode != null || wantError != null) throw AssertionError("expected error $wantCode '$wantError' but got result $result")

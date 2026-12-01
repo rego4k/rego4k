@@ -27,7 +27,7 @@ import rego4k.types.ScalarType
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Var
 import rego4k.ast.terms.refToName
-import rego4k.compiler.checks.throwFirst
+import rego4k.compiler.checks.throwAll
 import rego4k.errors.RegoException
 import rego4k.compiler.resolution.Resolver
 import rego4k.compiler.resolution.UniqueNames
@@ -52,7 +52,8 @@ internal val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_
  * [builtins] are the types of the builtins, by name. `print` is not a builtin: the evaluator handles it.
  * [generative] are the names of the builtins that give any number of results, for example `walk`.
  *
- * The compiler has stages, in the order of OPA's stages, so that a program with more than one error gets the error of OPA:
+ * The compiler has stages, in the order of OPA's stages, so that a program with more than one error gets the errors of OPA.
+ * A stage with an error stops the compile, and the compile throws all its errors (`checks/Errors.kt`):
  * 1. It examines the names of the imports of each module (`duplicateImports` in `Globals.kt`). These errors do not stop the
  *    compile. Then it examines the declarations of local vars (`checks/LocalVars.kt`).
  * 2. It does the rewrites of OPA (`checks/safevars/Expansion.kt`), and examines the arguments of `print`
@@ -132,12 +133,11 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
                 ground.fold(root) { node, name -> node.child(name) }.rules += CompiledRule(suffix, resolved, chain)
             }
         }
-        // The resolution of a rule stops at its first error. A call of an unknown function comes before an unsafe var, as in OPA.
         val calls = modules.flatMap { m ->
             val check = FunctionCalls(moduleGlobals(m, globalsByPackage.getValue(packagePath(m.pkg))), arity, builtins)
             m.rules.flatMap { check.check(it) }
         }
-        errors.stage(resolutionErrors.filter { it.code == RegoException.TYPE } + calls)
+        errors.stage(calls)
 
         val safety = UnsafeVars(arity)
         errors.stage(defined.flatMap { safety.checkHead(it) })
@@ -162,22 +162,20 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
 
     /** Compiles a query against [policy]. The arities of the functions of [policy] show the output argument of a call. */
     fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery {
-        throwFirst(LocalVars.check(body))
+        throwAll(LocalVars.check(body))
         val arity = { name: String -> policy.functionArity(name) ?: builtinArity(name) }
         val expansion = Expansion(emptyMap(), names, arity)
         val expanded = expansion.query(body)
-        throwFirst(PrintCalls(arity).check(expanded))
-        throwFirst(WithTargets({ policy.root.find(it)?.rules?.isNotEmpty() == true }, builtinNames, generative).check(body))
-        // A call of an unknown function comes before an unsafe var, as in OPA.
+        throwAll(PrintCalls(arity).check(expanded))
+        throwAll(WithTargets({ policy.root.find(it)?.rules?.isNotEmpty() == true }, builtinNames, generative).check(body))
         val resolved = runCatching { Resolver(emptyMap(), arity, names).resolveQuery(body) }
-        (resolved.exceptionOrNull() as? RegoException)?.takeIf { it.code == RegoException.TYPE }?.let { throw it }
-        throwFirst(FunctionCalls(emptyMap(), arity, builtins).check(body))
+        throwAll(FunctionCalls(emptyMap(), arity, builtins).check(body))
         val checked = UnsafeVars(arity).check(expanded)
-        throwFirst(checked.errors)
+        throwAll(checked.errors)
         val dynamics = DynamicTerms(names)
         val typedQuery = dynamics.body(checked.body)
         val types = RuleTypes(this.types, expansion.subjects + dynamics.subjects, Dependents(RuleGraph(rulePaths(policy.root, emptyList())))).apply { put(policy.ruleTypes) }
-        throwFirst(types.checkQuery(typedQuery))
+        throwAll(types.checkQuery(typedQuery))
         val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()
         query.forEach { collectVars(it, vars, deep = false, declarations = true) }

@@ -1,0 +1,236 @@
+# A compile with more than one error. OPA reports all the errors of the stage where it stops, and the errors of the
+# stages before it that do not stop the compile. It keeps at most 10 errors.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "compileerrors/unsafe vars in two rules"
+  modules:
+  - |
+    package p
+
+    r1 if x
+
+    r2 if y > 1
+  query: "data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_unsafe_var_error: var x is unsafe\ntest-0.rego:5: rego_unsafe_var_error: var y is unsafe"
+- note: "compileerrors/two unsafe vars in one body"
+  modules:
+  - |
+    package p
+
+    r1 if { x; y }
+  query: "data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_unsafe_var_error: var x is unsafe\ntest-0.rego:3: rego_unsafe_var_error: var y is unsafe"
+- note: "compileerrors/error limit"
+  modules:
+  - |
+    package p
+
+    r0 if z0
+    r1 if z1
+    r2 if z2
+    r3 if z3
+    r4 if z4
+    r5 if z5
+    r6 if z6
+    r7 if z7
+    r8 if z8
+    r9 if z9
+    r10 if z10
+    r11 if z11
+  query: "data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "11 errors occurred:\ntest-0.rego:3: rego_unsafe_var_error: var z0 is unsafe\ntest-0.rego:4: rego_unsafe_var_error: var z1 is unsafe\ntest-0.rego:5: rego_unsafe_var_error: var z2 is unsafe\ntest-0.rego:6: rego_unsafe_var_error: var z3 is unsafe\ntest-0.rego:7: rego_unsafe_var_error: var z4 is unsafe\ntest-0.rego:8: rego_unsafe_var_error: var z5 is unsafe\ntest-0.rego:9: rego_unsafe_var_error: var z6 is unsafe\ntest-0.rego:10: rego_unsafe_var_error: var z7 is unsafe\ntest-0.rego:11: rego_unsafe_var_error: var z8 is unsafe\ntest-0.rego:12: rego_unsafe_var_error: var z9 is unsafe\nrego_compile_error: error limit reached"
+- note: "compileerrors/ten errors"
+  modules:
+  - |
+    package p
+
+    r0 if z0
+    r1 if z1
+    r2 if z2
+    r3 if z3
+    r4 if z4
+    r5 if z5
+    r6 if z6
+    r7 if z7
+    r8 if z8
+    r9 if z9
+  query: "data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "11 errors occurred:\ntest-0.rego:3: rego_unsafe_var_error: var z0 is unsafe\ntest-0.rego:4: rego_unsafe_var_error: var z1 is unsafe\ntest-0.rego:5: rego_unsafe_var_error: var z2 is unsafe\ntest-0.rego:6: rego_unsafe_var_error: var z3 is unsafe\ntest-0.rego:7: rego_unsafe_var_error: var z4 is unsafe\ntest-0.rego:8: rego_unsafe_var_error: var z5 is unsafe\ntest-0.rego:9: rego_unsafe_var_error: var z6 is unsafe\ntest-0.rego:10: rego_unsafe_var_error: var z7 is unsafe\ntest-0.rego:11: rego_unsafe_var_error: var z8 is unsafe\ntest-0.rego:12: rego_unsafe_var_error: var z9 is unsafe\nrego_compile_error: error limit reached"
+- note: "compileerrors/nine errors"
+  modules:
+  - |
+    package p
+
+    r0 if z0
+    r1 if z1
+    r2 if z2
+    r3 if z3
+    r4 if z4
+    r5 if z5
+    r6 if z6
+    r7 if z7
+    r8 if z8
+  query: "data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "9 errors occurred:\ntest-0.rego:3: rego_unsafe_var_error: var z0 is unsafe\ntest-0.rego:4: rego_unsafe_var_error: var z1 is unsafe\ntest-0.rego:5: rego_unsafe_var_error: var z2 is unsafe\ntest-0.rego:6: rego_unsafe_var_error: var z3 is unsafe\ntest-0.rego:7: rego_unsafe_var_error: var z4 is unsafe\ntest-0.rego:8: rego_unsafe_var_error: var z5 is unsafe\ntest-0.rego:9: rego_unsafe_var_error: var z6 is unsafe\ntest-0.rego:10: rego_unsafe_var_error: var z7 is unsafe\ntest-0.rego:11: rego_unsafe_var_error: var z8 is unsafe"
+- note: "compileerrors/local var errors in two rules"
+  modules:
+  - |
+    package p
+
+    r1 if { x := 1; x := 2 }
+
+    r2 if { y := 1; y := 2 }
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: var x assigned above\ntest-0.rego:5: rego_compile_error: var y assigned above"
+- note: "compileerrors/unused var and unsafe var"
+  modules:
+  - |
+    package p
+
+    r1 if { some x; true }
+
+    r2 if y
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: declared var x unused\ntest-0.rego:5: rego_unsafe_var_error: var y is unsafe"
+- note: "compileerrors/two unused vars"
+  modules:
+  - |
+    package p
+
+    r1 if { some x; true }
+
+    r2 if { some y; true }
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: declared var x unused\ntest-0.rego:5: rego_compile_error: declared var y unused"
+- note: "compileerrors/two rule conflicts"
+  modules:
+  - |
+    package p
+
+    r1 := 1
+
+    r1 contains 2
+
+    r2 := 1
+
+    r2 contains 2
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_type_error: conflicting rules data.p.r1 found\ntest-0.rego:7: rego_type_error: conflicting rules data.p.r2 found"
+- note: "compileerrors/two undefined functions"
+  modules:
+  - |
+    package p
+
+    r1 if f(1)
+
+    r2 if g(2)
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_type_error: undefined function f\ntest-0.rego:5: rego_type_error: undefined function g"
+- note: "compileerrors/two recursions"
+  modules:
+  - |
+    package p
+
+    r1 if r1
+
+    r2 if r2
+  query: "data.p"
+  want_error_code: rego_recursion_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_recursion_error: rule data.p.r1 is recursive: data.p.r1 -> data.p.r1\ntest-0.rego:5: rego_recursion_error: rule data.p.r2 is recursive: data.p.r2 -> data.p.r2"
+- note: "compileerrors/two unsafe heads"
+  modules:
+  - |
+    package p
+
+    r1 := x if true
+
+    r2 := y if true
+  query: "data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_unsafe_var_error: var x is unsafe\ntest-0.rego:5: rego_unsafe_var_error: var y is unsafe"
+- note: "compileerrors/unsafe head and body"
+  modules:
+  - |
+    package p
+
+    r1 := x if true
+
+    r2 if y
+  query: "data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "1 error occurred: test-0.rego:3: rego_unsafe_var_error: var x is unsafe"
+- note: "compileerrors/two with targets"
+  modules:
+  - |
+    package p
+
+    r1 if true with foo as 1
+
+    r2 if true with bar as 2
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_type_error: with keyword target must reference existing input, data, or a function\ntest-0.rego:5: rego_type_error: with keyword target must reference existing input, data, or a function"
+- note: "compileerrors/two undeclared vars of print"
+  modules:
+  - |
+    package p
+
+    r1 if print(x)
+
+    r2 if print(y)
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: var x is undeclared\ntest-0.rego:5: rego_compile_error: var y is undeclared"
+- note: "compileerrors/errors in two modules"
+  modules:
+  - |
+    package p
+
+    r1 if x
+  - |
+    package q
+
+    r2 if y
+  query: "data.p"
+  want_error_code: rego_unsafe_var_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_unsafe_var_error: var x is unsafe\ntest-1.rego:3: rego_unsafe_var_error: var y is unsafe"
+- note: "compileerrors/query with two local var errors"
+  query: "x := 1; x := 2; y := 1; y := 2"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\n1:9: rego_compile_error: var x assigned above\n1:25: rego_compile_error: var y assigned above"
+- note: "compileerrors/query with two undefined functions"
+  query: "f(1); g(2)"
+  want_error_code: rego_type_error
+  want_error: "2 errors occurred:\n1:1: rego_type_error: undefined function f\n1:7: rego_type_error: undefined function g"
+- note: "compileerrors/match errors in two rules"
+  modules:
+  - |
+    package p
+
+    r1 if { x := 1; x = "a" }
+
+    r2 if { y := "b"; y = 2 }
+  query: "data.p"
+  want_error_code: rego_type_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_type_error: match error\n\tleft  : number\n\tright : string\ntest-0.rego:5: rego_type_error: match error\n\tleft  : string\n\tright : number"
+- note: "compileerrors/unused var and match error"
+  modules:
+  - |
+    package p
+
+    r1 if { some x; true }
+
+    r2 if { y := "b"; y = 2 }
+  query: "data.p"
+  want_error_code: rego_compile_error
+  want_error: "2 errors occurred:\ntest-0.rego:3: rego_compile_error: declared var x unused\ntest-0.rego:5: rego_type_error: match error\n\tleft  : string\n\tright : number"

@@ -15,13 +15,7 @@ internal object Rego {
                 RegoParser.parseModuleWithoutAnnotations(args.str(1), args.str(0))
             } catch (e: RegoException) {
                 // OPA gives a list of errors, as Go's `ast.Errors` writes it. For an empty module, it gives one error without the prefix.
-                throw BuiltinException(
-                    when {
-                        e.message == "empty module" -> e.fullMessage
-                        e.errors.size == 1 -> "1 error occurred: ${e.fullMessage}"
-                        else -> "${e.errors.size} errors occurred:\n" + e.errors.joinToString("\n") { it.fullMessage }
-                    },
-                )
+                throw BuiltinException(if (e.message == "empty module") e.fullMessage else e.report)
             }
             AstJson(m.imports.any { it.enablesNotBodies }).module(m)
         },
