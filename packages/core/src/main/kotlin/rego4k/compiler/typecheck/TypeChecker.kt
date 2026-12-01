@@ -60,10 +60,14 @@ internal class TypeChecker(
     /** The environment of a closure body, or null if the body has an error. A comprehension with an error has no type. */
     fun closure(env: TypeEnv, body: Body): TypeEnv? = checkBody(env, body).let { (e, errors) -> if (errors.isEmpty()) e else null }
 
-    /** [e] and each expression in it, at any depth, also in comprehensions (OPA's `WalkExprs`), but not in the body of `every`. */
+    /**
+     * [e] and each expression in it, at any depth, also in comprehensions (OPA's `WalkExprs`), but not in the body of `every`.
+     * In OPA, `not x with ...` is one negated expression with the modifiers. Thus the inner expression of `not` gets the
+     * modifiers of [e], and the checker examines it in their environment.
+     */
     private fun exprs(e: Expr): List<Expr> = listOf(e) + when (val k = e.kind) {
         is TermExpr -> termExprs(k.term)
-        is Not -> exprs(k.expr)
+        is Not -> exprs(if (k.expr.kind is Block) k.expr else k.expr.copy(with = e.with + k.expr.with))
         is Every -> termExprs(k.domain)
         is Block -> k.body.flatMap(::exprs)
         is Logic -> exprs(k.left) + exprs(k.right)

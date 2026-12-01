@@ -252,6 +252,19 @@ cases:
 - note: "types/the types of an every body"
   query: "every y in [1] { y = \"a\"; 1 = \"b\" }"
   want_result: []
+# In OPA, `not x with ...` is one expression. Thus the checker examines `x` in the environment of the modifiers.
+- note: "types/not with a modifier that changes the type of a rule"
+  modules:
+  - |
+    package p
+
+    r1 := 1
+
+    r2 contains y if { y := 1; r1 == 1 }
+
+    r4 if { not strings.any_prefix_match("a", r2) with data.p.r1 as 5 }
+  query: "x := data.p.r4"
+  want_result: [{"x": true}]
 # OPA examines the comprehensions in the body of `every` in the environment around `every`.
 - note: "types/a comprehension in every"
   query: "every x in [1] { x; y := [1 | count(1)]; y }"
