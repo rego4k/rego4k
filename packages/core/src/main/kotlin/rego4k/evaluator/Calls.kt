@@ -109,6 +109,7 @@ internal suspend fun Evaluator.invoke(name: String, args: List<Value>, call: Cal
 private suspend fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
     val builtin = builtins[name] ?: throw RegoException(RegoException.TYPE, "undefined function $name", call.location)
     val results: List<Value> = try {
+        ctx.query.builtinContext.location = call.location
         builtin.impl(ctx.query.builtinContext, args)
     } catch (e: BuiltinHalt) {
         throw e.error

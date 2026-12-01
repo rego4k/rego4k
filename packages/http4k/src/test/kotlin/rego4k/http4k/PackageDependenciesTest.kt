@@ -8,9 +8,11 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import org.junit.jupiter.api.Test
 
 /**
- * The conversion between http4k `Json` nodes and Values uses only the values and JSON.
- * It uses `encodings` for two things that Go does: it replaces unpaired surrogates in strings,
- * and it writes an object key that is not a string as JSON text.
+ * The module uses only the public API of core:
+ * - The conversion between http4k `Json` nodes and Values uses only the values and JSON. It uses `encodings` for two
+ *   things that Go does: it replaces unpaired surrogates in strings, and it writes an object key that is not a string as JSON text.
+ * - The `http.send` builtin also uses the API of builtins, their types, and the errors and locations of an evaluation.
+ *   Its ports of Go (`rego4k.http4k.go`) use only the values and JSON.
  */
 class PackageDependenciesTest {
     private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.http4k")
@@ -18,7 +20,18 @@ class PackageDependenciesTest {
     @Test
     fun `the module uses only these packages of core`() {
         classes().that().resideInAPackage("rego4k.http4k..")
-            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.http4k..", "rego4k.values..", "rego4k.encodings..")))
+            .should().onlyDependOnClassesThat(
+                resideOutsideOfPackage("rego4k..").or(
+                    resideInAnyPackage("rego4k.http4k..", "rego4k.values..", "rego4k.encodings..", "rego4k.builtins..", "rego4k.types..", "rego4k.errors..", "rego4k.ast.sources.."),
+                ),
+            )
+            .check(module)
+    }
+
+    @Test
+    fun `the ports of Go use only the values and JSON`() {
+        classes().that().resideInAPackage("rego4k.http4k.go..")
+            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.http4k.go..", "rego4k.values..", "rego4k.encodings..")))
             .check(module)
     }
 }

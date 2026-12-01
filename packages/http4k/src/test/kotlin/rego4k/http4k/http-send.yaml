@@ -1,0 +1,264 @@
+# The cases of http.send. Each case has a query that binds x, and OPA's result: the value of x as JSON (want), or the
+# error with --strict-builtin-errors (want_error). HttpSendOpaTest compares these results with OPA, and HttpSendTest
+# compares them with rego4k. See HttpSendCases.kt for the app that the queries call and for {{host}} and {{other}}.
+
+# --- The request ---
+- note: a GET request
+  query: 'x := object.remove(http.send({"method": "get", "url": "http://{{host}}/echo?a=1"}), ["headers"])'
+  want: '{"body":{"body":"","headers":{"host":["{{host}}"]},"method":"GET","path":"/echo","query":"a=1"},"raw_body":"{\"body\":\"\",\"headers\":{\"host\":[\"{{host}}\"]},\"method\":\"GET\",\"path\":\"/echo\",\"query\":\"a=1\"}","status":"200 OK","status_code":200}'
+- note: a POST request with a JSON body and headers
+  query: 'x := http.send({"method": "post", "url": "http://{{host}}/echo", "body": {"a": "<b>&", "z": [1, 2.50, 1e3], "s": {2, 1}, "o": {1: 2}}, "headers": {"content-TYPE": "application/json", "x-foo": "bar"}}).body'
+  want: '{"body":"{\"a\":\"\\u003cb\\u003e\\u0026\",\"o\":{\"1\":2},\"s\":[1,2],\"z\":[1,2.50,1e3]}","headers":{"content-type":["application/json"],"host":["{{host}}"],"x-foo":["bar"]},"method":"POST","path":"/echo","query":""}'
+- note: a Host header
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {"HOST": "example.com"}}).body.headers'
+  want: '{"host":["example.com"]}'
+- note: raw_body comes before body, without the quotes at its ends
+  query: 'x := http.send({"method": "put", "url": "http://{{host}}/echo", "body": {"a": 1}, "raw_body": "\"\"raw \"body\"\""}).body.body'
+  want: '"raw \"body"'
+- note: a string body is JSON
+  query: 'x := http.send({"method": "patch", "url": "http://{{host}}/echo", "body": "a b"}).body'
+  want: '{"body":"\"a\\u2028b\"","headers":{"host":["{{host}}"]},"method":"PATCH","path":"/echo","query":""}'
+- note: an empty method is GET
+  query: 'x := http.send({"method": "", "url": "http://{{host}}/echo"}).body.method'
+  want: '"GET"'
+- note: the quotes at the ends of the method and of the URL
+  query: 'x := http.send({"method": "\"delete\"", "url": "\"http://{{host}}/echo\""}).body.method'
+  want: '"DELETE"'
+- note: a method that is not a token
+  query: 'x := http.send({"method": "bad method", "url": "http://{{host}}/echo"})'
+  want_error: 'eval_builtin_error: http.send: net/http: invalid method "BAD METHOD"'
+- note: a method that is not a token, with raise_error false
+  query: 'x := http.send({"method": "bad method", "url": "http://{{host}}/echo", "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"http.send({\"method\": \"bad method\", \"url\": \"http://{{host}}/echo\", \"raise_error\": false}): eval_builtin_error: http.send: net/http: invalid method \"BAD METHOD\""},"status_code":0}'
+- note: an error in a rule has the location of the call
+  modules: |
+    package p
+
+    r := http.send({"method": 1, "url": "http://{{host}}/echo", "raise_error": false})
+  query: 'x := data.p.r'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"p.rego:3: eval_builtin_error: http.send: \"method\" must be a string"},"status_code":0}'
+- note: a method that is not a string
+  query: 'x := http.send({"method": 1, "url": 2})'
+  want_error: 'eval_builtin_error: http.send: "method" must be a string'
+- note: a URL that is not a string
+  query: 'x := http.send({"method": "get", "url": 2})'
+  want_error: 'eval_builtin_error: http.send: "url" must be a string'
+- note: a raw_body that is not a string
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "raw_body": 1, "body": 2})'
+  want_error: 'eval_builtin_error: http.send: "raw_body" must be a string'
+- note: a header value that is a number
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {"x": 1}, "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"http.send({\"method\": \"get\", \"url\": \"http://{{host}}/echo\", \"headers\": {\"x\": 1}, \"raise_error\": false}): eval_builtin_error: http.send: invalid type for headers value \"1\""},"status_code":0}'
+- note: a header value that is a boolean
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {"x": true}})'
+  want_error: 'eval_builtin_error: http.send: invalid type for headers value %!q(bool=true)'
+- note: a header value that is null
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {"x": null}})'
+  want_error: 'eval_builtin_error: http.send: invalid type for headers value %!q(<nil>)'
+- note: a header value that is an array
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {"x": ["a", 1, false]}})'
+  want_error: 'eval_builtin_error: http.send: invalid type for headers value ["a" "1" %!q(bool=false)]'
+- note: a header value that is an object
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {"x": {"b": "c", "a": 1}}})'
+  want_error: 'eval_builtin_error: http.send: invalid type for headers value map["a":"1" "b":"c"]'
+- note: headers that are not an object
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": "x"})'
+  want_error: 'eval_builtin_error: http.send: invalid type for headers key'
+- note: the error of a header value comes after the error of the method
+  query: 'x := http.send({"method": "a b", "url": "http://{{host}}/echo", "headers": {"x": 1}})'
+  want_error: 'eval_builtin_error: http.send: net/http: invalid method "A B"'
+- note: a field that is not known
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "foo": 1, "bar": 2})'
+  want_error: 'eval_type_error: http.send: operand 1 invalid request parameters(s): {"bar", "foo"}'
+- note: a field that is not known, with raise_error false
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "foo": 1, "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"http.send({\"method\": \"get\", \"url\": \"http://{{host}}/echo\", \"foo\": 1, \"raise_error\": false}): eval_type_error: http.send: operand 1 invalid request parameters(s): {\"foo\"}"},"status_code":0}'
+- note: the fields that are missing
+  query: 'x := http.send({"raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"http.send({\"raise_error\": false}): eval_type_error: http.send: operand 1 missing required request parameters(s): {\"method\", \"url\"}"},"status_code":0}'
+- note: a raise_error that is not a boolean
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "raise_error": 1})'
+  want_error: 'eval_builtin_error: http.send: invalid value for raise_error field'
+- note: an enable_redirect that is a string
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "enable_redirect": "true"})'
+  want_error: 'eval_builtin_error: http.send: strconv.ParseBool: parsing "\"true\"": invalid syntax'
+- note: an enable_redirect that is null
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "enable_redirect": null})'
+  want_error: 'eval_builtin_error: http.send: strconv.ParseBool: parsing "null": invalid syntax'
+- note: the TLS fields
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "tls_insecure_skip_verify": false, "tls_server_name": "x", "tls_use_system_certs": 0}).status_code'
+  want: '200'
+- note: a TLS flag that is not a boolean
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "tls_use_system_certs": "x"})'
+  want_error: 'eval_builtin_error: http.send: strconv.ParseBool: parsing "\"x\"": invalid syntax'
+- note: a TLS string that is not a string
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "tls_ca_cert": 1})'
+  want_error: 'eval_builtin_error: http.send: "tls_ca_cert" must be a string'
+- note: a URL with a scheme that is not HTTP
+  query: 'x := http.send({"method": "get", "url": "ftp://{{host}}/echo", "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_network_error","message":"Get \"ftp://{{host}}/echo\": unsupported protocol scheme \"ftp\""},"status_code":0}'
+- note: a URL without a scheme
+  query: 'x := http.send({"method": "post", "url": "echo"})'
+  want_error: 'eval_builtin_error: http.send: Post "echo": unsupported protocol scheme ""'
+
+# --- The timeout ---
+- note: timeouts that are valid
+  query: 'x := [http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": t}).status_code | t := ["5s", "1h2m3.5s", ".5m", "0", "5000000000", 5000000000, "+3000ms"][_]]'
+  want: '[200,200,200,200,200,200,200]'
+- note: a timeout that is not an integer
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": 1.5})'
+  want_error: 'eval_builtin_error: http.send: invalid timeout number value 1.5, must be int64'
+- note: a timeout that is too large
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": 1e100})'
+  want_error: 'eval_builtin_error: http.send: invalid timeout number value 1e100, must be int64'
+- note: a timeout that is not a duration
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": "abc"})'
+  want_error: 'eval_builtin_error: http.send: invalid timeout value "abc": time: invalid duration "abc"'
+- note: a timeout that is an empty string
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": ""})'
+  want_error: 'eval_builtin_error: http.send: invalid timeout value "": time: invalid duration ""'
+- note: a timeout without a unit
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": "1.5"})'
+  want_error: 'eval_builtin_error: http.send: invalid timeout value "1.5": time: missing unit in duration "1.5"'
+- note: a timeout with a unit that is not known
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": "5d"})'
+  want_error: 'eval_builtin_error: http.send: invalid timeout value "5d": time: unknown unit "d" in duration "5d"'
+- note: a timeout that overflows
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": "3000000h"})'
+  want_error: 'eval_builtin_error: http.send: invalid timeout value "3000000h": time: invalid duration "3000000h"'
+- note: a timeout that is a boolean
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": true})'
+  want_error: 'eval_type_error: http.send: operand 1 ''timeout'' must be one of {string, number} but got boolean'
+- note: a timeout that is a boolean, with raise_error false
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": true, "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"http.send({\"method\": \"get\", \"url\": \"http://{{host}}/echo\", \"timeout\": true, \"raise_error\": false}): eval_type_error: http.send: operand 1 ''timeout'' must be one of {string, number} but got boolean"},"status_code":0}'
+
+# --- The other fields ---
+- note: a max_retry_attempts that is not an integer
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "max_retry_attempts": 1.5})'
+  want_error: 'eval_builtin_error: http.send: invalid value 1.5 for field "max_retry_attempts"'
+- note: a max_retry_attempts that is negative, with raise_error false
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "max_retry_attempts": -1, "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"invalid value -1 for field \"max_retry_attempts\""},"status_code":0}'
+- note: a max_retry_attempts that is a string, with raise_error false
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "max_retry_attempts": "x", "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"invalid value \"x\" for field \"max_retry_attempts\""},"status_code":0}'
+- note: a cache that is not a boolean
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "cache": "x"})'
+  want_error: 'eval_builtin_error: http.send: invalid value for "cache" field'
+- note: a force_cache that is not a boolean
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "force_cache": 1})'
+  want_error: 'eval_builtin_error: http.send: invalid value for "force_cache" field'
+- note: a force_cache without a duration
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "force_cache": true})'
+  want_error: 'eval_builtin_error: http.send: ''force_cache'' set but ''force_cache_duration_seconds'' parameter is missing'
+- note: a force_cache duration that is a string
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "force_cache": true, "force_cache_duration_seconds": "x"})'
+  want_error: 'eval_builtin_error: http.send: strconv.ParseInt: parsing "\"x\"": invalid syntax'
+- note: a force_cache duration that is too large
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "force_cache": true, "force_cache_duration_seconds": 3000000000})'
+  want_error: 'eval_builtin_error: http.send: strconv.ParseInt: parsing "3000000000": value out of range'
+- note: the cache fields that are valid
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "cache": true, "force_cache": true, "force_cache_duration_seconds": 10, "caching_mode": "x"}).status_code'
+  want: '200'
+- note: cache_ignored_headers that are not an array
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {}, "cache_ignored_headers": "x"})'
+  want_error: 'eval_builtin_error: http.send: cache_ignored_headers must be an array of strings'
+- note: cache_ignored_headers that are not strings, with raise_error false
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {}, "cache_ignored_headers": [1], "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"cache_ignored_headers must be an array of strings"},"status_code":0}'
+- note: cache_ignored_headers without headers
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "cache_ignored_headers": "x"}).status_code'
+  want: '200'
+- note: a force_json_decode that is not a boolean
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "force_json_decode": "x"})'
+  want_error: 'eval_builtin_error: http.send: invalid value for "force_json_decode" field'
+- note: a force_yaml_decode that is not a boolean, with raise_error false
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "force_yaml_decode": 1, "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"http.send({\"method\": \"get\", \"url\": \"http://{{host}}/echo\", \"force_yaml_decode\": 1, \"raise_error\": false}): eval_builtin_error: http.send: invalid value for \"force_yaml_decode\" field"},"status_code":0}'
+
+# --- The response ---
+- note: a status
+  query: 'x := object.remove(http.send({"method": "get", "url": "http://{{host}}/status/404?body=no"}), ["headers"])'
+  want: '{"body":null,"raw_body":"no","status":"404 Not Found","status_code":404}'
+- note: a status without a body
+  query: 'x := object.remove(http.send({"method": "delete", "url": "http://{{host}}/status/204"}), ["headers"])'
+  want: '{"body":null,"raw_body":"","status":"204 No Content","status_code":204}'
+- note: a header with two values and a header with an empty value
+  query: 'x := object.filter(http.send({"method": "get", "url": "http://{{host}}/headers"}).headers, ["x-multi", "x-empty"])'
+  want: '{"x-empty":[""],"x-multi":["a","b"]}'
+
+# --- The decode of the body ---
+- note: JSON
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/status/200?type=application/json&body=%7B%22a%22:%201.50%7D"}).body'
+  want: '{"a":1.50}'
+- note: JSON with parameters
+  query: 'x := [http.send({"method": "get", "url": concat("", ["http://{{host}}/status/200?body=[1]&type=", urlquery.encode(t)])}).body | t := ["application/json; charset=utf-8", "Application/JSON", "application/vnd.api+json", "application/json;", "application/json ; charset=\"utf-8\"", "application/json; charset=utf-8;", "application/json; a=1; a=1"][_]]'
+  want: '[[1],[1],[1],[1],[1],[1],[1]]'
+- note: types that are not JSON
+  query: 'x := [http.send({"method": "get", "url": concat("", ["http://{{host}}/status/200?body=[1]&type=", urlquery.encode(t)])}).body | t := ["application/json; charset", "text/json", "application/json; a=1; a=2", "application/json;; x=1", "application/jsonx", "application/json/x", "application", "application/json; a=\"b"][_]]'
+  want: '[null,null,null,null,null,null,null,null]'
+- note: JSON with text after the value
+  query: 'x := [http.send({"method": "get", "url": concat("", ["http://{{host}}/status/200?type=application/json&body=", urlquery.encode(b)])}).body | b := ["{\"a\": 1} xyz", "1x", "1 2", "", "nope"][_]]'
+  want: '[{"a":1},1,1,null,null]'
+- note: YAML
+  query: 'x := [http.send({"method": "get", "url": concat("", ["http://{{host}}/status/200?body=a:%201&type=", urlquery.encode(t)])}).body | t := ["application/yaml", "text/x-application/x-yaml", "APPLICATION/YAML"][_]]'
+  want: '[{"a":1},{"a":1},null]'
+- note: YAML that is not valid
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/status/200?type=application/yaml&body=a:%20%5B"}).body'
+  want: 'null'
+- note: force_json_decode
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/status/200?type=text/plain&body=[1]", "force_json_decode": true}).body'
+  want: '[1]'
+- note: force_yaml_decode
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/status/200?type=text/plain&body=a:%201", "force_yaml_decode": true}).body'
+  want: '{"a":1}'
+- note: force_json_decode comes before force_yaml_decode
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/status/200?type=application/yaml&body=a:%201", "force_json_decode": true, "force_yaml_decode": true}).body'
+  want: 'null'
+
+# --- Redirects ---
+- note: no redirect
+  query: 'x := object.remove(http.send({"method": "get", "url": "http://{{host}}/redirect/302?to=/echo"}), ["headers", "status"])'
+  want: '{"body":null,"raw_body":"","status_code":302}'
+- note: a redirect
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/redirect/302?to=/echo%3Fb=2", "enable_redirect": true}).body'
+  want: '{"body":"","headers":{"host":["{{host}}"],"referer":["http://{{host}}/redirect/302?to=/echo%3Fb=2"]},"method":"GET","path":"/echo","query":"b=2"}'
+- note: a redirect of a POST
+  query: 'x := http.send({"method": "post", "url": "http://{{host}}/redirect/303?to=/echo", "body": "x", "headers": {"content-type": "text/plain", "content-language": "en", "content-md5": "m", "authorization": "a"}, "enable_redirect": true}).body'
+  want: '{"body":"","headers":{"authorization":["a"],"content-md5":["m"],"host":["{{host}}"],"referer":["http://{{host}}/redirect/303?to=/echo"]},"method":"GET","path":"/echo","query":""}'
+- note: a redirect that keeps the method and the body
+  query: 'x := [http.send({"method": "put", "url": concat("", ["http://{{host}}/redirect/", c, "?to=/echo"]), "raw_body": "x", "enable_redirect": true}).body | c := ["307", "308"][_]]'
+  want: '[{"body":"x","headers":{"host":["{{host}}"],"referer":["http://{{host}}/redirect/307?to=/echo"]},"method":"PUT","path":"/echo","query":""},{"body":"x","headers":{"host":["{{host}}"],"referer":["http://{{host}}/redirect/308?to=/echo"]},"method":"PUT","path":"/echo","query":""}]'
+- note: a redirect of a HEAD
+  query: 'x := http.send({"method": "head", "url": "http://{{host}}/redirect/301?to=/status/200", "enable_redirect": 1}).status_code'
+  want: '200'
+- note: a redirect to a different host
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/redirect/302?to=http://{{other}}/echo", "headers": {"authorization": "a", "cookie": "c", "proxy-authorization": "p", "x-a": "b", "host": "h"}, "enable_redirect": true}).body.headers'
+  want: '{"host":["{{other}}"],"referer":["http://{{host}}/redirect/302?to=http://{{other}}/echo"],"x-a":["b"]}'
+- note: a relative redirect keeps the Host header
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/redirect/302?to=/echo", "headers": {"host": "h", "referer": "r"}, "enable_redirect": true}).body.headers'
+  want: '{"host":["h"],"referer":["r"]}'
+- note: two redirects
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/redirect/301?to=/redirect/307%3Fto=/echo", "enable_redirect": true}).body.headers'
+  want: '{"host":["{{host}}"],"referer":["http://{{host}}/redirect/307?to=/echo"]}'
+- note: statuses that are not redirects
+  query: 'x := [http.send({"method": "get", "url": concat("", ["http://{{host}}/redirect/", c, "?to=/echo"]), "enable_redirect": true}).status_code | c := ["300", "304", "305"][_]]'
+  want: '[300,304,305]'
+- note: a redirect without a location
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/redirect/302", "enable_redirect": true}).status_code'
+  want: '302'
+
+# --- The cache of a query ---
+- note: the same request gives the same response
+  query: 'x := [http.send({"method": "get", "url": "http://{{host}}/count"}).raw_body, http.send({"method": "get", "url": "http://{{host}}/count"}).raw_body]'
+  want: '["1","1"]'
+- note: a different request object is a different request
+  query: 'x := [http.send({"method": "get", "url": "http://{{host}}/count"}).raw_body, http.send({"method": "GET", "url": "http://{{host}}/count"}).raw_body, http.send({"method": "get", "url": "http://{{host}}/count", "raise_error": false}).raw_body]'
+  want: '["1","2","3"]'
+- note: the cache keeps some statuses
+  query: 'x := [http.send({"method": "get", "url": concat("", ["http://{{host}}/count?code=", c])}).raw_body | c := ["500", "500", "404", "404", "201", "201", "301", "301"][_]]'
+  want: '["1","2","3","3","4","5","6","6"]'
+- note: cache_ignored_headers
+  query: 'x := [http.send(object.union({"method": "get", "url": "http://{{host}}/count"}, r)).raw_body | r := [{"headers": {"a": "1", "b": "1"}, "cache_ignored_headers": ["b"]}, {"headers": {"a": "1", "b": "2"}, "cache_ignored_headers": ["b", "c"]}, {"headers": {"a": "1"}}, {"headers": {"a": "1"}, "cache_ignored_headers": []}, {"headers": {"a": "2"}, "cache_ignored_headers": ["a"]}][_]]'
+  want: '["1","1","1","1","2"]'

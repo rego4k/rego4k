@@ -7,6 +7,7 @@ asm = "9.8"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+http4k-core = { module = "org.http4k:http4k-core", version.ref = "http4k" }
 http4k-format-core = { module = "org.http4k:http4k-format-core", version.ref = "http4k" }
 http4k-format-jackson = { module = "org.http4k:http4k-format-jackson", version.ref = "http4k" }
 http4k-format-gson = { module = "org.http4k:http4k-format-gson", version.ref = "http4k" }
