@@ -1,0 +1,6 @@
+# The JSON Schema builtins (`jsonschema.go` in OPA, with OPA's copy of gojsonschema). The expected results come from OPA 1.23.0.
+cases:
+- note: "json.match_schema/the field of the document is (Root)"
+  query: "x := json.match_schema({\"a\": 2}, \"{\\\"type\\\": \\\"string\\\"}\")"
+  want_result:
+  - x: [false, [{"desc": "Invalid type. Expected: string, given: object", "error": "(Root): Invalid type. Expected: string, given: object", "field": "(Root)", "type": "invalid_type"}]]

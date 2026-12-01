@@ -95,7 +95,7 @@ internal class JsonSchema(private val regexes: RegexCache) {
             }
             s["enum"]?.let { e -> if (e is Arr && v !in e.items) out += Err(field, "enum", "$field must be one of the following: ${e.items.joinToString(", ") { JsonWriter.write(it).toString() }}") }
             s["const"]?.let { c -> if (c != v) out += Err(field, "const", "$field does not match: ${JsonWriter.write(c)}") }
-            fun sub(name: String) = if (field == "(root)") name else "$field.$name"
+            fun sub(name: String) = if (field == "(Root)") name else "$field.$name"
             when (v) {
                 is Obj -> {
                     (s["required"] as? Arr)?.items?.forEach { r -> val n = (r as Str).value; if (v[n] == null) out += Err(field, "required", "$n is required") }
@@ -150,7 +150,7 @@ internal class JsonSchema(private val regexes: RegexCache) {
             (s["oneOf"] as? Arr)?.let { one -> if (one.items.count { x -> ArrayList<Err>().also { go(x, v, field, it) }.isEmpty() } != 1) out += Err(field, "number_one_of", "Must validate one and only one schema (oneOf)") }
             s["not"]?.let { n -> if (ArrayList<Err>().also { go(n, v, field, it) }.isEmpty()) out += Err(field, "number_not", "Must not validate the schema (not)") }
         }
-        go(root, doc, "(root)", errs)
+        go(root, doc, "(Root)", errs)
         return errs
     }
 
