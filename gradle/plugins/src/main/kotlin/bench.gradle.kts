@@ -30,6 +30,9 @@ val fetchBenchTools by tasks.registering {
             val t = target?.let { File(it) }?.takeIf { it.exists() } ?: return
             val l = File(dir, name).toPath()
             if (Files.isSymbolicLink(l) && Files.readSymbolicLink(l) == t.toPath()) return
+            // If the target is this file, for example through a link to `.bench-tools`, a new link would replace the tool
+            // with a link to itself.
+            if (Files.exists(l) && Files.isSameFile(l, t.toPath())) return
             File(dir, name).deleteRecursively()
             Files.createSymbolicLink(l, t.toPath())
         }
