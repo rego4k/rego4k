@@ -212,7 +212,9 @@ the input while the signature stays the same. The summary on stdout shows the fi
   - `OpaEval.kt`: one `opa eval` process for each case (about 5 ms). `Opa.kt` uses it if the server cannot give the
     correct outcome: the case calls `print` (the server removes the calls), its input is `null` (the server reads it as
     no input), the case is strict (the server has no strict builtin errors), or its modules need each other (the server
-    adds them one at a time).
+    adds them one at a time). It also uses it if the server rejects the query with a parse error: the server parses a
+    query also as rules, but `opa eval` and the `rego` package do not. rego4k copies them, because they define the
+    language of a query. For example, the server rejects `not contains(x, "a")`.
 
 ## Limits
 

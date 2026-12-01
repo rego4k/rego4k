@@ -23,6 +23,9 @@ import java.util.concurrent.TimeUnit
  * 3. It evaluates the query (`POST /v1/query`). The engine adds the expression `true` to the end of the query.
  *    If a query has only one expression, the query API returns the value of that expression, also if it is `false`.
  *    The conformance suite and rego4k do not do this: a `false` expression has no solution.
+ *    The server parses the query also as rules, but the `rego` package and `opa eval` do not (`SkipRules`). Thus the
+ *    server rejects `not contains(x, "a")`: "not keyword cannot be used for rule name". For a parse error of the
+ *    query, the outcome is [QUERY_REJECTED].
  * 4. It deletes the modules.
  *
  * The query API has no strict mode for builtin errors. Thus builtin errors make a call undefined.
@@ -99,7 +102,7 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
             }
             val request = "{\"query\":${Json.Text(case.query + "\ntrue").text()}" + (case.input?.let { ",\"input\":$it" } ?: "") + "}"
             val response = send("POST", "/v1/query", request)
-            if (!response.ok) return opaFailure(Json.parse(response.body) as Json.Object)
+            if (!response.ok) return opaFailure(Json.parse(response.body) as Json.Object).let { if (it is Outcome.Failure && it.code == "rego_parse_error") QUERY_REJECTED else it }
             val rows = (Json.parse(response.body) as Json.Object)["result"] as Json.Array?
             return Outcome.Solutions(rows?.items?.map { it.text() } ?: emptyList())
         } catch (_: HttpTimeoutException) {
@@ -145,5 +148,8 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
 
         /** The outcome of a case whose modules need each other. The server cannot add them one at a time. */
         val NEEDS_EACH_OTHER = Outcome.Unsupported("modules that need each other")
+
+        /** The outcome of a query with a parse error. The server parses a query in another way than `opa eval`. */
+        val QUERY_REJECTED = Outcome.Unsupported("a query that the server rejects")
     }
 }

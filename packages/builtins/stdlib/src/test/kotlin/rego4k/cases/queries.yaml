@@ -1,6 +1,6 @@
 # A query, as OPA's `rego` package evaluates it (`rewriteQueryToCaptureValue`): OPA captures the value of each
 # expression that is a term or a call without an output argument. A `false` value does not stop the query at once:
-# OPA checks the captured values after the last expression.
+# OPA checks a captured value after the expressions of the pass of the safety order that binds it (see query-captures.yaml).
 # The expected results come from OPA 1.23.0.
 cases:
 - note: "queries/an error after a false expression"
@@ -24,3 +24,8 @@ cases:
   query: "input.nope; x := 1 / 0"
   strict_error: true
   want_result: []
+- note: "queries/a query that starts with not and a call of contains"
+  # The rego package and `opa eval` parse a query only as a body. The OPA server also parses it as rules, and rejects
+  # it: "not keyword cannot be used for rule name".
+  query: "not contains(\"a\", n); n = json.unmarshal(\"[1, -0]\")"
+  want_result: [{"n": [1, -0]}]

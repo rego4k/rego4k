@@ -9,13 +9,17 @@ import java.io.File
  * cannot give the correct outcome: the case is strict (the server has no strict builtin errors), the case calls `print`
  * (the server removes the calls), or its input is `null` (the server reads it as no input). A case also runs in [OpaEval] if its modules need each other, because the
  * server cannot add them one at a time.
+ *
+ * A case runs in [OpaEval] too if the server rejects its query with a parse error. The server parses a query also as
+ * rules. The `rego` package, `opa eval` and rego4k parse a query only as a body, so they accept
+ * `not contains(x, "a")`. rego4k copies them, because they define the language of a query.
  */
 class Opa(opa: File) : Engine, AutoCloseable {
     private val server = OpaServer(opa)
     private val eval = OpaEval(opa)
 
     override fun eval(case: FuzzCase): Outcome =
-        if (needsEval(case)) eval.eval(case) else server.eval(case).let { if (it == OpaServer.NEEDS_EACH_OTHER) eval.eval(case) else it }
+        if (needsEval(case)) eval.eval(case) else server.eval(case).let { if (it == OpaServer.NEEDS_EACH_OTHER || it == OpaServer.QUERY_REJECTED) eval.eval(case) else it }
 
     private fun needsEval(case: FuzzCase) = case.strict || case.input == "null" || (case.modules + case.query).any { PRINT.containsMatchIn(it) }
 
