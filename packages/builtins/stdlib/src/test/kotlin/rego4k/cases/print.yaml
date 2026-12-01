@@ -203,3 +203,22 @@ cases:
   query: "some x; z := [1 | print(x)]; x = 1"
   want_error_code: rego_compile_error
   want_error: "var x is undeclared"
+- note: "print/a nested body in the domain of every in a rule"
+  modules:
+  - |
+    package p
+
+    r if { every t in {1 | every j in ["b"] { print(input, i); j }} { t } }
+  query: "x := 1"
+  want_error_code: rego_compile_error
+  want_error: "var i is undeclared"
+# OPA does not rewrite a print call in the domain of every in a query, so its type checker gives "print: arity mismatch".
+# This is a fault of OPA (see "Faults in OPA" in README.md). rego4k gives the error of the same body in a rule.
+- note: "print/a nested body in the domain of every in a query, as in a rule"
+  query: "every t in {1 | every j in [\"b\"] { print(input, i); j }} { t }"
+  want_error_code: rego_compile_error
+  want_error: "var i is undeclared"
+- note: "print/a comprehension in the domain of every in a query, as in a rule"
+  query: "every m in [1 | print(input.x, 0)] { m }"
+  input: {"x": 1}
+  want_result: [{}]

@@ -261,6 +261,10 @@ In these cases, rego4k gives a different result from OPA, on purpose:
   - If an expression calls `print` and has a `with` value with a comprehension, a local var of the comprehension
     gets the argument of `print` in the result of the query. For example, `print("p") with input.a as [x | y := 1]`
     gives the binding `y = ["p"]` in OPA. rego4k gives no binding.
+  - OPA's query compiler does not rewrite a `print` call in the domain of `every`. Its `rewritePrintCalls` does not
+    walk into the domain of an `every`, and only the rule compiler walks each nested body again (`WalkBodies`). Thus
+    the query `every m in [1 | print(input.x, 0)] { m }` gives "print: arity mismatch", and `print(1)` there gives
+    `eval_internal_error` when OPA evaluates it. The same body in a rule has no error. rego4k gives the result of the rule.
   - OPA's safety check keeps the outputs of a call that it cannot order yet in a buffer, and gives them to an `every`
     that it examines next (`outputVarsForExpr`). Thus a var can become safe without an expression that binds it. For
     example, OPA accepts the query `y[s] < sprintf(s, ["a"]); every z in ["p"] { y; z }; y = {"a": "a"}`, although `s`
