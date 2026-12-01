@@ -100,9 +100,8 @@ To reproduce the result of a query that calls no impure builtin, store these ite
 - the input, the data that the query got, and the timestamp;
 - the version of rego4k and of its builtins, because a fix can change a result.
 
-A pure builtin gets a supertype of `BuiltinContext`. It has the timestamp, and it can call only other pure builtins,
-for example `rego.parse_module` calls `yaml.unmarshal`. A runtime can declare that it is pure: then it rejects each
-impure builtin when the builtin is registered. Nothing can stop a pure builtin that calls the network on purpose.
+A pure builtin gets a supertype of `BuiltinContext`. It has the timestamp, and it can call only other pure builtins.
+A runtime can declare that it is pure: then it rejects each impure builtin when the builtin is registered. Nothing can stop a pure builtin that calls the network on purpose.
 The kinds prevent mistakes, not malice. A policy cannot measure time inside one query, for example the time of an
 `http.send`. That is correct: a policy decides, and the application measures. See [Next](#next).
 
