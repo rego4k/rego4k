@@ -85,3 +85,29 @@ cases:
   query: "data.p = x"
   want_error_code: rego_unsafe_var_error
   want_error: "var unbound is unsafe"
+- note: "metadata/the metadata of a rule is a var that the body binds, for the safety check"
+  modules:
+  - |
+    package p
+
+    r if { rego.metadata.rule() = [unbound, "a"] }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "metadata/the metadata chain is a var that the body binds, for the safety check"
+  modules:
+  - |
+    package p
+
+    r if { rego.metadata.chain() = {"a": unbound} }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "metadata/the metadata of a rule in the head"
+  modules:
+  - |
+    package p
+
+    r := rego.metadata.rule()
+  query: "x := data.p.r"
+  want_result: [{"x": {}}]

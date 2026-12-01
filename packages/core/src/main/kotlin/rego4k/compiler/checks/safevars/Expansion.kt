@@ -20,6 +20,7 @@ import rego4k.compiler.TEMPLATE_STRING
 import rego4k.compiler.uniqueKeys
 import rego4k.compiler.isPrintCall
 import rego4k.values.Str
+import rego4k.values.Value
 import java.util.Collections
 import java.util.IdentityHashMap
 
@@ -68,11 +69,20 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     private var metadata: RuleMetadata? = null
 
     /**
+     * The vars that stand for the values of `rego.metadata.chain` and `rego.metadata.rule` in the current rule, by the
+     * name of the builtin, with the values. As in OPA, the body binds each var at its start.
+     */
+    private val metadataVars = HashMap<String, Pair<Var, Value>>()
+
+    private fun metadataVar(name: String, value: Value): Term = metadataVars.getOrPut(name) { fresh(Scalar(value)) to value }.first
+
+    /**
      * A branch of a rule with the terms of its head that OPA moves into the body. The head keeps the name of the rule.
      * A call of `rego.metadata.*` becomes the [metadata] of the rule (see [RuleMetadata.replace]).
      */
     fun rule(rule: Rule.Defined, metadata: RuleMetadata): Rule.Defined {
         this.metadata = metadata
+        metadataVars.clear()
         val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { collectVars(it, s, includeClosures = false); rootRefHeads(it, s) } }
         // As in OPA, each arg gets a unique name. Thus an arg with the name of a builtin or a rule is a local var: `f(count) := count`.
         // `input` or `data` as the head of a ref in an arg is a local var too: `f(input.k)`.
@@ -86,7 +96,9 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val expanded = head.copy(ref = Ref(head.ref.head, path), args = head.args?.map { term(it, location, headExprs) }, key = head.key?.let(::evaluated), value = head.value?.let(::evaluated))
         scopes.removeLast()
         detached += headExprs
-        return rule.copy(head = expanded, body = body + headExprs, elseRule = null)
+        val metadataExprs = listOf("rego.metadata.chain", "rego.metadata.rule").mapNotNull { metadataVars[it] }
+            .map { (v, value) -> eq(v, Scalar(value), location) }
+        return rule.copy(head = expanded, body = metadataExprs + body + headExprs, elseRule = null)
     }
 
     /** A query: a body at the top level, with the captures of OPA's `rego` package (see [rego4k.compiler.QueryCaptures]). */
@@ -159,7 +171,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val e = if (source.isPrintCall) source.copy(with = emptyList()) else source
         val support = mutableListOf<Expr>()
         // OPA replaces the expression after it moves the calls of the `with` values into expressions of their own.
-        metadata?.replace(e)?.let { replaced -> e.with.forEach { term(it.value, e.location, support) }; return support + expr(replaced) }
+        metadata?.replace(e, ::metadataVar)?.let { replaced -> e.with.forEach { term(it.value, e.location, support) }; return support + expr(replaced) }
         // As in OPA, the calls of all the `with` values move first (`expandExpr`), then the values (`rewriteWithModifiers`).
         val values = e.with.map { term(it.value, e.location, support) }
         val withs = e.with.zip(values) { w, value ->
@@ -239,7 +251,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         when (t) {
             is Var -> if (t.isWildcard) t else name(t)
             is Call -> {
-                val replaced = metadata?.replace(t)
+                val replaced = metadata?.replace(t, ::metadataVar)
                 if (replaced != null) callRecursive(replaced) else {
                     val call = Call(operator(t.op), t.args.map { callRecursive(it) }, t.location)
                     val out = fresh(call)

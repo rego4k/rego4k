@@ -22,21 +22,22 @@ internal class RuleMetadata(private val chain: Value, private val rule: Value) {
     /**
      * The term that replaces [call] in the rule, as OPA does (`rewriteRegoMetadataCalls`), or null if [call] is not a call of
      * `rego.metadata.chain` or `rego.metadata.rule`. A call without arguments is the value. A call with an output is a unification.
+     * [term] gives the term of the value, by the name of the builtin. OPA's checks see a var that the body binds to the value.
      *
      * ```rego
      * rego.metadata.rule()      # {"title": "Allow"}
      * rego.metadata.rule(x)     # x = {"title": "Allow"}
      * ```
      */
-    fun replace(call: Call): Term? {
+    fun replace(call: Call, term: (String, Value) -> Term = { _, value -> Scalar(value) }): Term? {
         val value = when (call.opName) {
             "rego.metadata.chain" -> chain
             "rego.metadata.rule" -> rule
             else -> return null
         }
         return when (call.args.size) {
-            0 -> Scalar(value)
-            1 -> Call(Ref(Var("eq"), emptyList()), listOf(call.args[0], Scalar(value)), call.location)
+            0 -> term(call.opName, value)
+            1 -> Call(Ref(Var("eq"), emptyList()), listOf(call.args[0], term(call.opName, value)), call.location)
             else -> null
         }
     }
@@ -50,9 +51,9 @@ internal class RuleMetadata(private val chain: Value, private val rule: Value) {
      * rego.metadata.rule(x) with input as 1    # x = {}
      * ```
      */
-    fun replace(e: Expr): Expr? {
+    fun replace(e: Expr, term: (String, Value) -> Term = { _, value -> Scalar(value) }): Expr? {
         val call = ((e.kind as? Not)?.expr ?: e).let { (it.kind as? TermExpr)?.term as? Call } ?: return null
-        return replace(call)?.let { Expr(TermExpr(it), location = e.location) }
+        return replace(call, term)?.let { Expr(TermExpr(it), location = e.location) }
     }
 }
 
