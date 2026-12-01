@@ -39,6 +39,9 @@ internal class Env {
         trail.add(name)
     }
 
+    /** The vars that were bound after [mark], with their values, in the order of their bindings. A tracer shows them. */
+    fun bindings(mark: Int = 0): Map<String, Value> = trail.subList(mark, trail.size).associateWith { bindings.getValue(it) }
+
     /** Removes the bindings that were made after [mark], the newest first. */
     fun undo(mark: Int) {
         while (trail.size > mark) bindings.remove(trail.removeAt(trail.size - 1))

@@ -1,0 +1,36 @@
+Enter query 
+| Enter expr x := data.app.grade(input.score)
+| | Read input.score = 85
+| | Enter function functions.rego:6 
+| | | Enter expr functions.rego:6 score >= 90
+| | | Fail expr functions.rego:6 score >= 90
+| | Fail function functions.rego:6 
+| | Enter function functions.rego:7 
+| | | Enter expr functions.rego:7 score >= 80
+| | | Exit expr functions.rego:7 score >= 80 {score: 85}
+| | Exit function functions.rego:7  {score: 85}
+| Exit expr x := data.app.grade(input.score) {$local7: "B"}
+| Enter expr x := data.app.grade(input.score)
+| | Unify x := data.app.grade(input.score) {x: "B"}
+| Exit expr x := data.app.grade(input.score) {$local7: "B", x: "B"}
+| Enter expr y := data.app.roles[input.user]
+| | Enter rule functions.rego:10 
+| | Exit rule functions.rego:10 
+| | Value data.app.roles = {"alice": "admin", "bob": "dev"}
+| | Read input.user = "bob"
+| | Read data.app.roles.bob = "dev"
+| | Unify y := data.app.roles[input.user] {y: "dev"}
+| Exit expr y := data.app.roles[input.user] {$local7: "B", x: "B", y: "dev"}
+Exit query  {$local7: "B", x: "B", y: "dev"}
+Redo query 
+| Redo expr y := data.app.roles[input.user]
+| Fail expr y := data.app.roles[input.user]
+| Redo expr x := data.app.grade(input.score)
+| Fail expr x := data.app.grade(input.score)
+| Redo expr x := data.app.grade(input.score)
+| | Redo function functions.rego:7 
+| | | Redo expr functions.rego:7 score >= 80
+| | | Fail expr functions.rego:7 score >= 80
+| | Fail function functions.rego:7 
+| Fail expr x := data.app.grade(input.score)
+Fail query 

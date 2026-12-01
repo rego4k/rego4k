@@ -5,11 +5,15 @@ import rego4k.builtins.Builtins
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.compiled.RuleNode
+import rego4k.errors.RegoException
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.QueryState
 import rego4k.evaluator.rules.NodeRule
 import rego4k.evaluator.trampolines.Trampoline
+import rego4k.evaluator.tracers.NodeKind
+import rego4k.evaluator.tracers.Tracer
+import rego4k.evaluator.tracers.Tracing
 import rego4k.values.Value
 import rego4k.evaluator.rules.indexes.RuleIndex
 import java.time.Instant
@@ -77,12 +81,20 @@ internal fun interface ValueContinuation<in V> {
  * # bounces: the calls return at once, and their frames wait on the heap. The trampoline then resumes the last frame
  * # on an empty stack. When it returns, its caller continues, in a loop of the coroutine library.
  * ```
+ *
+ * A [Tracer] gets each step of the evaluation (see [rego4k.evaluator.tracers.TraceEvent]). Without a tracer, [tracing]
+ * is null, and each place that makes an event only examines it. A traced step runs in a function of its own, so that
+ * the functions without a tracer keep their tail calls.
  */
 class Evaluator internal constructor(
     internal val policy: CompiledPolicy,
     internal val builtins: Builtins,
     internal val baseData: Value,
+    tracer: Tracer?,
 ) {
+    /** The trace of the evaluation, or null if it has no [Tracer]. See [Tracing]. */
+    internal val tracing = tracer?.let(::Tracing)
+
     internal val root: RuleNode get() = policy.root
 
     /** The memo for [rego4k.evaluator.documents.appearsInData]. It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
@@ -115,13 +127,18 @@ class Evaluator internal constructor(
         )
         val env = Env()
         val results = ArrayList<Map<String, Value>>()
-        Trampoline.run {
-            evalBody(query.body, 0, ctx, env) {
-                val row = LinkedHashMap<String, Value>()
-                for (v in query.resultVars) env[v]?.let { row[v] = it }
-                results += row
-                true
+        try {
+            Trampoline.run {
+                evalBodyNode(NodeKind.QUERY, null, query.body, ctx, env) {
+                    val row = LinkedHashMap<String, Value>()
+                    for (v in query.resultVars) env[v]?.let { row[v] = it }
+                    results += row
+                    true
+                }
             }
+        } catch (e: RegoException) {
+            tracing?.error(e)
+            throw e
         }
         return QueryResult(results, timestamp, state.calledImpureBuiltin)
     }

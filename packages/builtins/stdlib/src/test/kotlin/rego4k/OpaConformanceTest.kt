@@ -16,6 +16,7 @@ import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.builtins.Builtins
 import rego4k.stdlib.impure
 import rego4k.stdlib.stdlib
+import rego4k.tracers.TraceChecker
 import java.io.File
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -31,9 +32,9 @@ import java.util.concurrent.TimeoutException
  * The cases of rego4k have the same format as the cases of OPA. Each expected result comes from OPA, for example from
  * `verification/fuzz`. Add a case there for each difference from OPA that you fix.
  *
- * The test runs all the cases two times: with the `java.util.regex` engine of `Builtins.stdlib` ([opa]), and with
- * the RE2 engine of `rego4k-builtins-re2` ([re2]). The cases in `cases/re2/` run only with RE2. They examine Go's
- * regex syntax, semantics and running time, which `java.util.regex` does not have.
+ * The test runs all the cases three times: with the `java.util.regex` engine of `Builtins.stdlib` ([opa]), with
+ * the RE2 engine of `rego4k-builtins-re2` ([re2]), and with a tracer ([traced]). The cases in `cases/re2/` run only
+ * with RE2. They examine Go's regex syntax, semantics and running time, which `java.util.regex` does not have.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OpaConformanceTest {
@@ -47,6 +48,10 @@ class OpaConformanceTest {
     @TestFactory
     fun opa(): List<DynamicNode> = suite("", Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml))
 
+    /** The OPA suite and the cases of rego4k with a tracer. A tracer must not change a result (see [TraceChecker]). */
+    @TestFactory
+    fun traced(): List<DynamicNode> = suite("traced:", Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml), traced = true)
+
     @TestFactory
     fun re2(): List<DynamicNode> {
         val engine = Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml + Builtins.re2)
@@ -54,22 +59,22 @@ class OpaConformanceTest {
     }
 
     /** The OPA suite and the cases of rego4k with [engine]. The report puts [prefix] before the id of each case. */
-    private fun suite(prefix: String, engine: Rego): List<DynamicNode> {
+    private fun suite(prefix: String, engine: Rego, traced: Boolean = false): List<DynamicNode> {
         val root = File(System.getProperty("opa.tests.dir") ?: "build/opa-tests/v1.23.0")
         require(root.isDirectory) { "OPA test cases not found at $root; run ./gradlew fetchOpaTests" }
         val only = System.getProperty("opa.only")?.takeIf { it.isNotBlank() }
         return root.listFiles()!!.filter { it.isDirectory }.sortedBy { it.name }
             .filter { only == null || it.name.matches(Regex(only)) }
             .map { dir ->
-                container(prefix, dir.name, dir, engine)
-            } + container(prefix, "rego4k", File(REGO4K_CASES), engine)
+                container(prefix, dir.name, dir, engine, traced)
+            } + container(prefix, "rego4k", File(REGO4K_CASES), engine, traced)
     }
 
     /** The cases in the YAML files of [dir] and its subdirectories, except a subdirectory `re2`. */
-    private fun container(prefix: String, name: String, dir: File, engine: Rego): DynamicContainer {
+    private fun container(prefix: String, name: String, dir: File, engine: Rego, traced: Boolean = false): DynamicContainer {
         val files = dir.walkTopDown().onEnter { it == dir || it.name != "re2" }.filter { it.isFile && it.name.endsWith(".yaml") }
         val cases = files.sortedBy { it.name }.flatMap { loadCases(it) }.toList()
-        return DynamicContainer.dynamicContainer(name, cases.map { c -> DynamicTest.dynamicTest(c["note"] as String) { runCase(prefix, c, engine) } })
+        return DynamicContainer.dynamicContainer(name, cases.map { c -> DynamicTest.dynamicTest(c["note"] as String) { runCase(prefix, c, engine, traced) } })
     }
 
     @AfterAll
@@ -87,14 +92,14 @@ class OpaConformanceTest {
         return ((doc["cases"] as List<Map<String, Any?>>?) ?: emptyList()).mapIndexed { i, c -> c + ("__id" to "${f.parentFile.name}/${f.name}#$i") }
     }
 
-    private fun runCase(prefix: String, c: Map<String, Any?>, engine: Rego) {
+    private fun runCase(prefix: String, c: Map<String, Any?>, engine: Rego, traced: Boolean) {
         val note = c["note"] as String
         val id = prefix + c["__id"] as String
         if (note in excluded || excluded.any { it.endsWith("/") && note.startsWith(it) }) {
             results += Triple("$id\t$note", "SKIP", "excluded")
             org.junit.jupiter.api.Assumptions.abort<Unit>("excluded")
         }
-        val future = executor.submit<Unit> { check(c, engine) }
+        val future = executor.submit<Unit> { check(c, engine, if (traced) TraceChecker() else null) }
         try {
             future.get(20, TimeUnit.SECONDS)
             results += Triple("$id\t$note", "PASS", "")
@@ -110,7 +115,7 @@ class OpaConformanceTest {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun check(c: Map<String, Any?>, engine: Rego) {
+    private fun check(c: Map<String, Any?>, engine: Rego, tracer: TraceChecker?) {
         val data = c["data"]?.let { toValue(it) } ?: Obj.EMPTY
         val input: Value? = when {
             c["input_term"] != null -> engine.evalTerm(c["input_term"] as String)
@@ -124,8 +129,9 @@ class OpaConformanceTest {
         val result = try {
             val modules = (c["modules"] as List<String>?) ?: emptyList()
             val compiled = engine.compile(modules.mapIndexed { i, m -> RegoFileName("test-$i.rego") to RegoFile(m) }.toMap())
-            compiled.query(c["query"] as String, input, data, strict)
+            compiled.query(c["query"] as String, input, data, strict, tracer).also { tracer?.checkEnd(null) }
         } catch (e: RegoException) {
+            tracer?.checkEnd(e)
             if (wantCode == null && wantError == null) throw e
             if (wantCode != null && e.code != wantCode) throw AssertionError("expected error code $wantCode but got ${e.code}: ${e.message}", e)
             if (wantError != null && !e.report.contains(wantError))

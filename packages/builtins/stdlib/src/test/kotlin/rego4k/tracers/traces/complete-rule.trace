@@ -1,0 +1,25 @@
+Enter query 
+| Enter expr data.app.allow
+| | Enter rule complete-rule.rego:8 
+| | | Enter expr complete-rule.rego:9 some u in input.users
+| | | | Read input.users = [{"admin": true, "name": "alice"}, {"admin": true, "name": "bob"}]
+| | | Exit expr complete-rule.rego:9 some u in input.users {u: {"admin": true, "name": "alice"}}
+| | | Enter expr complete-rule.rego:10 u.name == input.user
+| | | | Read input.user = "bob"
+| | | Fail expr complete-rule.rego:10 u.name == input.user
+| | | Redo expr complete-rule.rego:9 some u in input.users
+| | | Exit expr complete-rule.rego:9 some u in input.users {u: {"admin": true, "name": "bob"}}
+| | | Enter expr complete-rule.rego:10 u.name == input.user
+| | | | Read input.user = "bob"
+| | | Exit expr complete-rule.rego:10 u.name == input.user {u: {"admin": true, "name": "bob"}}
+| | | Enter expr complete-rule.rego:11 u.admin
+| | | Exit expr complete-rule.rego:11 u.admin {u: {"admin": true, "name": "bob"}}
+| | Exit rule complete-rule.rego:8  {u: {"admin": true, "name": "bob"}}
+| | Value data.app.allow = true
+| | Read data.app.allow = true
+| Exit expr data.app.allow
+Exit query 
+Redo query 
+| Redo expr data.app.allow
+| Fail expr data.app.allow
+Fail query 

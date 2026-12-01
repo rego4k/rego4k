@@ -16,6 +16,7 @@ import rego4k.evaluator.rules.earlyExit
 import rego4k.evaluator.rules.candidates
 import rego4k.evaluator.contexts.RuleEvaluation
 import rego4k.ast.sources.Location
+import rego4k.evaluator.tracers.NodeKind
 import rego4k.parser.body
 
 // Calls: builtins, user functions and `with` overrides of functions.
@@ -191,14 +192,14 @@ internal suspend fun Evaluator.callUserFunction(path: List<String>, node: RuleNo
         for (branches in rules) {
             for (branch in branches) {
                 var any = false
-                evalFunctionBranch(branch.head, branch.body, args, output, ctx) { v -> any = true; solution(v, branch.location) }
+                evalFunctionBranch(branch.location, branch.head, branch.body, args, output, ctx) { v -> any = true; solution(v, branch.location) }
                 if (any) break
             }
             if (stopAtFirst && first != null) break
         }
         if (first == null) {
             node.rules.firstOrNull { it.kind == RuleKind.FUNCTION && it.isDefault }?.let { d ->
-                evalFunctionBranch(d.rule.head, emptyList(), args, output, ctx) { v -> solution(v, d.rule.location); false }
+                evalFunctionBranch(d.rule.location, d.rule.head, emptyList(), args, output, ctx) { v -> solution(v, d.rule.location); false }
             }
         }
         more
@@ -206,12 +207,13 @@ internal suspend fun Evaluator.callUserFunction(path: List<String>, node: RuleNo
 }
 
 /**
- * Evaluates one branch of a function with [args]: unifies the arg terms of the [head] with [args], and the value of the
- * [head] with the [output], if the call has one. Then it evaluates the [body], and calls [emit] with each value of the head.
+ * Evaluates one branch of a function at [location] with [args]: unifies the arg terms of the [head] with [args], and
+ * the value of the [head] with the [output], if the call has one. Then it evaluates the [body], and calls [emit] with
+ * each value of the head.
  */
-private suspend fun Evaluator.evalFunctionBranch(head: Head, body: Body, args: List<Value>, output: Value?, ctx: Ctx, emit: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluator.evalFunctionBranch(location: Location?, head: Head, body: Body, args: List<Value>, output: Value?, ctx: Ctx, emit: ValueContinuation<Value>): Boolean {
     val env = Env()
     val value = head.value ?: Scalar(Bool.TRUE)
-    val evalBranch = Continuation { evalBody(body, 0, ctx, env) { evalTerm(value, ctx, env, emit) } }
+    val evalBranch = Continuation { evalBodyNode(NodeKind.FUNCTION, location, body, ctx, env) { evalTerm(value, ctx, env, emit) } }
     return unifyItems(head.args!!, args, 0, ctx, env) { if (output == null) evalBranch() else unifyValue(value, output, ctx, env, evalBranch) }
 }

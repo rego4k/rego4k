@@ -14,6 +14,8 @@ import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.trampolines.checkpoint
 import rego4k.evaluator.documents.evalRef
 import rego4k.evaluator.documents.evalRootRef
+import rego4k.ast.sources.Location
+import rego4k.evaluator.tracers.NodeKind
 import rego4k.parser.body
 
 // Terms: variables, collections, comprehensions, template strings and lists of terms.
@@ -36,7 +38,7 @@ internal suspend fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueCon
     is Scalar -> k(t.value)
     is Var -> {
         val v = env[t.name]
-        if (v != null) k(v) else evalRootRef(t.name, emptyList(), ctx, env, k)
+        if (v != null) k(v) else evalRootRef(t.location, t.name, emptyList(), ctx, env, k)
     }
     is Ref -> evalRef(t, ctx, env, k)
     is ArrayTerm -> evalList(t.items, ctx, env) { k(Arr(it)) }
@@ -46,8 +48,8 @@ internal suspend fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueCon
         val entries = t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }
         evalList(entries.flatMap { listOf(it.first, it.second) }, ctx, env) { vs -> k(Obj(entries.indices.map { vs[2 * it] to vs[2 * it + 1] })) }
     }
-    is ArrayCompr -> evalCollection(t.head, t.body, ctx, env) { k(Arr(it)) }
-    is SetCompr -> evalCollection(t.head, t.body, ctx, env) { k(SetV(it)) }
+    is ArrayCompr -> evalCollection(t.location, t.head, t.body, ctx, env) { k(Arr(it)) }
+    is SetCompr -> evalCollection(t.location, t.head, t.body, ctx, env) { k(SetV(it)) }
     is ObjectCompr -> evalObjectCompr(t, ctx, env, k)
     is Call -> {
         val arity = arityOf(t.opName) ?: t.args.size
@@ -56,10 +58,13 @@ internal suspend fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueCon
     is TemplateString -> evalTemplateString(t, ctx, env, k)
 }
 
-/** Evaluates the [head] of an array or set comprehension for each solution of its [body], and calls [k] with all the values. */
-private suspend fun Evaluator.evalCollection(head: Term, body: Body, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
+/**
+ * Evaluates the [head] of an array or set comprehension at [location] for each solution of its [body], and calls [k] with
+ * all the values.
+ */
+private suspend fun Evaluator.evalCollection(location: Location?, head: Term, body: Body, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
     val out = ArrayList<Value>()
-    evalBody(body, 0, ctx, env) { evalTerm(head, ctx, env) { out += it; true } }
+    evalBodyNode(NodeKind.COMPREHENSION, location, body, ctx, env) { evalTerm(head, ctx, env) { out += it; true } }
     return k(out)
 }
 
@@ -85,7 +90,7 @@ private suspend fun Evaluator.evalTemplateString(t: TemplateString, ctx: Ctx, en
  */
 private suspend fun Evaluator.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val out = LinkedHashMap<Value, Value>()
-    evalBody(t.body, 0, ctx, env) {
+    evalBodyNode(NodeKind.COMPREHENSION, t.location, t.body, ctx, env) {
         evalTerm(t.key, ctx, env) { key ->
             evalTerm(t.value, ctx, env) { value ->
                 val prev = out.put(key, value)

@@ -11,7 +11,8 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.trampolines.checkpoint
 import rego4k.evaluator.contexts.RuleEvaluation
-import rego4k.evaluator.evalBody
+import rego4k.evaluator.evalBodyNode
+import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.evalTerm
 import rego4k.parser.body
 
@@ -54,6 +55,7 @@ internal suspend fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Va
                 if (first == null) {
                     first = v
                     ctx.ruleValues.put(evaluation, v)
+                    tracing?.ruleValue(branches.first().location, prefix, v)
                     checkpoint()
                     more = k(v)
                 } else if (first != v) {
@@ -65,7 +67,13 @@ internal suspend fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Va
         }
         if (first == null) {
             node.rules.firstOrNull { it.isDefault }?.let { d ->
-                evalTerm(d.rule.head.value!!, ctx, Env()) { v -> first = v; ctx.ruleValues.put(evaluation, v); more = k(v); false }
+                evalTerm(d.rule.head.value!!, ctx, Env()) { v ->
+                    first = v
+                    ctx.ruleValues.put(evaluation, v)
+                    tracing?.ruleValue(d.rule.location, prefix, v)
+                    more = k(v)
+                    false
+                }
             }
         }
         if (first == null) ctx.ruleValues.put(evaluation, null)
@@ -119,7 +127,7 @@ private suspend fun Evaluator.evalRuleChain(branches: List<Rule.Defined>, ctx: C
     for (branch in branches) {
         var any = false
         val env = Env()
-        evalBody(branch.body, 0, ctx, env) { any = true; evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env, emit) }
+        evalBodyNode(NodeKind.RULE, branch.location, branch.body, ctx, env) { any = true; evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env, emit) }
         if (any) return
     }
 }

@@ -39,7 +39,7 @@ private val Grammar.simpleExpr: Parser<Expr> by parser {
             ?: termExpr.map<_, ExprKind> { TermExpr(it) }.parse(start)
             ?: return@Parser null
         val with = if (kind.payload is SomeDecl) Output(emptyList(), kind.nextInput) else withs.parse(kind.nextInput)!!
-        val loc = location(input.offset)
+        val loc = location(input.offset, with.nextInput.offset)
         val payload = if (not == null) kind.payload else Not(Expr(kind.payload, location = loc))
         Output(Expr(payload, with.payload, loc), with.nextInput)
     }

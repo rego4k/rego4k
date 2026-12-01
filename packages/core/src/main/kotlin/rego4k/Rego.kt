@@ -7,6 +7,7 @@ import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.Compiler
 import rego4k.evaluator.Evaluator
 import rego4k.evaluator.QueryResult
+import rego4k.evaluator.tracers.Tracer
 import rego4k.values.*
 import rego4k.parser.grammar.RegoParser
 import rego4k.parser.parseModule
@@ -90,9 +91,15 @@ class Rego(
         /**
          * Runs [query]. Returns one map of variable bindings for each solution.
          * If [strictBuiltinErrors] is true, an error in a builtin stops the query. If it is false, the call is undefined.
+         * The [tracer] gets each step of the evaluation. See [Tracer].
          */
-        fun query(query: String, input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false): List<Map<String, Value>> =
-            prepare(query).eval(input, data, strictBuiltinErrors)
+        fun query(
+            query: String,
+            input: Value? = null,
+            data: Value = Obj.EMPTY,
+            strictBuiltinErrors: Boolean = false,
+            tracer: Tracer? = null,
+        ): List<Map<String, Value>> = prepare(query).eval(input, data, strictBuiltinErrors, tracer)
 
         /** Evaluates [query] and returns the value of its single expression. If the value is undefined, returns null. */
         fun eval(query: String, input: Value? = null, data: Value = Obj.EMPTY): Value? =
@@ -102,16 +109,22 @@ class Rego(
         fun prepare(query: String): Prepared = Prepared(compiler().compileQuery(RegoParser.parseQuery(query), compiled))
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
-            fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false): List<Map<String, Value>> =
-                result(input, data, strictBuiltinErrors).solutions
+            /** Evaluates the query. See [Policy.query]. */
+            fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false, tracer: Tracer? = null): List<Map<String, Value>> =
+                result(input, data, strictBuiltinErrors, tracer = tracer).solutions
 
             /**
              * Evaluates the query at [timestamp], and returns the solutions with the facts that a reader needs to
              * reproduce them: the timestamp, and whether the query called an impure builtin. To reproduce a result,
-             * evaluate the query again with the same input, data and timestamp.
+             * evaluate the query again with the same input, data and timestamp. The [tracer] gets each step of the evaluation.
              */
-            fun result(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false, timestamp: Instant = timestamps.instant()): QueryResult =
-                Evaluator(compiled, builtins, data).query(query, input, timestamp, strictBuiltinErrors)
+            fun result(
+                input: Value? = null,
+                data: Value = Obj.EMPTY,
+                strictBuiltinErrors: Boolean = false,
+                timestamp: Instant = timestamps.instant(),
+                tracer: Tracer? = null,
+            ): QueryResult = Evaluator(compiled, builtins, data, tracer).query(query, input, timestamp, strictBuiltinErrors)
         }
     }
 }
