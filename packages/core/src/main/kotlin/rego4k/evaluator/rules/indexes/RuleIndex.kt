@@ -24,8 +24,8 @@ internal class Candidate(val group: Int, val branches: List<Rule.Defined>)
  * The index reads the conditions of each branch (see [RefIndices]) and puts them in a trie. Each ref with a value
  * condition is a level of the trie, in the order of [RefTable.sorted]. The path of a branch goes through the levels
  * of its conditions. A lookup walks the trie with the values of the refs: a branch is a candidate if the walk reaches
- * the end of its path. A ref with only "is defined" conditions is not a level: a branch that needs it is a candidate
- * only if the ref is defined.
+ * the end of its path. A ref with only "is defined" conditions is not a level: a branch that needs it on each of its
+ * paths is a candidate only if the ref is defined.
  *
  * ```rego
  * allow if {
@@ -48,17 +48,18 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
     init {
         val table = RefTable()
         val conditions = branches.map { branch ->
-            RefIndices(branch.head.args, isVirtual, table).also { indices ->
+            RefIndices(branch.head.args, isVirtual, table, null, HashMap(), HashMap()).also { indices ->
                 val constants = HashMap<String, Term>()
                 if (!skipsIndexing(branch)) opaBody(branch.body).forEach { indices.update(it, constants) }
             }
         }
-        val valued = conditions.flatMap { it.entries }.filter { !it.isVar }.map { it.ref }.toSet()
+        val valued = conditions.flatMap { c -> c.entries + c.disjunctions.flatten().flatten() }.filter { !it.isVar }.map { it.ref }.toSet()
         val (levels, unvalued) = table.sorted().partition { it in valued }
         for ((id, c) in conditions.withIndex()) {
             if (c.memberships.isNotEmpty()) memberships[id] = c.memberships
-            insertPath(levels, c.entries, id)
-            unvalued.filter { ref -> c.entries.any { it.ref == ref } }.takeIf { it.isNotEmpty() }?.let { required[id] = it }
+            val paths = c.paths()
+            paths.forEach { insertPath(levels, it, id) }
+            unvalued.filter { ref -> paths.all { path -> path.any { it.ref == ref } } }.takeIf { it.isNotEmpty() }?.let { required[id] = it }
         }
     }
 

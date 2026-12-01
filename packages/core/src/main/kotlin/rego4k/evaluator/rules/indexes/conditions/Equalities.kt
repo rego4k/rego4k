@@ -34,9 +34,9 @@ private fun RefIndices.tryIndexWildcardRef(a: Term, b: Term, constants: Map<Stri
 
 /**
  * Reads `a = b` with [a] as the ref (OPA's `eqOperandsToRefAndValue`). Returns true if it adds a condition.
- * - If [a] is a var, it records what [b] tells about it: a constant value, the binding of another var, or an element
- *   of a collection (see [recordElement]). If [a] names a ref, the ref must match [b]. If [a] is an element of a
- *   collection at a ref, the collection must hold the scalar [b].
+ * - If [a] is a var, it records what [b] tells about it: a constant value, the binding of another var, or an iteration
+ *   over a collection (see [recordIteration] and [recordElement]). If [a] names a ref, the ref must match [b]. If [a]
+ *   is an element of a collection at a ref, the collection must hold the scalar [b].
  * - If [a] is a ref that OPA indexes, it must match [b].
  */
 private fun RefIndices.eqOperandsToRefAndValue(a: Term, b: Term, constants: MutableMap<String, Term>): Boolean {
@@ -47,8 +47,10 @@ private fun RefIndices.eqOperandsToRefAndValue(a: Term, b: Term, constants: Muta
             } else {
                 if (b is Var) {
                     constants[b.name]?.let { constants[a.name] = it }
+                    domains[b.name]?.let { domains[a.name] = it }
                     elements[b.name]?.let { elements[a.name] = it }
                 }
+                recordIteration(a, b, constants)
                 recordElement(a, b)
             }
             val value = indexValue(b) ?: return false

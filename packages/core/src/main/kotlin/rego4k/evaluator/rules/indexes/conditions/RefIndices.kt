@@ -8,19 +8,34 @@ import rego4k.evaluator.constantValue
 import rego4k.evaluator.contexts.Env
 import rego4k.values.Num
 
+/** The maximum number of paths through the trie to one rule (OPA's `maxIndexPaths`). See [RefIndices.paths]. */
+private const val MAX_INDEX_PATHS = 32
+
 /**
  * The conditions of one rule or `else` branch, as OPA's index reads them from the expressions of its body
  * (`refindices` in `v1/ast/index.go`). The body has the form that OPA's compiler gives it (see `opaBody`).
  *
- * Each of the [entries] must hold. A ref can have more than one entry with a value. These values are alternatives:
- * `input.a == "a"; input.a in ["b"]` admits "a" and "b". Each of the [memberships] must hold too.
+ * The conditions of the rule are [entries], [disjunctions] and [memberships]:
+ * - Each entry must hold. A ref can have more than one entry with a value. These values are alternatives:
+ *   `input.a == "a"; input.a in ["b"]` admits "a" and "b".
+ * - Each disjunction is a list of alternatives, and one of them must hold (an iteration over a literal).
+ * - Each membership must hold (see [Membership]).
  *
  * [args] are the args of a function rule. [isVirtual] tells if a ref has rules. All the rules of an index share the
- * [table]. [elements] are the locals that are elements of a collection at a ref: see `Memberships.kt`.
+ * [table]. The indices of one position of an iteration (a scratch in OPA) have the conditions of the enclosing body as
+ * [outer]: a var can name their refs. A scratch does not count its refs in the table.
+ * [domains] and [elements] are the locals that iterate a collection: see `Disjunctions.kt` and `Memberships.kt`.
  */
-internal class RefIndices(val args: List<Term>?, val isVirtual: (IndexRef) -> Boolean, val table: RefTable) {
+internal class RefIndices(
+    val args: List<Term>?,
+    val isVirtual: (IndexRef) -> Boolean,
+    val table: RefTable,
+    val outer: List<RefIndex>?,
+    val domains: MutableMap<String, Binding>,
+    val elements: MutableMap<String, IndexRef>,
+) {
     val entries = mutableListOf<RefIndex>()
-    val elements = HashMap<String, IndexRef>()
+    val disjunctions = mutableListOf<List<List<RefIndex>>>()
     val memberships = mutableListOf<Membership>()
 
     /**
@@ -29,7 +44,9 @@ internal class RefIndices(val args: List<Term>?, val isVirtual: (IndexRef) -> Bo
      */
     fun update(e: Expr, constants: MutableMap<String, Term>) {
         if (e.with.isNotEmpty() || e.kind is Not) return
-        val t = (plugRefs(e, constants).kind as? TermExpr)?.term ?: return
+        val expr = plugRefs(e, constants)
+        iterationOf(expr)?.let { return updateIteration(expr, it, constants) }
+        val t = (expr.kind as? TermExpr)?.term ?: return
         if (t is Ref) {
             if (!updateCollectionKey(t)) updateEq(t, ANY, mutableMapOf())
             return
@@ -43,8 +60,22 @@ internal class RefIndices(val args: List<Term>?, val isVirtual: (IndexRef) -> Bo
     }
 
     /**
-     * Adds [index] to [entries], as OPA's `insert` does. A condition with a value takes the place of the first
-     * condition "is defined" of the same ref. Then the var of that condition no longer names the ref. Thus
+     * Each set of conditions that leads to the rule: the [entries], with one alternative of each disjunction. If there
+     * are more than [MAX_INDEX_PATHS] sets, only the entries: fewer conditions admit more values, so the result stays
+     * correct.
+     */
+    fun paths(): List<List<RefIndex>> {
+        var paths = listOf(entries.toList())
+        for (alts in disjunctions) {
+            if (paths.size * alts.size > MAX_INDEX_PATHS) return listOf(entries.toList())
+            paths = paths.flatMap { path -> alts.map { alt -> path + alt } }
+        }
+        return paths
+    }
+
+    /**
+     * Adds [index] to [entries], as OPA's `insert` does. A condition with a value takes the place of the
+     * first condition "is defined" of the same ref. Then the var of that condition no longer names the ref. Thus
      * `x := input.a; x == "a"; x in ["b"]` reads only `input.a == "a"`.
      */
     fun insert(index: RefIndex) {
@@ -57,17 +88,37 @@ internal class RefIndices(val args: List<Term>?, val isVirtual: (IndexRef) -> Bo
                 entries[pos] = index
                 return
             }
-            if (!index.isVar && !other.isVar) table.alternate(index.ref, Alternation.CONVERGING)
+            if (!index.isVar && !other.isVar) alternate(index.ref, Alternation.CONVERGING)
         }
-        if (!seen) table.count(index.ref, 1)
+        if (!seen) count(index.ref, 1)
         entries += index
+    }
+
+    /** Records that the rule holds only if one of [alts] holds. One alternative is a set of plain entries. */
+    fun require(alts: List<List<RefIndex>>) {
+        when (alts.size) {
+            0 -> {}
+            1 -> alts[0].forEach(::insert)
+            else -> {
+                alts.forEach { alt -> alt.forEach { count(it.ref, 1) } }
+                disjunctions += alts
+            }
+        }
     }
 
     /** Adds the membership [m], if the rule does not have it. */
     fun recordMembership(m: Membership) {
         if (m in memberships) return
         memberships += m
-        table.count(table.intern(m.key), 1)
+        count(table.intern(m.key), 1)
+    }
+
+    fun count(ref: IndexRef, n: Int) {
+        if (outer == null) table.count(ref, n)
+    }
+
+    fun alternate(ref: IndexRef, kind: Alternation) {
+        if (outer == null) table.alternate(ref, kind)
     }
 
     /**
@@ -75,7 +126,7 @@ internal class RefIndices(val args: List<Term>?, val isVirtual: (IndexRef) -> Bo
      * or `args[i]` if [v] is the arg i of the function.
      */
     fun resolveVarToRef(v: Var): IndexRef? =
-        entries.firstOrNull { (it.value as? Var)?.name == v.name }?.ref
+        (entries.asSequence() + outer.orEmpty()).firstOrNull { (it.value as? Var)?.name == v.name }?.ref
             ?: args?.indexOfFirst { (it as? Var)?.name == v.name }?.takeIf { it >= 0 }?.let { IndexRef("args", listOf(Num(it)), null) }
 
     /**

@@ -1097,3 +1097,106 @@ cases:
   query: "x := data.p.r"
   strict_error: true
   want_result: [{"x": []}]
+- note: "rule-index/iteration/some in a literal set"
+  modules:
+  - |
+    package p
+
+    r if {
+    	some x in {"a", "b"}
+    	1 / 0 == 1
+    	input.y == x
+    }
+  input: {"y": "c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/iteration/some in a literal set keeps a rule for each item"
+  modules:
+  - |
+    package p
+
+    r if {
+    	some x in {"a", "b"}
+    	1 / 0 == 1
+    	input.y == x
+    }
+  input: {"y": "b"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/iteration/the keys and values of a literal object"
+  modules:
+  - |
+    package p
+
+    r if {
+    	some k, v in {"a": "x", "b": "y"}
+    	1 / 0 == 1
+    	input.k == k
+    	input.v == v
+    }
+  input: {"k": "a", "v": "y"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/iteration/a local with a literal array"
+  modules:
+  - |
+    package p
+
+    r if {
+    	xs := ["a", "b"]
+    	x := xs[_]
+    	1 / 0 == 1
+    	input.y == x
+    }
+  input: {"y": "c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/iteration/an iteration over a literal in a ref"
+  modules:
+  - |
+    package p
+
+    r if {
+    	x := ["a", "b"][_]
+    	1 / 0 == 1
+    	input.y == x
+    }
+  input: {"y": "c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/iteration/an item that is not a scalar stops the index"
+  modules:
+  - |
+    package p
+
+    r if {
+    	some x in ["a", ["b"]]
+    	1 / 0 == 1
+    	input.y == x
+    }
+  input: {"y": "c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/iteration/the indexes of an array"
+  modules:
+  - |
+    package p
+
+    r if {
+    	some i, _ in ["a", "b"]
+    	1 / 0 == 1
+    	input.i == i
+    }
+  input: {"i": 2}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []

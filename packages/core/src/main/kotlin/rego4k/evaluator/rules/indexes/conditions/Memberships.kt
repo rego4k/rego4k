@@ -60,8 +60,8 @@ private fun RefIndices.insertMembers(ref: IndexRef, members: List<Term>) {
         concrete++
         entries += RefIndex(interned, m)
     }
-    table.count(interned, members.size - 1)
-    if (concrete > 1) table.alternate(interned, Alternation.CONVERGING)
+    count(interned, members.size - 1)
+    if (concrete > 1) alternate(interned, Alternation.CONVERGING)
 }
 
 /**
