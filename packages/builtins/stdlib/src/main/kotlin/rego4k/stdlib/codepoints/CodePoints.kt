@@ -32,3 +32,10 @@ internal fun Str.runes(): List<Str> {
 internal fun Str.runeRange(from: Int, to: Int): Str =
     if (isValidUtf8) Str(value.substring(value.offsetByCodePoints(0, from), value.offsetByCodePoints(0, to)))
     else Str.join(runes().subList(from, to))
+
+/**
+ * The part of [this] from the UTF-16 index [from] to [to] of its text, with its bytes. The text has one code point for
+ * each rune, so the part has the runes of these code points.
+ */
+internal fun Str.textRange(from: Int, to: Int): Str =
+    if (isValidUtf8) Str(value.substring(from, to)) else runeRange(value.codePointCount(0, from), value.codePointCount(0, to))

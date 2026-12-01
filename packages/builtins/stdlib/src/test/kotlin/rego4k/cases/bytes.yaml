@@ -170,3 +170,11 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "units.parse_bytes: units.parse_bytes: byte unit � not recognized"
+- note: "bytes/the regex builtins match a byte that is not UTF-8 as U+FFFD, and give the bytes of the input"
+  query: 'x := [[base64.encode(s) | some s in regex.find_n("a.", hex.decode("61ff62"), -1)], [base64.encode(s) | some s in regex.split("b", hex.decode("61ff62ff"))], [base64.encode(s) | some s in regex.split("", hex.decode("61ff"))], [[base64.encode(s) | some s in m] | some m in regex.find_all_string_submatch_n("(.)(b)", hex.decode("61ff62"), -1)], regex.match("^a.b$", hex.decode("61ff62")), regex.match("�", hex.decode("61ff62"))]'
+  want_result:
+  - x: [["Yf8="], ["Yf8=", "/w=="], ["YQ==", "/w=="], [["/2I=", "/w==", "Yg=="]], true, true]
+- note: "bytes/regex.replace keeps the bytes of the input and of the replacement"
+  query: 'x := [base64.encode(regex.replace(hex.decode("61ff62"), "a", "c")), base64.encode(regex.replace(hex.decode("61ff62"), "�", "c")), base64.encode(regex.replace("xay", "a", hex.decode("ff"))), base64.encode(regex.replace(hex.decode("61ff62"), "(.)b", concat("", ["$1", hex.decode("fe")])))]'
+  want_result:
+  - x: ["Y/9i", "YWNi", "eP95", "Yf/+"]

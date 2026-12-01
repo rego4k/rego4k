@@ -4,6 +4,7 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.stdlib.codepoints.textRange
 
 /**
  * The `regex.*` builtins that compile a regex (`regex.go` in OPA). They compile with the engine of [RegexCache].
@@ -19,20 +20,20 @@ internal object Regex {
             Bool(try { regexes.compile(s); true } catch (e: BuiltinException) { false })
         },
         Builtin("regex.split", Type.function(ScalarType.STRING, ScalarType.STRING, result = Type.arrayOf(ScalarType.STRING))) { args ->
-            Arr(regexes.compile(args.strValue(0)).split(args.str(0), args.str(1)).map { Str(it) })
+            Arr(regexes.compile(args.strValue(0)).split(args.str(0), args.strValue(1)))
         },
         Builtin("regex.find_n", Type.function(ScalarType.STRING, ScalarType.STRING, ScalarType.NUMBER, result = Type.arrayOf(ScalarType.STRING))) { args ->
-            val input = args.str(1)
-            Arr(regexes.compile(args.strValue(0)).findAll(input, args.int(2)).map { Str(input.substring(it[0], it[1])) })
+            val input = args.strValue(1)
+            Arr(regexes.compile(args.strValue(0)).findAll(input.value, args.int(2)).map { input.textRange(it[0], it[1]) })
         },
         Builtin("regex.find_all_string_submatch_n", Type.function(ScalarType.STRING, ScalarType.STRING, ScalarType.NUMBER, result = Type.arrayOf(Type.arrayOf(ScalarType.STRING)))) { args ->
-            val input = args.str(1)
-            Arr(regexes.compile(args.strValue(0)).findAll(input, args.int(2)).map { match ->
-                Arr((0 until match.size / 2).map { g -> Str(if (match[2 * g] < 0) "" else input.substring(match[2 * g], match[2 * g + 1])) })
+            val input = args.strValue(1)
+            Arr(regexes.compile(args.strValue(0)).findAll(input.value, args.int(2)).map { match ->
+                Arr((0 until match.size / 2).map { g -> if (match[2 * g] < 0) Str("") else input.textRange(match[2 * g], match[2 * g + 1]) })
             })
         },
         Builtin("regex.replace", Type.function(ScalarType.STRING, ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args ->
-            Str(regexes.compile(args.strValue(1)).replaceAll(args.str(0), args.str(2)))
+            regexes.compile(args.strValue(1)).replaceAll(args.strValue(0), args.strValue(2))
         },
         Builtin("regex.template_match", Type.function(ScalarType.STRING, ScalarType.STRING, ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
             val pattern = args.str(0)

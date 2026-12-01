@@ -1,9 +1,15 @@
 package rego4k.stdlib.regex
 
+import rego4k.stdlib.codepoints.textRange
+import rego4k.values.Str
+
 /*
  * The functions of Go's `regexp` package that OPA uses, on any [CompiledRegex]. They copy Go's rules for empty
  * matches. Go counts in UTF-8 bytes and steps over one rune after an empty match. These functions count in UTF-16
  * indices and step over one code point, so they do not divide a surrogate pair.
+ *
+ * Go reads a byte that is not UTF-8 as the rune U+FFFD, and the text of a [Str] has one U+FFFD for it. Thus a match in
+ * the text is a match in the bytes. The functions that give parts of the input give its bytes ([textRange]).
  */
 
 /** Go's `FindAllStringSubmatchIndex(input, n)`. If [n] is negative, it finds all matches. */
@@ -26,35 +32,37 @@ internal fun CompiledRegex.findAll(input: String, n: Long): List<IntArray> {
  * Go's `Split(input, -1)`: the texts between the matches. If [pattern] is not empty and [input] is empty, the
  * result is one empty text.
  */
-internal fun CompiledRegex.split(pattern: String, input: String): List<String> {
-    if (pattern.isNotEmpty() && input.isEmpty()) return listOf("")
-    val texts = ArrayList<String>()
+internal fun CompiledRegex.split(pattern: String, input: Str): List<Str> {
+    val text = input.value
+    if (pattern.isNotEmpty() && text.isEmpty()) return listOf(input)
+    val parts = ArrayList<Str>()
     var beg = 0
     var end = 0
-    for (match in findAll(input, -1)) {
+    for (match in findAll(text, -1)) {
         end = match[0]
-        if (match[1] != 0) texts += input.substring(beg, end)
+        if (match[1] != 0) parts += input.textRange(beg, end)
         beg = match[1]
     }
-    if (end != input.length) texts += input.substring(beg)
-    return texts
+    if (end != text.length) parts += input.textRange(beg, text.length)
+    return parts
 }
 
 /** Go's `ReplaceAllString(input, template)`. It expands `$1` and `${name}` in [template] for each match. */
-internal fun CompiledRegex.replaceAll(input: String, template: String): String {
-    val out = StringBuilder()
+internal fun CompiledRegex.replaceAll(input: Str, template: Str): Str {
+    val text = input.value
+    val out = ArrayList<Str>()
     var lastMatchEnd = 0
     var searchPos = 0
-    while (searchPos <= input.length) {
-        val match = find(input, searchPos) ?: break
-        out.append(input, lastMatchEnd, match[0])
+    while (searchPos <= text.length) {
+        val match = find(text, searchPos) ?: break
+        out += input.textRange(lastMatchEnd, match[0])
         // Go does not replace an empty match right after the previous match.
         if (match[1] > lastMatchEnd || match[0] == 0) expand(out, template, input, match)
         lastMatchEnd = match[1]
-        searchPos = if (match[1] > searchPos) match[1] else nextCodePoint(input, searchPos)
+        searchPos = if (match[1] > searchPos) match[1] else nextCodePoint(text, searchPos)
     }
-    out.append(input, lastMatchEnd, input.length)
-    return out.toString()
+    out += input.textRange(lastMatchEnd, text.length)
+    return Str.join(out)
 }
 
 /**
@@ -62,15 +70,16 @@ internal fun CompiledRegex.replaceAll(input: String, template: String): String {
  * longest sequence of letters, digits and `_`, so `$1x` is the group with the name `1x`. A group that does not exist
  * or that is not part of the match gives "". A `$` without a valid name stays as it is.
  */
-private fun CompiledRegex.expand(out: StringBuilder, template: String, input: String, match: IntArray) {
+private fun CompiledRegex.expand(out: MutableList<Str>, templateStr: Str, input: Str, match: IntArray) {
+    val template = templateStr.value
     var i = 0
     while (i < template.length) {
         val dollar = template.indexOf('$', i)
         if (dollar < 0) break
-        out.append(template, i, dollar)
+        out += templateStr.textRange(i, dollar)
         i = dollar + 1
         if (i < template.length && template[i] == '$') {
-            out.append('$')
+            out += Str("$")
             i++
             continue
         }
@@ -83,14 +92,14 @@ private fun CompiledRegex.expand(out: StringBuilder, template: String, input: St
             nameEnd += Character.charCount(cp)
         }
         if (nameEnd == nameStart || braced && (nameEnd >= template.length || template[nameEnd] != '}')) {
-            out.append('$')
+            out += Str("$")
             continue
         }
         i = if (braced) nameEnd + 1 else nameEnd
         val group = group(template.substring(nameStart, nameEnd))
-        if (group >= 0 && match[2 * group] >= 0) out.append(input, match[2 * group], match[2 * group + 1])
+        if (group >= 0 && match[2 * group] >= 0) out += input.textRange(match[2 * group], match[2 * group + 1])
     }
-    out.append(template, i, template.length)
+    out += templateStr.textRange(i, template.length)
 }
 
 /** The number of the group that `$name` names in Go, or -1. A number has 1 to 9 ASCII digits and no leading zero. */
