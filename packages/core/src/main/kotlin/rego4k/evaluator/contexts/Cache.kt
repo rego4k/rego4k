@@ -15,7 +15,7 @@ internal class Cache<K, V : Any> {
     private val values = HashMap<K, Any>()
 
     /** The cached result for [key]. If there is no result, calls [compute] and caches the result, also if it is null. */
-    fun getOrCompute(key: K, compute: () -> V?): V? {
+    inline fun getOrCompute(key: K, compute: () -> V?): V? {
         if (key in this) return this[key]
         val v = compute()
         put(key, v)

@@ -28,7 +28,7 @@ import rego4k.evaluator.rules.partialValue
  * # The child node b gives 1, and the child node c gives {"d": 2}. The value is {"b": 1, "c": {"d": 2}}.
  * ```
  */
-internal fun Evaluator.virtualDoc(prefix: List<Value>, node: RuleNode, ctx: Ctx): Value? = when {
+internal suspend fun Evaluator.virtualDoc(prefix: List<Value>, node: RuleNode, ctx: Ctx): Value? = when {
     node.hasCompleteRules -> completeValue(node, prefix, ctx)
     node.hasValueRules -> partialValue(node, prefix, emptyList(), ctx)
     else -> ctx.virtualDocs.getOrCompute(node) {

@@ -14,7 +14,7 @@ import rego4k.values.*
  * some k, v in {"a", "b"}           # ("a", "a"), ("b", "b"): the key of a set member is the member
  * ```
  */
-internal fun forEachKeyValue(collection: Value, f: (key: Value, value: Value) -> Boolean): Boolean {
+internal inline fun forEachKeyValue(collection: Value, f: (key: Value, value: Value) -> Boolean): Boolean {
     when (collection) {
         is Arr -> collection.items.forEachIndexed { i, v -> if (!f(Num(i), v)) return false }
         is Obj -> for ((key, v) in collection.entries.toList()) if (!f(key, v)) return false

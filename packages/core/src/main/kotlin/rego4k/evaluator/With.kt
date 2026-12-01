@@ -36,10 +36,10 @@ import rego4k.parser.withs
  * x := count([1, 2]) with count as sum        # x = 3: FunctionOverride.Function("sum")
  * ```
  */
-internal fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: Ctx, env: Env, body: (Ctx) -> Boolean): Boolean {
+internal suspend fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: Ctx, env: Env, body: ValueContinuation<Ctx>): Boolean {
     if (i == withs.size) return body(inner)
     val w = withs[i]
-    val next = { c: Ctx -> applyWiths(withs, i + 1, outer, c, env, body) }
+    val next = ValueContinuation<Ctx> { c -> applyWiths(withs, i + 1, outer, c, env, body) }
     val function = overriddenFunction(w.target)
     if (function != null) {
         val replacement = functionReference(w.value, env)

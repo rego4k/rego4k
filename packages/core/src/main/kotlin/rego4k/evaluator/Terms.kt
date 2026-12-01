@@ -11,6 +11,7 @@ import rego4k.ast.traversals.refPathVars
 import rego4k.ast.traversals.terms
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.trampolines.checkpoint
 import rego4k.evaluator.documents.docValue
 import rego4k.evaluator.documents.evalRef
 import rego4k.evaluator.documents.readLazy
@@ -32,16 +33,11 @@ import rego4k.parser.body
  *
  * The body of a comprehension uses the [Env] of the term. Thus it sees the vars of the body around it.
  */
-internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuation): Boolean = when (t) {
+internal suspend fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean = when (t) {
     is Scalar -> k(t.value)
     is Var -> {
         val v = env[t.name]
-        when {
-            v != null -> k(v)
-            t.name == "input" -> !readLazy("input", emptyList(), ctx) || ctx.input?.let(k) ?: true
-            t.name == "data" -> !readLazy("data", emptyList(), ctx) || docValue(emptyList(), ctx)?.let(k) ?: true
-            else -> throw RegoException(RegoException.INTERNAL, "var ${t.name} is unbound")
-        }
+        if (v != null) k(v) else evalRoot(t.name, ctx, k)
     }
     is Ref -> evalRef(t, ctx, env, k)
     is ArrayTerm -> evalList(t.items, ctx, env) { k(Arr(it)) }
@@ -51,22 +47,41 @@ internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuatio
         val entries = t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }
         evalList(entries.flatMap { listOf(it.first, it.second) }, ctx, env) { vs -> k(Obj(entries.indices.map { vs[2 * it] to vs[2 * it + 1] })) }
     }
-    is ArrayCompr -> {
-        val out = ArrayList<Value>()
-        evalBody(t.body, 0, ctx, env) { evalTerm(t.head, ctx, env) { out += it; true } }
-        k(Arr(out))
-    }
-    is SetCompr -> {
-        val out = ArrayList<Value>()
-        evalBody(t.body, 0, ctx, env) { evalTerm(t.head, ctx, env) { out += it; true } }
-        k(SetV(out))
-    }
+    is ArrayCompr -> evalCollection(t.head, t.body, ctx, env) { k(Arr(it)) }
+    is SetCompr -> evalCollection(t.head, t.body, ctx, env) { k(SetV(it)) }
     is ObjectCompr -> evalObjectCompr(t, ctx, env, k)
     is Call -> {
         val arity = arityOf(t.opName) ?: t.args.size
         evalCall(t, arity, ctx, env, k)
     }
-    is TemplateString -> k(Str.join(t.parts.map { part -> if (part is String) Str(part) else placeholderText(part as Term, ctx, env) }))
+    is TemplateString -> evalTemplateString(t, ctx, env, k)
+}
+
+/**
+ * Evaluates the unbound var [name]: `input` or `data`, the root of a document. Any other unbound var is a bug of the
+ * compiler, because it orders each body so that a var is bound before a term reads it.
+ */
+private suspend fun Evaluator.evalRoot(name: String, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
+    val root = when (name) {
+        "input" -> if (readLazy("input", emptyList(), ctx)) ctx.input else null
+        "data" -> if (readLazy("data", emptyList(), ctx)) docValue(emptyList(), ctx) else null
+        else -> throw RegoException(RegoException.INTERNAL, "var $name is unbound")
+    }
+    return root == null || k(root)
+}
+
+/** Evaluates the [head] of an array or set comprehension for each solution of its [body], and calls [k] with all the values. */
+private suspend fun Evaluator.evalCollection(head: Term, body: Body, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
+    val out = ArrayList<Value>()
+    evalBody(body, 0, ctx, env) { evalTerm(head, ctx, env) { out += it; true } }
+    return k(out)
+}
+
+/** Evaluates a template string: its text with the text of each placeholder (see [placeholderText]). */
+private suspend fun Evaluator.evalTemplateString(t: TemplateString, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    val parts = ArrayList<Str>(t.parts.size)
+    for (part in t.parts) parts += if (part is String) Str(part) else placeholderText(part as Term, ctx, env)
+    return k(Str.join(parts))
 }
 
 /**
@@ -77,7 +92,7 @@ internal fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuatio
  * {k: v | some v in [1, 2]; k := "a"}           # conflict: "a" gets 1 and 2
  * ```
  */
-private fun Evaluator.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
+private suspend fun Evaluator.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val out = LinkedHashMap<Value, Value>()
     evalBody(t.body, 0, ctx, env) {
         evalTerm(t.key, ctx, env) { key ->
@@ -102,7 +117,7 @@ private fun Evaluator.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env, k: Val
  * $"a{input.nope}b"             # "a<undefined>b"
  * ```
  */
-private fun Evaluator.placeholderText(part: Term, ctx: Ctx, env: Env): Str {
+private suspend fun Evaluator.placeholderText(part: Term, ctx: Ctx, env: Env): Str {
     var value: Value? = null
     evalTerm(part, ctx, env) { value = it; false }
     val text = if (part is SetCompr) (value as SetV).firstOrNull() else value
@@ -132,7 +147,21 @@ private fun Evaluator.placeholderText(part: Term, ctx: Ctx, env: Env): Str {
  * # 2. Evaluate x with each binding. The lists are [0, 0] and [1, 5]. Only [0, 0] is equal.
  * ```
  */
-internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<Value>) -> Boolean): Boolean {
+internal suspend fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
+    val known = ArrayList<Value>(terms.size)
+    for (t in terms) known += knownValue(t, env) ?: return evalTerms(terms, ctx, env, k)
+    return k(known)
+}
+
+/** The value of [t] if it has one without an evaluation: a constant or a bound var. If not, null. */
+internal fun knownValue(t: Term, env: Env): Value? = when (t) {
+    is Scalar -> t.value
+    is Var -> env[t.name]
+    else -> null
+}
+
+/** The part of [evalList] for a list with a term that is not a constant or a bound var. */
+private suspend fun Evaluator.evalTerms(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
     val values = arrayOfNulls<Value>(terms.size)
     val evaluated = BooleanArray(terms.size)
     val hasCall = BooleanArray(terms.size) { hasNestedCall(terms[it]) }
@@ -147,7 +176,8 @@ internal fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: (List<
      * the next call continues from `callsFrom`, and the search for the next other term from `from`. When no call is
      * left, the search for calls ends. Thus the loop visits each term a constant number of times.
      */
-    fun evalRemaining(remaining: Int): Boolean {
+    suspend fun evalRemaining(remaining: Int): Boolean {
+        checkpoint()
         val done = ArrayList<Int>()
         try {
             var left = remaining

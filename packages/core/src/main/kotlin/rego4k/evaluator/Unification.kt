@@ -9,6 +9,7 @@ import rego4k.ast.traversals.evaluable
 import rego4k.ast.traversals.terms
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.trampolines.checkpoint
 
 // Unification of terms with terms and with values: `=`, `:=`, function args, and patterns in refs and `some ... in`.
 
@@ -33,7 +34,7 @@ internal fun canEval(t: Term, env: Env): Boolean = evaluable(t, env::isBound) { 
  * {"a": x, "b": 2} = {"b": y, "a": 1}      # The keys match, so unify x with 1 and 2 with y.
  * ```
  */
-internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (a is ArrayTerm && b is ArrayTerm && !(canEval(a, env) && canEval(b, env))) {
         if (a.items.size != b.items.size) return true
         return unifyPairs(a.items.zip(b.items), ctx, env, k)
@@ -71,7 +72,7 @@ internal fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuati
  * # 3. Now y is bound. Unify (x, y): x = 1.
  * ```
  */
-internal fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
     val mark = env.mark()
     try {
         val waiting = ArrayList<Pair<Term, Term>>()
@@ -105,7 +106,7 @@ internal fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: 
 }
 
 /** The order of [unifyPairs], for the pairs that are not simple: each time, the first pair that has a side that can be evaluated. */
-private fun Evaluator.unifyPairsInOrder(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
+private suspend fun Evaluator.unifyPairsInOrder(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
     val idx = pairs.indexOfFirst { (x, y) -> canEval(x, env) || canEval(y, env) }.let { if (it < 0) 0 else it }
     val (x, y) = pairs[idx]
     return unify(x, y, ctx, env) { unifyPairs(pairs.filterIndexed { i, _ -> i != idx }, ctx, env, k) }
@@ -157,19 +158,13 @@ internal fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {
  * count(xs)       # Any other term: evaluate it, and compare each value with v.
  * ```
  */
-internal fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Continuation): Boolean = when (t) {
+internal suspend fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Continuation): Boolean = when (t) {
     is Var -> {
         val cur = env[t.name]
         when {
             cur != null -> if (cur == v) k() else true
             t.name == "input" || t.name == "data" -> evalTerm(t, ctx, env) { if (it == v) k() else true }
-            else -> {
-                val m = env.mark()
-                env.bind(t.name, v)
-                val r = k()
-                env.undo(m)
-                r
-            }
+            else -> bindThen(t.name, v, env, k)
         }
     }
     is Scalar -> if (t.value == v) k() else true
@@ -187,6 +182,15 @@ internal fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Cont
     else -> evalTerm(t, ctx, env) { tv -> if (tv == v) k() else true }
 }
 
+/** Binds the var [name] to [v], calls [k], and undoes the binding. */
+private suspend fun bindThen(name: String, v: Value, env: Env, k: Continuation): Boolean {
+    val mark = env.mark()
+    env.bind(name, v)
+    val more = k()
+    env.undo(mark)
+    return more
+}
+
 /**
  * Matches each term of [terms], from index [i], against the value at the same index of [values]. Then calls [k].
  *
@@ -194,7 +198,8 @@ internal fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Cont
  * call. Thus a long pattern does not use the stack: `[x0, x1, ..., x99999] = a` needs one call. Each other term (a ref,
  * a call or a collection) needs a nested call, because it can match in more than one way.
  */
-internal fun Evaluator.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluator.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+    checkpoint()
     val mark = env.mark()
     try {
         for (j in i until terms.size) {

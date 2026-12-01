@@ -8,6 +8,7 @@ import rego4k.errors.RegoException
 import rego4k.values.*
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.trampolines.checkpoint
 import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.rules.evaluateOnce
@@ -42,17 +43,20 @@ internal fun Evaluator.arityOf(name: String): Int? = policy.functionArity(name) 
  * print(1 / 0)         # true. With strict builtin errors, the query stops with "div: divide by zero".
  * ```
  */
-internal fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
+internal suspend fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val name = call.opName
-    if (name == "print") {
-        for (arg in call.args) evalTerm(arg, ctx, env) { true }
-        return k(Bool.TRUE)
-    }
+    if (name == "print") return evalPrint(call, ctx, env, k)
     if (call.args.size <= arity) return evalList(call.args, ctx, env) { values -> invoke(name, values, call, ctx, null, k) }
     val output = call.args[arity]
     val args = call.args.subList(0, arity)
     if (!canEval(output, env)) return evalList(args, ctx, env) { values -> invoke(name, values, call, ctx, null, k) }
     return evalList(args + output, ctx, env) { values -> invoke(name, values.dropLast(1), call, ctx, values.last(), k) }
+}
+
+/** Evaluates each value of each arg of the `print` [call], and gives `true` to [k]. See [evalCall]. */
+private suspend fun Evaluator.evalPrint(call: Call, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    for (arg in call.args) evalTerm(arg, ctx, env) { true }
+    return k(Bool.TRUE)
 }
 
 /**
@@ -68,7 +72,7 @@ internal fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: V
  * count([1, 2])                         # callBuiltin
  * ```
  */
-internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: Ctx, expected: Value?, k: ValueContinuation): Boolean {
+internal suspend fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: Ctx, expected: Value?, k: ValueContinuation<Value>): Boolean {
     when (val o = ctx.functionOverrides[name]) {
         is FunctionOverride.Constant -> return k(o.value)
         is FunctionOverride.Function -> if (o.name != name) {
@@ -102,7 +106,7 @@ internal fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: 
  * not strict. A panic in an OPA builtin stops the evaluation too. An undefined call is not safe here, because
  * `not deny` would then be true.
  */
-private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, ctx: Ctx, k: ValueContinuation): Boolean {
+private suspend fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
     val builtin = builtins[name] ?: throw RegoException(RegoException.TYPE, "undefined function $name", call.location)
     val results: List<Value> = try {
         builtin.impl(ctx.query.builtinContext, args)
@@ -121,7 +125,12 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
     } catch (e: RuntimeException) {
         throw RegoException(RegoException.INTERNAL, "$name: $e", call.location).apply { initCause(e) }
     }
-    for (r in results) if (!k(r)) return false
+    return if (results.size == 1) k(results[0]) else giveEach(results, k)
+}
+
+/** Calls [k] with each of the [values], until [k] returns false. Returns false if [k] returned false. */
+private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): Boolean {
+    for (v in values) if (!k(v)) return false
     return true
 }
 
@@ -133,6 +142,7 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
  *   argument with the value [output], the evaluator also unifies the value of the head with it. Then it evaluates the body.
  *   The `else` chain of each rule works as for other rules.
  * - At the first solution, the evaluator calls [k]. Each other solution must give the same value. If not, it is a conflict.
+ *   The call of [k] is a nested call, so it does a [checkpoint] first: a chain of functions can be deep.
  * - If all the rules have the same constant value (see [earlyExit]), the evaluator stops after the first solution.
  * - If there is no solution, the value comes from the `default` function, if there is one.
  * - The cache key does not have the output argument, as in OPA. Thus a call with an output argument can cache a value
@@ -152,7 +162,7 @@ private fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, c
  * # limit("small"): the rule has no solution, so the result is the default, 10.
  * ```
  */
-internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, output: Value?, ctx: Ctx, k: ValueContinuation): Boolean {
+internal suspend fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, output: Value?, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
     val evaluation: RuleEvaluation = node to args
     ctx.ruleValues[evaluation]?.let { return k(it) }
     return evaluateOnce(evaluation, ctx, { "function data.${path.joinToString(".")}" }) {
@@ -160,10 +170,11 @@ internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args
         val stopAtFirst = earlyExit(rules)
         var first: Value? = null
         var more = true
-        fun solution(v: Value, location: Location?): Boolean {
+        suspend fun solution(v: Value, location: Location?): Boolean {
             ctx.ruleValues.put(evaluation, v)
             if (first == null) {
                 first = v
+                checkpoint()
                 more = k(v)
             } else if (first != v) {
                 throw RegoException.conflict(location, "function data.${path.joinToString(".")} produced conflicting values for the same inputs")
@@ -191,9 +202,9 @@ internal fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args
  * Evaluates one branch of a function with [args]: unifies the arg terms of the [head] with [args], and the value of the
  * [head] with the [output], if the call has one. Then it evaluates the [body], and calls [emit] with each value of the head.
  */
-private fun Evaluator.evalFunctionBranch(head: Head, body: Body, args: List<Value>, output: Value?, ctx: Ctx, emit: ValueContinuation): Boolean {
+private suspend fun Evaluator.evalFunctionBranch(head: Head, body: Body, args: List<Value>, output: Value?, ctx: Ctx, emit: ValueContinuation<Value>): Boolean {
     val env = Env()
     val value = head.value ?: Scalar(Bool.TRUE)
-    val evalBranch = { evalBody(body, 0, ctx, env) { evalTerm(value, ctx, env, emit) } }
+    val evalBranch = Continuation { evalBody(body, 0, ctx, env) { evalTerm(value, ctx, env, emit) } }
     return unifyItems(head.args!!, args, 0, ctx, env) { if (output == null) evalBranch() else unifyValue(value, output, ctx, env, evalBranch) }
 }

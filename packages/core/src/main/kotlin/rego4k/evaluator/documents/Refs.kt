@@ -9,6 +9,7 @@ import rego4k.evaluator.ValueContinuation
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.evalTerm
+import rego4k.evaluator.knownValue
 import rego4k.evaluator.unifyValue
 import rego4k.evaluator.rules.evalCompleteRules
 import rego4k.evaluator.rules.hasCompleteRules
@@ -30,20 +31,37 @@ import rego4k.ast.RuleKind
  * [1, 2][_]                  # 1, then 2: the head of the ref is a term
  * ```
  */
-internal fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
+internal suspend fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val head = ref.head
     if (head is Var) {
         val bound = env[head.name]
-        return when {
-            bound != null -> walkPath(bound, ref.path, 0, ctx, env, k)
-            head.name == "input" -> !readLazy("input", ref.path.map { knownKey(it, env) }, ctx) ||
-                ctx.input?.let { walkPath(it, ref.path, 0, ctx, env, k) } ?: true
-            head.name == "data" -> !readLazy("data", ref.path.map { knownKey(it, env) }, ctx) ||
-                evalDataRef(ref.path, root, ArrayList(), 0, ctx, env, k)
-            else -> throw RegoException(RegoException.INTERNAL, "var ${head.name} is unbound")
-        }
+        if (bound != null) return walkPath(bound, ref.path, 0, ctx, env, k, false)
+        return evalRootRef(head.name, ref.path, ctx, env, k)
     }
-    return evalTerm(head, ctx, env) { walkPath(it, ref.path, 0, ctx, env, k) }
+    return evalTerm(head, ctx, env) { walkPath(it, ref.path, 0, ctx, env, k, false) }
+}
+
+/**
+ * Evaluates a ref whose head is the unbound var [root]: `input` or `data`. If a lazy `with` value of [root] can be at
+ * the [path], the evaluator evaluates it first (see [readLazy]).
+ */
+private suspend fun Evaluator.evalRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    if (ctx.lazyOverrides.any { it.root == root }) return evalLazyRootRef(root, path, ctx, env, k)
+    return readRootRef(root, path, ctx, env, k)
+}
+
+/** The part of [evalRootRef] for a [root] with lazy `with` values: the ref is undefined if [readLazy] says so. */
+private suspend fun Evaluator.evalLazyRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    if (!readLazy(root, path.map { knownValue(it, env) }, ctx)) return true
+    return readRootRef(root, path, ctx, env, k)
+}
+
+/** Reads the [path] in the document [root], after the lazy `with` values. See [evalRootRef]. */
+private suspend fun Evaluator.readRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    if (root == "data") return evalDataRef(path, this.root, emptyList(), 0, ctx, env, k)
+    if (root != "input") throw RegoException(RegoException.INTERNAL, "var $root is unbound")
+    val input = ctx.input ?: return true
+    return walkPath(input, path, 0, ctx, env, k, false)
 }
 
 /**
@@ -76,17 +94,26 @@ internal fun Evaluator.isPattern(t: Term, env: Env): Boolean = when (t) {
  * # k is called one time, with "a".
  * ```
  */
-internal fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation, dataKeys: Boolean = false): Boolean {
-    if (i == path.size) return k(v)
-    val p = path[i]
-    if (isPattern(p, env)) {
-        return forEachKeyValue(v) { key, child -> unifyValue(p, key, ctx, env) { walkPath(child, path, i + 1, ctx, env, k, dataKeys) } }
+internal suspend fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean {
+    var value = v
+    var j = i
+    while (j < path.size) {
+        val key = knownValue(path[j], env) ?: break
+        value = (if (dataKeys) storeIndex(value, key) else value.index(key)) ?: return true
+        j++
     }
+    if (j == path.size) return k(value)
+    val p = path[j]
+    if (isPattern(p, env)) return walkPattern(value, path, j, ctx, env, k, dataKeys)
     return evalTerm(p, ctx, env) { key ->
-        val child = if (dataKeys) storeIndex(v, key) else v.index(key)
-        if (child == null) true else walkPath(child, path, i + 1, ctx, env, k, dataKeys)
+        val child = if (dataKeys) storeIndex(value, key) else value.index(key)
+        if (child == null) true else walkPath(child, path, j + 1, ctx, env, k, dataKeys)
     }
 }
+
+/** The part of [walkPath] for the pattern at index [i] of [path]: the walk tries each key of [v]. */
+private suspend fun Evaluator.walkPattern(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean =
+    forEachKeyValue(v) { key, child -> unifyValue(path[i], key, ctx, env) { walkPath(child, path, i + 1, ctx, env, k, dataKeys) } }
 
 /**
  * Evaluates a ref into `data`, as OPA does (`evalTree`). The walk follows the rule tree and the base data together.
@@ -120,26 +147,33 @@ internal fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, en
  * # The rule tree has no node "users": it is only in the base data. Walk docValue(["users"]) with the key "1".
  * ```
  */
-internal fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode?, prefix: ArrayList<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
-    if (node != null && node.hasValueRules && !isOverridden(prefix, ctx)) return evalRules(path, node, prefix.toList(), i, ctx, env, k)
-    if (i == path.size || isOverridden(prefix, ctx) || (node == null && ctx.dataOverrides.isEmpty())) {
-        val v = docValue(prefix.toList(), ctx) ?: return true
-        return walkPath(v, path, i, ctx, env, k, dataKeys = !isOverridden(prefix, ctx))
-    }
-    fun descend(key: Value): Boolean {
-        prefix.add(key)
-        try {
-            return evalDataRef(path, (key as? Str)?.let { node?.children?.get(it.value) }, prefix, i + 1, ctx, env, k)
-        } finally {
-            prefix.removeAt(prefix.size - 1)
-        }
-    }
+internal suspend fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode?, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    if (node != null && node.hasValueRules && !isOverridden(prefix, ctx)) return evalRules(path, node, prefix, i, ctx, env, k)
+    if (i == path.size || isOverridden(prefix, ctx) || (node == null && ctx.dataOverrides.isEmpty())) return walkDocument(path, prefix, i, ctx, env, k)
     val p = path[i]
-    if (!isPattern(p, env)) return evalTerm(p, ctx, env) { descend(it) }
-    val base = baseDoc(prefix.toList(), ctx)
+    if (isPattern(p, env)) return evalDataPattern(path, node, prefix, i, ctx, env, k)
+    return evalTerm(p, ctx, env) { key -> evalDataRef(path, child(node, key), prefix + key, i + 1, ctx, env, k) }
+}
+
+/** The child of [node] at [key], or null if there is none. */
+private fun child(node: RuleNode?, key: Value): RuleNode? = (key as? Str)?.let { node?.children?.get(it.value) }
+
+/** Walks the whole document at [prefix] (see [docValue]) along [path] from index [i]. See [evalDataRef]. */
+private suspend fun Evaluator.walkDocument(path: List<Term>, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    val v = docValue(prefix, ctx) ?: return true
+    return walkPath(v, path, i, ctx, env, k, dataKeys = !isOverridden(prefix, ctx))
+}
+
+/**
+ * The part of [evalDataRef] for the pattern at index [i] of [path]: it takes the keys of the base data first, and then
+ * the keys of the child nodes that the base data does not have, in their order.
+ */
+private suspend fun Evaluator.evalDataPattern(path: List<Term>, node: RuleNode?, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    val p = path[i]
+    val base = baseDoc(prefix, ctx)
     val ruleKeys = node?.children.orEmpty().keys.map { Str(it) }.filter { base?.index(it) == null }.sorted()
-    return (base == null || forEachKeyValue(base) { key, _ -> unifyValue(p, key, ctx, env) { descend(key) } }) &&
-        ruleKeys.all { key -> unifyValue(p, key, ctx, env) { descend(key) } }
+    val descend = ValueContinuation<Value> { key -> unifyValue(p, key, ctx, env) { evalDataRef(path, child(node, key), prefix + key, i + 1, ctx, env, k) } }
+    return (base == null || forEachKeyValue(base) { key, _ -> descend(key) }) && ruleKeys.all { descend(it) }
 }
 
 /**
@@ -160,21 +194,14 @@ internal fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode?, prefix: Ar
  * data.example.roles[name]      # name is a pattern: all the rules are evaluated.
  * ```
  */
-private fun Evaluator.evalRules(path: List<Term>, node: RuleNode, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation): Boolean {
-    if (baseDoc(prefix, ctx) != null) return docValue(prefix, ctx)?.let { walkPath(it, path, i, ctx, env, k, dataKeys = true) } ?: true
-    if (node.hasCompleteRules) return evalCompleteRules(node, prefix, ctx) { walkPath(it, path, i, ctx, env, k) }
+private suspend fun Evaluator.evalRules(path: List<Term>, node: RuleNode, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+    if (baseDoc(prefix, ctx) != null) return walkDocument(path, prefix, i, ctx, env, k)
+    if (node.hasCompleteRules) return evalCompleteRules(node, prefix, ctx) { walkPath(it, path, i, ctx, env, k, false) }
     val p = path.getOrNull(i)
-    if (p == null || isPattern(p, env)) return walkPath(partialValue(node, prefix, emptyList(), ctx), path, i, ctx, env, k)
+    if (p == null || isPattern(p, env)) return walkPath(partialValue(node, prefix, emptyList(), ctx), path, i, ctx, env, k, false)
     val length = nodeRules(node).maxOf { it.ref.size + if (it.rule.kind == RuleKind.MULTI) 1 else 0 }
     return evalTerm(p, ctx, env) { key ->
-        val keys = (listOf(key) + path.subList(i + 1, path.size).map { knownKey(it, env) }).take(length).dropLastWhile { it == null }
-        partialValue(node, prefix, keys, ctx).index(key)?.let { walkPath(it, path, i + 1, ctx, env, k) } ?: true
+        val keys = (listOf(key) + path.subList(i + 1, path.size).map { knownValue(it, env) }).take(length).dropLastWhile { it == null }
+        partialValue(node, prefix, keys, ctx).index(key)?.let { walkPath(it, path, i + 1, ctx, env, k, false) } ?: true
     }
-}
-
-/** The value of the ref key [t] if it has one without an evaluation: a constant or a bound var. If not, null. */
-private fun knownKey(t: Term, env: Env): Value? = when (t) {
-    is Scalar -> t.value
-    is Var -> env[t.name]
-    else -> null
 }

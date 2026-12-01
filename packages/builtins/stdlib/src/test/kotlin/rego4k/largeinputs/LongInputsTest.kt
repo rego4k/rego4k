@@ -19,6 +19,9 @@ import rego4k.values.*
  * Before the fix, a body of 500 expressions gave a `StackOverflowError`, and the compile of a body of 2000 expressions
  * did not end in 60 s. A chain of 10000 operators and a chain of 10000 rules gave a `StackOverflowError`. If the compile
  * or the evaluation becomes quadratic again, a case does not end in the limit.
+ *
+ * The cases with [DEEP] levels examine the trampoline of the evaluator: each level is a nested call. Before the
+ * trampoline, a chain of 150 rules from its start, or 150 rule reads in one body, gave a `StackOverflowError` on a stack of 1 MB.
  */
 class LongInputsTest {
     private val rego = Rego(Builtins.stdlib)
@@ -72,8 +75,26 @@ class LongInputsTest {
                 "x := data.p.r", Num(N - 1),
             ),
             Case("many rules", "package p\n\n" + (0 until N).joinToString("\n") { "r$it := $it" } + "\n", "x := data.p.r${N - 1}", Num(N - 1)),
-            // The query reads only the end of the chain: the evaluation of a rule that uses another rule needs a nested call.
             Case("chain of rules", "package p\n\n" + (0 until N).joinToString("\n") { "r$it := r${it + 1}" } + "\nr$N := 1\n", "x := data.p.r${N - 1}", Num(1)),
+            Case("chain of rules from its start", chain { "r$it := r${it + 1}" } + "r$DEEP := 1\n", "x := data.p.r0", Num(1)),
+            Case(
+                "rule reads in a rule body",
+                "package p\n\n" + (0 until DEEP).joinToString("\n") { "r$it := $it" } + "\ns := n if {\n" +
+                    (0 until DEEP).joinToString("\n") { "r$it == $it" } + "\nn := $DEEP\n}\n",
+                "x := data.p.s", Num(DEEP),
+            ),
+            Case("rule reads in a query", "package p\n\n" + (0 until DEEP).joinToString("\n") { "r$it := $it" } + "\n", (0 until DEEP).joinToString("; ") { "data.p.r$it == $it" } + "; x := 1", Num(1)),
+            Case("chain of functions", chain { "f$it(x) := f${it + 1}(x + 1)" } + "f$DEEP(x) := x\n", "x := data.p.f0(0)", Num(DEEP)),
+            Case("chain of every", chain { "r$it if every y in [$it] { y == $it; r${it + 1} }" } + "r$DEEP := true\n", "x := data.p.r0", Bool.TRUE),
+            Case("chain of comprehensions", chain { "r$it := [y | some y in r${it + 1}]" } + "r$DEEP := [1]\n", "x := data.p.r0", Arr(listOf(Num(1)))),
+            Case("chain of partial sets", chain { "r$it contains y if some y in r${it + 1}" } + "r$DEEP contains 1\n", "x := data.p.r0", SetV(listOf(Num(1)))),
+            Case("chain of not", chain { "r$it if not n$it\nn$it if not r${it + 1}" } + "r$DEEP := true\n", "x := data.p.r0", Bool.TRUE),
         )
+
+        /** The depth of a chain of rules or functions, and the number of rule reads in one body. */
+        private const val DEEP = 10_000
+
+        /** A module with the rules that [rule] gives for 0, 1, ..., [DEEP] - 1. */
+        private fun chain(rule: (Int) -> String) = "package p\n\n" + (0 until DEEP).joinToString("\n", postfix = "\n", transform = rule)
     }
 }

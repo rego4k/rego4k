@@ -21,7 +21,7 @@ import rego4k.evaluator.contexts.Ctx
  * data.example with data.example.limit as 5  # {"allow": true, "limit": 5}: the override has priority
  * ```
  */
-internal fun Evaluator.docValue(prefix: List<Value>, ctx: Ctx): Value? = ctx.docValues.getOrCompute(prefix) {
+internal suspend fun Evaluator.docValue(prefix: List<Value>, ctx: Ctx): Value? = ctx.docValues.getOrCompute(prefix) {
     withOverrides(prefix, ctx) {
         val node = if (prefix.all { it is Str }) root.find(prefix.map { (it as Str).value }) else null
         if (node != null) mergeBase(baseValue(prefix), virtualDoc(prefix, node, ctx)) else baseValue(prefix)

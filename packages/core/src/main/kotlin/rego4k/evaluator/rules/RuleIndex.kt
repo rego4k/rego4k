@@ -38,7 +38,7 @@ import rego4k.values.index
  * # With input.role = "user", OPA does not evaluate the rule, so the error of 1 / 0 does not occur.
  * ```
  */
-internal fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value>?, ctx: Ctx): Boolean {
+internal suspend fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value>?, ctx: Ctx): Boolean {
     if (branch.terms().any { it is Call && it.opName == "print" }) return true
     val names = HashMap<String, IndexRef>()
     val constants = HashMap<String, Value>()
@@ -87,7 +87,7 @@ internal fun Evaluator.indexKeeps(branch: Rule.Defined, args: List<Value>?, ctx:
  * with [args] (null for rules). A rule with no candidate branch is not in the list. An excluded branch is not
  * evaluated, and the next `else` branch takes its place, as in OPA (`baseDocEqIndex.gather`).
  */
-internal fun Evaluator.candidates(rules: List<CompiledRule>, args: List<Value>?, ctx: Ctx): List<List<Rule.Defined>> =
+internal suspend fun Evaluator.candidates(rules: List<CompiledRule>, args: List<Value>?, ctx: Ctx): List<List<Rule.Defined>> =
     rules.map { r -> r.elseChain.filter { indexKeeps(it, args, ctx) } }.filter { it.isNotEmpty() }
 
 /**
@@ -97,7 +97,7 @@ internal fun Evaluator.candidates(rules: List<CompiledRule>, args: List<Value>?,
 private class IndexRef(val root: String, val path: List<Value>)
 
 /** The value of [ref] in [ctx], for a function call with [args], as OPA's index reads it, or null if it is undefined. */
-private fun Evaluator.resolve(ref: IndexRef, args: List<Value>?, ctx: Ctx): Value? = when (ref.root) {
+private suspend fun Evaluator.resolve(ref: IndexRef, args: List<Value>?, ctx: Ctx): Value? = when (ref.root) {
     "data" -> if (readLazy("data", ref.path, ctx)) baseDoc(ref.path, ctx) else null
     "input" -> if (readLazy("input", ref.path, ctx)) ref.path.fold(ctx.input) { v, key -> v?.index(key) } else null
     else -> ref.path.drop(1).fold(args?.get(ref.path.first().toString().toInt())) { v, key -> v?.index(key) }

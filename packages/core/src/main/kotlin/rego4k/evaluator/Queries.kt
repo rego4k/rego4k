@@ -6,6 +6,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.trampolines.checkpoint
 import rego4k.values.Bool
 import rego4k.values.Value
 
@@ -30,20 +31,21 @@ import rego4k.values.Value
  * expressions after an expression that can give more than one solution. Thus a long query does not use the stack in
  * proportion to its length.
  */
-internal fun Evaluator.evalQuery(body: Body, i: Int, falses: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluator.evalQuery(body: Body, i: Int, falses: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+    checkpoint()
     val mark = env.mark()
     try {
         var captured = falses
         for (j in i until body.size) {
             val e = body[j]
             val before = captured
-            val next = { v: Value? -> evalQuery(body, j + 1, if (v == Bool.FALSE) before + 1 else before, ctx, env, k) }
+            val next = ValueContinuation<Value?> { v -> evalQuery(body, j + 1, if (v == Bool.FALSE) before + 1 else before, ctx, env, k) }
             if (!capturesValue(e)) {
                 evalInLoop(e, ctx, env) { next(null) }?.let { return it }
                 continue
             }
             val term = (e.kind as TermExpr).term
-            val all = { applyWiths(e.with, 0, ctx, ctx, env) { c -> evalTerm(term, c, env, next) } }
+            val all = Continuation { applyWiths(e.with, 0, ctx, ctx, env) { c -> evalTerm(term, c, env, next) } }
             if (!evaluatesInLoop(term, env)) return all()
             val contexts = contexts(e, ctx, env)
             if (contexts.size != 1) return contexts.isEmpty() || all()
@@ -52,7 +54,7 @@ internal fun Evaluator.evalQuery(body: Body, i: Int, falses: Int, ctx: Ctx, env:
             when (found.size) {
                 0 -> return true
                 1 -> if (found[0] == Bool.FALSE) captured++
-                else -> return found.all(next)
+                else -> return found.all { next(it) }
             }
         }
         return if (captured > 0) true else k()

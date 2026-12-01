@@ -6,6 +6,7 @@ import rego4k.ast.exprkinds.*
 import rego4k.values.*
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.trampolines.checkpoint
 import rego4k.evaluator.documents.forEachKeyValue
 import rego4k.parser.body
 
@@ -27,7 +28,8 @@ import rego4k.parser.body
  * y > x                 # one solution or none: the loop continues, or the body fails
  * ```
  */
-internal fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+    checkpoint()
     val mark = env.mark()
     try {
         for (j in i until body.size) {
@@ -56,7 +58,7 @@ internal fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Conti
  * An expression with `with` modifiers runs in the context that the modifiers give (see [contexts]), and [rest] runs
  * in [ctx].
  */
-internal fun Evaluator.evalInLoop(e: Expr, ctx: Ctx, env: Env, rest: Continuation): Boolean? {
+internal suspend fun Evaluator.evalInLoop(e: Expr, ctx: Ctx, env: Env, rest: Continuation): Boolean? {
     val contexts = contexts(e, ctx, env)
     if (contexts.size != 1) return contexts.isEmpty() || evalExpr(e, ctx, env, rest)
     val exprCtx = contexts.single()
@@ -64,10 +66,11 @@ internal fun Evaluator.evalInLoop(e: Expr, ctx: Ctx, env: Env, rest: Continuatio
         is SomeDecl -> return null
         is Not, is Every, is Block, is Logic -> return if (succeeds { kk -> evalExprKind(e, exprCtx, env, kk) }) null else true
         is SomeIn -> return someInLoop(e, kind, exprCtx, env, rest)
-        is TermExpr -> loopStep(kind.term, exprCtx, env) ?: return evalTermExpr(kind.term, exprCtx, env, rest)
+        is TermExpr -> loopStep(kind.term, env) ?: return evalTermExpr(kind.term, exprCtx, env, rest)
     }
     val found = ArrayList<Value>(1)
-    step.evaluate { found += it; true }
+    val collect = ValueContinuation<Value> { found += it; true }
+    if (step.arity == null) evalTerm(step.term, exprCtx, env, collect) else evalCall(step.term as Call, step.arity, exprCtx, env, collect)
     return when (found.size) {
         0 -> true
         1 -> if (step.matches(found[0], env)) null else true
@@ -89,7 +92,7 @@ internal fun Evaluator.evalInLoop(e: Expr, ctx: Ctx, env: Env, rest: Continuatio
  * some y in [1, 2]      # a nested call of rest with y = 1, then the loop continues with y = 2
  * ```
  */
-private fun Evaluator.someInLoop(e: Expr, s: SomeIn, ctx: Ctx, env: Env, rest: Continuation): Boolean? {
+private suspend fun Evaluator.someInLoop(e: Expr, s: SomeIn, ctx: Ctx, env: Env, rest: Continuation): Boolean? {
     val key = s.key
     val simple = isSimplePattern(s.value) && (key == null || isSimplePattern(key))
     if (!simple || !evaluatesInLoop(s.collection, env)) return evalExprKind(e, ctx, env, rest)
@@ -120,35 +123,43 @@ private fun Evaluator.someInLoop(e: Expr, s: SomeIn, ctx: Ctx, env: Env, rest: C
  * modifiers (see [applyWiths]). Each `with` value has one value in a compiled body, and its evaluation binds no var.
  * An expression without modifiers runs in [ctx].
  */
-internal fun Evaluator.contexts(e: Expr, ctx: Ctx, env: Env): List<Ctx> =
-    if (e.with.isEmpty()) listOf(ctx) else ArrayList<Ctx>(1).also { cs -> applyWiths(e.with, 0, ctx, ctx, env) { c -> cs += c; true } }
+internal suspend fun Evaluator.contexts(e: Expr, ctx: Ctx, env: Env): List<Ctx> =
+    if (e.with.isEmpty()) listOf(ctx) else withContexts(e, ctx, env)
+
+/** The contexts of [contexts] for an expression [e] with `with` modifiers. */
+private suspend fun Evaluator.withContexts(e: Expr, ctx: Ctx, env: Env): List<Ctx> {
+    val contexts = ArrayList<Ctx>(1)
+    applyWiths(e.with, 0, ctx, ctx, env) { c -> contexts += c; true }
+    return contexts
+}
 
 /**
- * The evaluation of a term expression in a body loop: [evaluate] gives the values, and each value must match the
- * simple [pattern]. If [pattern] is null, the value must not be `false`.
+ * The evaluation of a term expression in a body loop: the values of [term] must match the simple [pattern]. If [pattern]
+ * is null, a value must not be `false`. If [term] is a call with an output argument, [arity] is the arity of its
+ * function, and the call gives its result as the value (see [evalCall]).
  */
-private class LoopStep(val evaluate: (ValueContinuation) -> Boolean, val pattern: Term?) {
+private class LoopStep(val term: Term, val arity: Int?, val pattern: Term?) {
     fun matches(v: Value, env: Env) = if (pattern == null) v != Bool.FALSE else matchSimple(pattern, v, env)
 }
 
 /** The [LoopStep] of the term expression [t], if a body loop can evaluate it (see [evalInLoop]). Else null. See [evalTermExpr]. */
-private fun Evaluator.loopStep(t: Term, ctx: Ctx, env: Env): LoopStep? {
+private fun Evaluator.loopStep(t: Term, env: Env): LoopStep? {
     if (t is Call && (t.opName == "eq" || t.opName == "assign")) {
         val (value, pattern) = loopUnification(t.args[0], t.args[1], env) ?: return null
-        return LoopStep({ c -> evalTerm(value, ctx, env, c) }, pattern)
+        return LoopStep(value, null, pattern)
     }
     val arity = (t as? Call)?.let { arityOf(it.opName) }
     if (t is Call && arity != null && t.args.size == arity + 1) {
         val output = t.args.last()
         if (!isSimplePattern(output) || !evaluatesInLoop(t, env)) return null
-        return LoopStep({ c -> evalCall(t, arity, ctx, env, c) }, output)
+        return LoopStep(t, arity, output)
     }
     if (!evaluatesInLoop(t, env)) return null
-    return LoopStep({ c -> evalTerm(t, ctx, env, c) }, null)
+    return LoopStep(t, null, null)
 }
 
 /** Evaluates one expression. If it has `with` modifiers, the expression runs in a child context. See [applyWiths]. */
-internal fun Evaluator.evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluator.evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (e.with.isNotEmpty()) return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalExprKind(e, c, env, k) }
     return evalExprKind(e, ctx, env, k)
 }
@@ -172,7 +183,7 @@ internal fun Evaluator.evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): B
  * # If input.admin is true, the evaluator does not evaluate input.owner. Then it calls k one time.
  * ```
  */
-internal fun Evaluator.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = when (val kind = e.kind) {
+internal suspend fun Evaluator.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = when (val kind = e.kind) {
     is SomeDecl -> k()
     is SomeIn -> evalTerm(kind.collection, ctx, env) { collection ->
         forEachKeyValue(collection) { key, value -> unifyKeyValue(kind.key, kind.value, key, value, ctx, env, k) }
@@ -195,7 +206,7 @@ internal fun Evaluator.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Continuation
  * Unifies the [keyTerm] (if there is one) with [key], and the [valueTerm] with [value]. Then calls [k].
  * `some` and `every` use it for the entries of the collection.
  */
-private fun Evaluator.unifyKeyValue(keyTerm: Term?, valueTerm: Term, key: Value, value: Value, ctx: Ctx, env: Env, k: Continuation): Boolean =
+private suspend fun Evaluator.unifyKeyValue(keyTerm: Term?, valueTerm: Term, key: Value, value: Value, ctx: Ctx, env: Env, k: Continuation): Boolean =
     if (keyTerm != null) unifyValue(keyTerm, key, ctx, env) { unifyValue(valueTerm, value, ctx, env, k) }
     else unifyValue(valueTerm, value, ctx, env, k)
 
@@ -227,7 +238,7 @@ internal inline fun Evaluator.succeeds(f: (Continuation) -> Boolean): Boolean {
  * # The domain has no entries, so `every` succeeds.
  * ```
  */
-internal fun Evaluator.evalEvery(every: Every, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluator.evalEvery(every: Every, ctx: Ctx, env: Env, k: Continuation): Boolean {
     return evalTerm(every.domain, ctx, env) { d ->
         val holds = (d is Arr || d is Obj || d is SetV) && forEachKeyValue(d) { key, value ->
             succeeds { kk -> unifyKeyValue(every.key, every.value, key, value, ctx, env) { evalBody(every.body, 0, ctx, env, kk) } }
@@ -249,7 +260,7 @@ internal fun Evaluator.evalEvery(every: Every, ctx: Ctx, env: Env, k: Continuati
  * 0                       # It succeeds: only `false` fails, and an undefined term gives no solution.
  * ```
  */
-internal fun Evaluator.evalTermExpr(t: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluator.evalTermExpr(t: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (t is Call) {
         when (t.opName) {
             "eq" -> return unify(t.args[0], t.args[1], ctx, env, k)

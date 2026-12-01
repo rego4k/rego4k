@@ -27,7 +27,7 @@ import rego4k.evaluator.contexts.LazyOverride
  * [x | x := input.a with input as {"a": data.d}] # [data.d]
  * ```
  */
-internal fun Evaluator.readLazy(root: String, keys: List<Value?>, ctx: Ctx): Boolean {
+internal suspend fun Evaluator.readLazy(root: String, keys: List<Value?>, ctx: Ctx): Boolean {
     for (lazy in ctx.lazyOverrides.filter { it.root == root }) {
         val reach = reach(lazy, keys) ?: continue
         if (reach == Reach.UNDEFINED) return false
@@ -82,7 +82,7 @@ private fun constant(t: Term, lazy: LazyOverride): Value? = when (t) {
  * The value of [lazy], evaluated one time in [ctx] with the vars of [LazyOverride.env]. A read of the target
  * in the value itself finds no value, also in another context.
  */
-private fun Evaluator.evaluate(lazy: LazyOverride, ctx: Ctx): Value? {
+private suspend fun Evaluator.evaluate(lazy: LazyOverride, ctx: Ctx): Value? {
     if (lazy in ctx.lazyValues) return ctx.lazyValues[lazy]
     if (!ctx.query.lazyInProgress.add(lazy)) return null
     try {

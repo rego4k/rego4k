@@ -9,23 +9,31 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.QueryState
 import rego4k.evaluator.rules.NodeRule
+import rego4k.evaluator.trampolines.Trampoline
 import rego4k.values.Value
 import java.util.IdentityHashMap
 
 /**
  * The rest of the evaluation after a body or an expression succeeds. The solution is in the [Env] bindings.
  * Return true to get the next solution. Return false to stop the enumeration. See [Evaluator].
+ *
+ * It is a `fun interface`, not a suspend function type: a call of a suspend lambda makes a copy of the lambda, but a
+ * call of a `fun interface` does not.
  */
-internal typealias Continuation = () -> Boolean
+internal fun interface Continuation {
+    suspend operator fun invoke(): Boolean
+}
 
-/** The rest of the evaluation after a term gives a value. It is the same as [Continuation], but it gets the value. */
-internal typealias ValueContinuation = (Value) -> Boolean
+/** The rest of the evaluation after a step gives a [value], for example the value of a term. See [Continuation]. */
+internal fun interface ValueContinuation<in V> {
+    suspend operator fun invoke(value: V): Boolean
+}
 
 /**
  * Evaluates compiled queries against a [CompiledPolicy], its base data and the given builtins.
  * The class holds the state. The other files of this package hold the evaluation as extension functions, one file
- * for each part: `Bodies.kt`, `With.kt`, `Terms.kt`, `Calls.kt` and `Unification.kt`. The package `documents` reads
- * the data document, and the package `rules` evaluates rules.
+ * for each part: `Bodies.kt`, `Queries.kt`, `With.kt`, `Terms.kt`, `Calls.kt` and `Unification.kt`. The package
+ * `documents` reads the data document, and the package `rules` evaluates rules.
  *
  * The evaluator uses continuation-passing style (CPS). An evaluation function does not return a list of solutions.
  * It calls a continuation `k` one time for each solution, then returns. For a body, `k` is a [Continuation], and the
@@ -38,7 +46,7 @@ internal typealias ValueContinuation = (Value) -> Boolean
  * #   1. It binds `user` in the env.
  * #   2. It calls its continuation, evalBody(body, 1, ctx, env, k). This evaluates `user.admin`.
  * #      If `user.admin` is true, it calls k with the solution. If not, it returns true and gives no solution.
- * #   3. It undoes the binding of `user`.
+ * #   3. It undoes the binding of `user`. This is the backtracking: then it binds the next user.
  * ```
  *
  * The return value tells the caller if it must continue:
@@ -47,6 +55,26 @@ internal typealias ValueContinuation = (Value) -> Boolean
  *
  * Thus a check that needs only one solution, for example `not`, gives a `k` that records the solution and returns false.
  * An undefined term or a failed expression does not call `k`. It returns true, because the search can continue.
+ *
+ * Each solution is a nested call, and a rule continues the query at its first value (see
+ * [rego4k.evaluator.rules.evalCompleteRules]). Thus the depth of the calls grows with the number of expressions and
+ * with the depth of the rules that a query reads. The evaluation functions are suspend functions, and
+ * [Trampoline.run] runs them: when the JVM stack gets deep, the trampoline moves the frames to the heap. Thus the depth
+ * of an input has no limit, as in OPA, where Go's stacks grow. [evalBody], [evalQuery], [unifyItems],
+ * [evalList], and the first value of a complete rule or a function each do a [rego4k.evaluator.trampolines.checkpoint].
+ * Each cycle of nested calls goes through one of them.
+ *
+ * ```rego
+ * allow if {
+ *     r := data.p.roles[_]      # 1. evalBody(body, 0) evaluates the ref. The rules of roles give their value,
+ *                               #    and the ref binds r to each member in turn.
+ *     r == "admin"              # 2. For each r: evalBody(body, 1) does a checkpoint, then compares. For "dev", it
+ *                               #    fails and returns true. The ref undoes the binding and binds the next member.
+ * }
+ * # Each call above is a call of a suspend function. It runs on the JVM stack. After 20 checkpoints, the trampoline
+ * # bounces: the calls return at once, and their frames wait on the heap. The trampoline then resumes the last frame
+ * # on an empty stack. When it returns, its caller continues, in a loop of the coroutine library.
+ * ```
  */
 class Evaluator internal constructor(
     internal val policy: CompiledPolicy,
@@ -80,11 +108,13 @@ class Evaluator internal constructor(
         )
         val env = Env()
         val results = ArrayList<Map<String, Value>>()
-        evalQuery(query.body, 0, 0, ctx, env) {
-            val row = LinkedHashMap<String, Value>()
-            for (v in query.resultVars) env[v]?.let { row[v] = it }
-            results += row
-            true
+        Trampoline.run {
+            evalQuery(query.body, 0, 0, ctx, env) {
+                val row = LinkedHashMap<String, Value>()
+                for (v in query.resultVars) env[v]?.let { row[v] = it }
+                results += row
+                true
+            }
         }
         return results
     }

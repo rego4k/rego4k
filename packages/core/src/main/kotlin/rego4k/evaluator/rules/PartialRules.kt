@@ -40,7 +40,7 @@ import rego4k.values.Value
  * data.example.roles.alice          # keys ["alice"]: only the first two rules match, and the value is {"alice": "admin"}
  * ```
  */
-internal fun Evaluator.partialValue(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
+internal suspend fun Evaluator.partialValue(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
     val all: RuleEvaluation = node to emptyList()
     if (all in ctx.ruleValues) return ctx.ruleValues[all]!!
     val evaluation = node to keys
@@ -50,7 +50,7 @@ internal fun Evaluator.partialValue(node: RuleNode, prefix: List<Value>, keys: L
 }
 
 /** Evaluates the partial [rules] for the [keys] of a ref, and builds their value. See [partialValue]. */
-private fun Evaluator.evalPartialRules(rules: List<NodeRule>, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
+private suspend fun Evaluator.evalPartialRules(rules: List<NodeRule>, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
     val builder = PartialDocBuilder(ruleName(prefix), isSet = rules.all { it.rule.kind == RuleKind.MULTI && it.ref.isEmpty() })
     for (r in rules.filter { indexKeeps(it.branch, null, ctx) }) {
         val env = Env()
@@ -80,7 +80,7 @@ private fun Evaluator.evalPartialRules(rules: List<NodeRule>, prefix: List<Value
  * # keys ["bob"]: u = "bob". This is the check of `"bob" in data.example.admins`.
  * ```
  */
-private fun Evaluator.unifyKeys(r: NodeRule, keys: List<Value?>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+private suspend fun Evaluator.unifyKeys(r: NodeRule, keys: List<Value?>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (i == keys.size) return k()
     val term = when {
         i < r.ref.size -> r.ref[i]

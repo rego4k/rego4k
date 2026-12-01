@@ -9,6 +9,7 @@ import rego4k.evaluator.Evaluator
 import rego4k.evaluator.ValueContinuation
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.trampolines.checkpoint
 import rego4k.evaluator.contexts.RuleEvaluation
 import rego4k.evaluator.evalBody
 import rego4k.evaluator.evalTerm
@@ -22,6 +23,7 @@ import rego4k.parser.body
  * - OPA's rule index excludes the rules that cannot hold (see [candidates]).
  * - The evaluator calls [k] at the first solution of the rules, and caches its value. Then it evaluates the other
  *   solutions. Each one must give the same value. If not, it is a conflict. Thus an error in [k] comes before a conflict.
+ *   The call of [k] is a nested call, so it does a [checkpoint] first: a chain of rules can be deep.
  * - If the rules can only give one value (see [earlyExit]), the evaluator stops after the first solution.
  * - If there is no solution, the value comes from the `default` rule, if there is one.
  *
@@ -39,9 +41,9 @@ import rego4k.parser.body
  * allow if input.admin  # allow is false if input.admin is not true
  * ```
  */
-internal fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Value>, ctx: Ctx, k: ValueContinuation): Boolean {
+internal suspend fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Value>, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
     val evaluation: RuleEvaluation = node to emptyList()
-    if (evaluation in ctx.ruleValues) return ctx.ruleValues[evaluation]?.let(k) ?: true
+    if (evaluation in ctx.ruleValues) return ctx.ruleValues[evaluation]?.let { k(it) } ?: true
     return evaluateOnce(evaluation, ctx, { "rule ${ruleName(prefix)}" }) {
         val rules = candidates(node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }, null, ctx)
         val stopAtFirst = earlyExit(rules)
@@ -52,6 +54,7 @@ internal fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Value>, ct
                 if (first == null) {
                     first = v
                     ctx.ruleValues.put(evaluation, v)
+                    checkpoint()
                     more = k(v)
                 } else if (first != v) {
                     throw RegoException.conflict(branches.first().location, "rule ${ruleName(prefix)} produced conflicting values")
@@ -71,7 +74,7 @@ internal fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Value>, ct
 }
 
 /** The value of the complete rules of [node] at the data path [prefix], or null if it is undefined. See [evalCompleteRules]. */
-internal fun Evaluator.completeValue(node: RuleNode, prefix: List<Value>, ctx: Ctx): Value? {
+internal suspend fun Evaluator.completeValue(node: RuleNode, prefix: List<Value>, ctx: Ctx): Value? {
     var value: Value? = null
     evalCompleteRules(node, prefix, ctx) { value = it; true }
     return value
@@ -112,7 +115,7 @@ internal fun ruleName(prefix: List<Value>) = "data." + prefix.joinToString(".") 
  * # The evaluator does not try the third branch.
  * ```
  */
-private fun Evaluator.evalRuleChain(branches: List<Rule.Defined>, ctx: Ctx, emit: (value: Value) -> Boolean) {
+private suspend fun Evaluator.evalRuleChain(branches: List<Rule.Defined>, ctx: Ctx, emit: ValueContinuation<Value>) {
     for (branch in branches) {
         var any = false
         val env = Env()
