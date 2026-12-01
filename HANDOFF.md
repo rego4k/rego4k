@@ -234,6 +234,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       `RegoException.report` gives their text as OPA does, for example "2 errors occurred: ...".
     - OPA keeps at most 10 errors. For modules, it adds the error "error limit reached" after the 10th error and stops.
       For a query, it adds this error only if the query has more than 10 errors.
+    - OPA does not sort the errors of a query. The unsafe vars of one expression have the same location, and their
+      order comes from a Go map. Thus OPA's first error can change from run to run. rego4k sorts them by their text.
     - `LocalVars.kt`: the declarations of local vars ("var x referenced above", "declared var x unused", ...).
     - `RuleConflicts.kt`: rules that conflict (`checkRuleConflicts` in OPA).
     - `FunctionCalls.kt`: calls with the wrong number of arguments.
