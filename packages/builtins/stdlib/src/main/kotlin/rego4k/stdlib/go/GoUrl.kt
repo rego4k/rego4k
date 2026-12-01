@@ -1,12 +1,25 @@
 package rego4k.stdlib.go
 
-/** A port of the parts of Go's `net/url.Parse` that `uri.parse` returns. */
+/**
+ * A port of Go's `net/url.Parse`, for `uri.parse`, `providers.aws.sign_req` and the URIs of a certificate request.
+ * It does not check the IP address in the brackets of a host, as Go's `netip.ParseAddr` does.
+ */
 internal object GoUrl {
     class UrlError(msg: String) : Exception(msg)
 
     class Url {
         var scheme = ""; var opaque = ""; var host = ""; var path = ""; var rawPath = ""
-        var rawQuery = ""; var fragment = ""
+        var rawQuery = ""; var fragment = ""; var rawFragment = ""
+
+        /** Go's `User != nil`: the authority has a userinfo before an `@`. */
+        var hasUser = false
+
+        /** Go's `ForceQuery`: the URL ends with one `?`. */
+        var forceQuery = false
+
+        /** Go's `OmitHost`: the URL has a scheme and a path that starts with `/`, but no authority. */
+        var omitHost = false
+
         val hostname: String get() {
             val (h, _) = splitHostPort(host)
             return h
@@ -126,8 +139,10 @@ internal object GoUrl {
         r in 'a'..'z' || r in 'A'..'Z' || r in '0'..'9' || r in "-._:~!$&'()*+,;=%@" || r.code >= 0x80
     }
 
-    private fun parseHost(host: String): String {
-        if (host.startsWith("[")) {
+    private fun parseHost(scheme: String, host: String): String {
+        val openBracket = host.lastIndexOf('[')
+        if (openBracket > 0) throw UrlError("invalid IP-literal")
+        if (openBracket == 0) {
             val i = host.lastIndexOf(']')
             if (i < 0) throw UrlError("missing ']' in host")
             val colonPort = host.substring(i + 1)
@@ -140,7 +155,8 @@ internal object GoUrl {
                 return h1 + h2 + h3
             }
         } else {
-            val i = host.lastIndexOf(':')
+            // A host of an http or https URL can have only one colon. Other hosts can be lists, for example of databases.
+            val i = if (scheme == "http" || scheme == "https") host.indexOf(':') else host.lastIndexOf(':')
             if (i != -1) {
                 val colonPort = host.substring(i)
                 if (!validOptionalPort(colonPort)) throw UrlError("invalid port ${GoFmt.goQuote(colonPort)} after host")
@@ -169,6 +185,7 @@ internal object GoUrl {
         val url = try { parseNoFrag(u) } catch (e: UrlError) { throw UrlError("parse ${GoFmt.goQuote(u)}: ${e.message}") }
         if (frag.isNotEmpty()) {
             try { url.fragment = unescape(frag, FRAGMENT) } catch (e: UrlError) { throw UrlError("parse ${GoFmt.goQuote(raw)}: ${e.message}") }
+            url.rawFragment = if (escape(url.fragment, FRAGMENT) == frag) "" else frag
         }
         return url
     }
@@ -179,7 +196,7 @@ internal object GoUrl {
         if (raw == "*") { url.path = "*"; return url }
         var (scheme, rest) = getScheme(raw)
         url.scheme = scheme.lowercase()
-        if (rest.endsWith("?") && rest.count { it == '?' } == 1) rest = rest.dropLast(1)
+        if (rest.endsWith("?") && rest.count { it == '?' } == 1) { url.forceQuery = true; rest = rest.dropLast(1) }
         else {
             val q = rest.indexOf('?')
             if (q >= 0) { url.rawQuery = rest.substring(q + 1); rest = rest.substring(0, q) }
@@ -195,12 +212,16 @@ internal object GoUrl {
             val slash = authority.indexOf('/')
             if (slash >= 0) { rest = authority.substring(slash); authority = authority.substring(0, slash) }
             val at = authority.lastIndexOf('@')
-            url.host = if (at < 0) parseHost(authority) else parseHost(authority.substring(at + 1))
+            url.host = parseHost(url.scheme, authority.substring(at + 1))
             if (at >= 0) {
                 val userinfo = authority.substring(0, at)
                 if (!validUserinfo(userinfo)) throw UrlError("net/url: invalid userinfo")
-                unescape(userinfo, USER)
+                // The user name and the password are unescaped separately.
+                userinfo.split(":", limit = 2).forEach { unescape(it, USER) }
+                url.hasUser = true
             }
+        } else if (url.scheme.isNotEmpty() && rest.startsWith("/")) {
+            url.omitHost = true
         }
         url.path = unescape(rest, PATH)
         url.rawPath = if (escape(url.path, PATH) == rest) "" else rest

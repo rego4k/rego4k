@@ -1,0 +1,37 @@
+# The uri.* builtins: the rules of Go 1.27's net/url.Parse, with which OPA 1.23.0 is built.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "uri.parse: an http host with two colons"
+  query: "x := uri.parse(\"http://a:1:2/p\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "uri.parse: parse \"http://a:1:2/p\": invalid port \":1:2\" after host"
+- note: "uri.parse: an https host with two colons"
+  query: "x := uri.parse(\"https://a:b:80/p\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "uri.parse: parse \"https://a:b:80/p\": invalid port \":b:80\" after host"
+- note: "uri.parse: a host of another scheme with two colons"
+  query: "x := uri.parse(\"mongodb://a:1,b:2/p\")"
+  want_result: [{"x": {"hostname": "a:1,b", "path": "/p", "port": "2", "raw_path": "/p", "scheme": "mongodb"}}]
+- note: "uri.parse: a bracket after the start of the host"
+  query: "x := uri.parse(\"http://x[::1]/p\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "uri.parse: parse \"http://x[::1]/p\": invalid IP-literal"
+- note: "uri.parse: an escape in the password"
+  query: "x := uri.parse(\"http://u:p%zz@h/\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "uri.parse: parse \"http://u:p%zz@h/\": invalid URL escape \"%zz\""
+- note: "uri.parse: an escape across the colon of the userinfo"
+  query: "x := uri.parse(\"http://u%3:b@h/\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "uri.parse: parse \"http://u%3:b@h/\": invalid URL escape \"%3\""
+- note: "uri.parse: a fragment with an escape"
+  query: "x := uri.parse(\"http://h/#a%20b\")"
+  want_result: [{"x": {"fragment": "a b", "hostname": "h", "path": "/", "raw_path": "/", "scheme": "http"}}]
+- note: "uri.parse: a path without a host"
+  query: "x := uri.parse(\"http:/omit\")"
+  want_result: [{"x": {"path": "/omit", "raw_path": "/omit", "scheme": "http"}}]

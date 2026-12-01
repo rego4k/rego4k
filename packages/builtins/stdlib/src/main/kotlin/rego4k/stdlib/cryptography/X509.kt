@@ -13,6 +13,11 @@ import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.encodings.Base64 as GoBase64
 import rego4k.stdlib.go.GoUrl
+import rego4k.stdlib.go.asn1.Asn1Error
+import rego4k.stdlib.go.asn1.parseOid
+import rego4k.stdlib.go.x509.X509Error
+import rego4k.stdlib.go.x509.nameValue
+import rego4k.stdlib.go.x509.parseCertificateRequest
 import rego4k.stdlib.keys.Der
 import rego4k.stdlib.keys.Keys
 
@@ -34,55 +39,8 @@ internal object X509 {
         return if (text.startsWith("-----BEGIN")) text to null else null to raw
     }
 
-    // ------------------------------------------------------------------ names
-
-    private val nameFields = linkedMapOf(
-        "2.5.4.6" to "Country", "2.5.4.10" to "Organization", "2.5.4.11" to "OrganizationalUnit",
-        "2.5.4.7" to "Locality", "2.5.4.8" to "Province", "2.5.4.9" to "StreetAddress", "2.5.4.17" to "PostalCode",
-    )
-
-    private fun oid(bytes: ByteArray): List<Long> {
-        val out = ArrayList<Long>()
-        var v = 0L
-        for ((i, b) in bytes.withIndex()) {
-            v = (v shl 7) or (b.toLong() and 0x7f)
-            if (b.toInt() and 0x80 == 0) {
-                if (out.isEmpty() && i >= 0) { val first = minOf(v / 40, 2); out += first; out += v - first * 40 } else out += v
-                v = 0
-            }
-        }
-        return out
-    }
-
-    private fun derString(n: Der.Node): String = when (n.tag) {
-        0x1e -> String(n.content, Charsets.UTF_16BE)
-        else -> String(n.content, Charsets.UTF_8)
-    }
-
-    /** Makes a `pkix.Name` from a DER Name (SEQUENCE of SET of AttributeTypeAndValue). */
-    fun name(der: Der.Node): Obj {
-        val multi = LinkedHashMap<String, MutableList<Value>>()
-        var cn = ""; var serial = ""
-        val names = ArrayList<Value>()
-        for (set in der.children) for (atv in set.children) {
-            val o = oid(atv.children[0].content)
-            val key = o.joinToString(".")
-            val value = derString(atv.children[1])
-            names += Obj(listOf(Str("Type") to Arr(o.map { Num(it) }), Str("Value") to Str(value)))
-            when (key) {
-                "2.5.4.3" -> cn = value
-                "2.5.4.5" -> serial = value
-                else -> nameFields[key]?.let { multi.getOrPut(it) { ArrayList() } += Str(value) }
-            }
-        }
-        val out = ArrayList<Pair<Value, Value>>()
-        for (f in nameFields.values) out += Str(f) to (multi[f]?.let { Arr(it) } ?: Null)
-        out += Str("SerialNumber") to Str(serial)
-        out += Str("CommonName") to Str(cn)
-        out += Str("Names") to Arr(names)
-        out += Str("ExtraNames") to Null
-        return Obj(out)
-    }
+    /** The JSON of the `pkix.Name` of a Name of a certificate. Java has already checked the certificate. */
+    private fun name(der: Der.Node): Value = nameValue(der.raw)
 
     private fun listOrNull(xs: List<String>): Value = if (xs.isEmpty()) Null else Arr(xs.map { Str(it) })
 
@@ -161,7 +119,7 @@ internal object X509 {
                     // SEC1: to wrap it as PKCS#8 is complex. Thus parse the scalar and the curve OID.
                     val seq = Der.parse(b.bytes).children
                     val d = BigInteger(1, seq[1].content)
-                    val curveOid = oid(seq.first { it.tag == 0xa0 }.children[0].content).joinToString(".")
+                    val curveOid = parseOid(seq.first { it.tag == 0xa0 }.children[0].content).joinToString(".")
                     val crv = when (curveOid) { "1.2.840.10045.3.1.7" -> "secp256r1"; "1.3.132.0.34" -> "secp384r1"; else -> "secp521r1" }
                     val p = java.security.AlgorithmParameters.getInstance("EC").apply { init(java.security.spec.ECGenParameterSpec(crv)) }
                     java.security.KeyFactory.getInstance("EC").generatePrivate(java.security.spec.ECPrivateKeySpec(d, p.getParameterSpec(java.security.spec.ECParameterSpec::class.java)))
@@ -190,17 +148,19 @@ internal object X509 {
             else Arr(listOf(Bool.FALSE, Arr.EMPTY))
         },
         Builtin("crypto.x509.parse_certificate_request", Type.function(ScalarType.STRING, result = Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
-            val (pem, der0) = pemOrDer(args.str(0))
-            val der = if (pem != null) Keys.pemBlocks(pem).firstOrNull { it.type == "CERTIFICATE REQUEST" }?.bytes ?: throw BuiltinException("invalid PEM-encoded certificate signing request")
-            else der0!!
-            val info = try { Der.parse(der).children[0] } catch (e: Exception) { throw BuiltinException("asn1: structure error: tags don't match") }
-            if (info.children.size < 3) throw BuiltinException("asn1: structure error: tags don't match")
-            Obj(listOf(
-                Str("Raw") to Str(b64.encodeToString(der)),
-                Str("RawTBSCertificateRequest") to Str(b64.encodeToString(info.raw)),
-                Str("Version") to Num(BigInteger(info.children[0].content)),
-                Str("Subject") to name(info.children[1]),
-            ))
+            // As OPA, decode the input as base64, unless it starts with the PEM header of a certificate request.
+            // The first PEM block in the bytes must be a certificate request. Without a PEM block, the bytes are DER.
+            val input = args.str(0)
+            val bytes = if (input.startsWith("-----BEGIN CERTIFICATE REQUEST-----")) input.toByteArray() else goStdDecode(input)
+            val block = Keys.pemDecode(String(bytes, Charsets.ISO_8859_1))
+            if (block != null && block.type != "CERTIFICATE REQUEST") throw BuiltinException("invalid PEM-encoded certificate signing request")
+            try {
+                parseCertificateRequest(block?.bytes ?: bytes)
+            } catch (e: Asn1Error) {
+                throw BuiltinException(e.message!!)
+            } catch (e: X509Error) {
+                throw BuiltinException(e.message!!)
+            }
         },
         Builtin("crypto.x509.parse_keypair", Type.function(ScalarType.STRING, ScalarType.STRING, result = Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
             fun pemText(s: String) = if (s.startsWith("-----BEGIN")) s else String(goStdDecode(s), Charsets.ISO_8859_1)
