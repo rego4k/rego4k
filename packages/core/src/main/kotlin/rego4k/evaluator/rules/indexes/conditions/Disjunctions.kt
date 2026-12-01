@@ -1,14 +1,16 @@
 package rego4k.evaluator.rules.indexes.conditions
 
 import rego4k.ast.Expr
+import rego4k.ast.exprkinds.Block
+import rego4k.ast.exprkinds.Logic
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.collectVars
 import rego4k.ast.traversals.compareTerms
 import rego4k.values.Num
 
-// The conditions that have alternatives: an expression that uses a local that iterates a literal collection
-// (`updateIteration` in OPA's `v1/ast/index.go`).
+// The conditions that have alternatives: `a or b`, `a and b`, and an expression that uses a local that iterates a
+// literal collection (`updateLogicalOr`, `updateLogicalAnd` and `updateIteration` in OPA's `v1/ast/index.go`).
 
 /**
  * The maximum number of combinations of the positions of the iterations that one expression uses (OPA's
@@ -29,10 +31,23 @@ internal class Binding(val iteration: Iteration, val key: Boolean) {
 }
 
 /**
- * What the index reads from one position of an iteration (OPA's `operand`): the alternative sets of conditions that
- * satisfy it, and the memberships that hold for each of them. No alternative means that the index read no condition.
+ * What the index reads from one operand of `and` or `or`, or from one position of an iteration (OPA's `operand`): the
+ * alternative sets of conditions that satisfy it, and the memberships that hold for each of them. No alternative means
+ * that the index read no condition.
  */
 private class Operand(val alts: List<List<RefIndex>>, val memberships: List<Membership>)
+
+/** `left and right`: the rule requires what each operand requires. */
+internal fun RefIndices.updateLogicalAnd(and: Logic.And, constants: Map<String, Term>) {
+    for (op in listOf(operand(and.left, constants), operand(and.right, constants))) {
+        require(op.alts)
+        op.memberships.forEach(::recordMembership)
+    }
+}
+
+/** `left or right`: the rule requires one of the operands (see [disjoin]). */
+internal fun RefIndices.updateLogicalOr(or: Logic.Or, constants: Map<String, Term>) =
+    disjoin(listOf(operand(or.left, constants), operand(or.right, constants)))
 
 /**
  * Records what the rule requires when one of [ops] must hold (OPA's `disjoin`): the alternatives of all of them, unless
@@ -47,10 +62,16 @@ private fun RefIndices.disjoin(ops: List<Operand>) {
     }
 }
 
+/** Reads the operand [e] of `and` or `or` apart from the rule. Its locals are its own, so its constants are a copy. */
+private fun RefIndices.operand(e: Expr, constants: Map<String, Term>): Operand = indexApart(domains) { s ->
+    val scoped = HashMap(constants)
+    ((e.kind as? Block)?.body ?: listOf(e)).forEach { s.update(it, scoped) }
+}
+
 /**
  * Reads conditions with [update] into new indices apart from the rule (OPA's `indexApart`). The conditions of the
  * rule are [RefIndices.outer] for them, so a var can name their refs. A var condition becomes a condition [ANY]: the
- * ref must be defined, but the var does not name the ref outside.
+ * ref must be defined, but the var of the operand does not name the ref outside the operand.
  */
 private fun RefIndices.indexApart(domains: Map<String, Binding>, update: (RefIndices) -> Unit): Operand {
     val s = RefIndices(args, isVirtual, table, entries + outer.orEmpty(), HashMap(domains), HashMap(elements))

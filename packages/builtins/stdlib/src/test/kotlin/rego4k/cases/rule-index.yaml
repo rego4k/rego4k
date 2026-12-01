@@ -1200,3 +1200,96 @@ cases:
   query: "x := data.p.r"
   strict_error: true
   want_result: []
+- note: "rule-index/logic/or excludes a rule if no operand can hold"
+  modules:
+  - |
+    package p
+
+    import future.keywords.or
+
+    r if {
+    	1 / 0 == 1
+    	input.a == 1 or input.b == 2
+    }
+  input: {"a": 2, "b": 1}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/logic/or keeps a rule if an operand can hold"
+  modules:
+  - |
+    package p
+
+    import future.keywords.or
+
+    r if {
+    	1 / 0 == 1
+    	input.a == 1 or input.b == 2
+    }
+  input: {"a": 2, "b": 2}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/logic/an operand of or with no condition admits any value"
+  modules:
+  - |
+    package p
+
+    import future.keywords.or
+
+    r if {
+    	1 / 0 == 1
+    	input.a == 1 or true
+    }
+  input: {"a": 2}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/logic/and requires each operand"
+  modules:
+  - |
+    package p
+
+    import future.keywords.and
+
+    r if {
+    	1 / 0 == 1
+    	input.a == 1 and input.b == 2
+    }
+  input: {"a": 1, "b": 1}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/logic/a ref of an operand of or is not required"
+  modules:
+  - |
+    package p
+
+    import future.keywords.or
+
+    r if {
+    	1 / 0 == 1
+    	input.a or input.b
+    }
+  input: {"b": 1}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/logic/a ref of each operand of or is required"
+  modules:
+  - |
+    package p
+
+    import future.keywords.or
+
+    r if {
+    	1 / 0 == 1
+    	{ input.a; input.c } or { input.b; input.c }
+    }
+  input: {"b": 1}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []

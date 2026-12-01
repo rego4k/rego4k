@@ -1,6 +1,7 @@
 package rego4k.evaluator.rules.indexes.conditions
 
 import rego4k.ast.Expr
+import rego4k.ast.exprkinds.Logic
 import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
@@ -18,12 +19,12 @@ private const val MAX_INDEX_PATHS = 32
  * The conditions of the rule are [entries], [disjunctions] and [memberships]:
  * - Each entry must hold. A ref can have more than one entry with a value. These values are alternatives:
  *   `input.a == "a"; input.a in ["b"]` admits "a" and "b".
- * - Each disjunction is a list of alternatives, and one of them must hold (an iteration over a literal).
+ * - Each disjunction is a list of alternatives, and one of them must hold (`or`, and an iteration over a literal).
  * - Each membership must hold (see [Membership]).
  *
  * [args] are the args of a function rule. [isVirtual] tells if a ref has rules. All the rules of an index share the
- * [table]. The indices of one position of an iteration (a scratch in OPA) have the conditions of the enclosing body as
- * [outer]: a var can name their refs. A scratch does not count its refs in the table.
+ * [table]. The indices of an operand of `and` or `or` (a scratch in OPA) have the conditions of the enclosing body as
+ * [outer]: a var of the operand can name their refs. A scratch does not count its refs in the table.
  * [domains] and [elements] are the locals that iterate a collection: see `Disjunctions.kt` and `Memberships.kt`.
  */
 internal class RefIndices(
@@ -46,7 +47,12 @@ internal class RefIndices(
         if (e.with.isNotEmpty() || e.kind is Not) return
         val expr = plugRefs(e, constants)
         iterationOf(expr)?.let { return updateIteration(expr, it, constants) }
-        val t = (expr.kind as? TermExpr)?.term ?: return
+        val t = when (val kind = expr.kind) {
+            is Logic.And -> return updateLogicalAnd(kind, constants)
+            is Logic.Or -> return updateLogicalOr(kind, constants)
+            is TermExpr -> kind.term
+            else -> return
+        }
         if (t is Ref) {
             if (!updateCollectionKey(t)) updateEq(t, ANY, mutableMapOf())
             return
