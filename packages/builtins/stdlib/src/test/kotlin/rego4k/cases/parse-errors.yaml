@@ -271,3 +271,18 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected number token: expected \":\"\n\tr := {\"a\": 1, \"b\" 2}\n\t                  ^\na.rego:2: rego_parse_error: unexpected number token: expected rule value term (e.g., r := <VALUE> { ... })\n\tr := {\"a\": 1, \"b\" 2}\n\t                  ^"
+- note: "parse-errors/an operator right after the name of a rule"
+  query: "x := rego.parse_module(\"a.rego\", \"Yg==\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: unexpected equal token\n\tYg==\n\t  ^"
+- note: "parse-errors/an operator right after input in a module"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\ninput<\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected lt token\n\tinput<\n\t     ^"
+- note: "parse-errors/whitespace before the operator"
+  query: "x := rego.parse_module(\"a.rego\", \"x <=\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: unexpected eof token\n\tx <=\n\t   ^"

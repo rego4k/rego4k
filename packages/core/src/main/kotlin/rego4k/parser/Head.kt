@@ -20,6 +20,7 @@ import rego4k.parser.grammar.commaList
 import rego4k.parser.grammar.identifier
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
+import rego4k.parser.grammar.tokenAt
 import rego4k.parser.grammar.token
 
 // The parts of a rule head. The rule parsers (Rule.kt) put them together into a [rego4k.ast.Head].
@@ -45,10 +46,18 @@ internal val Grammar.headRef: Parser<Ref> by parser {
     })
     Parser { input ->
         val name = atKeywordRefStart(identifier, input) ?: return@Parser null
+        val after = name.nextInput.offset
+        tokenAt(after)?.takeIf { it.removeSuffix(" token") in INFIX_OPERATORS }?.let { throw error(after, "unexpected $it") }
         val keys = path.parse(name.nextInput) ?: return@Parser null
         Output(Ref(Var(name.payload), keys.payload), keys.nextInput)
     }
 }
+
+/**
+ * The names of the tokens of the infix operators, except `=`. As in OPA (`parseHeadFinish`), such a token right after
+ * the name of a rule, without whitespace, is an error: `x==` and `input<`.
+ */
+private val INFIX_OPERATORS = setOf("plus", "minus", "mul", "div", "rem", "and", "or", "equal", "neq", "gt", "gte", "lt", "lte")
 
 /**
  * The parameters of a function: `(x, y)`, or null if no `(` comes after the head ref. As in OPA, the head fails if the
