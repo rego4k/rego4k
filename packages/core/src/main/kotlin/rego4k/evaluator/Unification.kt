@@ -25,6 +25,8 @@ internal fun canEval(t: Term, env: Env): Boolean = evaluable(t, env::isBound) { 
  * - If [a] and [b] are both arrays or both objects, and one of them cannot be evaluated, unify them element by element.
  *   See [unifyPairs].
  * - If not, evaluate a side that can be evaluated, and match the other side against each of its values. See [unifyValue].
+ *   As in OPA, a ref goes before a comprehension, so that a comprehension that cannot match the value of the ref is not
+ *   evaluated (see [canMatch]).
  * - If a side is an unbound var, and the other side refers to it only in object keys, evaluate the other parts of that
  *   side, and do not bind the var. See [cyclicParts].
  *
@@ -32,9 +34,11 @@ internal fun canEval(t: Term, env: Env): Boolean = evaluable(t, env::isBound) { 
  * x := [1, 2]                              # The right side can be evaluated. Match x against [1, 2]: x = [1, 2].
  * [x, 2] = [1, y]                          # Neither side can be evaluated. Unify x with 1 and 2 with y.
  * {"a": x, "b": 2} = {"b": y, "a": 1}      # The keys match, so unify x with 1 and 2 with y.
+ * {1 | data.p.r} = input.o                 # Evaluate input.o first. If it is an object, do not evaluate the comprehension.
  * ```
  */
 internal suspend fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
+    if (isComprehension(a) && isDocumentRef(b) && canEval(b, env)) return evalTerm(b, ctx, env) { v -> unifyValue(a, v, ctx, env, k) }
     if (a is ArrayTerm && b is ArrayTerm && !(canEval(a, env) && canEval(b, env))) {
         if (a.items.size != b.items.size) return true
         return unifyPairs(a.items.zip(b.items), ctx, env, k)
@@ -161,8 +165,22 @@ internal suspend fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env,
             }
         }
     } else true
+    is ArrayCompr, is SetCompr, is ObjectCompr -> if (canMatch(t, v)) evalTerm(t, ctx, env) { tv -> if (tv == v) k() else true } else true
     else -> evalTerm(t, ctx, env) { tv -> if (tv == v) k() else true }
 }
+
+/** True for an array, set or object comprehension. */
+private fun isComprehension(t: Term) = t is ArrayCompr || t is SetCompr || t is ObjectCompr
+
+/** True for a ref, `input` or `data`: a term that OPA evaluates before a comprehension in a unification (`biunifyValues`). */
+private fun isDocumentRef(t: Term) = t is Ref || (t is Var && (t.name == "input" || t.name == "data"))
+
+/**
+ * True if OPA evaluates the comprehension [t] to match it against [v] (`biunify`). A set can match each comprehension,
+ * but an array, an object or a scalar can match only a comprehension of its own kind. OPA does not evaluate a
+ * comprehension that cannot match, so the errors of its body do not occur.
+ */
+private fun canMatch(t: Term, v: Value) = v is SetV || (v is Arr && t is ArrayCompr) || (v is Obj && t is ObjectCompr)
 
 /** Binds the var [name] to [v], calls [k], and undoes the binding. */
 private suspend fun bindThen(name: String, v: Value, env: Env, k: Continuation): Boolean {

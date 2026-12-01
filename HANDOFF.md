@@ -472,6 +472,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   stack of 512 KB. rego4k has no limit on the depth.
 - The three tests are in the package `rego4k.largeinputs` of the tests of `rego4k-builtins-stdlib`.
 - **Unification:** If one side can be evaluated, the evaluator evaluates it and matches the other side as a pattern. If not, the evaluator unifies arrays or objects element by element, with deferral.
+  - As in OPA's `biunify`, a comprehension is evaluated only if the value on the other side can match it. A set can
+    match each comprehension, but an array, an object or a scalar can match only a comprehension of its own kind. A ref
+    goes before a comprehension. Thus `{1 | data.p.r} = input.o` does not evaluate `data.p.r` if `input.o` is an object.
 - **`every`:** As OPA does, the compiler binds the domain to a new var in an expression before `every`. Thus a ref in the domain can bind vars. If the domain is undefined or is not a collection, the expression fails. See the every/*.yaml cases.
 - **Builtin API (public):** `Builtin(name, type) { ctx, args -> Value? }`, with a `FunctionType` from `rego4k.types`,
   for example `Type.function(ScalarType.STRING, result = ScalarType.NUMBER)`. The compiler examines each call with the type.

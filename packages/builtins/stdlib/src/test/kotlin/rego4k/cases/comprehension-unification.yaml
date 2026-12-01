@@ -1,0 +1,74 @@
+# The unification of a comprehension with a value (`biunify` in OPA). OPA evaluates the comprehension only if the
+# value can match it: a set matches each comprehension, but an array, an object or a scalar matches only a
+# comprehension of its own kind. A ref on the other side goes first. Thus the error of a comprehension that cannot
+# match does not occur. The rule `data.p.r` has a conflict. The expected results come from OPA 1.23.0.
+cases:
+- note: "comprehensionunification/an object and a set comprehension"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+  input: {"o": {"a": 1}}
+  query: "x := input.o; x = {1 | data.p.r}"
+  want_result: []
+- note: "comprehensionunification/a ref goes before the comprehension"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+  input: {"o": {"a": 1}, "n": 1}
+  query: "{1 | data.p.r} = input.o"
+  want_result: []
+- note: "comprehensionunification/a ref with a scalar value"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+  input: {"n": 1}
+  query: "[1 | data.p.r] = input.n"
+  want_result: []
+- note: "comprehensionunification/the value of a call"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+  query: "json.unmarshal(\"{}\") = {1 | data.p.r}"
+  want_result: []
+- note: "comprehensionunification/in a rule"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+
+    q if { json.unmarshal("[]") = {1 | data.p.r} }
+  query: "x = data.p.q"
+  want_result: []
+- note: "comprehensionunification/an array and an array comprehension"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+  input: {"a": [1]}
+  query: "input.a = [1 | data.p.r]"
+  want_error_code: eval_conflict_error
+- note: "comprehensionunification/a set and a set comprehension"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+  query: "x := {1}; x = {1 | data.p.r}"
+  want_error_code: eval_conflict_error
