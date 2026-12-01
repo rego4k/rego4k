@@ -14,6 +14,9 @@ import kotlin.io.path.readText
  * the files on the disk and the documents that the editor has open. The text of an open document replaces the text
  * on the disk.
  *
+ * The functions take a URI in each of its forms, and the workspace keeps the [normalizedUri]. Thus the workspace has
+ * each file one time, also if the editor and `Path.toUri` write its URI in different forms.
+ *
  * All the functions are synchronized, because the server can call them from more than one thread.
  */
 class Workspace(private val rego: Rego) {
@@ -27,7 +30,7 @@ class Workspace(private val rego: Rego) {
     fun readFolder(folder: Path) {
         Files.walk(folder).use { paths ->
             paths.filter { path -> path.isRegularFile() && path.extension == "rego" && folder.relativize(path).none { it.name.startsWith(".") } }
-                .forEach { path -> onDisk[path.toUri().toString()] = path.readText() }
+                .forEach { path -> onDisk[normalizedUri(path.toUri().toString())] = path.readText() }
         }
         files = null
     }
@@ -35,15 +38,16 @@ class Workspace(private val rego: Rego) {
     /** Reads the file at [uri] again from the disk, or forgets it if it does not exist. A URI that is not a `file:` URI has no file. */
     @Synchronized
     fun readFile(uri: String) {
-        val path = URI(uri).takeIf { it.scheme == "file" }?.let { Path.of(it) }
-        if (path != null && path.isRegularFile()) onDisk[uri] = path.readText() else onDisk.remove(uri)
+        val key = normalizedUri(uri)
+        val path = URI(key).takeIf { it.scheme == "file" }?.let { Path.of(it) }
+        if (path != null && path.isRegularFile()) onDisk[key] = path.readText() else onDisk.remove(key)
         files = null
     }
 
     /** The editor opened the document at [uri], or changed its text to [text]. */
     @Synchronized
     fun edit(uri: String, text: String) {
-        open[uri] = text
+        open[normalizedUri(uri)] = text
         files = null
     }
 
@@ -53,8 +57,9 @@ class Workspace(private val rego: Rego) {
      */
     @Synchronized
     fun close(uri: String) {
-        open.remove(uri)
-        if (uri in onDisk) readFile(uri) else files = null
+        val key = normalizedUri(uri)
+        open.remove(key)
+        if (key in onDisk) readFile(key) else files = null
     }
 
     /**

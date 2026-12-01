@@ -12,10 +12,11 @@ import rego4k.lsp.resolution.Occurrence
 import rego4k.lsp.resolution.Target
 import rego4k.lsp.resolution.staticPath
 import rego4k.lsp.workspaces.ParsedFile
+import rego4k.lsp.workspaces.normalizedUri
 
 /**
  * The names of all the modules of a workspace: the definitions of the rules and the packages, and each occurrence of a name.
- * A file that does not parse has no names.
+ * A file that does not parse has no names. The functions take a URI in each of its forms (see [normalizedUri]).
  */
 class Index(files: List<ParsedFile>, builtins: Builtins) {
     /** The definitions of the rules and the packages, by data path. */
@@ -42,11 +43,11 @@ class Index(files: List<ParsedFile>, builtins: Builtins) {
     }
 
     /** The definitions of the package and of the rules of the file at [uri], in the order of the source. */
-    fun definitionsIn(uri: String): List<Definition> = byUri[uri].orEmpty()
+    fun definitionsIn(uri: String): List<Definition> = byUri[normalizedUri(uri)].orEmpty()
 
     /** The occurrence of a name at [position] in the file at [uri], or null if no name is there. A position just after a name is on the name. */
     fun at(uri: String, position: Position): Occurrence? =
-        occurrences[uri].orEmpty().filter { it.range.contains(position) }.minByOrNull { it.range.size() }
+        occurrences[normalizedUri(uri)].orEmpty().filter { it.range.contains(position) }.minByOrNull { it.range.size() }
 
     /**
      * The definitions of [target]:

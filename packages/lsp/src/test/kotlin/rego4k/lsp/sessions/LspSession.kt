@@ -92,8 +92,9 @@ class LspSession(folder: Path? = null, debounce: Duration = 10.milliseconds) : A
         server.initialized(InitializedParams())
     }
 
-    fun open(uri: String, text: String) {
-        openUris += uri
+    /** Opens the document at [uri]. The server publishes its diagnostics for the URI [published] (see `normalizedUri`). */
+    fun open(uri: String, text: String, published: String = uri) {
+        openUris += published
         notify(await = true) { server.textDocumentService.didOpen(DidOpenTextDocumentParams(TextDocumentItem(uri, "rego", 1, text))) }
     }
 

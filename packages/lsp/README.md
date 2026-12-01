@@ -32,6 +32,10 @@ an LSP client can use it. It uses the parser and the compiler of rego4k, so its 
 The server reads the `.rego` files of the workspace folders when it starts. If the client can watch files, the server
 asks it for the changes to `.rego` files on the disk. The text of an open document replaces the text of the file.
 
+The server normalizes the URI of each file (`normalizedUri`). Thus the workspace has each file one time, also if the client
+writes its URI in a different form from Java (`Path.toUri`). For example, `file:/a/b.rego`, `file:///a/%62.rego` and
+`file:///a/c/../b.rego` are the URI `file:///a/b.rego`. The answers of the server have the normalized URI.
+
 The editor sends the full text of a document after each change (`TextDocumentSyncKind.Full`). The positions are in
 UTF-16 characters, as the LSP requires by default.
 
@@ -97,7 +101,8 @@ The default builtins are `Builtins.stdlib`. Without `Builtins.yaml`, a `# METADA
 
 The packages are layers, from the bottom up:
 - `workspaces`: the files of the workspace (`Workspace`), with their text (`SourceFile`) and their parse (`ParsedFile`).
-  `SourceFile` converts the positions of rego4k to the positions of the LSP.
+  `SourceFile` converts the positions of rego4k to the positions of the LSP. `normalizedUri` gives the one form of the
+  URI of a file.
 - `resolution`: the names of one module. `ModuleNames` finds the definitions of the package and of the rules, and
   `RuleOccurrences` finds each name in a rule and resolves it to a `Target`: a data path, a local var of a `Scope`, or a builtin.
 - `indexes`: `Index` holds the names of all the modules, and answers the requests for definitions and references.
@@ -112,6 +117,7 @@ The tests start the server and an lsp4j client in the same process, connected by
 - `OpaModulesTest` opens the modules of each case of OPA's conformance suite as a workspace. Each case must have no
   diagnostics, because each module compiles in OPA. The test sends a definition, a references and a hover request at
   the start of each word, and asks for the outline of each module. No request may fail.
+- `FileUrisTest` opens a file of the workspace folder with a different form of its URI. The workspace must have the file one time.
 - `LongInputsTest` runs the steps of the requests on a module with chains of 20000 operators, on a stack of 512 KB and
   in a time limit of 5 s. The walk over the names of a rule (`RuleOccurrences`) is deep-recursive, so a deep term does
   not overflow the stack.
@@ -121,5 +127,3 @@ The tests start the server and an lsp4j client in the same process, connected by
 - The server does not complete code, format code or rename names.
 - The server does not resolve the names in `input`, and it does not know the base data documents.
 - A file that is not in a workspace folder becomes a part of the workspace when the editor opens it.
-- The server does not change the URIs that the client sends. If the client writes the URI of a file in a different form
-  from Java (`Path.toUri`), the workspace can have the file two times.
