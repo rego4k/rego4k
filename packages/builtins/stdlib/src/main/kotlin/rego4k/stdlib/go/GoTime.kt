@@ -120,9 +120,6 @@ internal object GoTime {
         return sb.append('"').toString()
     }
 
-    /** Go's `time.quote` of a string. */
-    fun quote(s: String): String = timeQuote(String(s.toByteArray(), Charsets.ISO_8859_1))
-
     private fun isDigit(s: String, i: Int) = i < s.length && s[i] in '0'..'9'
 
     /** Go's `time.atoi`: an optional sign and decimal digits, or an error (null). */
@@ -136,11 +133,11 @@ internal object GoTime {
     /**
      * Parses [value] with the Go [layout], as Go's `time.Parse` does with UTC as the local zone.
      * Returns nanoseconds since the epoch. As in Go, the parser reads bytes: here each char of the work strings is one
-     * UTF-8 byte of the arguments.
+     * byte of the arguments. The bytes of [value] need not be UTF-8.
      */
-    fun parse(layout: String, value: String): BigInteger {
+    fun parse(layout: String, value: Str): BigInteger {
         val alayout = String(layout.toByteArray(), Charsets.ISO_8859_1)
-        val avalue = String(value.toByteArray(), Charsets.ISO_8859_1)
+        val avalue = String(value.bytes(), Charsets.ISO_8859_1)
         fun error(layoutElem: String, valueElem: String): Nothing = throw ParseError(
             "parsing time ${timeQuote(avalue)} as ${timeQuote(alayout)}: cannot parse ${timeQuote(valueElem)} as ${timeQuote(layoutElem)}"
         )
@@ -549,18 +546,26 @@ internal object GoTime {
         return centuryDays + (1461 * cyear / 4 + yearDay) + day - 1
     }
 
+    /** The units `µs` (with U+00B5) and `μs` (with U+03BC), with one char for each UTF-8 byte, as [parseDuration] reads them. */
+    private val MICRO_SIGN_US = String("\u00b5s".toByteArray(), Charsets.ISO_8859_1)
+    private val GREEK_MU_US = String("\u03bcs".toByteArray(), Charsets.ISO_8859_1)
+
     /** The constants of Go's `time` package: the years from the absolute epoch, and the seconds from the absolute epoch to Unix time. */
     private const val ABSOLUTE_YEARS = 292277022400L
     private const val ABSOLUTE_TO_UNIX = -(106751990353932L + 306) * 86400 - 719162L * 86400
 
-    /** Like Go's `time.ParseDuration`, with the added units d, w and y. */
-    fun parseDuration(s0: String): BigInteger {
+    /**
+     * Like Go's `time.ParseDuration`, with the added units d, w and y. As in Go, the parser reads bytes: here each char
+     * of the work strings is one byte of [duration].
+     */
+    fun parseDuration(duration: Str): BigInteger {
+        val s0 = String(duration.bytes(), Charsets.ISO_8859_1)
         // OPA reads a duration with the units d, w or y with its own parser, and gives one message for each error.
         // Go's `time.ParseDuration` reads the other durations, and its messages quote with `time.quote`.
         val extended = s0.isEmpty() || s0.any { it in "dwy" }
         fun fail(goMessage: String): Nothing =
-            throw BuiltinException(if (extended) "time: invalid duration ${GoStrconv.quote(s0)}" else goMessage)
-        val invalid = "time: invalid duration ${quote(s0)}"
+            throw BuiltinException(if (extended) "time: invalid duration ${GoStrconv.quote(duration.bytes())}" else goMessage)
+        val invalid = "time: invalid duration ${timeQuote(s0)}"
         var s = s0
         if (s.isEmpty()) fail(invalid)
         var neg = false
@@ -579,11 +584,11 @@ internal object GoTime {
             val unit = s.substring(0, j)
             s = s.substring(j)
             val mult: Long = when (unit) {
-                "ns" -> 1L; "us", "µs", "μs" -> 1_000L; "ms" -> 1_000_000L; "s" -> 1_000_000_000L
+                "ns" -> 1L; "us", MICRO_SIGN_US, GREEK_MU_US -> 1_000L; "ms" -> 1_000_000L; "s" -> 1_000_000_000L
                 "m" -> 60_000_000_000L; "h" -> 3_600_000_000_000L; "d" -> 86_400_000_000_000L
                 "w" -> 604_800_000_000_000L; "y" -> 31_536_000_000_000_000L
-                "" -> fail("time: missing unit in duration ${quote(s0)}")
-                else -> fail("time: unknown unit ${quote(unit)} in duration ${quote(s0)}")
+                "" -> fail("time: missing unit in duration ${timeQuote(s0)}")
+                else -> fail("time: unknown unit ${timeQuote(unit)} in duration ${timeQuote(s0)}")
             }
             total = total.add(BigDecimal(numStr).multiply(BigDecimal(mult)))
         }

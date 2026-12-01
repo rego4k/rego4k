@@ -126,3 +126,47 @@ cases:
   query: 'x := [json.unmarshal(hex.decode("22ff22")), json.unmarshal(hex.decode("22e28222"))]'
   want_result:
   - x: ["\ufffd", "\ufffd\ufffd"]
+- note: "bytes/the message of to_number quotes a byte that is not UTF-8 as Go does"
+  query: 'x := to_number(hex.decode("ff"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "to_number: strconv.ParseFloat: parsing \"\\xff\": invalid syntax"
+- note: "bytes/the message of time.parse_duration_ns quotes a byte that is not UTF-8 as Go does"
+  query: 'x := time.parse_duration_ns(hex.decode("ff"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_duration_ns: time: invalid duration \"\\xff\""
+- note: "bytes/the message of time.parse_duration_ns quotes an unknown unit with a byte that is not UTF-8"
+  query: 'x := time.parse_duration_ns(concat("", ["1", hex.decode("ff")]))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_duration_ns: time: unknown unit \"\\xff\" in duration \"1\\xff\""
+- note: "bytes/OPA's own parser of durations with the units d, w and y quotes a byte that is not UTF-8"
+  query: 'x := time.parse_duration_ns(concat("", ["1", hex.decode("ff"), "d"]))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_duration_ns: time: invalid duration \"1\\xffd\""
+- note: "bytes/time.parse_duration_ns reads the micro sign and the Greek mu"
+  query: 'x := [time.parse_duration_ns("1µs"), time.parse_duration_ns("1μs")]'
+  want_result:
+  - x: [1000, 1000]
+- note: "bytes/the message of time.parse_rfc3339_ns quotes a byte that is not UTF-8 as Go does"
+  query: 'x := time.parse_rfc3339_ns(hex.decode("ff"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_rfc3339_ns: parsing time \"\\xff\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"\\xff\" as \"2006\""
+- note: "bytes/the message of semver.compare quotes a byte that is not UTF-8 as Go does"
+  query: 'x := semver.compare(hex.decode("ff"), "1.0.0")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "semver.compare: operand 1: string \"\\xff\" is not a valid SemVer"
+- note: "bytes/the messages of units.parse write a byte that is not UTF-8 as U+FFFD, as OPA does"
+  query: 'x := units.parse(hex.decode("31ff6b"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse: units.parse: unit �k not recognized"
+- note: "bytes/the messages of units.parse_bytes write a byte that is not UTF-8 as U+FFFD, as OPA does"
+  query: 'x := units.parse_bytes(concat("", ["1", hex.decode("ff")]))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "units.parse_bytes: units.parse_bytes: byte unit � not recognized"

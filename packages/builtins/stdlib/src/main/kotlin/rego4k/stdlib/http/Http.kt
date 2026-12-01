@@ -39,7 +39,7 @@ internal object Http {
                 val method = ((req["method"] as? Str)?.value ?: throw OperandTypeException("method must be a string")).uppercase()
                 val url = (req["url"] as? Str)?.value ?: throw OperandTypeException("url must be a string")
                 val body: String? = (req["raw_body"] as? Str)?.value ?: req["body"]?.let { JsonWriter.write(it).toString() }
-                val timeout = (req["timeout"] as? Str)?.value?.let { Duration.ofNanos(GoTime.parseDuration(it).toLong()) }
+                val timeout = (req["timeout"] as? Str)?.let { Duration.ofNanos(GoTime.parseDuration(it).toLong()) }
                     ?: (req["timeout"] as? Num)?.let { Duration.ofNanos(it.value.toLong()) } ?: Duration.ofSeconds(5)
                 val client = HttpClient.newBuilder()
                     .followRedirects(if ((req["enable_redirect"] as? Bool)?.value == true) HttpClient.Redirect.NORMAL else HttpClient.Redirect.NEVER)

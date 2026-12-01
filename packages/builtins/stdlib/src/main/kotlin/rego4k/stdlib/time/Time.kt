@@ -17,16 +17,16 @@ internal object Time {
         Builtin("time.now_ns", Type.function(result = ScalarType.NUMBER)) { Num(nowNanos) },
         Builtin("time.parse_ns", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.NUMBER)) { args ->
             val layout = args.str(0).let { GoTime.namedLayouts[it] ?: it }
-            val ns = try { GoTime.parse(layout, args.str(1)) } catch (e: GoTime.ParseError) { throw BuiltinException(e.message!!) }
+            val ns = try { GoTime.parse(layout, args.strValue(1)) } catch (e: GoTime.ParseError) { throw BuiltinException(e.message!!) }
                 catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
             GoTime.checkRange(ns)
         },
         Builtin("time.parse_rfc3339_ns", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args ->
-            val ns = try { GoTime.parse(GoTime.namedLayouts["RFC3339"]!!, args.str(0)) } catch (e: GoTime.ParseError) { throw BuiltinException(e.message!!) }
+            val ns = try { GoTime.parse(GoTime.namedLayouts["RFC3339"]!!, args.strValue(0)) } catch (e: GoTime.ParseError) { throw BuiltinException(e.message!!) }
                 catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
             GoTime.checkRange(ns)
         },
-        Builtin("time.parse_duration_ns", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args -> Num(GoTime.parseDuration(args.str(0))) },
+        Builtin("time.parse_duration_ns", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args -> Num(GoTime.parseDuration(args.strValue(0))) },
         Builtin("time.date", Type.function(Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING), null)), result = ArrayType(listOf(ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER), null))) { args ->
             val (t) = GoTime.timeArg(args[0])
             Arr(listOf(Num(t.year), Num(t.monthValue), Num(t.dayOfMonth)))
@@ -70,7 +70,7 @@ internal object Time {
             Arr(listOf(year, month, day, hour, min, sec).map { Num(it) })
         },
         Builtin("test.sleep", Type.function(ScalarType.STRING, result = ScalarType.NULL)) { args ->
-            val ns = GoTime.parseDuration(args.str(0))
+            val ns = GoTime.parseDuration(args.strValue(0))
             Thread.sleep(ns.toLong() / 1_000_000)
             Null
         },

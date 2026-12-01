@@ -62,10 +62,10 @@ internal object Semver {
     val all = listOf(
         Builtin("semver.is_valid", Type.function(Type.ANY, result = ScalarType.BOOLEAN)) { args -> Bool((args[0] as? Str)?.value?.let(::parse) != null) },
         Builtin("semver.compare", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.NUMBER)) { args ->
-            val a = args.str(0)
-            val b = args.str(1)
-            val va = parse(a) ?: throw BuiltinException("operand 1: string ${RegoText.quote(a)} is not a valid SemVer")
-            val vb = parse(b) ?: throw BuiltinException("operand 2: string ${RegoText.quote(b)} is not a valid SemVer")
+            val a = args.strValue(0)
+            val b = args.strValue(1)
+            val va = parse(a.value) ?: throw BuiltinException("operand 1: string ${RegoText.format(a)} is not a valid SemVer")
+            val vb = parse(b.value) ?: throw BuiltinException("operand 2: string ${RegoText.format(b)} is not a valid SemVer")
             Num(compare(va, vb))
         },
     )

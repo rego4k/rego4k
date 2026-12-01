@@ -80,18 +80,18 @@ internal object Units {
         return num to unit
     }
 
-    /** The text of [unit] in an error message. Go cuts the first byte of the unit, so a character of more than one byte becomes U+FFFD. */
-    private fun firstByteAndLowerCase(unit: String): String {
-        val bytes = unit.toByteArray()
-        return Str(bytes.copyOf(1)).value + Str(bytes.copyOfRange(1, bytes.size)).value.mapCodePoints(Character::toLowerCase)
-    }
+    /** The text of the [unit] bytes in an error message. Go cuts the first byte of the unit, so a character of more than one byte becomes U+FFFD. */
+    private fun firstByteAndLowerCase(unit: ByteArray): String =
+        Str(unit.copyOf(1)).value + Str(unit.copyOfRange(1, unit.size)).value.mapCodePoints(Character::toLowerCase)
 
-    private fun parse(raw: String): Num {
-        val s = raw.replace("\"", "")
+    /** OPA's `units.parse`. As in Go, it reads bytes: here each char of the work strings is one byte of [raw]. */
+    private fun parse(raw: Str): Num {
+        val s = String(raw.bytes(), Charsets.ISO_8859_1).replace("\"", "")
         if (s.contains(' ')) throw BuiltinException("units.parse: spaces not allowed in resource strings")
         val (num, unit) = try { numAndUnit(s) } catch (e: ExponentTooLarge) { throw BuiltinException("units.parse: exponent too large") }
         if (num.isEmpty()) throw BuiltinException("units.parse: no amount provided")
-        val normalized = if (unit.toByteArray().size > 1) firstByteAndLowerCase(unit) else unit
+        val unitBytes = unit.toByteArray(Charsets.ISO_8859_1)
+        val normalized = if (unitBytes.size > 1) firstByteAndLowerCase(unitBytes) else Str(unitBytes).value
         val multiplier = siUnits[normalized] ?: throw BuiltinException("units.parse: unit $normalized not recognized")
         val amount = num.toBigDecimalOrNull() ?: throw BuiltinException("units.parse: could not parse amount to a number")
         val product = amount.multiply(multiplier)
@@ -117,7 +117,7 @@ internal object Units {
     private fun integer(i: BigInteger) = Num(BigDecimal(i), i.toString())
 
     val all = listOf(
-        Builtin("units.parse", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args -> parse(args.str(0)) },
+        Builtin("units.parse", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args -> parse(args.strValue(0)) },
         Builtin("units.parse_bytes", Type.function(ScalarType.STRING, result = ScalarType.NUMBER)) { args -> parseBytes(args.str(0)) },
     )
 }

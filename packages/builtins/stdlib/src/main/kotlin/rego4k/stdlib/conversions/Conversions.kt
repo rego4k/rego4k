@@ -31,7 +31,9 @@ internal object Conversions {
                 is Null -> Num.ZERO
                 is Bool -> if (v.value) Num.ONE else Num.ZERO
                 is Num -> v
-                is Str -> parseNumber(v.value)
+                // Go's `strconv.ParseFloat` rejects a byte that is not UTF-8, and its message quotes the bytes.
+                is Str -> if (v.isValidUtf8) parseNumber(v.value)
+                    else throw BuiltinException("strconv.ParseFloat: parsing ${GoStrconv.quote(v.bytes())}: invalid syntax")
                 else -> throw typeError(1, v, "null", "boolean", "number", "string")
             }
         },
