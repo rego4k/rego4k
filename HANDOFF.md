@@ -224,7 +224,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with
   `CompiledRule`s), and queries into a `CompiledQuery`.
   - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`),
-    `Paths.kt` (data paths of packages and heads).
+    `Paths.kt` (data paths of packages and heads), `QueryCaptures.kt` (the captures of OPA's `rego` package in a query).
   - The compiler has stages in the order of the stages of OPA. A stage with an error stops the compile. Thus a program
     with more than one error gets the errors of OPA. The KDoc of `Compiler` lists the stages.
   - `checks/`: the static checks of OPA. Each check gives a list of errors.
@@ -293,7 +293,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `Evaluator.kt` holds the state and `query`. Its KDoc tells how the continuations work. The other files hold
     the evaluation as extension functions on `Evaluator`, one file for each part. `documents/` holds the parts that
     read documents, `rules/` holds the evaluation of rules, and `contexts/` holds the state of an evaluation:
-    - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`. `Queries.kt`: the body of a query.
+    - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`.
     - `With.kt`: `with` modifiers.
     - `Terms.kt`: terms, comprehensions and template strings.
     - `documents/Refs.kt`: refs, and the walk of a data ref along the rule tree and the base data (OPA's `evalTree`).
@@ -321,8 +321,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - The cache key of a function call has the args, not the output argument. The output argument is unified with the
     head value before the body, as in OPA.
   - Each `Ctx` has its own recursion check. A function mock runs with no mocks, but with the caches of its `with`, as in OPA.
-  - `Queries.kt`: as OPA's `rego` package does, a `false` value of a query expression stops the query only after the
-    last expression. A query gives one result for each solution, also for equal bindings.
+  - A query gives one result for each solution, also for equal bindings. The compiler adds the captures of OPA's `rego`
+    package to a query (`compiler/QueryCaptures.kt`), so a `false` value stops the query at the check of its capture.
   - A set term and an object term evaluate their items in OPA's order of terms, not in the order of the source.
   - If base data and rules have the same path, the base data wins. OPA rejects such a policy.
   - Packages and the parents of functions exist as `{}`.
@@ -419,7 +419,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   gives one value, and a nested call only for the other elements. Thus the stack does not grow with the size of a
   collection. The search for the next term continues from the last term, so the loop is linear in the size.
   `LargeCollectionsTest` runs 100000 elements on a stack of 512 KB, with a time limit of 5 s.
-- **Long bodies:** `evalBody` and `evalQuery` evaluate one expression, and call themselves for the next expression in
+- **Long bodies:** `evalBody` evaluates one expression, and calls itself for the next expression in
   the continuation. The trampoline keeps the stack small (see "Deep evaluations"). An expression with `with` modifiers
   runs in the context of its modifiers, and the expressions after it run in the context of the body. `LongInputsTest`
   runs a rule body and a query of 20000 expressions on a stack of 512 KB, with a time limit of 5 s. Thus it fails if a
@@ -443,7 +443,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   of about 5 KB to 7 KB of the JVM stack. Before the trampoline, a stack of 1 MB gave about 150 levels of a chain of rules.
   Go's stacks grow, so OPA has no such limit. Now the evaluation functions are suspend functions, and
   `Trampoline.run` runs them. After 20 checkpoints, the trampoline suspends the evaluation: the calls return, their
-  frame objects stay on the heap, and the evaluation continues on an empty JVM stack. `evalBody`, `evalQuery`,
+  frame objects stay on the heap, and the evaluation continues on an empty JVM stack. `evalBody`,
   `evalList`, `unifyItems`, and the first value of a complete rule or a function do a checkpoint. Each cycle of nested
   calls goes through one of them.
   - Design: the trampoline is a hybrid. The calls run on the JVM stack, and only a bounce moves them to the heap. The
@@ -457,7 +457,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     bench (main, branch, main, branch; each third case, 757 cases) gave a geometric mean of 0.94 and 0.97 for the
     branch. Two runs of the same commit differed by 1% to 2%. The loops in `walkPath` and the path of `evalList` for
     constants and bound vars save more time than the frame objects cost.
-  - The evaluator has no loops for long bodies now: `evalBody` and `evalQuery` call themselves in the continuation.
+  - The evaluator has no loops for long bodies now: `evalBody` calls itself in the continuation.
     The loops kept the stack small before the trampoline. The short bench was not slower without them.
   - Rules for the code: a suspend function that only calls suspend functions as its last step (a tail call) has no frame
     object. Thus a hot function moves a call that is not a tail call into a function of its own, for example

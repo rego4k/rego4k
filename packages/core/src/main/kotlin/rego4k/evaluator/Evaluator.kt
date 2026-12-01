@@ -60,7 +60,7 @@ internal fun interface ValueContinuation<in V> {
  * [rego4k.evaluator.rules.evalCompleteRules]). Thus the depth of the calls grows with the number of expressions and
  * with the depth of the rules that a query reads. The evaluation functions are suspend functions, and
  * [Trampoline.run] runs them: when the JVM stack gets deep, the trampoline moves the frames to the heap. Thus the depth
- * of an input has no limit, as in OPA, where Go's stacks grow. [evalBody], [evalQuery], [unifyItems],
+ * of an input has no limit, as in OPA, where Go's stacks grow. [evalBody], [unifyItems],
  * [evalList], and the first value of a complete rule or a function each do a [rego4k.evaluator.trampolines.checkpoint].
  * Each cycle of nested calls goes through one of them.
  *
@@ -92,7 +92,8 @@ class Evaluator internal constructor(
     /**
      * Evaluates [query] and returns one map of bindings for each solution, in the order of the solutions.
      * A map holds only the result vars that the solution binds. As in OPA, two solutions with the same bindings give
-     * two maps. A `false` value of an expression does not stop the query at once, as in OPA's `rego` package (see [evalQuery]).
+     * two maps. As in OPA's `rego` package, the compiler adds the checks of the captured values to the query
+     * (see [rego4k.compiler.QueryCaptures]).
      *
      * ```rego
      * x := [1, 2, 2][_]
@@ -109,7 +110,7 @@ class Evaluator internal constructor(
         val env = Env()
         val results = ArrayList<Map<String, Value>>()
         Trampoline.run {
-            evalQuery(query.body, 0, 0, ctx, env) {
+            evalBody(query.body, 0, ctx, env) {
                 val row = LinkedHashMap<String, Value>()
                 for (v in query.resultVars) env[v]?.let { row[v] = it }
                 results += row

@@ -77,68 +77,10 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         return rule.copy(head = expanded, body = body, elseRule = null)
     }
 
-    /**
-     * A query: a body at the top level. Each expression whose value OPA captures gets a var for it (see [captured]).
-     * If the query has more than one expression, or iterates (see [iterates]), OPA adds an expression of each such var
-     * after the query. It checks the captured value. [generative] are the names of the builtins that give many results.
-     */
-    fun query(query: Body, generative: Set<String>): Body {
+    /** A query: a body at the top level, with the captures of OPA's `rego` package (see [rego4k.compiler.QueryCaptures]). */
+    fun query(query: Body): Body {
         inQuery = true
-        val captured = query.map(::captured)
-        val checks = if (query.size > 1 || iterates(query, generative)) captured.mapNotNull { (e, v) -> v?.let { Expr(TermExpr(it), location = e.location) } } else emptyList()
-        return body(captured.map { it.first } + checks)
-    }
-
-    /**
-     * True if [query] can give more than one solution, as OPA's `rego` package sees it (`iteration`): a ref has a var
-     * after its head, or a call calls a builtin of [generative]. The check does not enter comprehensions.
-     */
-    private fun iterates(query: Body, generative: Set<String>): Boolean {
-        // The terms and the expressions that the check must visit. A loop with a stack, so a deep term does not overflow the stack.
-        val pending = ArrayDeque<Any>(query)
-        while (pending.isNotEmpty()) {
-            when (val node = pending.removeLast()) {
-                is Ref -> if (node.path.any { it is Var } || (node.path.all { it is Scalar } && refToName(node) in generative)) return true else { pending.add(node.head); pending.addAll(node.path) }
-                is Call -> { pending.add(node.op); pending.addAll(node.args) }
-                is ArrayTerm -> pending.addAll(node.items)
-                is SetTerm -> pending.addAll(node.items)
-                is ObjectTerm -> node.entries.forEach { (k, v) -> pending.add(k); pending.add(v) }
-                is TemplateString -> node.parts.forEach { if (it is Term || it is Expr) pending.add(it) }
-                is Expr -> {
-                    when (val k = node.kind) {
-                        is TermExpr -> pending.add(k.term)
-                        is SomeIn -> pending.addAll(listOfNotNull(k.key, k.value, k.collection))
-                        is Every -> { pending.addAll(listOfNotNull(k.key, k.value, k.domain)); pending.addAll(k.body) }
-                        is Block -> pending.addAll(k.body)
-                        is Not -> pending.add(k.expr)
-                        is Logic -> { pending.add(k.left); pending.add(k.right) }
-                        is SomeDecl -> {}
-                    }
-                    node.with.forEach { pending.add(it.target); pending.add(it.value) }
-                }
-            }
-        }
-        return false
-    }
-
-    /**
-     * [e] with a new var that captures its value, as OPA's `rego` package does before the compiler examines a query
-     * (`rewriteQueryToCaptureValue`). A term `t` becomes `t = $_q0`. A call without an output argument gets the output
-     * argument `$_q0`. Thus the var is an output of the expression in the safety check, as in OPA. As in OPA, the var is a
-     * wildcard: if the expression is unsafe, the var is unsafe too, and the error is "var _ is unsafe".
-     *
-     * ```rego
-     * [1 | data.d[x]] < input[x]      # lt([1 | data.d[x]], input[x], $_q0): the closure can use x of the same expression
-     * ```
-     */
-    private fun captured(e: Expr): Pair<Expr, Var?> {
-        val t = (e.kind as? TermExpr)?.term ?: return e to null
-        val capture = Var("\$_q${names.next()}")
-        return when {
-            t !is Call -> e.copy(kind = TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(t, capture), null))) to capture
-            t.opName != "eq" && t.opName != "assign" && arity(t.opName) == t.args.size -> e.copy(kind = TermExpr(t.copy(args = t.args + capture))) to capture
-            else -> e to null
-        }
+        return body(query)
     }
 
     /** True for a query. OPA moves the `with` values of a query into vars only at the top level, and those of a rule in each body. */

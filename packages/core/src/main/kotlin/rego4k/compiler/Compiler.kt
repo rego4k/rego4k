@@ -166,12 +166,16 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
     fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery {
         throwAll(LocalVars.check(body))
         val arity = { name: String -> policy.functionArity(name) ?: builtinArity(name) }
+        val captures = QueryCaptures(arity, generative, names)
         val expansion = Expansion(emptyMap(), names, arity)
-        val expanded = expansion.query(body, generative)
+        val expanded = expansion.query(captures.captured(body))
         throwAll(TemplateStrings(arity).check(expanded))
         throwAll(PrintCalls(arity).check(expanded))
         throwAll(WithTargets({ policy.root.find(it)?.rules?.isNotEmpty() == true }, builtinNames, generative).check(body))
-        val resolved = runCatching { Resolver(emptyMap(), arity, names).resolveQuery(body) }
+        // Without checks, a captured false gives a result in OPA's `rego` package. The evaluator gives none, as OPA's
+        // `topdown` package and its conformance suite do. Thus it evaluates such a query without captures.
+        val evaluated = if (captures.checks(body)) captures.captured(body) else body
+        val resolved = runCatching { Resolver(emptyMap(), arity, names).resolveQuery(evaluated) }
         throwAll(FunctionCalls(emptyMap(), arity, builtins).check(body))
         val checked = UnsafeVars(arity).check(expanded)
         throwAll(checked.errors)

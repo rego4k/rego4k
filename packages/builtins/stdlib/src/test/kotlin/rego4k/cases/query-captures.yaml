@@ -33,3 +33,22 @@ cases:
   want_error_code: rego_unsafe_var_error
   # OPA does not sort the errors of a query. The order of the two errors of one location can change.
   want_error: "1:1: rego_unsafe_var_error: var x is unsafe"
+# OPA checks a captured value where the safety order puts the check: after the expressions of the pass that binds its var.
+# An expression of a later pass comes after the check. Thus a captured false stops the query before its error.
+- note: "querycaptures/a false before an expression of a later pass"
+  query: "false; y = 1 / x; x = 0"
+  strict_error: true
+  want_result: []
+- note: "querycaptures/a false after an expression of a later pass"
+  query: "y = 1 / x; x = 0; false"
+  strict_error: true
+  want_result: []
+- note: "querycaptures/a false comparison before an expression of a later pass"
+  query: "y = 1 / x; x = [0][i]; i > 0"
+  strict_error: true
+  want_result: []
+- note: "querycaptures/a false in the same pass as the error"
+  query: "false; x = 0; y = 1 / x"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
