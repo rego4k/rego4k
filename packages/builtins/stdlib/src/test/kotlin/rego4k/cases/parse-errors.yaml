@@ -306,3 +306,33 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: rule name conflicts with built-in function"
+- note: "parse-errors/some without a var expects a var"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { some }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected } token: expected var\n\tr if { some }\n\t            ^"
+- note: "parse-errors/some with a number expects a var"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { some 1 }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected number token: expected var\n\tr if { some 1 }\n\t            ^"
+- note: "parse-errors/some with an operator expects a var"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { some< }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected lt token: expected var\n\tr if { some< }\n\t           ^"
+- note: "parse-errors/some with a comma at the end expects a var"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { some x, }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected } token: expected var\n\tr if { some x, }\n\t               ^"
+- note: "parse-errors/an operator after the vars of some ends the expression"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { some x, y < }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected lt token: expected \\n or ; or }\n\tr if { some x, y < }\n\t                 ^"
+- note: "parse-errors/some with a call that is not a membership"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { some x + 1 }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected } token: expected `x in xs` or `x, y in xs` expression\n\tr if { some x + 1 }\n\t                  ^"
