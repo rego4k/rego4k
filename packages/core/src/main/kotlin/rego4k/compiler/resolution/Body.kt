@@ -19,6 +19,7 @@ import rego4k.ast.terms.refToName
 import rego4k.values.Str
 import rego4k.ast.terms.Var
 import rego4k.ast.traversals.collectVars
+import rego4k.compiler.isPrintCall
 import rego4k.parser.body
 import rego4k.parser.withs
 
@@ -111,20 +112,20 @@ private fun Resolver.replaceMetadata(e: Expr): Body {
 /**
  * Puts each argument of a call of `print` in a set comprehension, as OPA does (`rewritePrintCalls`). Thus an undefined
  * argument does not stop the body, and the vars of an argument are local to it. The calls of an argument move into the
- * body of its comprehension (see [moveNestedCalls]).
+ * body of its comprehension (see [moveNestedCalls]). As in OPA, the call loses its `with` modifiers (see [isPrintCall]).
  *
  * ```rego
- * print(x + 1)                # print({$local0 | $local0 = x + 1})
+ * print(x + 1) with input as 1     # print({$local0 | $local0 = x + 1})
  * ```
  */
 private fun Resolver.printArgsInClosures(e: Expr): Expr {
-    val call = (e.kind as? TermExpr)?.term as? Call
-    if (call == null || call.opName != "print") return e
+    if (!e.isPrintCall) return e
+    val call = (e.kind as TermExpr).term as Call
     val args = call.args.map { arg ->
         val v = newVar()
         SetCompr(v, listOf(Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, arg), call.location)), location = e.location)))
     }
-    return e.copy(kind = TermExpr(call.copy(args = args)))
+    return Expr(TermExpr(call.copy(args = args)), location = e.location)
 }
 
 /**

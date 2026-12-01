@@ -17,6 +17,7 @@ import rego4k.ast.traversals.collectVars
 import rego4k.compiler.RuleMetadata
 import rego4k.compiler.resolution.UniqueNames
 import rego4k.compiler.TEMPLATE_STRING
+import rego4k.compiler.isPrintCall
 import rego4k.values.Str
 
 /**
@@ -129,7 +130,8 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         }
     }
 
-    private fun expr(e: Expr): List<Expr> {
+    private fun expr(source: Expr): List<Expr> {
+        val e = if (source.isPrintCall) source.copy(with = emptyList()) else source
         val support = mutableListOf<Expr>()
         // OPA replaces the expression after it moves the calls of the `with` values into expressions of their own.
         metadata?.replace(e)?.let { replaced -> e.with.forEach { term(it.value, e.location, support) }; return support + expr(replaced) }

@@ -95,3 +95,19 @@ cases:
 - note: "print/an undefined arg"
   query: "y := 1; print(input.nope, 1 / 0)"
   want_result: [{"y": 1}]
+# OPA rewrites a call of print before it examines the with modifiers. The rewrite drops the modifiers of the call.
+- note: "print/the with value of a call of print is not evaluated"
+  query: "print(2) with data.p.r3 as io.jwt.verify_hs384(\"x\", \"q\")"
+  strict_error: true
+  want_result: [{}]
+- note: "print/the with target of a call of print is not examined"
+  query: "print(1) with foo as 1"
+  want_result: [{}]
+- note: "print/the with value of a call of print in a rule is not examined"
+  modules:
+  - |
+    package p
+
+    r if { print(1) with input as x }
+  query: "x := data.p.r"
+  want_result: [{"x": true}]
