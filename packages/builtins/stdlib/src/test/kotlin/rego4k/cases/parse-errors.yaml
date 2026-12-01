@@ -221,3 +221,33 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected eof token\n\tr := [1,\n\t       ^\na.rego:2: rego_parse_error: unexpected eof token: expected rule value term (e.g., r := <VALUE> { ... })\n\tr := [1,\n\t       ^"
+- note: "parse-errors/the args of a call in the value of a rule fail with the value"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nfoo := units.parse_bytes(\\\"1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 3 errors occurred:\na.rego:2: rego_parse_error: non-terminated string\n\tfoo := units.parse_bytes(\"1\n\t                         ^\na.rego:2: rego_parse_error: illegal token\n\tfoo := units.parse_bytes(\"1\n\t                         ^\na.rego:2: rego_parse_error: illegal token\n\tfoo := units.parse_bytes(\"1\n\t                         ^"
+- note: "parse-errors/an unexpected token in the args of a function head has the note of the head"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nf(x y) := 1\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected identifier token: expected \",\" or \")\"\n\tf(x y) := 1\n\t    ^\na.rego:2: rego_parse_error: unexpected identifier token: expected rule head name\n\tf(x y) := 1\n\t    ^"
+- note: "parse-errors/a key of a head ref that fails has the note of the head"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np[x y] := 1\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected identifier token: expected [\n\tp[x y] := 1\n\t    ^\na.rego:2: rego_parse_error: unexpected identifier token: expected rule head name\n\tp[x y] := 1\n\t    ^"
+- note: "parse-errors/a dot of a ref without a word after it expects an identifier"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := input. \\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected whitespace token: expected identifier\n\tr := input. \n\t          ^\na.rego:2: rego_parse_error: unexpected whitespace token: expected rule value term (e.g., r := <VALUE> { ... })\n\tr := input. \n\t          ^"
+- note: "parse-errors/a package without a path is an unexpected eof token without a note"
+  query: "x := rego.parse_module(\"a.rego\", \"package\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: unexpected eof token\n\tpackage\n\t      ^"
+- note: "parse-errors/a null character after a newline is at the start of the next row"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := x\\n\\u0000\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: illegal null character\n\tr := x\n\t     ^"

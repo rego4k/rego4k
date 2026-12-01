@@ -33,6 +33,7 @@ import rego4k.ast.sources.Span
 import rego4k.parser.grammar.Annotations
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.anyWord
+import rego4k.parser.grammar.dotKey
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
@@ -173,7 +174,7 @@ private val Grammar.packageKey: Parser<Term> by parser {
         }
     }
     oneOf(
-        inOrder(char('.'), anyWord).map { (_, name) -> Scalar(Str(name)) },
+        inOrder(char('.'), dotKey).map { (_, name) -> Scalar(Str(name)) },
         inOrder(char('['), space, key, space, token("]")).map { (_, _, t, _, _) -> t },
     )
 }

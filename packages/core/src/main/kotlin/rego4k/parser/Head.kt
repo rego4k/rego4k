@@ -6,7 +6,6 @@ import parser4k.char
 import parser4k.inOrder
 import parser4k.map
 import parser4k.oneOf
-import parser4k.zeroOrMore
 import rego4k.values.Str
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
@@ -15,7 +14,8 @@ import rego4k.ast.terms.Var
 import rego4k.parser.terms.infixTerm
 import rego4k.parser.terms.term
 import rego4k.parser.grammar.Grammar
-import rego4k.parser.grammar.anyWord
+import rego4k.parser.grammar.dotKey
+import rego4k.parser.grammar.keyEnd
 import rego4k.parser.grammar.commaList
 import rego4k.parser.grammar.identifier
 import rego4k.parser.grammar.parser
@@ -24,24 +24,43 @@ import rego4k.parser.grammar.token
 
 // The parts of a rule head. The rule parsers (Rule.kt) put them together into a [rego4k.ast.Head].
 
-/** The name of the rule, with an optional path: `p`, `p.q`, `p[x]`. As in OPA, a keyword can start a path: `if.q`. */
+/**
+ * The name of the rule, with an optional path: `p`, `p.q`, `p[x]`. As in OPA, a keyword can start a path: `if.q`.
+ * As in OPA, a `.` or a `[` after the name starts a key, and the head fails if the key fails.
+ */
 internal val Grammar.headRef: Parser<Ref> by parser {
+    val key = oneOf(
+        inOrder(char('.'), dotKey).map<_, Term> { (_, word) -> Scalar(Str(word)) },
+        inOrder(char('['), space, term, space, keyEnd).map<_, Term> { (_, _, key, _, _) -> key },
+    )
+    val path = headPart(Parser { input ->
+        val keys = mutableListOf<Term>()
+        var cur = input
+        while (src.getOrNull(cur.offset)?.let { it in ".[" } == true) {
+            val k = key.parse(cur) ?: return@Parser null
+            keys += k.payload
+            cur = k.nextInput
+        }
+        Output(keys, cur)
+    })
     Parser { input ->
         val name = atKeywordRefStart(identifier, input) ?: return@Parser null
-        val path = zeroOrMore(
-            oneOf(
-                inOrder(char('.'), anyWord).map<_, Term> { (_, word) -> Scalar(Str(word)) },
-                inOrder(char('['), space, term, space, token("]")).map<_, Term> { (_, _, key, _, _) -> key },
-            )
-        ).parse(name.nextInput)!!
-        Output(Ref(Var(name.payload), path.payload), path.nextInput)
+        val keys = path.parse(name.nextInput) ?: return@Parser null
+        Output(Ref(Var(name.payload), keys.payload), keys.nextInput)
     }
 }
 
-/** The parameters of a function: `(x, y)`. */
-internal val Grammar.functionArgs: Parser<List<Term>> by parser {
-    inOrder(char('('), space, commaList(term, ")"), space, token(")")).map { (_, _, args, _, _) -> args }
+/**
+ * The parameters of a function: `(x, y)`, or null if no `(` comes after the head ref. As in OPA, the head fails if the
+ * parameters fail.
+ */
+internal val Grammar.functionArgs: Parser<List<Term>?> by parser {
+    val args = headPart(inOrder(char('('), space, commaList(term, ")"), space, token(")")).map { (_, _, args, _, _) -> args })
+    Parser { input -> if (src.startsWith("(", input.offset)) args.parse(input) else Output(null, input) }
 }
+
+/** A part of a rule head after its name. If it fails, OPA's note is `expected rule head name`. */
+private fun <T> Grammar.headPart(parser: Parser<T>): Parser<T> = noted(parser, "expected rule head name")
 
 /** `:=` (true) or `=` (false), before the value of a rule. */
 internal val Grammar.assignOperator: Parser<Boolean> by parser {

@@ -7,7 +7,6 @@ import parser4k.Output
 import parser4k.Parser
 import parser4k.inOrder
 import parser4k.map
-import parser4k.optional
 import rego4k.values.Bool
 import rego4k.errors.RegoException
 import rego4k.ast.Body
@@ -42,7 +41,7 @@ import rego4k.parser.grammar.space
 internal val Grammar.defaultRule: Parser<Rule> by parser {
     Parser { input ->
         inOrder(keyword("default"), space).parse(input)?.let { checkKeywordRuleName(it.nextInput.offset, default = true) }
-        val start = inOrder(keyword("default"), space, headRef, optional(functionArgs)).parse(input) ?: return@Parser null
+        val start = inOrder(keyword("default"), space, headRef, functionArgs).parse(input) ?: return@Parser null
         val (_, _, ref, parens) = start.payload
         val value = headValue { valueNote(ref.text(), it, function = !parens.isNullOrEmpty(), default = true) }.parse(start.nextInput)
         val out = value ?: start
@@ -117,8 +116,8 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
         val ref = headRef.parse(input) ?: return@Parser null
         if (ref.payload == Ref(Var("contains"), emptyList())) throw RegoException.parse(loc, "contains keyword cannot be used for rule name")
         var cur = ref.nextInput
-        val parens = functionArgs.parse(cur)?.also { cur = it.nextInput }
-        val args = parens?.payload?.let(::functionArgsOrNull)
+        val parens = (functionArgs.parse(cur) ?: return@Parser null).also { cur = it.nextInput }.payload
+        val args = parens?.let(::functionArgsOrNull)
         val contains = inOrder(space, keyword("contains")).parse(cur)?.let { keyword ->
             if (parens != null) throw error(
                 space.parse(cur)!!.nextInput.offset,
@@ -137,7 +136,7 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
         if (body == null) {
             if (contains == null && value == null) {
                 if (parens == null) return@Parser fail(cur, "rule")
-                if (parens.payload.isEmpty()) throw RegoException.parse(loc, "rule argument list must take at least one argument")
+                if (parens.isEmpty()) throw RegoException.parse(loc, "rule argument list must take at least one argument")
             }
             return@Parser Output(listOf(Rule.Defined(head, emptyList(), location = loc, span = Span(input.offset, cur.offset))), cur)
         }

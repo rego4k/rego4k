@@ -221,11 +221,11 @@ internal class Grammar(val file: String, val src: String) {
                 throw errors(at, messages.ifEmpty { listOf("illegal token") })
             }
             furthestMessage?.takeIf { at == furthest }?.let { throw error(at, it) }
-            val token = if (src.substring(at).isBlank()) "eof token" else tokenAt(at)
+            // After a `.`, OPA's scanner reads whitespace as a token.
+            val token = if (src.getOrNull(at)?.isWhitespace() == true && src.getOrNull(at - 1) == '.') "whitespace token"
+                else if (src.substring(at).isBlank()) "eof token" else tokenAt(at)
                 ?: throw error(at, "unexpected input near '${src.substring(at).takeWhile { it != '\n' }.take(30)}' (expected $furthestExpected)")
-            // After a `.`, OPA expects an identifier: `package foo.` is "unexpected eof token: expected identifier".
-            val first = "unexpected $token" + if (notes.isEmpty() && token == "eof token" && furthestExpected == "identifier") ": expected identifier" else ""
-            throw errors(if (token == "eof token") src.length else at, listOfNotNull(first.takeIf { partFailed }) + notes.map { "unexpected $token: $it" })
+            throw errors(if (token == "eof token") src.length else at, listOfNotNull("unexpected $token".takeIf { partFailed }) + notes.map { "unexpected $token: $it" })
         }
         val (_, result, _) = out.payload
         return result
@@ -261,10 +261,13 @@ internal class Grammar(val file: String, val src: String) {
 
     /**
      * The location of an error at [offset]. As in OPA's scanner, the end of the source is in the column of the last character
-     * of the last line, or in column 0 after a newline.
+     * of the last line, or in column 0 after a newline. A newline is in column 0 of the next row.
      */
-    private fun errorLocation(offset: Int): Location =
-        if (offset < src.length) location(offset) else location(src.length).let { it.copy(col = it.col - 1) }
+    private fun errorLocation(offset: Int): Location = when {
+        offset >= src.length -> location(src.length).let { it.copy(col = it.col - 1) }
+        src[offset] == '\n' -> location(offset + 1).copy(col = 0)
+        else -> location(offset)
+    }
 
     /** True if Go's `unicode.IsSpace` is true for the byte [b]. OPA reads each byte of the source as a rune here. */
     private fun isGoSpace(b: Byte) = b.toInt().and(0xFF).let { it == ' '.code || it in 0x09..0x0D || it == 0x85 || it == 0xA0 }

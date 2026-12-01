@@ -165,6 +165,17 @@ internal val Grammar.anyWord: Parser<String> by parser {
     }
 }
 
+/** The key after the `.` of a ref: any word. If no word comes there, OPA's note is `expected identifier`. */
+internal val Grammar.dotKey: Parser<String> by parser {
+    Parser { input -> anyWord.parse(input) ?: null.also { note(input.offset, "expected identifier") } }
+}
+
+/** The `]` after the key of a ref. If another token comes there, OPA's note is `expected [`: OPA names the other bracket. */
+internal val Grammar.keyEnd: Parser<String> by parser {
+    val end = token("]")
+    Parser { input -> end.parse(input) ?: null.also { note(input.offset, "expected [") } }
+}
+
 /**
  * A name that is not a reserved word. As in OPA:
  * - `contains` is a keyword only in a rule head. Thus it is a name here. The rule parsers reject a rule with the name `contains`.

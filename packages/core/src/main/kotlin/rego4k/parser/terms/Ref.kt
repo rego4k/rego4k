@@ -18,7 +18,8 @@ import rego4k.ast.terms.Var
 import rego4k.ast.terms.at
 import rego4k.ast.terms.typeName
 import rego4k.parser.grammar.Grammar
-import rego4k.parser.grammar.anyWord
+import rego4k.parser.grammar.dotKey
+import rego4k.parser.grammar.keyEnd
 import rego4k.parser.grammar.commaList
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
@@ -27,6 +28,7 @@ import rego4k.parser.grammar.token
 /**
  * A [primary] term, then its suffixes: `.name` and `[term]` make a [Ref], and `(args)` makes a [Call].
  * For example `input.users[0].name` and `count(xs)`. No whitespace can come before a suffix.
+ * As in OPA, a `.`, a `[` or a `(` after the term starts a suffix, and the term fails if the suffix fails.
  * `set()` is the empty set. As in OPA, a scalar or a template string cannot have suffixes: `null.a` is a parse error.
  */
 internal val Grammar.postfixTerm: Parser<Term> by parser {
@@ -37,7 +39,7 @@ internal val Grammar.postfixTerm: Parser<Term> by parser {
         if ((t is Scalar || t is TemplateString) && src.getOrNull(cur.offset)?.let { it in ".[(" } == true)
             return@Parser failWith(input.offset, "illegal ref (head cannot be ${t.typeName})")
         while (true) {
-            val s = suffix.parse(cur) ?: break
+            val s = suffix.parse(cur) ?: if (src.getOrNull(cur.offset)?.let { it in ".[(" } == true) return@Parser null else break
             t = when (val sx = s.payload) {
                 is Suffix.Path -> (if (t is Ref) t.append(sx.term) else Ref(t, listOf(sx.term))).at(location(input.offset, s.nextInput.offset))
                 is Suffix.Args -> {
@@ -79,8 +81,8 @@ private sealed interface Suffix {
 
 private val Grammar.suffix: Parser<Suffix> by parser {
     oneOf(
-        inOrder(char('.'), located(anyWord.map { Scalar(Str(it)) })).map { (_, key) -> Suffix.Path(key) },
-        inOrder(char('['), space, ref { infixTerm }, space, token("]")).map { (_, _, key, _, _) -> Suffix.Path(key) },
+        inOrder(char('.'), located(dotKey.map { Scalar(Str(it)) })).map { (_, key) -> Suffix.Path(key) },
+        inOrder(char('['), space, ref { infixTerm }, space, keyEnd).map { (_, _, key, _, _) -> Suffix.Path(key) },
         inOrder(char('('), space, commaList(ref { term }, ")"), space, token(")")).map { (_, _, args, _, _) -> Suffix.Args(args) },
     )
 }
