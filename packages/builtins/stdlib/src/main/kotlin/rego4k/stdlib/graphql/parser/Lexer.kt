@@ -68,7 +68,6 @@ internal class Lexer(private val source: Source) {
             if (i < s.size && (s[i] == '+'.code || s[i] == '-'.code)) i++
             if (!digits()) return invalid()
         }
-        if (i < s.size && (s[i] == '.'.code || isNameStart(s[i]))) return invalid()
         return Token(if (float) K.Float else K.Int, s.str(st, i), start)
     }
 

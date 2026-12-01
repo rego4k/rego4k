@@ -633,3 +633,18 @@ cases:
   input: {"q": 1}
   want_result:
   - x: false
+- note: "graphql/a name right after a float is a new token"
+  query: "x := graphql.parse_query(\"8e35c\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse_query: Unexpected Float \"8e35\" in GraphQL string at location 1:1"
+- note: "graphql/a name right after an int is a new token"
+  query: "x := graphql.parse_query(\"1a\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse_query: Unexpected Int \"1\" in GraphQL string at location 1:1"
+- note: "graphql/a dot right after a float"
+  query: "x := graphql.parse_query(\"1.2.3\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "graphql.parse_query: Unexpected Float \"1.2\" in GraphQL string at location 1:1"
