@@ -107,15 +107,15 @@ internal object Tokens {
         return false
     }
 
-    fun verifyHmac(jwt: String, secret: String, alg: String): Boolean {
+    fun verifyHmac(jwt: String, secret: ByteArray, alg: String): Boolean {
         val t = decodeJwt(jwt)
         val sig = decodeSignature(t)
-        return MessageDigest.isEqual(Keys.hmac(alg, secret.toByteArray(), (t.header + "." + t.payload).toByteArray()), sig)
+        return MessageDigest.isEqual(Keys.hmac(alg, secret, (t.header + "." + t.payload).toByteArray()), sig)
     }
 
     fun decodeVerify(jwt0: String, c: Obj, nowNanos: Long): Value {
         var keys: List<Keys.VerificationKey>? = null
-        var secret = ""
+        var secret = ByteArray(0)
         var cAlg = ""; var cIss = ""; var cAud = ""
         var time: Double? = null
         for ((k, v) in c.entries) {
@@ -123,7 +123,7 @@ internal object Tokens {
             val s = (v as? Str)?.value
             when (name) {
                 "cert" -> keys = try { Keys.keysFromCertOrJwk(s ?: throw BuiltinException("cert constraint: must be a string")) } catch (e: Keys.KeyError) { throw BuiltinException(e.message ?: "invalid key") }
-                "secret" -> secret = s ?: throw BuiltinException("secret constraint: must be a string")
+                "secret" -> secret = (v as? Str)?.bytes() ?: throw BuiltinException("secret constraint: must be a string")
                 "alg" -> cAlg = s ?: throw BuiltinException("alg constraint: must be a string")
                 "iss" -> cIss = s ?: throw BuiltinException("iss constraint: must be a string")
                 "aud" -> cAud = s ?: throw BuiltinException("aud constraint: must be a string")
@@ -149,7 +149,7 @@ internal object Tokens {
             val sig = decodeSignature(t)
             if (!Keys.knownAlg(h.alg)) throw BuiltinException("unknown JWS algorithm: ${h.alg}")
             val data = (t.header + "." + t.payload).toByteArray()
-            val ok = if (keys != null) verifyWithAny(keys, h, data, sig) else Keys.verify(h.alg, GoKey.Bytes(secret.toByteArray()), data, sig)
+            val ok = if (keys != null) verifyWithAny(keys, h, data, sig) else Keys.verify(h.alg, GoKey.Bytes(secret), data, sig)
             if (!ok) return unverified
             val p = try { String(b64urlDecode(t.payload), Charsets.UTF_8) } catch (e: BuiltinException) { throw BuiltinException("JWT payload had invalid encoding: ${e.message}") }
             if (h.cty.uppercase() == "JWT") { jwt = p; continue }
@@ -224,9 +224,9 @@ internal object Tokens {
     val all: List<Builtin> = listOf(
         Builtin("io.jwt.decode", Type.function(ScalarType.STRING, result = ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), ScalarType.STRING), null))) { args -> decode(args.str(0)) },
         Builtin("io.jwt.decode_verify", Type.function(ScalarType.STRING, Type.objectOf(ScalarType.STRING, Type.ANY), result = ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args -> decodeVerify(args.str(0), args.obj(1), nowNanos) },
-        Builtin("io.jwt.verify_hs256", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS256")) },
-        Builtin("io.jwt.verify_hs384", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS384")) },
-        Builtin("io.jwt.verify_hs512", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.str(1), "HS512")) },
+        Builtin("io.jwt.verify_hs256", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS256")) },
+        Builtin("io.jwt.verify_hs384", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS384")) },
+        Builtin("io.jwt.verify_hs512", Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS512")) },
         Builtin("io.jwt.encode_sign_raw", Type.function(ScalarType.STRING, ScalarType.STRING, ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(encodeSign(args.str(0), args.str(1), args.str(2))) },
         Builtin("io.jwt.encode_sign", Type.function(Type.objectOf(ScalarType.STRING, Type.ANY), Type.objectOf(ScalarType.STRING, Type.ANY), Type.objectOf(ScalarType.STRING, Type.ANY), result = ScalarType.STRING)) { args ->
             Str(encodeSign(JsonWriter.write(args.obj(0)).toString(), JsonWriter.write(args.obj(1)).toString(), JsonWriter.write(args.obj(2)).toString()))

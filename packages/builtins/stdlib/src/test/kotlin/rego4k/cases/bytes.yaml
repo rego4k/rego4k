@@ -89,3 +89,7 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "regex.match: error parsing regexp: invalid UTF-8: `�b`"
+- note: "bytes/io.jwt.verify_hs256 and io.jwt.decode_verify read the bytes of the secret"
+  query: 'x := [r | t := io.jwt.encode_sign({"alg": "HS256"}, {"a": 1}, {"kty": "oct", "k": base64url.encode_no_pad(hex.decode("ff"))}); r := [io.jwt.verify_hs256(t, hex.decode("ff")), io.jwt.verify_hs256(t, "\ufffd"), io.jwt.decode_verify(t, {"secret": hex.decode("ff")})[0]]][0]'
+  want_result:
+  - x: [true, false, true]

@@ -10,9 +10,14 @@ package rego4k.values
  * same text, for example the byte 0xFF and the UTF-8 bytes of U+FFFD. Use [bytes] if a builtin reads the bytes, as
  * `base64.encode` and the hashes do.
  *
- * A Str makes its bytes and its text when it is made, and keeps both in final fields. Thus it needs no lazy cache,
- * and it is immutable. It copies the bytes that it gets, and [bytes] gives a copy, so no code can change its bytes.
- * The cost is one UTF-8 encoding for each Str that a builtin makes from a Kotlin `String`.
+ * A Str makes its bytes and its text when it is made, and keeps both in final fields. It copies the bytes that it
+ * gets, and [bytes] gives a copy, so no code can change its bytes. The other designs are not as simple:
+ * - A Str with only the bytes must decode the text again for each builtin that reads it, or keep a lazy cache.
+ * - A Str with a `String` for valid UTF-8 and bytes for other strings has two forms, and each operation must
+ *   handle both.
+ *
+ * The cost of this design is one UTF-8 encoding for each Str that is made from a Kotlin `String`, and the memory of
+ * the bytes.
  */
 class Str : Value {
     private val utf8: ByteArray
