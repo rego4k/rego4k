@@ -6,6 +6,7 @@ import parser4k.char
 import parser4k.inOrder
 import parser4k.map
 import parser4k.oneOf
+import parser4k.with
 import rego4k.ast.terms.Term
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.keyword
@@ -59,7 +60,7 @@ internal val Grammar.product: Parser<Term> by parser { binaryOperators(unary, li
 
 /** A term with no operators and no suffixes. */
 internal val Grammar.primary: Parser<Term> by parser {
-    oneOf(located(templateString), located(scalar), variable, located(brackets), located(braces), parens)
+    oneOf(located(templateString), located(scalar), variable, located(brackets).with(enclosedTerms), located(braces).with(enclosedTerms), parens.with(enclosedTerms))
 }
 
 /** `(t)`, or `(k, v in xs)`. */

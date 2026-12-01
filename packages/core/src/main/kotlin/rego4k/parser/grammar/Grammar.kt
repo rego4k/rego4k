@@ -2,6 +2,7 @@ package rego4k.parser.grammar
 
 import parser4k.Input
 import parser4k.Output
+import parser4k.OutputCache
 import parser4k.Parser
 import parser4k.inOrder
 import rego4k.errors.RegoException
@@ -54,6 +55,14 @@ internal class Grammar(val file: String, val src: String) {
     val statementStarts = HashSet<Int>()
 
     private var wildcards = 0
+
+    /**
+     * The output of the parsers of brackets, braces and parentheses at each offset where they ran. The grammar can read
+     * the same term more than one time at the same offset, for example as the head of a comprehension and then as the
+     * first item of an array. Without this cache, each level of nested brackets doubles the time of the parse.
+     * A term from the cache keeps its wildcard names. OPA's parser also gives a term that it reads again the same names.
+     */
+    val enclosedTerms = OutputCache<Term>()
 
     /**
      * The comments of the source text: the offset of each `#`, mapped to the offset after the comment.
@@ -149,11 +158,13 @@ internal class Grammar(val file: String, val src: String) {
 
     /**
      * The result of [parse]. If it is null, the parse forgets the failures of [parse], as OPA's parser does after it tries
-     * a form of the source text and the form does not fit.
+     * a form of the source text and the form does not fit. It also forgets the [enclosedTerms] that [parse] read, because
+     * an output from the cache does not record the failures of its parse again.
      */
     fun <T> speculative(parse: () -> T?): T? {
         val saved = Failure(furthest, furthestExpected, furthestMessage, notes.toList(), firstNoteFromPart)
         return parse() ?: null.also {
+            enclosedTerms.clear()
             furthest = saved.offset
             furthestExpected = saved.expected
             furthestMessage = saved.message

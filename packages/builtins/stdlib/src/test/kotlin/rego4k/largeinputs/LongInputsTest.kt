@@ -1,14 +1,17 @@
 package rego4k.largeinputs
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
+import rego4k.parser.grammar.RegoParser
 import rego4k.stdlib.stdlib
 import rego4k.values.*
+import java.time.Duration
 
 /**
  * A long rule body, a long query, a long chain of operators and a policy with many rules must not use the stack in
@@ -22,6 +25,9 @@ import rego4k.values.*
  *
  * The cases with [DEEP] levels examine the trampoline of the evaluator: each level is a nested call. Before the
  * trampoline, a chain of 150 rules from its start, or 150 rule reads in one body, gave a `StackOverflowError` on a stack of 1 MB.
+ *
+ * The nestings examine the time of the parser. Before the fix, the parser read the first item of brackets two times, so
+ * the time of the parse doubled with each level: arrays nested 24 levels deep took 24 s.
  */
 class LongInputsTest {
     private val rego = Rego(Builtins.stdlib)
@@ -36,6 +42,23 @@ class LongInputsTest {
     fun `a long input does not overflow the stack and takes linear time`(case: Case) {
         val modules = case.module?.let { mapOf(RegoFileName("p.rego") to RegoFile(it)) } ?: emptyMap()
         assertEquals(case.expected, onSmallStackInTime(case.name) { rego.compile(modules).query(case.query).single()["x"] })
+    }
+
+    @ParameterizedTest
+    @MethodSource("nestings")
+    fun `the time of the parse does not grow exponentially with the depth of the nesting`(nesting: Nesting) {
+        val source = "package p\n\nx := ${nesting.term(SHALLOW)}\n"
+        assertTimeoutPreemptively(Duration.ofSeconds(1)) { runCatching { RegoParser.parseModule(source) } }
+    }
+
+    /** A term nested in itself: [open] for each level, then [inner], then [close] for each level. */
+    class Nesting(val name: String, val open: (Int) -> String, val inner: String, val close: String) {
+        constructor(name: String, open: String, inner: String, close: String) : this(name, { open }, inner, close)
+
+        /** The term nested [depth] levels deep. [open] gets the number of the level. */
+        fun term(depth: Int) = (0 until depth).joinToString("", transform = open) + inner + close.repeat(depth)
+
+        override fun toString() = name
     }
 
     companion object {
@@ -90,6 +113,37 @@ class LongInputsTest {
             Case("chain of partial sets", chain { "r$it contains y if some y in r${it + 1}" } + "r$DEEP contains 1\n", "x := data.p.r0", SetV(listOf(Num(1)))),
             Case("chain of not", chain { "r$it if not n$it\nn$it if not r${it + 1}" } + "r$DEEP := true\n", "x := data.p.r0", Bool.TRUE),
         )
+
+        private val arrays = Nesting("arrays", "[", "1", "]")
+        private val sets = Nesting("sets", "{", "1", "}")
+        private val objects = Nesting("objects", "{\"a\": ", "1", "}")
+        private val parentheses = Nesting("parentheses", "(", "1", ")")
+        private val refs = Nesting("refs", "a[", "0", "]")
+        private val calls = Nesting("calls", "abs(", "-1", ")")
+        private val arrayComprehensions = Nesting("array comprehensions", { "[a$it | a$it := " }, "1", "]")
+        private val setComprehensions = Nesting("set comprehensions", { "{a$it | a$it := " }, "1", "}")
+        private val objectComprehensions = Nesting("object comprehensions", { "{1: a$it | a$it := " }, "1", "}")
+        private val templateStrings = Nesting("template strings", "$\"{", "1", "}\"")
+
+        /**
+         * Each kind of brackets, comprehensions and template strings. Also the nestings that made the old parser read a
+         * term again at each level: a term in the head of a comprehension, an operator or a `|` after the first item, an
+         * object key, and brackets without an end.
+         */
+        @JvmStatic
+        fun nestings() = listOf(
+            arrays, sets, objects, parentheses, refs, calls, arrayComprehensions, setComprehensions, objectComprehensions, templateStrings,
+            Nesting("comprehension heads", "[", "1", " | true]"),
+            Nesting("operators after items", "[", "1", "] + 1"),
+            Nesting("unions after items", "[x | ", "1", ", 1]"),
+            Nesting("set unions after items", "{x | ", "1", ", 1}"),
+            Nesting("object keys", "{", "1", ": 1}"),
+            Nesting("unterminated arrays", "[", "1", ""),
+            Nesting("collections in comprehensions", "[{\"k\": {", "[z | z := 1]", "}}]"),
+        )
+
+        /** The depth of a nesting that must parse in less than 1 s. The old parser needed more than 30 s for 24 levels. */
+        private const val SHALLOW = 30
 
         /** The depth of a chain of rules or functions, and the number of rule reads in one body. */
         private const val DEEP = 10_000

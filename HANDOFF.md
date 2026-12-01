@@ -234,6 +234,14 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - If no body comes after the `|` in `[a | b, c]` or `{a | b, c}`, the `|` is a set union, as in OPA.
   - `some x` without `in` cannot have `with` modifiers, as in OPA.
   - The whitespace parsers keep each comment in `Grammar.comments`. Thus a `#` in a string is not a comment.
+  - The grammar reads some terms more than one time at the same offset, for example the head of a comprehension and
+    then the first item of an array. parser4k's `OutputCache` (`Parser.with`) keeps the output of the parsers of brackets,
+    braces and parentheses at each offset (`Grammar.enclosedTerms`). Thus the parse takes linear time in the depth of the
+    nesting. Before, each level doubled the time or more: arrays nested 24 levels deep took 24 s, and sets 16 levels deep more
+    than 30 s. `Grammar.speculative` clears the cache, because an output from the cache does not record its failures again.
+    A comparison of the old and the new parser on 192320 inputs (the modules and queries of the conformance suite and of
+    the YAML cases, 40000 generated nestings, and 3 mutations of each) gave the same results and errors. Only the names of
+    some wildcards changed: the old parser gave a new name to a `_` that it read again.
   - `Grammar.error` makes a parse error as OPA's parser does. Its details are the line of the source and a `^` below the error.
     A character that no token of OPA starts with is an "illegal token" (`illegalCharacter`).
   - OPA's parser can give more than one error at the token where the parse stops. Each construct that fails there adds
@@ -547,4 +555,3 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 5. Candidates for parser4k upstream:
    - `inOrder` with more than 8 parsers.
    - Error messages that give the furthest failure position and the expected tokens.
-   - Memoisation helpers. At the moment, array, set and object literals parse their first element two times.
