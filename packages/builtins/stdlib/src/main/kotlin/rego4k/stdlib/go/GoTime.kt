@@ -33,7 +33,7 @@ internal object GoTime {
     )
 
     /** The zones of Go's time zone database that have a fixed offset and their own abbreviation. Java does not know them. */
-    private val fixedZones = mapOf("EST" to ZoneOffset.ofHours(-5), "MST" to ZoneOffset.ofHours(-7), "HST" to ZoneOffset.ofHours(-10))
+    val fixedZones = mapOf("EST" to ZoneOffset.ofHours(-5), "MST" to ZoneOffset.ofHours(-7), "HST" to ZoneOffset.ofHours(-10))
 
     private val longMonths = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
     private val longDays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
@@ -131,11 +131,11 @@ internal object GoTime {
     }
 
     /**
-     * Parses [value] with the Go [layout], as Go's `time.Parse` does with UTC as the local zone.
+     * Parses [value] with the Go [layout], as Go's `time.Parse` does. The [zones] give the offset of a zone abbreviation.
      * Returns nanoseconds since the epoch. As in Go, the parser reads bytes: here each char of the work strings is one
      * byte of the arguments. The bytes of [value] need not be UTF-8.
      */
-    fun parse(layout: String, value: Str): BigInteger {
+    fun parse(layout: String, value: Str, zones: TimeZones): BigInteger {
         val alayout = String(layout.toByteArray(), Charsets.ISO_8859_1)
         val avalue = String(value.bytes(), Charsets.ISO_8859_1)
         fun error(layoutElem: String, valueElem: String): Nothing = throw ParseError(
@@ -150,6 +150,7 @@ internal object GoTime {
         var amSet = false; var pmSet = false
         var utc = false
         var zoneOffset: Int? = null
+        var zoneName: String? = null
         class Bad : Exception()
         fun bad(): Nothing = throw Bad()
         fun getnum(fixed: Boolean): Int {
@@ -266,6 +267,7 @@ internal object GoTime {
                         } else {
                             val n = timeZoneLength(v)
                             if (n == 0) bad()
+                            zoneName = v.substring(0, n)
                             v = v.substring(n)
                         }
                     }
@@ -338,8 +340,8 @@ internal object GoTime {
             if (day < 0) day = 1
         }
         if (day < 1 || day > java.time.YearMonth.of(year, month).lengthOfMonth()) error(": day out of range")
-        // A zone name, for example "EST" or "GMT+3", only names the zone: the time stays the time in UTC, as in Go.
-        val offset = if (utc) 0 else zoneOffset ?: 0
+        // As in Go, UTC comes first, then a numeric offset, then a zone abbreviation, for example "EST" or "GMT+3".
+        val offset = if (utc) 0 else zoneOffset ?: zoneName?.let { zones.abbreviationOffset(it) } ?: 0
         val local = LocalDateTime.of(LocalDate.of(year, month, day), java.time.LocalTime.of(hour, min, sec, nsec))
         val epochSec = local.toEpochSecond(ZoneOffset.UTC) - offset
         return BigInteger.valueOf(epochSec).multiply(BILLION).add(BigInteger.valueOf(nsec.toLong()))
@@ -488,23 +490,11 @@ internal object GoTime {
     }
 
     /**
-     * The zone of a name, as Go's `time.LoadLocation` gives it. `Local` is the zone of the JVM.
-     * Go rejects a name with `..` or a name that starts with a slash before it opens a file. The system call to open a
-     * file with a NUL byte in its name fails with "invalid argument".
-     */
-    fun zone(name: String): ZoneId = when {
-        name == "" || name == "UTC" -> ZoneOffset.UTC
-        name == "Local" -> ZoneId.systemDefault()
-        ".." in name || name.startsWith('/') || name.startsWith('\\') -> throw BuiltinException("time: invalid location name")
-        '\u0000' in name -> throw BuiltinException("invalid argument")
-        else -> fixedZones[name] ?: try { ZoneId.of(name) } catch (e: Exception) { throw BuiltinException("unknown time zone $name") }
-    }
-
-    /**
      * A timestamp operand (OPA's `tzTime`): `ns`, `[ns, tz]` or `[ns, tz, layout]`, for each time builtin. As in OPA,
      * an error names operand 1, also for the second operand of `time.diff`, and the checks come in OPA's order.
+     * The [zones] give the zone of a name.
      */
-    fun timeArg(v: Value): Triple<ZonedDateTime, Long, String?> {
+    fun timeArg(v: Value, zones: TimeZones): Triple<ZonedDateTime, Long, String?> {
         fun wrongType(): Nothing = throw typeError(1, v, "either number (ns) or [number (ns), string (tz)]")
         val nsV: Num
         var zone: ZoneId = ZoneOffset.UTC
@@ -514,7 +504,7 @@ internal object GoTime {
             is Arr -> {
                 if (v.size == 0) wrongType()
                 nsV = v[0] as? Num ?: throw typeError(1, v[0], "number")
-                if (v.size > 1) zone = zone((v[1] as? Str)?.value ?: throw typeError(1, v[1], "string"))
+                if (v.size > 1) zone = zones.load((v[1] as? Str)?.value ?: throw typeError(1, v[1], "string"))
                 if (v.size > 2) layout = (v[2] as? Str)?.value ?: throw typeError(1, v[2], "string")
             }
             else -> wrongType()

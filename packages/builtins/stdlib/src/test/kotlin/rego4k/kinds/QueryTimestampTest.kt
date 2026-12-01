@@ -1,5 +1,6 @@
-package rego4k
+package rego4k.kinds
 
+import rego4k.Rego
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import rego4k.builtins.Builtins

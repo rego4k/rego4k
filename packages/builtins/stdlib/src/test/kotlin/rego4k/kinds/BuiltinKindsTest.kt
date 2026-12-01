@@ -1,5 +1,7 @@
-package rego4k.stdlib
+package rego4k.kinds
 
+import rego4k.stdlib.impure
+import rego4k.stdlib.stdlib
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -14,7 +16,10 @@ import java.io.File
  */
 class BuiltinKindsTest {
     /** The impure builtins of OPA's library. `README.md` names each of them. */
-    private val impure = setOf("rand.intn", "uuid.rfc4122", "http.send", "net.lookup_ip_addr", "opa.runtime")
+    private val impure = setOf(
+        "rand.intn", "uuid.rfc4122", "http.send", "net.lookup_ip_addr", "opa.runtime",
+        "time.parse_ns", "time.date", "time.clock", "time.weekday", "time.format", "time.add_date", "time.diff",
+    )
 
     private val library = Builtins.stdlib + Builtins.impure + Builtins.yaml
 

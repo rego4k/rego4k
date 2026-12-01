@@ -71,6 +71,7 @@ private val stdlib by lazy {
 private val impure by lazy {
     Builtins.of(
         Numbers.impure +
+            Time.impure +
             Http.impure +
             Net.impure +
             Uuid.impure +
@@ -93,6 +94,10 @@ val Builtins.Companion.stdlib
  * The impure builtins of OPA's standard library (see `Builtin.Impure`): `rand.intn`, `uuid.rfc4122`, `http.send`,
  * `net.lookup_ip_addr` and `opa.runtime`. Add them after [stdlib]: `Builtins.stdlib + Builtins.impure`.
  * An application that adds them cannot reproduce the result of a query that calls them.
+ *
+ * They also replace the builtins of [stdlib] that read a zone: `time.parse_ns`, `time.date`, `time.clock`,
+ * `time.weekday`, `time.format`, `time.add_date` and `time.diff`. The builtins of [stdlib] know only UTC and the fixed
+ * offsets of a timestamp text. The builtins of [impure] also know the named zones, `Local` and the zone abbreviations.
  */
 val Builtins.Companion.impure
     get() = rego4k.stdlib.impure

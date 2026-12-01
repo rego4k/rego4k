@@ -89,8 +89,9 @@ same result each time. Thus each builtin is pure or impure:
     the same each time, so they are pure;
   - **the network:** `http.send` and `net.lookup_ip_addr`;
   - **the host:** `opa.runtime`;
-  - **the time zone data:** the `time.*` builtins with a named zone, with `"Local"`, or with a zone abbreviation such
-    as `MST`. The rules of named zones come from the time zone data of the JVM, and they change when it changes.
+  - **the time zone data:** `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`, `time.format`,
+    `time.add_date` and `time.diff` with a named zone, with `"Local"`, or with a zone abbreviation such as `MST`. The
+    rules of named zones come from the time zone data of the JVM, and they change when it changes.
 
 The timestamp of the query is an input, like `input` itself. The application gives it to the query, and all calls of
 `time.now_ns` in one query give the same value, as in OPA. A random seed is not such an input: the values that come
