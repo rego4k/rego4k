@@ -21,9 +21,9 @@ internal object GoFloat {
         return round(p.signum() < 0, p.abs(), q, 0)
     }
 
-    /** Rounds (num/den) * 2^e2 to a 64-bit mantissa, half to even. */
+    /** Rounds (num/den) * 2^e2 to a 64-bit mantissa, half to even. As in Go, a zero keeps the sign [neg]. */
     fun round(neg: Boolean, num: BigInteger, den: BigInteger, e2: Int): F {
-        if (num.signum() == 0) return F(false, BigInteger.ZERO, 0)
+        if (num.signum() == 0) return F(neg, BigInteger.ZERO, 0)
         var e = num.bitLength() - den.bitLength() - PREC
         while (true) {
             val (n, d) = if (e <= 0) num.shiftLeft(-e) to den else num to den.shiftLeft(e)

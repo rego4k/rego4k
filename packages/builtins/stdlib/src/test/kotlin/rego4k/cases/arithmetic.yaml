@@ -1,0 +1,20 @@
+# The arithmetic builtins (`arithmetic.go` in OPA). OPA computes with ints in the int32 window, then with big
+# integers, then with Go's `big.Float`. A `big.Float` has a sign also when it is zero, so a result can be `-0`.
+# `json.marshal` shows the text of each number. The expected results come from OPA 1.23.0.
+cases:
+- note: "arithmetic/a product of floats that is zero keeps the sign"
+  query: "x := json.marshal([-1.5 * 0, 1.5 * -0, 0 * -1.5, -0.0 * 1.5, -0.0 * -1.5, -1.5 * -0.0, -0.0 * 1])"
+  want_result:
+  - x: "[-0,-0,-0,-0,0,0,0]"
+- note: "arithmetic/a quotient with a zero dividend is a float quotient"
+  query: "x := json.marshal([0 / 2, 0 / -2, 0.0 / -2, -0.0 / 2, 0 / -2.5])"
+  want_result:
+  - x: "[0,-0,-0,-0,-0]"
+- note: "arithmetic/a sum of floats that is zero is positive"
+  query: "x := json.marshal([1.5 - 1.5, -1.5 + 1.5, -0.0 - 0.5 + 0.5, -0.0 + -0.0])"
+  want_result:
+  - x: "[0,0,0,0]"
+- note: "arithmetic/a quotient outside the int32 window is a float quotient with a 64-bit mantissa"
+  query: "x := json.marshal([18446744073709551617 / 1, 36893488147419103234 / 2, 3000000000 / 3, -2147483648 / -1])"
+  want_result:
+  - x: "[18446744073709551616,18446744073709551616,1000000000,2147483648]"

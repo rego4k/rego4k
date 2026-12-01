@@ -2,6 +2,7 @@ package rego4k.stdlib.numbers
 
 import rego4k.types.ScalarType
 import rego4k.types.Type
+import java.math.BigDecimal
 import java.math.BigInteger
 import java.math.RoundingMode
 import rego4k.builtins.*
@@ -10,12 +11,21 @@ import rego4k.values.*
 
 /** The number builtins: arithmetic, rounding, ranges and `rand.intn`. `minus` also gives the difference of two sets, as in OPA. */
 internal object Numbers {
-    /** For integers, the result is exact. For other numbers, this uses Go's float64 arithmetic, as OPA does. */
+    /** The `big.Float` that OPA reads from the text of [n]. The text `-0` or `-0.0` gives a negative zero. */
+    private fun float(n: Num): GoFloat.F = GoFloat.of(n.value).copy(neg = n.text.startsWith('-'))
+
+    /** The number that OPA makes of a `big.Float` (`FloatToNumber`). A negative zero has the text `-0`. */
+    private fun number(f: GoFloat.F): Num = if (f.neg && f.m.signum() == 0) Num(BigDecimal.ZERO, "-0") else Num(GoFloat.toDecimal(f))
+
+    /** OPA's `smallInt`: the int64 of the text of [n], if it is in the int32 window. */
+    private fun smallInt(n: Num): Long? = n.toInt64OrNull()?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }
+
+    /** For integers, the result is exact. For other numbers, this uses Go's `big.Float` arithmetic, as OPA does. */
     private fun arith(intOp: (BigInteger, BigInteger) -> BigInteger, floatOp: (GoFloat.F, GoFloat.F) -> GoFloat.F): (Num, Num) -> Num = { x, y ->
         val xi = x.toBigIntegerOrNull()
         val yi = y.toBigIntegerOrNull()
         if (xi != null && yi != null) Num(intOp(xi, yi))
-        else Num(GoFloat.toDecimal(floatOp(GoFloat.of(x.value), GoFloat.of(y.value))))
+        else number(floatOp(float(x), float(y)))
     }
     val plus = arith(BigInteger::add, GoFloat::add)
     val times = arith(BigInteger::multiply, GoFloat::mul)
@@ -28,7 +38,7 @@ internal object Numbers {
                 val xi = x.toBigIntegerOrNull()
                 val yi = y.toBigIntegerOrNull()
                 if (xi != null && yi != null) Num(xi - yi)
-                else Num(GoFloat.toDecimal(GoFloat.add(GoFloat.of(x.value), GoFloat.neg(GoFloat.of(y.value)))))
+                else number(GoFloat.add(float(x), GoFloat.neg(float(y))))
             }
             x is SetV && y is SetV -> SetV(x.filter { it !in y })
             x is Num || x is SetV -> throw typeError(2, y, x.typeName)
@@ -40,10 +50,11 @@ internal object Numbers {
         val x = args.num(0)
         val y = args.num(1)
         if (y.value.signum() == 0) throw BuiltinException("divide by zero")
-        val xi = x.toBigIntegerOrNull()
-        val yi = y.toBigIntegerOrNull()
-        if (xi != null && yi != null && xi.mod(yi.abs()).signum() == 0) Num(xi / yi)
-        else Num(GoFloat.toDecimal(GoFloat.quo(GoFloat.of(x.value), GoFloat.of(y.value))))
+        // As in OPA, only a quotient of small ints is exact. A zero dividend gives a float, because its quotient can be -0.
+        val xs = smallInt(x)
+        val ys = smallInt(y)
+        if (xs != null && ys != null && xs != 0L && xs % ys == 0L) Num(xs / ys)
+        else number(GoFloat.quo(float(x), float(y)))
     }
 
     private fun rem() = Builtin("rem", Type.function(ScalarType.NUMBER, ScalarType.NUMBER, result = ScalarType.NUMBER)) { args ->
