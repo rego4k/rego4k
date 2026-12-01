@@ -1,0 +1,56 @@
+# A call in a key of an object parameter or in a set parameter of a function. OPA moves the call into the body
+# (`rewriteExprTermsInHead`), and its var stays in the parameter. The var is not bound when OPA unifies the args, so the
+# function never matches. A parameter with a ref moves into the body as a whole (`rewriteRefsInHead`).
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "paramcalls/a call in a key of an object parameter"
+  modules:
+  - |
+    package p
+
+    f({upper("a"): 1}) := 1
+  query: "x = data.p.f({\"A\": 1})"
+  want_result: []
+- note: "paramcalls/a call in a set parameter"
+  modules:
+  - |
+    package p
+
+    g({1, upper("a")}) := 2
+  query: "x = data.p.g({\"A\", 1})"
+  want_result: []
+- note: "paramcalls/the type of the parameter has the type of the call"
+  modules:
+  - |
+    package p
+
+    f({upper("a"): 1}) := 1
+  query: "x = data.p.f(1)"
+  want_error_code: rego_type_error
+  want_error: "data.p.f: invalid argument(s)\n\thave: (number, ???)\n\twant: (object[string: number], number)"
+- note: "paramcalls/a var in a key of an object parameter"
+  modules:
+  - |
+    package p
+
+    m({x: 1}) := x
+  query: "x = data.p.m({\"z\": 1})"
+  want_result: []
+- note: "paramcalls/the type of a var in a key of an object parameter"
+  modules:
+  - |
+    package p
+
+    m({x: 1}) := x
+  query: "x = data.p.m(1)"
+  want_error_code: rego_type_error
+  want_error: "data.p.m: invalid argument(s)\n\thave: (number, ???)\n\twant: (object[any: number], any)"
+- note: "paramcalls/a ref in a key of an object parameter"
+  modules:
+  - |
+    package p
+
+    f({input.k: 1}) := 1
+  input: {"k": "A"}
+  query: "x = data.p.f({\"A\": 1})"
+  want_result: [{"x": 1}]

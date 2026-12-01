@@ -109,10 +109,12 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
     /** The type of the value of a head. A head without a value has the value `true`. */
     private fun value(env: TypeEnv, head: Head): Type? = head.value?.let(env::type) ?: ScalarType.BOOLEAN
 
+    /** The vars of the function parameter [t], also in the keys of an object and in a set (`WalkVars` in OPA). */
     private fun argVars(t: Term): List<String> = when (t) {
         is Var -> listOf(t.name)
         is ArrayTerm -> t.items.flatMap(::argVars)
-        is ObjectTerm -> t.entries.flatMap { argVars(it.second) }
+        is SetTerm -> t.items.flatMap(::argVars)
+        is ObjectTerm -> t.entries.flatMap { argVars(it.first) + argVars(it.second) }
         else -> emptyList()
     }
 

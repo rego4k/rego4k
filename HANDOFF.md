@@ -272,9 +272,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `compiled/`: the output of the compiler. The evaluator and tree shaking use only this package.
   - `resolution/`: name resolution, with the same structure as the AST (`Rule.kt`, `Body.kt`, `Term.kt`), and `Scope.kt`.
     The compiler gives each local in a nested scope a unique name `name$N`.
-    - `MovedTerms.kt`: As OPA does, the compiler moves some terms into expressions of their own: each function arg
-      that is not a pattern, each head key or value (of a rule or a comprehension), and each `with` value that has
-      a ref, a call or a comprehension. Thus the refs in these terms can bind vars.
+    - `MovedTerms.kt`: As OPA does, the compiler moves some terms into expressions of their own: the calls of each
+      function arg, each function arg that has a ref or a comprehension, each head key or value (of a rule or a
+      comprehension) that needs an evaluation, and each `with` value that has a ref, a call or a comprehension. Thus the refs in these terms can
+      bind vars. The var of a call in a key of an object arg or in a set arg stays in the arg. It is not bound when the
+      args are unified, so the function never matches, as in OPA.
       As OPA does (`expandExpr`), each call that is nested in an expression moves into an expression of its own before it
       (`moveNestedCalls`), in the order in which `evalList` evaluates the calls in place. A call in a ref path moves too.
       If its args are not bound, the safety order puts the ref first, and the ref enumerates the keys for the var of

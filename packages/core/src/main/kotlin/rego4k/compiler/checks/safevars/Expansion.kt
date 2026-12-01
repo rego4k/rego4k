@@ -72,7 +72,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val location = rule.location
         fun evaluated(t: Term) = term(t, location, body).let { if (requiresEval(it)) hoist(it, location, body) else it }
         val path = head.ref.path.map { t -> term(t, location, body).let { if (it is Var || it is Scalar) it else hoist(it, location, body) } }
-        val expanded = head.copy(ref = Ref(head.ref.head, path), args = head.args?.map(::renamed), key = head.key?.let(::evaluated), value = head.value?.let(::evaluated))
+        val expanded = head.copy(ref = Ref(head.ref.head, path), args = head.args?.map { term(it, location, body) }, key = head.key?.let(::evaluated), value = head.value?.let(::evaluated))
         scopes.removeLast()
         return rule.copy(head = expanded, body = body, elseRule = null)
     }

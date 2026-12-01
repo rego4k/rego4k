@@ -2,15 +2,12 @@ package rego4k.compiler.resolution
 
 import rego4k.ast.Head
 import rego4k.ast.Rule
-import rego4k.ast.terms.ArrayTerm
-import rego4k.ast.terms.ObjectTerm
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.values.Str
 import rego4k.ast.traversals.collectVars
-import rego4k.evaluator.documents.isPattern
 import rego4k.parser.body
 
 // The resolution of rules: the head, the parameters of functions, and the body.
@@ -53,24 +50,23 @@ private fun Resolver.resolveHeadRef(ref: Ref, scope: Scope): Ref {
  * Moves the terms of the head that need an evaluation into the body (see [MovedTerms]), in the order of OPA's stages:
  * 1. Each term of the head ref that is not a var or a scalar (`rewriteRuleHeadRefs`): `r[data.d.k] := 1` becomes
  *    `r[$term0] := 1 if { $term0 = data.d.k }`.
- * 2. Each function parameter that is not a pattern, and the key and the value if they need an evaluation.
+ * 2. The calls of each function parameter (`rewriteExprTermsInHead`), also in a key of an object or in a set. Then
+ *    each parameter, the key and the value if they need an evaluation (`rewriteRefsInHead`). A var of a moved call
+ *    stays in the parameter, and it is not bound when the args are unified. Thus such a function never matches, as in OPA.
+ *
+ * ```rego
+ * f({upper("a"): 1}) := 1      # f({$term0: 1}) := 1 if { $term0 = upper("a") }
+ * f({input.k: 1}) := 1         # f($term0) := 1 if { $term0 = {input.k: 1} }
+ * ```
  */
 private fun Resolver.liftHeadTerms(rule: Rule.Defined): Rule.Defined {
     val moved = MovedTerms(names, rule.location)
     val ref = rule.head.ref.let { r -> Ref(r.head, r.path.map { if (it is Var || it is Scalar) it else moved.move(it) }) }
     val head = rule.head.copy(
         ref = ref,
-        args = rule.head.args?.map { if (isPattern(it)) it else moved.move(it) },
+        args = rule.head.args?.map { moved.moveIfEvaluated(moved.moveCalls(it)) },
         key = rule.head.key?.let(moved::moveIfEvaluated),
         value = rule.head.value?.let(moved::moveIfEvaluated),
     )
     return rule.copy(head = head, body = rule.body + moved.body)
-}
-
-/** A term that a value can be unified with directly: vars, scalars, and arrays and objects of patterns. */
-private fun isPattern(t: Term): Boolean = when (t) {
-    is Var, is Scalar -> true
-    is ArrayTerm -> t.items.all { isPattern(it) }
-    is ObjectTerm -> t.entries.all { (k, v) -> k is Scalar && isPattern(v) }
-    else -> false
 }

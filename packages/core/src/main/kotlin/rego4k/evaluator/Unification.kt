@@ -141,6 +141,8 @@ internal fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {
  * x               # If x is not bound, bind x = v. If x is bound, compare its value with v.
  * [a, 2]          # v = [1, 2]: a = 1. v = [1, 3] or v = [1]: no match.
  * {"k": a}        # v = {"k": 1}: a = 1. v = {"k": 1, "j": 2}: no match, because the keys must be the same.
+ * {k: 1}, {k}     # k is not bound: no match. As in OPA, a key or a set item does not bind a var. Only a function
+ *                 # parameter can have such a var.
  * count(xs)       # Any other term: evaluate it, and compare each value with v.
  * ```
  */
@@ -155,7 +157,7 @@ internal suspend fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env,
     }
     is Scalar -> if (t.value == v) k() else true
     is ArrayTerm -> if (v is Arr && v.size == t.items.size) unifyItems(t.items, v.items, 0, ctx, env, k) else true
-    is ObjectTerm -> if (v is Obj && v.size == t.entries.size) {
+    is ObjectTerm -> if (v is Obj && v.size == t.entries.size && t.entries.all { canEval(it.first, env) }) {
         evalList(t.entries.map { it.first }, ctx, env) { keys ->
             if (keys.toSet().size != keys.size) true
             else {
@@ -165,6 +167,7 @@ internal suspend fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env,
             }
         }
     } else true
+    is SetTerm -> if (canEval(t, env)) evalTerm(t, ctx, env) { tv -> if (tv == v) k() else true } else true
     is ArrayCompr, is SetCompr, is ObjectCompr -> if (canMatch(t, v)) evalTerm(t, ctx, env) { tv -> if (tv == v) k() else true } else true
     else -> evalTerm(t, ctx, env) { tv -> if (tv == v) k() else true }
 }
