@@ -93,3 +93,27 @@ cases:
   query: 'x := [r | t := io.jwt.encode_sign({"alg": "HS256"}, {"a": 1}, {"kty": "oct", "k": base64url.encode_no_pad(hex.decode("ff"))}); r := [io.jwt.verify_hs256(t, hex.decode("ff")), io.jwt.verify_hs256(t, "\ufffd"), io.jwt.decode_verify(t, {"secret": hex.decode("ff")})[0]]][0]'
   want_result:
   - x: [true, false, true]
+- note: "bytes/yaml.is_valid rejects bytes that are not UTF-8"
+  query: 'x := [yaml.is_valid(hex.decode("ff")), yaml.is_valid(hex.decode("e2ff")), yaml.is_valid(hex.decode("41c341")), yaml.is_valid(hex.decode("eda080"))]'
+  want_result:
+  - x: [false, false, false, false]
+- note: "bytes/yaml.unmarshal gives the message of libyaml for a leading byte that is not UTF-8"
+  query: 'yaml.unmarshal(hex.decode("41ff"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: invalid leading UTF-8 octet"
+- note: "bytes/yaml.unmarshal gives the message of libyaml for an incomplete UTF-8 sequence"
+  query: 'yaml.unmarshal(hex.decode("e2ff"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: incomplete UTF-8 octet sequence"
+- note: "bytes/yaml.unmarshal gives the message of libyaml for a trailing byte that is not UTF-8"
+  query: 'yaml.unmarshal(hex.decode("41c341"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: invalid trailing UTF-8 octet"
+- note: "bytes/yaml.unmarshal gives the message of libyaml for an encoded surrogate"
+  query: 'yaml.unmarshal(hex.decode("eda080"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: invalid Unicode character"
