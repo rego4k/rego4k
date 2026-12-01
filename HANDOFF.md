@@ -141,6 +141,17 @@ The modules are:
 - `packages/signing` (`rego4k-signing`): the cryptography that bundle signing and decision signing share: `Jws`,
   `SignatureAlgorithm` (the 13 algorithms of OPA), `Pem` (the PEM keys), `CanonicalJson` and `SigningException`. It uses
   only the values and the JSON text of core, and the JDK.
+- `packages/decisions` (`rego4k-decisions`): signed decisions. `DecisionSigner` evaluates a `Query` (`Entrypoint` or
+  `Text`) of a bundle and signs the `Decision`. `DecisionVerifier.verify` checks the signature. `Decision.reproduce`
+  evaluates the query again at the timestamp of the decision (`Prepared.result`) and compares the output.
+  - The format is an in-toto Statement v1 (`statements/`) in a DSSE envelope (`envelopes/`). The subject is the input.
+    The predicate type is `https://github.com/savagematt/rego4k/decision/v1`. The README compares it with a JWS.
+  - The input and the data are hashed with `CanonicalJson`. The policy is `Bundle.hash(RevisionHashTreatment.INCLUDED)`.
+  - An ECDSA signature has the DER form (`SignatureEncoding.DER`), as cosign uses. Bundles use the JWS form.
+  - The convention plugin `decisions` writes the version of the build into `REGO4K_VERSION` (a generated source file).
+  - `CosignTest` runs only if `COSIGN_BIN` names a cosign v2 binary. cosign v3 reads only Sigstore bundles. cosign
+    v2.5.3 verified the RS256, ES256 and EdDSA decisions, and rejected an other input.
+  - Not done: the certificate chain (`x5c`) or a thumbprint in the envelope, and the Sigstore bundle format of cosign v3.
 - `packages/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
   the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.
   - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing`. They throw a `SigningException`.

@@ -35,8 +35,9 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`. |
 | [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
-| [`packages/signing`](packages/signing/README.md) | `rego4k-signing` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing uses them. |
+| [`packages/signing`](packages/signing/README.md) | `rego4k-signing` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing and decision signing use them. |
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
+| [`packages/decisions`](packages/decisions/README.md) | `rego4k-decisions` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by the signature and by a new evaluation. |
 | [`packages/lsp`](packages/lsp/README.md) | `rego4k-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover and the outline. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | [`verification/fuzz`](verification/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
@@ -134,6 +135,30 @@ only pure builtins. A builtin declares the builtins that it calls in `Builtin.ca
 that calls an impure builtin. With `pure = true`, `Rego` rejects each impure builtin. Nothing can stop a pure builtin
 that calls the network on purpose. The kinds prevent mistakes, not malice. A policy cannot measure time inside one
 query, for example the time of an `http.send`. That is correct: a policy decides, and the application measures.
+
+### A decision can be signed
+
+A reader must be able to prove which policy gave which output for which input, and when. `rego4k-decisions` signs the
+output of a query. A signed decision holds the output, the timestamp, the hash of the bundle (`Bundle.hash`), the
+SHA-256 of the input and of the data, the query or the entrypoint, the version of rego4k, and whether the query called
+an impure builtin:
+
+```kotlin
+val signed = DecisionSigner(bundle, rego, "decisions-2026", Key(privateKey, SignatureAlgorithm.ES256)).sign(Query.Entrypoint("authz/allow"), input, data)
+val decision = DecisionVerifier(mapOf("decisions-2026" to Key(publicKey, SignatureAlgorithm.ES256))).verify(signed.envelope)
+decision.reproduce(bundle, rego, input, data)      // evaluates the query again at the timestamp of the decision
+```
+
+The input and the data are hashed in the canonical JSON form that bundle signing hashes for a structured file. A
+decision uses the same keys and the same 13 algorithms as bundle signing (`rego4k-signing`).
+
+We compared a JWS (as in bundle signing), a DSSE envelope, and an in-toto Statement in a DSSE envelope. We chose the
+in-toto Statement in a DSSE envelope. It is the format of software attestations, so a team can verify and store
+decisions with the tools that it uses for its other attestations. For example, cosign verifies a signed decision with
+its public key, and checks the digest of the input. DSSE has no algorithm field to trust, and it signs the payload with
+its type. The envelope names the key with `keyid`. Only the output of a pure query can be reproduced. A
+`DecisionSigner` with `pure = true` does not sign an impure decision, and `Decision.reproduce` refuses one. See the
+[README of `rego4k-decisions`](packages/decisions/README.md).
 
 ### Documents are Values. JSON is at the edge
 
@@ -324,24 +349,7 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    tests. Run each mutant against all the layers: the conformance cases, the fuzz gate, and the benchmark with its
    thresholds (a mutant that makes rego4k much slower must fail the benchmark). Use a tool such as PIT for the JVM,
    and run it each night, because it is slow.
-4. **Signed decisions.** Sign the output of a query, so that a reader can prove which policy gave which output for
-   which input, and when. The signed output has these fields:
-   - the output, as JSON;
-   - the timestamp of the query (see "A query result can be reproduced");
-   - the hash of the policy (`Bundle.hash`), the hash of the input and the hash of the data, each of the canonical
-     JSON form that bundle signing uses for structured files;
-   - the query or the entrypoint, and the version of rego4k;
-   - whether the query called an impure builtin. Only the output of a pure query can be reproduced. A pure runtime can
-     refuse to sign the output of an impure query;
-   - the signature, and the key or the authority that signed it.
-
-   Use a JWS, as bundle signing does, so the algorithms, the keys and the verification are the same. The header names
-   the key (`kid`), or holds the certificate chain (`x5c`) or the thumbprint of the certificate (`x5t#S256`). A
-   verifier checks the signature. Then, if it has the policy, the input and the data, it evaluates the query again with
-   the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-signing`, so bundle signing
-   and decision signing can both use them. Compare the format with existing formats,
-   for example in-toto attestations and DSSE envelopes, before you choose.
-5. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+4. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 
