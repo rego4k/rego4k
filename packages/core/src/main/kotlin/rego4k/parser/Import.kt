@@ -27,7 +27,7 @@ internal val Grammar.importDecl: Parser<Import> by parser {
         val start = inOrder(keyword("import"), space).parse(input) ?: return@Parser null
         val path = refTerm.parse(start.nextInput) ?: return@Parser null
         val aliasStart = inOrder(space, keyword("as"), space).parse(path.nextInput)?.nextInput
-        val alias = aliasStart?.let { identifier.parse(it) }
+        val alias = aliasStart?.let { identifier.parse(it) }?.takeIf { it.payload != "contains" }
         val end = alias?.nextInput ?: path.nextInput
         val decl = Import(path.payload, alias?.payload, Span(input.offset, end.offset))
         checkImport(decl, start.nextInput.offset, alias?.let { aliasStart.offset })

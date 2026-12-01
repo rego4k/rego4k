@@ -1,0 +1,95 @@
+# Keywords as names and as the heads of refs. The expected results come from OPA 1.23.0.
+cases:
+- note: "keywords/a package path can start with a keyword"
+  modules:
+  - |
+    package if
+    r := 1
+  - |
+    package contains.not
+    r := 2
+  query: "x := [data[\"if\"].r, data.contains[\"not\"].r]"
+  want_result: [{"x":[1,2]}]
+- note: "keywords/contains is a var outside a rule head"
+  modules:
+  - |
+    package p
+    r := contains if { contains := 5 }
+    s contains contains if some contains in [1]
+  query: "x := [data.p.r, data.p.s]"
+  want_result: [{"x":[5,[1]]}]
+- note: "keywords/contains is a var in a query"
+  query: "contains := 1; x := [contains]"
+  want_result: [{"contains":1,"x":[1]}]
+- note: "keywords/contains cannot be the name of a rule"
+  modules:
+  - |
+    package p
+    contains := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "contains keyword cannot be used for rule name"
+- note: "keywords/a keyword before an assignment cannot be the name of a rule"
+  modules:
+  - |
+    package p
+    if := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "if keyword cannot be used for rule name"
+- note: "keywords/a keyword cannot be the name of a default rule"
+  modules:
+  - |
+    package p
+    default contains := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "contains keyword cannot be used for rule name"
+- note: "keywords/an import alias cannot be contains"
+  modules:
+  - |
+    package p
+    import data.x as contains
+  query: "true"
+  want_error_code: rego_parse_error
+- note: "keywords/a keyword can start a ref at the start of an expression"
+  query: "not.foo == 1"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var not is unsafe"
+- note: "keywords/a keyword cannot start a ref in an operand"
+  query: "x := 1; x == not.foo"
+  want_error_code: rego_parse_error
+- note: "keywords/a keyword cannot start a ref in a rule value"
+  modules:
+  - |
+    package p
+    r := some.x
+  query: "true"
+  want_error_code: rego_parse_error
+- note: "keywords/a ref cannot start with null"
+  query: "x := null[0]"
+  want_error_code: rego_parse_error
+  want_error: "illegal ref (head cannot be null)"
+- note: "keywords/a ref cannot start with a boolean"
+  modules:
+  - |
+    package p
+    r := true.x
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "illegal ref (head cannot be boolean)"
+- note: "keywords/a call cannot start with a string"
+  query: "x := \"a\"(1)"
+  want_error_code: rego_parse_error
+  want_error: "illegal ref (head cannot be string)"
+- note: "keywords/a call of the builtin or in a module that enables or"
+  modules:
+  - |
+    package p
+    import future.keywords.or
+    r := or({1}, {2})
+  query: "x := data.p.r"
+  want_result: [{"x":[1,2]}]
+- note: "keywords/the target of with cannot be contains"
+  query: "x := 1 with contains as true"
+  want_error_code: rego_parse_error

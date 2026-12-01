@@ -12,8 +12,10 @@ import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.SetTerm
+import rego4k.ast.terms.TemplateString
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.ast.terms.typeName
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.anyWord
 import rego4k.parser.grammar.commaList
@@ -24,13 +26,15 @@ import rego4k.parser.grammar.token
 /**
  * A [primary] term, then its suffixes: `.name` and `[term]` make a [Ref], and `(args)` makes a [Call].
  * For example `input.users[0].name` and `count(xs)`. No whitespace can come before a suffix.
- * `set()` is the empty set.
+ * `set()` is the empty set. As in OPA, a scalar or a template string cannot have suffixes: `null.a` is a parse error.
  */
 internal val Grammar.postfixTerm: Parser<Term> by parser {
     Parser { input ->
         val p = primary.parse(input) ?: return@Parser null
         var t = p.payload
         var cur = p.nextInput
+        if ((t is Scalar || t is TemplateString) && src.getOrNull(cur.offset)?.let { it in ".[(" } == true)
+            return@Parser failWith(input.offset, "illegal ref (head cannot be ${t.typeName})")
         while (true) {
             val s = suffix.parse(cur) ?: break
             t = when (val sx = s.payload) {
@@ -47,15 +51,19 @@ internal val Grammar.postfixTerm: Parser<Term> by parser {
     }
 }
 
-/** A term that must be a ref, for example the target of `with` or the path of `import`. A variable is a ref with no path. */
+/**
+ * A term that must be a ref, for example the target of `with` or the path of `import`. A variable is a ref with no path.
+ * As in OPA, the ref cannot start with `contains`: it is a keyword here.
+ */
 internal val Grammar.refTerm: Parser<Ref> by parser {
     Parser { input ->
         val t = postfixTerm.parse(input) ?: return@Parser null
-        when (val p = t.payload) {
-            is Ref -> Output(p, t.nextInput)
-            is Var -> Output(Ref(p, emptyList()), t.nextInput)
-            else -> fail(input, "reference")
+        val ref = when (val p = t.payload) {
+            is Ref -> p
+            is Var -> Ref(p, emptyList())
+            else -> return@Parser fail(input, "reference")
         }
+        if (ref.head == Var("contains")) fail(input, "reference") else Output(ref, t.nextInput)
     }
 }
 

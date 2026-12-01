@@ -23,7 +23,9 @@ import rego4k.parser.grammar.space
  * One expression of a body. If the module enables `and`, `or` and `not { }`, the grammar is [logicExpr].
  * Otherwise it is [simpleExpr].
  */
-internal val Grammar.expr: Parser<Expr> by parser { Parser { input -> (if (logicOps) logicExpr else simpleExpr).parse(input) } }
+internal val Grammar.expr: Parser<Expr> by parser {
+    Parser { input -> atKeywordRefStart(if (logicOps) logicExpr else simpleExpr, input) }
+}
 
 /**
  * `[not] (some ... | every ... | term) [with ...]`. `not` cannot come before `some` or `every`.

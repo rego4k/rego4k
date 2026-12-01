@@ -3,6 +3,7 @@ package rego4k.parser
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
+import rego4k.ast.terms.Var
 import rego4k.ast.terms.typeName
 import rego4k.errors.RegoException
 import rego4k.values.Str
@@ -19,7 +20,6 @@ import rego4k.ast.annotations.Annotation
 import rego4k.ast.Module
 import rego4k.ast.Rule
 import rego4k.parser.terms.term
-import rego4k.parser.terms.variable
 import rego4k.ast.sources.Location
 import rego4k.ast.sources.Span
 import rego4k.parser.grammar.Annotations
@@ -90,9 +90,9 @@ private fun statementName(statement: Any) = when (statement) {
     else -> "rule"
 }
 
-/** `package a.b.c` or `package a["b"].c`. */
+/** `package a.b.c` or `package a["b"].c`. As in OPA, each part of the path can be a keyword: `package if`. */
 private val Grammar.packageDecl: Parser<Ref> by parser {
-    inOrder(keyword("package"), space, variable, zeroOrMore(packageKey)).map { (_, _, head, keys) -> Ref(head, keys) }
+    inOrder(keyword("package"), space, anyWord, zeroOrMore(packageKey)).map { (_, _, head, keys) -> Ref(Var(head), keys) }
 }
 
 /** `.name` or `[term]`. As in OPA, a term in brackets that is not a string is a parse error. */
@@ -109,8 +109,14 @@ private val Grammar.packageKey: Parser<Term> by parser {
     )
 }
 
-/** An [Import], a default [Rule], or the rules of [definedRules]. */
-private val Grammar.statement: Parser<List<Any>> by parser { oneOf(importDecl.map { listOf(it) }, defaultRule.map { listOf(it) }, definedRules) }
+/** An [Import], a default [Rule], or the rules of [definedRules]. As in OPA, a keyword cannot be the name of a rule. */
+private val Grammar.statement: Parser<List<Any>> by parser {
+    val statement = oneOf(importDecl.map { listOf(it) }, defaultRule.map { listOf(it) }, definedRules)
+    Parser { input ->
+        checkKeywordRuleName(input.offset, default = false)
+        statement.parse(input)
+    }
+}
 
 /** The [Annotation] of [block], with the [defaultScope] if the block has no `scope`. */
 private fun annotation(block: Annotations.Block, defaultScope: String) = Annotation(Annotations.normalize(block.annotations, defaultScope), block.location)

@@ -57,12 +57,13 @@ internal fun Grammar.token(s: String): Parser<String> {
 
 /**
  * The keyword [word], with no identifier character after it.
- * If `.identifier` comes after the word, the word is the head of a ref (for example `not.foo`), not a keyword.
+ * At the start of an expression or a rule head, a word before `.identifier` is not a keyword, but the head of a ref
+ * (`not.foo`, see [identifier]).
  */
 internal fun Grammar.keyword(word: String): Parser<String> = Parser { input ->
     val s = input.value
     val end = input.offset + word.length
-    if (s.startsWith(word, input.offset) && (end >= s.length || !isIdentPart(s[end])) && !dotIdentAt(s, end))
+    if (s.startsWith(word, input.offset) && (end >= s.length || !isIdentPart(s[end])) && !(dotIdentAt(s, end) && isKeywordRefStart(input.offset)))
         Output(word, input.copy(offset = end))
     else fail(input, "'$word'")
 }
@@ -81,16 +82,19 @@ internal val Grammar.anyWord: Parser<String> by parser {
 }
 
 /**
- * A name that is not a reserved word.
- * A keyword can start a ref (`not.foo`), and `contains(` is a call of the `contains` builtin.
+ * A name that is not a reserved word. As in OPA:
+ * - `contains` is a keyword only in a rule head. Thus it is a name here. The rule parsers reject a rule with the name `contains`.
+ * - A keyword can start a ref at the start of an expression or a rule head (`not.foo`), but not in other places.
+ * - `and(` and `or(` are calls of the builtins `and` and `or`, also if the module enables the keywords `and` and `or`.
  */
 internal val Grammar.identifier: Parser<String> by parser {
     Parser { input ->
         val s = input.value
         val end = wordEnd(s, input.offset) ?: return@Parser fail(input, "identifier")
         val name = s.substring(input.offset, end)
-        if (isReserved(name) && !dotIdentAt(s, end) && !(name == "contains" && end < s.length && s[end] == '('))
-            fail(input, "identifier")
+        val keywordRef = dotIdentAt(s, end) && isKeywordRefStart(input.offset)
+        val logicCall = (name == "and" || name == "or") && s.getOrNull(end) == '('
+        if (isReserved(name) && name != "contains" && !keywordRef && !logicCall) fail(input, "identifier")
         else Output(name, input.copy(offset = end))
     }
 }

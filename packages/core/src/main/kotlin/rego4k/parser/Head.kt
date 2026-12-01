@@ -24,10 +24,10 @@ import rego4k.parser.grammar.token
 
 // The parts of a rule head. The rule parsers (Rule.kt) put them together into a [rego4k.ast.Head].
 
-/** The name of the rule, with an optional path: `p`, `p.q`, `p[x]`. */
+/** The name of the rule, with an optional path: `p`, `p.q`, `p[x]`. As in OPA, a keyword can start a path: `if.q`. */
 internal val Grammar.headRef: Parser<Ref> by parser {
     Parser { input ->
-        val name = identifier.parse(input) ?: return@Parser null
+        val name = atKeywordRefStart(identifier, input) ?: return@Parser null
         val path = zeroOrMore(
             oneOf(
                 inOrder(char('.'), anyWord).map<_, Term> { (_, word) -> Scalar(Str(word)) },

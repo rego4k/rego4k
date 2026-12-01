@@ -27,6 +27,9 @@ import rego4k.ast.traversals.collectVars
 import rego4k.parser.terms.infixTerm
 import rego4k.ast.sources.Span
 import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.anyWord
+import rego4k.parser.grammar.isReserved
+import rego4k.parser.grammar.token
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
@@ -37,6 +40,7 @@ import rego4k.parser.grammar.space
  */
 internal val Grammar.defaultRule: Parser<Rule> by parser {
     Parser { input ->
+        inOrder(keyword("default"), space).parse(input)?.let { checkKeywordRuleName(it.nextInput.offset, default = true) }
         val out = inOrder(keyword("default"), space, headRef, optional(functionArgs), optional(headValue)).parse(input) ?: return@Parser null
         val (_, _, ref, parens, value) = out.payload
         val loc = location(input.offset)
@@ -52,6 +56,36 @@ internal val Grammar.defaultRule: Parser<Rule> by parser {
         val head = Head(ref, args, key = null, value = v, assign = assign)
         Output(Rule.Default(head, location = loc, span = Span(input.offset, out.nextInput.offset)), out.nextInput)
     }
+}
+
+/**
+ * Throws OPA's error if a keyword at [offset] is the name of a rule: `if := 1` or `default if := 1`.
+ * As in OPA, a keyword is the name of a rule only if a token of [ruleNameFollowers] comes after it.
+ * After `default` ([default] is true), each of these keywords is an error. A keyword before a `.` starts a ref: `if.q := 1`.
+ */
+internal fun Grammar.checkKeywordRuleName(offset: Int, default: Boolean) {
+    val word = anyWord.parse(Input(src, offset)) ?: return
+    if (!isReserved(word.payload) || src.startsWith(".", word.nextInput.offset)) return
+    val followers = ruleNameFollowers[word.payload] ?: return
+    val next = space.parse(word.nextInput)!!.nextInput
+    if (default || followers.any { it.parse(next) != null }) throw error(offset, "${word.payload} keyword cannot be used for rule name")
+}
+
+/**
+ * For each keyword, the tokens after it that make it the name of a rule, as OPA lists them (`keywordRuleNameFollowers`).
+ * `not (x)` is a negated group, and `package contains` and `import if.foo` are paths. `contains := 1` is a rule, and
+ * [definedRules] rejects it.
+ */
+private val Grammar.ruleNameFollowers: Map<String, List<Parser<*>>> get() {
+    val all = listOf(assignOperator, keyword("if"), keyword("contains"), token("("))
+    val operator = listOf(assignOperator, keyword("if"), keyword("contains"))
+    val path = listOf(assignOperator, token("("))
+    return mapOf(
+        "every" to all, "if" to all, "in" to all, "some" to all, "as" to all,
+        "package" to path, "import" to path,
+        "not" to operator, "and" to operator, "or" to operator,
+        "contains" to listOf(keyword("if"), keyword("contains")),
+    )
 }
 
 /** The arguments of a function, or null if the rule is not a function. As in OPA, `f() := 1` is not a function. */
@@ -78,6 +112,7 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
     Parser { input ->
         val loc = location(input.offset)
         val ref = headRef.parse(input) ?: return@Parser null
+        if (ref.payload == Ref(Var("contains"), emptyList())) throw RegoException.parse(loc, "contains keyword cannot be used for rule name")
         var cur = ref.nextInput
         val parens = functionArgs.parse(cur)?.also { cur = it.nextInput }
         val args = parens?.payload?.let(::functionArgsOrNull)
@@ -105,7 +140,7 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
         val elses = mutableListOf<Else>()
         while (true) {
             val at = space.parse(cur)!!.nextInput
-            if (keyword("else").parse(at) == null) break
+            if (atKeywordRefStart(keyword("else"), at) == null) break // `else.foo := 1` is a rule, as in OPA.
             if (head.ref.path.any { hasVars(it) }) throw error(at.offset, "else keyword cannot be used on rules with variables in head")
             if (contains != null) throw error(at.offset, "else keyword cannot be used on multi-value rules")
             val e = elseClause(kind).parse(at)!!

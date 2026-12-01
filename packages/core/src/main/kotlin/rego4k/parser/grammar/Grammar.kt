@@ -21,10 +21,14 @@ import rego4k.ast.sources.Location
 internal class Grammar(val file: String, val src: String) {
     private val parsers = IdentityHashMap<Declaration<*>, Parser<*>>()
 
-    /** The furthest offset where a parser failed, and what it expected there. The error message uses them. */
+    /**
+     * The furthest offset where a parser failed, and what it expected there. The error message uses them.
+     * If a parser failed there with OPA's message ([failWith]), the error has that message.
+     */
     var furthest = 0
         private set
     private var furthestExpected = ""
+    private var furthestMessage: String? = null
 
     private var wildcards = 0
 
@@ -40,6 +44,27 @@ internal class Grammar(val file: String, val src: String) {
     /** An import that enables `not { ... }` sets this value (see [rego4k.ast.Import.enablesNotBodies]). */
     var notBodies = false
 
+    /**
+     * The offset of the expression or the rule head that the parser reads now. As in OPA, a keyword can start a ref only
+     * at this offset. For example, `not.foo` is a ref at the start of an expression or a rule head, and a parse error
+     * in `x == not.foo`. [atKeywordRefStart] sets this value.
+     */
+    private var keywordRefStart = -1
+
+    /** True if a keyword can start a ref at [offset] (see [keywordRefStart]). */
+    fun isKeywordRefStart(offset: Int) = offset == keywordRefStart
+
+    /** Parses [input] with [parser]. A keyword can start a ref at the offset of [input] (see [keywordRefStart]). */
+    fun <T> atKeywordRefStart(parser: Parser<T>, input: Input): Output<T>? {
+        val outer = keywordRefStart
+        keywordRefStart = input.offset
+        try {
+            return parser.parse(input)
+        } finally {
+            keywordRefStart = outer
+        }
+    }
+
     private val lineStarts: IntArray by lazy {
         val starts = mutableListOf(0)
         src.forEachIndexed { i, c -> if (c == '\n') starts += i + 1 }
@@ -54,9 +79,22 @@ internal class Grammar(val file: String, val src: String) {
 
     /** Records a failure at [input] for the error message, and returns no output. */
     fun fail(input: Input, expected: String): Output<Nothing>? {
-        if (input.offset >= furthest) {
+        if (input.offset > furthest) furthestMessage = null
+        if (input.offset > furthest || (input.offset == furthest && furthestMessage == null)) {
             furthest = input.offset
             furthestExpected = expected
+        }
+        return null
+    }
+
+    /**
+     * Records a failure at [offset] with OPA's [message], and returns no output. If no parser goes further, the parse error
+     * has this message. A different parser can still read the text, so the parser does not throw the error at once.
+     */
+    fun failWith(offset: Int, message: String): Output<Nothing>? {
+        if (offset >= furthest) {
+            furthest = offset
+            furthestMessage = message
         }
         return null
     }
@@ -75,6 +113,7 @@ internal class Grammar(val file: String, val src: String) {
         if (out == null || out.nextInput.offset < src.length) {
             val at = maxOf(furthest, out?.nextInput?.offset ?: 0)
             illegalCharacter(src, at)?.let { throw error(at, it) }
+            furthestMessage?.takeIf { at == furthest }?.let { throw error(at, it) }
             val near = src.substring(at).takeWhile { it != '\n' }.take(30)
             if (src.substring(at).isBlank()) {
                 val expected = if (furthestExpected == "identifier") "ident" else furthestExpected

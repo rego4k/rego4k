@@ -167,8 +167,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - Each parser is an extension property on `Grammar`, declared with `by parser { }`. `Grammar` holds the state of
     one parse: the source text, the furthest failure for the error message, the wildcard counter, `logicOps` and `notBodies`.
   - `terms/Term.kt` has the table of operator precedence. As in OPA, `|` and `&` bind tighter than `==`.
-  - A keyword can start a ref (`not.foo`).
-  - `contains(` is a call.
+  - A keyword can start a ref only at the start of an expression or a rule head (`not.foo`, `Grammar.atKeywordRefStart`).
+    A scalar cannot start a ref: `null.a` is a parse error.
+  - `contains` is a keyword only in a rule head and in the target of `with`. In other places it is a var, for example
+    in `contains(s, "a")`. A keyword cannot be the name of a rule (`checkKeywordRuleName`). Each part of a package path can be a keyword.
+  - `k, v in xs` is a term (`infixTerm`) in each place except the items of a collection and the arguments of a call, as in OPA.
   - `import future.keywords.and|or|not` or `import rego.v2` enables `and` and `or`.
   - Only `import future.keywords`, `import future.keywords.not` and `import rego.v2` enable `not { }` (`Import.enablesNotBodies`).
     In other modules, `not { input.x }` negates a set.
