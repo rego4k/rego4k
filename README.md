@@ -247,6 +247,11 @@ In these cases, rego4k gives a different result from OPA, on purpose:
 - **The depth of nesting of JSON and YAML.** OPA gives an error for JSON or YAML with more than 10000 levels of
   nesting (`exceeded max depth`). rego4k has no limit on the depth. It reads, compares and writes values without
   recursion, so a deep value does not overflow the stack.
+- **The order of a set term.** When OPA first reads a set that a set term with non-constant items makes, it iterates
+  the items in the order of the compiled terms. A cached read of the same rule, and every other set, iterates in the
+  order of values. rego4k always iterates a set in the order of values. The solutions are the same. Only the order of
+  errors can differ, for example which of two operand errors comes first in strict mode. To copy OPA, a set value
+  would need a second order that each cache and builtin removes.
 - **Faults in OPA.** rego4k does not copy these faults of OPA 1.23.0:
   - A `with` on a part of a document that another `with` replaces changes the source of the replacement. For example,
     `with data.d as data.p.base with data.d.a as {}` also changes `data.p.base` in OPA, and the change stays after the
