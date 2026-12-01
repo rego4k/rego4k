@@ -2,7 +2,6 @@ package rego4k.builtins
 
 import rego4k.types.ScalarType
 import rego4k.values.Value
-import rego4k.evaluator.invoke
 import rego4k.types.FunctionType
 import rego4k.types.Type
 

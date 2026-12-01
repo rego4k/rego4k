@@ -7,7 +7,6 @@ import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.Compiler
 import rego4k.evaluator.Evaluator
 import rego4k.values.*
-import rego4k.evaluator.evalTerm
 import rego4k.parser.grammar.RegoParser
 import rego4k.parser.parseModule
 import rego4k.types.Type
