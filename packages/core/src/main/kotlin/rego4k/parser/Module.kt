@@ -119,7 +119,7 @@ private val Grammar.statement: Parser<List<Any>> by parser {
 }
 
 /** The [Annotation] of [block], with the [defaultScope] if the block has no `scope`. */
-private fun annotation(block: Annotations.Block, defaultScope: String) = Annotation(Annotations.normalize(block.annotations, defaultScope), block.location)
+private fun annotation(block: Annotations.Block, defaultScope: String) = Annotation(Annotations.withScope(block.annotations, defaultScope), block.location)
 
 private fun withAnnotations(r: Rule, a: List<Annotation>): Rule = when (r) {
     is Rule.Default -> r.copy(annotations = a)

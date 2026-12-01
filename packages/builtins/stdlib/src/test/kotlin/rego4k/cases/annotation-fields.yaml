@@ -1,0 +1,119 @@
+# The fields of `# METADATA` blocks that OPA reads into a type, and the errors of the YAML. The expected results come from OPA 1.23.0.
+cases:
+- note: "annotation-fields/authors and related resources as OPA reports them"
+  modules:
+  - |
+    package p
+    # METADATA
+    # authors:
+    #   - Jane Doe <jane@x.org>
+    #   - "  bob  "
+    #   - <only@x.org>
+    #   - name: " Ann "
+    #     email: a@x
+    #     extra: 1
+    #   - a <b c>
+    # related_resources:
+    #   - https://x.org
+    #   - ref: " https://y.org "
+    #     description: " d "
+    #     other: 1
+    r := rego.metadata.rule()
+  query: "x := data.p.r"
+  want_result: [{"x":{"authors":[{"email":"jane@x.org","name":"Jane Doe"},{"name":"bob"},{"email":"only@x.org"},{"email":"a@x","name":"Ann"},{"name":"a <b c>"}],"related_resources":[{"ref":"https://x.org"},{"description":"d","ref":"https://y.org"}],"scope":"rule"}}]
+- note: "annotation-fields/an author that is not a string or an object"
+  modules:
+  - |
+    package p
+    # METADATA
+    # authors:
+    #   - [1, true]
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "invalid author definition [%!s(int=1) %!s(bool=true)]: invalid value type, must be string or map"
+- note: "annotation-fields/an author that is an empty string"
+  modules:
+  - |
+    package p
+    # METADATA
+    # authors:
+    #   - " "
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "invalid author definition  : author is an empty string"
+- note: "annotation-fields/an author object without a name and an email"
+  modules:
+  - |
+    package p
+    # METADATA
+    # authors:
+    #   - email: 1
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "invalid author definition map[email:%!s(int=1)]: 'name' and/or 'email' values required in object"
+- note: "annotation-fields/a related resource object without a ref"
+  modules:
+  - |
+    package p
+    # METADATA
+    # related_resources:
+    #   - description: x
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "invalid related-resource definition map[description:x]: 'ref' value required in object"
+- note: "annotation-fields/a schema that is not a ref or a definition"
+  modules:
+  - |
+    package p
+    # METADATA
+    # schemas:
+    #   - input: 1
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "invalid schema declaration for path \"input\""
+- note: "annotation-fields/a block that is not a YAML object"
+  modules:
+  - |
+    package p
+    # METADATA
+    # hello world this is text
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `hello w...` into ast.rawAnnotation"
+- note: "annotation-fields/a block that is a YAML sequence"
+  modules:
+  - |
+    package p
+    # METADATA
+    # - a
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into ast.rawAnnotation"
+- note: "annotation-fields/a YAML error is at the comment after the line of the error"
+  modules:
+  - |
+    package p
+    # METADATA
+    # title: x
+    # authors: [a: b
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "yaml: line 1: did not find expected ',' or ']'"
+- note: "annotation-fields/a YAML error has a hint for a colon without a space after it"
+  modules:
+  - |
+    package p
+    # METADATA
+    # title:<x
+    r := 1
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `title:<x` into ast.rawAnnotation\n  Hint: on line 3, symbol(s) ['<'] immediately following a key/value separator ':' is not a legal yaml space character"

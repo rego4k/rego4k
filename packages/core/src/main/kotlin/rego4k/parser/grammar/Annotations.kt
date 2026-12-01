@@ -31,29 +31,88 @@ internal object Annotations {
                 i++
                 continue
             }
-            val location = comments[i].location
-            val yaml = StringBuilder()
+            val block = mutableListOf(comments[i])
             i++
-            while (i < comments.size && comments[i].continues(comments[i - 1])) {
-                yaml.append(comments[i].text.removePrefix(" ")).append('\n')
-                i++
-            }
-            blocks += Block(location, parse(yaml.toString(), location, builtins))
+            while (i < comments.size && comments[i].continues(comments[i - 1])) block += comments[i++]
+            blocks += Block(block[0].location, parse(block, builtins))
         }
         return blocks
     }
 
     private fun Comment.continues(previous: Comment) = location.col == 1 && location.row == previous.location.row + 1 && !isMetadata
 
-    private fun parse(yaml: String, location: Location, builtins: Builtins): Obj {
+    /**
+     * The annotations of the [block]: the comment `# METADATA`, then the comments with the YAML.
+     * The errors of the fields are at the `# METADATA` comment. For a YAML error, see [yamlErrorLocation].
+     */
+    private fun parse(block: List<Comment>, builtins: Builtins): Obj {
+        val location = block[0].location
+        val yaml = block.drop(1).joinToString("") { it.text.removePrefix(" ") + "\n" }
         if (yaml.isBlank()) throw RegoException.parse(location, "expected METADATA block, found whitespace")
         if ("yaml.unmarshal" !in builtins) throw RegoException.parse(location, "METADATA needs the yaml.unmarshal builtin (rego4k-builtins-yaml)")
         val parsed = try {
             BuiltinContext(builtins).call("yaml.unmarshal", Str(yaml))
         } catch (e: BuiltinException) {
-            throw RegoException.parse(location, e.message ?: "yaml: invalid")
+            yamlError(e.message ?: "yaml: invalid", block.drop(1))
         }
-        return parsed as? Obj ?: Obj.EMPTY
+        val annotations = when (parsed) {
+            is Obj -> parsed
+            null, is Null -> Obj.EMPTY
+            else -> yamlError("yaml: unmarshal errors:\n  line 1: cannot unmarshal ${yamlNode(parsed)} into ast.rawAnnotation", block.drop(1))
+        }
+        return try {
+            AnnotationFields.read(annotations)
+        } catch (e: AnnotationFields.FieldException) {
+            throw RegoException.parse(location, e.message!!)
+        }
+    }
+
+    /**
+     * Throws OPA's parse error for the YAML error [message] in the [yaml] comments of a block. As in OPA, the message gets a hint
+     * for each comment where a character that is not a space comes after a `:`.
+     */
+    private fun yamlError(message: String, yaml: List<Comment>): Nothing {
+        val hints = yaml.mapNotNull { comment ->
+            val parts = comment.text.split(':').drop(1)
+            val symbols = parts.withIndex()
+                .takeWhile { (i, part) -> !(part.isEmpty() && i == parts.size - 1) && !part.startsWith(' ') && !part.startsWith('\t') }
+                .map { (_, part) -> goQuotedRune(part.codePoints().findFirst().orElse(0xFFFD)) }
+            symbols.takeIf { it.isNotEmpty() }?.let {
+                "\n  Hint: on line ${comment.location.row}, symbol(s) ${it.joinToString(" ", "[", "]")} immediately following" +
+                    " a key/value separator ':' is not a legal yaml space character"
+            }
+        }
+        throw RegoException.parse(yamlErrorLocation(message, yaml), message + hints.joinToString(""))
+    }
+
+    /** The code point [c] as Go's `%+q` writes a rune: `'<'`, or with an escape if it is not printable ASCII, for example `'\u00e9'`. */
+    private fun goQuotedRune(c: Int): String = when {
+        c == '\''.code || c == '\\'.code -> "'\\${c.toChar()}'"
+        c in 0x20..0x7E -> "'${c.toChar()}'"
+        c <= 0xFFFF -> "'\\u%04x'".format(c)
+        else -> "'\\U%08x'".format(c)
+    }
+
+    /**
+     * The location of the YAML error [message] in the [yaml] comments of a block, as OPA finds it. OPA uses the line number N
+     * of the message as an index (from 0) in the comments. Thus the error is at comment N + 1, or at the last comment.
+     * If the message has no line number, the error is at the first comment.
+     */
+    private fun yamlErrorLocation(message: String, yaml: List<Comment>): Location {
+        val line = Regex("^yaml:(?: unmarshal errors:\\s*)? line (\\d+):").find(message)?.groupValues?.get(1)?.toInt() ?: 0
+        return yaml[minOf(line, yaml.size - 1)].location
+    }
+
+    /** The tag of a YAML node with the value [v], and the start of its text, as Go's YAML decoder writes them in an error. */
+    private fun yamlNode(v: Value): String {
+        val (tag, text) = when (v) {
+            is Arr -> return "!!seq"
+            is Str -> "!!str" to v.value
+            is Bool -> "!!bool" to v.value.toString()
+            is Num -> (if (v.text.any { it in ".eE" }) "!!float" else "!!int") to v.text
+            else -> return "!!map"
+        }
+        return "$tag `${if (text.length > 10) text.take(7) + "..." else text}`"
     }
 
     /**
@@ -74,27 +133,6 @@ internal object Annotations {
         }
     }
 
-    private val authorRe = Regex("^(.*?)\\s*<([^>]*)>\\s*$")
-
-    /** Normalises annotations to the form that OPA reports. Each author is an object, and a scope is always present. */
-    fun normalize(a: Value, defaultScope: String): Value {
-        val o = a as? Obj ?: return a
-        var out = o
-        if (o["scope"] == null) out = out.with(Str("scope"), Str(defaultScope))
-        (o["authors"] as? Arr)?.let { authors ->
-            out = out.with(Str("authors"), Arr(authors.items.map { au ->
-                when (au) {
-                    is Str -> authorRe.find(au.value)?.let { m ->
-                        val name = m.groupValues[1].trim()
-                        Obj(listOfNotNull(name.takeIf { it.isNotEmpty() }?.let { Str("name") to Str(it) }, Str("email") to Str(m.groupValues[2])))
-                    } ?: Obj.of("name" to Str(au.value.trim()))
-                    else -> au
-                }
-            }))
-        }
-        (o["related_resources"] as? Arr)?.let { rr ->
-            out = out.with(Str("related_resources"), Arr(rr.items.map { if (it is Str) Obj.of("ref" to it) else it }))
-        }
-        return out
-    }
+    /** The annotations [a] with the [defaultScope] if they have no scope. OPA always reports a scope. */
+    fun withScope(a: Obj, defaultScope: String): Obj = if (a["scope"] == null) a.with(Str("scope"), Str(defaultScope)) else a
 }
