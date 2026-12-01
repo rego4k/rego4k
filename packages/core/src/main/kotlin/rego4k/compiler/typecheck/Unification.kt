@@ -61,8 +61,8 @@ private fun unify1Array(env: TypeEnv, v: ArrayTerm, t: ArrayType, union: Boolean
 private fun unify1Object(env: TypeEnv, v: ObjectTerm, t: ObjectType, union: Boolean): Boolean {
     if (v.entries.size != t.static.size && t.dynamic?.second == null) return false
     return v.entries.all { (k, x) ->
-        if (k is Scalar) t.select(k.value)?.let { unify1(env, x, it, union) } ?: false
-        else { unify1(env, x, Type.ANY, union); true }
+        constantKey(k)?.let { key -> t.select(key)?.let { unify1(env, x, it, union) } ?: false }
+            ?: run { unify1(env, x, Type.ANY, union); true }
     }
 }
 

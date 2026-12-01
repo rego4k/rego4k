@@ -10,8 +10,10 @@ import rego4k.types.Type
 import rego4k.types.or
 import rego4k.types.select
 import rego4k.types.values
+import rego4k.values.Arr
 import rego4k.values.Bool
 import rego4k.values.Num
+import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 
@@ -108,7 +110,7 @@ internal class TypeEnv(val next: TypeEnv?, val checker: TypeChecker) {
         is ObjectTerm -> {
             var dynamic: Pair<Type?, Type?>? = null
             val static = t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.mapNotNull { (k, v) ->
-                if (k is Scalar) k.value to type(v) else { dynamic = type(k) to type(v); null }
+                constantKey(k)?.let { it to type(v) } ?: run { dynamic = type(k) to type(v); null }
             }
             ObjectType(static, dynamic)
         }
@@ -170,4 +172,40 @@ internal fun isEmptyCollection(t: Type?): Boolean = when (t) {
     is ArrayType -> t.static.isEmpty() && t.dynamic == null
     is SetType -> t.of == null
     else -> false
+}
+
+/**
+ * The JSON value of the constant term [t] (`ast.JSON` in OPA), or null if [t] is not a constant. OPA uses this value as
+ * a static key of the type of an object. A set is an array, and a key of an object that is not a string is its JSON text.
+ */
+internal fun constantKey(t: Term): Value? = when (t) {
+    is Scalar -> t.value
+    is ArrayTerm -> Arr(t.items.map { constantKey(it) ?: return null })
+    is SetTerm -> Arr(t.items.sortedWith(::compareTerms).map { constantKey(it) ?: return null })
+    is ObjectTerm -> Obj(t.entries.map { (k, v) -> (constantKey(k)?.let { if (it is Str) it else Str(jsonText(it)) } ?: return null) to (constantKey(v) ?: return null) })
+    else -> null
+}
+
+/** [v] as Go's `encoding/json` writes it: without spaces, with sorted keys, and with `<`, `>` and `&` escaped. */
+private fun jsonText(v: Value): String = when (v) {
+    is Str -> buildString {
+        append('"')
+        for (c in v.value) when {
+            c == '"' -> append("\\\"")
+            c == '\\' -> append("\\\\")
+            c == '\n' -> append("\\n")
+            c == '\r' -> append("\\r")
+            c == '\t' -> append("\\t")
+            c == '\b' -> append("\\b")
+            c == '\u000c' -> append("\\f")
+            c < ' ' || c in "<>&\u2028\u2029" -> append("\\u%04x".format(c.code))
+            else -> append(c)
+        }
+        append('"')
+    }
+    is Arr -> v.items.joinToString(",", "[", "]", transform = ::jsonText)
+    is Obj -> v.entries.joinToString(",", "{", "}") { (k, x) -> jsonText(k) + ":" + jsonText(x) }
+    is Num -> v.text
+    // `null` and the booleans. The constant key has no sets.
+    else -> v.toString()
 }

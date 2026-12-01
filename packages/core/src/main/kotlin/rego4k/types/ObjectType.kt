@@ -1,5 +1,8 @@
 package rego4k.types
 
+import rego4k.values.Arr
+import rego4k.values.Null
+import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 
@@ -27,5 +30,11 @@ class ObjectType(static: List<Pair<Value, Type?>>, val dynamic: Pair<Type?, Type
     }
 }
 
-/** A static key of an object type, as OPA prints it: a string without quotes, and another value as Rego text. */
-internal fun keyText(key: Value): String = if (key is Str) key.value else key.toString()
+/** A static key of an object type, as OPA prints it with Go's `%v`. The key is a JSON value. */
+internal fun keyText(key: Value): String = when (key) {
+    is Str -> key.value
+    is Null -> "<nil>"
+    is Arr -> key.items.joinToString(" ", "[", "]", transform = ::keyText)
+    is Obj -> key.entries.joinToString(" ", "map[", "]") { (k, v) -> "${keyText(k)}:${keyText(v)}" }
+    else -> key.toString()
+}

@@ -1,0 +1,75 @@
+# The type of an object literal with keys that are composite constants. As in OPA, such a key is a static key of the
+# type, with the JSON value of the key. A set key is an array in JSON.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "compositekeys/keys of objects with different types"
+  modules:
+  - |
+    package p
+
+    r if { {{"b": null}: 2}, 1 in {{{"a": null}: 2}: 1} }
+  query: "data.p.r"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: match error\n\tleft  : object<map[b:<nil>]: number>\n\tright : object<{\"a\":null}: number>\n\thint  : both sides are objects but their types differ, so they can never be equal (see https://www.openpolicyagent.org/docs/errors/rego-type-error/match-error)"
+- note: "compositekeys/an array key"
+  modules:
+  - |
+    package p
+
+    r if { x := {[1]: 2}; x = {["a"]: 2} }
+  query: "data.p.r"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: match error\n\tleft  : object<[1]: number>\n\tright : object<[a]: number>\n\thint  : both sides are objects but their types differ, so they can never be equal (see https://www.openpolicyagent.org/docs/errors/rego-type-error/match-error)"
+- note: "compositekeys/an object key in a type"
+  modules:
+  - |
+    package p
+
+    r if { x := {{"b": null}: 2}; x = 1 }
+  query: "data.p.r"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: match error\n\tleft  : object<map[b:<nil>]: number>\n\tright : number"
+- note: "compositekeys/an array key in a type"
+  modules:
+  - |
+    package p
+
+    r if { x := {[1, "a"]: 2}; x = 1 }
+  query: "data.p.r"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: match error\n\tleft  : object<[1 a]: number>\n\tright : number"
+- note: "compositekeys/a set key in a type"
+  modules:
+  - |
+    package p
+
+    r if { x := {{1}: 2}; x = 1 }
+  query: "data.p.r"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: match error\n\tleft  : object<[1]: number>\n\tright : number"
+- note: "compositekeys/a missing key in a ref"
+  modules:
+  - |
+    package p
+
+    r if { x := {[1]: 2, [2]: 3}; x.a }
+  query: "data.p.r"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x.a\n\tx.a\n\t  ^\n\t  have: \"a\"\n\t  want (one of): [[1] [2]]"
+- note: "compositekeys/a key that unifies"
+  modules:
+  - |
+    package p
+
+    r := x if { x := {[1]: 2}; x = {[1]: y} }
+  query: "x := data.p.r"
+  want_result: [{"x": {"[1]": 2}}]
+- note: "compositekeys/the keys of an undefined ref"
+  modules:
+  - |
+    package p
+
+    r if { x := {1: 1, [2]: 3, "a": 2}; x.b }
+  query: "data.p.r"
+  want_error_code: rego_type_error
+  want_error: "1 error occurred: test-0.rego:3: rego_type_error: undefined ref: x.b\n\tx.b\n\t  ^\n\t  have: \"b\"\n\t  want (one of): [1 \"a\" [2]]"
