@@ -102,3 +102,28 @@ cases:
   input: {"a":[1,2]}
   query: "x := input.a[1.0]"
   want_result: [{"x": 2}]
+# As OPA does (`rewriteRuleHeadRefs`), a term of a head ref that is not a var or a scalar moves into the body.
+# It moves before the calls of the head value. Thus its errors come first.
+- note: "data-refs/a ref in a head ref comes before the call of the value"
+  modules:
+  - |
+    package p
+
+    r3.a.b := "x" if { 1 % 0 }
+
+    r4[r3.a.b] := div(2, 0)
+  query: "x := data.p.r4"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rem: modulo by zero"
+- note: "data-refs/a ref in a head ref"
+  modules:
+  - |
+    package p
+
+    r5[input.k] := 1
+
+    r6[input.k][x] := 2 if { some x in [1] }
+  input: {"k": "a"}
+  query: "x := data.p.r5; y := data.p.r5.a; z := data.p.r6; w := data.p.r6.a[1]"
+  want_result: [{"x": {"a": 1}, "y": 1, "z": {"a": {"1": 2}}, "w": 2}]
