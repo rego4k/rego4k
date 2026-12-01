@@ -22,10 +22,34 @@ internal fun illegalCharacter(s: String, i: Int): String? {
     return when (val c = s[i]) {
         '!' -> if (next == '=') null else "illegal ! character"
         '$' -> if (next == '"' || next == '`') null else "illegal $ character"
-        ' ' -> "illegal non-breaking space character, use a regular space instead"
+        '\u00a0' -> "illegal non-breaking space character, use a regular space instead"
         else -> if (isIdentStart(c) || c in '0'..'9' || c in " \t\r\n#\"`[]{}(),:+-*/%&|=<>;.") null else "illegal token"
     }
 }
+
+/**
+ * The token of OPA's scanner at [offset], as OPA's parser names it in the error "unexpected ... token", for example
+ * `assign token`, `identifier token` or `if keyword`. Null for a template string, which OPA reads in more than one token.
+ */
+internal fun Grammar.tokenAt(offset: Int): String? {
+    if (offset >= src.length) return "eof token"
+    val c = src[offset]
+    val word = anyWord.parse(parser4k.Input(src, offset))?.payload
+    return when {
+        word != null -> if (isReserved(word)) "$word keyword" else "identifier token"
+        c in '0'..'9' -> "number token"
+        c == '"' || c == '`' -> "string token"
+        else -> OPERATOR_TOKENS.firstOrNull { (symbol, _) -> src.startsWith(symbol, offset) }?.let { (_, name) -> "$name token" }
+    }
+}
+
+/** The operators and the punctuation of OPA's scanner, with their names. A longer symbol comes before its prefix. */
+private val OPERATOR_TOKENS = listOf(
+    ":=" to "assign", "==" to "equal", "!=" to "neq", ">=" to "gte", "<=" to "lte",
+    ":" to ":", "=" to "eq", ">" to "gt", "<" to "lt", "+" to "plus", "-" to "minus", "*" to "mul", "/" to "div",
+    "%" to "rem", "&" to "and", "|" to "or", "." to ".", ";" to ";", "," to ",",
+    "[" to "[", "]" to "]", "{" to "{", "}" to "}", "(" to "(", ")" to ")",
+)
 
 /** Whitespace and comments on the same line. This never includes a newline. */
 internal val Grammar.lineSpace: Parser<Unit> by parser { spaceParser(newlines = false) }

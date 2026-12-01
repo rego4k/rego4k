@@ -31,3 +31,33 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: illegal $ character\n\tr := 1 $\n\t       ^"
+- note: "parse-errors/an unexpected token has the name of OPA"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\nr := [1, 2]]\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected ] token\n\tr := [1, 2]]\n\t           ^"
+- note: "parse-errors/an unexpected operator has the name of OPA"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\nr := 1 + := 2\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected assign token\n\tr := 1 + := 2\n\t         ^"
+- note: "parse-errors/an unexpected keyword"
+  query: "x := rego.parse_module(\"a.rego\", \"package a\\nr if { as := 1 }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected as keyword\n\tr if { as := 1 }\n\t       ^"
+- note: "parse-errors/the end of the source is in the column of the last character"
+  query: "x := 1; [1,"
+  want_error_code: rego_parse_error
+  want_error: "1:11: rego_parse_error: unexpected eof token"
+- note: "parse-errors/a non-terminated string is at the start of the string"
+  modules:
+  - "package a\nr := `abc"
+  query: "true"
+  want_error_code: rego_parse_error
+  want_error: "non-terminated string"
+- note: "parse-errors/the end of a package path after a dot"
+  query: "x := rego.parse_module(\"a.rego\", \"package foo.\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: unexpected eof token: expected identifier"

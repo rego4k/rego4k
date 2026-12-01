@@ -89,7 +89,7 @@ private val Grammar.doubleQuoted: Parser<String> by parser {
         while (i < s.length && s[i] != '"') {
             when (s[i]) {
                 '\\' -> { escapes = true; i = readEscape(s, i + 1, sb) }
-                '\n' -> throw error(i, "non-terminated string")
+                '\n' -> throw error(input.offset, "non-terminated string")
                 else -> { if (s[i] < ' ') controls = true; sb.append(s[i++]) }
             }
         }
@@ -105,7 +105,7 @@ private val Grammar.rawString: Parser<String> by parser {
         val s = input.value
         if (input.offset >= s.length || s[input.offset] != '`') return@Parser fail(input, "string")
         val end = s.indexOf('`', input.offset + 1)
-        if (end < 0) throw error(input.offset, "non-terminated raw string")
+        if (end < 0) throw error(input.offset, "non-terminated string")
         Output(s.substring(input.offset + 1, end), input.copy(offset = end + 1))
     }
 }
