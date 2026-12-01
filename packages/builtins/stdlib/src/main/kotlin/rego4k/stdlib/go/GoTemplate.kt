@@ -11,13 +11,14 @@ internal object GoTemplate {
     private sealed interface Node
     private data class Text(val s: Str) : Node
     private data class Action(val pipe: String) : Node
-    private data class Range(val vars: List<String>, val pipe: String, val body: List<Node>, val elseBody: List<Node>) : Node
+    /** A `range` action. [at] is the position of its [pipe] in the template, for an error. */
+    private data class Range(val vars: List<String>, val pipe: String, val at: String, val body: List<Node>, val elseBody: List<Node>) : Node
     private data class If(val pipe: String, val body: List<Node>, val elseBody: List<Node>, val with: Boolean) : Node
 
     class TemplateError(msg: String) : Exception(msg)
 
-    /** A part of a template: an action, or a text with its bytes. */
-    private class Token(val isAction: Boolean, val text: Str)
+    /** A part of a template: an action, or a text with its bytes. [offset] is the index of the [text] in the template. */
+    private class Token(val isAction: Boolean, val text: Str, val offset: Int)
 
     private fun tokenize(template: Str): List<Token> {
         val t = template.value
@@ -25,7 +26,7 @@ internal object GoTemplate {
         var i = 0
         while (i < t.length) {
             val open = t.indexOf("{{", i)
-            if (open < 0) { out += Token(false, template.textRange(i, t.length)); break }
+            if (open < 0) { out += Token(false, template.textRange(i, t.length), i); break }
             var text = t.substring(i, open)
             val close = t.indexOf("}}", open)
             if (close < 0) throw TemplateError("unclosed action")
@@ -33,14 +34,16 @@ internal object GoTemplate {
             if (inner.startsWith("-")) { text = text.trimEnd(); inner = inner.substring(1) }
             var after = close + 2
             if (inner.endsWith("-")) { inner = inner.dropLast(1); while (after < t.length && t[after].isWhitespace()) after++ }
-            if (text.isNotEmpty()) out += Token(false, template.textRange(i, i + text.length))
-            if (!inner.trim().startsWith("/*")) out += Token(true, Str(inner.trim()))
+            if (text.isNotEmpty()) out += Token(false, template.textRange(i, i + text.length), i)
+            val unmarked = t.substring(open + 2, close).removePrefix("-")
+            val start = close - unmarked.length + (unmarked.length - unmarked.trimStart().length)
+            if (!inner.trim().startsWith("/*")) out += Token(true, Str(inner.trim()), start)
             i = after
         }
         return out
     }
 
-    private fun parseNodes(toks: List<Token>, pos: IntArray, stop: Set<String>): Pair<List<Node>, String?> {
+    private fun parseNodes(template: String, toks: List<Token>, pos: IntArray, stop: Set<String>): Pair<List<Node>, String?> {
         val out = ArrayList<Node>()
         while (pos[0] < toks.size) {
             val token = toks[pos[0]++]
@@ -53,19 +56,27 @@ internal object GoTemplate {
                     var rest = s.removePrefix("range").trim()
                     var vars = emptyList<String>()
                     if (rest.contains(":=")) { vars = rest.substringBefore(":=").split(',').map { it.trim() }; rest = rest.substringAfter(":=").trim() }
-                    val (body, end) = parseNodes(toks, pos, setOf("end", "else"))
-                    val elseBody = if (end == "else") parseNodes(toks, pos, setOf("end")).first else emptyList()
-                    out += Range(vars, rest, body, elseBody)
+                    val at = position(template, token.offset + s.lastIndexOf(rest))
+                    val (body, end) = parseNodes(template, toks, pos, setOf("end", "else"))
+                    val elseBody = if (end == "else") parseNodes(template, toks, pos, setOf("end")).first else emptyList()
+                    out += Range(vars, rest, at, body, elseBody)
                 }
                 word == "if" || word == "with" -> {
-                    val (body, end) = parseNodes(toks, pos, setOf("end", "else"))
-                    val elseBody = if (end == "else") parseNodes(toks, pos, setOf("end")).first else emptyList()
+                    val (body, end) = parseNodes(template, toks, pos, setOf("end", "else"))
+                    val elseBody = if (end == "else") parseNodes(template, toks, pos, setOf("end")).first else emptyList()
                     out += If(s.removePrefix(word).trim(), body, elseBody, word == "with")
                 }
                 else -> out += Action(s)
             }
         }
         return out to null
+    }
+
+    /** The position of the index [offset] in [template] as Go's errors give it: the line, and the bytes before it in its line. */
+    private fun position(template: String, offset: Int): String {
+        val lineStart = template.lastIndexOf('\n', offset - 1) + 1
+        val line = 1 + template.substring(0, offset).count { it == '\n' }
+        return "$line:${template.substring(lineStart, offset).toByteArray(Charsets.UTF_8).size}"
     }
 
     private object Missing
@@ -149,6 +160,8 @@ internal object GoTemplate {
                     is Arr -> v.items.mapIndexed { i, x -> Num(i) as Value to x }
                     is SetV -> v.mapIndexed { i, x -> Num(i) as Value to x }
                     is Obj -> v.entries.map { it.key to it.value }
+                    // As in Go, a missing value or null is a range over nothing, and a scalar is an error.
+                    is Str, is Num, is Bool -> throw TemplateError("template: template:${n.at}: executing \"template\" at <${n.pipe}>: range can't iterate over ${show(v)}")
                     else -> emptyList()
                 }
                 if (items.isEmpty()) exec(n.elseBody, sc, sb)
@@ -166,7 +179,7 @@ internal object GoTemplate {
 
     fun render(template: Str, data: Obj): Str {
         val toks = tokenize(template)
-        val (nodes, _) = parseNodes(toks, intArrayOf(0), emptySet())
+        val (nodes, _) = parseNodes(template.value, toks, intArrayOf(0), emptySet())
         val out = ArrayList<Str>()
         exec(nodes, Scope(data, mapOf("$" to data)), out)
         return Str.join(out)

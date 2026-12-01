@@ -1,0 +1,26 @@
+# The range action of strings.render_template over a scalar is an error, as in Go.
+# The expected results come from OPA 1.23.0.
+cases:
+- note: "rendertemplate/a range over a number"
+  query: "x := strings.render_template(\"{{.a}} and {{range .xs}}{{.}}{{end}}\", {\"xs\": 3})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "strings.render_template: template: template:1:19: executing \"template\" at <.xs>: range can't iterate over 3"
+- note: "rendertemplate/a range over a string in the second line"
+  query: "x := strings.render_template(\"é\\n  {{- range $i, $v := .xs }}{{.}}{{end}}\", {\"xs\": \"ab\"})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "strings.render_template: template: template:2:22: executing \"template\" at <.xs>: range can't iterate over ab"
+- note: "rendertemplate/a range over a boolean"
+  query: "x := strings.render_template(\"{{range .xs}}{{.}}{{end}}\", {\"xs\": true})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "strings.render_template: template: template:1:8: executing \"template\" at <.xs>: range can't iterate over true"
+- note: "rendertemplate/a range over null is empty"
+  query: "x := strings.render_template(\"{{range .xs}}{{.}}{{else}}none{{end}}\", {\"xs\": null})"
+  strict_error: true
+  want_result: [{"x": "none"}]
+- note: "rendertemplate/a range over a missing key is empty"
+  query: "x := strings.render_template(\"{{range .ys}}{{.}}{{else}}none{{end}}\", {\"xs\": 1})"
+  strict_error: true
+  want_result: [{"x": "none"}]
