@@ -109,10 +109,14 @@ internal class LocalVars private constructor() {
         }
     }
 
-    /** The vars of a function parameter are args. A var that occurs two times in the parameters is one arg. */
+    /**
+     * The vars of a function parameter are args. A var that occurs two times in the parameters is one arg. As in OPA
+     * (`rewriteLocalArgVars`), the vars of a ref are args too, also its head: `input` in `f(input.k)` is an arg.
+     */
     private fun declareArgs(t: Term) {
         when (t) {
             is Var -> if (!t.isWildcard) lookup(t.name)?.let { it.used = true } ?: run { scopes.last()[t.name] = Name(Occurrence.ARG) }
+            is Ref -> (listOf(t.head) + t.path).forEach { declareArgs(it) }
             is ArrayTerm -> t.items.forEach { declareArgs(it) }
             is ObjectTerm -> t.entries.forEach { declareArgs(it.second) }
             else -> {}

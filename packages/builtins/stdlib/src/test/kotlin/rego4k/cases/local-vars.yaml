@@ -175,3 +175,39 @@ cases:
   query: "true"
   want_error_code: rego_compile_error
   want_error: "declared var i unused"
+- note: "localvars/the head of a ref in an arg is an arg"
+  modules:
+  - |
+    package p
+
+    h(x.k) := 1 if { x := 1 }
+  query: "true"
+  want_error_code: rego_compile_error
+  want_error: "arg x redeclared"
+- note: "localvars/a var in the path of a ref in an arg is an arg"
+  modules:
+  - |
+    package p
+
+    h(y[x]) := 1 if { x := 1 }
+  query: "true"
+  want_error_code: rego_compile_error
+  want_error: "arg x redeclared"
+- note: "localvars/input at the head of a ref in an arg is an arg"
+  modules:
+  - |
+    package p
+
+    h(input.k) := 1 if { input := 1 }
+  query: "true"
+  want_error_code: rego_compile_error
+  want_error: "arg input redeclared"
+- note: "localvars/input at the head of a ref in an arg is an unsafe arg"
+  modules:
+  - |
+    package p
+
+    h(input.k) := 1 if { true }
+  query: "true"
+  want_error_code: rego_unsafe_var_error
+  want_error: "var input is unsafe"
