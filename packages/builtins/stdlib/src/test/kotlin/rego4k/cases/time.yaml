@@ -138,3 +138,23 @@ cases:
   query: "x := [time.format([1700000000000000000, \"EST\", \"MST\"]), time.format([1700000000000000000, \"UTC\", \"MST\"]), time.format([1700000000000000000, \"Etc/GMT+3\", \"MST\"])]"
   want_result:
   - x: ["EST", "UTC", "-03"]
+- note: "time/a zone name with a NUL byte is an invalid argument of the system call"
+  query: "x := time.date([0, \"a\\u0000\"])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.date: invalid argument"
+- note: "time/a zone name with two dots is not a valid location name"
+  query: "x := time.clock([0, \"a..b\"])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.clock: time: invalid location name"
+- note: "time/a zone name that starts with a backslash is not a valid location name"
+  query: "x := time.weekday([0, \"\\\\a\"])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.weekday: time: invalid location name"
+- note: "time/a zone name that starts with a slash is not a valid location name"
+  query: "x := time.date([0, \"/etc/localtime\"])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.date: time: invalid location name"

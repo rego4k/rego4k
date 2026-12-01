@@ -484,10 +484,16 @@ internal object GoTime {
         return zoneOffset(off, if (off % 3600 == 0) "-07" else "-0700")
     }
 
-    /** The zone of a name, as Go's `time.LoadLocation` gives it. `Local` is the zone of the JVM. */
-    fun zone(name: String): ZoneId = when (name) {
-        "", "UTC" -> ZoneOffset.UTC
-        "Local" -> ZoneId.systemDefault()
+    /**
+     * The zone of a name, as Go's `time.LoadLocation` gives it. `Local` is the zone of the JVM.
+     * Go rejects a name with `..` or a name that starts with a slash before it opens a file. The system call to open a
+     * file with a NUL byte in its name fails with "invalid argument".
+     */
+    fun zone(name: String): ZoneId = when {
+        name == "" || name == "UTC" -> ZoneOffset.UTC
+        name == "Local" -> ZoneId.systemDefault()
+        ".." in name || name.startsWith('/') || name.startsWith('\\') -> throw BuiltinException("time: invalid location name")
+        '\u0000' in name -> throw BuiltinException("invalid argument")
         else -> fixedZones[name] ?: try { ZoneId.of(name) } catch (e: Exception) { throw BuiltinException("unknown time zone $name") }
     }
 
