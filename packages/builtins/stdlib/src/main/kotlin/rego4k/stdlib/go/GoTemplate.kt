@@ -1,23 +1,31 @@
 package rego4k.stdlib.go
 
 import rego4k.values.*
+import rego4k.stdlib.codepoints.textRange
 
-/** A subset of Go's `text/template`. It is sufficient for `strings.render_template`. */
+/**
+ * A subset of Go's `text/template`. It is sufficient for `strings.render_template`. As in Go, the text between the
+ * actions keeps its bytes, and an action reads the text of the template.
+ */
 internal object GoTemplate {
     private sealed interface Node
-    private data class Text(val s: String) : Node
+    private data class Text(val s: Str) : Node
     private data class Action(val pipe: String) : Node
     private data class Range(val vars: List<String>, val pipe: String, val body: List<Node>, val elseBody: List<Node>) : Node
     private data class If(val pipe: String, val body: List<Node>, val elseBody: List<Node>, val with: Boolean) : Node
 
     class TemplateError(msg: String) : Exception(msg)
 
-    private fun tokenize(t: String): List<Pair<Boolean, String>> {
-        val out = ArrayList<Pair<Boolean, String>>()
+    /** A part of a template: an action, or a text with its bytes. */
+    private class Token(val isAction: Boolean, val text: Str)
+
+    private fun tokenize(template: Str): List<Token> {
+        val t = template.value
+        val out = ArrayList<Token>()
         var i = 0
         while (i < t.length) {
             val open = t.indexOf("{{", i)
-            if (open < 0) { out += false to t.substring(i); break }
+            if (open < 0) { out += Token(false, template.textRange(i, t.length)); break }
             var text = t.substring(i, open)
             val close = t.indexOf("}}", open)
             if (close < 0) throw TemplateError("unclosed action")
@@ -25,18 +33,19 @@ internal object GoTemplate {
             if (inner.startsWith("-")) { text = text.trimEnd(); inner = inner.substring(1) }
             var after = close + 2
             if (inner.endsWith("-")) { inner = inner.dropLast(1); while (after < t.length && t[after].isWhitespace()) after++ }
-            if (text.isNotEmpty()) out += false to text
-            if (!inner.trim().startsWith("/*")) out += true to inner.trim()
+            if (text.isNotEmpty()) out += Token(false, template.textRange(i, i + text.length))
+            if (!inner.trim().startsWith("/*")) out += Token(true, Str(inner.trim()))
             i = after
         }
         return out
     }
 
-    private fun parseNodes(toks: List<Pair<Boolean, String>>, pos: IntArray, stop: Set<String>): Pair<List<Node>, String?> {
+    private fun parseNodes(toks: List<Token>, pos: IntArray, stop: Set<String>): Pair<List<Node>, String?> {
         val out = ArrayList<Node>()
         while (pos[0] < toks.size) {
-            val (isAction, s) = toks[pos[0]++]
-            if (!isAction) { out += Text(s); continue }
+            val token = toks[pos[0]++]
+            if (!token.isAction) { out += Text(token.text); continue }
+            val s = token.text.value
             val word = s.substringBefore(' ')
             when {
                 word in stop -> return out to s
@@ -123,12 +132,12 @@ internal object GoTemplate {
         return cur
     }
 
-    private fun exec(nodes: List<Node>, sc: Scope, sb: StringBuilder) {
+    private fun exec(nodes: List<Node>, sc: Scope, sb: MutableList<Str>) {
         for (n in nodes) when (n) {
-            is Text -> sb.append(n.s)
+            is Text -> sb += n.s
             is Action -> {
                 if (n.pipe.contains(":=")) continue
-                sb.append(show(evalPipe(n.pipe, sc)))
+                sb += Str(show(evalPipe(n.pipe, sc)))
             }
             is If -> {
                 val v = evalPipe(n.pipe, sc)
@@ -155,12 +164,12 @@ internal object GoTemplate {
         }
     }
 
-    fun render(template: String, data: Obj): String {
+    fun render(template: Str, data: Obj): Str {
         val toks = tokenize(template)
         val (nodes, _) = parseNodes(toks, intArrayOf(0), emptySet())
-        val sb = StringBuilder()
-        exec(nodes, Scope(data, mapOf("$" to data)), sb)
-        return sb.toString()
+        val out = ArrayList<Str>()
+        exec(nodes, Scope(data, mapOf("$" to data)), out)
+        return Str.join(out)
     }
 
 }

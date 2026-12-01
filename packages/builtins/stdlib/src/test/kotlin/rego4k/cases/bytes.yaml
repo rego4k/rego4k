@@ -255,3 +255,7 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "io.jwt.encode_sign_raw: missing or invalid 'alg' header: cannot parse JSON: cannot parse object: missing ',' after object value; unparsed tail: \"\\xff}\""
+- note: "bytes/strings.render_template keeps the bytes of the text between the actions"
+  query: 'x := [base64.encode(strings.render_template(hex.decode("ff7b7b2e617d7d"), {"a": "x"})), base64.encode(strings.render_template(concat("", ["{{\"", hex.decode("ff"), "\"}}"]), {}))]'
+  want_result:
+  - x: ["/3g=", "77+9"]
