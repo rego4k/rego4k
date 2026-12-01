@@ -92,8 +92,7 @@ internal object Tokens {
         return Arr(listOf(t.decodedHeader, payload, Str(sig.joinToString("") { "%02x".format(it) })))
     }
 
-    fun verifyWithKeys(jwt: String, keySrc: String, alg: String): Boolean {
-        val t = decodeJwt(jwt)
+    fun verifyWithKeys(t: Token, keySrc: String, alg: String): Boolean {
         val keys = try { Keys.keysFromCertOrJwk(keySrc) } catch (e: Keys.KeyError) { throw BuiltinException(e.message ?: "invalid key") }
         val sig = decodeSignature(t)
         decodeHeader(t)
@@ -209,7 +208,11 @@ internal object Tokens {
         return signingInput + "." + enc.encodeToString(sig)
     }
 
-    private fun verifyBuiltin(name: String, alg: String) = Builtin(name, Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args -> Bool(verifyWithKeys(args.str(0), args.str(1), alg)) }
+    /** A builtin that verifies a token with a public key. As OPA does, it decodes the token before it reads the key, operand 2. */
+    private fun verifyBuiltin(name: String, alg: String) = Builtin(name, Type.function(ScalarType.STRING, ScalarType.STRING, result = ScalarType.BOOLEAN)) { args ->
+        val token = decodeJwt(args.str(0))
+        Bool(verifyWithKeys(token, args.str(1), alg))
+    }
 
     val all: List<Builtin> = listOf(
         Builtin("io.jwt.decode", Type.function(ScalarType.STRING, result = ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), ScalarType.STRING), null))) { args -> decode(args.str(0)) },

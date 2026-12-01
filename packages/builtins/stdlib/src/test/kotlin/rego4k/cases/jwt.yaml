@@ -167,3 +167,27 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: invalid key type from JSON ()"
+- note: "io.jwt.verify_ps256/the token is checked before the type of the key"
+  query: "x := io.jwt.verify_ps256(\"abc\", input.k)"
+  input: {"k": 1}
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_ps256: encoded JWT had no period separators"
+- note: "io.jwt.verify_es256/a token with 2 sections is checked before the type of the key"
+  query: "x := io.jwt.verify_es256(\"a.b\", input.k)"
+  input: {"k": 1}
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_es256: encoded JWT must have 3 sections, found 2"
+- note: "io.jwt.verify_rs256/a key that is not a string"
+  query: "x := io.jwt.verify_rs256(\"a.b.c\", input.k)"
+  input: {"k": 1}
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "io.jwt.verify_rs256: operand 2 must be string but got number"
+- note: "io.jwt.verify_hs256/the type of the secret is checked before the token"
+  query: "x := io.jwt.verify_hs256(\"abc\", input.k)"
+  input: {"k": 1}
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "io.jwt.verify_hs256: operand 2 must be string but got number"

@@ -5,7 +5,6 @@
 # packages/builtins/stdlib/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
 # See .tools/fuzz/README.md.
 g1-1110/strict	ERROR_CODES	96aa8b445604
-g1-1137/strict	ERROR_CODES	5f91cfa51aa3
 g1-1210/strict	ERROR_CODES	8719f9b1c8aa
 g1-1362/in-rule	VALUES	e283ff74d623
 g1-1580/in-rule	VALUES	853c760cfa19
@@ -19,13 +18,10 @@ g1-1621/layout	VALUES	4ed79aaec9ab
 g1-1621/original	VALUES	4ed79aaec9ab
 g1-1621/strict	VALUES	4ed79aaec9ab
 g1-1621/withs-reversed	VALUES	4ed79aaec9ab
-g1-1733/strict	ERROR_CODES	d27e1a732624
 g1-1858/withs-reversed	VALUES	ba4b499d0fa2
 g1-2223/strict	OPA_ERROR	83861346e5bd
 g1-2365/strict	MESSAGES	c085544f5334
-g1-2444/strict	ERROR_CODES	2ef714022051
 g1-2469/strict	REGO4K_ERROR	bd8b066ada02
-g1-2550/strict	ERROR_CODES	7f7006a9a434
 g1-2611/in-rule	VALUES	2297154e3436
 g1-2611/layout	VALUES	2297154e3436
 g1-2611/original	VALUES	2297154e3436
@@ -61,7 +57,6 @@ g1-425/original	DUPLICATES	27da05a914a1
 g1-425/reversed	DUPLICATES	27da05a914a1
 g1-425/strict	DUPLICATES	27da05a914a1
 g1-425/swapped	DUPLICATES	27da05a914a1
-g1-4282/strict	ERROR_CODES	0915fa4b1f52
 g1-4360/in-rule	VALUES	5b9801c2b081
 g1-4360/layout	VALUES	5b9801c2b081
 g1-4360/original	VALUES	5b9801c2b081
