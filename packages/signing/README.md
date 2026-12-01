@@ -5,16 +5,18 @@ the same algorithms.
 
 ## Contents
 
-- `jws/`: `Jws`, a JWS in compact form, as OPA reads and writes it in `.signatures.json`. `SignatureAlgorithm`: the
-  13 algorithms of OPA's bundle signatures: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`,
-  `ES512`, `HS256`, `HS384`, `HS512` and `EdDSA` (Ed25519).
+- `algorithms/`: `SignatureAlgorithm`, the 13 algorithms of OPA's bundle signatures: `RS256`, `RS384`, `RS512`,
+  `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `HS256`, `HS384`, `HS512` and `EdDSA` (Ed25519).
+  `SignatureEncoding` gives the form of an ECDSA signature: `JWS` (`r` and `s` with a fixed length, for bundles) or
+  `DER` (for DSSE envelopes, as cosign uses).
+- `jws/`: `Jws`, a JWS in compact form, as OPA reads and writes it in `.signatures.json`.
 - `keys/`: `Pem`, which reads the PEM keys that OPA reads: PKCS#1, PKCS#8, SEC1, X.509 and certificates.
 - `encodings/`: `CanonicalJson`, the canonical JSON form that OPA hashes for a structured file of a signed bundle.
 - `errors/`: `SigningException`.
 
 ```kotlin
-val signature = SignatureAlgorithm.ES256.sign(File("private_key.pem").readText(), data)
-val valid = SignatureAlgorithm.ES256.verify(File("public_key.pem").readText(), data, signature)
+val signature = SignatureAlgorithm.ES256.sign(File("private_key.pem").readText(), data, SignatureEncoding.DER)
+val valid = SignatureAlgorithm.ES256.verify(File("public_key.pem").readText(), data, signature, SignatureEncoding.DER)
 ```
 
 ## Why it is a separate module

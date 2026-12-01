@@ -4,7 +4,8 @@ import rego4k.bundles.signing.config.BundleSigner
 import rego4k.bundles.signing.config.SigningConfig
 import rego4k.bundles.signing.files.FileInfo
 import rego4k.signing.jws.Jws
-import rego4k.signing.jws.SignatureAlgorithm
+import rego4k.signing.algorithms.SignatureAlgorithm
+import rego4k.signing.algorithms.SignatureEncoding
 import rego4k.values.*
 
 /**
@@ -22,6 +23,6 @@ object JwtSigner : BundleSigner {
             .let { if (config.keyId.isEmpty()) it else it.with(Str("kid"), Str(config.keyId)) }
         val claims = config.claims ?: if (config.keyId.isEmpty()) Obj.EMPTY else Obj.of("keyid" to Str(config.keyId))
         val payload = claims.with(Str("files"), Arr(files.map { it.toValue() }))
-        Jws.encode(header, payload) { algorithm.sign(config.key, it) }
+        Jws.encode(header, payload) { algorithm.sign(config.key, it, SignatureEncoding.JWS) }
     }
 }

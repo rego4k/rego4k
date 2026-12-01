@@ -1,4 +1,4 @@
-package rego4k.signing.jws
+package rego4k.signing.algorithms
 
 import rego4k.signing.errors.SigningException
 import rego4k.signing.keys.Der
@@ -18,7 +18,7 @@ import javax.crypto.spec.SecretKeySpec
  * The JWS algorithms that OPA supports for bundle signatures. Decision signing uses them too. Each one uses the JDK:
  * - `RS*`: RSA with PKCS#1 v1.5 padding.
  * - `PS*`: RSA with PSS padding. The salt has the length of the hash.
- * - `ES*`: ECDSA. A JWS holds `r` and `s` as two numbers of fixed length ([ecSize] bytes each), not as DER.
+ * - `ES*`: ECDSA. A JWS holds `r` and `s` as two numbers of fixed length ([ecSize] bytes each), not as DER. See [SignatureEncoding].
  * - `HS*`: HMAC with a secret. The key text is the secret.
  * - `EdDSA`: Ed25519. The signature has 64 bytes.
  *
@@ -31,24 +31,28 @@ enum class SignatureAlgorithm(private val bits: Int, private val family: Char, p
     HS256(256, 'H'), HS384(384, 'H'), HS512(512, 'H'),
     EdDSA(0, 'D');
 
-    /** The signature of [data] with the private key or the secret [key]. */
-    fun sign(key: String, data: ByteArray): ByteArray = when (family) {
+    /** The signature of [data] with the private key or the secret [key]. An ECDSA signature has the [encoding]. */
+    fun sign(key: String, data: ByteArray, encoding: SignatureEncoding): ByteArray = when (family) {
         'H' -> hmac(key, data)
         else -> signature().run {
             initSign(checkSize(Pem.privateKey(key), "failed to sign payload with $name"))
             update(data)
             val bytes = sign()
-            if (family == 'E') derToRaw(bytes) else bytes
+            if (family == 'E' && encoding == SignatureEncoding.JWS) derToRaw(bytes) else bytes
         }
     }
 
     /**
-     * True if [signature] is the signature of [data] for the public key, private key or secret [key].
-     * A signature that is not valid for the algorithm, for example an ECDSA signature with the wrong length, gives false.
+     * True if [signature] is the signature of [data] for the public key, private key or secret [key]. An ECDSA signature
+     * has the [encoding]. A signature that is not valid for the algorithm, for example an ECDSA signature with the wrong
+     * length, gives false.
      */
-    fun verify(key: String, data: ByteArray, signature: ByteArray): Boolean = when (family) {
+    fun verify(key: String, data: ByteArray, signature: ByteArray, encoding: SignatureEncoding): Boolean = when (family) {
         'H' -> MessageDigest.isEqual(hmac(key, data), signature)
-        'E' -> signature.size == 2 * ecSize && jdkVerify(key, data, rawToDer(signature))
+        'E' -> when (encoding) {
+            SignatureEncoding.JWS -> signature.size == 2 * ecSize && jdkVerify(key, data, rawToDer(signature))
+            SignatureEncoding.DER -> jdkVerify(key, data, signature)
+        }
         else -> jdkVerify(key, data, signature)
     }
 

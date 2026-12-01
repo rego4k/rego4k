@@ -6,7 +6,8 @@ import rego4k.bundles.signing.config.BundleVerifier
 import rego4k.bundles.signing.config.VerificationConfig
 import rego4k.bundles.signing.files.FileInfo
 import rego4k.signing.jws.Jws
-import rego4k.signing.jws.SignatureAlgorithm
+import rego4k.signing.algorithms.SignatureAlgorithm
+import rego4k.signing.algorithms.SignatureEncoding
 import rego4k.values.*
 
 /**
@@ -32,7 +33,7 @@ object JwtVerifier : BundleVerifier {
         val keyId = config.keyId.ifEmpty { (jws.header["kid"] as? Str)?.value.orEmpty() }.ifEmpty { payload.keyId }
         if (keyId.isEmpty()) throw BundleException("verification key ID is empty")
         val key = config.publicKeys[keyId] ?: throw BundleException("verification key corresponding to ID $keyId not found")
-        if (!SignatureAlgorithm.of(key.algorithm).verify(key.key, jws.signingInput, jws.signature)) {
+        if (!SignatureAlgorithm.of(key.algorithm).verify(key.key, jws.signingInput, jws.signature, SignatureEncoding.JWS)) {
             throw BundleException("failed to verify JWT signature")
         }
         if (payload.scope != config.scope.ifEmpty { key.scope }) throw BundleException("scope mismatch")

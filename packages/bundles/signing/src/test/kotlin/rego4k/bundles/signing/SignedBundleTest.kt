@@ -14,7 +14,8 @@ import rego4k.bundles.errors.BundleException
 import rego4k.bundles.signing.config.KeyConfig
 import rego4k.bundles.signing.config.SigningConfig
 import rego4k.bundles.signing.config.VerificationConfig
-import rego4k.signing.jws.SignatureAlgorithm
+import rego4k.signing.algorithms.SignatureAlgorithm
+import rego4k.signing.algorithms.SignatureEncoding
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
@@ -246,7 +247,7 @@ class SignedBundleTest {
     private fun signedWith(payload: String, signatureSuffix: String = ""): List<Pair<String, ByteArray>> {
         val encoder = Base64.getUrlEncoder().withoutPadding()
         val input = encoder.encodeToString("""{"alg":"HS256"}""".toByteArray()) + "." + encoder.encodeToString(payload.toByteArray())
-        val token = input + "." + encoder.encodeToString(SignatureAlgorithm.HS256.sign("secret", input.toByteArray())) + signatureSuffix
+        val token = input + "." + encoder.encodeToString(SignatureAlgorithm.HS256.sign("secret", input.toByteArray(), SignatureEncoding.JWS)) + signatureSuffix
         return listOf("p.rego" to policy, SignedBundle.SIGNATURES_FILE to """{"signatures": ["$token"]}""".toByteArray())
     }
 
