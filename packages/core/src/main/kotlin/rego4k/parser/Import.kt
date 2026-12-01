@@ -15,6 +15,7 @@ import rego4k.parser.grammar.identifier
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
+import rego4k.parser.grammar.tokenAt
 import rego4k.values.Str
 
 /**
@@ -26,7 +27,10 @@ internal val Grammar.importDecl: Parser<Import> by parser {
         val start = inOrder(keyword("import"), space).parse(input) ?: return@Parser null
         val path = refTerm.parse(start.nextInput) ?: return@Parser null
         val aliasStart = inOrder(space, keyword("as"), space).parse(path.nextInput)?.nextInput
-        val alias = aliasStart?.let { identifier.parse(it) }?.takeIf { it.payload != "contains" }
+        // As in OPA, a var must come after `as`: `import data.x as contains` is "unexpected contains keyword: expected var".
+        val alias = aliasStart?.let { at ->
+            identifier.parse(at)?.takeIf { it.payload != "contains" } ?: throw error(at.offset, "unexpected ${tokenAt(at.offset)}: expected var")
+        }
         val end = alias?.nextInput ?: path.nextInput
         val decl = Import(path.payload, alias?.payload, Span(input.offset, end.offset), location(input.offset))
         checkImport(decl, start.nextInput.offset, alias?.let { aliasStart.offset })
@@ -41,13 +45,16 @@ private val LOGIC_IMPORTS = setOf("future.keywords", "future.keywords.and", "fut
 /** The keywords that `import future.keywords.x` can import, as OPA lists them. */
 private val FUTURE_KEYWORDS = listOf("and", "contains", "every", "if", "in", "not", "or")
 
-/** Throws OPA's parse error if [decl] is not a valid import. [at] is the offset of the path, [aliasAt] of the alias. */
+/**
+ * Throws OPA's parse error if [decl] is not a valid import. [at] is the offset of the path, [aliasAt] of the alias.
+ * As in OPA, an error of one key of the path is at the key.
+ */
 private fun Grammar.checkImport(decl: Import, at: Int, aliasAt: Int?) {
     fun reject(message: String, offset: Int = at): Nothing = throw error(offset, message)
     val root = (decl.path.head as Var).name
     if (root !in setOf("data", "input", "future", "rego"))
         reject("unexpected import path, must begin with one of: {data, future, input, rego}, got: $root (hint: if this is unexpected, try updating OPA)")
-    decl.path.path.firstOrNull { !(it is Scalar && it.value is Str) }?.let { reject("unexpected ${it.typeName} token: expecting string") }
+    decl.path.path.firstOrNull { !(it is Scalar && it.value is Str) }?.let { reject("unexpected ${it.typeName} token: expecting string", offset(it.location!!)) }
     val keys = decl.path.path.map { ((it as Scalar).value as Str).value }
     when (root) {
         "future" -> {
@@ -64,7 +71,7 @@ private fun Grammar.checkImport(decl: Import, at: Int, aliasAt: Int?) {
                 reject("unexpected import alias, must not be a reserved name, got: ${decl.alias}", aliasAt!!)
             val last = keys.lastOrNull() ?: root
             if (decl.alias == null && last in RegoParser.KEYWORDS)
-                reject("unexpected import path, must not end with a keyword, got: $last (hint: import a different path or use an alias)")
+                reject("unexpected import path, must not end with a keyword, got: $last (hint: import a different path or use an alias)", offset((decl.path.path.lastOrNull() ?: decl.path.head).location!!))
         }
     }
 }

@@ -43,6 +43,49 @@ internal fun Grammar.tokenAt(offset: Int): String? {
     }
 }
 
+/**
+ * The start of the token of OPA's scanner that reads the character at [offset] of [s]. The scanner reads one character
+ * after each token. Thus this is the token that holds the character before [offset]. Each whitespace character is a token.
+ * OPA gives the error of a character, for example a null character, at the start of this token.
+ * A template string is one token here. OPA reads it in more than one token.
+ */
+internal fun scannedTokenStart(s: String, offset: Int): Int {
+    var start = 0
+    while (start < offset) {
+        val end = tokenEnd(s, start)
+        if (offset <= end) return start
+        start = end
+    }
+    return offset
+}
+
+/** The end of the token of OPA's scanner that starts at [start] of [s]. */
+private fun tokenEnd(s: String, start: Int): Int {
+    val c = s[start]
+    val next = s.getOrNull(start + 1)
+    fun after(i: Int) = minOf(i + 1, s.length)
+    return when {
+        c == '#' -> s.indexOf('\n', start).let { if (it < 0) s.length else it }
+        c == '`' -> after(s.indexOf('`', start + 1).let { if (it < 0) s.length else it })
+        c == '$' && next == '`' -> after(s.indexOf('`', start + 2).let { if (it < 0) s.length else it })
+        c == '"' -> stringEnd(s, start + 1)
+        c == '$' && next == '"' -> stringEnd(s, start + 2)
+        isIdentStart(c) -> (start + 1 until s.length).firstOrNull { !isIdentPart(s[it]) } ?: s.length
+        c in '0'..'9' -> (start + 1 until s.length).firstOrNull { i ->
+            val d = s[i]
+            !(d in '0'..'9' || d == '.' || d == 'e' || d == 'E' || ((d == '+' || d == '-') && s[i - 1] in "eE"))
+        } ?: s.length
+        else -> start + (OPERATOR_TOKENS.firstOrNull { (symbol, _) -> s.startsWith(symbol, start) }?.first?.length ?: 1)
+    }
+}
+
+/** The end of a string whose text starts at [i]: after the closing `"`, or at the end of the line. */
+private fun stringEnd(s: String, i: Int): Int {
+    var j = i
+    while (j < s.length && s[j] != '"' && s[j] != '\n') j += if (s[j] == '\\') 2 else 1
+    return if (j < s.length && s[j] == '"') j + 1 else minOf(j, s.length)
+}
+
 /** The operators and the punctuation of OPA's scanner, with their names. A longer symbol comes before its prefix. */
 private val OPERATOR_TOKENS = listOf(
     ":=" to "assign", "==" to "equal", "!=" to "neq", ">=" to "gte", "<=" to "lte",

@@ -61,3 +61,38 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: unexpected eof token: expected identifier"
+- note: "parse-errors/a null character in a comment is at the start of the comment"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := 1 # ab\\u0000c\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: illegal null character\n\tr := 1 # ab\u0000c\n\t       ^"
+- note: "parse-errors/a byte-order mark in a comment is at the start of the comment"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := 1 # ab\\ufeffc\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: illegal byte-order mark\n\tr := 1 # ab\ufeffc\n\t       ^"
+- note: "parse-errors/a null character after a space is at the space, and the caret goes back over it"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := 1 \\u0000\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: illegal null character\n\tr := 1 \u0000\n\t     ^"
+- note: "parse-errors/a key of an import that is not a string is at the key"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nimport data.x.y[\\\"z\\\"][x]\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected var token: expecting string\n\timport data.x.y[\"z\"][x]\n\t                     ^"
+- note: "parse-errors/an import that ends with a keyword is at the keyword"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nimport data.x.if\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected import path, must not end with a keyword, got: if (hint: import a different path or use an alias)\n\timport data.x.if\n\t              ^"
+- note: "parse-errors/a keyword after as in an import needs a var"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nimport data.x as contains\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected contains keyword: expected var\n\timport data.x as contains\n\t                 ^"
+- note: "parse-errors/a number after as in an import needs a var"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nimport data.x as 1\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected number token: expected var\n\timport data.x as 1\n\t                 ^"
