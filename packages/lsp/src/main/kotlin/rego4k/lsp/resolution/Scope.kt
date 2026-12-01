@@ -1,23 +1,33 @@
 package rego4k.lsp.resolution
 
 /**
- * A scope of local vars: the args of a rule, a rule body, the body of a comprehension or the body of `every`.
- * The [parent] is the scope around it. Two scopes are equal only if they are the same object.
+ * A scope of local vars: the args of a rule, the head of a rule, a rule body, the body of a comprehension or the body
+ * of `every`. The [parent] is the scope around it. Two scopes are equal only if they are the same object.
  *
  * ```rego
- * f(x) := y if {                  # the args scope: x
- *     y := [z | some z in x]      # the body scope (parent: the args scope): y. The comprehension scope (parent: the body scope): z
+ * f(x) := y if {                  # the args scope: x. The head scope (parent: the args scope): y
+ *     y := [z | some z in x]      # the body scope (parent: the head scope). The comprehension scope (parent: the body scope): z
  * }
  * ```
+ *
+ * The vars of the head of a rule are vars of each body of the rule, for example `x` in `p contains x if { x := 1 } { x := 2 }`.
+ * Thus a body ([isRuleBody]) declares a var of the head in the head scope, its [parent]. A var that only the body has
+ * stays in the body.
  */
-internal class Scope(private val parent: Scope?) {
+internal class Scope(private val parent: Scope?, private val isRuleBody: Boolean = false) {
     /** The names that the scope declares: with `:=`, with `some`, as args, or as the key and the value of `every`. */
-    val declared = HashSet<String>()
+    private val declared = HashSet<String>()
 
     /** The names of the vars in the scope itself, not in a nested scope. */
     val occurring = HashSet<String>()
 
     private val localVars = HashMap<String, Target.LocalVar>()
+
+    /** Declares the var [name] in this scope, or in the head scope if this scope is a rule body and the head has the var. */
+    fun declare(name: String) {
+        val head = parent?.takeIf { isRuleBody && name in it.occurring }
+        (head ?: this).declared += name
+    }
 
     /** The target of the local var [name] of this scope. */
     fun localVar(name: String): Target.LocalVar = localVars.getOrPut(name) { Target.LocalVar(name) }

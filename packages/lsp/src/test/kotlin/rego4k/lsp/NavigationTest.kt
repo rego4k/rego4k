@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import rego4k.lsp.sessions.LspSession
 import rego4k.lsp.sessions.Workspaces
 import rego4k.lsp.sessions.Workspaces.APP
 import rego4k.lsp.sessions.Workspaces.LIB
@@ -99,6 +100,22 @@ class NavigationTest {
             setOf(inApp("allow", 0), inApp("allow", 1), inApp("allow", 2), inApp("allow", 3)),
             session.references(APP, position(app, "not allow", offset = 4)).toSet(),
         )
+    }
+
+    @Test
+    fun `the head var of a rule with more bodies has one occurrence and goes to its declaration in each body`() = LspSession().use { session ->
+        val uri = "file:///ws/more.rego"
+        val text = "package more\n\nq contains x if {\n    x := 1\n    y := x\n} {\n    x := 2\n    y := x\n} {\n    some x in [3]\n}\n"
+        session.open(uri, text)
+        fun at(snippet: String, occurrence: Int = 0) = Location(uri, Range(position(text, snippet, occurrence), position(text, snippet, occurrence, 1)))
+        val head = position(text, "x if")
+        assertEquals(listOf(at("x := 1"), at("x := 2"), at("x in")), session.definitions(uri, head))
+        assertEquals(
+            listOf(at("x if"), at("x := 1"), at("x\n", 0), at("x := 2"), at("x\n", 1), at("x in")),
+            session.references(uri, head).sortedWith(compareBy({ it.range.start.line }, { it.range.start.character })),
+        )
+        // A var of one body that is not in the head is a different var in each body.
+        assertEquals(listOf(at("y :=", 0)), session.references(uri, position(text, "y :=", 0)))
     }
 
     @Test

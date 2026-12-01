@@ -29,14 +29,21 @@ import java.util.Collections
 import java.util.IdentityHashMap
 
 /**
- * The [Occurrence]s of the names in the head and in the bodies of one rule and its `else` branches.
+ * The [Occurrence]s of the names in the head and in the bodies of one rule: its body, its [moreBodies]
+ * (`p if { a } { b }`), and its `else` branches. The walk visits the head one time, so each name of the head has one occurrence.
  *
  * The walk has two steps, because a var in a body can come before its declaration in a nested scope, for example
  * `[x | x := 1]`:
  * 1. Walk the rule. Make the [Scope]s, collect their declarations, and record each use of a var.
  * 2. Resolve each use: a local var of a scope, a global with a data path, or a builtin.
  */
-internal class RuleOccurrences(private val file: SourceFile, private val globals: Globals, rule: Rule, private val path: List<String>) {
+internal class RuleOccurrences(
+    private val file: SourceFile,
+    private val globals: Globals,
+    rule: Rule,
+    moreBodies: List<Body>,
+    private val path: List<String>,
+) {
     /**
      * A var in the source, in its [scope]. [keys] are the keys of the ref that it is the head of. [call] is the ref that
      * names a function: the operator of a call, or the target of `with`. Such a ref is never a local var.
@@ -119,11 +126,11 @@ internal class RuleOccurrences(private val file: SourceFile, private val globals
     init {
         val args = Scope(null)
         rule.head.args?.forEach { declare(it, args); term(it, args) }
-        val bodyScope = Scope(args)
-        rule.head.ref.path.forEach { term(it, bodyScope) }
-        listOfNotNull(rule.head.key, rule.head.value).forEach { term(it, bodyScope) }
+        val headScope = Scope(args)
+        rule.head.ref.path.forEach { term(it, headScope) }
+        listOfNotNull(rule.head.key, rule.head.value).forEach { term(it, headScope) }
         if (rule is Rule.Defined) {
-            body(rule.body, bodyScope)
+            (listOf(rule.body) + moreBodies).forEach { body(it, Scope(headScope, isRuleBody = true)) }
             generateSequence(rule.elseRule) { it.elseRule }.forEach { branch ->
                 val branchScope = Scope(args)
                 branch.location?.let { found += Occurrence(file.uri, file.range(it), Target.DataPath(path), declaration = false) }
@@ -159,7 +166,7 @@ internal class RuleOccurrences(private val file: SourceFile, private val globals
         val pending = ArrayDeque(listOf(t))
         while (pending.isNotEmpty()) {
             when (val next = pending.removeLast()) {
-                is Var -> if (!next.isWildcard) { scope.declared += next.name; declarations += next }
+                is Var -> if (!next.isWildcard) { scope.declare(next.name); declarations += next }
                 is ArrayTerm -> pending += next.items
                 is ObjectTerm -> pending += next.entries.map { it.second }
                 else -> {}

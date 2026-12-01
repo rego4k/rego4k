@@ -1,7 +1,9 @@
 package rego4k.lsp.resolution
 
 import org.eclipse.lsp4j.Range
+import rego4k.ast.Body
 import rego4k.ast.Module
+import rego4k.ast.Rule
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
@@ -38,15 +40,17 @@ internal class ModuleNames(private val file: SourceFile, module: Module, globals
                 occurrences += Occurrence(file.uri, aliasRange, Target.DataPath(staticPath(import.path)!!), declaration = false)
             }
         }
+        // A rule of a more body (`p if { a } { b }`) has no span. It comes after the rule with the first body, and has its head.
+        val statements = mutableListOf<Pair<Rule, MutableList<Body>>>()
         module.rules.forEach { rule ->
+            if (rule.span != null) statements += rule to mutableListOf() else statements.last().second += (rule as Rule.Defined).body
+        }
+        statements.forEach { (rule, moreBodies) ->
             val rulePath = globals.packagePath + staticPath(rule.head.ref)!!
-            // A more body of a rule (`p if { a } { b }`) has no span. It has the head of the rule before it, which has the definition.
-            if (rule.span != null) {
-                val head = path(rule.head.ref, globals.packagePath, declaration = true)
-                occurrences += head
-                head.lastOrNull()?.let { definitions += Definition.Rule(file, rule, rulePath, it.range) }
-            }
-            occurrences += RuleOccurrences(file, globals, rule, rulePath).occurrences
+            val head = path(rule.head.ref, globals.packagePath, declaration = true)
+            occurrences += head
+            head.lastOrNull()?.let { definitions += Definition.Rule(file, rule, rulePath, it.range) }
+            occurrences += RuleOccurrences(file, globals, rule, moreBodies, rulePath).occurrences
         }
     }
 

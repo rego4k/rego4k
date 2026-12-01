@@ -20,6 +20,9 @@ an LSP client can use it. It uses the parser and the compiler of rego4k, so its 
   - local vars, in their scope. A var in a comprehension or in `every` is a different var from a var with the same name outside it,
     unless the var outside it occurs first or is declared. A var that has the name of a rule refers to the rule, unless `:=`,
     `some` or the args of a function declare it.
+  - the vars of the head of a rule with more bodies, for example `x` in `p contains x if { x := 1 } { x := 2 }`. The var
+    of the head is the var of each body, so it goes to `x := 1` and to `x := 2`. A var that is not in the head is a
+    different var in each body.
   - the `else` keyword goes to its rule.
 - **Hover** on the same names:
   - a builtin: its signature with OPA's names of the args and of the result, and the types. The builtins come from the
@@ -28,6 +31,10 @@ an LSP client can use it. It uses the parser and the compiler of rego4k, so its 
     of its `# METADATA` blocks.
   - a package: its data path and the number of its modules.
 - **Document symbols** (the outline): the package of the file, with its rules and functions.
+  - Each rule statement is one entry. A rule with more bodies (`p if { a } { b }`) is one entry, and its range holds
+    all the bodies. Regal groups the rules by name: it gives one entry to `p`, with a child entry for each rule of `p`.
+    Thus Regal also does not give a body an entry next to the rules. An entry for each body next to the rules would
+    have a range inside the range of the first entry.
 
 The server reads the `.rego` files of the workspace folders when it starts. If the client can watch files, the server
 asks it for the changes to `.rego` files on the disk. The text of an open document replaces the text of the file.

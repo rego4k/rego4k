@@ -11,8 +11,8 @@ sealed interface Definition {
     val nameRange: Range
 
     /**
-     * A rule, with its `else` branches. The more bodies of a rule (`p if { a } { b }`) are rules of their own, with the
-     * same head and the same [nameRange].
+     * A rule, with its `else` branches and its more bodies (`p if { a } { b }`). The parser makes a rule for each more
+     * body, but the span of the first rule holds all the bodies. Thus the first rule is the one definition.
      */
     class Rule(override val file: SourceFile, val rule: rego4k.ast.Rule, override val path: List<String>, override val nameRange: Range) : Definition {
         /** The kind of the rule as text, for example `rule`, `default rule`, `multi-value rule` or `function`. */
