@@ -27,6 +27,16 @@ class SpanTest {
     private fun text(span: Span?) = source.substring(span!!.start, span.end)
 
     @Test
+    fun `each part of a rule head and of a package path has a location with its text`() {
+        val parsed = RegoParser.parseModule("package app.authz[\"x\"]\n\nusers.admin[name] := true if name := \"a\"\n")
+        val pkg = parsed.pkg
+        assertEquals(listOf("app.authz[\"x\"]", "app", "authz", "\"x\""), (listOf(pkg, pkg.head) + pkg.path).map { it.location!!.text.toString() })
+        val head = parsed.rules.single().head.ref
+        assertEquals(listOf("users.admin[name]", "users", "admin", "name"), (listOf(head, head.head) + head.path).map { it.location!!.text.toString() })
+        assertEquals(listOf(3, 1), listOf(head.head.location!!.row, head.head.location!!.col))
+    }
+
+    @Test
     fun `the span of the package declaration is the declaration only`() {
         assertEquals("package app", text(module.packageSpan))
     }

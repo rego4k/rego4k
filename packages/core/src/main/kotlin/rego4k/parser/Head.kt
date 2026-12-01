@@ -11,6 +11,7 @@ import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.ast.terms.at
 import rego4k.parser.terms.infixTerm
 import rego4k.parser.terms.term
 import rego4k.parser.grammar.Grammar
@@ -31,7 +32,7 @@ import rego4k.parser.grammar.token
  */
 internal val Grammar.headRef: Parser<Ref> by parser {
     val key = oneOf(
-        inOrder(char('.'), dotKey).map<_, Term> { (_, word) -> Scalar(Str(word)) },
+        inOrder(char('.'), located(dotKey.map { Scalar(Str(it)) })).map { (_, key) -> key },
         inOrder(char('['), space, term, space, keyEnd).map<_, Term> { (_, _, key, _, _) -> key },
     )
     val path = headPart(Parser { input ->
@@ -49,7 +50,8 @@ internal val Grammar.headRef: Parser<Ref> by parser {
         val after = name.nextInput.offset
         tokenAt(after)?.takeIf { it.removeSuffix(" token") in INFIX_OPERATORS }?.let { throw error(after, "unexpected $it") }
         val keys = path.parse(name.nextInput) ?: return@Parser null
-        Output(Ref(Var(name.payload), keys.payload), keys.nextInput)
+        val head = Var(name.payload).at(location(input.offset, after))
+        Output(Ref(head, keys.payload, location(input.offset, keys.nextInput.offset)), keys.nextInput)
     }
 }
 

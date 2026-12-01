@@ -162,7 +162,12 @@ private fun statementName(statement: Any) = when (statement) {
 
 /** `package a.b.c` or `package a["b"].c`. As in OPA, each part of the path can be a keyword: `package if`. */
 private val Grammar.packageDecl: Parser<Ref> by parser {
-    inOrder(keyword("package"), space, anyWord, zeroOrMore(packageKey)).map { (_, _, head, keys) -> Ref(Var(head), keys) }
+    val path = Parser { input ->
+        val head = located(anyWord.map { Var(it) }).parse(input) ?: return@Parser null
+        val keys = zeroOrMore(packageKey).parse(head.nextInput) ?: return@Parser null
+        Output(Ref(head.payload, keys.payload, location(input.offset, keys.nextInput.offset)), keys.nextInput)
+    }
+    inOrder(keyword("package"), space, path).map { (_, _, ref) -> ref }
 }
 
 /** `.name` or `[term]`. As in OPA, a term in brackets that is not a string is a parse error. */
@@ -174,7 +179,7 @@ private val Grammar.packageKey: Parser<Term> by parser {
         }
     }
     oneOf(
-        inOrder(char('.'), dotKey).map { (_, name) -> Scalar(Str(name)) },
+        inOrder(char('.'), located(dotKey.map { Scalar(Str(it)) })).map { (_, key) -> key },
         inOrder(char('['), space, key, space, token("]")).map { (_, _, t, _, _) -> t },
     )
 }
