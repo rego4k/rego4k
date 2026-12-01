@@ -3,6 +3,7 @@ package rego4k.stdlib.tokens
 import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ArrayType
+import rego4k.types.FunctionType
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.Base64
@@ -203,8 +204,14 @@ internal object Tokens {
         throw HeaderError(e.message ?: "cannot parse JSON")
     }
 
-    /** OPA's `commonBuiltinJWTEncodeSign`, with the checks in its order. */
-    fun encodeSign(headers: Str, payload: Str, jwk: Str): String {
+    /** The JWS algorithms whose signature uses a random value, so that two signatures of the same input differ. */
+    private val randomAlgorithms = setOf("PS256", "PS384", "PS512", "ES256", "ES384", "ES512")
+
+    /**
+     * OPA's `commonBuiltinJWTEncodeSign`, with the checks in its order. If [randomSignatures] is false, an algorithm of
+     * [randomAlgorithms] fails, because its signature is impure.
+     */
+    private fun encodeSign(headers: Str, payload: Str, jwk: Str, randomSignatures: Boolean): String {
         val keys = try { Jwk.parse(jwk) } catch (e: Keys.KeyError) { throw BuiltinException(e.message!!) }
         val key = keys.firstOrNull() ?: throw BuiltinException("no keys found in JWK set")
         val alg = try { headerString(headers, "alg") } catch (e: HeaderError) { throw BuiltinException("missing or invalid 'alg' header: ${e.message}") }
@@ -213,7 +220,13 @@ internal object Tokens {
         if ((typ == null || typ == "JWT") && !JsonReader.isValid(payload.value)) throw BuiltinException("type is JWT but payload is not JSON")
         val enc = Base64.getUrlEncoder().withoutPadding()
         val signingInput = enc.encodeToString(headers.bytes()) + "." + enc.encodeToString(payload.bytes())
-        val sig = try { Keys.sign(alg, key.signingKey(alg), signingInput.toByteArray()) } catch (e: Keys.KeyError) { throw BuiltinException(e.message!!) }
+        val sig = try {
+            val signingKey = key.signingKey(alg)
+            if (!randomSignatures && alg in randomAlgorithms) throw BuiltinException("JWS algorithm $alg signs with a random value: add Builtins.impure")
+            Keys.sign(alg, signingKey, signingInput.toByteArray())
+        } catch (e: Keys.KeyError) {
+            throw BuiltinException(e.message!!)
+        }
         return signingInput + "." + enc.encodeToString(sig)
     }
 
@@ -223,17 +236,30 @@ internal object Tokens {
         Bool(verifyWithKeys(token, args.strValue(1), alg))
     }
 
+    /**
+     * The builtins that sign a token. [randomSignatures] tells if they sign with the algorithms of [randomAlgorithms].
+     * [builtin] makes a builtin of the kind that [randomSignatures] gives.
+     */
+    private fun encoders(randomSignatures: Boolean, builtin: (String, FunctionType, (List<Value>) -> Value) -> Builtin) = listOf(
+        builtin("io.jwt.encode_sign_raw", Type.function("headers" to ScalarType.STRING, "payload" to ScalarType.STRING, "key" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args ->
+            Str(encodeSign(args.strValue(0), args.strValue(1), args.strValue(2), randomSignatures))
+        },
+        // As in OPA, an operand of any type becomes JSON. Only the type checker wants objects.
+        builtin("io.jwt.encode_sign", Type.function("headers" to Type.objectOf(ScalarType.STRING, Type.ANY), "payload" to Type.objectOf(ScalarType.STRING, Type.ANY), "key" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ScalarType.STRING)) { args ->
+            Str(encodeSign(Str(JsonWriter.write(args[0]).toString()), Str(JsonWriter.write(args[1]).toString()), Str(JsonWriter.write(args[2]).toString()), randomSignatures))
+        },
+    )
+
+    /** The pure builtins. They sign with `HS*`, `RS*` and `EdDSA`, and they fail with `ES*` and `PS*`. */
     val all: List<Builtin> = listOf(
         Builtin.Pure("io.jwt.decode", Type.function("jwt" to ScalarType.STRING, result = "output" to ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), ScalarType.STRING), null))) { args -> decode(args.str(0)) },
         Builtin.Pure("io.jwt.decode_verify", Type.function("jwt" to ScalarType.STRING, "constraints" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args -> decodeVerify(args.str(0), args.obj(1), timestamp) },
         Builtin.Pure("io.jwt.verify_hs256", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS256")) },
         Builtin.Pure("io.jwt.verify_hs384", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS384")) },
         Builtin.Pure("io.jwt.verify_hs512", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS512")) },
-        Builtin.Pure("io.jwt.encode_sign_raw", Type.function("headers" to ScalarType.STRING, "payload" to ScalarType.STRING, "key" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args -> Str(encodeSign(args.strValue(0), args.strValue(1), args.strValue(2))) },
-        // As in OPA, an operand of any type becomes JSON. Only the type checker wants objects.
-        Builtin.Pure("io.jwt.encode_sign", Type.function("headers" to Type.objectOf(ScalarType.STRING, Type.ANY), "payload" to Type.objectOf(ScalarType.STRING, Type.ANY), "key" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ScalarType.STRING)) { args ->
-            Str(encodeSign(Str(JsonWriter.write(args[0]).toString()), Str(JsonWriter.write(args[1]).toString()), Str(JsonWriter.write(args[2]).toString())))
-        },
-    ) + listOf("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512").map { verifyBuiltin("io.jwt.verify_${it.lowercase()}", it) } +
+    ) + encoders(randomSignatures = false) { name, type, fn -> Builtin.Pure(name, type) { args -> fn(args) } } + listOf("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512").map { verifyBuiltin("io.jwt.verify_${it.lowercase()}", it) } +
         verifyBuiltin("io.jwt.verify_eddsa", "EdDSA")
+
+    /** The impure builtins that sign a token. They replace the pure builtins, and they also sign with `ES*` and `PS*`. */
+    val impure = encoders(randomSignatures = true) { name, type, fn -> Builtin.Impure(name, type) { args -> fn(args) } }
 }

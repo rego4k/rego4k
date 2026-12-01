@@ -17,7 +17,7 @@ import java.io.File
 class BuiltinKindsTest {
     /** The impure builtins of OPA's library. `README.md` names each of them. */
     private val impure = setOf(
-        "rand.intn", "uuid.rfc4122", "http.send", "net.lookup_ip_addr", "opa.runtime",
+        "rand.intn", "uuid.rfc4122", "io.jwt.encode_sign", "io.jwt.encode_sign_raw", "http.send", "net.lookup_ip_addr", "opa.runtime",
         "time.parse_ns", "time.date", "time.clock", "time.weekday", "time.format", "time.add_date", "time.diff",
     )
 

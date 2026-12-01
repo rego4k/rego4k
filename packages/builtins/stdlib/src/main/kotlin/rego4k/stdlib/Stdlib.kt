@@ -71,6 +71,7 @@ private val stdlib by lazy {
 private val impure by lazy {
     Builtins.of(
         Numbers.impure +
+            Tokens.impure +
             Time.impure +
             Http.impure +
             Net.impure +
@@ -98,6 +99,9 @@ val Builtins.Companion.stdlib
  * They also replace the builtins of [stdlib] that read a zone: `time.parse_ns`, `time.date`, `time.clock`,
  * `time.weekday`, `time.format`, `time.add_date` and `time.diff`. The builtins of [stdlib] know only UTC and the fixed
  * offsets of a timestamp text. The builtins of [impure] also know the named zones, `Local` and the zone abbreviations.
+ *
+ * They also replace `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`. The builtins of [stdlib] sign with `HS*`, `RS*`
+ * and `EdDSA`. The builtins of [impure] also sign with `ES*` and `PS*`, whose signatures use a random value.
  */
 val Builtins.Companion.impure
     get() = rego4k.stdlib.impure
