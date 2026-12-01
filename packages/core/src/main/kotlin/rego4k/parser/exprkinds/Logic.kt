@@ -25,10 +25,15 @@ import rego4k.parser.grammar.token
 // The grammar of an expression when the module enables `and` and `or` (see `Grammar.logicOps`).
 // Precedence, from the lowest: `or`, `and`, `not`. Parentheses group. `{ ... }` is a [Block] operand.
 
-/** An expression with `and`, `or` and `not`, then zero or more `with` clauses. */
+/**
+ * An expression with `and`, `or` and `not`, then zero or more `with` clauses.
+ * As in OPA, `some` and `every` cannot be operands of `and`, `or` and `not`. They can only be a whole expression.
+ */
 internal val Grammar.logicExpr: Parser<Expr> by parser {
+    val quantifier = oneOf(some, every)
     Parser { input ->
-        val e = orExpr.parse(input) ?: return@Parser null
+        val e = quantifier.parse(input)?.let { Output(Expr(it.payload, location = location(input.offset)), it.nextInput) }
+            ?: orExpr.parse(input) ?: return@Parser null
         // As in OPA, `some x` without `in` cannot have `with` modifiers.
         val w = if (e.payload.kind is SomeDecl) Output(emptyList(), e.nextInput) else withs.parse(e.nextInput)!!
         Output(withWiths(e.payload, w.payload), w.nextInput)
@@ -62,7 +67,7 @@ private fun Grammar.logicChain(first: Parser<Expr>, operand: Parser<Expr>, word:
     }
 
 /**
- * One operand: `not operand`, `some ...`, `every ...`, a block `{ ... }`, a term expression, or `( expression )`.
+ * One operand: `not operand`, a block `{ ... }`, a term expression, or `( expression )`.
  * If [blockOnly] is false, a `{` starts a block only if `and` or `or` comes after it. Otherwise it is a set or an object.
  */
 private fun Grammar.operand(blockOnly: Boolean): Parser<Expr> = Parser { input ->
@@ -71,7 +76,6 @@ private fun Grammar.operand(blockOnly: Boolean): Parser<Expr> = Parser { input -
         val inner = negatedOperand.parse(not.nextInput) ?: return@Parser fail(not.nextInput, "expression")
         return@Parser Output(Expr(Not(inner.payload), location = loc), inner.nextInput)
     }
-    oneOf(some, every).parse(input)?.let { return@Parser Output(Expr(it.payload, location = loc), it.nextInput) }
     groupOrTermExpr(blockOnly, groups = true).parse(input)
 }
 

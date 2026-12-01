@@ -1,0 +1,50 @@
+# The expressions with `and` and `or` (`import rego.v2`). The expected results come from OPA 1.23.0.
+cases:
+- note: "logic/some cannot be the first operand of or"
+  modules:
+  - |
+    package p
+    import rego.v2
+    r if { some x in [] or true }
+  query: "true"
+  want_error_code: rego_parse_error
+- note: "logic/some cannot be the second operand of and"
+  modules:
+  - |
+    package p
+    import rego.v2
+    r if { true and some x in [1] }
+  query: "true"
+  want_error_code: rego_parse_error
+- note: "logic/every cannot be an operand of or"
+  modules:
+  - |
+    package p
+    import rego.v2
+    r if { every x in [1] { true } or true }
+  query: "true"
+  want_error_code: rego_parse_error
+- note: "logic/some cannot be in a group"
+  modules:
+  - |
+    package p
+    import rego.v2
+    r if { (some x in [1]) or true }
+  query: "true"
+  want_error_code: rego_parse_error
+- note: "logic/some can be in a block"
+  modules:
+  - |
+    package p
+    import rego.v2
+    r if { { some x in [1] } or false }
+  query: "x := data.p.r"
+  want_result: [{"x":true}]
+- note: "logic/some can be a whole expression"
+  modules:
+  - |
+    package p
+    import rego.v2
+    r contains x if { some x in [1, 2] }
+  query: "x := data.p.r"
+  want_result: [{"x":[1,2]}]
