@@ -39,7 +39,7 @@ internal suspend fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueCon
     val head = ref.head
     if (head is Var) {
         val bound = env[head.name]
-        if (bound != null) return walkPath(bound, ref.path, 0, ctx, env, k, false)
+        if (bound != null) return walkPath(bound, ref.path, 0, ctx, env, if (tracing == null) k else traceReads(tracing, ref.location, head.name, bound, ref.path, ctx, env, k), false)
         return evalRootRef(ref.location, head.name, ref.path, ctx, env, k)
     }
     return evalTerm(head, ctx, env) { walkPath(it, ref.path, 0, ctx, env, k, false) }
@@ -51,15 +51,18 @@ internal suspend fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueCon
  * the trace (see [traceReads]).
  */
 internal suspend fun Evaluator.evalRootRef(location: Location?, root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
-    val read = if (tracing == null) k else traceReads(tracing, location, root, path, ctx, env, k)
+    val read = if (tracing == null) k else traceReads(tracing, location, root, null, path, ctx, env, k)
     if (ctx.lazyOverrides.any { it.root == root }) return evalLazyRootRef(root, path, ctx, env, read)
     return readRootRef(root, path, ctx, env, read)
 }
 
-/** A continuation that gives the [TraceEvent.Read] of each value of the ref [root] [path], and then calls [k]. */
-private fun Evaluator.traceReads(tracing: Tracing, location: Location?, root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>) =
+/**
+ * A continuation that gives the [TraceEvent.Read] of each value of a ref, and then calls [k]. The ref has the head var
+ * [root] and the [path]. The [base] is the value of [root] if it is a local var, or null for `input` and `data`.
+ */
+private fun Evaluator.traceReads(tracing: Tracing, location: Location?, root: String, base: Value?, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>) =
     ValueContinuation<Value> { value ->
-        tracing.read(location, root, readKeys(tracing, path, ctx, env), value)
+        tracing.read(location, root, base, readKeys(tracing, path, ctx, env), value)
         k(value)
     }
 

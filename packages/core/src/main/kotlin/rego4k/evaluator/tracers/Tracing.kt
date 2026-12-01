@@ -38,8 +38,8 @@ internal class Tracing(private val tracer: Tracer) {
         }
     }
 
-    fun read(location: Location?, root: String, path: List<Value>, value: Value) {
-        if (mutes == 0) tracer.trace(TraceEvent.Read(depth, location, root, path, value))
+    fun read(location: Location?, root: String, base: Value?, path: List<Value>, value: Value) {
+        if (mutes == 0) tracer.trace(TraceEvent.Read(depth, location, root, base, path, value))
     }
 
     fun ruleValue(location: Location?, path: List<Value>, value: Value) {

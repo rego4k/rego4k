@@ -65,18 +65,28 @@ sealed interface TraceEvent {
     }
 
     /**
-     * A ref reads the [value] at [path] in the document [root] (`input` or `data`). For a ref with a var in its path,
-     * each value has a read, with its keys.
+     * A ref reads the [value] at [path] in the value of its head var [root]: `input`, `data` or a local var. For a ref
+     * with a var in its path, each value has a read, with its keys.
+     *
+     * For a local var, [base] is the value of the var. If the value came from the input, it is the same object as a
+     * part of the input. Thus a debugger can find the path of the read in the input. For `input` and `data`, [base]
+     * is null.
      *
      * A key of the ref can be a term that has no value of its own, for example the ref `input.user` in
      * `data.roles[input.user]`. Then the tracer evaluates the key again, with no events, to get its value. It does
      * this only for a ref into `input` or `data` with known keys, which gives the same value again. For another such
      * key, the [path] ends before the key.
+     *
+     * ```rego
+     * some u in input.users     # Read input.users = [{"name": "bob"}]
+     * u.name == "bob"           # Read u.name = "bob", with the base {"name": "bob"}: the object in input.users
+     * ```
      */
     data class Read(
         override val depth: Int,
         override val location: Location?,
         val root: String,
+        val base: Value?,
         val path: List<Value>,
         val value: Value,
     ) : TraceEvent {

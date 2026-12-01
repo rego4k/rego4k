@@ -5,12 +5,15 @@ Enter query
 | | | | Read input.items = [{"id": "a", "price": 5}, {"id": "b", "price": 50}]
 | | | Exit expr partial-rules.rego:7 some item in input.items {item: {"id": "a", "price": 5}}
 | | | Enter expr partial-rules.rego:8 item.price > 10
+| | | | Read item.price = 5
 | | | Fail expr partial-rules.rego:8 item.price > 10
 | | | Redo expr partial-rules.rego:7 some item in input.items
 | | | Exit expr partial-rules.rego:7 some item in input.items {item: {"id": "b", "price": 50}}
 | | | Enter expr partial-rules.rego:8 item.price > 10
+| | | | Read item.price = 50
 | | | Exit expr partial-rules.rego:8 item.price > 10 {item: {"id": "b", "price": 50}}
 | | | Enter expr partial-rules.rego:6 eq($term7, item.id)
+| | | | Read item.id = "b"
 | | | | Unify partial-rules.rego:6 eq($term7, item.id) {$term7: "b"}
 | | | Exit expr partial-rules.rego:6 eq($term7, item.id) {item: {"id": "b", "price": 50}, $term7: "b"}
 | | Exit rule partial-rules.rego:6  {item: {"id": "b", "price": 50}, $term7: "b"}
@@ -28,9 +31,11 @@ Enter query
 | | | | Read input.items = [{"id": "a", "price": 5}, {"id": "b", "price": 50}]
 | | | Exit expr partial-rules.rego:11 some item in input.items {item: {"id": "a", "price": 5}}
 | | | Enter expr partial-rules.rego:11 eq($term8, item.id)
+| | | | Read item.id = "a"
 | | | | Unify partial-rules.rego:11 eq($term8, item.id) {$term8: "a"}
 | | | Exit expr partial-rules.rego:11 eq($term8, item.id) {item: {"id": "a", "price": 5}, $term8: "a"}
 | | | Enter expr partial-rules.rego:11 eq($term9, item.price)
+| | | | Read item.price = 5
 | | | | Unify partial-rules.rego:11 eq($term9, item.price) {$term9: 5}
 | | | Exit expr partial-rules.rego:11 eq($term9, item.price) {item: {"id": "a", "price": 5}, $term8: "a", $term9: 5}
 | | Exit rule partial-rules.rego:11  {item: {"id": "a", "price": 5}, $term8: "a", $term9: 5}
@@ -43,9 +48,11 @@ Enter query
 | | | Redo expr partial-rules.rego:11 some item in input.items
 | | | Exit expr partial-rules.rego:11 some item in input.items {item: {"id": "b", "price": 50}}
 | | | Enter expr partial-rules.rego:11 eq($term8, item.id)
+| | | | Read item.id = "b"
 | | | | Unify partial-rules.rego:11 eq($term8, item.id) {$term8: "b"}
 | | | Exit expr partial-rules.rego:11 eq($term8, item.id) {item: {"id": "b", "price": 50}, $term8: "b"}
 | | | Enter expr partial-rules.rego:11 eq($term9, item.price)
+| | | | Read item.price = 50
 | | | | Unify partial-rules.rego:11 eq($term9, item.price) {$term9: 50}
 | | | Exit expr partial-rules.rego:11 eq($term9, item.price) {item: {"id": "b", "price": 50}, $term8: "b", $term9: 50}
 | | Exit rule partial-rules.rego:11  {item: {"id": "b", "price": 50}, $term8: "b", $term9: 50}
