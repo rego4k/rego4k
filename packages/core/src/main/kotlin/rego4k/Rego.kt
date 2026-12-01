@@ -29,10 +29,11 @@ import rego4k.types.Type
 class Rego(builtins: Builtins = Builtins.NONE) {
 
     /**
-     * The [builtins] and `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces a call of
-     * `rego.metadata.*` with the metadata of the rule. Thus these builtins run only in a query, where they give an error, as in OPA.
+     * The builtins of the engine: the [builtins] that you give, and `rego.metadata.chain` and `rego.metadata.rule`.
+     * In a rule, the compiler replaces a call of `rego.metadata.*` with the metadata of the rule.
+     * Thus these two builtins run only in a query, where they give an error, as in OPA.
      */
-    private val builtins = builtins + Builtins.of(
+    val builtins = builtins + Builtins.of(
         Builtin("rego.metadata.chain", Type.function(result = "chain" to Type.arrayOf(Type.ANY))) { outsideRule("rego.metadata.chain") },
         Builtin("rego.metadata.rule", Type.function(result = "output" to Type.ANY)) { outsideRule("rego.metadata.rule") },
     )

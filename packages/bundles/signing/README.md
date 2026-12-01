@@ -18,7 +18,7 @@ or a secret for `HS*`.
 val config = VerificationConfig(mapOf("global_key" to KeyConfig(File("public_key.pem").readText(), "RS256")))
 val bundle = SignedBundle.read(File("bundle.tar.gz").inputStream(), config, rego)
 
-bundle.shake(rego, "authz/allow").writeSigned(out, SigningConfig(File("private_key.pem").readText(), keyId = "global_key"), rego)
+bundle.shake(rego, "authz/allow").bundle.writeSigned(out, SigningConfig(File("private_key.pem").readText(), keyId = "global_key"), rego)
 ```
 
 ## Why it is a separate module

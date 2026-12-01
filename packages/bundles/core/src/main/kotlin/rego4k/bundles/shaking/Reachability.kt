@@ -95,7 +95,7 @@ internal class Reachability(private val root: RuleNode) {
     private fun reachedBy(rule: CompiledRule): Sequence<CompiledRule> = sequence {
         // A ref comes before its head in terms(). Thus a `data` var that is not the head of a ref is a bare `data`.
         val refHeads: MutableSet<Term> = Collections.newSetFromMap(IdentityHashMap())
-        for (term in rule.elseChain.ifEmpty { listOf(rule.rule) }.flatMap { it.terms() }) {
+        for (term in rule.resolvedTerms()) {
             val path = if (term is Ref && term.head == DATA) {
                 refHeads += term.head
                 term.path.takeWhile { (it as? Scalar)?.value is Str }.map { ((it as Scalar).value as Str).value }
@@ -108,3 +108,6 @@ internal class Reachability(private val root: RuleNode) {
         val DATA = Var("data")
     }
 }
+
+/** Each term of the resolved rule, at each depth. A rule with `else` branches has each branch resolved separately (see [CompiledRule.elseChain]). */
+internal fun CompiledRule.resolvedTerms(): Sequence<Term> = elseChain.ifEmpty { listOf(rule) }.asSequence().flatMap { it.terms() }

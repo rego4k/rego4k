@@ -69,7 +69,7 @@ class ShakeTest {
 
     @Test
     fun `keeps only the rules, imports and data that the entrypoint can reach`() {
-        val shaken = bundleOf(files).shake(rego, "authz/allow")
+        val shaken = bundleOf(files).shake(rego, "authz/allow").bundle
         assertEquals(
             bundleOf(mapOf(
                 ".manifest" to """{"revision": "r1"}""",
@@ -98,7 +98,7 @@ class ShakeTest {
 
     @Test
     fun `the shaken bundle gives the same decision`() {
-        val shaken = bundleOf(files).shake(rego, "authz/allow")
+        val shaken = bundleOf(files).shake(rego, "authz/allow").bundle
         for (user in listOf("alice", "bob")) assertEquals(allowed(bundleOf(files), user), allowed(shaken, user))
     }
 
@@ -110,13 +110,13 @@ class ShakeTest {
             "roles/data.json" to """{"admins": ["alice"], "auditors": ["bob", "carol"]}""",
             "limits/data.yaml" to "max: 4\n",
         )
-        assertArrayEquals(bytes(bundleOf(files).shake(rego, "authz/allow")), bytes(bundleOf(changed).shake(rego, "authz/allow")))
+        assertArrayEquals(bytes(bundleOf(files).shake(rego, "authz/allow").bundle), bytes(bundleOf(changed).shake(rego, "authz/allow").bundle))
     }
 
     @Test
     fun `a change to reachable code changes the shaken bundle`() {
         val changed = files + ("lib/roles.rego" to roles.replace("# Admins can do anything.", "# Admins can do all things."))
-        assertFalse(bytes(bundleOf(files).shake(rego, "authz/allow")).contentEquals(bytes(bundleOf(changed).shake(rego, "authz/allow"))))
+        assertFalse(bytes(bundleOf(files).shake(rego, "authz/allow").bundle).contentEquals(bytes(bundleOf(changed).shake(rego, "authz/allow").bundle)))
     }
 
     @Test
@@ -125,7 +125,7 @@ class ShakeTest {
         val chain = "package chain\n\n" + (0 until n).joinToString("") { "r$it := r${it + 1}\n\n" } + "r$n := 1\n"
         val files = mapOf("chain/policy.rego" to chain + "\nother := 2\n")
         var shaken: Result<Bundle>? = null
-        val thread = Thread(null, { shaken = runCatching { bundleOf(files).shake(rego, "chain/r0") } }, "chain", 512L * 1024)
+        val thread = Thread(null, { shaken = runCatching { bundleOf(files).shake(rego, "chain/r0").bundle } }, "chain", 512L * 1024)
         thread.start()
         thread.join()
         assertEquals(RegoFile(chain), shaken!!.getOrThrow().modules[RegoFileName("chain/policy.rego")])
@@ -134,21 +134,21 @@ class ShakeTest {
     @Test
     fun `a ref with a variable part keeps all the data below its constant part`() {
         val policy = "package authz\n\nallow if data.roles[input.role][_] == input.user\n"
-        val shaken = bundleOf(files + ("authz/policy.rego" to policy)).shake(rego, "authz/allow")
+        val shaken = bundleOf(files + ("authz/policy.rego" to policy)).shake(rego, "authz/allow").bundle
         assertEquals(listOf(DataFile(files.getValue("roles/data.json"))), shaken.dataFiles[DataFileName("roles/data.json")])
     }
 
     @Test
     fun `a rule at a node above the entrypoint is reachable, because it can define the entrypoint`() {
         val policy = "package authz\n\nlimits[name] := 1 if some name in [\"a\", \"b\"]\n\nother := 2\n"
-        val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/limits/a")
+        val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/limits/a").bundle
         assertEquals(RegoFile("package authz\n\nlimits[name] := 1 if some name in [\"a\", \"b\"]\n"), shaken.modules[RegoFileName("authz/policy.rego")])
     }
 
     @Test
     fun `a rule keeps the comments after the statement before it, also a METADATA block before a blank line`() {
         val policy = "package authz\n\nx := 1 # about x\n\n# METADATA\n# title: Allow\n\n# Allow the request.\nallow if rego.metadata.rule().title == \"Allow\"\n"
-        val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/allow")
+        val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/allow").bundle
         assertEquals(
             RegoFile("package authz\n\n# METADATA\n# title: Allow\n\n# Allow the request.\nallow if rego.metadata.rule().title == \"Allow\"\n"),
             shaken.modules[RegoFileName("authz/policy.rego")],
@@ -159,7 +159,7 @@ class ShakeTest {
     @Test
     fun `the lines of a raw string in a removed rule are not comments of the next rule`() {
         val policy = "package authz\n\nx := `a\n# METADATA\n# title: T`\nallow if count(rego.metadata.rule()) == 0\n"
-        val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/allow")
+        val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/allow").bundle
         assertEquals(RegoFile("package authz\n\nallow if count(rego.metadata.rule()) == 0\n"), shaken.modules[RegoFileName("authz/policy.rego")])
     }
 
@@ -167,7 +167,7 @@ class ShakeTest {
     @Test
     fun `a METADATA block in the body of a removed rule stays with the next rule`() {
         val policy = "package authz\n\nunused if {\n\tinput.x\n# METADATA\n# title: Allow\n\tinput.y\n}\n\nallow := rego.metadata.rule().title\n"
-        val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/allow")
+        val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/allow").bundle
         assertEquals(
             RegoFile("package authz\n\n# METADATA\n# title: Allow\nallow := rego.metadata.rule().title\n"),
             shaken.modules[RegoFileName("authz/policy.rego")],
@@ -180,7 +180,7 @@ class ShakeTest {
     fun `a METADATA block in the body of a kept rule does not move to an other rule when its rule is removed`() {
         val policy = "package authz\n\nallow if {\n\tinput.x\n# METADATA\n# title: Unused\n\tinput.y\n}\n\nunused := 1\n\ndeny := rego.metadata.rule()\n"
         val bundle = bundleOf(mapOf("authz/policy.rego" to policy))
-        val shaken = bundle.shake(rego, "authz/allow", "authz/deny")
+        val shaken = bundle.shake(rego, "authz/allow", "authz/deny").bundle
         assertEquals(
             RegoFile("package authz\n\nallow if {\n\tinput.x\n\tinput.y\n}\n\ndeny := rego.metadata.rule()\n"),
             shaken.modules[RegoFileName("authz/policy.rego")],
@@ -193,7 +193,7 @@ class ShakeTest {
     fun `a module with no rules at or below a reachable path keeps its package, because the package is an empty object`() {
         val policy = "package authz\n\nallow := data.lib\n"
         val bundle = bundleOf(mapOf("authz/policy.rego" to policy, "lib/empty.rego" to "package lib.empty\n\n# No rules.\n", "other/empty.rego" to "package other\n"))
-        val shaken = bundle.shake(rego, "authz/allow")
+        val shaken = bundle.shake(rego, "authz/allow").bundle
         assertEquals(setOf(RegoFileName("authz/policy.rego"), RegoFileName("lib/empty.rego")), shaken.modules.keys)
         assertEquals(RegoFile("package lib.empty\n"), shaken.modules[RegoFileName("lib/empty.rego")])
         assertEquals(Obj.of("empty" to Obj.EMPTY), shaken.compile(rego).eval("data.authz.allow"))
@@ -203,7 +203,7 @@ class ShakeTest {
     fun `a JSON data file keeps the original text of the reachable values`() {
         val policy = "package authz\n\nallow := sprintf(\"%v %v\", [data.cfg.a, data.cfg.limits.b])\n"
         val json = """{"a": 1.0, "unused": 1, "limits": {"b": 100000000000000000000000, "b": 1e2, "c": "\u0041"}}"""
-        val shaken = bundleOf(mapOf("authz/policy.rego" to policy, "cfg/data.json" to json)).shake(rego, "authz/allow")
+        val shaken = bundleOf(mapOf("authz/policy.rego" to policy, "cfg/data.json" to json)).shake(rego, "authz/allow").bundle
         assertEquals(listOf(DataFile("{\n  \"a\": 1.0,\n  \"limits\": {\n    \"b\": 1e2\n  }\n}\n")), shaken.dataFiles[DataFileName("cfg/data.json")])
     }
 
@@ -211,7 +211,7 @@ class ShakeTest {
     fun `a YAML data file keeps only the reachable data, as YAML`() {
         val policy = "package authz\n\nallow if input.n < data.limits.max\n"
         val bundle = bundleOf(mapOf("authz/policy.rego" to policy, "limits/data.yaml" to "max: 3\nmin: 1\n"))
-        assertEquals(listOf(DataFile("max: 3\n")), bundle.shake(rego, "authz/allow").dataFiles[DataFileName("limits/data.yaml")])
+        assertEquals(listOf(DataFile("max: 3\n")), bundle.shake(rego, "authz/allow").bundle.dataFiles[DataFileName("limits/data.yaml")])
     }
 
     @Test
@@ -222,7 +222,7 @@ class ShakeTest {
 
     @Test
     fun `a bundle for two entrypoints keeps what either entrypoint can reach`() {
-        val shaken = bundleOf(files).shake(rego, "authz/allow", "authz/deny")
+        val shaken = bundleOf(files).shake(rego, "authz/allow", "authz/deny").bundle
         assertEquals(setOf(RegoFileName("authz/policy.rego"), RegoFileName("lib/roles.rego"), RegoFileName("lib/time.rego")), shaken.modules.keys)
         assertEquals(RegoFile(authz), shaken.modules[RegoFileName("authz/policy.rego")])
     }
@@ -233,7 +233,7 @@ class ShakeTest {
     fun `if a kept rule calls rego metadata chain, the package annotations above it stay`() {
         val policy = "package authz.rules\n\nallow if \"Authorization\" in {a.annotations.title | some a in rego.metadata.chain()}\n"
         val bundle = bundleOf(mapOf("authz/meta.rego" to meta, "authz/rules/policy.rego" to policy))
-        val shaken = bundle.shake(rego, "authz/rules/allow")
+        val shaken = bundle.shake(rego, "authz/rules/allow").bundle
         assertEquals(RegoFile("# METADATA\n# title: Authorization\n# scope: subpackages\npackage authz\n"), shaken.modules[RegoFileName("authz/meta.rego")])
         assertEquals(Bool.TRUE, shaken.compile(rego).eval("data.authz.rules.allow"))
     }
@@ -243,7 +243,7 @@ class ShakeTest {
     fun `the subpackages block at the path of a kept rule that calls rego metadata chain stays`() {
         val sub = "# METADATA\n# title: Sub\n# scope: subpackages\npackage authz.allow\n"
         val policy = "package authz\n\nallow[x] := rego.metadata.chain() if x := \"c\"\n"
-        val shaken = bundleOf(mapOf("authz/allow/meta.rego" to sub, "authz/policy.rego" to policy)).shake(rego, "authz/allow/c")
+        val shaken = bundleOf(mapOf("authz/allow/meta.rego" to sub, "authz/policy.rego" to policy)).shake(rego, "authz/allow/c").bundle
         assertEquals(
             JsonReader.parse("""[{"path": ["authz", "allow"]}, {"annotations": {"scope": "subpackages", "title": "Sub"}, "path": ["authz", "allow"]}]"""),
             shaken.compile(rego).eval("data.authz.allow.c"),
@@ -255,7 +255,7 @@ class ShakeTest {
         val lib = "package lib\n\n# METADATA\n# title: Doc\n# scope: document\nx[k] := 1 if k := \"q\"\n"
         val x = "package lib.x\n\nc := rego.metadata.chain()\n"
         val policy = "package authz\n\ndecision := data.lib.x.c\n"
-        val shaken = bundleOf(mapOf("lib/lib.rego" to lib, "lib/x/x.rego" to x, "authz/policy.rego" to policy)).shake(rego, "authz/decision")
+        val shaken = bundleOf(mapOf("lib/lib.rego" to lib, "lib/x/x.rego" to x, "authz/policy.rego" to policy)).shake(rego, "authz/decision").bundle
         assertEquals(
             JsonReader.parse("""[{"path": ["lib", "x", "c"]}, {"annotations": {"scope": "document", "title": "Doc"}, "path": ["lib", "x"]}]"""),
             shaken.compile(rego).eval("data.authz.decision"),
@@ -265,7 +265,7 @@ class ShakeTest {
     @Test
     fun `if no kept rule calls rego metadata chain, the package annotations do not stay`() {
         val policy = "package authz.rules\n\nallow := true\n"
-        val shaken = bundleOf(mapOf("authz/meta.rego" to meta, "authz/rules/policy.rego" to policy)).shake(rego, "authz/rules/allow")
+        val shaken = bundleOf(mapOf("authz/meta.rego" to meta, "authz/rules/policy.rego" to policy)).shake(rego, "authz/rules/allow").bundle
         assertEquals(setOf(RegoFileName("authz/rules/policy.rego")), shaken.modules.keys)
     }
 }

@@ -33,6 +33,12 @@ data class Builtins private constructor(private val byName: Map<String, Builtin>
     /** The names of the generative builtins (see [Builtin.generative]). */
     internal val generative: Set<String> get() = byName.filterValues { it.isGenerative }.keys
 
+    /**
+     * Only the builtins with the [names]. A name that is not in these builtins has no effect.
+     * For example, give an engine only the builtins that a shaken bundle needs (see `ShakenBundle` in `rego4k-bundles-core`).
+     */
+    fun only(names: Set<String>) = Builtins(byName.filterKeys { it in names })
+
     /** These builtins and [builtin]. If a builtin has the same name as [builtin], [builtin] replaces it. */
     operator fun plus(builtin: Builtin) = Builtins(byName + (builtin.name to builtin))
 

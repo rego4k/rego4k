@@ -26,18 +26,23 @@ class Builtin private constructor(
     val type: FunctionType,
     /** True for a [Builtin.generative] builtin. OPA calls such a builtin a relation. A `with` modifier cannot replace it. */
     internal val isGenerative: Boolean,
+    /**
+     * The names of the builtins that this builtin calls with [BuiltinContext.call], for example `yaml.unmarshal` for `http.send`.
+     * Tree shaking of a bundle keeps these builtins with this builtin. A builtin that calls an other builtin must declare it here.
+     */
+    val calls: Set<String>,
     internal val impl: (BuiltinContext, List<Value>) -> List<Value>,
 ) {
     /** The number of input arguments. A call can pass one more argument. The evaluator unifies that argument with the result. */
     val arity: Int get() = type.args.size
 
     companion object {
-        operator fun invoke(name: String, type: FunctionType, fn: BuiltinContext.(List<Value>) -> Value?): Builtin =
-            Builtin(name, type, isGenerative = false) { ctx, args -> listOfNotNull(ctx.fn(args)) }
+        operator fun invoke(name: String, type: FunctionType, calls: Set<String> = emptySet(), fn: BuiltinContext.(List<Value>) -> Value?): Builtin =
+            Builtin(name, type, isGenerative = false, calls) { ctx, args -> listOfNotNull(ctx.fn(args)) }
 
         /** A builtin with [arity] arguments of any type, and a result of any type. */
         operator fun invoke(name: String, arity: Int, fn: BuiltinContext.(List<Value>) -> Value?): Builtin =
-            invoke(name, Type.anyFunction(arity), fn)
+            invoke(name, Type.anyFunction(arity), fn = fn)
 
         /**
          * Creates a builtin that gives any number of results. [fn] returns all the results of one call as a list.
@@ -51,6 +56,6 @@ class Builtin private constructor(
          * ```
          */
         fun generative(name: String, type: FunctionType, fn: BuiltinContext.(List<Value>) -> List<Value>): Builtin =
-            Builtin(name, type, isGenerative = true) { ctx, args -> ctx.fn(args) }
+            Builtin(name, type, isGenerative = true, calls = emptySet()) { ctx, args -> ctx.fn(args) }
     }
 }

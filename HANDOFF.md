@@ -114,8 +114,15 @@ The modules are:
   - The tests verify bundles that `opa build` signed. OPA 1.23.0 verifies bundles that `writeSigned` signs.
   - `Bundle.compile(rego)` and `Bundle.data(rego)` check the manifest `roots` as OPA does (`files/Roots.kt`).
   - The test resources have a bundle that `opa build` wrote.
-  - `Bundle.shake(rego, "authz/allow")` (in `shaking`) gives a bundle with only the rules and the data that the entrypoint can reach.
+  - `Bundle.shake(rego, "authz/allow")` (in `shaking`) gives a `ShakenBundle`: a bundle with only the rules and the data that the
+    entrypoint can reach, and the names of the builtins that it needs. `Builtins.only(names)` makes the `Builtins` of an engine from them.
     The users hash the shaken bundles, so a change to unreachable code must not change the bytes.
+    - A module with no rules at or below a reachable path keeps its `package` declaration, because its package is an empty object.
+    - `ShakenBuiltins.kt` lists the builtins that the resolved terms of the kept rules name, `yaml.unmarshal` for `# METADATA` blocks
+      and YAML data files, and the builtins that these builtins call. A builtin declares the builtins that it calls in `Builtin.calls`.
+      Today only `http.send` calls an other builtin (`yaml.unmarshal`). `rego.parse_module` does not, because it does not read annotations.
+    - `ShakenBuiltinsConformanceTest` (in `rego4k-builtins-stdlib`, which has the suite) shakes each OPA case, with a rule whose body
+      is the query as the entrypoint. The query must give the same result with only the listed builtins.
     - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
       The walk uses a stack of iterators, not a recursion, so a long chain of rules does not overflow the stack.
     - `modules/` makes the shaken modules. `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its

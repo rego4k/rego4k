@@ -7,6 +7,7 @@
 - `Bundle.read` reads a bundle from a `.tar.gz` file or from a directory.
 - `Bundle.write` writes a bundle as a deterministic `.tar.gz` file.
 - `Bundle.shake` does tree shaking. It makes a bundle with only the rules and the data that an entrypoint can reach.
+  It also lists the builtins that the shaken bundle needs. See [Tree shaking](#tree-shaking).
 - `Bundle.hash` gives the SHA-256 hash of the contents of a bundle, with or without the `revision` of the manifest.
 
 A bundle gives the modules for `Rego.compile` and the data document for the evaluation.
@@ -14,13 +15,39 @@ To read a signed bundle, verify it with [`rego4k-bundles-signing`](../signing/RE
 
 ```kotlin
 val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
-val shaken = bundle.shake(Rego(Builtins.stdlib + Builtins.yaml), "authz/allow")
+val rego = Rego(Builtins.stdlib + Builtins.yaml)
+val policy = bundle.compile(rego)
+val allowed = policy.eval("data.authz.allow", input, bundle.data(rego))
 ```
 
 A bundle can have `policy.wasm` files, as `opa build -t wasm` writes them. rego4k does not run them, but it keeps them,
 and it checks the `wasm` entries of the manifest as OPA does.
 
 YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [`rego4k-builtins-yaml`](../../builtins/yaml/README.md).
+
+## Tree shaking
+
+`Bundle.shake` gives a `ShakenBundle`. It has the shaken `bundle`, and the names of the `builtins` that an engine needs
+to compile the shaken bundle, to read its data and to evaluate its entrypoints. Give the engine only these builtins,
+with `Builtins.only`. Then a policy cannot call a builtin that the entrypoints do not use, for example `http.send`.
+
+```kotlin
+val all = Builtins.stdlib + Builtins.yaml
+val shaken = bundle.shake(Rego(all), "authz/allow")
+val rego = Rego(all.only(shaken.builtins))
+val allowed = shaken.bundle.compile(rego).eval("data.authz.allow", input, shaken.bundle.data(rego))
+```
+
+The list has these builtins:
+- Each builtin that a kept rule names: a call, an operator (`+` is `plus`, `in` is `internal.member_2`), and the target
+  or the value of a `with` modifier. This includes the calls in a template string, in a `print` call and in a function.
+- `yaml.unmarshal`, if the parser reads a `# METADATA` block of a kept module, or if a kept data file is YAML.
+- Each builtin that a builtin of the list calls. A builtin declares these builtins in `Builtin.calls`.
+  For example, `http.send` calls `yaml.unmarshal` to decode a YAML response.
+
+The list is for the entrypoints. If a query calls a builtin itself, for example `count(data.authz.deny)`, add that builtin.
+A test in `rego4k-builtins-stdlib` (`ShakenBuiltinsConformanceTest`) shakes each case of OPA's conformance suite, and
+compares the results with all the builtins and with only the listed builtins.
 
 ## Gaps
 

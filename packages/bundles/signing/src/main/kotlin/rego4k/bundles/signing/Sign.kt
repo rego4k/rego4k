@@ -17,7 +17,7 @@ import java.io.OutputStream
  * and the token lists each file of the bundle with its SHA-256 digest. OPA and [SignedBundle] can verify it.
  *
  * ```
- * bundle.shake(rego, "authz/allow").writeSigned(out, SigningConfig(File("private_key.pem").readText(), "RS256", keyId = "global_key"), rego)
+ * bundle.shake(rego, "authz/allow").bundle.writeSigned(out, SigningConfig(File("private_key.pem").readText(), "RS256", keyId = "global_key"), rego)
  * ```
  * The data files and the manifest are parsed to compute their digests. A YAML file needs the `yaml.unmarshal`
  * builtin in [rego].

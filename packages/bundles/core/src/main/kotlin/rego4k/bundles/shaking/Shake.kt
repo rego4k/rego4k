@@ -12,7 +12,7 @@ import rego4k.bundles.shaking.modules.chainPackageDeclarations
 import rego4k.bundles.shaking.modules.shakenSource
 
 /**
- * A bundle with only the rules and the data that the [entrypoints] can reach. An entrypoint is a path in the data document,
+ * Makes a bundle with only the rules and the data that the [entrypoints] can reach, and lists the builtins that it needs. An entrypoint is a path in the data document,
  * in the form that `opa build -e` uses: `authz/allow` is `data.authz.allow`, and `authz` is the whole package.
  *
  * For example, a shared library has many rules, but the `authz/allow` decision uses only some of them:
@@ -39,6 +39,9 @@ import rego4k.bundles.shaking.modules.shakenSource
  * The shaken bundle does not depend on code or data that the [entrypoints] cannot reach. Thus a change to unreachable code
  * does not change the bytes of the shaken bundle, and its hash shows only changes to the behaviour of the [entrypoints].
  *
+ * The result also has the names of the builtins that the shaken bundle needs (see [shakenBuiltins]).
+ * Give an engine only these builtins, with `Builtins.only`. See [ShakenBundle].
+ *
  * If an entrypoint has no rules and no data, this function throws a [BundleException].
  * The function compiles the shaken bundle before it returns it. If it does not compile, the function throws a [BundleException].
  *
@@ -48,7 +51,7 @@ import rego4k.bundles.shaking.modules.shakenSource
  * If a kept rule calls `rego.metadata.chain()`, the shaken bundle also keeps the package annotations that the chain
  * can include. See [chainPackageDeclarations].
  */
-fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
+fun Bundle.shake(rego: Rego, vararg entrypoints: String): ShakenBundle {
     val parsed = parse(rego)
     val reachability = Reachability(rego.compileModules(parsed.values.toList()).compiled.root)
     for (entrypoint in entrypoints) {
@@ -65,7 +68,8 @@ fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
         shakenSource(modules.getValue(name), module, kept[name].orEmpty(), keepPackage = name in packageDeclarations)?.let { name to it }
     }.toMap()
     val shakenDataFiles = dataFiles.mapValues { (name, files) -> files.mapNotNull { shakenDataFile(rego, name, it, reachability.dataPaths) } }.filterValues { it.isNotEmpty() }
-    return Bundle(shakenModules, shakenDataFiles, manifest, wasmModules).also { it.check(rego) }
+    val shaken = Bundle(shakenModules, shakenDataFiles, manifest, wasmModules).also { it.check(rego) }
+    return ShakenBundle(shaken, shakenBuiltins(rego, reachability.rules, shaken))
 }
 
 /**

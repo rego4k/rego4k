@@ -34,7 +34,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | [`packages/builtins/yaml`](packages/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
-| [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`). |
+| [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | [`verification/fuzz`](verification/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
@@ -51,6 +51,14 @@ and the engine treats all of them in the same way. You give an engine its builti
 Rego(Builtins.stdlib)                                                    // OPA's library
 Rego(Builtins.stdlib + Builtin("hello", 1) { args -> Str("hello ${args.str(0)}") })   // and one of your own
 Rego(Builtins.of(Builtin("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))   // only your own
+```
+
+An engine can also get fewer builtins. `Builtins.only` keeps the builtins with the given names. For example, a
+shaken bundle lists the builtins that its rules can call (see [`rego4k-bundles-core`](packages/bundles/core/README.md)):
+
+```kotlin
+val shaken = bundle.shake(Rego(Builtins.stdlib + Builtins.yaml), "authz/allow")
+val rego = Rego((Builtins.stdlib + Builtins.yaml).only(shaken.builtins))
 ```
 
 The standard library is not privileged. `rego4k-builtins-stdlib` uses only the public API of core. Thus a builtin that you
@@ -233,14 +241,12 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    tests. Run each mutant against all the layers: the conformance cases, the fuzz gate, and the benchmark with its
    thresholds (a mutant that makes rego4k much slower must fail the benchmark). Use a tool such as PIT for the JVM,
    and run it each night, because it is slow.
-4. **The builtins of a shaken bundle.** `Bundle.shake` keeps only the rules that an entrypoint can reach. It could also
-   list the builtins that those rules call, so that an engine gets only those builtins.
-5. **`http.send` on an http4k `HttpHandler`.** A replacement for the `http.send` builtin in `rego4k-http4k`, that sends
+4. **`http.send` on an http4k `HttpHandler`.** A replacement for the `http.send` builtin in `rego4k-http4k`, that sends
    each request to an `HttpHandler` that the application gives. A test can then give an in-memory handler, so a policy
    that calls `http.send` runs in the same process with no network. A production engine can give an http4k client,
    with its own filters for authentication, time-outs and metrics. Because a later builtin replaces an earlier one
    with the same name, the application adds it after `Builtins.stdlib`.
-6. **Pure and impure builtins.** See "A query result can be reproduced".
+5. **Pure and impure builtins.** See "A query result can be reproduced".
    - Make the two kinds types: `Builtin.Pure` and `Builtin.Impure`. A pure builtin gets a supertype of
      `BuiltinContext` that has the timestamp of the query, and that can call only pure builtins. Give each builtin of
      `Builtins.stdlib` its kind, and put the impure builtins in a separate `Builtins` value.
@@ -257,7 +263,7 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    - Add a pure mode to `Rego`, which rejects impure builtins when they are registered.
    - Check if `json.verify_schema` and `json.match_schema` fetch remote schemas. OPA marks them as non-deterministic
      for that reason. If rego4k never fetches, they are pure.
-7. **Signed decisions.** Sign the output of a query, so that a reader can prove which policy gave which output for
+6. **Signed decisions.** Sign the output of a query, so that a reader can prove which policy gave which output for
    which input, and when. The signed output has these fields:
    - the output, as JSON;
    - the timestamp of the query (see "A query result can be reproduced");
@@ -274,15 +280,15 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-bundles-signing` now. Move
    them to a module that bundle signing and decision signing can both use. Compare the format with existing formats,
    for example in-toto attestations and DSSE envelopes, before you choose.
-8. **Parse without `# METADATA`.** Today a module with a `# METADATA` block needs the `yaml.unmarshal` builtin
+7. **Parse without `# METADATA`.** Today a module with a `# METADATA` block needs the `yaml.unmarshal` builtin
    (`rego4k-builtins-yaml`, with snakeyaml), or the parser gives an error. Add an option to the parser that skips the
    annotations: the blocks stay comments, and `rego.metadata.rule()` and `rego.metadata.chain()` give no annotations.
    Then an application whose policies have annotations, but that does not use them, needs no YAML dependency. The
    option must be explicit, because a policy that reads its annotations gives a different result without them.
-9. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
+8. **A language server (LSP).** Diagnostics from the parser and the compiler, go-to-definition, references and hover
    for rules, imports and builtins. The AST has a source span (start and end offsets) for each rule, import and package
    declaration. The LSP will also need spans for expressions and terms.
-10. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
+9. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document
    as the rules make it, live.
 
