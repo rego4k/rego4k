@@ -54,8 +54,11 @@ data class Bundle(
     /** The data files at each path, in the order of the archive. A path has more than one file only if a tar archive has two entries with that path. */
     val dataFiles: Map<DataFileName, List<DataFile>> = emptyMap(),
     val manifest: Manifest? = null,
-    /** The `policy.wasm` files, by their path in the archive, with no change: for example `/policy.wasm` (see [BundleArchive]). */
-    val wasmModules: Map<String, WasmModule> = emptyMap(),
+    /**
+     * The `policy.wasm` files at each path in the archive, in the order of the archive. The path has no change: for example `/policy.wasm`
+     * (see [BundleArchive]). As in OPA, a path has more than one file only if a tar archive has two entries with that path.
+     */
+    val wasmModules: Map<String, List<WasmModule>> = emptyMap(),
 ) {
     /**
      * The data document: the data files, each at the path of its directory.
@@ -96,7 +99,7 @@ data class Bundle(
         modules.map { (name, file) -> name.value to file.source.toByteArray() } +
             dataFiles.flatMap { (name, files) -> files.map { name.value to it.text.toByteArray() } } +
             listOfNotNull(manifest?.let { Manifest.FILE_NAME to it.text.toByteArray() }) +
-            wasmModules.map { (path, module) -> path to module.bytes }
+            wasmModules.flatMap { (path, modules) -> modules.map { path to it.bytes } }
 
     companion object {
         /** Reads a bundle from a `.tar.gz` file. A signed bundle causes a [BundleException]: see [of]. */
@@ -124,7 +127,7 @@ data class Bundle(
             val manifests = files.filter { (path, _) -> isRootFile(path, Manifest.FILE_NAME) }
             if (manifests.size > 1) throw BundleException("bundle contains multiple manifest files: ${manifests.joinToString(" and ") { "\"${it.first}\"" }}")
             val manifest = manifests.singleOrNull()?.let { Manifest(String(it.second)) }
-            val wasmModules = files.filter { (path, _) -> path.substringAfterLast('/') == WasmModule.FILE_NAME }.associate { (path, bytes) -> path to WasmModule(bytes) }
+            val wasmModules = files.filter { (path, _) -> path.substringAfterLast('/') == WasmModule.FILE_NAME }.groupBy({ it.first }, { WasmModule(it.second) })
             manifest?.checkWasm(wasmModules.keys)
             val modules = files.filter { (path, _) -> path.endsWith(".rego") }.map { (path, bytes) -> normalize(path) to String(bytes) }
             for ((path, _) in modules) {

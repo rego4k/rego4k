@@ -19,6 +19,7 @@ import rego4k.builtins.Builtins
 import rego4k.bundles.archives.BundleArchive
 import rego4k.bundles.errors.BundleException
 import rego4k.bundles.files.DataFileName
+import rego4k.bundles.files.WasmModule
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
@@ -193,10 +194,22 @@ class BundleTest {
         val manifest = wasmManifest("", "p/a" to "/policy.wasm").toByteArray()
         val archive = ByteArrayOutputStream().also { BundleArchive.write(listOf("/policy.wasm" to wasm, "/.manifest" to manifest), it) }.toByteArray()
         val bundle = Bundle.read(ByteArrayInputStream(archive))
-        assertArrayEquals(wasm, bundle.wasmModules.getValue("/policy.wasm").bytes)
+        assertEquals(listOf(WasmModule(wasm)), bundle.wasmModules["/policy.wasm"])
         assertEquals(bundle, Bundle.read(ByteArrayInputStream(bytes(bundle))))
         dir.resolve("policy.wasm").writeBytes(wasm)
         dir.resolve(".manifest").writeBytes(manifest)
         assertEquals(bundle, Bundle.read(dir))
+    }
+
+    /** `opa build -b` reads both entries, and writes both entries again. */
+    @Test
+    fun `a bundle keeps two wasm modules at the same path, as OPA does`() {
+        val manifest = wasmManifest("", "p/a" to "/policy.wasm").toByteArray()
+        val one = byteArrayOf(0, 97, 115, 109)
+        val two = byteArrayOf(1, 2)
+        val archive = ByteArrayOutputStream().also { BundleArchive.write(listOf("/policy.wasm" to one, "/policy.wasm" to two, "/.manifest" to manifest), it) }.toByteArray()
+        val bundle = Bundle.read(ByteArrayInputStream(archive))
+        assertEquals(listOf(WasmModule(one), WasmModule(two)), bundle.wasmModules["/policy.wasm"])
+        assertEquals(bundle, Bundle.read(ByteArrayInputStream(bytes(bundle))))
     }
 }

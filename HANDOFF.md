@@ -89,7 +89,7 @@ The modules are:
   - The remaining differences from OPA are in its README.
 - `packages/bundles/core` (`rego4k-bundles-core`): OPA bundles. `Bundle` holds the original text of the files of a bundle, with a type
   for each kind of file: `modules` (`RegoFileName` to `RegoFile`), `dataFiles` (`DataFileName` to a list of `DataFile`s), `manifest`
-  and `wasmModules` (the bytes of each `policy.wasm`, by its path in the archive).
+  and `wasmModules` (the bytes of each `policy.wasm`, by its path in the archive). As in OPA, a path can have two wasm modules.
   - `BundleArchive` gives each path as OPA's loader gives it: the name of the tar entry, or `/` and the path in a directory.
     `Bundle.of` removes `./` and `/` at the start of the path of a module or a data file. It keeps the path of a wasm module,
     because OPA compares it with the `module` of each `wasm` entry of the manifest. rego4k does not run wasm modules.
