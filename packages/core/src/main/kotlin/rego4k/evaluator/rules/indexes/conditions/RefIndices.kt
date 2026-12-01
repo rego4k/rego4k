@@ -16,10 +16,11 @@ import rego4k.values.Num
  * `input.a == "a"; input.a in ["b"]` admits "a" and "b".
  *
  * [args] are the args of a function rule. [isVirtual] tells if a ref has rules. All the rules of an index share the
- * [table].
+ * [table]. [elements] are the locals that are elements of a collection at a ref: see `Memberships.kt`.
  */
 internal class RefIndices(val args: List<Term>?, val isVirtual: (IndexRef) -> Boolean, val table: RefTable) {
     val entries = mutableListOf<RefIndex>()
+    val elements = HashMap<String, IndexRef>()
 
     /**
      * Reads the conditions of [e] (OPA's `Update`). The index does not read an expression with `with` or `not`.
@@ -32,7 +33,7 @@ internal class RefIndices(val args: List<Term>?, val isVirtual: (IndexRef) -> Bo
         if (t !is Call) return
         val operands = t.args
         when (t.opName to operands.size) {
-            "eq" to 2 -> updateEq(operands[0], operands[1], constants)
+            "eq" to 2 -> if (!updateEqWildcardRef(operands[0], operands[1], constants)) updateEq(operands[0], operands[1], constants)
             "internal.member_2" to 2 -> updateMember(operands[0], operands[1], constants)
         }
     }

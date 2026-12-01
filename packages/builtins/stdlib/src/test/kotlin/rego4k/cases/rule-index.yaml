@@ -907,3 +907,59 @@ cases:
   query: "x := data.p.r"
   strict_error: true
   want_result: []
+- note: "rule-index/element/a local element of an input collection"
+  modules:
+  - |
+    package p
+
+    r if {
+    	s := input.subjects[_]
+    	1 / 0 == 1
+    	s == "admin"
+    }
+  input: {"subjects": ["user"]}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/element/a local element of an input collection keeps a rule"
+  modules:
+  - |
+    package p
+
+    r if {
+    	s := input.subjects[_]
+    	1 / 0 == 1
+    	s == "admin"
+    }
+  input: {"subjects": ["user", "admin"]}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/element/an element of an input collection equal to a constant"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	input.xs[_] == "a"
+    }
+  input: {"xs": {"k": "b"}}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/element/some in an input collection"
+  modules:
+  - |
+    package p
+
+    r if {
+    	some x in input.xs
+    	1 / 0 == 1
+    	x == "a"
+    }
+  input: {"xs": ["b"]}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []

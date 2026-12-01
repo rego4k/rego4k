@@ -3,7 +3,8 @@ package rego4k.evaluator.rules.indexes.conditions
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.compareTerms
 
-// The conditions of membership: `x in xs` (`updateMember` in OPA's `v1/ast/index.go`).
+// The conditions of membership: `x in xs` (`updateMember` in OPA's `v1/ast/index.go`), and the locals that are
+// elements of a collection (`recordElement`).
 
 /** `lhs in rhs` (OPA's `updateMember`): see [updateMemberRefInValue] and [updateMemberValueInRef]. */
 internal fun RefIndices.updateMember(lhs: Term, rhs: Term, constants: Map<String, Term>) {
@@ -61,4 +62,14 @@ private fun RefIndices.insertMembers(ref: IndexRef, members: List<Term>) {
     }
     table.count(interned, members.size - 1)
     if (concrete > 1) table.alternate(interned, Alternation.CONVERGING)
+}
+
+/**
+ * Records that the local [v] is an element of the collection at a ref, if [src] iterates it (OPA's `recordElement`):
+ * `v = input.users[_]`.
+ */
+internal fun RefIndices.recordElement(v: Var, src: Term) {
+    if (src !is Ref || src.path.lastOrNull() !is Var) return
+    val collection = resolveRefHead(src.copy(path = src.path.dropLast(1)))?.let(::validRef) ?: return
+    elements[v.name] = collection
 }
