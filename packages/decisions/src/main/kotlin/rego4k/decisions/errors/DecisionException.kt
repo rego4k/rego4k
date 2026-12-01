@@ -1,0 +1,7 @@
+package rego4k.decisions.errors
+
+/**
+ * A signed decision is not valid, the verifier cannot reproduce it, or a pure signer does not sign it.
+ * [cause] is the error that found the problem, if there is one.
+ */
+class DecisionException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
