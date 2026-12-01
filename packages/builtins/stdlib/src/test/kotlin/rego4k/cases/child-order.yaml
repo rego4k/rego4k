@@ -1,0 +1,36 @@
+# OPA evaluates the child nodes of a node of the rule tree in the order of their keys, not in the order of the source.
+# Thus the error of the rules of the first key comes first. The expected results come from OPA 1.23.0.
+cases:
+- note: "childorder/the document of a node"
+  modules:
+  - |
+    package p
+
+    r1.a["b"] := 1 if { 1 / 0 }
+    r1.a["a"] := 2 if { 2 % 0 }
+  query: "x := data.p.r1"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rem: modulo by zero"
+- note: "childorder/the keys of a ref"
+  modules:
+  - |
+    package p
+
+    r1.a["b"] := 1 if { 1 / 0 }
+    r1.a["a"] := 2 if { 2 % 0 }
+  query: "is_object(data.p.r1[m])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rem: modulo by zero"
+- note: "childorder/the order of the bytes, not of UTF-16"
+  modules:
+  - |
+    package p
+
+    r1.a["😀"] := 1 if { 1 / 0 }
+    r1.a["ﬀ"] := 2 if { 2 % 0 }
+  query: "x := data.p.r1"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rem: modulo by zero"

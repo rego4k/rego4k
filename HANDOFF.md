@@ -317,6 +317,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     A partial rule with a var in its head ref includes the rules of the nodes below it. OPA ignores the `default`
     rules and the `else` branches there.
   - A ref with a pattern takes the keys of the base data first, then the keys of the rules.
+  - As in OPA, the document of a node without rules has the documents of its child nodes in the order of their keys,
+    not in the order of the source. Thus the error of the rules of the first key comes first.
   - Complete rules and functions call the continuation at their first solution, and cache its value. Then they
     evaluate the other solutions to find conflicts (`evalVirtualComplete`, `evalFunc`). If all the rules have the same
     constant value, the evaluator stops after the first solution (`IndexResult.EarlyExit`, `rules/EarlyExit.kt`).

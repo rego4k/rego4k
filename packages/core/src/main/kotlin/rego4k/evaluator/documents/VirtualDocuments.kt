@@ -32,9 +32,11 @@ internal suspend fun Evaluator.virtualDoc(prefix: List<Value>, node: RuleNode, c
     node.hasCompleteRules -> completeValue(node, prefix, ctx)
     node.hasValueRules -> partialValue(node, prefix, emptyList(), ctx)
     else -> ctx.virtualDocs.getOrCompute(node) {
-        val children = node.children.mapNotNull { (name, child) ->
-            val path = prefix + Str(name)
-            if (!appearsInData(child) || isOverridden(path, ctx)) null else virtualDoc(path, child, ctx)?.let { Str(name) to it }
+        // As in OPA, the child nodes in the order of their keys. Thus the errors of their rules come in the order of OPA.
+        val children = node.children.keys.map(::Str).sorted().mapNotNull { name ->
+            val child = node.children.getValue(name.value)
+            val path = prefix + name
+            if (!appearsInData(child) || isOverridden(path, ctx)) null else virtualDoc(path, child, ctx)?.let { name to it }
         }
         if (appearsInData(node)) Obj(children) else null
     }
