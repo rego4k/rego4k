@@ -401,6 +401,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - If a builtin gets the term, OPA gives `eval_internal_error`: "built-in function internal.member_3 called with
     operand 3 that requires evaluation". OPA's source says that this error "indicates a bug in OPA". rego4k does not
     copy it, and the fuzzer counts each `eval_internal_error` of OPA as not supported (`engines/OpaFailure.kt`).
+  - In a rule, OPA moves a `with` value into a var. After `with input as data.d with input.a.b as 3`, OPA's
+    `mergeTermWithValues` changes the value of `data.d` in place. Then the later expressions of the body read
+    `data.d.a == {"b": 3}` (g7-2610). This is a fault of OPA: a `with` modifier must apply only to its expression.
+    rego4k does not copy it. In a query, OPA keeps the value as a term, and the fault does not occur.
   - An interleaved bench of the plain `indexKeeps` (main, branch, main, branch; each third case, 757 cases) gave a
     geometric mean of 1.06 and 0.99 for the branch. Two runs of the same commit differed by 5% and 12%, so the
     effect is inside the noise.
