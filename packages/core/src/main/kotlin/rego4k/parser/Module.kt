@@ -50,6 +50,7 @@ internal fun Grammar.parseModule(builtins: Builtins?): Module {
         rules = statements.filterIsInstance<Rule>().map { r -> annotations[r]?.let { withAnnotations(r, it.map { b -> annotation(b, "rule") }) } ?: r },
         annotations = annotations[packageSpan!!].orEmpty().map { annotation(it, "package") },
         packageSpan = packageSpan,
+        comments = commentList(),
     )
 }
 
@@ -69,10 +70,9 @@ private fun Grammar.missingPackage(first: Int): Nothing {
  * As in OPA, a block belongs to the first statement below its first row. A statement can have more than one block.
  */
 private fun Grammar.annotations(statements: List<Any>, builtins: Builtins): Map<Any, List<Annotations.Block>> {
-    val comments = comments.map { (start, end) -> Annotations.Comment(location(start), src.substring(start + 1, end)) }
     val rows = statements.map { location(it.start()).row }
     val out = HashMap<Any, MutableList<Annotations.Block>>()
-    for (block in Annotations.blocks(comments, builtins)) {
+    for (block in Annotations.blocks(commentList(), builtins)) {
         val statement = statements.getOrNull(rows.indexOfFirst { it > block.location.row })
         Annotations.checkScope(block, statement?.let { statementName(it) })
         out.getOrPut(statement!!) { mutableListOf() } += block

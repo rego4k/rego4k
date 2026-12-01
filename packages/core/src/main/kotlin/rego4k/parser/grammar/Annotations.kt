@@ -3,6 +3,7 @@ package rego4k.parser.grammar
 import rego4k.builtins.*
 import rego4k.errors.RegoException
 import rego4k.values.*
+import rego4k.ast.sources.Comment
 import rego4k.ast.sources.Location
 
 /**
@@ -11,10 +12,7 @@ import rego4k.ast.sources.Location
  * The block holds the annotations of the first statement (package, import or rule) below its first row.
  */
 internal object Annotations {
-    /** A comment of the source text: its [location] and its [text] after the `#`. */
-    class Comment(val location: Location, val text: String) {
-        val isMetadata: Boolean get() = location.col == 1 && text.trim().startsWith("METADATA")
-    }
+    private val Comment.isMetadata: Boolean get() = location.col == 1 && text.trim().startsWith("METADATA")
 
     /** A `# METADATA` block: the [location] of its first comment, and the parsed YAML of the block. */
     class Block(val location: Location, val annotations: Obj)

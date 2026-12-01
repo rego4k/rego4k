@@ -4,6 +4,8 @@ import rego4k.ast.*
 import rego4k.ast.terms.*
 import rego4k.ast.exprkinds.*
 import rego4k.values.*
+import rego4k.ast.sources.Comment
+import java.util.Base64
 
 /**
  * Writes a parsed module as OPA AST JSON, as `opa parse --format json` does.
@@ -70,8 +72,10 @@ internal class AstJson(private val notNodes: Boolean) {
         h.key?.let { head += Str("key") to term(it) }
         head += Str("value") to term(h.value ?: Scalar(Bool.TRUE))
         if (h.assign) head += Str("assign") to Bool.TRUE
-        val body = (r as? Rule.Defined)?.body.orEmpty().ifEmpty { listOf(Expr(TermExpr(Scalar(Bool.TRUE)))) }
-        val out = mutableListOf<Pair<Value, Value>>(Str("head") to Obj(head), Str("body") to body(body))
+        // A rule without a body has the body `true`, which OPA marks as generated.
+        val body = (r as? Rule.Defined)?.body.orEmpty()
+        val generated = Obj.of("generated" to Bool.TRUE, "index" to Num.ZERO, "terms" to t("boolean", Bool.TRUE))
+        val out = mutableListOf<Pair<Value, Value>>(Str("head") to Obj(head), Str("body") to if (body.isEmpty()) Arr(listOf(generated)) else body(body))
         when (r) {
             is Rule.Default -> out += Str("default") to Bool.TRUE
             is Rule.Defined -> r.elseRule?.let { out += Str("else") to rule(it) }
@@ -85,8 +89,15 @@ internal class AstJson(private val notNodes: Boolean) {
         return Obj(listOfNotNull(
             Str("package") to Obj.of("path" to Arr(pkgPath)),
             m.imports.takeIf { it.isNotEmpty() }?.let { Str("imports") to Arr(it.map { i -> Obj(listOfNotNull(Str("path") to term(i.path), i.alias?.let { a -> Str("alias") to Str(a) })) }) },
-            Str("rules") to Arr(m.rules.map { rule(it) }),
+            m.rules.takeIf { it.isNotEmpty() }?.let { Str("rules") to Arr(it.map(::rule)) },
+            m.comments.takeIf { it.isNotEmpty() }?.let { Str("comments") to Arr(it.map(::comment)) },
         ))
     }
+
+    /** A comment, as OPA writes it: the location, and the bytes of the text after the `#` in base64. */
+    private fun comment(c: Comment) = Obj.of(
+        "Location" to Obj.of("col" to Num(c.location.col), "file" to Str(c.location.file), "row" to Num(c.location.row)),
+        "Text" to Str(Base64.getEncoder().encodeToString(c.text.toByteArray(Charsets.UTF_8))),
+    )
 
 }

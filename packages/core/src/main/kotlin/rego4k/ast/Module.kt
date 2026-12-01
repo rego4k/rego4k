@@ -2,6 +2,7 @@ package rego4k.ast
 
 import rego4k.ast.annotations.Annotation
 import rego4k.ast.terms.*
+import rego4k.ast.sources.Comment
 import rego4k.ast.sources.Span
 
 /**
@@ -45,4 +46,6 @@ data class Module(
     val annotations: List<Annotation> = emptyList(),
     /** The source text of the package declaration. */
     val packageSpan: Span? = null,
+    /** The comments of the module, in the order of the source. */
+    val comments: List<Comment> = emptyList(),
 )

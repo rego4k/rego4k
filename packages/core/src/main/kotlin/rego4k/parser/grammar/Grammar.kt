@@ -8,6 +8,7 @@ import rego4k.errors.RegoException
 import rego4k.ast.terms.Var
 import java.util.IdentityHashMap
 import kotlin.reflect.KProperty
+import rego4k.ast.sources.Comment
 import rego4k.ast.sources.Location
 
 /**
@@ -37,6 +38,15 @@ internal class Grammar(val file: String, val src: String) {
      * A comment is a `#` that the whitespace parsers read, so a `#` in a string is not a comment.
      */
     val comments = sortedMapOf<Int, Int>()
+
+    /**
+     * The [comments] as [Comment]s, in the order of the source. As in OPA, the text of a comment does not include the
+     * carriage returns at its end, but it keeps one character: `#\r\r` has the text `\r`, and `#\r` has an empty text.
+     */
+    fun commentList(): List<Comment> = comments.map { (start, end) ->
+        val text = src.substring(start + 1, end)
+        Comment(location(start), if (text == "\r") "" else text.take(maxOf(text.trimEnd('\r').length, 1)))
+    }
 
     /** `import future.keywords.and|or|not` or `import rego.v2` sets this value. It enables the grammar of `and` and `or`. */
     var logicOps = false

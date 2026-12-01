@@ -322,6 +322,12 @@ cases:
 - note: "parser/any ref or composite can be the operator of a call"
   query: "x := [t | t := rego.parse_module(\"a.rego\", \"package p\\nr if input[0](1)\\ns if [1](2)\").rules[_].body[0].terms]"
   want_result: [{"x": [[{"type":"ref","value":[{"type":"var","value":"input"},{"type":"number","value":0}]},{"type":"number","value":1}],[{"type":"ref","value":[{"type":"array","value":[{"type":"number","value":1}]}]},{"type":"number","value":2}]]}]
+- note: "parser/rego.parse_module gives the comments, without carriage returns at their ends"
+  query: "x := [rego.parse_module(\"a.rego\", \"# top\\npackage p # after\\n\\n  r := \\\"é\\\" #  é\\n#a\\r\\r\\n#\\r\\r\\n#\\r\\n#\\ra\\n#\"), rego.parse_module(\"a.rego\", \"package p\")]"
+  want_result: [{"x": [{"comments":[{"Location":{"col":1,"file":"a.rego","row":1},"Text":"IHRvcA=="},{"Location":{"col":11,"file":"a.rego","row":2},"Text":"IGFmdGVy"},{"Location":{"col":12,"file":"a.rego","row":4},"Text":"ICDDqQ=="},{"Location":{"col":1,"file":"a.rego","row":5},"Text":"YQ=="},{"Location":{"col":1,"file":"a.rego","row":6},"Text":"DQ=="},{"Location":{"col":1,"file":"a.rego","row":7},"Text":""},{"Location":{"col":1,"file":"a.rego","row":8},"Text":"DWE="},{"Location":{"col":1,"file":"a.rego","row":9},"Text":""}],"package":{"path":[{"type":"var","value":"data"},{"type":"string","value":"p"}]},"rules":[{"body":[{"generated":true,"index":0,"terms":{"type":"boolean","value":true}}],"head":{"assign":true,"name":"r","ref":[{"type":"var","value":"r"}],"value":{"type":"string","value":"é"}}}]},{"package":{"path":[{"type":"var","value":"data"},{"type":"string","value":"p"}]}}]}]
+- note: "parser/rego.parse_module marks the body of a rule without a body as generated"
+  query: "x := [r.body | r := rego.parse_module(\"a.rego\", \"package p\\nr := 1\\ns if true\\nt := 2 if { true }\\nu contains 1\\nf(x) := 1\\ndefault g := 1\\nv if { 1 } else := 2\").rules[_]]"
+  want_result: [{"x": [[{"generated":true,"index":0,"terms":{"type":"boolean","value":true}}],[{"index":0,"terms":{"type":"boolean","value":true}}],[{"index":0,"terms":{"type":"boolean","value":true}}],[{"generated":true,"index":0,"terms":{"type":"boolean","value":true}}],[{"generated":true,"index":0,"terms":{"type":"boolean","value":true}}],[{"generated":true,"index":0,"terms":{"type":"boolean","value":true}}],[{"index":0,"terms":{"type":"number","value":1}}]]}]
 - note: "parser/a call of a ref with a number key is an undefined function"
   modules:
   - "package p\nr if input[0](1)\n"
