@@ -340,8 +340,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - **Long bodies:** `evalBody` and `evalQuery` use a loop for each expression that gives at most one solution
   (`evalInLoop`), and a nested call only for an expression that can give more (for example `some x in xs`, or a ref
   that binds a var). An expression with `with` modifiers runs in the context of its modifiers, and the expressions after
-  it run in the context of the body. `LongInputsTest` runs a rule body and a query of 20000 expressions on a stack of
-  512 KB, with a time limit of 5 s. Thus it fails if a step becomes quadratic.
+  it run in the context of the body. For `some x in xs` with simple patterns, only the matches before the last match
+  need a nested call. The last match continues in the loop. `LongInputsTest` runs a rule body and a query of 20000
+  expressions on a stack of 512 KB, with a time limit of 5 s. Thus it fails if a step becomes quadratic.
 - **Deep terms:** The parser makes a tree of calls for a chain of operators: `1 + 1 + ... + 1` with 20000 operands is
   19999 levels deep. The compiler steps that read the terms of the source use `DeepRecursiveFunction` or a loop with a
   stack (`LocalVars`, `Expansion`, `FunctionCalls`, the resolution, `Nodes.kt` and `collectVars`). The resolution moves
@@ -358,7 +359,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   rules. `LongInputsTest` compiles 20000 rules, and a chain of 20000 rules (`r0 := r1`, `r1 := r2`, ...).
 - **Limit: nested calls that the CPS design needs.** A complete rule or a function calls the continuation at its first
   value, and then looks for a conflict, as OPA does. Thus an expression that reads a rule or calls a user function
-  needs a nested call, and so does `some x in xs`. Each such nested call uses about 5 KB to 7 KB of stack. On a stack of
+  needs a nested call, and so does each match of `some x in xs` before its last match. Each such nested call uses about 5 KB to 7 KB of stack. On a stack of
   1 MB, the evaluator does about 150 levels of a chain of rules, and about 100 to 150 expressions that read rules in one
   body. OPA has no such limit, because Go's stacks
   grow (to a maximum of 1 GB). To evaluate more, run the query on a thread with a larger stack.

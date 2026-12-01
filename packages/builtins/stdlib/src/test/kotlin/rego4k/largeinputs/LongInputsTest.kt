@@ -64,6 +64,13 @@ class LongInputsTest {
                 "package p\n\nr := x${N - 1} if {\nx0 := [0]\n${(1 until N).joinToString("\n") { "every y in x${it - 1} { y == 0 }\nx$it := x${it - 1}" }}\n}\n",
                 "x := data.p.r", Arr(listOf(Num(0))),
             ),
+            // Only the last entry of each collection continues in the loop. The entries before it need a nested call.
+            Case("some in a query", null, (0 until N).joinToString("; ") { "some x$it in [-1, $it]; x$it = $it" } + "; x := x${N - 1}", Num(N - 1)),
+            Case(
+                "some in a rule body",
+                "package p\n\nr := x${N - 1} if {\n${(0 until N).joinToString("\n") { "some x$it in [$it]" }}\n}\n",
+                "x := data.p.r", Num(N - 1),
+            ),
             Case("many rules", "package p\n\n" + (0 until N).joinToString("\n") { "r$it := $it" } + "\n", "x := data.p.r${N - 1}", Num(N - 1)),
             // The query reads only the end of the chain: the evaluation of a rule that uses another rule needs a nested call.
             Case("chain of rules", "package p\n\n" + (0 until N).joinToString("\n") { "r$it := r${it + 1}" } + "\nr$N := 1\n", "x := data.p.r${N - 1}", Num(1)),

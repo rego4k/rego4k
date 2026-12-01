@@ -63,7 +63,7 @@ internal fun Evaluator.evalInLoop(e: Expr, ctx: Ctx, env: Env, rest: Continuatio
     val step = when (val kind = e.kind) {
         is SomeDecl -> return null
         is Not, is Every, is Block, is Logic -> return if (succeeds { kk -> evalExprKind(e, exprCtx, env, kk) }) null else true
-        is SomeIn -> return evalExprKind(e, exprCtx, env, rest)
+        is SomeIn -> return someInLoop(e, kind, exprCtx, env, rest)
         is TermExpr -> loopStep(kind.term, exprCtx, env) ?: return evalTermExpr(kind.term, exprCtx, env, rest)
     }
     val found = ArrayList<Value>(1)
@@ -73,6 +73,46 @@ internal fun Evaluator.evalInLoop(e: Expr, ctx: Ctx, env: Env, rest: Continuatio
         1 -> if (step.matches(found[0], env)) null else true
         else -> found.all { v -> if (step.pattern == null) v == Bool.FALSE || rest() else unifyValue(step.pattern, v, ctx, env, rest) }
     }
+}
+
+/**
+ * Evaluates `some k, v in coll` ([s], the kind of [e]) in a body loop. The entries of the collection that match the
+ * patterns are the solutions. Each match before the last one needs a nested call of [rest]. The last match leaves its
+ * bindings in [env], and the function returns null: the loop continues with them. Thus a series of `some ... in` over
+ * collections with one entry does not use the stack. If there is no match, the function returns true: the body fails.
+ *
+ * If the patterns are not simple, or the evaluation of the collection binds a var or reads rules, every match needs a
+ * nested call of [rest]. Then the function returns the result of the nested calls.
+ *
+ * ```rego
+ * some x in [1]         # the loop binds x = 1 and continues
+ * some y in [1, 2]      # a nested call of rest with y = 1, then the loop continues with y = 2
+ * ```
+ */
+private fun Evaluator.someInLoop(e: Expr, s: SomeIn, ctx: Ctx, env: Env, rest: Continuation): Boolean? {
+    val key = s.key
+    val simple = isSimplePattern(s.value) && (key == null || isSimplePattern(key))
+    if (!simple || !evaluatesInLoop(s.collection, env)) return evalExprKind(e, ctx, env, rest)
+    fun matches(k: Value, v: Value) = (key == null || matchSimple(key, k, env)) && matchSimple(s.value, v, env)
+    val found = ArrayList<Pair<Value, Value>>()
+    evalTerm(s.collection, ctx, env) { collection ->
+        forEachKeyValue(collection) { k, v ->
+            val mark = env.mark()
+            if (matches(k, v)) found += k to v
+            env.undo(mark)
+            true
+        }
+    }
+    if (found.isEmpty()) return true
+    for ((k, v) in found.dropLast(1)) {
+        val mark = env.mark()
+        matches(k, v)
+        val more = rest()
+        env.undo(mark)
+        if (!more) return false
+    }
+    found.last().let { (k, v) -> matches(k, v) }
+    return null
 }
 
 /**
