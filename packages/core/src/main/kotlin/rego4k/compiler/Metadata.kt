@@ -6,6 +6,8 @@ import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.ast.Module
 import rego4k.ast.Rule
+import rego4k.ast.annotations.Annotation
+import rego4k.errors.RegoException
 import rego4k.ast.Expr
 import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.TermExpr
@@ -55,40 +57,52 @@ internal class RuleMetadata(private val chain: Value, private val rule: Value) {
 }
 
 /**
- * The `# METADATA` annotations of all modules, by scope: `package`, `subpackages`, `document` and `rule`.
- * If two annotations have the same scope and path, the first one wins.
+ * The `# METADATA` blocks of all modules, as OPA's `AnnotationSet` holds them:
+ * - A rule can have more than one block of the scope `rule`.
+ * - A package can have only one block of the scope `package`, also in two modules.
+ * - A path can have only one block of the scope `document` or `subpackages`. The path of a `document` block is the path
+ *   of its rule. The path of a `subpackages` block is the path of its package.
+ *
+ * [errors] has a type error for each block that breaks these rules, as in OPA. The first block in the order of the
+ * file names and the rows counts.
  */
 internal class Metadata(modules: List<Module>) {
-    private val packages = HashMap<List<String>, Value>()
-    private val subpackages = HashMap<List<String>, Value>()
-    private val documents = HashMap<List<String>, Value>()
+    private val packages = HashMap<List<String>, Annotation>()
+    private val paths = HashMap<List<String>, Annotation>()
+    val errors = mutableListOf<RegoException>()
 
     init {
-        for (m in modules) {
+        val blocks = modules.flatMap { m ->
             val pkg = packagePath(m.pkg)
-            m.annotations?.let { a -> if (scopeOf(a) == "subpackages") subpackages.putIfAbsent(pkg, a) else packages.putIfAbsent(pkg, a) }
-            // The parser permits only the scopes `rule` and `document` on a rule.
-            for (r in m.rules) r.annotations?.takeIf { scopeOf(it) == "document" }?.let { a ->
-                documents.putIfAbsent(pkg + headPath(r.head.ref).first, a)
+            m.annotations.map { pkg to it } + m.rules.flatMap { r -> r.annotations.map { (pkg + headPath(r.head.ref).first) to it } }
+        }
+        for ((path, block) in blocks.sortedWith(compareBy({ it.second.location.file }, { it.second.location.row }))) {
+            when (block.scope) {
+                "package" -> add(packages, path, block)
+                "document", "subpackages" -> add(paths, path, block)
             }
         }
     }
 
+    private fun add(blocks: HashMap<List<String>, Annotation>, path: List<String>, block: Annotation) {
+        val first = blocks.putIfAbsent(path, block) ?: return
+        errors += RegoException(RegoException.TYPE, "${block.scope} annotation redeclared: ${first.location}", block.location)
+    }
+
     /**
-     * The metadata of [rule] in package [pkg]. The chain starts at the rule, then has the annotations of its
-     * document, its package, and each enclosing package from the nearest.
+     * The metadata of [rule] in package [pkg]. The chain starts at the `rule` blocks of the rule, from the block nearest
+     * to the rule. Then it has the block of the path of the rule, of its package, and of each path of the package from
+     * the nearest. `rego.metadata.rule()` gives the first `rule` block in the source.
      */
     fun of(pkg: List<String>, rule: Rule): RuleMetadata {
         val path = pkg + headPath(rule.head.ref).first
-        val own = rule.annotations?.takeIf { scopeOf(it) == "rule" }
-        val chain = mutableListOf<Value>(entry(path, own))
-        documents[path]?.let { chain += entry(path, it) }
-        packages[pkg]?.let { chain += entry(pkg, it) }
-        for (n in pkg.size downTo 1) subpackages[pkg.subList(0, n)]?.let { chain += entry(pkg.subList(0, n), it) }
-        return RuleMetadata(Arr(chain), own ?: Obj.EMPTY)
+        val own = rule.annotations.filter { it.scope == "rule" }
+        val chain = own.reversed().map { entry(path, it.value) }.ifEmpty { listOf(entry(path, null)) }.toMutableList()
+        paths[path]?.let { chain += entry(path, it.value) }
+        packages[pkg]?.let { chain += entry(pkg, it.value) }
+        for (n in pkg.size downTo 1) paths[pkg.subList(0, n)]?.let { chain += entry(pkg.subList(0, n), it.value) }
+        return RuleMetadata(Arr(chain), own.firstOrNull()?.value ?: Obj.EMPTY)
     }
-
-    private fun scopeOf(a: Value) = ((a as? Obj)?.get("scope") as? Str)?.value
 
     private fun entry(path: List<String>, annotations: Value?) =
         Obj(listOfNotNull(Str("path") to Arr(path.map { Str(it) }), annotations?.let { Str("annotations") to it }))

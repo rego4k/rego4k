@@ -13,9 +13,8 @@ import parser4k.map
 import parser4k.oneOf
 import parser4k.zeroOrMore
 import rego4k.builtins.Builtins
-import rego4k.values.Obj
-import rego4k.values.Value
 import rego4k.ast.Import
+import rego4k.ast.annotations.Annotation
 import rego4k.ast.Module
 import rego4k.ast.Rule
 import rego4k.parser.terms.term
@@ -42,25 +41,24 @@ internal fun Grammar.parseModule(builtins: Builtins): Module {
     return Module(
         pkg = ref,
         imports = statements.filterIsInstance<Import>(),
-        rules = statements.filterIsInstance<Rule>().map { r -> annotations[r]?.let { withAnnotations(r, Annotations.normalize(it, "rule")) } ?: r },
-        annotations = annotations[packageSpan]?.let { Annotations.normalize(it, "package") },
+        rules = statements.filterIsInstance<Rule>().map { r -> annotations[r]?.let { withAnnotations(r, it.map { b -> annotation(b, "rule") }) } ?: r },
+        annotations = annotations[packageSpan].orEmpty().map { annotation(it, "package") },
         packageSpan = packageSpan,
     )
 }
 
 /**
- * The annotations of each statement: the package [Span], an [Import] or a [Rule].
- * As in OPA, a `# METADATA` block belongs to the first statement below its first row.
- * If two blocks belong to one statement, the first block counts, as in `rego.metadata.rule()` of OPA.
+ * The `# METADATA` blocks of each statement: the package [Span], an [Import] or a [Rule].
+ * As in OPA, a block belongs to the first statement below its first row. A statement can have more than one block.
  */
-private fun Grammar.annotations(statements: List<Any>, builtins: Builtins): Map<Any, Obj> {
+private fun Grammar.annotations(statements: List<Any>, builtins: Builtins): Map<Any, List<Annotations.Block>> {
     val comments = comments.map { (start, end) -> Annotations.Comment(location(start), src.substring(start + 1, end)) }
     val rows = statements.map { location(it.start()).row }
-    val out = HashMap<Any, Obj>()
+    val out = HashMap<Any, MutableList<Annotations.Block>>()
     for (block in Annotations.blocks(comments, builtins)) {
         val statement = statements.getOrNull(rows.indexOfFirst { it > block.location.row })
         Annotations.checkScope(block, statement?.let { statementName(it) })
-        out.putIfAbsent(statement!!, block.annotations)
+        out.getOrPut(statement!!) { mutableListOf() } += block
     }
     return out
 }
@@ -99,7 +97,10 @@ private val Grammar.packageKey: Parser<Term> by parser {
 /** An [Import], a default [Rule], or the rules of [definedRules]. */
 private val Grammar.statement: Parser<List<Any>> by parser { oneOf(importDecl.map { listOf(it) }, defaultRule.map { listOf(it) }, definedRules) }
 
-private fun withAnnotations(r: Rule, a: Value): Rule = when (r) {
+/** The [Annotation] of [block], with the [defaultScope] if the block has no `scope`. */
+private fun annotation(block: Annotations.Block, defaultScope: String) = Annotation(Annotations.normalize(block.annotations, defaultScope), block.location)
+
+private fun withAnnotations(r: Rule, a: List<Annotation>): Rule = when (r) {
     is Rule.Default -> r.copy(annotations = a)
     is Rule.Defined -> r.copy(annotations = a)
 }

@@ -155,3 +155,101 @@ cases:
   query: "true"
   want_error_code: rego_parse_error
   want_error: "expected METADATA block, found whitespace"
+- note: "annotations/a rule keeps two blocks, and rego.metadata.rule gives the first"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # title: A1
+    # METADATA
+    # title: A2
+    r := rego.metadata.rule()
+  query: "x := data.p.r"
+  want_result: [{"x":{"scope":"rule","title":"A1"}}]
+- note: "annotations/the chain has each block of a rule, from the block nearest to the rule"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # title: A1
+    # METADATA
+    # title: A2
+    r := rego.metadata.chain()
+  query: "x := data.p.r"
+  want_result: [{"x":[{"annotations":{"scope":"rule","title":"A2"},"path":["p","r"]},{"annotations":{"scope":"rule","title":"A1"},"path":["p","r"]}]}]
+- note: "annotations/a rule keeps a document block and a rule block"
+  modules:
+  - |
+    # METADATA
+    # title: P1
+    package p
+
+    # METADATA
+    # title: B1
+    # scope: document
+
+    # METADATA
+    # title: B2
+    r := rego.metadata.chain()
+  query: "x := data.p.r"
+  want_result: [{"x":[{"annotations":{"scope":"rule","title":"B2"},"path":["p","r"]},{"annotations":{"scope":"document","title":"B1"},"path":["p","r"]},{"annotations":{"scope":"package","title":"P1"},"path":["p"]}]}]
+- note: "annotations/two package blocks on one package are a type error"
+  modules:
+  - |
+    # METADATA
+    # title: P1
+    # METADATA
+    # title: P2
+    package p
+  query: "true"
+  want_error_code: rego_type_error
+  want_error: "package annotation redeclared"
+- note: "annotations/two package blocks on one package in two modules are a type error"
+  modules:
+  - |
+    # METADATA
+    # title: P1
+    package p
+  - |
+    # METADATA
+    # title: P2
+    package p
+  query: "true"
+  want_error_code: rego_type_error
+  want_error: "package annotation redeclared"
+- note: "annotations/two document blocks on one document are a type error"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # title: E1
+    # scope: document
+    e := 1
+
+    # METADATA
+    # title: E2
+    # scope: document
+    e := 2 if false
+  query: "true"
+  want_error_code: rego_type_error
+  want_error: "document annotation redeclared"
+- note: "annotations/a document block and a subpackages block on one path are a type error"
+  modules:
+  - |
+    package p
+
+    # METADATA
+    # title: Q
+    # scope: document
+    q := 1
+  - |
+    # METADATA
+    # title: S
+    # scope: subpackages
+    package p.q
+  query: "true"
+  want_error_code: rego_type_error
+  want_error: "subpackages annotation redeclared"

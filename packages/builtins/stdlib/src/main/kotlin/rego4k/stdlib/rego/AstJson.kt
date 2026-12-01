@@ -76,7 +76,7 @@ internal class AstJson(private val notNodes: Boolean) {
             is Rule.Default -> out += Str("default") to Bool.TRUE
             is Rule.Defined -> r.elseRule?.let { out += Str("else") to rule(it) }
         }
-        r.annotations?.let { out += Str("annotations") to Arr(listOf(it)) }
+        if (r.annotations.isNotEmpty()) out += Str("annotations") to Arr(r.annotations.map { it.value })
         return Obj(out)
     }
 

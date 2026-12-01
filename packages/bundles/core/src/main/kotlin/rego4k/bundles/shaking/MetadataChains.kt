@@ -7,7 +7,6 @@ import rego4k.ast.sources.Span
 import rego4k.ast.terms.Call
 import rego4k.ast.traversals.terms
 import rego4k.bundles.packagePath
-import rego4k.values.*
 
 /**
  * `rego.metadata.chain()` gives the annotations of the rule that calls it, of its package, and of each package above it.
@@ -36,10 +35,12 @@ internal fun chainPackageDeclarations(modules: Map<RegoFileName, Module>, kept: 
         .values.map { it.packagePath() }.toSet()
     return modules.filterValues { module ->
         val pkg = module.packagePath()
-        when (((module.annotations as? Obj)?.get("scope") as? Str)?.value) {
-            "package" -> pkg in chainPackages
-            "subpackages" -> chainPackages.any { it.startsWith(pkg) }
-            else -> false
+        module.annotations.any {
+            when (it.scope) {
+                "package" -> pkg in chainPackages
+                "subpackages" -> chainPackages.any { chain -> chain.startsWith(pkg) }
+                else -> false
+            }
         }
     }.keys
 }

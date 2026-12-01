@@ -97,6 +97,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         }
         val defined = branches.mapNotNull { (_, r) -> r as? Rule.Defined }
         errors.stage(defined.flatMap { PrintCalls(arity).check(it) })
+        errors.stage(metadata.errors)
         val rulePaths = modules.flatMap { m -> m.rules.map { packagePath(m.pkg) + headPath(it.head.ref).first } }.toSet()
         val withTargets = WithTargets({ it in rulePaths }, builtinNames, generative)
         errors.stage(modules.flatMap { m ->

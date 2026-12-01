@@ -1,6 +1,6 @@
 package rego4k.ast
 
-import rego4k.values.Value
+import rego4k.ast.annotations.Annotation
 import rego4k.ast.terms.*
 import rego4k.ast.sources.Span
 
@@ -26,7 +26,7 @@ import rego4k.ast.sources.Span
  *         Rule.Default(Head(ref = allow, value = false, assign = true)),
  *         Rule.Defined(Head(ref = allow), body = [TermExpr(roles.is_admin(input.user))]),
  *     ],
- *     annotations = {"scope": "package", "title": "Access policy"},
+ *     annotations = [Annotation({"scope": "package", "title": "Access policy"})],
  * )
  * ```
  *
@@ -41,8 +41,8 @@ data class Module(
     val pkg: Ref,
     val imports: List<Import>,
     val rules: List<Rule>,
-    /** The annotations on the package declaration. */
-    val annotations: Value? = null,
+    /** The `# METADATA` blocks on the package declaration, in the order of the source. */
+    val annotations: List<Annotation> = emptyList(),
     /** The source text of the package declaration. */
     val packageSpan: Span? = null,
 )

@@ -1,6 +1,6 @@
 package rego4k.ast
 
-import rego4k.values.Value
+import rego4k.ast.annotations.Annotation
 import rego4k.ast.sources.Location
 import rego4k.ast.sources.Span
 import rego4k.parser.body
@@ -29,11 +29,8 @@ sealed interface Rule {
      * A rule of a more body (`p if { a } { b }`) has no span: the span of the first rule holds all the bodies.
      */
     val span: Span?
-    /**
-     * The normalised `# METADATA` annotations of the rule, if it has them.
-     * They are an object that includes `scope`.
-     */
-    val annotations: Value?
+    /** The `# METADATA` blocks of the rule, in the order of the source. */
+    val annotations: List<Annotation>
 
     /**
      * The kind of the rule:
@@ -64,7 +61,7 @@ sealed interface Rule {
     data class Default(
         override val head: Head,
         override val location: Location? = null,
-        override val annotations: Value? = null,
+        override val annotations: List<Annotation> = emptyList(),
         override val span: Span? = null,
     ) : Rule
 
@@ -92,7 +89,7 @@ sealed interface Rule {
          */
         val elseRule: Defined? = null,
         override val location: Location? = null,
-        override val annotations: Value? = null,
+        override val annotations: List<Annotation> = emptyList(),
         override val span: Span? = null,
     ) : Rule
 }
