@@ -224,7 +224,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with
   `CompiledRule`s), and queries into a `CompiledQuery`.
   - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`),
-    `Paths.kt` (data paths of packages and heads), `QueryCaptures.kt` (the captures of OPA's `rego` package in a query).
+    `Paths.kt` (data paths of packages and heads), `QueryCaptures.kt` (the captures of OPA's `rego` package in a query),
+    `DefinedRules.kt` (the rules that always give a value, as OPA's compiler sees them).
   - The compiler has stages in the order of the stages of OPA. A stage with an error stops the compile. Thus a program
     with more than one error gets the errors of OPA. The KDoc of `Compiler` lists the stages.
   - `checks/`: the static checks of OPA. Each check gives a list of errors.
@@ -277,7 +278,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       As OPA does (`expandExpr`), each call that is nested in an expression moves into an expression of its own before it
       (`moveNestedCalls`), in the order in which `evalList` evaluates the calls in place. A call in a ref path moves too.
       If its args are not bound, the safety order puts the ref first, and the ref enumerates the keys for the var of
-      the call. A template string moves as one term, because OPA makes it a call.
+      the call. A template string moves as one term, because OPA makes it a call. As in OPA, a placeholder that refers to
+      rules that always give a value (`DefinedRules.kt`) is the set of the ref, not a closure. Thus the evaluator
+      continues at the first value of the rules, and an error of the continuation comes before a conflict of the rules.
       Each argument of `print` becomes a set comprehension, as in OPA.
     - `Not.kt`: As OPA does, the compiler evaluates the calls and the refs of a `not` of one term before the `not`.
       Thus `not input.x < 5` is undefined if `input.x` is undefined. It moves the calls before the safety order,

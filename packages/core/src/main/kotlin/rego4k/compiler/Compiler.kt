@@ -105,8 +105,8 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         errors.stage(defined.flatMap { TemplateStrings(arity).check(it) })
         errors.stage(defined.flatMap { PrintCalls(arity).check(it) })
         errors.stage(metadata.errors)
-        val rulePaths = modules.flatMap { m -> m.rules.map { packagePath(m.pkg) + headPath(it.head.ref).first } }.toSet()
-        val withTargets = WithTargets({ it in rulePaths }, builtinNames, generative)
+        val rulesByPath = modules.flatMap { m -> m.rules.map { (packagePath(m.pkg) + headPath(it.head.ref).first) to it } }.groupBy({ it.first }, { it.second })
+        val withTargets = WithTargets(rulesByPath::containsKey, builtinNames, generative)
         errors.stage(modules.flatMap { m ->
             val globals = moduleGlobals(m, globalsByPackage.getValue(packagePath(m.pkg)))
             m.rules.flatMap { withTargets.check(it, globals) }
@@ -121,7 +121,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
             val globals = moduleGlobals(module, globalsByPackage.getValue(pkg))
             val notBodies = module.imports.any { it.enablesNotBodies }
             for (rule in module.rules) {
-                val resolver = Resolver(globals, arity, names, metadata.of(pkg, rule), notBodies, pkg)
+                val resolver = Resolver(globals, arity, names, { alwaysDefined(rulesByPath[it].orEmpty()) }, metadata.of(pkg, rule), notBodies, pkg)
                 val (resolved, chain) = try {
                     when (rule) {
                         is Rule.Default -> resolver.resolveDefault(rule) to emptyList()
@@ -175,7 +175,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         // Without checks, a captured false gives a result in OPA's `rego` package. The evaluator gives none, as OPA's
         // `topdown` package and its conformance suite do. Thus it evaluates such a query without captures.
         val evaluated = if (captures.checks(body)) captures.captured(body) else body
-        val resolved = runCatching { Resolver(emptyMap(), arity, names).resolveQuery(evaluated) }
+        val resolved = runCatching { Resolver(emptyMap(), arity, names, { path -> alwaysDefined(policy.root.find(path)?.rules.orEmpty().map { it.rule }) }).resolveQuery(evaluated) }
         throwAll(FunctionCalls(emptyMap(), arity, builtins).check(body))
         val checked = UnsafeVars(arity).check(expanded)
         throwAll(checked.errors)

@@ -63,11 +63,16 @@ private suspend fun Evaluator.evalCollection(head: Term, body: Body, ctx: Ctx, e
     return k(out)
 }
 
-/** Evaluates a template string: its text with the text of each placeholder (see [placeholderText]). */
+/**
+ * Evaluates a template string: its text with the text of each placeholder (see [placeholderText]). As in OPA, the
+ * placeholders are the args of a call: the evaluation continues at the first value of the rules of a placeholder.
+ */
 private suspend fun Evaluator.evalTemplateString(t: TemplateString, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
-    val parts = ArrayList<Str>(t.parts.size)
-    for (part in t.parts) parts += if (part is String) Str(part) else placeholderText(part as Term, ctx, env)
-    return k(Str.join(parts))
+    val placeholders = t.parts.filterIsInstance<Term>()
+    return evalList(placeholders, ctx, env) { values ->
+        val texts = placeholders.zip(values) { part, value -> placeholderText(part, value) }.iterator()
+        k(Str.join(t.parts.map { if (it is String) Str(it) else texts.next() }))
+    }
 }
 
 /**
@@ -93,20 +98,18 @@ private suspend fun Evaluator.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env
 }
 
 /**
- * The text of one placeholder of a template string. The placeholder is a var, a scalar, or the set comprehension that the
- * compiler makes of any other placeholder, as OPA does (see `placeholder` in the resolution). The set of a placeholder
- * has no value or one value. A string goes in with its bytes and without quotes, and other values go in as Rego text.
- * An undefined placeholder gives `<undefined>`.
+ * The text of one placeholder of a template string, with the [value] of the placeholder term [part]. The placeholder
+ * is a var, a scalar, or a set that the compiler makes of any other placeholder, as OPA does (see `placeholder` in the
+ * resolution). The set of a placeholder has no value or one value. A string goes in with its bytes and without
+ * quotes, and other values go in as Rego text. An empty set gives `<undefined>`.
  *
  * ```rego
  * $"n={[1, "s"]} s={"s"}"       # "n=[1, \"s\"] s=s"
  * $"a{input.nope}b"             # "a<undefined>b"
  * ```
  */
-private suspend fun Evaluator.placeholderText(part: Term, ctx: Ctx, env: Env): Str {
-    var value: Value? = null
-    evalTerm(part, ctx, env) { value = it; false }
-    val text = if (part is SetCompr) (value as SetV).firstOrNull() else value
+private fun placeholderText(part: Term, value: Value): Str {
+    val text = if (part is SetCompr || part is SetTerm) (value as SetV).firstOrNull() else value
     return when (text) {
         null -> Str("<undefined>")
         is Str -> text

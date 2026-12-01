@@ -236,7 +236,9 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
 
     /**
      * The call that OPA makes of a template string (`rewriteTemplateStrings`): `internal.template_string` with an array
-     * of the parts. A var becomes a set of the var. Each other part becomes a set comprehension: a closure.
+     * of the parts. A var becomes a set of the var. Each other part becomes a set comprehension: a closure. OPA makes
+     * the set of a ref to rules that always give a value (see [rego4k.compiler.alwaysDefined]), but a ref without vars
+     * gives the same errors in the two forms.
      *
      * ```rego
      * $"a{x}{y + 1}"      # internal.template_string(["a", {x}, {$e0 | $e0 = y + 1}])

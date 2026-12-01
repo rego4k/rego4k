@@ -1,0 +1,79 @@
+# A placeholder of a template string that refers to a rule that is always defined (`isRefToKnownDefinedRule` in OPA):
+# a rule with a default, a multi-value rule, or one constant rule. OPA puts the set of the ref in the call, not a
+# closure, and evaluates the ref in an expression before the call. Thus the query continues at the first value of the
+# rule, and an error of the continuation comes before a conflict of the rule. The expected results come from OPA 1.23.0.
+cases:
+- note: "templaterulerefs/a rule with a default in a query"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+    default r := 0
+  query: "not io.jwt.verify_rs512(\"a\", $\"{data.p.r}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs512: encoded JWT had no period separators"
+- note: "templaterulerefs/a rule with a default in a rule"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+    default r := 0
+
+    q if { not io.jwt.verify_rs512("a", $"{r}") }
+  query: "x = data.p.q"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs512: encoded JWT had no period separators"
+- note: "templaterulerefs/a rule without a default is a closure"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+  query: "not io.jwt.verify_rs512(\"a\", $\"{data.p.r}\")"
+  strict_error: true
+  want_error_code: eval_conflict_error
+- note: "templaterulerefs/the conflict comes after the continuation"
+  modules:
+  - |
+    package p
+
+    r := 1
+    r := 2
+    default r := 0
+  query: "x = $\"{data.p.r}\""
+  want_error_code: eval_conflict_error
+- note: "templaterulerefs/a multi-value rule and a constant rule"
+  modules:
+  - |
+    package p
+
+    s contains 1
+    s contains 2
+    c := 7
+  query: "x = $\"{data.p.s} {data.p.c}\""
+  want_result: [{"x": "{1, 2} 7"}]
+- note: "templaterulerefs/the with modifiers of the set of a ref go away"
+  modules:
+  - |
+    package p
+
+    default r := 0
+    r := input.x
+    n := input.x
+  query: "x = $\"{data.p.r with input.x as 5} {data.p.n with input.x as 5}\""
+  want_result: [{"x": "0 5"}]
+- note: "templaterulerefs/input and data are closures"
+  modules:
+  - |
+    package p
+
+    default r := 0
+  query: "x = $\"{input} {data.p}\""
+  want_result: [{"x": "<undefined> {\"r\": 0}"}]

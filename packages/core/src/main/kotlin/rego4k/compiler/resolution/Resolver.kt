@@ -13,6 +13,7 @@ import rego4k.compiler.safety.Safety
  * A local of a nested scope gets a unique name, so that the evaluator can keep all the vars of a rule in one map.
  * The parts of the resolver are in this package: `Rule.kt`, `Body.kt` (bodies and expressions) and `Term.kt`.
  *
+ * [definedRules] tells if the rules at a path of the data document always give a value (see [rego4k.compiler.alwaysDefined]).
  * [metadata] gives the values of `rego.metadata.chain()` and `rego.metadata.rule()`. A query has none.
  * [notBodies] is true if the module enables `not { }`. Then the resolver does not rewrite a `not` (see [rewriteNot]).
  * [pkg] is the path of the package of a rule of a module, and null for a query. OPA compiles the two in different ways (see [hoistNotRefs]).
@@ -21,6 +22,7 @@ internal class Resolver(
     val globals: Map<String, Ref>,
     val arity: (String) -> Int?,
     val names: UniqueNames,
+    val definedRules: (List<String>) -> Boolean,
     val metadata: RuleMetadata? = null,
     val notBodies: Boolean = false,
     val pkg: List<String>? = null,

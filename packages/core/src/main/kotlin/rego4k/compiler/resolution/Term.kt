@@ -6,6 +6,7 @@ import rego4k.ast.With
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.compiler.uniqueKeys
+import rego4k.values.Str
 import rego4k.parser.body
 
 // The resolution of terms: vars, refs, calls and comprehensions.
@@ -43,9 +44,8 @@ internal fun Resolver.resolveTerm(term: Term, scope: Scope): Term = DeepRecursiv
             ?: Call(resolveOperator(t.op, t), t.args.map { callRecursive(it) }, t.location)
         is TemplateString -> TemplateString(t.parts.map {
             when (it) {
-                is Var, is Scalar -> callRecursive(it)
-                is Term -> callRecursive(placeholder(it, emptyList()))
-                is Expr -> callRecursive(placeholder((it.kind as TermExpr).term, it.with))
+                is Term -> callRecursive(placeholder(it, emptyList(), scope))
+                is Expr -> callRecursive(placeholder((it.kind as TermExpr).term, it.with, scope))
                 else -> it
             }
         })
@@ -53,17 +53,36 @@ internal fun Resolver.resolveTerm(term: Term, scope: Scope): Term = DeepRecursiv
 }(term)
 
 /**
- * The closure of a placeholder of a template string, as OPA makes it (`rewriteTemplateStrings`): the set of the values
- * of [t], with the `with` modifiers of the placeholder. A var or a scalar stays as it is. The calls of [t] move into the
- * body of the closure (see [moveNestedCalls]). Thus a deep chain of operators in a placeholder does not overflow the stack.
+ * A placeholder [t] of a template string, as OPA makes it (`rewriteTemplateString`). [scope] tells if a var of [t]
+ * is local, and the caller resolves the result:
+ * - A scalar or a local var stays as it is.
+ * - A ref to rules that always give a value (see [Resolver.definedRules]) becomes the set of the ref. As in OPA, the
+ *   `with` modifiers of the placeholder go away. The evaluator continues at the first value of the rules, so the
+ *   errors of the continuation come before a conflict of the rules.
+ * - Each other term becomes a closure: the set of the values of [t], with the `with` modifiers of the placeholder. The
+ *   calls of [t] move into the body of the closure (see [moveNestedCalls]). Thus a deep chain of operators in a
+ *   placeholder does not overflow the stack.
  *
  * ```rego
- * $"a{x + 1}"      # $"a{{$local0 | $local0 = x + 1}}"
+ * $"a{x + 1}"          # $"a{{$local0 | $local0 = x + 1}}"
+ * $"a{data.p.r}"       # $"a{{data.p.r}}" if data.p.r has a default rule
  * ```
  */
-private fun Resolver.placeholder(t: Term, with: List<With>): SetCompr = newVar().let { v ->
-    SetCompr(v, listOf(Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), null)), with)))
+private fun Resolver.placeholder(t: Term, with: List<With>, scope: Scope): Term {
+    val resolved = when (t) {
+        is Scalar -> return t
+        is Var -> resolveVar(t, scope)
+        // A ref to rules has only scalars in its path. Resolve only such a ref here: a closure in a path needs the scope of the closure.
+        is Ref -> if (t.path.all { it is Scalar }) resolveTerm(t, scope) else null
+        else -> null
+    }
+    if (resolved is Var && resolved.name != "input" && resolved.name != "data") return t
+    if (resolved is Ref && resolved.headVar?.name == "data" && definedRules(dataPath(resolved))) return SetTerm(listOf(t))
+    return newVar().let { v -> SetCompr(v, listOf(Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), null)), with))) }
 }
+
+/** The path in the data document of the ref [ref] with only strings in its path, or an empty path if it has other terms. */
+private fun dataPath(ref: Ref): List<String> = ref.path.map { ((it as Scalar).value as? Str)?.value ?: return emptyList() }
 
 /** A local becomes its unique name, and a global becomes its ref. Other vars stay as they are. */
 private fun Resolver.resolveVar(v: Var, scope: Scope): Term {
