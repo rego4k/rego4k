@@ -98,7 +98,7 @@ private data class Item(val case: FuzzCase, val program: Program?) {
 
 /** Returns the transformations of the generated program [index]. The seed of the program is ([seed], [index]). */
 private fun generated(seed: Long, index: Int, builtins: List<BuiltinSignature>, arguments: Arguments): List<Item> {
-    val program = Generator(Random(seed * 1_000_003 + index), builtins, arguments).program()
+    val program = Generator(Random(seed * 1_000_003 + index), builtins, arguments, Random(seed * 1_000_033 + index)).program()
     return transformations.mapNotNull { (name, transform) -> transform(program)?.let { Item(it.case("g$seed-$index/$name"), it) } }
 }
 

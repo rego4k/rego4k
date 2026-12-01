@@ -125,7 +125,8 @@ often succeed. 30% of the values come from pools of values that engines often ge
 
 The generator also makes template strings (`$"a{x}"`) and objects with keys of each type, for example `{1: 2, 1.0: 3, [1]: 4}`.
 A Go string can hold bytes that are not UTF-8. Thus 10% of the calls that can give a string are `hex.decode` of 1 to
-3 random bytes, for example `hex.decode("ff41")`. The bytes are often not UTF-8.
+3 random bytes, for example `hex.decode("ff41")`. The bytes are often not UTF-8. A separate random source makes these
+strings, so the other terms of a program are the same as without them.
 The input and the base data are JSON, because the OPA API accepts only JSON. Thus a set occurs only in a term,
 for example in `with input as {1}`.
 

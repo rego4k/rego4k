@@ -26,7 +26,7 @@ internal fun Generator.term(scope: Scope, want: Type, depth: Int): Term {
             in 0..4 -> constant(want)
             in 5..9 -> variable(scope, want)
             in 10..14 -> ref(scope, want)
-            in 15..16 -> if (depth > 0) bytes(want) ?: call(scope, want, depth - 1) else null
+            in 15..16 -> if (depth > 0) call(scope, want, depth - 1)?.let { bytesOr(it, want) } else null
             in 17..18 -> if (depth > 0) composite(scope, want, depth - 1) else null
             else -> if (depth > 0) comprehension(scope, want, depth - 1) else null
         }
@@ -246,15 +246,16 @@ private fun Generator.union(scope: Scope, kind: Type, depth: Int): Term? {
 }
 
 /**
- * With a probability of 10%, if a string fits [want], a string of 1 to 3 random bytes that are often not UTF-8, for
- * example `hex.decode("ff41")`. A Go string can hold any bytes, and the builtins of OPA keep them or read them.
+ * [call], or with a probability of 10%, if a string fits [want], a string of 1 to 3 random bytes that are often not
+ * UTF-8, for example `hex.decode("ff41")`. A Go string can hold any bytes, and the builtins of OPA keep them or read
+ * them. The choice uses [Generator.bytesRandom], so the other terms of the program do not change.
  */
-private fun Generator.bytes(want: Type): Term? {
-    if (!fits(want, ScalarType.STRING) || !chance(0.1)) return null
-    return Term("hex.decode(\"${List(random.nextInt(1, 4)) { BYTES.random(random) }.joinToString("")}\")", ScalarType.STRING)
+private fun Generator.bytesOr(call: Term, want: Type): Term {
+    if (!fits(want, ScalarType.STRING) || bytesRandom.nextDouble() >= 0.1) return call
+    return Term("hex.decode(\"${List(bytesRandom.nextInt(1, 4)) { BYTES.random(bytesRandom) }.joinToString("")}\")", ScalarType.STRING)
 }
 
-/** The bytes of [bytes]: ASCII, bytes that start or continue a UTF-8 sequence, and bytes that are never UTF-8. */
+/** The bytes of [bytesOr]: ASCII, bytes that start or continue a UTF-8 sequence, and bytes that are never UTF-8. */
 private val BYTES = listOf("00", "20", "41", "61", "80", "a0", "ac", "c3", "e2", "82", "ed", "f0", "9f", "fe", "ff")
 
 private val COLLECTIONS = listOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY), Type.objectOf(ScalarType.STRING, Type.ANY), Type.objectOf(Type.ANY, Type.ANY))

@@ -4,7 +4,7 @@
 # for a line here that is no longer a difference. After a fix, add a regression case to
 # packages/builtins/stdlib/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
 # See .tools/fuzz/README.md.
-g1-1110/strict	ERROR_CODES	96aa8b445604
+g1-1110/strict	OPA_ERROR	8c2e35d7992e
 g1-1210/strict	ERROR_CODES	8719f9b1c8aa
 g1-1362/in-rule	VALUES	e283ff74d623
 g1-1580/in-rule	VALUES	853c760cfa19
@@ -29,6 +29,7 @@ g1-3420/strict	VALUES	bc8f0c54c5e7
 g1-3420/withs-reversed	VALUES	bc8f0c54c5e7
 g1-3559/strict	MESSAGES	2aedf1d25931
 g1-3563/strict	MESSAGES	50a32bb00751
+g1-3850/strict	MESSAGES	41bfbf110a78
 g1-3890/strict	MESSAGES	e6671d688ec5
 g1-397/strict	ERROR_CODES	7b4c6707b179
 g1-4204/strict	OPA_ERROR	c86ed6c6073a
@@ -37,4 +38,9 @@ g1-425/original	DUPLICATES	27da05a914a1
 g1-425/reversed	DUPLICATES	27da05a914a1
 g1-425/strict	DUPLICATES	27da05a914a1
 g1-425/swapped	DUPLICATES	27da05a914a1
+g1-609/strict	MESSAGES	30ce26eb1a4e
 g1-657/strict	OPA_ERROR	a64668753112
+g1-70/in-rule	VALUES	5b9801c2b081
+g1-70/layout	VALUES	5b9801c2b081
+g1-70/original	VALUES	5b9801c2b081
+g1-70/strict	OPA_ERROR	9c9bd97c5b2f

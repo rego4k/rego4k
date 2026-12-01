@@ -28,7 +28,13 @@ import kotlin.random.Random
  *
  * `Expressions.kt` makes the bodies, and `Terms.kt` makes the terms.
  */
-class Generator(internal val random: Random, internal val builtins: List<BuiltinSignature>, internal val arguments: Arguments) {
+class Generator(
+    internal val random: Random,
+    internal val builtins: List<BuiltinSignature>,
+    internal val arguments: Arguments,
+    /** The random source of the strings of bytes (`bytesOr` in `Terms.kt`). It is separate, so that they do not change the other terms. */
+    internal val bytesRandom: Random,
+) {
     internal val literals = Literals(random)
 
     /** The documents that a ref can start at, for example `data.d` and `input`. */
