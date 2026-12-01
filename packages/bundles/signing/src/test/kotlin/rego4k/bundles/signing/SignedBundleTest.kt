@@ -14,7 +14,7 @@ import rego4k.bundles.errors.BundleException
 import rego4k.bundles.signing.config.KeyConfig
 import rego4k.bundles.signing.config.SigningConfig
 import rego4k.bundles.signing.config.VerificationConfig
-import rego4k.bundles.signing.jwt.SignatureAlgorithm
+import rego4k.signing.jws.SignatureAlgorithm
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml

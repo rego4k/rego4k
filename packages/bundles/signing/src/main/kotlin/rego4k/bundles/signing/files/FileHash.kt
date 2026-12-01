@@ -3,14 +3,13 @@ package rego4k.bundles.signing.files
 import rego4k.Rego
 import rego4k.bundles.errors.BundleException
 import rego4k.encodings.JsonReader
-import rego4k.encodings.JsonWriter
+import rego4k.signing.encodings.CanonicalJson
 import rego4k.values.*
 
 /**
  * The digest of a file of a bundle, as OPA computes it for a signature.
  * - A structured file (`data.json`, `data.yaml`, `data.yml` or `.manifest`) is parsed. The digest is of its canonical
- *   JSON form: object keys in order, no whitespace, no HTML escapes, and each number with its original text.
- *   Thus a change to the whitespace or the key order of a JSON file does not change the digest.
+ *   JSON form (see [CanonicalJson]). Thus a change to the whitespace or the key order of a JSON file does not change the digest.
  * - Each other file is hashed as its bytes.
  *
  * ```
@@ -19,7 +18,7 @@ import rego4k.values.*
  * A YAML file needs the `yaml.unmarshal` builtin in [rego].
  */
 fun fileDigest(path: String, content: ByteArray, algorithm: HashAlgorithm, rego: Rego): ByteArray {
-    val bytes = if (isStructured(path)) canonical(parse(path, String(content), rego)).toByteArray() else content
+    val bytes = if (isStructured(path)) CanonicalJson.write(parse(path, String(content), rego)).toByteArray() else content
     return algorithm.digest().digest(bytes)
 }
 
@@ -36,24 +35,4 @@ private fun parse(path: String, text: String, rego: Rego): Value = try {
     }
 } catch (e: JsonReader.JsonError) {
     throw BundleException("$path is not valid JSON: ${e.message}", e)
-}
-
-/** The canonical JSON form of [v]. A number keeps its original text, as Go's `json.Number` does. */
-private fun canonical(v: Value, sb: StringBuilder = StringBuilder()): String {
-    when (v) {
-        is Num -> sb.append(v.text)
-        is Arr -> { sb.append('['); v.items.forEachIndexed { i, x -> if (i > 0) sb.append(','); canonical(x, sb) }; sb.append(']') }
-        is Obj -> {
-            sb.append('{')
-            v.entries.forEachIndexed { i, (k, x) ->
-                if (i > 0) sb.append(',')
-                JsonWriter.quote(JsonWriter.jsonKey(k).value, sb, escapeHtml = false)
-                sb.append(':')
-                canonical(x, sb)
-            }
-            sb.append('}')
-        }
-        else -> JsonWriter.write(v, sb, escapeHtml = false)
-    }
-    return sb.toString()
 }

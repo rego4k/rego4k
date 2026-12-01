@@ -17,6 +17,7 @@ class PackageDependenciesTest {
      * - `bundles`, `bundles.archives` and `bundles.errors`: the bundle, its raw files, and `BundleException`.
      * - `bundles.gojson`: `GoStruct`, to read `.signatures.json` and the JWT payload as OPA reads them into Go structs.
      * - `bundles.files`: `isRootFile`, to find `.signatures.json` at the root of the bundle, as OPA does.
+     * - `signing`: the module `rego4k-signing`, with the JWS, the signature algorithms, the PEM keys and the canonical JSON.
      */
     @Test
     fun `the module uses only these packages of rego4k`() {
@@ -26,6 +27,7 @@ class PackageDependenciesTest {
                     resideInAnyPackage(
                         "rego4k.bundles.signing..", "rego4k", "rego4k.values..", "rego4k.encodings..",
                         "rego4k.bundles", "rego4k.bundles.archives..", "rego4k.bundles.errors..", "rego4k.bundles.gojson..", "rego4k.bundles.files..",
+                        "rego4k.signing..",
                     ),
                 ),
             )
@@ -34,7 +36,7 @@ class PackageDependenciesTest {
 
     /**
      * The packages of the module are layers. From the bottom up, the layers are these:
-     * - `files` and `keys`: the digests of files and the `exclude_files` globs, and the PEM keys.
+     * - `files`: the digests of files and the `exclude_files` globs.
      * - `config`: the configs and the interfaces of the plugins.
      * - `jwt`: OPA's default signer and verifier.
      * - `signing`: `SignedBundle.read` and `Bundle.writeSigned`.
@@ -46,12 +48,10 @@ class PackageDependenciesTest {
             .layer("jwt").definedBy("rego4k.bundles.signing.jwt..")
             .layer("config").definedBy("rego4k.bundles.signing.config..")
             .layer("files").definedBy("rego4k.bundles.signing.files..")
-            .layer("keys").definedBy("rego4k.bundles.signing.keys..")
             .whereLayer("signing").mayNotBeAccessedByAnyLayer()
-            .whereLayer("jwt").mayOnlyAccessLayers("config", "files", "keys")
+            .whereLayer("jwt").mayOnlyAccessLayers("config", "files")
             .whereLayer("config").mayOnlyAccessLayers("files")
             .whereLayer("files").mayNotAccessAnyLayer()
-            .whereLayer("keys").mayNotAccessAnyLayer()
             .check(module)
     }
 }

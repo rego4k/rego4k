@@ -1,4 +1,4 @@
-package rego4k.bundles.signing.keys
+package rego4k.signing.keys
 
 /**
  * A minimal DER reader and writer, for the key formats that the JDK does not read directly:

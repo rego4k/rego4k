@@ -5,6 +5,8 @@ import rego4k.bundles.gojson.GoStruct
 import rego4k.bundles.signing.config.BundleVerifier
 import rego4k.bundles.signing.config.VerificationConfig
 import rego4k.bundles.signing.files.FileInfo
+import rego4k.signing.jws.Jws
+import rego4k.signing.jws.SignatureAlgorithm
 import rego4k.values.*
 
 /**
@@ -18,7 +20,7 @@ import rego4k.values.*
  * (`Files` is `files`), and a claim of the wrong type, for example a number as `scope`, is an error.
  */
 object JwtVerifier : BundleVerifier {
-    override fun verify(signatures: List<String>, config: VerificationConfig): Map<String, FileInfo> {
+    override fun verify(signatures: List<String>, config: VerificationConfig): Map<String, FileInfo> = bundleErrors {
         if (signatures.isEmpty()) throw BundleException(".signatures.json: missing JWT (expected exactly one)")
         if (signatures.size > 1) throw BundleException(".signatures.json: multiple JWTs not supported (expected exactly one)")
         val jws = Jws.parse(signatures.single())
@@ -34,7 +36,7 @@ object JwtVerifier : BundleVerifier {
             throw BundleException("failed to verify JWT signature")
         }
         if (payload.scope != config.scope.ifEmpty { key.scope }) throw BundleException("scope mismatch")
-        return payload.files.associateBy { it.name }
+        payload.files.associateBy { it.name }
     }
 
     /** The claims of the payload that the verifier uses. */

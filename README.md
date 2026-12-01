@@ -35,6 +35,7 @@ control, in a language and runtime that we know, is. See [Next](#next).
 | [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`. |
 | [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
+| [`packages/signing`](packages/signing/README.md) | `rego4k-signing` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing uses them. |
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
 | [`packages/lsp`](packages/lsp/README.md) | `rego4k-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover and the outline. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
@@ -329,8 +330,8 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    Use a JWS, as bundle signing does, so the algorithms, the keys and the verification are the same. The header names
    the key (`kid`), or holds the certificate chain (`x5c`) or the thumbprint of the certificate (`x5t#S256`). A
    verifier checks the signature. Then, if it has the policy, the input and the data, it evaluates the query again with
-   the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-bundles-signing` now. Move
-   them to a module that bundle signing and decision signing can both use. Compare the format with existing formats,
+   the same timestamp and compares the output. The JWS code and the PEM keys are in `rego4k-signing`, so bundle signing
+   and decision signing can both use them. Compare the format with existing formats,
    for example in-toto attestations and DSSE envelopes, before you choose.
 5. **The main event: a policy debugger in the browser.** It steps through the Rego as the evaluator evaluates it.
    At each step it highlights the part of the input JSON that the step examines, and it renders the output document

@@ -29,4 +29,6 @@ not in [`rego4k-bundles-core`](../core/README.md). If signing needs a dependency
 ## Dependencies
 
 - [`rego4k-bundles-core`](../core/README.md) (`api`).
+- [`rego4k-signing`](../../signing/README.md) (`api`): the JWS, the signature algorithms, the PEM keys and the canonical JSON.
+  Other modules use the same keys and algorithms.
 - No third-party libraries. The module uses the cryptography of the JDK.

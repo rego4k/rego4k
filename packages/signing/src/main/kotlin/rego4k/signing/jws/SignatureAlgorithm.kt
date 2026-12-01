@@ -1,8 +1,8 @@
-package rego4k.bundles.signing.jwt
+package rego4k.signing.jws
 
-import rego4k.bundles.errors.BundleException
-import rego4k.bundles.signing.keys.Der
-import rego4k.bundles.signing.keys.Pem
+import rego4k.signing.errors.SigningException
+import rego4k.signing.keys.Der
+import rego4k.signing.keys.Pem
 import java.math.BigInteger
 import java.security.Key
 import java.security.MessageDigest
@@ -15,14 +15,14 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * The JWS algorithms that OPA supports for bundle signatures. Each one uses the JDK:
+ * The JWS algorithms that OPA supports for bundle signatures. Decision signing uses them too. Each one uses the JDK:
  * - `RS*`: RSA with PKCS#1 v1.5 padding.
  * - `PS*`: RSA with PSS padding. The salt has the length of the hash.
  * - `ES*`: ECDSA. A JWS holds `r` and `s` as two numbers of fixed length ([ecSize] bytes each), not as DER.
  * - `HS*`: HMAC with a secret. The key text is the secret.
  * - `EdDSA`: Ed25519. The signature has 64 bytes.
  *
- * As Go does, an RSA key with less than 1024 bits causes a [BundleException].
+ * As Go does, an RSA key with less than 1024 bits causes a [SigningException].
  */
 enum class SignatureAlgorithm(private val bits: Int, private val family: Char, private val ecSize: Int = 0) {
     RS256(256, 'R'), RS384(384, 'R'), RS512(512, 'R'),
@@ -74,10 +74,10 @@ enum class SignatureAlgorithm(private val bits: Int, private val family: Char, p
         }
     }
 
-    /** Throws a [BundleException] that starts with [message] if [key] is an RSA key with less than 1024 bits, as Go does. */
+    /** Throws a [SigningException] that starts with [message] if [key] is an RSA key with less than 1024 bits, as Go does. */
     private fun <K : Key> checkSize(key: K, message: String): K {
         val bits = (key as? RSAKey)?.modulus?.bitLength() ?: return key
-        if (bits < 1024) throw BundleException("$message: crypto/rsa: $bits-bit keys are insecure (see https://go.dev/pkg/crypto/rsa#hdr-Minimum_key_size)")
+        if (bits < 1024) throw SigningException("$message: crypto/rsa: $bits-bit keys are insecure (see https://go.dev/pkg/crypto/rsa#hdr-Minimum_key_size)")
         return key
     }
 
@@ -97,6 +97,6 @@ enum class SignatureAlgorithm(private val bits: Int, private val family: Char, p
     }
 
     companion object {
-        fun of(name: String): SignatureAlgorithm = entries.firstOrNull { it.name == name } ?: throw BundleException("unknown signature algorithm: $name")
+        fun of(name: String): SignatureAlgorithm = entries.firstOrNull { it.name == name } ?: throw SigningException("unknown signature algorithm: $name")
     }
 }

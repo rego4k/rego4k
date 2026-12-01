@@ -1,6 +1,6 @@
-package rego4k.bundles.signing.keys
+package rego4k.signing.keys
 
-import rego4k.bundles.errors.BundleException
+import rego4k.signing.errors.SigningException
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.SecureRandom
@@ -17,7 +17,7 @@ import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 
 /**
- * Reads the PEM keys that OPA reads for bundle signatures. A PEM block has a type, for example:
+ * Reads the PEM keys that OPA reads for bundle signatures. Decision signing reads the same keys. A PEM block has a type, for example:
  * ```
  * -----BEGIN PUBLIC KEY-----
  * MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...
@@ -43,7 +43,7 @@ object Pem {
             "RSA PUBLIC KEY" -> x509(Der.sequence(Der.sequence(RSA_ENCRYPTION, Der.encode(Der.NULL, ByteArray(0))), Der.encode(Der.BIT_STRING, byteArrayOf(0) + der)))
             "CERTIFICATE" -> CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()).publicKey
             "RSA PRIVATE KEY", "PRIVATE KEY", "EC PRIVATE KEY" -> publicKeyOf(privateKey(pem), der, type)
-            else -> throw BundleException("failed to parse PEM block containing the key")
+            else -> throw SigningException("failed to parse PEM block containing the key")
         }
     }
 
@@ -57,7 +57,7 @@ object Pem {
                 val curve = Der.read(der).children().first { it.tag == 0xa0 }.children().single()
                 pkcs8(pkcs8Of(Der.sequence(EC_PUBLIC_KEY, Der.encode(curve.tag, curve.content)), der))
             }
-            else -> throw BundleException("unsupported key type: $type")
+            else -> throw SigningException("unsupported key type: $type")
         }
     }
 
@@ -74,16 +74,16 @@ object Pem {
             }
             return match.groupValues[1] to der
         }
-        throw BundleException("failed to parse PEM block containing the key")
+        throw SigningException("failed to parse PEM block containing the key")
     }
 
     private fun x509(der: ByteArray): PublicKey = keyFactories().firstNotNullOfOrNull { f ->
         runCatching { f.generatePublic(X509EncodedKeySpec(der)) }.getOrNull()
-    } ?: throw BundleException("failed to parse the public key")
+    } ?: throw SigningException("failed to parse the public key")
 
     private fun pkcs8(der: ByteArray): PrivateKey = keyFactories().firstNotNullOfOrNull { f ->
         runCatching { f.generatePrivate(PKCS8EncodedKeySpec(der)) }.getOrNull()
-    } ?: throw BundleException("failed to parse the private key")
+    } ?: throw SigningException("failed to parse the private key")
 
     private fun keyFactories() = listOf(KeyFactory.getInstance("RSA"), KeyFactory.getInstance("EC"), KeyFactory.getInstance("Ed25519"))
 
@@ -108,13 +108,13 @@ object Pem {
             initialize(NamedParameterSpec.ED25519, Seed(key.bytes.get()))
             generateKeyPair().public
         }
-        else -> throw BundleException("unsupported private key type: ${key.algorithm}")
+        else -> throw SigningException("unsupported private key type: ${key.algorithm}")
     }
 
     /** The public key in the field `[1]` of the SEC1 private key [sec1], on the named [curve]. */
     private fun ecPublicKey(sec1: ByteArray, curve: Der.Element): PublicKey {
         val point = Der.read(sec1).children().firstOrNull { it.tag == 0xa1 }?.children()?.single()?.content
-            ?: throw BundleException("the EC private key does not hold its public key")
+            ?: throw SigningException("the EC private key does not hold its public key")
         return x509(Der.sequence(Der.sequence(EC_PUBLIC_KEY, Der.encode(curve.tag, curve.content)), Der.encode(Der.BIT_STRING, point)))
     }
 

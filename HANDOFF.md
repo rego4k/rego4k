@@ -135,8 +135,13 @@ The modules are:
   - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
   - It does not support v0 Rego or delta bundles (see "Gaps" in `README.md`). These cause a `BundleException`.
   - `Bundle.read` rejects a signed bundle. `rego4k-bundles-signing` verifies it.
+- `packages/signing` (`rego4k-signing`): the cryptography that bundle signing and decision signing share: `Jws`,
+  `SignatureAlgorithm` (the 13 algorithms of OPA), `Pem` (the PEM keys), `CanonicalJson` and `SigningException`. It uses
+  only the values and the JSON text of core, and the JDK.
 - `packages/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
-  the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files` and `keys`, `config`, `jwt`, then the API.
+  the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.
+  - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing`. They throw a `SigningException`.
+    `bundleErrors` (in `jwt/`) gives it as a `BundleException` with the same message.
   - The tests verify bundles that `opa build` signed. OPA 1.23.0 verifies bundles that `writeSigned` signs.
   - `Bundle.compile(rego)` and `Bundle.data(rego)` check the manifest `roots` as OPA does (`files/Roots.kt`).
   - The test resources have a bundle that `opa build` wrote.

@@ -2,6 +2,7 @@ plugins { id("library") }
 
 dependencies {
     api(project(":bundles-core"))
+    api(project(":signing"))
 
     testImplementation(project(":builtins-stdlib"))
     testImplementation(project(":builtins-yaml"))
