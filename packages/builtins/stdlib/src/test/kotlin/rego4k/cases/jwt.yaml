@@ -1,0 +1,169 @@
+# The JWT builtins (`tokens.go` in OPA) with the JWK and JWS code of jwx v3.4.0. The expected results come from OPA 1.23.0.
+cases:
+- note: "io.jwt.encode_sign_raw/a JWK that is not JSON"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"p\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: failed to probe data: probe: failed to unmarshal data: invalid character 'p' looking for beginning of value"
+- note: "io.jwt.encode_sign_raw/an empty JWK"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: failed to probe data: probe: failed to unmarshal data: EOF"
+- note: "io.jwt.encode_sign_raw/a truncated JWK"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\"\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: failed to probe data: probe: failed to unmarshal data: unexpected EOF"
+- note: "io.jwt.encode_sign_raw/the text after the JWK has no effect"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}{\")"
+  want_result:
+  - x: "eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg"
+- note: "io.jwt.encode_sign_raw/a JWK of null has no kty"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"null\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: invalid key type from JSON ()"
+- note: "io.jwt.encode_sign_raw/a kty that is not a string"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":true}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: jwk.Parse: failed to probe data: probe: failed to unmarshal data: json: cannot unmarshal bool into Go struct field .kty of type string"
+- note: "io.jwt.encode_sign_raw/the probe reads kty without regard to case"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"KTY\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  want_result:
+  - x: "eyJhbGciOiJIUzI1NiJ9.e30.bEionjP7X5J_VkgbZPrgfmAbNskfY4eG97AIRGA5kGg"
+- note: "io.jwt.encode_sign_raw/an unknown kty"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"foo\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: invalid key type from JSON (foo)"
+- note: "io.jwt.encode_sign_raw/the last kty selects the type, and each kty must agree"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"kty\\\":\\\"RSA\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.rsaPublicKey): failed to unmarshal JSON into key (*jwk.rsaPublicKey): invalid kty value for RSAPublicKey (oct)"
+- note: "io.jwt.encode_sign_raw/a member d of null makes a private key"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"RSA\\\",\\\"d\\\":null}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.rsaPrivateKey): failed to unmarshal JSON into key (*jwk.rsaPrivateKey): required field e is missing"
+- note: "io.jwt.encode_sign_raw/the required members of an RSA public key"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"RSA\\\",\\\"e\\\":\\\"AQAB\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.rsaPublicKey): failed to unmarshal JSON into key (*jwk.rsaPublicKey): required field n is missing"
+- note: "io.jwt.encode_sign_raw/the required members of an EC key"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"EC\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): failed to unmarshal JSON into key (*jwk.ecdsaPublicKey): required field crv is missing"
+- note: "io.jwt.encode_sign_raw/the required members of an OKP key"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"OKP\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.okpPublicKey): failed to unmarshal JSON into key (*jwk.okpPublicKey): required field crv is missing"
+- note: "io.jwt.encode_sign_raw/the required members of a symmetric key"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.symmetricKey): failed to unmarshal JSON into key (*jwk.symmetricKey): required field k is missing"
+- note: "io.jwt.encode_sign_raw/a member with bytes that is not a string"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"RSA\\\",\\\"n\\\":1}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.rsaPublicKey): failed to unmarshal JSON into key (*jwk.rsaPublicKey): failed to decode value for key n: error reading next value: json: cannot unmarshal number into Go value of type string"
+- note: "io.jwt.encode_sign_raw/a member with bytes that is not base64"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"RSA\\\",\\\"n\\\":\\\"!!\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.rsaPublicKey): failed to unmarshal JSON into key (*jwk.rsaPublicKey): failed to decode value for key n: expected base64 encoded []byte (string)"
+- note: "io.jwt.encode_sign_raw/a kid that is not a string"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\",\\\"kid\\\":1}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.symmetricKey): failed to unmarshal JSON into key (*jwk.symmetricKey): failed to decode value for key kid: error reading next value: json: cannot unmarshal number into Go value of type string"
+- note: "io.jwt.encode_sign_raw/an alg of the key that is not a string"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\",\\\"alg\\\":1}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: failed to unmarshal JSON into key (*jwk.symmetricKey): failed to unmarshal JSON into key (*jwk.symmetricKey): failed to decode value for key alg: json: cannot unmarshal number into Go value of type string"
+- note: "io.jwt.encode_sign_raw/keys that is not an array"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"keys\\\":{}}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to unmarshal JWK set: failed to decode \"keys\": expected '[' but got {"
+- note: "io.jwt.encode_sign_raw/keys of null"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"keys\\\":null}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to unmarshal JWK set: failed to decode \"keys\": expected '[' but got <nil>"
+- note: "io.jwt.encode_sign_raw/an error in a key of a set"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"keys\\\":[{}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: invalid key type from JSON ()"
+- note: "io.jwt.encode_sign_raw/an empty set"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"keys\\\":[]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: no keys found in JWK set"
+- note: "io.jwt.encode_sign_raw/fastjson rejects the text after a set, so the text is a single key"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"}\", \"{}\", \"{\\\"keys\\\":[{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}]} x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: jwk.Parse: failed to parse sole key: jwk.ParseKey: invalid key type from JSON ()"
+- note: "io.jwt.encode_sign/a JWK without kty"
+  query: "x := io.jwt.encode_sign({\"alg\":\"HS256\"}, {}, {\"kty\": null})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign: jwk.Parse: failed to parse sole key: jwk.ParseKey: invalid key type from JSON ()"
+- note: "io.jwt.encode_sign_raw/an empty header"
+  query: "x := io.jwt.encode_sign_raw(\"\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: missing or invalid 'alg' header: cannot parse JSON: cannot parse empty string; unparsed tail: \"\""
+- note: "io.jwt.encode_sign_raw/an alg that is not a string"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":1}\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: missing or invalid 'alg' header: value doesn't contain string; it contains number"
+- note: "io.jwt.encode_sign_raw/a truncated header"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: missing or invalid 'alg' header: cannot parse JSON: cannot parse object: unexpected end of object; unparsed tail: \"\""
+- note: "io.jwt.encode_sign_raw/a header that is not JSON"
+  query: "x := io.jwt.encode_sign_raw(\"qtrue\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: missing or invalid 'alg' header: cannot parse JSON: cannot parse number: unexpected char: \"q\"; unparsed tail: \"qtrue\""
+- note: "io.jwt.encode_sign_raw/a header with an open string"
+  query: "x := io.jwt.encode_sign_raw(\"\\\"\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: missing or invalid 'alg' header: cannot parse JSON: cannot parse string: missing closing '\"'; unparsed tail: \"\""
+- note: "io.jwt.encode_sign_raw/a header with text after it"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"alg\\\":\\\"HS256\\\"} x\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: missing or invalid 'alg' header: unexpected tail: \"x\""
+- note: "io.jwt.encode_sign_raw/a header that is an array has no alg"
+  query: "x := io.jwt.encode_sign_raw(\"[]\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: missing or invalid 'alg' header: jwsbb: header \"alg\" not found"
+- note: "io.jwt.encode_sign_raw/fastjson does not examine numbers, and a long tail shows its ends"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"x\\\": 1.2.3, \\\"alg\\\": \\\"HS256\\\" \\\"y\\\": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, \\\"é\\\"]}\", \"{}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.encode_sign_raw: missing or invalid 'alg' header: cannot parse JSON: cannot parse object: missing ',' after object value; unparsed tail: \"\\\"y\\\": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,..., 21, 22, 23, 24, 25, 26, 27, 28, \\\"é\\\"]}\""
+- note: "io.jwt.encode_sign_raw/an escape in the name of the alg"
+  query: "x := io.jwt.encode_sign_raw(\"{\\\"\\\\u0061lg\\\":\\\"HS256\\\",\\\"typ\\\":\\\"\\\"}\", \"{\\\"a\\\":nan}\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  want_result:
+  - x: "eyJcdTAwNjFsZyI6IkhTMjU2IiwidHlwIjoiIn0.eyJhIjpuYW59.jcplFHt5rcU3oVk8xSjjADLvLsx_a2fAamtDwhJuVRg"
+- note: "io.jwt.verify_rs256/an error in a key of a set"
+  query: "x := io.jwt.verify_rs256(\"eyJhbGciOiJSUzI1NiJ9.e30.YQ\", \"{\\\"keys\\\":[{}]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_rs256: failed to parse a JWK key (set): jwk.ParseString: failed to parse string: jwk.Parse: failed to unmarshal JWK set: failed to decode key #0 in \"keys\": jwk.ParseKey: invalid key type from JSON ()"

@@ -7,6 +7,10 @@ import java.security.MessageDigest
 import java.util.Base64
 import rego4k.builtins.*
 import rego4k.encodings.*
+import rego4k.stdlib.go.fastjson.FastJson
+import rego4k.stdlib.go.fastjson.FastJson.get
+import rego4k.stdlib.go.fastjson.FastJson.string
+import rego4k.stdlib.keys.Jwk
 import rego4k.stdlib.keys.Keys
 import rego4k.values.*
 
@@ -181,24 +185,24 @@ internal object Tokens {
         return Arr(listOf(Bool.TRUE, header, payload))
     }
 
-    /** Returns the `alg` of a raw JSON header. The errors have the jwx style that OPA reports. */
-    private fun headerAlg(h: String): String {
-        val trimmed = h.trim()
-        if (trimmed.isEmpty()) throw BuiltinException("missing or invalid 'alg' header: cannot parse JSON: cannot parse empty string")
-        if (!trimmed.startsWith("{")) throw BuiltinException("missing or invalid 'alg' header: jwsbb: header \"alg\" not found")
-        val obj = try { JsonReader.parse(trimmed) as? Obj } catch (e: JsonReader.JsonError) { throw BuiltinException("missing or invalid 'alg' header: cannot parse JSON") }
-        return (obj?.get("alg") as? Str)?.value ?: throw BuiltinException("missing or invalid 'alg' header: jwsbb: header \"alg\" not found")
+    /** An error of jwx's `jwsbb.HeaderGetString`. */
+    private class HeaderError(message: String) : Exception(message)
+
+    /** jwx's `jwsbb.HeaderParse` and `HeaderGetString`: the string member [name] of a JWS header, as fastjson reads it. */
+    private fun headerString(headers: String, name: String): String = try {
+        FastJson.parse(headers).get(name)?.string() ?: throw HeaderError("jwsbb: header \"$name\" not found")
+    } catch (e: FastJson.ParseError) {
+        throw HeaderError(e.message ?: "cannot parse JSON")
     }
 
+    /** OPA's `commonBuiltinJWTEncodeSign`, with the checks in its order. */
     fun encodeSign(headers: String, payload: String, jwk: String): String {
-        val keys = try { Keys.parseJwkSet(jwk) } catch (e: Exception) { throw BuiltinException("failed to parse a JWK key (set): ${e.message}") }
-        val key = keys.firstOrNull() ?: throw BuiltinException("no keys found")
-        val alg = headerAlg(headers)
+        val keys = try { Jwk.parse(jwk) } catch (e: Exception) { throw BuiltinException(e.message ?: "invalid JWK") }
+        val key = keys.firstOrNull() ?: throw BuiltinException("no keys found in JWK set")
+        val alg = try { headerString(headers, "alg") } catch (e: HeaderError) { throw BuiltinException("missing or invalid 'alg' header: ${e.message}") }
         if (!Keys.knownAlg(alg)) throw BuiltinException("unknown JWS algorithm: $alg")
-        val hdr = JsonReader.parse(headers.trim()) as Obj
-        val typ = (hdr["typ"] as? Str)?.value ?: ""
-        if ((typ == "" || typ == "JWT") && !(try { JsonReader.parse(payload); true } catch (e: Exception) { false }))
-            throw BuiltinException("type is JWT but payload is not JSON")
+        val typ = try { headerString(headers, "typ") } catch (e: HeaderError) { null }
+        if ((typ == null || typ == "JWT") && !JsonReader.isValid(payload)) throw BuiltinException("type is JWT but payload is not JSON")
         val enc = Base64.getUrlEncoder().withoutPadding()
         val signingInput = enc.encodeToString(headers.toByteArray()) + "." + enc.encodeToString(payload.toByteArray())
         val sig = try { Keys.sign(alg, key, signingInput.toByteArray()) } catch (e: Keys.KeyError) { throw BuiltinException(e.message ?: "signing failed") }

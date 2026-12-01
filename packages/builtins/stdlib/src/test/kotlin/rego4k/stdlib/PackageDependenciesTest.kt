@@ -29,7 +29,8 @@ class PackageDependenciesTest {
      * The packages of the module are layers. From the bottom up, the layers are these:
      * - `codepoints`: the code points of a string.
      * - `go`: the ports of Go, for example `GoFloat` (`big.Float`) and `GoFmt` (`fmt.Sprintf`).
-     * - `keys`: PEM, JWK, DER and signatures. The `tokens` and the `cryptography` builtins use them.
+     * - `keys`: PEM, JWK, DER and signatures. The `tokens` and the `cryptography` builtins use them. `keys` reads a JWK
+     *   with `go.fastjson.FastJson`, as jwx does.
      * - The categories: one package for each category of builtins in the OPA policy reference, for example `strings`.
      *   A category can use a different category. For example, `aggregates` uses `numbers` to add numbers.
      * - `stdlib`: `Builtins.stdlib`. It holds the builtins of all the categories.
@@ -46,7 +47,7 @@ class PackageDependenciesTest {
             .whereLayer("stdlib").mayNotBeAccessedByAnyLayer()
             .whereLayer("stdlib").mayOnlyAccessLayers("categories")
             .whereLayer("categories").mayOnlyAccessLayers("keys", "go", "codepoints")
-            .whereLayer("keys").mayNotAccessAnyLayer()
+            .whereLayer("keys").mayOnlyAccessLayers("go")
             .whereLayer("go").mayOnlyAccessLayers("codepoints")
             .whereLayer("codepoints").mayNotAccessAnyLayer()
             .check(module)

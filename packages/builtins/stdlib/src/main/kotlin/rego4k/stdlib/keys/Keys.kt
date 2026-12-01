@@ -27,7 +27,6 @@ import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
-import rego4k.encodings.JsonReader
 import rego4k.values.*
 
 /** PEM, JWK and signature helpers that the JWT and X.509 builtins share. */
@@ -105,17 +104,11 @@ internal object Keys {
                 else -> throw KeyError("failed to extract a Key from the PEM certificate")
             }
         }
-        return try { parseJwkSet(s) } catch (e: Exception) { throw KeyError("failed to parse a JWK key (set): ${e.message}") }
+        return try { Jwk.parse(s) } catch (e: Exception) { throw KeyError("failed to parse a JWK key (set): jwk.ParseString: failed to parse string: ${e.message}") }
     }
 
     private fun b64u(s: String): ByteArray = Base64.getUrlDecoder().decode(s.trimEnd('='))
     private fun bigU(s: String) = BigInteger(1, b64u(s))
-
-    fun parseJwkSet(s: String): List<JKey> {
-        val v = JsonReader.parse(s) as? Obj ?: throw KeyError("not a JSON object")
-        val keys = v["keys"]
-        return if (keys is Arr) keys.items.map { parseJwk(it as Obj) } else listOf(parseJwk(v))
-    }
 
     private fun curveParams(crv: String): ECParameterSpec {
         val name = when (crv) { "P-256" -> "secp256r1"; "P-384" -> "secp384r1"; "P-521" -> "secp521r1"; else -> throw KeyError("unsupported curve $crv") }
@@ -124,11 +117,12 @@ internal object Keys {
         return p.getParameterSpec(ECParameterSpec::class.java)
     }
 
-    fun parseJwk(o: Obj): JKey {
+    /** Makes the key of the JWK [o]. The probe of jwx found its [kty], also for a member name with other case. */
+    fun parseJwk(o: Obj, kty: String): JKey {
         fun f(name: String): String? = (o[name] as? Str)?.value
         val alg = f("alg")
         val kid = f("kid")
-        return when (f("kty")) {
+        return when (kty) {
             "RSA" -> {
                 val n = bigU(f("n") ?: throw KeyError("missing n")); val e = bigU(f("e") ?: throw KeyError("missing e"))
                 val d = f("d")
@@ -158,7 +152,7 @@ internal object Keys {
                 JKey(key, null, alg, kid)
             }
             "oct" -> JKey(null, b64u(f("k") ?: throw KeyError("missing k")), alg, kid)
-            else -> throw KeyError("unsupported kty ${f("kty")}")
+            else -> throw KeyError("unsupported kty $kty")
         }
     }
 
