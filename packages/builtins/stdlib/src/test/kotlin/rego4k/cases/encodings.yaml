@@ -25,12 +25,13 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "hex.decode: encoding/hex: invalid byte: U+0001"
-- note: "hex.decode/bytes that are not UTF-8 become U+FFFD"
-  query: "a := hex.decode(\"c3a9\"); b := hex.decode(\"c3\"); c := hex.decode(\"ff41\")"
+- note: "hex.decode/bytes that are not UTF-8 stay bytes, and each one is U+FFFD in the text"
+  query: "a := hex.decode(\"c3a9\"); b := json.marshal(hex.decode(\"c3\")); c := json.marshal(hex.decode(\"ff41\")); d := hex.encode(hex.decode(\"ff41\"))"
   want_result:
   - a: "é"
-    b: "�"
-    c: "�A"
+    b: "\"�\""
+    c: "\"�A\""
+    d: "ff41"
 - note: "base64.decode/the padding is required"
   query: "x := base64.decode(\"YQ\")"
   strict_error: true
@@ -58,22 +59,23 @@ cases:
     b: "a"
     c: "a"
     d: true
-- note: "base64.decode/bytes that are not UTF-8 become U+FFFD"
-  query: "a := base64.decode(\"/w==\"); b := base64.decode(\"ifif\")"
+- note: "base64.decode/each byte that is not UTF-8 is U+FFFD in the text"
+  query: "a := json.marshal(base64.decode(\"/w==\")); b := json.marshal(base64.decode(\"ifif\")); c := count(base64.decode(\"ifif\"))"
   want_result:
-  - a: "�"
-    b: "���"
+  - a: "\"�\""
+    b: "\"���\""
+    c: 3
 - note: "base64.decode/two characters without padding"
   query: "x := base64.decode(\"if\")"
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "base64.decode: illegal base64 data at input byte 0"
 - note: "base64url.decode/the padding is added"
-  query: "a := base64url.decode(\"YQ\"); b := base64url.decode(\"YWJ\"); c := base64url.decode(\"_-8\")"
+  query: "a := base64url.decode(\"YQ\"); b := base64url.decode(\"YWJ\"); c := hex.encode(base64url.decode(\"_-8\"))"
   want_result:
   - a: "a"
     b: "ab"
-    c: "��"
+    c: "ffef"
 - note: "base64url.decode/one character too many"
   query: "x := base64url.decode(\"Y\")"
   strict_error: true
@@ -85,10 +87,11 @@ cases:
   want_error_code: eval_builtin_error
   want_error: "base64url.decode: illegal base64 data at input byte 3"
 - note: "urlquery.decode/each byte of an escape is a byte"
-  query: "a := urlquery.decode(\"%e2%82\"); b := urlquery.decode(\"a+b%20c\")"
+  query: "a := hex.encode(urlquery.decode(\"%e2%82\")); b := urlquery.decode(\"a+b%20c\"); c := json.marshal(urlquery.decode(\"%e2%82\"))"
   want_result:
-  - a: "��"
+  - a: "e282"
     b: "a b c"
+    c: "\"��\""
 - note: "urlquery.decode/an escape with a digit that is not ASCII"
   query: "x := urlquery.decode(\"%٣٣\")"
   strict_error: true

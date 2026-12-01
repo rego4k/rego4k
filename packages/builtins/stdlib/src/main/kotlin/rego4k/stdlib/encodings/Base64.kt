@@ -4,16 +4,15 @@ import java.io.ByteArrayOutputStream
 
 /**
  * A port of the decoder of Go's `encoding/base64` with padding: `base64.StdEncoding` and `base64.URLEncoding`.
- * The decoder needs the padding, and it skips each `\r` and `\n`. As in Go, it reads the UTF-8 bytes of the text,
- * and the offset in an error is a byte offset.
+ * The decoder needs the padding, and it skips each `\r` and `\n`. As in Go, it reads bytes, and the offset in an
+ * error is a byte offset.
  */
 internal class Base64(alphabet: String) {
     class CorruptInputException(offset: Int) : Exception("illegal base64 data at input byte $offset")
 
     private val decodeMap = IntArray(256) { -1 }.also { map -> alphabet.forEachIndexed { i, c -> map[c.code] = i } }
 
-    fun decode(text: String): ByteArray {
-        val src = text.toByteArray()
+    fun decode(src: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
         var si = 0
         while (si < src.size) si = decodeQuantum(src, si, out)

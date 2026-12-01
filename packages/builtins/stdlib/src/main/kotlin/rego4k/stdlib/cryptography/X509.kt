@@ -28,7 +28,7 @@ internal object X509 {
 
     /** Go's `base64.StdEncoding.DecodeString`. */
     private fun goStdDecode(s: String): ByteArray =
-        try { GoBase64.std.decode(s) } catch (e: GoBase64.CorruptInputException) { throw BuiltinException(e.message ?: "illegal base64 data") }
+        try { GoBase64.std.decode(s.toByteArray()) } catch (e: GoBase64.CorruptInputException) { throw BuiltinException(e.message ?: "illegal base64 data") }
 
     /**
      * OPA's `getX509CertsFromString`: the certificates of PEM text, of base64 of PEM, or of base64 of DER. Each PEM block

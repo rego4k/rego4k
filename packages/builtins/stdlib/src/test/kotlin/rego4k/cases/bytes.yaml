@@ -1,0 +1,46 @@
+# A Go string, and so an OPA string, can hold bytes that are not UTF-8. The decode builtins make such strings, and the
+# encode builtins and the hashes read their bytes. The expected results come from OPA 1.23.0.
+cases:
+- note: "bytes/the encode builtins give the bytes that the decode builtins make"
+  query: 'x := [base64.encode(base64.decode("/w==")), base64url.encode(base64url.decode("_w")), base64url.encode_no_pad(base64url.decode("_w")), hex.encode(hex.decode("ff80")), base64.encode(urlquery.decode("%ff%41"))]'
+  want_result:
+  - x: ["/w==", "_w==", "_w", "ff80", "/0E="]
+- note: "bytes/strings with different bytes are not equal, also if their text is the same"
+  query: 'x := [base64.decode("/w==") == base64.decode("/g=="), base64.decode("/w==") == "�", count({base64.decode("/w=="), base64.decode("/g==")}), count(base64.decode("/w=="))]'
+  want_result:
+  - x: [false, false, 2, 1]
+- note: "bytes/strings sort by their bytes"
+  query: 'x := [base64.encode(s) | some s in sort([base64.decode("/w=="), "�", "z", "ÿ", base64.decode("/g==")])]'
+  want_result:
+  - x: ["eg==", "w78=", "77+9", "/g==", "/w=="]
+- note: "bytes/an object key is a string of bytes"
+  query: 'x := {base64.decode("/w=="): 1, base64.decode("/g=="): 2}[hex.decode("fe")]'
+  want_result:
+  - x: 2
+- note: "bytes/the hashes read the bytes"
+  query: 'x := [crypto.md5(base64.decode("/w==")), crypto.sha1(hex.decode("ff")), crypto.sha256(hex.decode("ff")), crypto.hmac.sha256(hex.decode("ff"), hex.decode("fe"))]'
+  want_result:
+  - x: ["00594fd4f42ba43fc1ca0427a0576295", "85e53271e14006f0265921d02d4d736cdc580b0b", "a8100ae6aa1940d0b663bb31cd466142ebbdbd5187131b92d93818987832eb89", "a7b6ec129ee2aade8c2ba2668cb3a85b15d6d2226fcccaf5e1f7ef1786b5356a"]
+- note: "bytes/urlquery.decode_object gives the bytes of its keys and values"
+  query: 'x := base64.encode(urlquery.decode_object("%ff=%fe")[hex.decode("ff")][0])'
+  want_result:
+  - x: "/g=="
+- note: "bytes/the urlquery encode builtins escape each byte"
+  query: 'x := [urlquery.encode(hex.decode("ff20")), urlquery.encode_object({hex.decode("fe"): hex.decode("ff")}), base64.is_valid(hex.decode("ff"))]'
+  want_result:
+  - x: ["%FF+", "%FE=%FF", false]
+- note: "bytes/a byte that is not UTF-8 is U+FFFD in a message"
+  query: 'x := base64url.decode(hex.decode("ff"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "base64url.decode: illegal base64url string: �"
+- note: "bytes/hex.decode shows the byte that is not a hex digit"
+  query: 'x := hex.decode(hex.decode("ff"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "hex.decode: encoding/hex: invalid byte: U+00FF 'ÿ'"
+- note: "bytes/regex.template_match counts the bytes of a delimiter"
+  query: 'regex.template_match("a", "q", base64url.decode("null"), "q")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: start delimiter has to be exactly one character long but is 3 long"
