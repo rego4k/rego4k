@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import rego4k.Rego
 import rego4k.builtins.Builtins
-import rego4k.bundles.Bundle
+import rego4k.bundles.bundleOf
 import rego4k.bundles.errors.BundleException
 import rego4k.encodings.JsonReader
 import rego4k.stdlib.stdlib
@@ -14,7 +14,7 @@ import rego4k.stdlib.stdlib
 class RootsTest {
     private val rego = Rego(Builtins.stdlib)
 
-    private fun bundle(vararg files: Pair<String, String>) = Bundle.of(mapOf(".manifest" to """{"roots": ["authz", "lib/roles"]}""") + files)
+    private fun bundle(vararg files: Pair<String, String>) = bundleOf(mapOf(".manifest" to """{"roots": ["authz", "lib/roles"]}""") + files)
 
     @Test
     fun `a package under a root is permitted`() {
@@ -45,7 +45,7 @@ class RootsTest {
 
     @Test
     fun `a bundle with no roots permits all packages and data`() {
-        Bundle.of(mapOf("a.rego" to "package x\n", "data.json" to """{"y": 1}""")).run { compile(rego); data(rego) }
+        bundleOf(mapOf("a.rego" to "package x\n", "data.json" to """{"y": 1}""")).run { compile(rego); data(rego) }
     }
 
     @Test

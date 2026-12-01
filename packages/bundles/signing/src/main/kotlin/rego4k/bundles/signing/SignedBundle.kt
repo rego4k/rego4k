@@ -21,6 +21,8 @@ import java.nio.file.Path
  * - Each file must be in the signature, with the same digest, unless [VerificationConfig.excludeFiles] excludes it.
  *   This includes the files that a [Bundle] ignores, for example `policy.wasm`.
  * - Each file in the signature must be in the bundle.
+ * - A path can have only one file. If a tar archive has a second entry with the path of a signed file, the signature
+ *   does not include the second entry, as in OPA.
  *
  * As in OPA, a `.signatures.json` with no signatures and no plugin, for example `{}` or `null`, is the same as no file.
  *
@@ -41,11 +43,12 @@ object SignedBundle {
     /** Reads and verifies a signed bundle directory. */
     fun read(dir: Path, config: VerificationConfig, rego: Rego): Bundle = verify(BundleArchive.read(dir), config, rego)
 
-    /** Verifies the [files] of a bundle, by path, and returns the bundle. */
-    fun verify(files: Map<String, ByteArray>, config: VerificationConfig, rego: Rego): Bundle {
-        val contents = files - SIGNATURES_FILE
-        val bundle = Bundle.of(contents.filterKeys { Bundle.isBundleFile(it) }.mapValues { String(it.value) })
-        val signatures = files[SIGNATURES_FILE]?.let { Signatures.parse(String(it)) }
+    /** Verifies the [files] of a bundle, with their paths, and returns the bundle. */
+    fun verify(files: List<Pair<String, ByteArray>>, config: VerificationConfig, rego: Rego): Bundle {
+        val (signatureFiles, contents) = files.partition { (path, _) -> path == SIGNATURES_FILE }
+        if (signatureFiles.size > 1) throw BundleException("bundle contains multiple signatures files: ${signatureFiles.joinToString(" and ") { "\"${it.first}\"" }}")
+        val bundle = Bundle.of(contents.filter { (path, _) -> Bundle.isBundleFile(path) }.map { (path, content) -> path to String(content) })
+        val signatures = signatureFiles.singleOrNull()?.let { Signatures.parse(String(it.second)) }
         if (signatures == null) {
             if (config.signatureRequired) throw BundleException("bundle missing $SIGNATURES_FILE file")
         } else {
@@ -56,7 +59,7 @@ object SignedBundle {
         return bundle
     }
 
-    private fun checkFiles(files: Map<String, ByteArray>, signed: MutableMap<String, FileInfo>, config: VerificationConfig, rego: Rego) {
+    private fun checkFiles(files: List<Pair<String, ByteArray>>, signed: MutableMap<String, FileInfo>, config: VerificationConfig, rego: Rego) {
         val excluded = config.excludeFiles.map { Glob(it) }
         for ((path, content) in files) {
             if (excluded.any { it.matches(path) }) {

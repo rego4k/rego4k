@@ -3,7 +3,6 @@ package rego4k.bundles
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.file.Path
-import java.util.zip.GZIPOutputStream
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.inputStream
@@ -16,7 +15,7 @@ import org.junit.jupiter.api.io.TempDir
 import rego4k.Rego
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
-import rego4k.bundles.archives.Tar
+import rego4k.bundles.archives.BundleArchive
 import rego4k.bundles.errors.BundleException
 import rego4k.bundles.files.DataFileName
 import rego4k.stdlib.stdlib
@@ -60,57 +59,80 @@ class BundleTest {
         dir.resolve("p.rego").writeText("package p\n")
         dir.resolve("q.rego").createSymbolicLinkPointingTo(outside.resolve("q.rego"))
         dir.resolve("sub").createSymbolicLinkPointingTo(outside.resolve("sub"))
-        assertEquals(Bundle.of(mapOf("p.rego" to "package p\n")), Bundle.read(dir))
+        assertEquals(bundleOf(mapOf("p.rego" to "package p\n")), Bundle.read(dir))
     }
 
     @Test
     fun `a bundle that it writes and reads again is the same bundle`() {
-        val bundle = Bundle.of(mapOf("a.rego" to "package a\n", "x/data.json" to "{}", "${"d/".repeat(60)}b.rego" to "package b\n"))
+        val bundle = bundleOf(mapOf("a.rego" to "package a\n", "x/data.json" to "{}", "${"d/".repeat(60)}b.rego" to "package b\n"))
         assertEquals(bundle, Bundle.read(ByteArrayInputStream(bytes(bundle))))
     }
 
     @Test
     fun `the same bundle always gives the same bytes`() {
-        val one = Bundle.of(mapOf("a.rego" to "package a\n", "b.rego" to "package b\n"))
-        val two = Bundle.of(mapOf("b.rego" to "package b\n", "a.rego" to "package a\n"))
+        val one = bundleOf(mapOf("a.rego" to "package a\n", "b.rego" to "package b\n"))
+        val two = bundleOf(mapOf("b.rego" to "package b\n", "a.rego" to "package a\n"))
         assertArrayEquals(bytes(one), bytes(two))
     }
 
     @Test
     fun `data files that give different values at the same path are a conflict`() {
-        val bundle = Bundle.of(mapOf("data.json" to """{"a": {"b": 1}}""", "a/data.json" to """{"b": 2}"""))
+        val bundle = bundleOf(mapOf("data.json" to """{"a": {"b": 1}}""", "a/data.json" to """{"b": 2}"""))
         assertEquals("data.json conflicts with other data at data.a.b", assertThrows<BundleException> { bundle.data(rego) }.message)
     }
 
     @Test
     fun `data files that give objects at the same path merge`() {
-        val bundle = Bundle.of(mapOf("data.json" to """{"a": {"b": 1}}""", "a/data.json" to """{"c": 2}"""))
+        val bundle = bundleOf(mapOf("data.json" to """{"a": {"b": 1}}""", "a/data.json" to """{"c": 2}"""))
         assertEquals(Obj.of("a" to Obj.of("b" to Num(1), "c" to Num(2))), bundle.data(rego))
     }
 
     @Test
     fun `bundles that rego4k does not support cause an error`() {
-        assertThrows<BundleException> { Bundle.of(mapOf(".signatures.json" to "{}")) }
-        assertThrows<BundleException> { Bundle.of(mapOf("patch.json" to "{}")) }
-        assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to """{"rego_version": 0}""", "a.rego" to "package a\n")) }
-        assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to """{"file_rego_versions": {"/a.rego": 0}}""", "a.rego" to "package a\n")) }
+        assertThrows<BundleException> { bundleOf(mapOf(".signatures.json" to "{}")) }
+        assertThrows<BundleException> { bundleOf(mapOf("patch.json" to "{}")) }
+        assertThrows<BundleException> { bundleOf(mapOf(".manifest" to """{"rego_version": 0}""", "a.rego" to "package a\n")) }
+        assertThrows<BundleException> { bundleOf(mapOf(".manifest" to """{"file_rego_versions": {"/a.rego": 0}}""", "a.rego" to "package a\n")) }
     }
 
     @Test
     fun `a manifest, a signature file and a patch file must be at the root, as in OPA`() {
         for (path in listOf("x/.manifest", "x/.signatures.json", "x/patch.json")) {
-            assertEquals("bundle file \"$path\" must be at the bundle root", assertThrows<BundleException> { Bundle.of(mapOf(path to "{}")) }.message)
+            assertEquals("bundle file \"$path\" must be at the bundle root", assertThrows<BundleException> { bundleOf(mapOf(path to "{}")) }.message)
         }
-        assertEquals(listOf(listOf("q")), Bundle.of(mapOf("a/../.manifest" to """{"roots": ["q"]}""")).roots.paths)
-        val e = assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to "{}", "a/../.manifest" to "{}")) }
+        assertEquals(listOf(listOf("q")), bundleOf(mapOf("a/../.manifest" to """{"roots": ["q"]}""")).roots.paths)
+        val e = assertThrows<BundleException> { bundleOf(mapOf(".manifest" to "{}", "a/../.manifest" to "{}")) }
         assertEquals("bundle contains multiple manifest files: \".manifest\" and \"a/../.manifest\"", e.message)
     }
 
+    /** A `.tar.gz` file with an entry for each of [files]. A path can occur more than one time. */
+    private fun archive(vararg files: Pair<String, String>) =
+        ByteArrayOutputStream().also { out -> BundleArchive.write(files.map { (path, text) -> path to text.toByteArray() }, out) }.toByteArray()
+
+    /** The results come from OPA 1.23.0: `opa eval -b` and `opa build -b` give the same data. */
     @Test
-    fun `two entries with the same path in a tar archive are an error`() {
-        val one = ByteArrayOutputStream().also { Tar.write(mapOf("a/data.json" to """{"v": 1}""".toByteArray()), it) }.toByteArray()
-        val two = ByteArrayOutputStream().also { Tar.write(mapOf("./a/data.json" to """{"w": 2}""".toByteArray()), it) }.toByteArray()
-        val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(one.copyOf(one.size - 1024) + two) } }.toByteArray()
-        assertEquals("the bundle has two files at the path a/data.json", assertThrows<BundleException> { Bundle.read(ByteArrayInputStream(gz)) }.message)
+    fun `data files at the same path merge, as in OPA`() {
+        val bundle = Bundle.read(ByteArrayInputStream(archive("data.json" to """{"a": 1}""", "data.json" to """{"b": {"c": 2}}""", "./data.json" to """{"b": {"d": 3}}""")))
+        assertEquals(Obj.of("a" to Num(1), "b" to Obj.of("c" to Num(2), "d" to Num(3))), bundle.data(rego))
+        assertEquals(bundle, Bundle.read(ByteArrayInputStream(bytes(bundle))))
+    }
+
+    @Test
+    fun `data files at the same path that set the same key are a conflict, as in OPA`() {
+        val bundle = Bundle.read(ByteArrayInputStream(archive("data.json" to """{"a": 1}""", "data.json" to """{"a": 1}""")))
+        assertEquals("data.json conflicts with other data at data.a", assertThrows<BundleException> { bundle.data(rego) }.message)
+    }
+
+    /** `opa build -b` gives this error. `opa eval -b` keeps the last module. [Bundle.of] tells why rego4k copies `opa build`. */
+    @Test
+    fun `two modules at the same path are an error, as in opa build`() {
+        val e = assertThrows<BundleException> { Bundle.read(ByteArrayInputStream(archive("p.rego" to "package p\n", "/p.rego" to "package p\n"))) }
+        assertEquals("duplicate module URL: p.rego", e.message)
+    }
+
+    @Test
+    fun `two manifests at the same path are an error, as in OPA`() {
+        val e = assertThrows<BundleException> { Bundle.read(ByteArrayInputStream(archive(".manifest" to "{}", ".manifest" to "{}"))) }
+        assertEquals("bundle contains multiple manifest files: \".manifest\" and \".manifest\"", e.message)
     }
 }

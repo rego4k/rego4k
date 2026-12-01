@@ -3,7 +3,7 @@ package rego4k.bundles.hashing
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
-import rego4k.bundles.Bundle
+import rego4k.bundles.bundleOf
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
@@ -14,9 +14,9 @@ class HashTest {
         "authz/policy.rego" to "package authz\n\nallow if input.admin\n",
         "authz/data.json" to """{"admins": ["alice"]}""",
     )
-    private val bundle = Bundle.of(files)
+    private val bundle = bundleOf(files)
 
-    private fun withManifest(manifest: String) = Bundle.of(files + (".manifest" to manifest))
+    private fun withManifest(manifest: String) = bundleOf(files + (".manifest" to manifest))
 
     @Test
     fun `the hash of a bundle does not change between versions of rego4k`() {
@@ -34,12 +34,12 @@ class HashTest {
 
     @Test
     fun `bundles with the same files have the same hash`() {
-        assertEquals(bundle.hash(RevisionHashTreatment.INCLUDED), Bundle.of(files.entries.reversed().associate { it.toPair() }).hash(RevisionHashTreatment.INCLUDED))
+        assertEquals(bundle.hash(RevisionHashTreatment.INCLUDED), bundleOf(files.entries.reversed().associate { it.toPair() }).hash(RevisionHashTreatment.INCLUDED))
     }
 
     @Test
     fun `a change to a file changes the hash`() {
-        val changed = Bundle.of(files + ("authz/policy.rego" to "package authz\n\nallow if input.root\n"))
+        val changed = bundleOf(files + ("authz/policy.rego" to "package authz\n\nallow if input.root\n"))
         assertNotEquals(bundle.hash(RevisionHashTreatment.EXCLUDED), changed.hash(RevisionHashTreatment.EXCLUDED))
     }
 

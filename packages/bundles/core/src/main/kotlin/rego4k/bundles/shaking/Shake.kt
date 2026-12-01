@@ -59,7 +59,7 @@ fun Bundle.shake(rego: Rego, vararg entrypoints: String): Bundle {
     val shakenModules = parsed.mapNotNull { (name, module) ->
         shakenSource(modules.getValue(name), module, kept[name].orEmpty(), keepPackage = name in packageDeclarations)?.let { name to it }
     }.toMap()
-    val shakenDataFiles = dataFiles.mapNotNull { (name, file) -> shakenDataFile(rego, name, file, reachability.dataPaths)?.let { name to it } }.toMap()
+    val shakenDataFiles = dataFiles.mapValues { (name, files) -> files.mapNotNull { shakenDataFile(rego, name, it, reachability.dataPaths) } }.filterValues { it.isNotEmpty() }
     return Bundle(shakenModules, shakenDataFiles, manifest).also { it.check(rego) }
 }
 

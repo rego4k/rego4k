@@ -38,9 +38,9 @@ internal object Tar {
         }
     }
 
-    /** Writes [files] as a tar archive, in the order of their paths. */
-    fun write(files: Map<String, ByteArray>, out: OutputStream) {
-        for ((path, content) in files.toSortedMap()) {
+    /** Writes [files] as a tar archive, in the order of their paths. Files with the same path keep their order. */
+    fun write(files: List<Pair<String, ByteArray>>, out: OutputStream) {
+        for ((path, content) in files.sortedBy { it.first }) {
             out.write(header(path, content.size))
             out.write(content)
             out.write(ByteArray((BLOCK - content.size % BLOCK) % BLOCK))

@@ -3,6 +3,7 @@ package rego4k.bundles.signing
 import rego4k.Rego
 import rego4k.bundles.Bundle
 import rego4k.bundles.archives.BundleArchive
+import rego4k.bundles.errors.BundleException
 import rego4k.bundles.signing.config.SigningConfig
 import rego4k.bundles.signing.files.FileInfo
 import rego4k.bundles.signing.files.HashAlgorithm
@@ -20,9 +21,14 @@ import java.io.OutputStream
  * ```
  * The data files and the manifest are parsed to compute their digests. A YAML file needs the `yaml.unmarshal`
  * builtin in [rego].
+ *
+ * A bundle with two files at the same path causes a [BundleException], because OPA cannot verify it:
+ * the signature has one digest for each path.
  */
 fun Bundle.writeSigned(out: OutputStream, config: SigningConfig, rego: Rego) {
-    val files = files().mapValues { it.value.toByteArray() }
+    val files = files().map { (path, text) -> path to text.toByteArray() }
+    files.groupingBy { it.first }.eachCount().entries.firstOrNull { it.value > 1 }
+        ?.let { throw BundleException("OPA cannot verify a signed bundle with two files at the path ${it.key}") }
     val infos = files.map { (path, content) -> FileInfo(path, fileDigest(path, content, HashAlgorithm.SHA256, rego).hex(), HashAlgorithm.SHA256.text) }
     val signer = config.signer ?: JwtSigner
     val signatures = Signatures(listOf(signer.sign(infos, config)), signer.name)

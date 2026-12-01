@@ -88,7 +88,10 @@ The modules are:
     Without them, a short pattern can use all the memory or overflow the stack.
   - The remaining differences from OPA are in its README.
 - `packages/bundles/core` (`rego4k-bundles-core`): OPA bundles. `Bundle` holds the original text of the files of a bundle, with a type
-  for each kind of file: `modules` (`RegoFileName` to `RegoFile`), `dataFiles` (`DataFileName` to `DataFile`) and `manifest`.
+  for each kind of file: `modules` (`RegoFileName` to `RegoFile`), `dataFiles` (`DataFileName` to a list of `DataFile`s) and `manifest`.
+  - A tar archive can have two entries with the same path. As OPA does, `Bundle.data` merges two data files at one path.
+    Two modules at one path cause a `BundleException`, as in `opa build`. `opa eval` keeps the last module, but then the
+    other module has no effect, and no message tells the user.
   - The packages are layers, from the bottom up: `errors` (`BundleException`), `archives` (`Tar.kt`, a small ustar
     reader and writer), `files` (the kinds of file), `bundles` (`Bundle`), and `shaking` (tree shaking) and `hashing` at the top.
   - `Bundle.read` reads a `.tar.gz` or a directory.

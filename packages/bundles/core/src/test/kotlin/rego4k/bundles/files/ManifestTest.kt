@@ -3,7 +3,7 @@ package rego4k.bundles.files
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import rego4k.bundles.Bundle
+import rego4k.bundles.bundleOf
 import rego4k.bundles.errors.BundleException
 
 /** The expected results and messages come from `opa build -b` of OPA 1.23.0. */
@@ -54,7 +54,7 @@ class ManifestTest {
 
     @Test
     fun `a v0 pattern that matches no module has no effect`() {
-        Bundle.of(mapOf(".manifest" to """{"file_rego_versions": {"/nomatch/*.rego": 0}}""", "p.rego" to "package p\n"))
-        assertThrows<BundleException> { Bundle.of(mapOf(".manifest" to """{"file_rego_versions": {"*.rego": 0}}""", "p.rego" to "package p\n")) }
+        bundleOf(mapOf(".manifest" to """{"file_rego_versions": {"/nomatch/*.rego": 0}}""", "p.rego" to "package p\n"))
+        assertThrows<BundleException> { bundleOf(mapOf(".manifest" to """{"file_rego_versions": {"*.rego": 0}}""", "p.rego" to "package p\n")) }
     }
 }

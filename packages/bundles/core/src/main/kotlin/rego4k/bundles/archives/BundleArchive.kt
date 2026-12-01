@@ -1,6 +1,5 @@
 package rego4k.bundles.archives
 
-import rego4k.bundles.errors.BundleException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
@@ -20,24 +19,18 @@ import kotlin.io.path.readBytes
  */
 object BundleArchive {
     /**
-     * The files of a `.tar.gz` file. If two entries have the same path, this function throws a [BundleException].
-     * OPA reads both entries: it merges two data files, and it rejects two modules or two manifests.
+     * The files of a `.tar.gz` file, in the order of the archive. A path can occur more than one time,
+     * because a tar archive can have two entries with the same path. OPA reads both entries.
      */
-    fun read(input: InputStream): Map<String, ByteArray> {
-        val files = linkedMapOf<String, ByteArray>()
-        for ((path, content) in Tar.read(GZIPInputStream(input))) {
-            if (files.put(normalize(path), content) != null) throw BundleException("the bundle has two files at the path ${normalize(path)}")
-        }
-        return files
-    }
+    fun read(input: InputStream): List<Pair<String, ByteArray>> = Tar.read(GZIPInputStream(input)).map { (path, content) -> normalize(path) to content }
 
     /** The regular files of a directory. As OPA does, it ignores a symbolic link, also a link to a file or a directory. */
-    fun read(dir: Path): Map<String, ByteArray> = Files.walk(dir).use { paths ->
-        paths.filter { it.isRegularFile(NOFOLLOW_LINKS) }.toList().associate { dir.relativize(it).invariantSeparatorsPathString to it.readBytes() }
+    fun read(dir: Path): List<Pair<String, ByteArray>> = Files.walk(dir).use { paths ->
+        paths.filter { it.isRegularFile(NOFOLLOW_LINKS) }.toList().map { dir.relativize(it).invariantSeparatorsPathString to it.readBytes() }
     }
 
     /** Writes [files] as a `.tar.gz` file. The same files always give the same bytes. */
-    fun write(files: Map<String, ByteArray>, out: OutputStream) {
+    fun write(files: List<Pair<String, ByteArray>>, out: OutputStream) {
         GZIPOutputStream(out).let { gzip ->
             Tar.write(files, gzip)
             gzip.finish()
