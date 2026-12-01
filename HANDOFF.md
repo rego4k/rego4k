@@ -177,6 +177,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - If no body comes after the `|` in `[a | b, c]` or `{a | b, c}`, the `|` is a set union, as in OPA.
   - `some x` without `in` cannot have `with` modifiers, as in OPA.
   - The whitespace parsers keep each comment in `Grammar.comments`. Thus a `#` in a string is not a comment.
+  - `Grammar.error` makes a parse error as OPA's parser does. Its details are the line of the source and a `^` below the error.
+    A character that no token of OPA starts with is an "illegal token" (`illegalCharacter`).
+    A module without `package` is "empty module" or "package expected", but a parse error of its statements comes first.
     `Annotations.kt` finds the `# METADATA` blocks in the comments as OPA does. A block belongs to the first
     statement below its first row, and its scope must fit that statement.
 - `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with

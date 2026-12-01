@@ -1,0 +1,33 @@
+# The messages of parse errors. The expected results come from OPA 1.23.0.
+# rego.parse_module gives the full message of OPA, with the source line and a `^` below the location of the error.
+cases:
+- note: "parse-errors/a module without statements is empty"
+  query: "x := rego.parse_module(\"a.rego\", \" \\n# c\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: a.rego:0: rego_parse_error: empty module"
+- note: "parse-errors/a module must start with a package"
+  query: "x := rego.parse_module(\"a.rego\", \"\\n\\n  q\\nr := 1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: package expected"
+- note: "parse-errors/a character that no token starts with is an illegal token"
+  query: "x := rego.parse_module(\"a.rego\", \"é\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: illegal token\n\té\n\t^"
+- note: "parse-errors/an illegal token comes before a missing package"
+  query: "x := rego.parse_module(\"a.rego\", \"q é\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: illegal token\n\tq é\n\t  ^"
+- note: "parse-errors/the caret counts the bytes of the line, without the tabs at its start"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\n\\tr := \\\"é\\\" + é\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: illegal token\n\tr := \"é\" + é\n\t            ^"
+- note: "parse-errors/a dollar sign without a string"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := 1 $\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: illegal $ character\n\tr := 1 $\n\t       ^"

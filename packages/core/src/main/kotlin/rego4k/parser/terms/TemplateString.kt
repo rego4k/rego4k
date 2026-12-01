@@ -5,7 +5,6 @@ import parser4k.Output
 import parser4k.Parser
 import parser4k.inOrder
 import parser4k.zeroOrMore
-import rego4k.errors.RegoException
 import rego4k.ast.Expr
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.TemplateString
@@ -35,22 +34,22 @@ internal val Grammar.templateString: Parser<Term> by parser {
         var controls = false
         fun endPart(end: Int) {
             if (!raw && escapes && controls)
-                throw RegoException.parse(location(partStart), "illegal template-string part: ${s.substring(partStart, end + 1)}")
+                throw error(partStart, "illegal template-string part: ${s.substring(partStart, end + 1)}")
         }
         while (true) {
-            if (i >= s.length) throw RegoException.parse(location(o), "non-terminated template string")
+            if (i >= s.length) throw error(o, "non-terminated template string")
             val c = s[i]
             if (c < ' ') controls = true
             when {
                 c == close -> { endPart(i); i++; break }
                 c == '\\' && i + 1 < s.length && s[i + 1] == '{' -> { text.append('{'); i += 2 }
                 c == '\\' && !raw -> { escapes = true; i = readEscape(s, i + 1, text) }
-                c == '\n' && !raw -> throw RegoException.parse(location(i), "non-terminated template string")
+                c == '\n' && !raw -> throw error(i, "non-terminated template string")
                 c == '{' -> {
                     endPart(i)
                     if (text.isNotEmpty()) { parts += text.toString(); text.clear() }
                     val inner = inOrder(space, term, zeroOrMore(withClause), space, token("}")).parse(Input(s, i + 1))
-                        ?: throw RegoException.parse(location(furthest), "invalid template expression")
+                        ?: throw error(furthest, "invalid template expression")
                     val (_, t, withs, _, _) = inner.payload
                     parts += if (withs.isEmpty()) t else Expr(TermExpr(t), with = withs, location = location(i))
                     i = inner.nextInput.offset

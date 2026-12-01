@@ -42,12 +42,12 @@ internal val Grammar.defaultRule: Parser<Rule> by parser {
         val loc = location(input.offset)
         val args = parens?.let(::functionArgsOrNull)
         val (assign, v) = value ?: (false to Scalar(Bool.TRUE).takeIf { ref.path.size != 1 || args != null })
-        if (v == null) throw RegoException.parse(loc, "illegal default rule (must have a value)")
-        notConstant(v)?.let { throw RegoException.parse(loc, "illegal default rule (value cannot contain ${it.typeName})") }
+        if (v == null) throw error(input.offset, "illegal default rule (must have a value)")
+        notConstant(v)?.let { throw error(input.offset, "illegal default rule (value cannot contain ${it.typeName})") }
         val names = HashSet<String>()
         for (arg in args.orEmpty()) {
-            if (arg !is Var) throw RegoException.parse(loc, "illegal default rule (arguments cannot contain ${arg.typeName})")
-            if (!names.add(arg.name)) throw RegoException.parse(loc, "illegal default rule (arguments cannot be repeated ${arg.name})")
+            if (arg !is Var) throw error(input.offset, "illegal default rule (arguments cannot contain ${arg.typeName})")
+            if (!names.add(arg.name)) throw error(input.offset, "illegal default rule (arguments cannot be repeated ${arg.name})")
         }
         val head = Head(ref, args, key = null, value = v, assign = assign)
         Output(Rule.Default(head, location = loc, span = Span(input.offset, out.nextInput.offset)), out.nextInput)
@@ -82,8 +82,8 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
         val parens = functionArgs.parse(cur)?.also { cur = it.nextInput }
         val args = parens?.payload?.let(::functionArgsOrNull)
         val contains = inOrder(space, keyword("contains")).parse(cur)?.let { keyword ->
-            if (parens != null) throw RegoException.parse(
-                location(space.parse(cur)!!.nextInput.offset),
+            if (parens != null) throw error(
+                space.parse(cur)!!.nextInput.offset,
                 "unexpected contains keyword: the contains keyword can only be used with multi-value rule definitions " +
                     "(e.g., ${src.substring(input.offset, ref.nextInput.offset)} contains <VALUE> { ... })",
             )
@@ -106,8 +106,8 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
         while (true) {
             val at = space.parse(cur)!!.nextInput
             if (keyword("else").parse(at) == null) break
-            if (head.ref.path.any { hasVars(it) }) throw RegoException.parse(location(at.offset), "else keyword cannot be used on rules with variables in head")
-            if (contains != null) throw RegoException.parse(location(at.offset), "else keyword cannot be used on multi-value rules")
+            if (head.ref.path.any { hasVars(it) }) throw error(at.offset, "else keyword cannot be used on rules with variables in head")
+            if (contains != null) throw error(at.offset, "else keyword cannot be used on multi-value rules")
             val e = elseClause(kind).parse(at)!!
             elses += e.payload
             cur = e.nextInput
@@ -121,7 +121,7 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
         while (true) {
             val at = space.parse(cur)!!.nextInput
             val more = braceBody.parse(at) ?: break
-            if (elseRule != null) throw RegoException.parse(location(at.offset), "expected else keyword")
+            if (elseRule != null) throw error(at.offset, "expected else keyword")
             // The span of the first rule holds the source text of all the bodies.
             chained += Rule.Defined(head, more.payload, location = location(at.offset))
             cur = more.nextInput
@@ -168,7 +168,7 @@ private fun Grammar.elseClause(kind: String): Parser<Else> = Parser { input ->
     if (value == null && body == null) {
         val at = space.parse(cur)!!.nextInput
         val found = if (at.offset >= src.length) "eof" else src.substring(at.offset).takeWhile { !it.isWhitespace() }
-        throw RegoException.parse(location(at.offset), "unexpected $found token: expected else value term or rule body")
+        throw error(at.offset, "unexpected $found token: expected else value term or rule body")
     }
     Output(Else(value?.payload, body?.payload ?: emptyList(), loc), cur)
 }

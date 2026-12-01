@@ -69,21 +69,49 @@ internal class Grammar(val file: String, val src: String) {
      * As in OPA, a byte-order mark can start the text. A null character, or a byte-order mark at a different place, is an error.
      */
     fun <T> parseAll(parser: Parser<T>): T {
-        src.indexOf('\u0000').takeIf { it >= 0 }?.let { throw RegoException.parse(location(it), "illegal null character") }
-        src.indexOf('﻿', 1).takeIf { it >= 0 }?.let { throw RegoException.parse(location(it), "illegal byte-order mark") }
+        src.indexOf('\u0000').takeIf { it >= 0 }?.let { throw error(it, "illegal null character") }
+        src.indexOf('﻿', 1).takeIf { it >= 0 }?.let { throw error(it, "illegal byte-order mark") }
         val out = inOrder(space, parser, space).parse(Input(src, if (src.startsWith('﻿')) 1 else 0))
         if (out == null || out.nextInput.offset < src.length) {
             val at = maxOf(furthest, out?.nextInput?.offset ?: 0)
+            illegalCharacter(src, at)?.let { throw error(at, it) }
             val near = src.substring(at).takeWhile { it != '\n' }.take(30)
             if (src.substring(at).isBlank()) {
                 val expected = if (furthestExpected == "identifier") "ident" else furthestExpected
-                throw RegoException.parse(location(at), "unexpected eof token: expected $expected")
+                throw error(at, "unexpected eof token: expected $expected")
             }
-            throw RegoException.parse(location(at), "unexpected input near '$near' (expected $furthestExpected)")
+            throw error(at, "unexpected input near '$near' (expected $furthestExpected)")
         }
         val (_, result, _) = out.payload
         return result
     }
+
+    /**
+     * A parse error at [offset], as OPA's parser gives it. Its details are the line of the source, and a `^` below the error.
+     * As in OPA, the `^` is below the last character at or before [offset] that is not whitespace.
+     * Its column counts the UTF-8 bytes of the line, without the tabs at the start of the line.
+     */
+    fun error(offset: Int, message: String): RegoException {
+        val bytes = src.toByteArray(Charsets.UTF_8)
+        if (bytes.isEmpty()) return RegoException.parse(location(offset), message)
+        var at = minOf(src.substring(0, minOf(offset, src.length)).toByteArray(Charsets.UTF_8).size, bytes.size - 1)
+        while (at > 0 && isGoSpace(bytes[at])) at--
+        var begin = at
+        while (begin > 0 && !isNewline(bytes[begin])) begin--
+        if (isNewline(bytes[begin])) begin++
+        var end = at
+        while (end < bytes.size && !isNewline(bytes[end])) end++
+        begin = minOf(begin, end)
+        val line = String(bytes, begin, end - begin, Charsets.UTF_8)
+        val text = line.trimStart('\t')
+        val caret = " ".repeat(maxOf(at - begin - (line.length - text.length), 0)) + "^"
+        return RegoException(RegoException.PARSE, message, location(offset), "\t$text\n\t$caret")
+    }
+
+    /** True if Go's `unicode.IsSpace` is true for the byte [b]. OPA reads each byte of the source as a rune here. */
+    private fun isGoSpace(b: Byte) = b.toInt().and(0xFF).let { it == ' '.code || it in 0x09..0x0D || it == 0x85 || it == 0xA0 }
+
+    private fun isNewline(b: Byte) = b == '\n'.code.toByte() || b == '\r'.code.toByte()
 
     /** A parser of the grammar. See [parser]. */
     class Declaration<T>(private val build: Grammar.() -> Parser<T>) {

@@ -7,14 +7,12 @@ import parser4k.oneOf
 import rego4k.values.Bool
 import rego4k.values.Null
 import rego4k.values.Num
-import rego4k.errors.RegoException
 import rego4k.values.Str
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import java.math.BigDecimal
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.isIdentStart
-import rego4k.ast.sources.Location
 import kotlin.math.abs
 import kotlin.math.ln
 import rego4k.parser.grammar.keyword
@@ -40,7 +38,6 @@ internal val Grammar.number: Parser<Term> by parser {
     Parser { input ->
         val s = input.value
         val start = input.offset
-        val at = location(start)
         var i = start
         fun isDecimal(k: Int) = k < s.length && s[k] in '0'..'9'
         fun digits(): Boolean = isDecimal(i).also { while (isDecimal(i)) i++ }
@@ -48,30 +45,30 @@ internal val Grammar.number: Parser<Term> by parser {
         digits()
         if (i < s.length && s[i] == '.') {
             i++
-            if (!digits()) throw RegoException.parse(at, "expected fraction")
+            if (!digits()) throw error(start, "expected fraction")
         }
         if (i < s.length && (s[i] == 'e' || s[i] == 'E')) {
             i++
             if (i < s.length && (s[i] == '+' || s[i] == '-')) i++
-            if (!digits()) throw RegoException.parse(at, "expected exponent")
+            if (!digits()) throw error(start, "expected exponent")
         }
-        if (i < s.length && isIdentStart(s[i])) throw RegoException.parse(at, "illegal number format")
+        if (i < s.length && isIdentStart(s[i])) throw error(start, "illegal number format")
         val text = s.substring(start, i)
         if (text.length > 1 && text[0] == '0' && text[1] !in ".eE")
-            throw RegoException.parse(at, "unexpected number token: expected number without leading zero")
-        Output(Scalar(numberValue(text, at)), input.copy(offset = i))
+            throw error(start, "unexpected number token: expected number without leading zero")
+        Output(Scalar(numberValue(text, start)), input.copy(offset = i))
     }
 }
 
-/** The number with the source [text]. As in OPA, it is an error if the binary exponent is out of range. */
-internal fun numberValue(text: String, at: Location): Num {
+/** The number with the source [text] at [start]. As in OPA, it is an error if the binary exponent is out of range. */
+private fun Grammar.numberValue(text: String, start: Int): Num {
     val n = try {
         BigDecimal(text)
     } catch (e: NumberFormatException) {
-        throw RegoException.parse(at, "unexpected number token: invalid float")
+        throw error(start, "unexpected number token: invalid float")
     }
     if (n.signum() != 0 && abs(n.unscaledValue().bitLength() - n.scale() * LOG2_10) > MAX_BINARY_EXPONENT)
-        throw RegoException.parse(at, "number too big")
+        throw error(start, "number too big")
     return Num(n, text)
 }
 
@@ -92,13 +89,13 @@ private val Grammar.doubleQuoted: Parser<String> by parser {
         while (i < s.length && s[i] != '"') {
             when (s[i]) {
                 '\\' -> { escapes = true; i = readEscape(s, i + 1, sb) }
-                '\n' -> throw RegoException.parse(location(i), "non-terminated string")
+                '\n' -> throw error(i, "non-terminated string")
                 else -> { if (s[i] < ' ') controls = true; sb.append(s[i++]) }
             }
         }
-        if (i >= s.length) throw RegoException.parse(location(input.offset), "non-terminated string")
+        if (i >= s.length) throw error(input.offset, "non-terminated string")
         // As in OPA, a string with an escape must be valid JSON, and JSON does not allow a control character.
-        if (escapes && controls) throw RegoException.parse(location(input.offset), "illegal string literal: ${s.substring(input.offset, i + 1)}")
+        if (escapes && controls) throw error(input.offset, "illegal string literal: ${s.substring(input.offset, i + 1)}")
         Output(sb.toString(), input.copy(offset = i + 1))
     }
 }
@@ -108,7 +105,7 @@ private val Grammar.rawString: Parser<String> by parser {
         val s = input.value
         if (input.offset >= s.length || s[input.offset] != '`') return@Parser fail(input, "string")
         val end = s.indexOf('`', input.offset + 1)
-        if (end < 0) throw RegoException.parse(location(input.offset), "non-terminated raw string")
+        if (end < 0) throw error(input.offset, "non-terminated raw string")
         Output(s.substring(input.offset + 1, end), input.copy(offset = end + 1))
     }
 }

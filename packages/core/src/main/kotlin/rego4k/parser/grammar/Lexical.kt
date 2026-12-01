@@ -5,13 +5,27 @@ import parser4k.Parser
 import parser4k.char
 import parser4k.inOrder
 import parser4k.str
-import rego4k.errors.RegoException
 
 // The lexical level: whitespace, comments, tokens, keywords and identifiers.
 
 /** As in OPA, an identifier starts with an ASCII letter or `_`. After the first character, it can have digits of any script. */
 internal fun isIdentStart(c: Char) = c == '_' || c in 'a'..'z' || c in 'A'..'Z'
 internal fun isIdentPart(c: Char) = isIdentStart(c) || c.isDigit()
+
+/**
+ * The error of OPA's scanner for the character at [i] of [s], or null if a token of OPA can start there.
+ * For example, `é` is an illegal token, and a `$` without a string after it is an illegal `$` character.
+ */
+internal fun illegalCharacter(s: String, i: Int): String? {
+    if (i >= s.length) return null
+    val next = s.getOrNull(i + 1)
+    return when (val c = s[i]) {
+        '!' -> if (next == '=') null else "illegal ! character"
+        '$' -> if (next == '"' || next == '`') null else "illegal $ character"
+        ' ' -> "illegal non-breaking space character, use a regular space instead"
+        else -> if (isIdentStart(c) || c in '0'..'9' || c in " \t\r\n#\"`[]{}(),:+-*/%&|=<>;.") null else "illegal token"
+    }
+}
 
 /** Whitespace and comments on the same line. This never includes a newline. */
 internal val Grammar.lineSpace: Parser<Unit> by parser { spaceParser(newlines = false) }
@@ -98,9 +112,9 @@ internal fun Grammar.readEscape(s: String, i: Int, sb: StringBuilder): Int {
         'u' -> return try {
             rego4k.encodings.JsonReader.readUnicodeEscape(s, i + 1, sb)
         } catch (e: rego4k.encodings.JsonReader.JsonError) {
-            throw RegoException.parse(location(i), "invalid unicode escape")
+            throw error(i, "invalid unicode escape")
         }
-        else -> throw RegoException.parse(location(i), "illegal escape sequence '\\$c'")
+        else -> throw error(i, "illegal escape sequence '\\$c'")
     }
     return i + 1
 }

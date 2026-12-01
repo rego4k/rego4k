@@ -6,6 +6,7 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.typeName
 import rego4k.errors.RegoException
 import rego4k.values.Str
+import parser4k.Input
 import parser4k.Parser
 import parser4k.char
 import parser4k.inOrder
@@ -19,6 +20,7 @@ import rego4k.ast.Module
 import rego4k.ast.Rule
 import rego4k.parser.terms.term
 import rego4k.parser.terms.variable
+import rego4k.ast.sources.Location
 import rego4k.ast.sources.Span
 import rego4k.parser.grammar.Annotations
 import rego4k.parser.grammar.Grammar
@@ -30,6 +32,8 @@ import rego4k.parser.grammar.token
 
 /** Parses the source text as a module: `package`, then imports and rules. `# METADATA` blocks become annotations. */
 internal fun Grammar.parseModule(builtins: Builtins): Module {
+    val start = space.parse(Input(src, if (src.startsWith('\uFEFF')) 1 else 0))!!.nextInput
+    if (keyword("package").parse(start) == null) missingPackage(start.offset)
     var packageSpan: Span? = null
     val pkg = Parser { input ->
         packageDecl.parse(input)?.also { packageSpan = Span(input.offset, it.nextInput.offset) }
@@ -45,6 +49,17 @@ internal fun Grammar.parseModule(builtins: Builtins): Module {
         annotations = annotations[packageSpan].orEmpty().map { annotation(it, "package") },
         packageSpan = packageSpan,
     )
+}
+
+/**
+ * Throws OPA's error for a module that does not start with `package`. The first statement starts at [first].
+ * As in OPA, a module without statements is empty. If the statements have a parse error, that error comes first.
+ * If not, the error is "package expected". As in OPA, a statement can be a body here, for example `q`.
+ */
+private fun Grammar.missingPackage(first: Int): Nothing {
+    if (first >= src.length) throw RegoException.parse(Location(file, 0, 0), "empty module")
+    parseAll(zeroOrMore(inOrder(space, oneOf(statement, body.map { listOf(it) }))))
+    throw RegoException.parse(location(first), "package expected")
 }
 
 /**
@@ -85,7 +100,7 @@ private val Grammar.packageKey: Parser<Term> by parser {
     val key = Parser { input ->
         term.parse(input)?.also {
             val t = it.payload
-            if (!(t is Scalar && t.value is Str)) throw RegoException.parse(location(input.offset), "unexpected ${t.typeName} token: expecting string")
+            if (!(t is Scalar && t.value is Str)) throw error(input.offset, "unexpected ${t.typeName} token: expecting string")
         }
     }
     oneOf(

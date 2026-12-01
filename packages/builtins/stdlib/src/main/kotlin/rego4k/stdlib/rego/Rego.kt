@@ -11,7 +11,12 @@ import rego4k.parser.grammar.RegoParser
 internal object Rego {
     val all = listOf(
         Builtin("rego.parse_module", Type.function(ScalarType.STRING, ScalarType.STRING, result = Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
-            val m = try { RegoParser.parseModule(args.str(1), args.str(0), builtins) } catch (e: RegoException) { throw BuiltinException(e.fullMessage) }
+            val m = try {
+                RegoParser.parseModule(args.str(1), args.str(0), builtins)
+            } catch (e: RegoException) {
+                // OPA gives a list of errors, with the prefix "1 error occurred: ". For an empty module, it gives one error without the prefix.
+                throw BuiltinException(if (e.message == "empty module") e.fullMessage else "1 error occurred: ${e.fullMessage}")
+            }
             AstJson(m.imports.any { it.enablesNotBodies }).module(m)
         },
         // In rules, the compiler replaces these calls with constants at compile time. Queries have no metadata.

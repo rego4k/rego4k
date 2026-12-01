@@ -4,7 +4,6 @@ import parser4k.Output
 import parser4k.Parser
 import parser4k.inOrder
 import rego4k.ast.Import
-import rego4k.ast.sources.Location
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
 import rego4k.ast.terms.typeName
@@ -31,7 +30,7 @@ internal val Grammar.importDecl: Parser<Import> by parser {
         val alias = aliasStart?.let { identifier.parse(it) }
         val end = alias?.nextInput ?: path.nextInput
         val decl = Import(path.payload, alias?.payload, Span(input.offset, end.offset))
-        checkImport(decl, location(start.nextInput.offset), alias?.let { location(aliasStart.offset) })
+        checkImport(decl, start.nextInput.offset, alias?.let { aliasStart.offset })
         if (decl.dottedPath in LOGIC_IMPORTS) logicOps = true
         if (decl.enablesNotBodies) notBodies = true
         Output(decl, end)
@@ -57,30 +56,30 @@ internal fun Grammar.checkImportNames(imports: List<Import>) {
     }
 }
 
-/** Throws OPA's parse error if [decl] is not a valid import. [at] is the location of the path, [aliasAt] of the alias. */
-private fun checkImport(decl: Import, at: Location, aliasAt: Location?) {
-    fun error(message: String, location: Location = at): Nothing = throw RegoException.parse(location, message)
+/** Throws OPA's parse error if [decl] is not a valid import. [at] is the offset of the path, [aliasAt] of the alias. */
+private fun Grammar.checkImport(decl: Import, at: Int, aliasAt: Int?) {
+    fun reject(message: String, offset: Int = at): Nothing = throw error(offset, message)
     val root = (decl.path.head as Var).name
     if (root !in setOf("data", "input", "future", "rego"))
-        error("unexpected import path, must begin with one of: {data, future, input, rego}, got: $root (hint: if this is unexpected, try updating OPA)")
-    decl.path.path.firstOrNull { !(it is Scalar && it.value is Str) }?.let { error("unexpected ${it.typeName} token: expecting string") }
+        reject("unexpected import path, must begin with one of: {data, future, input, rego}, got: $root (hint: if this is unexpected, try updating OPA)")
+    decl.path.path.firstOrNull { !(it is Scalar && it.value is Str) }?.let { reject("unexpected ${it.typeName} token: expecting string") }
     val keys = decl.path.path.map { ((it as Scalar).value as Str).value }
     when (root) {
         "future" -> {
-            if (keys.firstOrNull() != "keywords") error("invalid import, must be `future.keywords`")
-            if (aliasAt != null) error("`future` imports cannot be aliased", aliasAt)
-            if (keys.size == 2 && keys[1] !in FUTURE_KEYWORDS) error("unexpected keyword, must be one of [${FUTURE_KEYWORDS.joinToString(" ")}]")
+            if (keys.firstOrNull() != "keywords") reject("invalid import, must be `future.keywords`")
+            if (aliasAt != null) reject("`future` imports cannot be aliased", aliasAt)
+            if (keys.size == 2 && keys[1] !in FUTURE_KEYWORDS) reject("unexpected keyword, must be one of [${FUTURE_KEYWORDS.joinToString(" ")}]")
         }
         "rego" -> {
-            if (keys != listOf("v1") && keys != listOf("v2")) error("invalid import `${decl.dottedPath}`, must be one of: `rego.v1`, `rego.v2`")
-            if (aliasAt != null) error("`rego` imports cannot be aliased", aliasAt)
+            if (keys != listOf("v1") && keys != listOf("v2")) reject("invalid import `${decl.dottedPath}`, must be one of: `rego.v1`, `rego.v2`")
+            if (aliasAt != null) reject("`rego` imports cannot be aliased", aliasAt)
         }
         else -> {
             if (decl.alias == "input" || decl.alias == "data")
-                error("unexpected import alias, must not be a reserved name, got: ${decl.alias}", aliasAt!!)
+                reject("unexpected import alias, must not be a reserved name, got: ${decl.alias}", aliasAt!!)
             val last = keys.lastOrNull() ?: root
             if (decl.alias == null && last in RegoParser.KEYWORDS)
-                error("unexpected import path, must not end with a keyword, got: $last (hint: import a different path or use an alias)")
+                reject("unexpected import path, must not end with a keyword, got: $last (hint: import a different path or use an alias)")
         }
     }
 }
