@@ -150,6 +150,18 @@ class ShakeTest {
         assertEquals(RegoFile("package authz\n\nallow if count(rego.metadata.rule()) == 0\n"), shaken.modules[RegoFileName("authz/policy.rego")])
     }
 
+    /** OPA 1.23.0 gives the same title: a block in the body of a rule belongs to the next rule. */
+    @Test
+    fun `a METADATA block in the body of a removed rule stays with the next rule`() {
+        val policy = "package authz\n\nunused if {\n\tinput.x\n# METADATA\n# title: Allow\n\tinput.y\n}\n\nallow := rego.metadata.rule().title\n"
+        val shaken = bundleOf(mapOf("authz/policy.rego" to policy)).shake(rego, "authz/allow")
+        assertEquals(
+            RegoFile("package authz\n\n# METADATA\n# title: Allow\nallow := rego.metadata.rule().title\n"),
+            shaken.modules[RegoFileName("authz/policy.rego")],
+        )
+        assertEquals(Str("Allow"), shaken.compile(rego).eval("data.authz.allow"))
+    }
+
     @Test
     fun `a JSON data file keeps the original text of the reachable values`() {
         val policy = "package authz\n\nallow := sprintf(\"%v %v\", [data.cfg.a, data.cfg.limits.b])\n"
