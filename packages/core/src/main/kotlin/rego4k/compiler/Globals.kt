@@ -4,6 +4,8 @@ import rego4k.values.Str
 import rego4k.ast.Import
 import rego4k.ast.Module
 import rego4k.ast.traversals.compareTerms
+import rego4k.ast.terms.ArrayTerm
+import rego4k.ast.terms.ObjectTerm
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
@@ -45,6 +47,26 @@ internal fun duplicateImports(modules: List<Module>): List<RegoException> = modu
             RegoException(RegoException.COMPILE, "import must not shadow $text", imp.location)
         }
     }
+}
+
+/**
+ * OPA's error for each function with an arg that is `input` or `data` (`resolveRefsInRule`). As in OPA, the check looks
+ * in the items of arrays and in the values of objects, not in sets and in the keys of objects.
+ */
+internal fun rootShadows(modules: List<Module>): List<RegoException> = modules.flatMap { m ->
+    m.rules.mapNotNull { rule ->
+        rule.head.args?.firstNotNullOfOrNull(::shadowedRoot)
+            ?.let { RegoException(RegoException.COMPILE, "args must not shadow $it (use a different variable name)", rule.location) }
+    }
+}
+
+/** The name of the document `input` or `data` that [t] is or holds, or null. */
+private fun shadowedRoot(t: Term): String? = when (t) {
+    is Var -> t.name.takeIf { it == "input" || it == "data" }
+    is Ref -> if (t.path.isEmpty()) shadowedRoot(t.head) else null
+    is ArrayTerm -> t.items.firstNotNullOfOrNull(::shadowedRoot)
+    is ObjectTerm -> t.entries.firstNotNullOfOrNull { shadowedRoot(it.second) }
+    else -> null
 }
 
 /**
