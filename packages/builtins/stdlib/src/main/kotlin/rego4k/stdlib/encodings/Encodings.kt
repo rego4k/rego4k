@@ -14,6 +14,9 @@ internal object Encodings {
     private val base64Encoder = java.util.Base64.getEncoder()
     private val base64UrlEncoder = java.util.Base64.getUrlEncoder()
 
+    /** OPA's message for a value of `urlquery.encode_object` that is not a string, or an array or a set of strings. */
+    private const val ENCODE_OBJECT_VALUES = "operand 1 values must be string, array[string], or set[string]"
+
     /** The string of the bytes that [s] encodes. The bytes need not be UTF-8. */
     private fun decodeBase64(base64: Base64, s: ByteArray): Str =
         try { Str(base64.decode(s)) } catch (e: Base64.CorruptInputException) { throw BuiltinException(e.message!!) }
@@ -72,17 +75,19 @@ internal object Encodings {
         Builtin("urlquery.encode", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str(queryEscape(args.bytes(0))) },
         Builtin("urlquery.decode", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> queryUnescape(args.strValue(0)) },
         Builtin("urlquery.encode_object", Type.function("object" to Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING))), result = "y" to ScalarType.STRING)) { args ->
-            val o = args.obj(0)
+            // As OPA's ast.JSON does, a key that is not a string becomes its JSON text. If two keys get the same text,
+            // the last one stays. As Go's url.Values.Encode does, the result has the keys in the order of their bytes.
+            val fields = sortedMapOf<Str, Value>()
+            for ((k, v) in args.obj(0).entries) fields[k as? Str ?: Str(JsonWriter.write(k).toString())] = v
             val parts = ArrayList<String>()
-            for ((k, v) in o.entries) {
-                val key = (k as? Str)?.bytes() ?: throw typeError(1, k, "string")
-                when (v) {
-                    is Str -> parts += queryEscape(key) + "=" + queryEscape(v.bytes())
-                    is Arr, is SetV -> (if (v is Arr) v.items else (v as SetV).toList()).forEach {
-                        parts += queryEscape(key) + "=" + queryEscape((it as? Str)?.bytes() ?: throw OperandTypeException("operand 1 must be object[string: string|array[string]|set[string]]"))
-                    }
-                    else -> throw OperandTypeException("operand 1 must be object[string: string|array[string]|set[string]]")
+            for ((k, v) in fields) {
+                val items = when (v) {
+                    is Str -> listOf(v)
+                    is Arr -> v.items
+                    is SetV -> v.toList()
+                    else -> throw OperandTypeException(ENCODE_OBJECT_VALUES)
                 }
+                items.forEach { parts += queryEscape(k.bytes()) + "=" + queryEscape((it as? Str)?.bytes() ?: throw OperandTypeException(ENCODE_OBJECT_VALUES)) }
             }
             Str(parts.joinToString("&"))
         },

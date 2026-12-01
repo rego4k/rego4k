@@ -116,3 +116,21 @@ cases:
   query: "x := urlquery.decode_object(\"a=1&a=2&b&=c&&\")"
   want_result:
   - x: {"": ["c"], "a": ["1", "2"], "b": [""]}
+- note: "urlquery.encode_object/a value that is not a string"
+  query: "x := urlquery.encode_object(json.unmarshal(\"{\\\"a\\\": 1.0}\"))"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "urlquery.encode_object: operand 1 values must be string, array[string], or set[string]"
+- note: "urlquery.encode_object/an array item that is not a string"
+  query: "x := urlquery.encode_object(json.unmarshal(\"{\\\"a\\\": [1]}\"))"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "urlquery.encode_object: operand 1 values must be string, array[string], or set[string]"
+- note: "urlquery.encode_object/a key that is not a string is its JSON text"
+  query: "a := urlquery.encode_object({k: v | some [k, v] in json.unmarshal(\"[[1.0, \\\"a\\\"], [[1, \\\"x\\\"], \\\"b\\\"], [null, \\\"c\\\"]]\")})"
+  want_result:
+  - a: "1.0=a&%5B1%2C%22x%22%5D=b&null=c"
+- note: "urlquery.encode_object/the order of the keys"
+  query: "x := urlquery.encode_object({\"b\": {\"z\", \"y\"}, \"a\": [\"2\", \"1\"], \"c\": \"q\"})"
+  want_result:
+  - x: "a=2&a=1&b=y&b=z&c=q"
