@@ -110,6 +110,9 @@ program that gives solutions. The operator `equal` occurs only as `==`.
 
 A random string is rarely a valid regex, JWT or JSON patch. Thus `builtins/arguments.txt` has good arguments for some
 builtins, for example a certificate for `crypto.x509.parse_certificates`. The generator uses one of them for about half of these arguments.
+The modules for `rego.parse_module` have the forms where the parser of rego4k was different from OPA's parser: keywords as
+names, `k, v in xs` in a rule value, and parse errors such as an illegal token, a missing package and an unexpected token.
+The fuzzer compares the messages of these errors, with the line of the source and the `^` below the error.
 
 #### Adversarial values
 
