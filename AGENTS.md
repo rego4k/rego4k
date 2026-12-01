@@ -35,6 +35,8 @@ reader can see that it is correct. We care about these qualities:
    - `./gradlew check` fails if a declaration has no use (`.tools/unused-code`). A use in a test counts:
      test each public declaration that the library code does not use.
    - Do not suppress the check. Delete the declaration, or use it.
+   - `./gradlew check` also fails for an import that the file does not use (task `unusedImports`). An unused import
+     can hide a dependency that the package rules forbid, because ArchUnit reads only the bytecode.
 5. **No warnings.** The compiler treats all warnings, the extra warnings included, as errors. Correct the cause.
    Do not suppress a warning unless the code cannot be correct in a different way (for example an unchecked
    cast of parsed YAML). Then put the suppression on the smallest declaration.
