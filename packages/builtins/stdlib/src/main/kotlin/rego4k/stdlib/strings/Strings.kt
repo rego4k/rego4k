@@ -3,6 +3,7 @@ package rego4k.stdlib.strings
 import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
+import rego4k.encodings.JsonReader
 import rego4k.values.*
 import rego4k.stdlib.codepoints.cps
 import rego4k.stdlib.codepoints.mapCodePoints
@@ -220,7 +221,11 @@ internal object Strings {
             Arr(sel)
         },
         Builtin("strings.render_template", Type.function(ScalarType.STRING, Type.objectOf(ScalarType.STRING, Type.ANY), result = ScalarType.STRING)) { args ->
-            try { Str(GoTemplate.render(args.str(0), args.obj(1))) } catch (e: GoTemplate.TemplateError) { throw BuiltinException(e.message ?: "template error") }
+            val template = args.str(0)
+            // OPA's `ast.As` writes the Rego text of the variables and reads the text as JSON. Thus a set, a key that is
+            // not a string, and a string that Rego text writes with `\x`, for example "\u0001", give a JSON error.
+            val variables = try { JsonReader.parseFirst(RegoText.format(args.obj(1))) as Obj } catch (e: JsonReader.JsonError) { throw BuiltinException(e.message!!) }
+            try { Str(GoTemplate.render(template, variables)) } catch (e: GoTemplate.TemplateError) { throw BuiltinException(e.message ?: "template error") }
         },
     )
 }

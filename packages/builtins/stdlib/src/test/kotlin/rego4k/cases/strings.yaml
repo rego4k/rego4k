@@ -26,3 +26,27 @@ cases:
   want_result:
   - a: "2d612df02d9f2d982d802d"
     b: "2d622dc32da92d"
+- note: "strings.render_template/OPA reads the Rego text of the variables as JSON, so a set is an error"
+  query: 'x := strings.render_template("{{.a}}", {"a": {1, 2}})'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "strings.render_template: invalid character '1' looking for beginning of object key string"
+- note: "strings.render_template/a key that is not a string is an error"
+  query: 'x := strings.render_template("{{.a}}", {"a": {1: 2}})'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "strings.render_template: invalid character '1' looking for beginning of object key string"
+- note: "strings.render_template/a control character has the escape \\x in Rego text, which is not JSON"
+  query: 'x := strings.render_template("{{.a}}", {"a": "\u0001"})'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "strings.render_template: invalid escape sequence `\\x` in string"
+- note: "strings.render_template/a byte that is not UTF-8 has the escape \\x in Rego text, which is not JSON"
+  query: 'x := strings.render_template("{{.a}}", {"a": hex.decode("ff")})'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "strings.render_template: invalid escape sequence `\\x` in string"
+- note: "strings.render_template/other strings and numbers keep their text"
+  query: 'x := [strings.render_template("{{.a}}", {"a": "é😀 ­"}), strings.render_template("{{.a}}", {"a": 1e400}), strings.render_template("{{.a}}", {"a": 1.0})]'
+  want_result:
+  - x: ["é😀 ­", "1e400", "1.0"]
