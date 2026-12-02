@@ -15,6 +15,10 @@ import rego4k.errors.RegoException
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.nio.file.Path
+import java.time.Duration
+import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
 
@@ -29,7 +33,7 @@ class HostedBundlesTest {
         return HostedBundles(Rego(Builtins.stdlib), { authz }, mapOf(billing to { Bundle.read(dir) }))
     }
 
-    private fun limit(bundles: HostedBundles) = bundles.policy(billing)!!.result("x := data.billing.limit", null).solutions.single()["x"]
+    private fun limit(bundles: HostedBundles) = bundles.policy(billing)!!.let { it.prepare("x := data.billing.limit").eval(data = it.data).single()["x"] }
 
     @Test
     fun `the bundles have their names, revisions, hashes and data, the default bundle first`(@TempDir dir: Path) {
@@ -53,6 +57,23 @@ class HostedBundlesTest {
         assertThrows<RegoException> { bundles.reload(billing) }
         assertEquals(Num(1000), limit(bundles))
         assertThrows<IllegalArgumentException> { bundles.reload(BundleName("payroll")) }
+    }
+
+    @Test
+    fun `the bundles reload on an interval, and a bundle that fails reports its error`(@TempDir dir: Path) {
+        val bundles = bundles(dir)
+        val failures = LinkedBlockingQueue<BundleName>()
+        val scheduler = Executors.newSingleThreadScheduledExecutor()
+        try {
+            bundles.reloadEvery(Duration.ofMillis(10), scheduler) { name, _ -> failures += name }
+            dir.resolve("billing/policy.rego").writeText("package billing\n\nlimit := 1000\n")
+            while (limit(bundles) != Num(1000)) Thread.sleep(10)
+            dir.resolve("billing/policy.rego").writeText("package billing\n\nlimit := \n")
+            assertEquals(billing, failures.poll(10, TimeUnit.SECONDS))
+            assertEquals(Num(1000), limit(bundles))
+        } finally {
+            scheduler.shutdownNow()
+        }
     }
 
     @Test

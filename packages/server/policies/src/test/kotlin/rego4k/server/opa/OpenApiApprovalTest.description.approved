@@ -57,6 +57,17 @@
         },
         "type": "object"
       },
+      "object-564473046": {
+        "properties": {
+          "result": {
+            "items": {
+              "$ref": "#/components/schemas/object1265461096"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "object-709294299": {
         "properties": {
           "code": {
@@ -84,6 +95,14 @@
         },
         "type": "object"
       },
+      "object-741707189": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/object1265461096"
+          }
+        },
+        "type": "object"
+      },
       "object-756161576": {
         "properties": {
           "col": {
@@ -97,6 +116,19 @@
           "row": {
             "example": 1,
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "object1265461096": {
+        "properties": {
+          "id": {
+            "example": "default/authz/policy.rego",
+            "type": "string"
+          },
+          "raw": {
+            "example": "package authz\n\nallow if input.user == \"alice\"\n",
+            "type": "string"
           }
         },
         "type": "object"
@@ -178,6 +210,19 @@
         },
         "type": "object"
       },
+      "object750471649": {
+        "properties": {
+          "code": {
+            "example": "invalid_parameter",
+            "type": "string"
+          },
+          "message": {
+            "example": "all paths owned by bundle \"default\"",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "object846012730": {
         "properties": {
           "name": {
@@ -190,6 +235,19 @@
           },
           "sha256": {
             "example": "9a1c...",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object961821160": {
+        "properties": {
+          "code": {
+            "example": "resource_not_found",
+            "type": "string"
+          },
+          "message": {
+            "example": "storage_not_found_error: policy id \"default/x.rego\"",
             "type": "string"
           }
         },
@@ -246,15 +304,263 @@
       }
     },
     "/bundles/{name}/v1/data": {
+      "get": {
+        "deprecated": false,
+        "description": "As OPA's Data API. The response is {} if the document is undefined. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "getBundles_name_V1Data",
+        "parameters": [
+          {
+            "description": "The input document, as JSON text",
+            "in": "query",
+            "name": "input",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the version of rego4k and the revision of each bundle",
+            "in": "query",
+            "name": "provenance",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2026432926"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate the document at the path, with the input of the parameter input",
+        "tags": [
+          ""
+        ]
+      },
       "post": {
         "deprecated": false,
         "description": "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
         "operationId": "postBundles_name_V1Data",
         "parameters": [
           {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
             "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
             "in": "query",
             "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the version of rego4k and the revision of each bundle",
+            "in": "query",
+            "name": "provenance",
             "required": false,
             "schema": {
               "items": {
@@ -354,22 +660,279 @@
           }
         },
         "security": [],
-        "summary": "Evaluate the document at the path, with the input",
+        "summary": "Evaluate the document at the path, with the input of the body",
         "tags": [
           ""
         ]
       }
     },
     "/bundles/{name}/v1/data/{path}": {
+      "get": {
+        "deprecated": false,
+        "description": "As OPA's Data API. The response is {} if the document is undefined. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "getBundles_name_V1Data_path",
+        "parameters": [
+          {
+            "description": "The input document, as JSON text",
+            "in": "query",
+            "name": "input",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the version of rego4k and the revision of each bundle",
+            "in": "query",
+            "name": "provenance",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The path of the document in data, with / between its parts, for example authz/allow",
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2026432926"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate the document at the path, with the input of the parameter input",
+        "tags": [
+          ""
+        ]
+      },
       "post": {
         "deprecated": false,
         "description": "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
         "operationId": "postBundles_name_V1Data_path",
         "parameters": [
           {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
             "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
             "in": "query",
             "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the version of rego4k and the revision of each bundle",
+            "in": "query",
+            "name": "provenance",
             "required": false,
             "schema": {
               "items": {
@@ -478,18 +1041,507 @@
           }
         },
         "security": [],
-        "summary": "Evaluate the document at the path, with the input",
+        "summary": "Evaluate the document at the path, with the input of the body",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/bundles/{name}/v1/policies": {
+      "get": {
+        "deprecated": false,
+        "description": "As OPA's Policy API. The ID of a module is the name of the bundle and the path of the module. OPA also gives the AST.",
+        "operationId": "getBundles_name_V1Policies",
+        "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": [
+                    {
+                      "id": "default/authz/policy.rego",
+                      "raw": "package authz\n\nallow if input.user == \"alice\"\n"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-564473046"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "summary": "The modules of the bundle",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/bundles/{name}/v1/policies/{id}": {
+      "delete": {
+        "deprecated": false,
+        "description": "As OPA with a bundle: a delete of a module gets 400, and a delete of a module that does not exist gets 404.",
+        "operationId": "deleteBundles_name_V1Policies_id",
+        "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a policy module: the name of the bundle, then the path of the module in the bundle",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "message": "all paths owned by bundle \"default\""
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object750471649"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "resource_not_found",
+                  "message": "storage_not_found_error: policy id \"default/x.rego\""
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object961821160"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [],
+        "summary": "Refused: a bundle owns all the paths",
+        "tags": [
+          ""
+        ]
+      },
+      "get": {
+        "deprecated": false,
+        "description": "As OPA's Policy API. The ID is the name of the bundle and the path of the module, for example default/authz/policy.rego.",
+        "operationId": "getBundles_name_V1Policies_id",
+        "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a policy module: the name of the bundle, then the path of the module in the bundle",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": {
+                    "id": "default/authz/policy.rego",
+                    "raw": "package authz\n\nallow if input.user == \"alice\"\n"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-741707189"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "resource_not_found",
+                  "message": "storage_not_found_error: policy id \"default/x.rego\""
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object961821160"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [],
+        "summary": "A module of the bundle",
+        "tags": [
+          ""
+        ]
+      },
+      "put": {
+        "deprecated": false,
+        "description": "As OPA with a bundle: each write gets 400.",
+        "operationId": "putBundles_name_V1Policies_id",
+        "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a policy module: the name of the bundle, then the path of the module in the bundle",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "message": "all paths owned by bundle \"default\""
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object750471649"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "security": [],
+        "summary": "Refused: a bundle owns all the paths",
         "tags": [
           ""
         ]
       }
     },
     "/bundles/{name}/v1/query": {
+      "get": {
+        "deprecated": false,
+        "description": "As OPA's Query API. The query has no input. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "getBundles_name_V1Query",
+        "parameters": [
+          {
+            "description": "The Rego query",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": [
+                    {
+                      "x": "alice"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2031453161"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate the Rego query of the parameter q",
+        "tags": [
+          ""
+        ]
+      },
       "post": {
         "deprecated": false,
         "description": "As OPA's Query API. The result has the bindings of the vars of each solution, or it is {} if there is none. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
         "operationId": "postBundles_name_V1Query",
         "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
           {
             "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
             "in": "query",
@@ -607,8 +1659,46 @@
     "/health": {
       "get": {
         "deprecated": false,
+        "description": "rego4k reads each bundle before it serves, so the server is always healthy. It accepts the parameters of OPA.",
         "operationId": "getHealth",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "OPA checks that each bundle is active. rego4k reads each bundle before it serves",
+            "in": "query",
+            "name": "bundles",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA checks that each plugin is OK. rego4k has no plugins",
+            "in": "query",
+            "name": "plugins",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "A plugin that the check of the plugins ignores",
+            "in": "query",
+            "name": "exclude-plugin",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -630,15 +1720,254 @@
       }
     },
     "/v1/data": {
+      "get": {
+        "deprecated": false,
+        "description": "As OPA's Data API. The response is {} if the document is undefined. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "getV1Data",
+        "parameters": [
+          {
+            "description": "The input document, as JSON text",
+            "in": "query",
+            "name": "input",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the version of rego4k and the revision of each bundle",
+            "in": "query",
+            "name": "provenance",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2026432926"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate the document at the path, with the input of the parameter input",
+        "tags": [
+          ""
+        ]
+      },
       "post": {
         "deprecated": false,
         "description": "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
         "operationId": "postV1Data",
         "parameters": [
           {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
             "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
             "in": "query",
             "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the version of rego4k and the revision of each bundle",
+            "in": "query",
+            "name": "provenance",
             "required": false,
             "schema": {
               "items": {
@@ -729,22 +2058,270 @@
           }
         },
         "security": [],
-        "summary": "Evaluate the document at the path, with the input",
+        "summary": "Evaluate the document at the path, with the input of the body",
         "tags": [
           ""
         ]
       }
     },
     "/v1/data/{path}": {
+      "get": {
+        "deprecated": false,
+        "description": "As OPA's Data API. The response is {} if the document is undefined. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "getV1Data_path",
+        "parameters": [
+          {
+            "description": "The input document, as JSON text",
+            "in": "query",
+            "name": "input",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the version of rego4k and the revision of each bundle",
+            "in": "query",
+            "name": "provenance",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The path of the document in data, with / between its parts, for example authz/allow",
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2026432926"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate the document at the path, with the input of the parameter input",
+        "tags": [
+          ""
+        ]
+      },
       "post": {
         "deprecated": false,
         "description": "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
         "operationId": "postV1Data_path",
         "parameters": [
           {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
             "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
             "in": "query",
             "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the version of rego4k and the revision of each bundle",
+            "in": "query",
+            "name": "provenance",
             "required": false,
             "schema": {
               "items": {
@@ -844,18 +2421,462 @@
           }
         },
         "security": [],
-        "summary": "Evaluate the document at the path, with the input",
+        "summary": "Evaluate the document at the path, with the input of the body",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/v1/policies": {
+      "get": {
+        "deprecated": false,
+        "description": "As OPA's Policy API. The ID of a module is the name of the bundle and the path of the module. OPA also gives the AST.",
+        "operationId": "getV1Policies",
+        "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": [
+                    {
+                      "id": "default/authz/policy.rego",
+                      "raw": "package authz\n\nallow if input.user == \"alice\"\n"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-564473046"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "summary": "The modules of the bundle",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/v1/policies/{id}": {
+      "delete": {
+        "deprecated": false,
+        "description": "As OPA with a bundle: a delete of a module gets 400, and a delete of a module that does not exist gets 404.",
+        "operationId": "deleteV1Policies_id",
+        "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The ID of a policy module: the name of the bundle, then the path of the module in the bundle",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "message": "all paths owned by bundle \"default\""
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object750471649"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "resource_not_found",
+                  "message": "storage_not_found_error: policy id \"default/x.rego\""
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object961821160"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [],
+        "summary": "Refused: a bundle owns all the paths",
+        "tags": [
+          ""
+        ]
+      },
+      "get": {
+        "deprecated": false,
+        "description": "As OPA's Policy API. The ID is the name of the bundle and the path of the module, for example default/authz/policy.rego.",
+        "operationId": "getV1Policies_id",
+        "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The ID of a policy module: the name of the bundle, then the path of the module in the bundle",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": {
+                    "id": "default/authz/policy.rego",
+                    "raw": "package authz\n\nallow if input.user == \"alice\"\n"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-741707189"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "resource_not_found",
+                  "message": "storage_not_found_error: policy id \"default/x.rego\""
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object961821160"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [],
+        "summary": "A module of the bundle",
+        "tags": [
+          ""
+        ]
+      },
+      "put": {
+        "deprecated": false,
+        "description": "As OPA with a bundle: each write gets 400.",
+        "operationId": "putV1Policies_id",
+        "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The ID of a policy module: the name of the bundle, then the path of the module in the bundle",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "message": "all paths owned by bundle \"default\""
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object750471649"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "security": [],
+        "summary": "Refused: a bundle owns all the paths",
         "tags": [
           ""
         ]
       }
     },
     "/v1/query": {
+      "get": {
+        "deprecated": false,
+        "description": "As OPA's Query API. The query has no input. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "getV1Query",
+        "parameters": [
+          {
+            "description": "The Rego query",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": [
+                    {
+                      "x": "alice"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2031453161"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate the Rego query of the parameter q",
+        "tags": [
+          ""
+        ]
+      },
       "post": {
         "deprecated": false,
         "description": "As OPA's Query API. The result has the bindings of the vars of each solution, or it is {} if there is none. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
         "operationId": "postV1Query",
         "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, an error of a builtin stops the evaluation with 500, and is not undefined",
+            "in": "query",
+            "name": "strict-builtin-errors",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
           {
             "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
             "in": "query",

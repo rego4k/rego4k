@@ -210,7 +210,7 @@ rego4k.server               `DecisionServer`: one contract with the routes of it
 
 [`server/policies`](server/policies/README.md): OPA's REST API for the bundles of a decision server.
 ```text
-rego4k.server.opa           `OpaApi`: the module with the Data API, the Query API, `/health` and `GET /bundles`
+rego4k.server.opa           `OpaApi`: the module with the Data, Query and Policy APIs, `/health` and `GET /bundles`
 ```
 
 [`server/signing`](server/signing/README.md): the signed decisions of the decision server.

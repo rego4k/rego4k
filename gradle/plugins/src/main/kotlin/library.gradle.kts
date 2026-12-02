@@ -12,6 +12,8 @@ plugins {
 group = "rego4k"
 version = "0.1.0-SNAPSHOT"
 base.archivesName = "rego4k-${project.name}"
+// A module can read its version from the manifest of its jar, for example the provenance of rego4k-server-policies.
+tasks.named<Jar>("jar") { manifest { attributes("Implementation-Version" to project.version) } }
 
 kotlin {
     jvmToolchain(21)

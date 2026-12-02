@@ -23,8 +23,8 @@ import rego4k.signing.algorithms.SignatureAlgorithm
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import java.io.File
+import java.time.Duration
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
 /**
@@ -50,12 +50,8 @@ fun main(args: Array<String>) {
         { read(options.bundle) },
         options.bundles.mapValues { (_, file) -> { read(file) } },
     )
-    val reloads = Executors.newSingleThreadScheduledExecutor()
-    for (policy in bundles.policies) {
-        reloads.scheduleWithFixedDelay(
-            { runCatching { bundles.reload(policy.name) }.onFailure { System.err.println("rego4k-server: the bundle ${policy.name} was not reloaded: ${it.message}") } },
-            30, 30, TimeUnit.SECONDS,
-        )
+    bundles.reloadEvery(Duration.ofSeconds(30), Executors.newSingleThreadScheduledExecutor()) { name, e ->
+        System.err.println("rego4k-server: the bundle $name was not reloaded: ${e.message}")
     }
     server(options, bundles).asServer(SunHttp(options.port)).start()
     println("rego4k-server: http://localhost:${options.port}")

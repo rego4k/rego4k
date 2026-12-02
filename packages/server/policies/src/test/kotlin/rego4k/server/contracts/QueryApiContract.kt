@@ -8,6 +8,8 @@ import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
 import org.http4k.core.Status.Companion.OK
 import rego4k.server.contracts.ContractCase.Companion.error
 import rego4k.server.contracts.ContractCase.Companion.json
+import rego4k.server.contracts.ContractCase.Companion.members
+import rego4k.values.*
 
 /** OPA's contract for the Query API and the health check, on the bundle of the tests. */
 object QueryApiContract {
@@ -36,6 +38,21 @@ object QueryApiContract {
         error("no query", post("{}"), INTERNAL_SERVER_ERROR, "internal_error", "cannot evaluate empty query"),
         error("a body that is not an object", post("[1]"), BAD_REQUEST, "invalid_parameter", "$DECODING: json: cannot unmarshal array into Go value of type types.QueryRequestV1"),
         error("no body", post(), BAD_REQUEST, "invalid_parameter", "$DECODING: EOF"),
+        json("the health check of the bundles and the plugins", Request(GET, "/health?bundles&plugins&exclude-plugin=decision_logs"), OK, "{}"),
+
+        // The GET form: the query is the parameter q. OPA reads no input.
+        json("GET of a query", Request(GET, "/v1/query?q=x%20%3A%3D%20data.admins%5B_%5D"), OK, """{"result": [{"x": "alice"}, {"x": "bob"}]}"""),
+        json("GET ignores the input", Request(GET, "/v1/query?q=x%20%3A%3D%20input.a&input=%7B%22a%22%3A1%7D"), OK, "{}"),
+        error("GET with no query", Request(GET, "/v1/query"), BAD_REQUEST, "invalid_parameter", "missing parameter 'q'"),
+        error("GET with an empty query", Request(GET, "/v1/query?q="), INTERNAL_SERVER_ERROR, "internal_error", "cannot evaluate empty query"),
+        error(
+            "GET with a compile error", Request(GET, "/v1/query?q=x%20%3A%3D%20y"), BAD_REQUEST, "invalid_parameter",
+            "error(s) occurred while compiling query", setOf("rego_unsafe_var_error"),
+        ),
+        members("metrics", post("""{"query": "true"}""", "?metrics"), OK) { body ->
+            check((body["metrics"] as Obj)["timer_rego_query_eval_ns"] is Num) { "the metrics are ${body["metrics"]}" }
+        },
+        json("the Query API ignores provenance", post("""{"query": "true"}""", "?provenance"), OK, """{"result": [{}]}"""),
         json("unknown parameters", post("""{"query": "x := data.admins[_]"}""", "?unknown=x&provided=false"), OK, """{"result": [{"x": "alice"}, {"x": "bob"}]}"""),
     )
 }

@@ -3,6 +3,9 @@ package rego4k.server.bundles
 import rego4k.Rego
 import rego4k.bundles.Bundle
 import rego4k.decisions.bundles.BundleName
+import java.time.Duration
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 /**
  * The named bundles that a server hosts. [default] reads the default bundle, with the name [DEFAULT], and [others] read
@@ -30,6 +33,26 @@ class HostedBundles(val rego: Rego, default: () -> Bundle, others: Map<BundleNam
      */
     fun reload(name: BundleName = DEFAULT) {
         (hosted[name] ?: throw IllegalArgumentException("the server has no bundle $name")).reload()
+    }
+
+    /**
+     * Reloads each bundle again and again, each [period], on the [scheduler], until the scheduler shuts down. Each bundle
+     * reloads on its own. If a bundle cannot be read or compiled, it keeps its policy, and [failed] gets its name and the
+     * error. The application gives the scheduler, and shuts it down.
+     */
+    fun reloadEvery(period: Duration, scheduler: ScheduledExecutorService, failed: (BundleName, Exception) -> Unit) {
+        for (name in hosted.keys) {
+            scheduler.scheduleWithFixedDelay(
+                {
+                    try {
+                        reload(name)
+                    } catch (e: Exception) {
+                        failed(name, e)
+                    }
+                },
+                period.toNanos(), period.toNanos(), TimeUnit.NANOSECONDS,
+            )
+        }
     }
 
     companion object {

@@ -23,8 +23,9 @@ class OpenApiTest {
         val paths = (JsonReader.parse(response.bodyString()) as Obj)["paths"] as Obj
         assertEquals(
             listOf(
-                "/health", "/bundles", "/v1/data", "/v1/data/{path}", "/v1/query",
+                "/health", "/bundles", "/v1/data", "/v1/data/{path}", "/v1/query", "/v1/policies", "/v1/policies/{id}",
                 "/bundles/{name}/v1/data", "/bundles/{name}/v1/data/{path}", "/bundles/{name}/v1/query",
+                "/bundles/{name}/v1/policies", "/bundles/{name}/v1/policies/{id}",
             ).map(::Str).toSet(),
             paths.keys.toSet(),
         )

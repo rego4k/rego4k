@@ -1,6 +1,8 @@
 package rego4k.server.opa
 
 import org.http4k.contract.RouteMetaDsl
+import org.http4k.core.Status.Companion.BAD_REQUEST
+import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import rego4k.server.api.QueryRequest
 import rego4k.server.api.describeErrors
@@ -14,6 +16,8 @@ import rego4k.values.*
 /** The health check. */
 internal fun RouteMetaDsl.describeHealth() {
     summary = "The health of the server: {}"
+    description = "rego4k reads each bundle before it serves, so the server is always healthy. It accepts the parameters of OPA."
+    queries += listOf(bundlesParameter, pluginsParameter, excludePluginParameter)
     returning(OK, document to Obj.EMPTY)
 }
 
@@ -24,25 +28,92 @@ internal fun RouteMetaDsl.describeBundles() {
     returning(OK, bundleList to BundleList(listOf(BundleSummary("default", "r1", "9a1c..."), BundleSummary("billing", "2026-12-01", "4413..."))))
 }
 
-/** The Data API. */
-internal fun RouteMetaDsl.describeData() {
-    summary = "Evaluate the document at the path, with the input"
+/** The `POST` form of the Data API. */
+internal fun RouteMetaDsl.describeDataPost() {
+    summary = "Evaluate the document at the path, with the input of the body"
     description = "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. $PROVIDED"
-    queries += providedParameter
+    evaluationParameters()
+    queries += provenanceParameter
     receivingDataRequest()
     returning(OK, document to Obj.of("result" to Bool.TRUE))
     describeErrors()
 }
 
-/** The Query API. */
-internal fun RouteMetaDsl.describeQuery() {
-    summary = "Evaluate a Rego query, with the input"
-    description = "As OPA's Query API. The result has the bindings of the vars of each solution, or it is {} if there is none. $PROVIDED"
-    queries += providedParameter
-    receiving(queryRequest to QueryRequest("x := input.user", Obj.of("user" to Str("alice"))))
-    returning(OK, document to Obj.of("result" to Arr(listOf(Obj.of("x" to Str("alice"))))))
+/** The `GET` form of the Data API. */
+internal fun RouteMetaDsl.describeDataGet() {
+    summary = "Evaluate the document at the path, with the input of the parameter input"
+    description = "As OPA's Data API. The response is {} if the document is undefined. $PROVIDED"
+    queries += inputParameter
+    evaluationParameters()
+    queries += provenanceParameter
+    returning(OK, document to Obj.of("result" to Bool.TRUE))
     describeErrors()
 }
+
+/** The `POST` form of the Query API. */
+internal fun RouteMetaDsl.describeQueryPost() {
+    summary = "Evaluate a Rego query, with the input"
+    description = "As OPA's Query API. The result has the bindings of the vars of each solution, or it is {} if there is none. $PROVIDED"
+    evaluationParameters()
+    receiving(queryRequest to QueryRequest("x := input.user", Obj.of("user" to Str("alice"))))
+    returning(OK, document to QUERY_RESULT)
+    describeErrors()
+}
+
+/** The `GET` form of the Query API. */
+internal fun RouteMetaDsl.describeQueryGet() {
+    summary = "Evaluate the Rego query of the parameter q"
+    description = "As OPA's Query API. The query has no input. $PROVIDED"
+    queries += queryParameter
+    evaluationParameters()
+    returning(OK, document to QUERY_RESULT)
+    describeErrors()
+}
+
+/** The list of the modules of the Policy API. */
+internal fun RouteMetaDsl.describePolicies() {
+    summary = "The modules of the bundle"
+    description = "As OPA's Policy API. The ID of a module is the name of the bundle and the path of the module. OPA also gives the AST."
+    queries += prettyParameter
+    returning(OK, document to Obj.of("result" to Arr(listOf(EXAMPLE_MODULE))))
+}
+
+/** A module of the Policy API. */
+internal fun RouteMetaDsl.describePolicy() {
+    summary = "A module of the bundle"
+    description = "As OPA's Policy API. The ID is the name of the bundle and the path of the module, for example default/authz/policy.rego."
+    queries += prettyParameter
+    returning(OK, document to Obj.of("result" to EXAMPLE_MODULE))
+    returning(NOT_FOUND, document to Obj.of("code" to Str("resource_not_found"), "message" to Str("storage_not_found_error: policy id \"default/x.rego\"")))
+}
+
+/** A new or changed module of the Policy API, which a server of bundles refuses. */
+internal fun RouteMetaDsl.describePolicyPut() {
+    summary = "Refused: a bundle owns all the paths"
+    description = "As OPA with a bundle: each write gets 400."
+    queries += prettyParameter
+    returning(BAD_REQUEST, document to OWNED)
+}
+
+/** A delete of a module of the Policy API, which a server of bundles refuses. */
+internal fun RouteMetaDsl.describePolicyDelete() {
+    summary = "Refused: a bundle owns all the paths"
+    description = "As OPA with a bundle: a delete of a module gets 400, and a delete of a module that does not exist gets 404."
+    queries += prettyParameter
+    returning(BAD_REQUEST, document to OWNED)
+    returning(NOT_FOUND, document to Obj.of("code" to Str("resource_not_found"), "message" to Str("storage_not_found_error: policy id \"default/x.rego\"")))
+}
+
+private val OWNED = Obj.of("code" to Str("invalid_parameter"), "message" to Str("all paths owned by bundle \"default\""))
+
+/** The parameters of an evaluation of the Data API and the Query API. */
+private fun RouteMetaDsl.evaluationParameters() {
+    queries += listOf(prettyParameter, explainParameter, metricsParameter, instrumentParameter, strictParameter, providedParameter)
+}
+
+private val QUERY_RESULT = Obj.of("result" to Arr(listOf(Obj.of("x" to Str("alice")))))
+
+private val EXAMPLE_MODULE = Obj.of("id" to Str("default/authz/policy.rego"), "raw" to Str("package authz\n\nallow if input.user == \"alice\"\n"))
 
 /** The description of the query parameter `provided`. */
 private const val PROVIDED = "With provided=true, the response also has provided: the provided values that the query read, " +

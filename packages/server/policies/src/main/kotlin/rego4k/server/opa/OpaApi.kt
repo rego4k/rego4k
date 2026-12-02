@@ -1,17 +1,21 @@
 package rego4k.server.opa
 
+import org.http4k.contract.ContractRoute
 import org.http4k.contract.bindContract
 import org.http4k.contract.div
 import org.http4k.contract.meta
+import org.http4k.core.Method.DELETE
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
+import org.http4k.core.Method.PUT
 import org.http4k.core.Request
 import org.http4k.core.Response
+import org.http4k.core.Status.Companion.BAD_REQUEST
+import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.with
 import rego4k.decisions.Query
 import rego4k.decisions.bundles.BundleName
-import rego4k.evaluator.QueryResult
 import rego4k.server.ServerModule
 import rego4k.server.api.DocumentPaths
 import rego4k.server.api.bundleName
@@ -23,61 +27,116 @@ import rego4k.server.api.queryRequest
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.bundles.HostedPolicy
 import rego4k.values.Obj
+import rego4k.values.Value
 
 /**
- * The module `policies`: OPA's REST API for the bundles of a [HostedBundles], with OPA's shapes of requests, responses
- * and errors.
- * - `GET /health`: `{}`.
- * - `POST /v1/data/{path}` (and `POST /v1/data`) with the body `{"input": ...}`: `{"result": ...}`, or `{}` if the
- *   document is undefined.
- * - `POST /v1/query` with the body `{"query": "...", "input": ...}`: `{"result": [...]}` with the bindings of each solution.
- * - With the query parameter `provided=true`, a response of the Data API or the Query API also has `provided`: the
- *   provided values that the query read, in the form of a signed decision. OPA has no such parameter, and ignores it.
+ * The module `policies`: OPA's REST API for the [HostedBundles], with OPA's shapes of requests, responses and errors.
+ * - `GET /health`: `{}`. rego4k reads each bundle before it serves, so it is always healthy.
+ * - The Data API: `POST /v1/data/{path}` with the body `{"input": ...}`, and `GET /v1/data/{path}?input=...`. The
+ *   response is `{"result": ...}`, or `{}` if the document is undefined.
+ * - The Query API: `POST /v1/query` with the body `{"query": "...", "input": ...}`, and `GET /v1/query?q=...`. The
+ *   response is `{"result": [...]}` with the bindings of each solution.
+ * - The Policy API, read only: `GET /v1/policies` and `GET /v1/policies/{id}`. A write gets OPA's error (see [Policies]).
+ * - The parameters of OPA: `pretty`, `metrics`, `instrument`, `provenance` and `strict-builtin-errors` (see
+ *   [Options]). rego4k accepts `explain` and ignores it, for now. With `provided=true`, a response of the Data API or
+ *   the Query API also has the provided values that the query read. OPA has no such parameter, and ignores it.
  *
- * These routes serve the default bundle. `/bundles/{name}` is the same API for the bundle with the
- * name, for example `POST /bundles/billing/v1/data/{path}`. Thus an OPA client with the base URL `/bundles/billing`
- * gets that bundle. `GET /bundles` lists the bundles.
+ * These routes serve the default bundle. `/bundles/{name}` is the same API for the bundle with the name, for example
+ * `POST /bundles/billing/v1/data/{path}`. Thus an OPA client with the base URL `/bundles/billing` gets that bundle.
+ * `GET /bundles` lists the bundles.
  */
 object OpaApi {
     /** The module with the routes of OPA's REST API for the [bundles]. */
-    fun module(bundles: HostedBundles): ServerModule = ServerModule("policies", Routes(bundles).routes, DocumentPaths.joined("/v1/data"))
+    fun module(bundles: HostedBundles): ServerModule = ServerModule("policies", Routes(bundles).all, DocumentPaths.joined("/v1/data", "/v1/policies"))
 
     private class Routes(private val bundles: HostedBundles) {
-        val routes = listOf(
+        private val default = HostedBundles.DEFAULT
+
+        val all: List<ContractRoute> = listOf(
             "/health" meta { describeHealth() } bindContract GET to { _: Request -> Response(OK).with(document of Obj.EMPTY) },
             "/bundles" meta { describeBundles() } bindContract GET to { _: Request -> Response(OK).with(bundleList of list()) },
 
             // The default bundle, at the paths of OPA's API
-            "/v1/data" meta { describeData() } bindContract POST to { request: Request -> data(HostedBundles.DEFAULT, request, "") },
-            "/v1/data" / documentPath meta { describeData() } bindContract POST to { path -> { request -> data(HostedBundles.DEFAULT, request, path) } },
-            "/v1/query" meta { describeQuery() } bindContract POST to { request: Request -> query(HostedBundles.DEFAULT, request) },
+            "/v1/data" meta { describeDataPost() } bindContract POST to { request: Request -> postData(default, request, "") },
+            "/v1/data" meta { describeDataGet() } bindContract GET to { request: Request -> getData(default, request, "") },
+            "/v1/data" / documentPath meta { describeDataPost() } bindContract POST to { path -> { request -> postData(default, request, path) } },
+            "/v1/data" / documentPath meta { describeDataGet() } bindContract GET to { path -> { request -> getData(default, request, path) } },
+            "/v1/query" meta { describeQueryPost() } bindContract POST to { request: Request -> postQuery(default, request) },
+            "/v1/query" meta { describeQueryGet() } bindContract GET to { request: Request -> getQuery(default, request) },
+            "/v1/policies" meta { describePolicies() } bindContract GET to { request: Request -> Policies.list(policy(default), request) },
+            "/v1/policies" / policyId meta { describePolicy() } bindContract GET to { id -> { request -> Policies.get(policy(default), id, request) } },
+            "/v1/policies" / policyId meta { describePolicyPut() } bindContract PUT to { _ -> { _: Request -> Policies.put(policy(default)) } },
+            "/v1/policies" / policyId meta { describePolicyDelete() } bindContract DELETE to { id -> { _: Request -> Policies.delete(policy(default), id) } },
 
             // Each bundle, at the paths of OPA's API after /bundles/{name}. A fixed part of a path is a parameter of the function.
-            "/bundles" / bundleName / "v1" / "data" meta { describeData() } bindContract POST to
-                { name, _, _ -> { request -> data(name, request, "") } },
-            "/bundles" / bundleName / "v1" / "data" / documentPath meta { describeData() } bindContract POST to
-                { name, _, _, path -> { request -> data(name, request, path) } },
-            "/bundles" / bundleName / "v1" / "query" meta { describeQuery() } bindContract POST to
-                { name, _, _ -> { request -> query(name, request) } },
+            "/bundles" / bundleName / "v1" / "data" meta { describeDataPost() } bindContract POST to
+                { name, _, _ -> { request -> postData(name, request, "") } },
+            "/bundles" / bundleName / "v1" / "data" meta { describeDataGet() } bindContract GET to
+                { name, _, _ -> { request -> getData(name, request, "") } },
+            "/bundles" / bundleName / "v1" / "data" / documentPath meta { describeDataPost() } bindContract POST to
+                { name, _, _, path -> { request -> postData(name, request, path) } },
+            "/bundles" / bundleName / "v1" / "data" / documentPath meta { describeDataGet() } bindContract GET to
+                { name, _, _, path -> { request -> getData(name, request, path) } },
+            "/bundles" / bundleName / "v1" / "query" meta { describeQueryPost() } bindContract POST to
+                { name, _, _ -> { request -> postQuery(name, request) } },
+            "/bundles" / bundleName / "v1" / "query" meta { describeQueryGet() } bindContract GET to
+                { name, _, _ -> { request -> getQuery(name, request) } },
+            "/bundles" / bundleName / "v1" / "policies" meta { describePolicies() } bindContract GET to
+                { name, _, _ -> { request -> Policies.list(policy(name), request) } },
+            "/bundles" / bundleName / "v1" / "policies" / policyId meta { describePolicy() } bindContract GET to
+                { name, _, _, id -> { request -> Policies.get(policy(name), id, request) } },
+            "/bundles" / bundleName / "v1" / "policies" / policyId meta { describePolicyPut() } bindContract PUT to
+                { name, _, _, _ -> { _ -> Policies.put(policy(name)) } },
+            "/bundles" / bundleName / "v1" / "policies" / policyId meta { describePolicyDelete() } bindContract DELETE to
+                { name, _, _, id -> { _ -> Policies.delete(policy(name), id) } },
         )
 
         private fun list() = BundleList(bundles.policies.map { BundleSummary(it.name.value, it.revision, it.hash) })
 
-        private fun data(name: BundleName, request: Request, path: String): Response {
-            val input = dataRequest(request).input
+        /** The `POST` form of the Data API: the input is in the body. With no input, OPA adds a warning. */
+        private fun postData(name: BundleName, request: Request, path: String): Response {
+            val responses = Responses(Options(request))
+            val input = responses.metrics.timed("timer_rego_input_parse_ns") { dataRequest(request).input }
+            return data(name, path, input, inputMissing = input == null, responses)
+        }
+
+        /** The `GET` form of the Data API: the input is the last parameter `input`. With no input, OPA gives no warning. */
+        private fun getData(name: BundleName, request: Request, path: String): Response {
+            val responses = Responses(Options(request))
+            val input = responses.metrics.timed("timer_rego_input_parse_ns") { inputParameter(request)?.lastOrNull() }
+            return data(name, path, input, inputMissing = false, responses)
+        }
+
+        private fun data(name: BundleName, path: String, input: Value?, inputMissing: Boolean, responses: Responses): Response {
+            val policy = policy(name)
             val query = Query.Entrypoint(path)
-            val result = policy(name).result(query.source, input)
-            return Response(OK).with(document of ApiResponses.data(query.output(result.solutions), inputMissing = input == null, provided(request, result)))
+            val result = evaluate(policy, query.source, input, responses)
+            return responses.data(query.output(result.solutions), inputMissing, result.provided, policy)
         }
 
-        private fun query(name: BundleName, request: Request): Response {
+        private fun postQuery(name: BundleName, request: Request): Response {
             val body = queryRequest(request)
-            val result = policy(name).result(body.query, body.input)
-            return Response(OK).with(document of ApiResponses.query(result.solutions, provided(request, result)))
+            return query(name, request, body.query, body.input)
         }
 
-        /** The provided values that the query of [result] read, if the [request] asks for them, or else null. */
-        private fun provided(request: Request, result: QueryResult) = result.provided.takeIf { providedRequested(request) }
+        /** The `GET` form of the Query API. OPA reads only the parameter `q`, and no input. */
+        private fun getQuery(name: BundleName, request: Request): Response {
+            val text = queryParameter(request)?.lastOrNull() ?: throw ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, "missing parameter 'q'")
+            if (text.isEmpty()) throw ApiError(INTERNAL_SERVER_ERROR, ApiError.INTERNAL, "cannot evaluate empty query")
+            return query(name, request, text, null)
+        }
+
+        private fun query(name: BundleName, request: Request, text: String, input: Value?): Response {
+            val responses = Responses(Options(request))
+            val result = evaluate(policy(name), text, input, responses)
+            return responses.query(result.solutions, result.provided)
+        }
+
+        /** The result of the Rego [query] with [input], with the timers of the compile and of the evaluation. */
+        private fun evaluate(policy: HostedPolicy, query: String, input: Value?, responses: Responses) =
+            responses.metrics.timed("timer_rego_query_compile_ns") { policy.prepare(query) }.let { prepared ->
+                responses.metrics.timed("timer_rego_query_eval_ns") { prepared.result(input, policy.data, responses.options.strictBuiltinErrors) }
+            }
 
         private fun policy(name: BundleName): HostedPolicy = bundles.policy(name) ?: throw ApiError.noBundle(name)
     }

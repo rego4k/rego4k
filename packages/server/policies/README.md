@@ -26,10 +26,25 @@ error codes:
 
 | Request | Response |
 |---|---|
-| `GET /health` | `{}` |
+| `GET /health`, also with `bundles`, `plugins` and `exclude-plugin` | `{}`. The server reads each bundle before it serves, so it is always healthy. |
 | `POST /v1/data/{path}` and `POST /v1/data`, with the body `{"input": ...}` | `{"result": ...}`, or `{}` if the document is undefined. With no input, a `warning` with the code `api_usage_warning`. |
+| `GET /v1/data/{path}?input=...` and `GET /v1/data` | The same, with the JSON text of the last parameter `input` as the input. With no input, no warning. |
 | `POST /v1/query`, with the body `{"query": "...", "input": ...}` | `{"result": [...]}` with the bindings of each solution, or `{}` if there is none. |
+| `GET /v1/query?q=...` | The same, with no input. OPA ignores the parameter `input` here. |
+| `GET /v1/policies` and `GET /v1/policies/{id}` | The modules of the bundle: `{"result": [{"id": "default/authz/policy.rego", "raw": "package authz ..."}]}`. OPA also gives `ast`, the JSON of the compiled module. rego4k does not. |
+| `PUT /v1/policies/{id}` and `DELETE /v1/policies/{id}` | 400 with `all paths owned by bundle "default"`, as OPA with a bundle. A delete of a module that does not exist gets 404. |
 | `GET /bundles` | The bundles of the server. See [More than one bundle](#more-than-one-bundle). |
+
+The Data API and the Query API read OPA's parameters:
+- `pretty`: the JSON is indented by 2 spaces, and ends with a new line.
+- `metrics` and `instrument`: the response has `metrics` with the timers of the evaluation, for example
+  `timer_rego_query_eval_ns`. With `instrument`, OPA also gives the timers of each operation of the evaluation.
+  rego4k does not.
+- `provenance` (only the Data API, as in OPA): the version of rego4k and the revision of the bundle. The version is the
+  `Implementation-Version` of the jar. rego4k has no commit, time or host of the build, so these are empty.
+- `strict-builtin-errors`: an error of a builtin gives 500 with the code `internal_error`, and is not undefined.
+- `explain`: the server accepts it and ignores it, for now. A later task writes the trace of rego4k in the form of
+  OPA's `--explain`.
 
 The Data API and the Query API also accept the query parameter `provided`, which OPA does not have. With
 `provided=true`, the response also has `provided`: the provided values that the query read. See
@@ -99,9 +114,13 @@ The server keeps the behaviour of OPA where a contract is stricter or looser:
 Kondor writes the description and the error body (a `JAny` converter). The JSON of an error has the same values as
 OPA's JSON, but Kondor does not escape `<`, `>` and `&` as Go does.
 
-These parts of OPA's API are not in the module: the `GET` forms of the Data API and the Query API, the Policy API,
-`PUT` and `PATCH` of data, the parameters (for example `pretty`, `explain`, `metrics` and `provenance`), YAML bodies,
-gzip, and decision logs. The JSON of an error is not indented. OPA indents it.
+These parts of OPA's API are not in the module: the writes of data (`PUT`, `PATCH` and `DELETE`), the Compile API,
+the v0 Data API, the configuration and the status, YAML bodies and gzip. The JSON of an error is not indented. OPA
+indents it. The compact JSON of a response has no new line at the end. OPA adds one.
+
+Decision logs are out of scope. OPA sends each decision to a log service. A rego4k application logs its decisions
+itself, for example in a filter of the server. A signed decision of
+[`rego4k-server-signing`](../signing/README.md) is a record that another system can verify.
 
 ## Tests
 

@@ -10,7 +10,8 @@ own. The other modules of the server add their routes to it.
 - `ServerModule` is a part of a server: a name, contract routes, and a filter that sees each request before the
   contract. The filter can join the parts of a path (`DocumentPaths`) or serve the requests below a path.
 - `HostedBundles(rego, default, others)` holds the named bundles of a server. It reads a bundle again at
-  `reload(name)`. `HostedPolicy` is the compiled policy and the data of one load of a bundle.
+  `reload(name)`, or on an interval with `reloadEvery(period, scheduler, failed)` on the `ScheduledExecutorService` of
+  the application. `HostedPolicy` is the compiled policy and the data of one load of a bundle.
 - `rego4k.server.api` is the plumbing of OPA's REST API for the modules: the lenses, the request bodies, the
   descriptions of the errors, `DocumentPaths` and `ApiError` with OPA's error body.
 - `Mount(prefix, handler)` serves a handler below a path of a host application.
@@ -49,7 +50,8 @@ The host can put its own filters around it.
 
 - `DecisionServerTest` runs a server with a test module (`EchoModule`): the filter of the module, the authentication
   filter, the OpenAPI description, OPA's error bodies and the names of the modules.
-- `HostedBundlesTest` reads two bundles and reloads each on its own. A bundle that fails keeps its policy.
+- `HostedBundlesTest` reads two bundles and reloads each on its own, also on an interval. A bundle that fails keeps
+  its policy.
 - `MountTest` mounts a server below a path of a host, next to an other route and behind a filter of the host.
 
 ## Dependencies

@@ -5,7 +5,6 @@ import rego4k.bundles.Bundle
 import rego4k.bundles.hashing.RevisionHashTreatment
 import rego4k.bundles.hashing.hash
 import rego4k.decisions.bundles.BundleName
-import rego4k.evaluator.QueryResult
 import rego4k.values.Value
 
 /**
@@ -26,8 +25,8 @@ class HostedPolicy internal constructor(val name: BundleName, val bundle: Bundle
     val hash: String = bundle.hash(RevisionHashTreatment.INCLUDED).hex
 
     /**
-     * The result of the Rego [query] with [input]: the solutions, and the provided values that the query read. A null
-     * input is undefined, as in OPA for a request with no input.
+     * The Rego [query], parsed and compiled on the policy, for an evaluation with [data]. A null input of the evaluation
+     * is undefined, as in OPA for a request with no input.
      */
-    fun result(query: String, input: Value?): QueryResult = policy.prepare(query).result(input, data)
+    fun prepare(query: String): Rego.Policy.Prepared = policy.prepare(query)
 }

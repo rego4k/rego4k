@@ -37,6 +37,18 @@ class ContractCase(val name: String, val request: Request, val response: (Respon
                 check(codes == regoCodes) { "the codes of the errors of Rego are $codes, not $regoCodes" }
             }
 
+        /** A case whose response has the [status] and exactly the [body] text, for example the indented JSON of `pretty`. */
+        fun text(name: String, request: Request, status: Status, body: String) = ContractCase(name, request) { response ->
+            check(status, response)
+            check(response.bodyString() == body) { "the body is ${response.bodyString()}, not $body" }
+        }
+
+        /** A case whose response has the [status], and a JSON object whose members obey [members]. */
+        fun members(name: String, request: Request, status: Status, members: (Obj) -> Unit) = ContractCase(name, request) { response ->
+            check(status, response)
+            members(JsonReader.parse(response.bodyString()) as Obj)
+        }
+
         private fun check(status: Status, response: Response) =
             check(response.status == status) { "the status is ${response.status}, not $status: ${response.bodyString()}" }
     }

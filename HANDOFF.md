@@ -273,7 +273,9 @@ The modules are:
     module joins the path of a document into one segment (`authz%2Fallow`) before the contract.
   - `Mount(prefix, handler)` serves a handler below a path of a host application (`route` for the host's `routes`).
 - `packages/server/policies` (`rego4k-server-policies`): `OpaApi.module(bundles)` (module `policies`) serves
-  `GET /health`, `GET /bundles`, `POST /v1/data/{path}` and `POST /v1/query`.
+  `GET /health`, `GET /bundles`, the Data API and the Query API (`GET` and `POST`), and the Policy API (read only:
+  a write gets OPA's 400 "all paths owned by bundle"). It reads `pretty`, `metrics`, `instrument`, `provenance` and
+  `strict-builtin-errors`, and accepts `explain` and ignores it (a later task writes OPA's `--explain` form).
   - The contract tests (`contracts/`): each case of `DataApiContract` and `QueryApiContract` states OPA's response to a
     request on the bundle of the tests (the status, the body, and for an error the code, the message and the distinct
     codes of the errors of Rego). `Rego4kContractTest` runs them against rego4k in the process, and `OpaContractTest`
@@ -282,8 +284,9 @@ The modules are:
     (`opa-openapi.yaml`, OPA 0.28.0): the operations, the parameters and the response codes. `OpaDifferences.kt` lists
     each difference with its reason.
   - A request with an other method on a route gets 404, as from any contract.
-  - Not done: the `GET` forms of the Data API and the Query API, the Policy API, the parameters of OPA (`pretty`,
-    `explain`, `metrics`, `provenance`), YAML bodies, decision logs, and signed decisions of the Query API.
+  - Not done: `explain`, the `ast` of the Policy API, the writes of data, YAML bodies, and signed decisions of the
+    Query API. Decision logs are out of scope.
+  - `HostedBundles.reloadEvery(period, scheduler, failed)` reloads each bundle on an interval.
 - `packages/server/signing` (`rego4k-server-signing`): `SignedDecisions.module(bundles, signingKey, signImpure)`
   (module `signing`) serves `POST /v1/signed/data/{path}` (the DSSE envelope), also below `/bundles/{name}`.
   - The authentication filter sets `SignedDecisions.principal` (a `RequestKey`). The module does not sign an impure

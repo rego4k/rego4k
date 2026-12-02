@@ -30,7 +30,8 @@ class OpaContractTest : OpaContract() {
         val bundle = dir.resolve("default")
         bundle.toFile().outputStream().use { Bundle.read(TestServers.bundle).write(it) }
         val port = ServerSocket(0).use { it.localPort }
-        opa = ProcessBuilder(binary, "run", "--server", "--addr", "127.0.0.1:$port", "-b", bundle.toString())
+        // OPA names a bundle by the path of its file, so the path is the name: default.
+        opa = ProcessBuilder(binary, "run", "--server", "--addr", "127.0.0.1:$port", "-b", "default").directory(dir.toFile())
             .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
         val client = OkHttp()
         server = { request -> client(request.uri(request.uri.scheme("http").authority("127.0.0.1:$port"))) }

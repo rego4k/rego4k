@@ -1,5 +1,6 @@
 package rego4k.server.contracts
 
+import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.BAD_REQUEST
@@ -7,6 +8,9 @@ import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
 import org.http4k.core.Status.Companion.OK
 import rego4k.server.contracts.ContractCase.Companion.error
 import rego4k.server.contracts.ContractCase.Companion.json
+import rego4k.server.contracts.ContractCase.Companion.members
+import rego4k.server.contracts.ContractCase.Companion.text
+import rego4k.values.*
 
 /**
  * OPA's contract for the Data API, on the bundle of the tests (`bundle/` next to `TestServers`). OPA ignores a query
@@ -18,6 +22,11 @@ object DataApiContract {
     private const val ALL = """{"allow": true, "epoch_date": [1970, 1, 1], "loopback": ["127.0.0.1"], "users": ["alice", "bob"]}"""
 
     private fun post(path: String, body: String? = null) = Request(POST, path).let { if (body == null) it else it.body(body) }
+
+    private fun get(path: String) = Request(GET, path)
+
+    /** The input `{"user": "alice"}`, as the value of a query parameter. */
+    private const val ALICE = "%7B%22user%22%3A%22alice%22%7D"
 
     private fun malformed(body: String, message: String) =
         error("a body $body", post("/v1/data/authz/allow", body), BAD_REQUEST, "invalid_parameter", "body contains malformed input document: $message")
@@ -49,5 +58,35 @@ object DataApiContract {
         json("an unknown parameter", post("/v1/data/authz/allow?unknown=x", """{"input": {"user": "alice"}}"""), OK, """{"result": true}"""),
         json("provided=false", post("/v1/data/authz/allow?provided=false", """{"input": {"user": "alice"}}"""), OK, """{"result": true}"""),
         json("provided=yes", post("/v1/data/authz/allow?provided=yes", """{"input": {"user": "alice"}}"""), OK, """{"result": true}"""),
+
+        // The GET form: the input is the parameter input, and no input gives no warning.
+        json("GET with an input", get("/v1/data/authz/allow?input=$ALICE"), OK, """{"result": true}"""),
+        json("GET with no input", get("/v1/data/authz/allow"), OK, """{"result": false}"""),
+        json("GET with two inputs: the last one counts", get("/v1/data/authz/allow?input=$ALICE&input=%7B%7D"), OK, """{"result": false}"""),
+        json("GET of all the data", get("/v1/data"), OK, """{"result": {"admins": ["alice", "bob"], "authz": ${ALL.replace("\"allow\": true", "\"allow\": false")}}}"""),
+        error(
+            "GET with an input that is not JSON", get("/v1/data/authz/allow?input=bad"), BAD_REQUEST, "invalid_parameter",
+            "parameter contains malformed input document: invalid character 'b' looking for beginning of value",
+        ),
+
+        // The parameters of OPA
+        text("pretty", get("/v1/data/authz/allow?pretty=true&input=$ALICE"), OK, "{\n  \"result\": true\n}\n"),
+        members("metrics", post("/v1/data/authz/allow?metrics", """{"input": {"user": "alice"}}"""), OK) { body ->
+            check(body["result"] == Bool.TRUE)
+            check((body["metrics"] as Obj)["timer_rego_query_eval_ns"] is Num) { "the metrics are ${body["metrics"]}" }
+        },
+        members("instrument", post("/v1/data/authz/allow?instrument=true", """{"input": {"user": "alice"}}"""), OK) { body ->
+            check((body["metrics"] as Obj)["timer_rego_query_eval_ns"] is Num) { "the metrics are ${body["metrics"]}" }
+        },
+        members("provenance", post("/v1/data/authz/allow?provenance", """{"input": {"user": "alice"}}"""), OK) { body ->
+            val provenance = body["provenance"] as Obj
+            check(provenance.keys == setOf("version", "build_commit", "build_timestamp", "build_hostname", "bundles").map(::Str).toSet()) { "$provenance" }
+            check(provenance["bundles"] == Obj.of("default" to Obj.of("revision" to Str("")))) { "$provenance" }
+        },
+        error(
+            "strict-builtin-errors", post("/v1/data/authz/fail?strict-builtin-errors", """{"input": {"divide": true}}"""),
+            INTERNAL_SERVER_ERROR, "internal_error", "error(s) occurred while evaluating query", setOf("eval_builtin_error"),
+        ),
+        json("strict-builtin-errors=false", post("/v1/data/authz/fail?strict-builtin-errors=false", """{"input": {"divide": true}}"""), OK, "{}"),
     )
 }

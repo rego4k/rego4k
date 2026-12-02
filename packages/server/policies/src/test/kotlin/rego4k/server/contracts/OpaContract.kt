@@ -15,7 +15,7 @@ abstract class OpaContract {
 
     @TestFactory
     fun `the server obeys OPA's contract`(): List<DynamicTest> =
-        (DataApiContract.cases + QueryApiContract.cases).map { case ->
+        (DataApiContract.cases + QueryApiContract.cases + PolicyApiContract.cases).map { case ->
             DynamicTest.dynamicTest(case.name) { case.response(server(case.request.header("Authorization", "Bearer alice"))) }
         }
 }
