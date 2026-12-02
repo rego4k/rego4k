@@ -30,13 +30,13 @@ internal val Grammar.brackets: Parser<Term> by parser {
         }
         // As in OPA, the head of a comprehension is a term without operators. After an operator, the brackets hold
         // an array, and a `|` is a set union: `[x & y | z]` is an array with one item.
-        // If no body comes after the `|`, the `|` is a set union in the first item, as in OPA: `[a | b, c]`.
+        // If the body after the `|` fails at a `,`, the `|` is a set union in the first item, as in OPA: `[a | b, c]`.
+        // If the body fails at a different token, the brackets fail.
         unary.parse(open.nextInput)?.let { head ->
             inOrder(space, char('|'), space).parse(head.nextInput)?.let { bar ->
-                inOrder(bodyBefore("]"), space, token("]")).parse(bar.nextInput)?.let { rest ->
-                    val (body, _, _) = rest.payload
-                    return@Parser Output(ArrayCompr(head.payload, body), rest.nextInput)
-                }
+                val (rest, reached) = failuresOf { inOrder(bodyBefore("]"), space, token("]")).parse(bar.nextInput) }
+                if (rest != null) return@Parser Output(ArrayCompr(head.payload, rest.payload.first), rest.nextInput)
+                if (reached != null && src.getOrNull(reached) != ',') return@Parser null
             }
         }
         val items = inOrder(commaList(term, "]"), space, token("]")).parse(open.nextInput) ?: return@Parser null

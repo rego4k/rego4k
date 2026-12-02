@@ -41,13 +41,17 @@ internal val Grammar.braces: Parser<Term> by parser {
 
         val head = unary.parse(first) ?: return@Parser fail(first, "term")
         if (comma == null) bar.parse(head.nextInput)?.let { b ->
-            bodyToEnd.parse(b.nextInput)?.let { body -> return@Parser Output(SetCompr(head.payload, body.payload), body.nextInput) }
+            // As in OPA, if the body fails at a token that is not `,`, the braces fail.
+            val (body, reached) = failuresOf { bodyToEnd.parse(b.nextInput) }
+            if (body != null) return@Parser Output(SetCompr(head.payload, body.payload), body.nextInput)
+            if (reached != null && src.getOrNull(reached) != ',') return@Parser null
         }
         val key = if (oneOf(bar, colon).parse(head.nextInput) != null) head else term.parse(first) ?: return@Parser null
         colon.parse(key.nextInput)?.let { afterColon ->
             val value = unary.parse(afterColon.nextInput) ?: return@Parser fail(afterColon.nextInput, "term")
+            // As in OPA, if the body fails, the braces can hold an object, and the errors of the body are not errors.
             if (comma == null) bar.parse(value.nextInput)?.let { b ->
-                bodyToEnd.parse(b.nextInput)?.let { body -> return@Parser Output(ObjectCompr(key.payload, value.payload, body.payload), body.nextInput) }
+                speculative { bodyToEnd.parse(b.nextInput) }?.let { body -> return@Parser Output(ObjectCompr(key.payload, value.payload, body.payload), body.nextInput) }
             }
             // As in OPA, if no `:` comes after a later key, the note is `expected ":"`.
             val entryColon = Parser { at -> colon.parse(at) ?: null.also { note(space.parse(at)!!.nextInput.offset, "expected \":\"") } }

@@ -353,3 +353,18 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected , token: expected \\n or ; or }\n\tr if { x, y z }\n\t        ^"
+- note: "parse-errors/if the body of an array comprehension fails at a token that is not a comma, the brackets fail"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := [x | walk(\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected eof token\n\tp := [x | walk(\n\t              ^\na.rego:2: rego_parse_error: unexpected eof token: expected rule value term (e.g., p := <VALUE> { ... })\n\tp := [x | walk(\n\t              ^"
+- note: "parse-errors/if the body of a set comprehension fails at a token that is not a comma, the braces fail"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := {x | y ]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected ] token: expected \\n or ; or }\n\tp := {x | y ]}\n\t            ^\na.rego:2: rego_parse_error: unexpected ] token: expected rule value term (e.g., p := <VALUE> { ... })\n\tp := {x | y ]}\n\t            ^"
+- note: "parse-errors/if the body of an object comprehension fails, the braces hold an object"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := {x: 1 | y ]}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected ] token: non-terminated object\n\tp := {x: 1 | y ]}\n\t               ^\na.rego:2: rego_parse_error: unexpected ] token: expected rule value term (e.g., p := <VALUE> { ... })\n\tp := {x: 1 | y ]}\n\t               ^"
