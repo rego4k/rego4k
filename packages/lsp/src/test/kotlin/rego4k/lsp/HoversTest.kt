@@ -24,8 +24,12 @@ class HoversTest {
     private fun hover(snippet: String, occurrence: Int = 0, offset: Int = 0) = session.hover(APP, position(app, snippet, occurrence, offset))?.contents?.right?.value
 
     @Test
-    fun `a builtin shows its signature with OPA's names`() {
-        assertEquals("```rego\nresult := startswith(search, base)\n```\n- `search`: `string`\n- `base`: `string`\n\nReturns `result`: `boolean`", hover("startswith"))
+    fun `a builtin shows its signature with OPA's names, and its description`() {
+        assertEquals(
+            "```rego\nresult := startswith(search, base)\n```\n\nReturns true if the search string begins with the base string.\n\n" +
+                "- `search`: `string`\n- `base`: `string`\n\nReturns `result`: `boolean`",
+            hover("startswith"),
+        )
     }
 
     @Test

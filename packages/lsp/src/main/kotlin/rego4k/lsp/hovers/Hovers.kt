@@ -28,7 +28,8 @@ fun hover(occurrence: Occurrence, index: Index, builtins: Builtins): Hover? {
  * ```
  * ys := split(x, delimiter)
  * ```
- * and the type of each arg and of the result. A builtin without names shows only the types.
+ * then the description of the builtin as a paragraph, if it has one, and the type of each arg and of the result. A builtin
+ * without names shows only the types.
  */
 private fun builtinText(builtin: Builtin): String {
     val type = builtin.type
@@ -37,6 +38,7 @@ private fun builtinText(builtin: Builtin): String {
     val result = names.getOrNull(type.args.size)
     val call = "${builtin.name}(${args.joinToString(", ")})"
     val lines = listOf("```rego", if (result != null) "$result := $call" else call, "```") +
+        listOfNotNull(builtin.description?.let { "\n$it\n" }) +
         type.args.indices.mapNotNull { i -> names.getOrNull(i)?.let { "- `$it`: `${type.args[i]}`" } } +
         listOfNotNull(type.result?.let { "\nReturns ${result?.let { "`$it`: " }.orEmpty()}`$it`" })
     return lines.joinToString("\n")

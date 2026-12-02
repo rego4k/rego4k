@@ -25,8 +25,9 @@ an LSP client can use it. It uses the parser and the compiler of rego4k, so its 
     different var in each body.
   - the `else` keyword goes to its rule.
 - **Hover** on the same names:
-  - a builtin: its signature with OPA's names of the args and of the result, and the types. The builtins come from the
-    `Builtins` that the server has.
+  - a builtin: its signature with OPA's names of the args and of the result, its description, and the types. The
+    builtins come from the `Builtins` that the server has. The builtins of rego4k have the descriptions of OPA. The
+    description is a paragraph after the signature.
   - a rule or a function: its kind, its data path, the first line of each definition, and the `title` and the `description`
     of its `# METADATA` blocks.
   - a package: its data path and the number of its modules.
