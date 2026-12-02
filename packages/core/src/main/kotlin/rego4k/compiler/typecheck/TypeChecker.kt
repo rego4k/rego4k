@@ -56,7 +56,7 @@ internal class TypeChecker(
                 val exprEnv = if (expr.with.isEmpty()) bodyEnv else withEnv(bodyEnv, expr)
                 val closureErrors = closures(exprEnv, expr)
                 errors += closureErrors
-                val refs = RefChecker(exprEnv, subjects).also { it.visit(expr) }.errors
+                val refs = RefChecker(exprEnv, subjects).also { it.visit(exprTerms.of(expr)) }.errors
                 errors += refs
                 checkExpr(exprEnv, expr)?.let { err ->
                     // An unknown type is probably the result of the error of a ref or a closure. Then that error is enough.
@@ -69,6 +69,9 @@ internal class TypeChecker(
 
     /** The environment of a closure body, or null if the body has an error. A comprehension with an error has no type. */
     suspend fun closure(env: TypeEnv, body: Body): TypeEnv? = checkClosure(env, body).let { (e, errors) -> if (errors.isEmpty()) e else null }
+
+    /** The terms of the expressions that the checker examined. */
+    private val exprTerms = ExprTerms()
 
     /** The last result of [checkClosure] for each closure body: the environment around the body, its version, and the result. */
     private val checkedClosures = IdentityHashMap<Body, Triple<TypeEnv, Long, Pair<TypeEnv, List<RegoException>>>>()
@@ -129,32 +132,14 @@ internal class TypeChecker(
                 is SetTerm -> t.items.forEach { term(it) }
                 is ObjectTerm -> t.entries.forEach { (k, v) -> term(k); term(v) }
                 is Call -> t.args.forEach { term(it) }
-                is ArrayCompr -> { term(t.head); t.body.forEach { b -> exprTerms(b).forEach { x -> term(x) } } }
-                is SetCompr -> { term(t.head); t.body.forEach { b -> exprTerms(b).forEach { x -> term(x) } } }
-                is ObjectCompr -> { term(t.key); term(t.value); t.body.forEach { b -> exprTerms(b).forEach { x -> term(x) } } }
+                is ArrayCompr -> { term(t.head); t.body.forEach { b -> exprTerms.of(b).forEach { x -> term(x.term) } } }
+                is SetCompr -> { term(t.head); t.body.forEach { b -> exprTerms.of(b).forEach { x -> term(x.term) } } }
+                is ObjectCompr -> { term(t.key); term(t.value); t.body.forEach { b -> exprTerms.of(b).forEach { x -> term(x.term) } } }
                 else -> {}
             }
         }
-        exprTerms(e).forEach { term(it) }
+        exprTerms.of(e).forEach { term(it.term) }
         return errors
-    }
-
-    /**
-     * The terms of [e] and of its nested expressions, without the bodies of comprehensions. It is deep-recursive and adds
-     * the terms to one list, so a chain of 10000 `and` takes linear time and does not overflow the stack.
-     */
-    private fun exprTerms(e: Expr): List<Term> = mutableListOf<Term>().also { out ->
-        DeepRecursiveFunction<Expr, Unit> { x ->
-            when (val k = x.kind) {
-                is TermExpr -> out += k.term
-                is Not -> callRecursive(k.expr)
-                is Every -> { out += listOfNotNull(k.key, k.value, k.domain); k.body.forEach { callRecursive(it) } }
-                is Block -> k.body.forEach { callRecursive(it) }
-                is Logic -> { callRecursive(k.left); callRecursive(k.right) }
-                is SomeIn, is SomeDecl -> {}
-            }
-            x.with.forEach { out += it.value }
-        }(e)
     }
 
     /**

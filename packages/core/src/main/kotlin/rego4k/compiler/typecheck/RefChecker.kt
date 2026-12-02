@@ -1,13 +1,5 @@
 package rego4k.compiler.typecheck
 
-import rego4k.ast.Expr
-import rego4k.ast.exprkinds.Block
-import rego4k.ast.exprkinds.Every
-import rego4k.ast.exprkinds.Logic
-import rego4k.ast.exprkinds.Not
-import rego4k.ast.exprkinds.SomeDecl
-import rego4k.ast.exprkinds.SomeIn
-import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.*
 import rego4k.compiler.typecheck.errors.invalidRef
@@ -37,18 +29,8 @@ import rego4k.trampolines.checkpoint
 internal class RefChecker(private val env: TypeEnv, private val subjects: Map<String, Term>) {
     val errors = mutableListOf<RegoException>()
 
-    suspend fun visit(e: Expr) {
-        checkpoint() // A chain of 10000 `and` or nested `not { }` bodies visits this function at each level.
-        when (val k = e.kind) {
-            is TermExpr -> k.term.let { t -> if (t is Call) t.args.forEach { visit(it, e.location) } else visit(t, e.location) }
-            is Not -> visit(k.expr)
-            // As in OPA, the check enters the body of `every`, but the type checker does not examine the body otherwise.
-            is Every -> { listOfNotNull(k.key, k.value, k.domain).forEach { visit(it, e.location) }; k.body.forEach { visit(it) } }
-            is Logic -> { visit(k.left); visit(k.right) }
-            is Block -> k.body.forEach { visit(it) }
-            is SomeIn, is SomeDecl -> {}
-        }
-    }
+    /** Examines the refs of the [terms] of an expression (see [ExprTerms]). The values of `with` modifiers are not examined. */
+    suspend fun visit(terms: List<ExprTerm>) = terms.forEach { if (!it.inWith) visit(it.term, it.location) }
 
     private suspend fun visit(t: Term, location: Location?) {
         checkpoint()
