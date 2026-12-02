@@ -1,6 +1,6 @@
 // The mutation module. It runs PIT on the main code of rego4k-core and rego4k-builtins-stdlib. See "Mutation testing"
 // in README.md. `./gradlew pitest` writes the report to verification/mutation/build/reports/pitest/.
-// `-Pmutate=rego4k.values.*` mutates only the classes that match the pattern. `-Pshard=3/40` mutates one shard (see [shard]).
+// `-Pmutate=rego4k.values.*` mutates only the classes that match the pattern. `-Pshard=3/50` mutates one shard (see [shard]).
 //
 // PIT runs these tests against each mutant: the tests of core and stdlib (with the conformance suite and the cases of
 // rego4k), and the fuzz gate (`FuzzGateTest` in this module). PIT runs the tests that cover a mutant from the fastest

@@ -228,6 +228,16 @@ The modules are:
   - `check` does not run `FuzzGateTest` (`tasks.test` is disabled in this module), because it needs the opa binary.
   - `-Pmutate=rego4k.values.*` mutates one package. `targetTests` stays `rego4k.*`: else PIT runs only the tests in
     the mutated packages.
+  - The first run (`-Pmutate=rego4k.values.*`, 2026-12-02) killed 292 of 322 mutants. These survivors show gaps in
+    the tests:
+    - `Str.sequenceSize`: the bounds of the UTF-8 sequences of 3 and 4 bytes (lines 143 to 146). No test reaches the
+      checks of the continuation bytes of `0xF0`, `0xF1..0xF3` and `0xF4`.
+    - `Str.withoutLoneSurrogates`: `i + 1` changed to `i - 1` (line 101) survives.
+    - `RegoText.escape`: the bound `c < 0x80` (line 70), and the escape of a byte that is not UTF-8 (`quote`, line 51).
+    - `Num.toIntOrNull` and `Num.toInt64OrNull`: the bounds of int32 and int64 (lines 29 and 38).
+    - `hashCode` of `Num`, `Obj`, `SetV`, `Bool` and `Arr` replaced with 0: correct, but much slower. Only a benchmark
+      finds it.
+    The other survivors are removed null checks that the Kotlin compiler adds (`checkNotNullExpressionValue`).
   - PIT stops the JVM of a test at its time limit. Before, each stopped fuzz gate left its OPA servers running. A
     shutdown hook did not help. Now `sh` runs each server of `OpaServer`, and stops it when the standard input of `sh`
     closes (`STOP_WITH_STDIN`). The operating system closes it when the JVM stops in any way, also with `kill -9`.
