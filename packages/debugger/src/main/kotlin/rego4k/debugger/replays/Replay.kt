@@ -33,6 +33,10 @@ class Replay(
      *
      * [Command.STEP_OVER], [Command.STEP_OUT] and [Command.CONTINUE] also pause at a breakpoint, and after [STEP_LIMIT]
      * steps, so that one request cannot run for a very long time.
+     *
+     * A replay never pauses after the last solution of the query (see [Recorded.lastSolution]): the evaluation then
+     * only searches for more solutions. The replay runs to the end, so the snapshot has the results. Its trace has all
+     * the steps.
      */
     fun pause(current: Int, command: Command): Snapshot {
         val recording = Recording(input, data)
@@ -42,7 +46,7 @@ class Replay(
             step++
             recording.record(event)
             if (step == current) from = event.depth
-            if (pausesAt(event, step, current, from, command)) throw Paused(event)
+            if (step <= (recorded.lastSolution ?: Int.MAX_VALUE) && pausesAt(event, step, current, from, command)) throw Paused(event)
         }
         return try {
             val result = query.result(
@@ -64,7 +68,7 @@ class Replay(
         return when (command) {
             Command.START -> step == 1
             Command.STEP_INTO -> step == current + 1
-            Command.STEP_BACK -> step == maxOf(current - 1, 1)
+            Command.STEP_BACK -> step == maxOf(minOf(current - 1, recorded.lastSolution ?: Int.MAX_VALUE), 1)
             Command.SHOW -> step == current
             Command.STEP_OVER -> after && (event.depth <= from || atBreakpoint(event) || limit)
             Command.STEP_OUT -> after && (event.depth < from || atBreakpoint(event) || limit)

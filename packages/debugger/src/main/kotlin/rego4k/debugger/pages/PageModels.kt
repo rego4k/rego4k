@@ -31,6 +31,7 @@ import rego4k.debugger.models.Span
 import rego4k.debugger.models.StepPanel
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
+import rego4k.debugger.models.TraceLine
 import rego4k.debugger.models.pathName
 import rego4k.debugger.recordings.LastRead
 import rego4k.debugger.recordings.Status
@@ -67,7 +68,12 @@ internal fun pageModel(state: PageState, colours: Colours, catalog: BundleCatalo
         output = jsonTree(snapshot?.output, null, snapshot?.changed),
         data = jsonTree(replayed?.data, examined?.path?.takeIf { examined.root == "data" }, null),
         result = if (snapshot?.status == Status.DONE) jsonTree(results(snapshot.results), null, null) else JsonTree(emptyList()),
-        trace = Trace(snapshot?.trace.orEmpty(), current = snapshot?.status == Status.PAUSED),
+        trace = Trace(
+            snapshot?.trace.orEmpty().mapIndexed { i, text ->
+                val step = snapshot!!.steps - snapshot.trace.size + 1 + i
+                TraceLine(text, step, current = snapshot.status == Status.PAUSED && step == snapshot.steps, Action.step(step))
+            },
+        ),
     )
 }
 
@@ -111,7 +117,7 @@ private fun messages(state: PageState): Messages {
         snapshot == null -> "Write a policy, an input and a query. Then click Debug."
         snapshot.status == Status.PAUSED -> "Paused at step ${snapshot.steps}: ${snapshot.event?.let(::stepText)}"
         snapshot.status == Status.FAILED -> "Failed after ${snapshot.steps} steps: ${snapshot.error}"
-        else -> "Done after ${snapshot.steps} steps."
+        else -> "Done after ${snapshot.steps} steps: ${snapshot.results.size} ${if (snapshot.results.size == 1) "solution" else "solutions"}."
     }
     val notes = listOfNotNull(
         state.signals.recorded?.zoneData?.takeIf { it != ZoneData.version }?.let { first ->

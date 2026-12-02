@@ -14,11 +14,15 @@ import rego4k.evaluator.tracers.Tracer
 class TraceChecker : Tracer {
     private var last: TraceEvent? = null
 
+    /** True if the query gave a solution. */
+    private var solved = false
+
     override fun trace(event: TraceEvent) {
         check(event.depth >= 0) { "negative depth: $event" }
         check(event.toString().isNotEmpty())
         event.location?.let { check(it.row >= 1 && it.col >= 1) { "a location is not in the source: $event" } }
         if (event is TraceEvent.Unify) check(event.bindings.entries.containsAll(event.bound.entries)) { "a bound var is not in the bindings: $event" }
+        if (event is TraceEvent.Port && event.op == Op.EXIT && event.node == NodeKind.QUERY) solved = true
         last = event
     }
 
@@ -33,6 +37,7 @@ class TraceChecker : Tracer {
         when {
             last == null -> check(error != null) { "the evaluation has no events" }
             error != null -> check(last is TraceEvent.Error && last.error === error) { "the last event is not the error: $last" }
+            solved -> check(last is TraceEvent.Port && last.op != Op.ENTER && last.op != Op.EXIT) { "the last event is not the end of a search: $last" }
             else -> check(last is TraceEvent.Port && last.op == Op.FAIL && last.node == NodeKind.QUERY && last.depth == 0) {
                 "the last event is not the end of the query: $last"
             }

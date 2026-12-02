@@ -7,6 +7,7 @@ import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.values.Arr
 import rego4k.values.Bool
+import rego4k.values.Null
 import rego4k.values.Num
 import rego4k.values.Obj
 import rego4k.values.Str
@@ -73,6 +74,7 @@ private fun recordedJson(recorded: Recorded) = Obj.of(
     "localZone" to Str(recorded.localZone.id),
     "runtime" to recorded.runtime,
     "zoneData" to Str(recorded.zoneData),
+    "lastSolution" to (recorded.lastSolution?.let(::Num) ?: Null),
     "calls" to Arr(
         recorded.calls.map { call ->
             when (call) {
@@ -88,6 +90,7 @@ private fun readRecorded(o: Obj) = Recorded(
     localZone = ZoneId.of(text(o["localZone"], "the local zone")),
     runtime = o["runtime"] ?: throw IllegalArgumentException("the record has no runtime"),
     zoneData = text(o["zoneData"], "the version of the zone data"),
+    lastSolution = o["lastSolution"]?.takeIf { it != Null }?.let { int(it, "the last solution") },
     calls = list(o["calls"], "the calls").map { c ->
         val call = obj(c, "a call")
         val builtin = text(call["builtin"], "the builtin of a call")

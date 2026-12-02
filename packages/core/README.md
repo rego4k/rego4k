@@ -20,7 +20,7 @@
   builtin and accepts the provided builtins.
 - `ast/`, `parser/`, `compiler/` and `evaluator/`: the AST, the parser, the compiler and the evaluator.
 - `evaluator/tracers/`: a `Tracer` gets each step of an evaluation as a `TraceEvent`: the ports of each node
-  (`Enter`, `Exit`, `Redo` and `Fail`, as in OPA's trace) with their bindings, each unification, each read with its
+  (`Enter`, `Exit`, `Redo` and `Fail`, as in OPA's trace: only a node with no solution has a `Fail`) with their bindings, each unification, each read with its
   exact path, each value of the output document, and the error. Give it to `query` or to `Prepared.eval`. The
   string form of an event is a line of a trace. [`rego4k-debugger`](../debugger/README.md) uses it.
 - `encodings/`: `JsonReader` and `JsonWriter`, for the JSON text that builtins read and write.

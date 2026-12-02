@@ -173,4 +173,6 @@ input, textarea { background: var(--panel); color: var(--text); border: 1px soli
 .tree .key { color: var(--accent); }
 
 .trace { font-family: var(--mono); font-size: 12px; max-height: 260px; overflow: auto; margin: 0; }
-.trace .last { background: var(--current); }
+.trace div { cursor: pointer; }
+.trace div:hover { background: var(--panel-hover, rgba(127, 127, 127, 0.15)); }
+.trace .current { background: var(--current); }

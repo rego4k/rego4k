@@ -17,5 +17,11 @@ class Binding(val name: String, val value: String)
  */
 class InputPanel(val read: String, val tree: JsonTree)
 
-/** The last lines of the trace, the newest last. If [current], the last line is the current step. */
-class Trace(val lines: List<String>, val current: Boolean)
+/** The last lines of the trace until the current step, the newest last. At the end, the trace has all the steps. */
+class Trace(val lines: List<TraceLine>)
+
+/**
+ * A line of the [Trace]: the [text] of the event of the [step]. The line of the [current] step is the step that the
+ * page shows. [select] shows the step of the line: the replay goes back or forward to it.
+ */
+class TraceLine(val text: String, val step: Int, val current: Boolean, val select: Action)

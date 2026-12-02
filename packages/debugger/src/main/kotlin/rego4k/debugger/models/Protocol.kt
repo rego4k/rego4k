@@ -42,6 +42,7 @@ class Action private constructor(val path: String, val key: Key? = null) {
         const val REMOVE_FILE = "api/files/remove"
         const val BUNDLES = "api/bundles"
         const val EXAMPLES = "api/examples"
+        const val STEPS = "api/steps"
         const val BREAKPOINTS = "api/breakpoints"
         const val TEXTS = "api/texts"
 
@@ -65,6 +66,9 @@ class Action private constructor(val path: String, val key: Key? = null) {
 
         /** Opens the bundle with the [name] of the catalog: its files, a query and an example input. */
         fun bundle(name: String) = Action("$BUNDLES/${URLEncoder.encode(name, Charsets.UTF_8)}")
+
+        /** Shows the [step] of the replay: the replay goes back or forward to it. */
+        fun step(step: Int) = Action("$STEPS/$step")
 
         /** Copies the example input [index] into the editor of the input. */
         fun example(index: Int) = Action("$EXAMPLES/$index")

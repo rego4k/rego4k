@@ -963,7 +963,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - **The tracer** (`evaluator/tracers/`): a `Tracer` gets each step as a `TraceEvent`. `Tracing` holds the tracer and the
   depth of one evaluation.
   - Events: the ports of the nodes (`Enter`, `Exit`, `Redo`, `Fail`, the box model of a Prolog debugger and of OPA's
-    trace), `Unify`, `Read` (with the exact path, and the value of a local var as its `base`), `RuleValue`,
+    trace; as in OPA, only a node with no solution has a `Fail`), `Unify`, `Read` (with the exact path, and the value of a local var as its `base`), `RuleValue`,
     `RuleMember`, `Index` and `Error`. `Index` gives the rules and `else` branches that OPA's rule index keeps and the
     ones that it skips, at each lookup of the index (`traceIndex` in `rules/Candidates.kt`). The nodes are the query, rule and function bodies, expressions, `not`, `with`, the body
     of `every` for each element, and comprehension bodies. `TracerTest` has golden traces (`tracers/traces/`).

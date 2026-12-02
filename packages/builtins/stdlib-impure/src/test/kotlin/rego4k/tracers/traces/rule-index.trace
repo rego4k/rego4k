@@ -12,5 +12,3 @@ Enter query
 Exit query
 Redo query
 | Redo expr data.app.allow
-| Fail expr data.app.allow
-Fail query

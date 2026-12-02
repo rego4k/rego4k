@@ -44,6 +44,7 @@ import rego4k.debugger.signals.writeSignals
  * - `GET /?bundle=billing&query=data.billing.allow&input={...}` is the page with the files of the bundle `billing` of the
  *   [catalog]. Without a query, the query is the package of the first module. Without an input, the input is the first
  *   example input of the files. If the catalog has no such bundle, the response is 404.
+ * - `POST /api/steps/{step}`: show a step of the replay, for example the step of a line of the trace.
  * - `POST /api/bundles/{name}`: open a bundle of the catalog. `POST /api/examples/{index}`: copy an example input into
  *   the input.
  * - The page sends each action to a path relative to its own. Thus an application can serve the debugger below a path,
@@ -100,6 +101,10 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents(),
             summary = "Mark the parse errors of the text of an editor. The response patches only the errors"
             example()
         } bindContract POST to { field -> { request -> Response(OK).with(events of listOf(PatchElements(Element.of(pages.text(signals(request), field))))) } }
+        routes += Action.STEPS / step meta {
+            summary = "Show a step of the replay, for example the step of a line of the trace"
+            example()
+        } bindContract POST to { step -> { request -> respond(requests.step(signals(request), step)) } }
         routes += Action.BUNDLES / bundle meta {
             summary = "Open a bundle of the catalog: its files, the package of its first module as the query, and its first example input"
             example()

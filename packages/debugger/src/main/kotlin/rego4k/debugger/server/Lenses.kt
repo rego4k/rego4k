@@ -32,6 +32,9 @@ internal val command = Path.map(
 /** The index of a file in the path, or -1 for the query. */
 internal val file = Path.int().of("index", "The index of a file, or ${Signals.QUERY} for the query")
 
+/** The number of a step of the replay in the path, from 1. */
+internal val step = Path.int().of("step", "The number of a step of the replay, from 1")
+
 /** The name of a bundle of the catalog in the path. */
 internal val bundle = Path.of("name", "The name of a bundle of the catalog")
 

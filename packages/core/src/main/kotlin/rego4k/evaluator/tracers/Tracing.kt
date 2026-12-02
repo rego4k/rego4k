@@ -58,7 +58,8 @@ internal class Tracing(private val tracer: Tracer) {
 
     /**
      * Evaluates the [node] at [location] with [eval], and gives its ports (see [Op]). [eval] gets the continuation of
-     * the node. [env] holds the bindings that the ports show.
+     * the node. [env] holds the bindings that the ports show. As in OPA, the node has a [Op.FAIL] port only if it gave
+     * no solution. After the last [Op.REDO] of a node that gave a solution, the depth goes back with no event.
      *
      * If an exception goes out of the node, the evaluation continues at the caller of the node, if the caller catches
      * it. Thus the depth is the depth before the node again. For example, a part of a lazy `with` value with an error
@@ -68,13 +69,16 @@ internal class Tracing(private val tracer: Tracer) {
         val start = depth
         try {
             port(Op.ENTER, node, location, env)
+            var solved = false
             val more = eval(Continuation {
+                solved = true
                 port(Op.EXIT, node, location, env)
                 val more = k()
                 if (more) port(Op.REDO, node, location, env)
                 more
             })
-            if (more) port(Op.FAIL, node, location, env)
+            if (more && solved) depth = start
+            if (more && !solved) port(Op.FAIL, node, location, env)
             return more
         } catch (e: Throwable) {
             depth = start

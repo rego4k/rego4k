@@ -18,9 +18,7 @@ Enter query
 | | | | | | Exit comprehension nested-bodies.rego:6 [y | some x in input.xs; y := x * 2] {x$9: 1, $local11: 2, y$10: 2}
 | | | | | | Redo comprehension nested-bodies.rego:6 [y | some x in input.xs; y := x * 2]
 | | | | | | | Redo expr nested-bodies.rego:6 y := x * 2
-| | | | | | | Fail expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Redo expr nested-bodies.rego:6 x * 2
-| | | | | | | Fail expr nested-bodies.rego:6 x * 2
 | | | | | | | Redo expr nested-bodies.rego:6 some x in input.xs
 | | | | | | | Exit expr nested-bodies.rego:6 some x in input.xs {x$9: 2}
 | | | | | | | Enter expr nested-bodies.rego:6 x * 2
@@ -31,9 +29,7 @@ Enter query
 | | | | | | Exit comprehension nested-bodies.rego:6 [y | some x in input.xs; y := x * 2] {x$9: 2, $local11: 4, y$10: 4}
 | | | | | | Redo comprehension nested-bodies.rego:6 [y | some x in input.xs; y := x * 2]
 | | | | | | | Redo expr nested-bodies.rego:6 y := x * 2
-| | | | | | | Fail expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Redo expr nested-bodies.rego:6 x * 2
-| | | | | | | Fail expr nested-bodies.rego:6 x * 2
 | | | | | | | Redo expr nested-bodies.rego:6 some x in input.xs
 | | | | | | | Exit expr nested-bodies.rego:6 some x in input.xs {x$9: 3}
 | | | | | | | Enter expr nested-bodies.rego:6 x * 2
@@ -44,12 +40,8 @@ Enter query
 | | | | | | Exit comprehension nested-bodies.rego:6 [y | some x in input.xs; y := x * 2] {x$9: 3, $local11: 6, y$10: 6}
 | | | | | | Redo comprehension nested-bodies.rego:6 [y | some x in input.xs; y := x * 2]
 | | | | | | | Redo expr nested-bodies.rego:6 y := x * 2
-| | | | | | | Fail expr nested-bodies.rego:6 y := x * 2
 | | | | | | | Redo expr nested-bodies.rego:6 x * 2
-| | | | | | | Fail expr nested-bodies.rego:6 x * 2
 | | | | | | | Redo expr nested-bodies.rego:6 some x in input.xs
-| | | | | | | Fail expr nested-bodies.rego:6 some x in input.xs
-| | | | | | Fail comprehension nested-bodies.rego:6 [y | some x in input.xs; y := x * 2]
 | | | | | | Unify nested-bodies.rego:6 [y | some x in input.xs; y := x * 2] {$term8: [2, 4, 6]}
 | | | | | Exit expr nested-bodies.rego:6 [y | some x in input.xs; y := x * 2] {$term8: [2, 4, 6]}
 | | | | Exit rule nested-bodies.rego:6 {$term8: [2, 4, 6]}
@@ -99,7 +91,3 @@ Redo query
 | Redo expr data.app.ok
 | | Redo rule nested-bodies.rego:6
 | | | Redo expr nested-bodies.rego:6 [y | some x in input.xs; y := x * 2]
-| | | Fail expr nested-bodies.rego:6 [y | some x in input.xs; y := x * 2]
-| | Fail rule nested-bodies.rego:6
-| Fail expr data.app.ok
-Fail query

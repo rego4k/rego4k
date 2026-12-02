@@ -5,6 +5,9 @@ import rego4k.builtins.BuiltinException
 import rego4k.builtins.contexts.ImpureCalls
 import rego4k.builtins.contexts.ZoneData
 import rego4k.errors.RegoException
+import rego4k.evaluator.tracers.NodeKind
+import rego4k.evaluator.tracers.Op
+import rego4k.evaluator.tracers.TraceEvent
 import rego4k.values.Value
 import java.time.Instant
 import java.time.ZoneId
@@ -16,8 +19,10 @@ import java.time.ZoneId
  *   replay on a JVM with another version can differ (see [ZoneData]).
  * - The [calls] of the impure builtins, in the order of the calls. A replay gives their results again, and does not
  *   call the builtins (see [impureCalls]).
+ * - The [lastSolution]: the step of the `Exit` of the query for its last solution, or null if the query has no
+ *   solution. After it, the evaluation only searches for more solutions, so a replay does not pause there.
  *
- * [record] evaluates the query one time to the end, with no tracer, and records the calls. Thus each call has the
+ * [record] evaluates the query one time to the end, with a tracer that counts the steps, and records the calls. Thus each call has the
  * memo and the cache of one query, as in OPA: two calls of `rand.intn("a", 10)` give the same number.
  */
 data class Recorded(
@@ -26,6 +31,7 @@ data class Recorded(
     val runtime: Value,
     val zoneData: String,
     val calls: List<RecordedCall>,
+    val lastSolution: Int?,
 ) {
     /**
      * The impure calls of a replay: the [calls] again, in their order. A call after the last recorded call is a live
@@ -48,12 +54,18 @@ data class Recorded(
             val calls = ArrayList<RecordedCall>()
             val record = ImpureCalls { builtin, _, call -> call(builtin.name, call).also(calls::add).replay() }
             val time = rego.timestamps.instant()
+            var steps = 0
+            var lastSolution: Int? = null
+            val tracer = { event: TraceEvent ->
+                steps++
+                if (event is TraceEvent.Port && event.op == Op.EXIT && event.node == NodeKind.QUERY) lastSolution = steps
+            }
             try {
-                query.result(input, data, timestamp = time, localZone = rego.localZone, runtime = rego.runtime, impureCalls = record)
+                query.result(input, data, timestamp = time, localZone = rego.localZone, runtime = rego.runtime, tracer = tracer, impureCalls = record)
             } catch (_: RegoException) {
                 // The replay gives the error again, at its step.
             }
-            return Recorded(time, rego.localZone, rego.runtime, ZoneData.version, calls)
+            return Recorded(time, rego.localZone, rego.runtime, ZoneData.version, calls, lastSolution)
         }
 
         private fun call(builtin: String, call: () -> List<Value>): RecordedCall = try {

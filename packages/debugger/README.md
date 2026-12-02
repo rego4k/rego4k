@@ -88,7 +88,8 @@ In a replay, the right half has these panels:
   has a green background. A `contains` rule makes a set, which shows as an array.
 - **Data**: the base data, with the last read into `data` in blue.
 - **Result**: the result of the query at the end.
-- **Trace**: the last 500 steps, with a `| ` for each level of depth, as OPA's `--explain full` writes them.
+- **Trace**: the last 500 steps, with a `| ` for each level of depth, as OPA's `--explain full` writes them. A click on
+  a line shows its step.
 
 The keys are the keys of the debuggers of IDEs: F11 steps into, F10 steps over, Shift+F11 steps out, and F8
 continues. Ctrl+Enter starts a replay. Each key has a button with the same action.
@@ -97,7 +98,7 @@ continues. Ctrl+Enter starts a replay. Each key has a button with the same actio
 
 A step is one event of the tracer of core (`rego4k.evaluator.tracers`):
 - A port of a node: `Enter`, `Exit`, `Redo` and `Fail`, as in OPA's trace and in the box model of a Prolog debugger.
-  The nodes are the query, the bodies of rules and functions, expressions, `not`, `with`, the body of `every` for each
+  As in OPA, only a node with no solution has a `Fail`. The nodes are the query, the bodies of rules and functions, expressions, `not`, `with`, the body of `every` for each
   element, and the bodies of comprehensions.
 - `Unify`: a unification (`=` or `:=`) and the vars that it binds.
 - `Read`: a ref reads a value of `input` or `data`, with the exact path of the value.
@@ -118,6 +119,14 @@ The commands:
 
 Step over, step out and continue also pause at a breakpoint, and after 100000 steps, so that one request cannot run for
 a long time. The **Edit** button ends the replay and goes back to the editors.
+
+After the last solution of the query, the evaluation only searches for more solutions. A command does not pause there.
+It goes to the end, for example `Done after 24 steps: 1 solution.`, and the page shows the result. The start records
+the step of the last solution (`Recorded.lastSolution`). The trace keeps the steps of the search.
+
+A click on a line of the trace shows its step: the step, the file and the line, the bindings, the reads and the output
+document as they were at that step. The line of the current step has a yellow background. A replay goes back or forward
+to any step (`POST /api/steps/{step}`).
 
 ## Design
 
@@ -195,6 +204,7 @@ not correct gets the status 400.
 | `POST /api/focus/{index}` | Focus a file, or the query (`-1`) |
 | `POST /api/folders/{index}` | Close or open a folder of the explorer |
 | `POST /api/files/add` and `POST /api/files/remove` | Add a module, or remove the file of the editors |
+| `POST /api/steps/{step}` | Show a step of the replay, back or forward |
 | `POST /api/bundles/{name}` | Open a bundle of the catalog |
 | `POST /api/examples/{index}` | Copy an example input of the files into the input |
 | `POST /api/breakpoints/{row}` | Set or remove a breakpoint on a line of the focused file |

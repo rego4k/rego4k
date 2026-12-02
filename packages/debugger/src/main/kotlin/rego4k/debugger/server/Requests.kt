@@ -32,8 +32,19 @@ import rego4k.values.Value
  */
 internal class Requests(private val rego: Rego, private val catalog: BundleCatalog?) {
     /** Starts a replay ([Command.START]) or continues it with the [command]. While the page edits, only a start has an effect. */
-    fun command(signals: Signals, command: Command): PageState {
+    fun command(signals: Signals, command: Command): PageState = replay(signals.saved(), command, follow = command != Command.SHOW)
+
+    /** Shows the [step] of the replay, and focuses the file of the step. While the page edits, it has no effect. */
+    fun step(signals: Signals, step: Int): PageState {
         val saved = signals.saved()
+        return if (saved.editing) PageState(saved, null, null) else replay(saved.copy(step = maxOf(step, 1)), Command.SHOW, follow = true)
+    }
+
+    /**
+     * Replays the query of the [saved] signals to the step of the [command]. If [follow], the page focuses the file of
+     * the step. While the page edits, only a start has an effect.
+     */
+    private fun replay(saved: Signals, command: Command, follow: Boolean): PageState {
         if (saved.editing && command != Command.START) return PageState(saved, null, null)
         return try {
             val modules = saved.files.filter { it.isModule }
@@ -46,7 +57,7 @@ internal class Requests(private val rego: Rego, private val catalog: BundleCatal
             val snapshot = Replay(query, input, data, recorded, saved.breakpoints).pause(current, command)
             val step = if (snapshot.status == Status.PAUSED) snapshot.steps else snapshot.steps + 1
             val replayed = saved.copy(step = step, recorded = recorded)
-            val focus = if (command == Command.SHOW) null else focusOf(saved, snapshot)
+            val focus = if (follow) focusOf(saved, snapshot) else null
             PageState(focus?.let(replayed::focused) ?: replayed, null, Replayed(input, data, snapshot))
         } catch (e: RegoException) {
             PageState(editing(saved), e.report, null)

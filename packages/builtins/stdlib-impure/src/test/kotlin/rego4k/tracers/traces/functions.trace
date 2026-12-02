@@ -26,13 +26,7 @@ Enter query
 Exit query {$local7: "B", x: "B", y: "dev"}
 Redo query
 | Redo expr y := data.app.roles[input.user]
-| Fail expr y := data.app.roles[input.user]
 | Redo expr x := data.app.grade(input.score)
-| Fail expr x := data.app.grade(input.score)
 | Redo expr data.app.grade(input.score)
 | | Redo function functions.rego:7
 | | | Redo expr functions.rego:7 score >= 80
-| | | Fail expr functions.rego:7 score >= 80
-| | Fail function functions.rego:7
-| Fail expr data.app.grade(input.score)
-Fail query

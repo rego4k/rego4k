@@ -234,9 +234,14 @@ open class DefaultComponents : DebuggerComponents {
     override fun FlowContent.trace(trace: Trace) {
         pre("trace") {
             id = "trace"
-            scrollToEnd(trace.lines.hashCode())
-            trace.lines.forEachIndexed { i, line ->
-                div(if (trace.current && i == trace.lines.lastIndex) "last" else null) { +line }
+            scrollToEnd(trace.lines.map { it.text }.hashCode())
+            for (line in trace.lines) {
+                div(if (line.current) "current" else null) {
+                    if (line.current) scrollIntoView()
+                    title = "Show step ${line.step}"
+                    on(line.select)
+                    +line.text
+                }
             }
         }
     }

@@ -65,10 +65,20 @@ class DebuggerTest {
     }
 
     @Test
+    fun `a step of the trace replays the query to that step, back or forward`() {
+        val started = post("/api/commands/start", Signals.EXAMPLE).first
+        val (forward, html) = post("/api/steps/20", started)
+        assertEquals(20, forward.step)
+        assertTrue(html.contains("Paused at step 20:")) { html }
+        assertEquals(3, post("/api/steps/3", forward).first.step)
+        assertEquals(0, post("/api/steps/3", Signals.EXAMPLE).first.step)
+    }
+
+    @Test
     fun `a continue without a breakpoint runs to the end, and the commands after the end stay at the end`() {
         val started = post("/api/commands/start", Signals.EXAMPLE).first
         val (end, html) = post("/api/commands/continue", started)
-        assertTrue(html.contains("Done after ${end.step - 1} steps.")) { html }
+        assertTrue(html.contains("Done after ${end.step - 1} steps: 1 solution.")) { html }
         assertEquals(end, post("/api/commands/step_into", end).first)
     }
 

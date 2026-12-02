@@ -96,6 +96,35 @@ class PageTest {
     }
 
     @Test
+    fun `after the last solution, a step goes to the end, and the trace has the search for more solutions`() {
+        page.debug(POLICY, "x := data.app.allow")
+        page.clickUntil("step_into", "Exit query")
+        page.click("step_into")
+        assertTrue(page.status().matches(Regex("Done after \\d+ steps: 1 solution\\."))) { page.status() }
+        assertTrue(page.text("result").contains("\"x\": true")) { page.text("result") }
+        val trace = page.texts("#trace div")
+        assertTrue(trace.indexOf("Exit query") < trace.indexOf("Redo query")) { trace.toString() }
+        assertEquals(emptyList<String>(), trace.filter { it.trimStart('|', ' ').startsWith("Fail") && "query" in it })
+        page.click("step_back")
+        assertTrue(page.status().contains(": Exit query")) { page.status() }
+    }
+
+    @Test
+    fun `a click on a line of the trace shows its step everywhere`() {
+        page.debug(POLICY, "x := data.app.allow")
+        page.focus("policy.rego")
+        page.toggleBreakpoint(7)
+        while (page.status().startsWith("Paused")) page.click("continue")
+        val line = page.driver.findElements(By.cssSelector("#trace div")).first { it.text.trimStart('|', ' ').startsWith("Enter expr policy.rego:7") }
+        line.click()
+        assertTrue(page.status().contains("Enter expr policy.rego:7 role in data.admins")) { page.status() }
+        assertEquals("policy.rego", page.texts("#explorer .focused").single())
+        assertEquals("7", page.texts("#code .current .number").single())
+        assertEquals(listOf("role=\"dev\""), page.bindings())
+        assertEquals(page.texts("#trace .current").single(), page.texts("#trace div").last())
+    }
+
+    @Test
     fun `edit goes back to the editors with the sources`() {
         page.debug(POLICY, "x := data.app.allow")
         page.click("edit")

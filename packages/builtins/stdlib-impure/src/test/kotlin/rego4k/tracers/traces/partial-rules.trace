@@ -21,12 +21,8 @@ Enter query
 | | Member data.app.expensive contains "b"
 | | Redo rule partial-rules.rego:6
 | | | Redo expr partial-rules.rego:6 item.id
-| | | Fail expr partial-rules.rego:6 item.id
 | | | Redo expr partial-rules.rego:8 item.price > 10
-| | | Fail expr partial-rules.rego:8 item.price > 10
 | | | Redo expr partial-rules.rego:7 some item in input.items
-| | | Fail expr partial-rules.rego:7 some item in input.items
-| | Fail rule partial-rules.rego:6
 | | Index data.app.prices: evaluates 1 of 1 rule
 | | Enter rule partial-rules.rego:11
 | | | Enter expr partial-rules.rego:11 some item in input.items
@@ -44,9 +40,7 @@ Enter query
 | | Value data.app.prices.a = 5
 | | Redo rule partial-rules.rego:11
 | | | Redo expr partial-rules.rego:11 item.price
-| | | Fail expr partial-rules.rego:11 item.price
 | | | Redo expr partial-rules.rego:11 item.id
-| | | Fail expr partial-rules.rego:11 item.id
 | | | Redo expr partial-rules.rego:11 some item in input.items
 | | | Exit expr partial-rules.rego:11 some item in input.items {item: {"id": "b", "price": 50}}
 | | | Enter expr partial-rules.rego:11 item.id
@@ -61,16 +55,10 @@ Enter query
 | | Value data.app.prices.b = 50
 | | Redo rule partial-rules.rego:11
 | | | Redo expr partial-rules.rego:11 item.price
-| | | Fail expr partial-rules.rego:11 item.price
 | | | Redo expr partial-rules.rego:11 item.id
-| | | Fail expr partial-rules.rego:11 item.id
 | | | Redo expr partial-rules.rego:11 some item in input.items
-| | | Fail expr partial-rules.rego:11 some item in input.items
-| | Fail rule partial-rules.rego:11
 | | Read data.app = {"expensive": {"b"}, "prices": {"a": 5, "b": 50}}
 | Exit expr data.app
 Exit query
 Redo query
 | Redo expr data.app
-| Fail expr data.app
-Fail query
