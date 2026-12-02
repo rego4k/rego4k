@@ -122,6 +122,15 @@ input, textarea { background: var(--panel); color: var(--text); border: 1px soli
 .explorer { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 0; align-self: start; font-size: 13px; }
 .tree-actions { display: flex; gap: 4px; padding: 0 6px 6px; }
 .tree-actions:empty { display: none; }
+.explorer h2 { margin: 4px 8px; }
+.bundles { list-style: none; margin: 0 0 8px; padding: 0; }
+.bundles li { padding: 3px 8px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+.bundles li:hover { background: var(--current); }
+.bundles .opened { background: var(--current); font-weight: 600; }
+.bundles .revision, .bundles .hash { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+.examples { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 4px; }
+.examples button { padding: 1px 8px; font-size: 12px; }
+.files .example { color: var(--tok-number); }
 .files { list-style: none; margin: 0; padding: 0; }
 .files li { padding: 2px 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none; }
 .files li:hover { background: var(--current); }

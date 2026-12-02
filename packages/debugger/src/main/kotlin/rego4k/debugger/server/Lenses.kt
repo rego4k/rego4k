@@ -3,6 +3,7 @@ package rego4k.debugger.server
 import org.http4k.core.Body
 import org.http4k.core.ContentType
 import org.http4k.lens.Path
+import org.http4k.lens.Query
 import org.http4k.lens.datastarEvents
 import org.http4k.lens.int
 import org.http4k.lens.string
@@ -30,6 +31,21 @@ internal val command = Path.map(
 
 /** The index of a file in the path, or -1 for the query. */
 internal val file = Path.int().of("index", "The index of a file, or ${Signals.QUERY} for the query")
+
+/** The name of a bundle of the catalog in the path. */
+internal val bundle = Path.of("name", "The name of a bundle of the catalog")
+
+/** The index of an example input of the files in the path. */
+internal val example = Path.int().of("index", "The index of an example input of the files")
+
+/** The name of a bundle of the catalog, for the page. */
+internal val bundleName = Query.optional("bundle", "The name of a bundle of the catalog")
+
+/** The query of the page, for example `data.billing.allow`. */
+internal val query = Query.optional("query", "The Rego query")
+
+/** The input of the page, as JSON text. */
+internal val input = Query.optional("input", "The input document, as JSON text")
 
 /** The index of a folder of the explorer in the path. */
 internal val folder = Path.int().of("index", "The index of a folder of the explorer, in the order of the paths of the folders")

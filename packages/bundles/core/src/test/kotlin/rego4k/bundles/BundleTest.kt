@@ -116,6 +116,13 @@ class BundleTest {
     }
 
     @Test
+    fun `a bundle keeps its example inputs, and writes them again`() {
+        val bundle = bundleOf(mapOf("a.rego" to "package a\n", "examples/admin.input.json" to "{}", "b/examples/x.input.json" to "[]", "examples/x.json" to "1"))
+        assertEquals(mapOf("examples/admin.input.json" to "{}", "b/examples/x.input.json" to "[]"), bundle.exampleInputs)
+        assertEquals(bundle, Bundle.read(ByteArrayInputStream(bytes(bundle))))
+    }
+
+    @Test
     fun `the same bundle always gives the same bytes`() {
         val one = bundleOf(mapOf("a.rego" to "package a\n", "b.rego" to "package b\n"))
         val two = bundleOf(mapOf("b.rego" to "package b\n", "a.rego" to "package a\n"))

@@ -25,6 +25,7 @@ import kotlinx.html.ul
 import kotlinx.html.tr
 import kotlinx.html.unsafe
 import rego4k.debugger.models.Bindings
+import rego4k.debugger.models.Catalog
 import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
@@ -60,7 +61,10 @@ open class DefaultComponents : DebuggerComponents {
         }
         messages()
         main {
-            nav("explorer") { explorer() }
+            nav("explorer") {
+                catalog()
+                explorer()
+            }
             section("sources") { source() }
             section("panels") {
                 panel("Step") { step() }
@@ -103,6 +107,23 @@ open class DefaultComponents : DebuggerComponents {
         for (note in messages.notes) div("status note") { +note }
     }
 
+    override fun FlowContent.catalog(catalog: Catalog) {
+        h2 { +"Bundles" }
+        ul("bundles") {
+            id = "catalog"
+            for (bundle in catalog.bundles) {
+                li(if (bundle.opened) "bundle opened" else "bundle") {
+                    title = "Open the bundle. Hash: ${bundle.hash}"
+                    on(bundle.open)
+                    span("name") { +bundle.name }
+                    bundle.revision?.let { span("revision") { +it } }
+                    span("hash") { +bundle.hash.take(12) }
+                }
+            }
+        }
+        h2 { +"Files" }
+    }
+
     override fun FlowContent.explorer(explorer: Explorer) {
         div("tree-actions") {
             explorer.add?.let { add -> button { id = "add-module"; title = "Add a module"; on(add); +"+ Module" } }
@@ -134,7 +155,12 @@ open class DefaultComponents : DebuggerComponents {
         }
         div("module") { textEditor(this@DefaultComponents, editors.file) }
         div("documents") {
-            div { span("label") { +"Input (JSON)" }; textEditor(this@DefaultComponents, editors.input) }
+            div("examples") {
+                id = "examples"
+                span("label") { +"Input (JSON)" }
+                for (example in editors.examples) button { title = "Use this example input"; on(example.select); +example.name }
+            }
+            textEditor(this@DefaultComponents, editors.input)
         }
     }
 

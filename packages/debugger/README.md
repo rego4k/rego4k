@@ -62,6 +62,18 @@ The page shows the files as an IDE does. The files are the modules and the data 
 - At an `Index` step, the lines of the rules that the rule index skips are gray and struck through, with the note
   "skipped by the rule index".
 
+An application can give the debugger a catalog of its bundles (`BundleCatalog`), for example the bundles of a
+decision server (see [`rego4k-server-debugger`](../server-debugger/README.md)). Then the explorer shows the bundles
+above the files: the name, the revision and the hash of each bundle. A click on a bundle opens its files. The query
+becomes the package of the first module, and the input becomes the first example input.
+
+The example inputs show as buttons above the editor of the input. A click copies an example into the input. The
+examples come from the files, in this order:
+1. The inputs of the test rules: each `with input as {...}` in a rule whose name starts with `test_`, if its value is a
+   constant. The example has the name of the rule.
+2. The example files: `examples/<name>.input.json` in any directory, for example `billing/examples/large.input.json`.
+   This is a convention of rego4k. OPA ignores these files in a bundle.
+
 The right half has these panels:
 - **Step**: the current event of the trace, for example `Read input.user.roles = ["dev", "admin"]`.
 - **Bindings**: the vars of the body of the step and their values.
@@ -174,11 +186,14 @@ not correct gets the status 400.
 | Request | Action |
 |---|---|
 | `GET /` | The page, with the example in the signals |
+| `GET /?bundle={name}&query={query}&input={input}` | The page with the files of a bundle of the catalog |
 | `POST /api/commands/{command}` | `start`, `step_into`, `step_over`, `step_out`, `step_back`, `continue` or `show` |
 | `POST /api/edit` | End the replay, and show the editors |
 | `POST /api/focus/{index}` | Focus a file, or the query (`-1`) |
 | `POST /api/folders/{index}` | Close or open a folder of the explorer |
 | `POST /api/files/add` and `POST /api/files/remove` | Add a module, or remove the file of the editors |
+| `POST /api/bundles/{name}` | Open a bundle of the catalog |
+| `POST /api/examples/{index}` | Copy an example input of the files into the input |
 | `POST /api/breakpoints/{row}` | Set or remove a breakpoint on a line of the focused file |
 | `POST /api/texts/{field}` | Colour the text of an editor (`query`, `editor` or `input`), and mark its parse errors |
 
@@ -302,6 +317,7 @@ a browser in memory that runs the Datastar attributes of the page and sends each
 process. They click the buttons and the line numbers, and examine the current line, the mark of the source text, the
 bindings, the highlighted path in the input and the data, the output document, the result, the query, the rules
 that the rule index skips, a value that the policy made, the explorer with two packages and a data file in a folder,
+a catalog of bundles with the example inputs (`CatalogTest`),
 the colours of the editors and of the code view, a parse error, and
 a replay of a module that the editor changed. The driver runs `data-on:input` but not `data-on:input__debounce.200ms`,
 so a test of the page sees the new colours after the next action, and `DebuggerTest` posts to `/api/texts/{field}`. `ReplayTest` steps through a policy with

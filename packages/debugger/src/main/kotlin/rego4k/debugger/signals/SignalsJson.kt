@@ -17,7 +17,7 @@ import java.time.ZoneId
 // The JSON of the signals, as Datastar sends them in the body of a request and as a `datastar-patch-signals` event
 // gives them to the page:
 //
-// {"files": [{"name": "policy.rego", "text": "package app ..."}], "focus": 0, "editor": "package app ...",
+// {"files": [{"name": "policy.rego", "text": "package app ..."}], "bundle": "", "focus": 0, "editor": "package app ...",
 //  "fileName": "policy.rego", "query": "data.app", "input": "{...}", "closed": [["app"]],
 //  "breakpoints": [{"file": "policy.rego", "row": 7}], "step": 12, "recorded": "{\"time\": ...}"}
 //
@@ -34,6 +34,7 @@ fun readSignals(json: String): Signals {
             val file = obj(f, "a file")
             SourceFile(text(file["name"], "the name of a file"), text(file["text"], "the text of a file"))
         },
+        bundle = text(o["bundle"], "bundle"),
         focus = int(o["focus"], "focus"),
         editor = text(o["editor"], "editor"),
         fileName = text(o["fileName"], "fileName"),
@@ -53,6 +54,7 @@ fun readSignals(json: String): Signals {
 fun writeSignals(signals: Signals): String = JsonWriter.write(
     Obj.of(
         "files" to Arr(signals.files.map { Obj.of("name" to Str(it.name), "text" to Str(it.text)) }),
+        "bundle" to Str(signals.bundle),
         "focus" to Num(signals.focus),
         "editor" to Str(signals.editor),
         "fileName" to Str(signals.fileName),

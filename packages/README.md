@@ -247,7 +247,9 @@ rego4k.debugger             `main`: it starts the debugger with the builtins of 
 ├── components              `DebuggerComponents`: the HTML of each part, and `DefaultComponents` with its stylesheet
 ├── colours                 `Colours`: the tokens and the parse errors of the Rego and the JSON in the editors
 ├── models                  The typed models of the parts of the page, with their actions and fields
-├── signals                 `Signals`: all the state of the page, as Datastar signals, and their JSON
+├── inputs                  `exampleInputs`: the example inputs of the files, from the test rules and the example files
+├── catalogs                `BundleCatalog`: the bundles of the application that the page can open
+├── signals                 `Signals`: all the state of the page, as Datastar signals, and their files and JSON
 ├── replays                 `Replay`: an evaluation to a step, with the recorded provided values and impure calls
 └── recordings              `Recording` and `Snapshot`: the state of an evaluation, from its trace events
 ```

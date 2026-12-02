@@ -1,6 +1,27 @@
 package rego4k.debugger.models
 
 import rego4k.debugger.replays.Command
+import java.net.URLEncoder
+
+// The protocol between the components and the server: the fields of the page and the actions that it sends.
+
+/**
+ * A text field of the page, bound to the Datastar [signal] of the same text (see `rego4k.debugger.signals.Signals`).
+ * A component binds an `input` or a `textarea` to a field with `bind` (see `rego4k.debugger.components`).
+ */
+enum class Field(val signal: String) {
+    /** The query. */
+    QUERY("query"),
+
+    /** The path of the file in the editor, for example `billing/policy.rego`. */
+    FILE_NAME("fileName"),
+
+    /** The text of the file in the editor: a module, or a data file as JSON text. */
+    EDITOR("editor"),
+
+    /** The input document, as JSON text. An empty text is no input. */
+    INPUT("input"),
+}
 
 /**
  * A request of the page to the server: a Datastar `@post` to [path], with all the signals. The response patches the
@@ -19,6 +40,8 @@ class Action private constructor(val path: String, val key: Key? = null) {
         const val FOLDERS = "api/folders"
         const val ADD_MODULE = "api/files/add"
         const val REMOVE_FILE = "api/files/remove"
+        const val BUNDLES = "api/bundles"
+        const val EXAMPLES = "api/examples"
         const val BREAKPOINTS = "api/breakpoints"
         const val TEXTS = "api/texts"
 
@@ -39,6 +62,12 @@ class Action private constructor(val path: String, val key: Key? = null) {
 
         /** Removes the file of the editors. */
         val removeFile = Action(REMOVE_FILE)
+
+        /** Opens the bundle with the [name] of the catalog: its files, a query and an example input. */
+        fun bundle(name: String) = Action("$BUNDLES/${URLEncoder.encode(name, Charsets.UTF_8)}")
+
+        /** Copies the example input [index] into the editor of the input. */
+        fun example(index: Int) = Action("$EXAMPLES/$index")
 
         /** Colours the new text of the [field], and marks its errors. */
         fun text(field: Field) = Action("$TEXTS/${field.signal}")

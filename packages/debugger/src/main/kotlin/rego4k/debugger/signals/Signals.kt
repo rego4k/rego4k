@@ -7,7 +7,8 @@ import rego4k.debugger.replays.Recorded
  * All the state of the page of the debugger, as Datastar signals. The page sends the signals with each request, and the
  * response patches them. The server keeps no state, so any instance of the server can answer any request.
  *
- * - The sources: the [files] (the modules and the data files, as in a bundle), the [query], and the [input] as JSON text.
+ * - The sources: the [files] (the modules, the data files and the example inputs, as in a bundle), the [query], and the
+ *   [input] as JSON text. The [bundle] is the name of the bundle of the catalog that the page opened, or "" if none.
  * - The explorer: the [focus] file, and the folders that the user [closed]. Each other folder is open.
  * - The editors: the page edits the [focus] file in two fields, [fileName] and [editor]. A request saves the fields
  *   into [files] (see [saved]).
@@ -17,6 +18,7 @@ import rego4k.debugger.replays.Recorded
  */
 data class Signals(
     val files: List<SourceFile>,
+    val bundle: String,
     val focus: Int,
     val editor: String,
     val fileName: String,
@@ -68,7 +70,7 @@ data class Signals(
          */
         fun of(files: List<SourceFile>, query: String, input: String): Signals {
             val file = files.firstOrNull() ?: SourceFile("", "")
-            return Signals(files, 0, file.text, file.name, query, input, emptySet(), breakpoints = emptySet(), step = 0, recorded = null)
+            return Signals(files, "", 0, file.text, file.name, query, input, emptySet(), breakpoints = emptySet(), step = 0, recorded = null)
         }
 
         /** The signals of a new page: a policy with the rules `allow` and `deny`, the data, an input and a query. */

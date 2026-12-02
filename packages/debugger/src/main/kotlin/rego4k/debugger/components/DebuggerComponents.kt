@@ -3,6 +3,7 @@ package rego4k.debugger.components
 import kotlinx.html.FlowContent
 import kotlinx.html.HEAD
 import rego4k.debugger.models.Bindings
+import rego4k.debugger.models.Catalog
 import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
@@ -57,10 +58,16 @@ interface DebuggerComponents {
     /** The status line and the notes. */
     fun FlowContent.messages(messages: Messages)
 
+    /** The bundles of the catalog of the application. The page has them only if the debugger has a catalog. */
+    fun FlowContent.catalog(catalog: Catalog)
+
     /** The explorer of the files: the tree of the folders, with the modules and the data files, and in a replay the query. */
     fun FlowContent.explorer(explorer: Explorer)
 
-    /** The editors of the focused file and of the input, before a replay. Make each one with [textEditor]. */
+    /**
+     * The editors of the focused file and of the input, before a replay, with the example inputs. Make each editor with
+     * [textEditor].
+     */
     fun FlowContent.editors(editors: Editors)
 
     /** The coloured spans of the [text] of an editor, in a `pre`, with the marks of the errors. See [textEditor]. */

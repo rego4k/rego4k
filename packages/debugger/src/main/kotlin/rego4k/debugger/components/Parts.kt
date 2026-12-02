@@ -19,6 +19,9 @@ class Parts internal constructor(private val components: DebuggerComponents, pri
 
     fun FlowContent.messages() = with(components) { messages(page.messages) }
 
+    /** The bundles of the catalog, if the debugger has a catalog. */
+    fun FlowContent.catalog() = with(components) { page.catalog?.let { catalog(it) } }
+
     fun FlowContent.explorer() = with(components) { explorer(page.explorer) }
 
     /** The code view in a replay, or the editors while the page edits. */

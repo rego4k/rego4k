@@ -1,17 +1,22 @@
 package rego4k.debugger.pages
 
 import rego4k.builtins.contexts.ZoneData
+import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.colours.jsonLines
 import rego4k.debugger.colours.regoLines
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Binding
+import rego4k.debugger.inputs.exampleInputs
 import rego4k.debugger.models.Bindings
+import rego4k.debugger.models.Catalog
+import rego4k.debugger.models.CatalogRow
 import rego4k.debugger.models.CodeLine
 import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.CommandButton
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
+import rego4k.debugger.models.Example
 import rego4k.debugger.models.Explorer
 import rego4k.debugger.models.ExplorerRow
 import rego4k.debugger.models.FileKind
@@ -40,8 +45,11 @@ import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 
-/** The models of the parts of the page in the [state], with the [colours] of the editors. */
-internal fun pageModel(state: PageState, colours: Colours): PageModel {
+/**
+ * The models of the parts of the page in the [state], with the [colours] of the editors, and the bundles of the
+ * [catalog] if the debugger has one.
+ */
+internal fun pageModel(state: PageState, colours: Colours, catalog: BundleCatalog?): PageModel {
     val replayed = state.replayed
     val snapshot = replayed?.snapshot
     val read = snapshot?.read
@@ -49,6 +57,7 @@ internal fun pageModel(state: PageState, colours: Colours): PageModel {
     return PageModel(
         toolbar = toolbar(state, colours),
         messages = messages(state),
+        catalog = catalog?.let { Catalog(it.bundles().map { b -> CatalogRow(b.name, b.revision, b.hash, b.name == state.signals.bundle, Action.bundle(b.name)) }) },
         explorer = explorer(state.signals),
         editors = state.signals.takeIf { replayed == null }?.let { editors(it, colours) },
         code = replayed?.let { codeView(state) },
@@ -84,15 +93,16 @@ private fun toolbar(state: PageState, colours: Colours): Toolbar {
     )
 }
 
-/** The editors of the focused file and the input. */
+/** The editors of the focused file and the input, with the example inputs of the files. */
 internal fun editors(signals: Signals, colours: Colours) = Editors(
     colours.file(SourceFile(signals.fileName, signals.editor)),
     colours.json(Field.INPUT, "the input", signals.input, readOnly = false),
+    exampleInputs(signals.files).mapIndexed { i, example -> Example(example.name, Action.example(i)) },
 )
 
-/** The coloured text of the [file] in the editor: Rego for a module, JSON for a data file. */
+/** The coloured text of the [file] in the editor: Rego for a module, JSON for a data file and an example input. */
 internal fun Colours.file(file: SourceFile): EditorText =
-    if (file.isData) json(Field.EDITOR, file.name, file.text, readOnly = false) else module(file.name, file.text, readOnly = false)
+    if (file.isModule) module(file.name, file.text, readOnly = false) else json(Field.EDITOR, file.name, file.text, readOnly = false)
 
 private fun messages(state: PageState): Messages {
     val snapshot = state.replayed?.snapshot
@@ -127,7 +137,11 @@ private fun explorer(signals: Signals): Explorer {
             if (open) add(child)
         }
         signals.files.withIndex().filter { it.value.folder == folder }.sortedBy { it.value.name.substringAfterLast('/') }.forEach { (i, file) ->
-            val kind = if (file.isData) FileKind.DATA else FileKind.MODULE
+            val kind = when {
+                file.isData -> FileKind.DATA
+                file.isExample -> FileKind.EXAMPLE
+                else -> FileKind.MODULE
+            }
             rows += FileRow(folder.size, file.name.substringAfterLast('/'), kind, i == signals.focus, Action.focus(i))
         }
     }
@@ -142,7 +156,7 @@ private fun codeView(state: PageState): CodeView {
     val snapshot = state.replayed?.snapshot
     val here = snapshot?.location?.takeIf { it.file == source.name }
     val skipped = (snapshot?.event as? TraceEvent.Index)?.skipped.orEmpty().filterNotNull().filter { it.file == source.name }.map { it.row }.toSet()
-    val coloured = if (source.isData) jsonLines(source.text) else regoLines(source.text)
+    val coloured = if (source.isModule) regoLines(source.text) else jsonLines(source.text)
     return CodeView(
         source.text.split("\n").mapIndexed { i, text ->
             val row = i + 1

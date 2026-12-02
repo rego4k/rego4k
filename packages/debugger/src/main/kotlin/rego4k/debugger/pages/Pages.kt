@@ -11,6 +11,7 @@ import kotlinx.html.script
 import kotlinx.html.stream.createHTML
 import kotlinx.html.title
 import kotlinx.html.unsafe
+import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.DebuggerComponents
 import rego4k.debugger.components.Parts
 import rego4k.debugger.components.colours
@@ -22,11 +23,11 @@ import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.signals.writeSignals
 
 /**
- * The HTML of the page of the debugger, with the [components]. The server makes the frame: the `head` with the Datastar
+ * The HTML of the page of the debugger, with the [components] and the bundles of the [catalog], if there is one. The server makes the frame: the `head` with the Datastar
  * client, the `body` with the signals, and the element with the id [ID] that holds the layout of the components.
  * Each response of an action replaces that element (see [element]).
  */
-internal class Pages(private val components: DebuggerComponents, private val colours: Colours) {
+internal class Pages(private val components: DebuggerComponents, private val colours: Colours, private val catalog: BundleCatalog?) {
     /** The whole page in the [state]. */
     fun document(state: PageState): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
         lang = "en"
@@ -46,7 +47,7 @@ internal class Pages(private val components: DebuggerComponents, private val col
     /** The element with the id [ID] in the [state]. */
     fun element(state: PageState): String = createHTML(prettyPrint = false).div {
         id = ID
-        with(components) { layout(Parts(components, pageModel(state, colours))) }
+        with(components) { layout(Parts(components, pageModel(state, colours, catalog))) }
     }
 
     /**

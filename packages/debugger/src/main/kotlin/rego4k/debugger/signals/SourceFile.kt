@@ -6,29 +6,47 @@ import rego4k.parser.grammar.RegoTokens
 import rego4k.values.Str
 
 /**
- * A file of the page, as in a bundle: its path [name], for example `billing/policy.rego`, and its [text]. A file with
- * the name `data.json` in any directory is a data file (see [isData]). Each other file is a Rego module. The query is a
- * file with the name "", as in the locations of its steps.
+ * A file of the page, as in a bundle: its path [name], for example `billing/policy.rego`, and its [text]. A file is a
+ * data file (see [isData]), an example input (see [isExample]) or a Rego module. The query is a file with the name "",
+ * as in the locations of its steps.
  */
 data class SourceFile(val name: String, val text: String) {
     /** True for a data file: `data.json` in any directory, as in a bundle. */
     val isData: Boolean get() = name.substringAfterLast('/') == DATA_FILE
 
     /**
+     * True for an example input: a JSON file `<name>.input.json` in a directory `examples`, for example
+     * `examples/admin.input.json` or `billing/examples/large.input.json`. OPA ignores such a file in a bundle.
+     */
+    val isExample: Boolean get() = name.split('/').let { it.size >= 2 && it[it.size - 2] == EXAMPLES && it.last().endsWith(EXAMPLE_SUFFIX) }
+
+    /** True for a Rego module: a file that is not a data file and not an example input. */
+    val isModule: Boolean get() = !isData && !isExample
+
+    /** The name of an example input, for example `admin` for `examples/admin.input.json`. */
+    val exampleName: String get() = name.substringAfterLast('/').removeSuffix(EXAMPLE_SUFFIX)
+
+    /**
      * The folder of the file in the explorer of the page: for a data file, the path of its directory, which is its
-     * path in the data document. For a module, the package path. A module with no package that the scanner can read
-     * is at the root.
+     * path in the data document. For an example input, the path of its directory. For a module, the package path. A
+     * module with no package that the scanner can read is at the root.
      *
      * ```text
      * billing/data.json        ["billing"]
      * policy.rego              ["app", "rules"], if the module has `package app.rules`
      * ```
      */
-    val folder: List<String> get() = if (isData) name.split('/').dropLast(1).filter { it.isNotEmpty() } else packagePath(text)
+    val folder: List<String> get() = if (isModule) packagePath(text) else name.split('/').dropLast(1).filter { it.isNotEmpty() }
 
     companion object {
         /** The name of a data file. */
         const val DATA_FILE = "data.json"
+
+        /** The name of the directory of the example inputs. */
+        const val EXAMPLES = "examples"
+
+        /** The end of the name of an example input. */
+        const val EXAMPLE_SUFFIX = ".input.json"
     }
 }
 

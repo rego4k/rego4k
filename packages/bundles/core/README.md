@@ -24,6 +24,10 @@ val policy = bundle.compile(rego)
 val allowed = policy.eval("data.authz.allow", input, bundle.data(rego))
 ```
 
+A bundle can have example inputs: files `<name>.input.json` in a directory `examples`, at any depth, for example
+`billing/examples/large.input.json`. This is a convention of rego4k, and OPA ignores these files. `Bundle.exampleInputs`
+holds them, and the [policy debugger](../../server-debugger/README.md) offers them as inputs.
+
 A bundle can have `policy.wasm` files, as `opa build -t wasm` writes them. rego4k does not run them, but it keeps them,
 and it checks the `wasm` entries of the manifest as OPA does.
 

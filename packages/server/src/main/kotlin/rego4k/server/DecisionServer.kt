@@ -142,7 +142,10 @@ class DecisionServer(
     /** The bundle with the [name] that the server hosts now, or null if the server has no such bundle. */
     fun bundle(name: BundleName): Bundle? = hosted[name]?.policy?.bundle
 
-    private fun list() = BundleList(hosted.values.map { BundleSummary(it.name.value, it.policy.revision, it.policy.hash) })
+    /** The name, the revision and the hash of each bundle that the server hosts now, as `GET /bundles` gives them. */
+    fun bundles(): List<BundleSummary> = hosted.values.map { BundleSummary(it.name.value, it.policy.revision, it.policy.hash) }
+
+    private fun list() = BundleList(bundles())
 
     /** The policy of the bundle with the [name]. If the server has no such bundle, this function throws an [ApiError] (404). */
     private fun policy(name: BundleName) =

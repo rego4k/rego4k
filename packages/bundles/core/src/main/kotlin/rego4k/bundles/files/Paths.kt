@@ -30,3 +30,13 @@ fun isRootFile(path: String, name: String): Boolean {
     if (cleanPath("/$path") != "/$name") throw BundleException("bundle file \"$path\" must be at the bundle root")
     return true
 }
+
+/**
+ * True if [path] is an example input: a file `<name>.input.json` in a directory `examples`, at any depth. For example,
+ * `examples/admin.input.json` and `billing/examples/large.input.json`. This is a convention of rego4k. OPA ignores such
+ * a file. The policy debugger offers each example input as an input of a query.
+ */
+internal fun isExampleInput(path: String): Boolean {
+    val names = path.split('/')
+    return names.size >= 2 && names[names.size - 2] == "examples" && names.last().endsWith(".input.json")
+}

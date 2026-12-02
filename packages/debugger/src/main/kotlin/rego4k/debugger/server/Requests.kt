@@ -3,6 +3,8 @@ package rego4k.debugger.server
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
+import rego4k.debugger.catalogs.BundleCatalog
+import rego4k.debugger.inputs.exampleInputs
 import rego4k.debugger.pages.PageState
 import rego4k.debugger.pages.Replayed
 import rego4k.debugger.recordings.Snapshot
@@ -28,13 +30,13 @@ import rego4k.values.Value
  * A request saves the editors into the files first (see [Signals.saved]). A module that does not compile, or an
  * input or a data file that is not JSON, gives a state with the error. Then the page edits again.
  */
-internal class Requests(private val rego: Rego) {
+internal class Requests(private val rego: Rego, private val catalog: BundleCatalog?) {
     /** Starts a replay ([Command.START]) or continues it with the [command]. While the page edits, only a start has an effect. */
     fun command(signals: Signals, command: Command): PageState {
         val saved = signals.saved()
         if (saved.editing && command != Command.START) return PageState(saved, null, null)
         return try {
-            val modules = saved.files.filterNot { it.isData }
+            val modules = saved.files.filter { it.isModule }
             val query = rego.compile(modules.associate { RegoFileName(it.name) to RegoFile(it.text) }).prepare(saved.query)
             val input = document(saved.input, "the input")
             val data = dataDocument(saved.files)
@@ -55,6 +57,29 @@ internal class Requests(private val rego: Rego) {
 
     /** Ends the replay, and shows the editors. */
     fun edit(signals: Signals) = PageState(editing(signals.saved()), null, null)
+
+    /**
+     * The signals of a new page with the files of the bundle [name] of the catalog, or null if there is no such bundle.
+     * The [query] is the package of the first module if it is null, and the [input] is the first example input of the
+     * files (see [exampleInputs]) if it is null.
+     */
+    fun opened(name: String, query: String?, input: String?): Signals? {
+        val files = catalog?.files(name) ?: return null
+        val packagePath = files.firstOrNull { it.isModule }?.folder.orEmpty()
+        val example = exampleInputs(files).firstOrNull()?.text.orEmpty()
+        return Signals.of(files, query ?: (listOf("data") + packagePath).joinToString("."), input ?: example).copy(bundle = name)
+    }
+
+    /** Opens the bundle [name] of the catalog. If there is no such bundle, the page shows an error. */
+    fun open(signals: Signals, name: String): PageState =
+        opened(name, null, null)?.let { PageState(it, null, null) } ?: PageState(signals.saved(), "The catalog has no bundle $name.", null)
+
+    /** Copies the example input [index] of the files into the input, and edits again. */
+    fun example(signals: Signals, index: Int): PageState {
+        val saved = editing(signals.saved())
+        val example = exampleInputs(saved.files).getOrNull(index) ?: throw IllegalArgumentException("no example input $index")
+        return PageState(saved.copy(input = example.text), null, null)
+    }
 
     /** Focuses the file [index], or the query. */
     fun focus(signals: Signals, index: Int) = command(signals.saved().focused(index), Command.SHOW)

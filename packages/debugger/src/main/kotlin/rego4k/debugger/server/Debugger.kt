@@ -13,6 +13,7 @@ import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Response
+import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.with
 import org.http4k.datastar.DatastarEvent.PatchElements
@@ -23,6 +24,7 @@ import org.http4k.format.KondorJson
 import org.http4k.routing.bind
 import org.http4k.routing.routes
 import rego4k.Rego
+import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.DebuggerComponents
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.components.DefaultComponents
@@ -39,6 +41,11 @@ import rego4k.debugger.signals.writeSignals
  * page. Thus any instance of the server can answer any request, and the server can scale horizontally.
  *
  * - `GET /` is the page with the example (see [page]). `GET /datastar.js` is the Datastar client 1.0.5.
+ * - `GET /?bundle=billing&query=data.billing.allow&input={...}` is the page with the files of the bundle `billing` of the
+ *   [catalog]. Without a query, the query is the package of the first module. Without an input, the input is the first
+ *   example input of the files. If the catalog has no such bundle, the response is 404.
+ * - `POST /api/bundles/{name}`: open a bundle of the catalog. `POST /api/examples/{index}`: copy an example input into
+ *   the input.
  * - The page sends each action to a path relative to its own. Thus an application can serve the debugger below a path,
  *   for example `/debugger/`, if it removes the path from each request.
  * - `POST /api/commands/{command}`: start a replay, or continue it (see [rego4k.debugger.replays.Command]).
@@ -49,11 +56,12 @@ import rego4k.debugger.signals.writeSignals
  * - `GET /openapi.json`: the OpenAPI description of the actions.
  *
  * The [rego] compiles the modules at each action. Give it a `RegoCache`, so that it compiles the same modules only one
- * time. The [components] render the page (see [DebuggerComponents]).
+ * time. The [components] render the page (see [DebuggerComponents]). The [catalog] gives the bundles of the application
+ * that the page can open, for example the bundles of a decision server. Without a catalog, the page shows no bundles.
  */
-class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents()) : HttpHandler {
-    private val requests = Requests(rego)
-    private val pages = Pages(components, Colours(rego))
+class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents(), catalog: BundleCatalog? = null) : HttpHandler {
+    private val requests = Requests(rego, catalog)
+    private val pages = Pages(components, Colours(rego), catalog)
 
     private val actions = contract {
         renderer = OpenApi3(
@@ -91,6 +99,14 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
             summary = "Colour the text of an editor, and mark its parse errors. The response patches only those elements"
             example()
         } bindContract POST to { field -> { request -> Response(OK).with(events of listOf(PatchElements(Element.of(pages.text(signals(request), field))))) } }
+        routes += Action.BUNDLES / bundle meta {
+            summary = "Open a bundle of the catalog: its files, the package of its first module as the query, and its first example input"
+            example()
+        } bindContract POST to { name -> { request -> respond(requests.open(signals(request), name)) } }
+        routes += Action.EXAMPLES / example meta {
+            summary = "Copy an example input of the files into the input"
+            example()
+        } bindContract POST to { index -> { request -> respond(requests.example(signals(request), index)) } }
         routes += Action.BREAKPOINTS / row meta {
             summary = "Set or remove a breakpoint on a line of the source of the tab"
             example()
@@ -98,7 +114,13 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
     }
 
     private val routes = routes(
-        "/" bind GET to { page(Signals.EXAMPLE) },
+        "/" bind GET to { request ->
+            when (val name = bundleName(request)) {
+                null -> page(Signals.EXAMPLE)
+                else -> requests.opened(name, query(request), input(request))?.let(::page)
+                    ?: Response(NOT_FOUND).body("the catalog has no bundle $name")
+            }
+        },
         "/datastar.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(DATASTAR) },
         actions,
     )

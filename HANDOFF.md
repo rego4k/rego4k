@@ -335,7 +335,10 @@ The modules are:
     the data files, as in a bundle), the query, the input, the focused file, the closed folders of the explorer, the
     breakpoints, the current step and the recorded values. Each action sends all the signals.
   - The page is laid out as an IDE (user request, 2026-12-02): an explorer with a tree of the packages (`Explorer`
-    in `models/Sources.kt`) and the focused file in the main pane. Each step focuses the file of the step.
+    in `models/Explorer.kt`) and the focused file in the main pane. Each step focuses the file of the step.
+  - A `BundleCatalog` (`catalogs/`) gives the bundles of an application. `rego4k-server-debugger` gives the bundles of
+    the decision server (`ServerCatalog`). The example inputs (`inputs/`) come from the `with input as` of the test
+    rules, and from the files `examples/<name>.input.json` (`Bundle.exampleInputs`, a convention of rego4k).
   - `replays/`: each request evaluates the query again from the start (`Replay`). A tracer counts the steps, and stops
     the evaluation with an exception (`Paused`) at the step of the command. `Recorded.record` evaluates the query to
     its end one time at the start, with no tracer. It records the time, the local zone, the runtime and the version
