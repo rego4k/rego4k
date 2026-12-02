@@ -259,3 +259,19 @@ cases:
   query: 'x := [base64.encode(strings.render_template(hex.decode("ff7b7b2e617d7d"), {"a": "x"})), base64.encode(strings.render_template(concat("", ["{{\"", hex.decode("ff"), "\"}}"]), {}))]'
   want_result:
   - x: ["/3g=", "77+9"]
+- note: "bytes/split reads the sequences of 1 and 2 bytes as Go's utf8 package does"
+  query: 'x := [concat(" ", [hex.encode(s) | some s in split(hex.decode(h), "")]) | some h in ["7f", "80", "bf", "c080", "c1bf", "c280", "dfbf", "c27f", "c2c0", "c2", "df"]]'
+  want_result:
+  - x: ["7f", "80", "bf", "c0 80", "c1 bf", "c280", "dfbf", "c2 7f", "c2 c0", "c2", "df"]
+- note: "bytes/split reads the sequences of 3 bytes as Go's utf8 package does, without overlong forms and surrogates"
+  query: 'x := [concat(" ", [hex.encode(s) | some s in split(hex.decode(h), "")]) | some h in ["e0a080", "e0bfbf", "e09f80", "e0c080", "e0a07f", "e0a0c0", "e0a0", "e0", "e1807f", "e180c0", "e17f80", "e1c080", "e180", "ec8080", "ed8080", "ed9fbf", "eda080", "edbfbf", "ed807f", "ed80", "ee8080", "efbfbf", "efc080", "efbf7f", "efbf"]]'
+  want_result:
+  - x: ["e0a080", "e0bfbf", "e0 9f 80", "e0 c0 80", "e0 a0 7f", "e0 a0 c0", "e0 a0", "e0", "e1 80 7f", "e1 80 c0", "e1 7f 80", "e1 c0 80", "e1 80", "ec8080", "ed8080", "ed9fbf", "ed a0 80", "ed bf bf", "ed 80 7f", "ed 80", "ee8080", "efbfbf", "ef c0 80", "ef bf 7f", "ef bf"]
+- note: "bytes/split reads the sequences of 4 bytes as Go's utf8 package does, without overlong forms and code points above U+10FFFF"
+  query: 'x := [concat(" ", [hex.encode(s) | some s in split(hex.decode(h), "")]) | some h in ["f0908080", "f0bfbfbf", "f08fbfbf", "f0c08080", "f090807f", "f09080c0", "f0907f80", "f090c080", "f09080", "f090", "f1808080", "f3bfbfbf", "f17f8080", "f1c08080", "f1807f80", "f180c080", "f180807f", "f18080c0", "f18080", "f4808080", "f48fbfbf", "f4908080", "f47f8080", "f4807f80", "f480807f", "f48080", "f5808080", "f8808080", "ff"]]'
+  want_result:
+  - x: ["f0908080", "f0bfbfbf", "f0 8f bf bf", "f0 c0 80 80", "f0 90 80 7f", "f0 90 80 c0", "f0 90 7f 80", "f0 90 c0 80", "f0 90 80", "f0 90", "f1808080", "f3bfbfbf", "f1 7f 80 80", "f1 c0 80 80", "f1 80 7f 80", "f1 80 c0 80", "f1 80 80 7f", "f1 80 80 c0", "f1 80 80", "f4808080", "f48fbfbf", "f4 90 80 80", "f4 7f 80 80", "f4 80 7f 80", "f4 80 80 7f", "f4 80 80", "f5 80 80 80", "f8 80 80 80", "ff"]
+- note: "bytes/a valid UTF-8 sequence is the text of its code point"
+  query: 'x := [hex.decode("c280") == "\u0080", hex.decode("dfbf") == "\u07ff", hex.decode("e0a080") == "\u0800", hex.decode("e1bfbf") == "\u1fff", hex.decode("ed9fbf") == "\ud7ff", hex.decode("ee8080") == "\ue000", hex.decode("efbfbf") == "\uffff", hex.decode("f0908080") == "\ud800\udc00", hex.decode("f1808080") == "\ud8c0\udc00", hex.decode("f3bfbfbf") == "\udbbf\udfff", hex.decode("f48fbfbf") == "\udbff\udfff"]'
+  want_result:
+  - x: [true, true, true, true, true, true, true, true, true, true, true]
