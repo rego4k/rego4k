@@ -18,8 +18,8 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
 import rego4k.debugger.replays.Breakpoint
-import rego4k.debugger.signals.ModuleSource
 import rego4k.debugger.signals.Signals
+import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.signals.readSignals
 import rego4k.debugger.signals.writeSignals
 import rego4k.stdlib.stdlib
@@ -37,7 +37,7 @@ class DebuggerTest {
     fun `a start pauses at the first step, and records the provided values`() {
         val (signals, html) = post("/api/commands/start", Signals.EXAMPLE)
         assertEquals(1, signals.step)
-        assertEquals(Signals.QUERY_TAB, signals.tab)
+        assertEquals(Signals.QUERY, signals.focus)
         assertNotNull(signals.recorded)
         assertTrue(html.startsWith("""<div id="debugger">""")) { html }
         assertTrue(html.contains("Paused at step 1: Enter query")) { html }
@@ -73,16 +73,25 @@ class DebuggerTest {
     }
 
     @Test
-    fun `while the page edits, a step has no effect, and a tab saves the editors into the module`() {
+    fun `while the page edits, a step has no effect, and a focus saves the editors into the file`() {
         val edited = Signals.EXAMPLE.copy(editor = "package other\n")
         val stepped = post("/api/commands/step_into", edited).first
         assertEquals(0, stepped.step)
-        assertEquals(listOf(ModuleSource("policy.rego", "package other\n")), stepped.modules)
-        val added = post("/api/modules/add", edited).first
-        assertEquals(listOf(ModuleSource("policy.rego", "package other\n"), ModuleSource("module2.rego", "package app\n")), added.modules)
-        assertEquals(1, added.tab)
+        val policy = SourceFile("policy.rego", "package other\n")
+        assertEquals(listOf(policy, Signals.EXAMPLE.files[1]), stepped.files)
+        val added = post("/api/files/add", edited).first
+        assertEquals(listOf(policy, Signals.EXAMPLE.files[1], SourceFile("module3.rego", "package app\n")), added.files)
+        assertEquals(2, added.focus)
         assertEquals("package app\n", added.editor)
-        assertEquals("package other\n", post("/api/tabs/0", added).first.editor)
+        assertEquals("package other\n", post("/api/focus/0", added).first.editor)
+        assertEquals(listOf(policy, Signals.EXAMPLE.files[1]), post("/api/files/remove", added).first.files)
+    }
+
+    @Test
+    fun `a folder of the explorer closes and opens again`() {
+        val closed = post("/api/folders/0", Signals.EXAMPLE).first
+        assertEquals(setOf(listOf("app")), closed.closed)
+        assertEquals(emptySet<List<String>>(), post("/api/folders/0", closed).first.closed)
     }
 
     @Test
@@ -103,7 +112,7 @@ class DebuggerTest {
         assertTrue(html.startsWith("""<div class="colours" id="colours-editor"""")) { html }
         assertTrue(html.contains("""<span class="tok-keyword">package</span>""")) { html }
         assertTrue(html.contains("""id="errors-editor"""") && html.contains("rego_parse_error")) { html }
-        assertEquals(NOT_FOUND, debugger(Request(POST, "/api/texts/moduleName").body(writeSignals(Signals.EXAMPLE))).status)
+        assertEquals(NOT_FOUND, debugger(Request(POST, "/api/texts/fileName").body(writeSignals(Signals.EXAMPLE))).status)
     }
 
     @Test
@@ -122,7 +131,7 @@ class DebuggerTest {
         assertEquals(OK, datastar.status)
         assertTrue(datastar.bodyString().startsWith("// Datastar v1.0.5"))
         val openApi = debugger(Request(GET, "/openapi.json")).bodyString()
-        for (path in listOf("/api/commands/{command}", "/api/edit", "/api/texts/{field}", "/api/tabs/{index}", "/api/modules/add", "/api/modules/remove", "/api/breakpoints/{row}")) {
+        for (path in listOf("/api/commands/{command}", "/api/edit", "/api/texts/{field}", "/api/focus/{index}", "/api/folders/{index}", "/api/files/add", "/api/files/remove", "/api/breakpoints/{row}")) {
             assertTrue(openApi.contains("\"$path\"")) { "$path is not in $openApi" }
         }
     }

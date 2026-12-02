@@ -19,12 +19,12 @@ class PageTest {
     private val page = DebuggerPage(Debugger(Rego(Builtins.stdlib, cache = RegoCache())))
 
     @Test
-    fun `the page edits the example, and a start pauses at the first step in the query tab`() {
+    fun `the page edits the example, and a start pauses at the first step in the query`() {
         assertEquals("Write a policy, an input and a query. Then click Debug.", page.status())
-        assertEquals(listOf("policy.rego", "+"), page.texts("#tabs button"))
+        assertEquals(listOf("app", "policy.rego", "data.json"), page.texts("#explorer li"))
         page.debug(POLICY, "x := data.app.allow")
         assertEquals("Paused at step 1: Enter query", page.status())
-        assertEquals("Query", page.texts("#tabs .active").single())
+        assertEquals("Query", page.texts("#explorer .focused").single())
         assertFalse(page.enabled("step_back"))
         page.click("step_into")
         assertEquals("1", page.texts("#code .current .number").single())
@@ -34,7 +34,7 @@ class PageTest {
     @Test
     fun `the page pauses at a breakpoint, and shows the line, the bindings and the read in the input`() {
         page.debug(POLICY, "x := data.app.allow")
-        page.tab("policy.rego")
+        page.focus("policy.rego")
         page.toggleBreakpoint(7)
         assertEquals(listOf("7"), page.texts("#code .breakpoint .number"))
 
@@ -90,7 +90,7 @@ class PageTest {
         page.click("edit")
         assertEquals("Write a policy, an input and a query. Then click Debug.", page.status())
         assertTrue(page.text("editor").contains("default allow := false")) { page.text("editor") }
-        assertEquals(listOf("policy.rego", "+"), page.texts("#tabs button"))
+        assertEquals(listOf("app", "policy.rego", "data.json"), page.texts("#explorer li"))
     }
 
     @Test
@@ -119,7 +119,7 @@ class PageTest {
     @Test
     fun `the editors colour the module, the query and the documents, and mark a parse error`() {
         page.write("package app\n\n# a rule\nallow if input.n > 1\n", "data.app.allow")
-        page.tab("policy.rego")
+        page.focus("policy.rego")
         assertEquals(listOf("package", "if"), page.texts("#colours-editor .tok-keyword"))
         assertEquals(listOf("# a rule"), page.texts("#colours-editor .tok-comment"))
         assertEquals(listOf("1"), page.texts("#colours-editor .tok-number"))
@@ -128,7 +128,7 @@ class PageTest {
         assertEquals(emptyList<String>(), page.texts("#errors-editor .text-error"))
 
         page.type("editor", "package app\n\nallow if {\n")
-        page.tab("policy.rego")
+        page.focus("policy.rego")
         assertEquals(1, page.texts("#colours-editor .tok-error").size)
         assertTrue(page.text("errors-editor").contains("rego_parse_error")) { page.text("errors-editor") }
     }
@@ -136,7 +136,7 @@ class PageTest {
     @Test
     fun `the code view colours the source, and keeps the mark of the step and the breakpoints`() {
         page.debug(POLICY, "x := data.app.allow")
-        page.tab("policy.rego")
+        page.focus("policy.rego")
         page.toggleBreakpoint(7)
         page.click("continue")
         assertEquals(listOf("package", "default", "false", "if", "some", "in", "in", "contains"), page.texts("#code .tok-keyword").take(8))
@@ -149,22 +149,46 @@ class PageTest {
     @Test
     fun `the page steps through a policy that the editor changed`() {
         page.write(POLICY.replace("role in data.admins", "role == \"dev\""), "x := data.app.allow")
-        page.tab("policy.rego")
+        page.focus("policy.rego")
         page.click("start")
         page.clickUntil("step_into", "Enter expr policy.rego:7")
         assertEquals("role == \"dev\"", page.texts("#code .mark").single())
     }
 
     @Test
-    fun `two modules have a tab each`() {
-        page.write(POLICY, "x := data.lib.y")
+    fun `the explorer shows the packages as folders, and the step goes into the file of the step`() {
+        page.write(POLICY.replace("role in data.admins", "data.lib.admin(role)"), "x := data.app.allow")
         page.click("add-module")
-        assertEquals(listOf("policy.rego", "module2.rego", "+", "−"), page.texts("#tabs button"))
-        page.type("module-name", "lib.rego")
-        page.type("editor", "package lib\n\ny := 1\n")
+        assertEquals(listOf("app", "module3.rego", "policy.rego", "data.json"), page.texts("#explorer li"))
+        page.type("file-name", "lib/admins.rego")
+        page.type("editor", "package lib\n\nadmin(role) if role in data.admins\n")
+        page.focus("policy.rego")
+        assertEquals(listOf("app", "policy.rego", "lib", "admins.rego", "data.json"), page.texts("#explorer li"))
+
+        page.folder("lib")
+        assertEquals(listOf("app", "policy.rego", "lib", "data.json"), page.texts("#explorer li"))
         page.click("start")
-        assertEquals(listOf("policy.rego", "lib.rego", "Query"), page.texts("#tabs button"))
+        assertEquals(listOf("Query", "app", "policy.rego", "lib", "data.json"), page.texts("#explorer li"))
+        page.clickUntil("step_into", "Enter function lib/admins.rego")
+        assertEquals("admins.rego", page.texts("#explorer .focused").single())
+        assertEquals(listOf("Query", "app", "policy.rego", "lib", "admins.rego", "data.json"), page.texts("#explorer li"))
+        assertEquals("3", page.texts("#code .current .number").single())
+
+        page.focus("data.json")
+        assertEquals(listOf("\"admins\"", "\"admin\""), page.texts("#code .tok-string"))
         page.click("continue")
-        assertTrue(page.text("result").contains("\"x\": 1")) { page.text("result") }
+        assertTrue(page.text("result").contains("\"x\": true")) { page.text("result") }
+    }
+
+    @Test
+    fun `a data file in a folder is data at the path of the folder`() {
+        page.write(POLICY, "x := data.billing.limit")
+        page.click("add-module")
+        page.type("file-name", "billing/data.json")
+        page.type("editor", "{\"limit\": 100}")
+        page.click("start")
+        assertEquals(listOf("Query", "app", "policy.rego", "billing", "data.json", "data.json"), page.texts("#explorer li"))
+        page.click("continue")
+        assertTrue(page.text("result").contains("\"x\": 100")) { page.text("result") }
     }
 }

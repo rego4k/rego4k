@@ -71,7 +71,7 @@ class BrowserTest {
     @Test
     fun `a screenshot of the example at a breakpoint`() {
         key("Enter", ctrl = true)
-        click("[...document.querySelectorAll('#tabs button')].find((b) => b.textContent === 'policy.rego')")
+        click("[...document.querySelectorAll('#explorer .file')].find((f) => f.textContent === 'policy.rego')")
         click("document.querySelectorAll('#code .number')[11]")
         key("F8")
         key("F11")

@@ -42,8 +42,8 @@ import rego4k.debugger.signals.writeSignals
  * - The page sends each action to a path relative to its own. Thus an application can serve the debugger below a path,
  *   for example `/debugger/`, if it removes the path from each request.
  * - `POST /api/commands/{command}`: start a replay, or continue it (see [rego4k.debugger.replays.Command]).
- * - `POST /api/edit`, `POST /api/tabs/{index}`, `POST /api/modules/add`, `POST /api/modules/remove` and
- *   `POST /api/breakpoints/{row}`: the other actions of the page (see [Action]).
+ * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/files/add`,
+ *   `POST /api/files/remove` and `POST /api/breakpoints/{row}`: the other actions of the page (see [Action]).
  * - `POST /api/texts/{field}`: the colours and the parse errors of the text of an editor, after a change of the text.
  *   The response patches only these elements, and not the signals, so that it cannot change the text of the editor.
  * - `GET /openapi.json`: the OpenAPI description of the actions.
@@ -71,18 +71,22 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
             summary = "End the replay, and show the editors"
             example()
         } bindContract POST to { request -> respond(requests.edit(signals(request))) }
-        routes += Action.TABS / tab meta {
-            summary = "Show the source of a tab"
+        routes += Action.FOCUS / file meta {
+            summary = "Focus a file, or the query"
             example()
-        } bindContract POST to { index -> { request -> respond(requests.tab(signals(request), index)) } }
+        } bindContract POST to { index -> { request -> respond(requests.focus(signals(request), index)) } }
+        routes += Action.FOLDERS / folder meta {
+            summary = "Open or close a folder of the explorer"
+            example()
+        } bindContract POST to { index -> { request -> respond(requests.folder(signals(request), index)) } }
         routes += Action.ADD_MODULE meta {
             summary = "Add a module"
             example()
         } bindContract POST to { request -> respond(requests.addModule(signals(request))) }
-        routes += Action.REMOVE_MODULE meta {
-            summary = "Remove the module of the editors"
+        routes += Action.REMOVE_FILE meta {
+            summary = "Remove the file of the editors"
             example()
-        } bindContract POST to { request -> respond(requests.removeModule(signals(request))) }
+        } bindContract POST to { request -> respond(requests.removeFile(signals(request))) }
         routes += Action.TEXTS / text meta {
             summary = "Colour the text of an editor, and mark its parse errors. The response patches only those elements"
             example()
@@ -103,7 +107,7 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
 
     /**
      * The page with the [signals], for example from [Signals.of]. An application gives it at the path of the debugger,
-     * to start the debugger with its own modules, query and documents.
+     * to start the debugger with its own files, query and input.
      */
     fun page(signals: Signals): Response =
         Response(OK).header("Content-Type", "text/html; charset=utf-8").body(pages.document(PageState(signals, null, null)))
@@ -119,10 +123,10 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
 
     /**
      * The example of the body and of the response of each action, for the OpenAPI description. The example has a
-     * breakpoint, because the description cannot make the schema of an empty array.
+     * breakpoint and a closed folder, because the description cannot make the schema of an empty array.
      */
     private fun RouteMetaDsl.example() {
-        val example = Signals.EXAMPLE.copy(breakpoints = setOf(Breakpoint("policy.rego", 7)))
+        val example = Signals.EXAMPLE.copy(breakpoints = setOf(Breakpoint("policy.rego", 7)), closed = setOf(listOf("app")))
         receiving(signals to example)
         returning(OK, events to listOf(PatchSignals(Signal.of(writeSignals(example))), PatchElements(Element.of("""<div id="debugger">...</div>"""))))
     }

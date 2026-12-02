@@ -1,15 +1,46 @@
 package rego4k.debugger.models
 
 /**
- * The tabs of the sources: one for each module, and in a replay one for the query. While the page edits, [add] adds a
- * module and [remove] removes the module of the editors. Else they are null.
+ * The explorer of the files, as in an IDE: a tree of folders with the files in them, in [rows] from the top down. A
+ * module is in the folder of its package, and a data file in the folder of its path in the data document. In a replay,
+ * the first row is the query. While the page edits, [add] adds a module and [remove] removes the focused file. Else
+ * they are null.
+ *
+ * ```text
+ * app/                   FolderRow, depth 0
+ *   policy.rego          FileRow, depth 1: package app
+ * billing/               FolderRow, depth 0
+ *   data.json            FileRow, depth 1: data.billing
+ * data.json              FileRow, depth 0: data
+ * ```
  */
-class Tabs(val tabs: List<Tab>, val add: Action?, val remove: Action?)
+class Explorer(val rows: List<ExplorerRow>, val add: Action?, val remove: Action?)
 
-/** A tab with the file [name] of its source. The [active] tab shows its source. [select] shows the source of the tab. */
-class Tab(val name: String, val active: Boolean, val select: Action)
+/** A row of an [Explorer], at its [depth] in the tree, with its [name]. */
+sealed interface ExplorerRow {
+    val depth: Int
+    val name: String
+}
 
-/** The source of the active tab in a replay, as code with line numbers. */
+/** A folder: a part of a package path. If it is [open], the rows of its folders and its files come below it. */
+class FolderRow(override val depth: Int, override val name: String, val open: Boolean, val toggle: Action) : ExplorerRow
+
+/** A file of the [kind], with the last part of its path as its [name]. The [focused] file shows in the main pane. */
+class FileRow(override val depth: Int, override val name: String, val kind: FileKind, val focused: Boolean, val focus: Action) : ExplorerRow
+
+/** The kind of a file of the [Explorer]. */
+enum class FileKind {
+    /** A Rego module. */
+    MODULE,
+
+    /** A data file, `data.json`. */
+    DATA,
+
+    /** The query, in a replay. */
+    QUERY,
+}
+
+/** The source of the focused file in a replay, as code with line numbers. */
 class CodeView(val lines: List<CodeLine>)
 
 /**
@@ -30,8 +61,8 @@ class CodeLine(
     val toggle: Action,
 )
 
-/** The editors before a replay: the [module] of the tab, the [input] and the [data]. */
-class Editors(val module: EditorText, val input: EditorText, val data: EditorText)
+/** The editors before a replay: the focused [file] (a module or a data file) and the [input]. */
+class Editors(val file: EditorText, val input: EditorText)
 
 /**
  * The text of an editor of the [field], in [spans] with the classes of their tokens, and the [errors] of the text, for

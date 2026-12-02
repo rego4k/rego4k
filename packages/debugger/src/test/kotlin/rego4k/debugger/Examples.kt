@@ -4,9 +4,8 @@ import rego4k.debugger.signals.Signals
 
 // The policies and the documents of the tests of the debugger. The first policy is the example of the page.
 
-internal val POLICY = Signals.EXAMPLE.modules.single().text
+internal val POLICY = Signals.EXAMPLE.files.first().text
 internal val INPUT = Signals.EXAMPLE.input
-internal val DATA = Signals.EXAMPLE.data
 
 /** Two rules that the rule index can tell apart by `input.user.roles[0]`. */
 internal val INDEXED = """

@@ -10,7 +10,9 @@ import kotlinx.html.header
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
+import kotlinx.html.li
 import kotlinx.html.main
+import kotlinx.html.nav
 import kotlinx.html.pre
 import kotlinx.html.section
 import kotlinx.html.span
@@ -19,19 +21,22 @@ import kotlinx.html.style
 import kotlinx.html.table
 import kotlinx.html.td
 import kotlinx.html.title
+import kotlinx.html.ul
 import kotlinx.html.tr
 import kotlinx.html.unsafe
 import rego4k.debugger.models.Bindings
 import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
+import rego4k.debugger.models.Explorer
+import rego4k.debugger.models.FileRow
+import rego4k.debugger.models.FolderRow
 import rego4k.debugger.models.Field
 import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
 import rego4k.debugger.models.Messages
 import rego4k.debugger.models.Span
 import rego4k.debugger.models.StepPanel
-import rego4k.debugger.models.Tabs
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
 
@@ -55,10 +60,8 @@ open class DefaultComponents : DebuggerComponents {
         }
         messages()
         main {
-            section("sources") {
-                tabs()
-                source()
-            }
+            nav("explorer") { explorer() }
+            section("sources") { source() }
             section("panels") {
                 panel("Step") { step() }
                 panel("Bindings") { bindings() }
@@ -100,29 +103,38 @@ open class DefaultComponents : DebuggerComponents {
         for (note in messages.notes) div("status note") { +note }
     }
 
-    override fun FlowContent.tabs(tabs: Tabs) {
-        div("tabs") {
-            id = "tabs"
-            for (tab in tabs.tabs) {
-                button(classes = if (tab.active) "active" else null) {
-                    on(tab.select)
-                    +tab.name
+    override fun FlowContent.explorer(explorer: Explorer) {
+        div("tree-actions") {
+            explorer.add?.let { add -> button { id = "add-module"; title = "Add a module"; on(add); +"+ Module" } }
+            explorer.remove?.let { remove -> button { id = "remove-file"; title = "Remove this file"; on(remove); +"− Remove" } }
+        }
+        ul("files") {
+            id = "explorer"
+            for (row in explorer.rows) {
+                val classes = when (row) {
+                    is FolderRow -> listOfNotNull("folder", "open".takeIf { row.open })
+                    is FileRow -> listOfNotNull("file", row.kind.name.lowercase(), "focused".takeIf { row.focused })
+                }
+                li(classes.joinToString(" ")) {
+                    style = "padding-left: calc(8px + ${row.depth}em)"
+                    when (row) {
+                        is FolderRow -> { title = if (row.open) "Close the folder" else "Open the folder"; on(row.toggle) }
+                        is FileRow -> on(row.focus)
+                    }
+                    +row.name
                 }
             }
-            tabs.add?.let { add -> button { id = "add-module"; title = "Add a module"; on(add); +"+" } }
-            tabs.remove?.let { remove -> button { id = "remove-module"; title = "Remove this module"; on(remove); +"−" } }
         }
     }
 
     override fun FlowContent.editors(editors: Editors) {
         label("name") {
-            +"Module "
-            input { id = "module-name"; spellCheck = false; bind(Field.MODULE_NAME) }
+            +"File "
+            input { id = "file-name"; spellCheck = false; bind(Field.FILE_NAME) }
         }
-        div("module") { textEditor(this@DefaultComponents, editors.module) }
+        div("module") { textEditor(this@DefaultComponents, editors.file) }
         div("documents") {
             div { span("label") { +"Input (JSON)" }; textEditor(this@DefaultComponents, editors.input) }
-            div { span("label") { +"Data (JSON)" }; textEditor(this@DefaultComponents, editors.data) }
         }
     }
 

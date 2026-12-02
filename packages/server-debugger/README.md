@@ -15,7 +15,7 @@ server.withDebugger("/debugger").asServer(SunHttp(8181)).start()
 - `GET /debugger/` is the page of the debugger with its example. `GET /debugger` redirects to it, because the page
   sends each action to a path relative to its own URL.
 - `GET /debugger/?bundle=billing&query=x%20%3A%3D%20data.billing.allow&input=%7B%22amount%22%3A%205%7D` is the page
-  with the modules and the data of the bundle `billing` of the server, the query `x := data.billing.allow` and the input
+  with the modules and the data files of the bundle `billing` of the server (a YAML data file shows as JSON), the query `x := data.billing.allow` and the input
   `{"amount": 5}`. Without a query, the query is `data`. A bundle that the server does not have gives 404. A name that
   is not a `BundleName` gives 400.
 - The other requests go to the server.

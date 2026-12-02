@@ -54,7 +54,7 @@ class ComponentsTest {
         page.click("plain-step_into")
         assertEquals("Paused at step 2: Enter expr x := data.app.allow", page.text("plain-status"))
         assertEquals(listOf("x := data.app.allow"), page.texts("#plain-code .here"))
-        page.tab("policy.rego")
+        page.focus("policy.rego")
         page.driver.findElements(By.cssSelector("#plain-code li"))[6].click()
         page.click("plain-continue")
         assertEquals(listOf("role in data.admins"), page.texts("#plain-code .here").map { it.trim() })

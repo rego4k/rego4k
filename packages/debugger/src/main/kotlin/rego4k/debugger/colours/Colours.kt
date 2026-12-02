@@ -28,13 +28,13 @@ internal class Colours(private val rego: Rego) {
     fun query(text: String, readOnly: Boolean): EditorText =
         rego(Field.QUERY, text, readOnly, errors { RegoParser.parseQuery(text) })
 
-    /** The coloured JSON [text] of the [field] (the input or the data), and the error if it is not JSON. */
-    fun json(field: Field, text: String, readOnly: Boolean): EditorText {
+    /** The coloured JSON [text] of the [field] (the input or a data file) with the [name], and the error if it is not JSON. */
+    fun json(field: Field, name: String, text: String, readOnly: Boolean): EditorText {
         val error = try {
             if (text.isNotBlank()) JsonReader.parse(text)
             null
         } catch (e: JsonReader.JsonError) {
-            "${field.signal} is not JSON: ${e.message}"
+            "$name is not JSON: ${e.message}"
         }
         val spans = spans(text, jsonTokens(text), emptyMap())
         return EditorText(field, spans, listOfNotNull(error), readOnly)
@@ -52,9 +52,14 @@ internal class Colours(private val rego: Rego) {
  * The coloured lines of the Rego [text], with no errors: one list of spans for each line. A token on more than one line,
  * for example a raw string, has a span on each of its lines. The code view of a replay shows these lines.
  */
-internal fun regoLines(text: String): List<List<Span>> {
+internal fun regoLines(text: String): List<List<Span>> = lines(text, regoTokens(text))
+
+/** The coloured lines of the JSON [text], with no errors, as [regoLines] gives them for Rego. */
+internal fun jsonLines(text: String): List<List<Span>> = lines(text, jsonTokens(text))
+
+private fun lines(text: String, tokens: List<Token>): List<List<Span>> {
     val lines = mutableListOf(ArrayList<Span>())
-    for (span in spans(text, regoTokens(text), emptyMap())) {
+    for (span in spans(text, tokens, emptyMap())) {
         span.text.split("\n").forEachIndexed { i, part ->
             if (i > 0) lines += ArrayList<Span>()
             if (part.isNotEmpty()) lines.last() += Span(part, span.token, null)

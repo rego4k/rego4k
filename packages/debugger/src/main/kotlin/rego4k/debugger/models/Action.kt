@@ -15,9 +15,10 @@ class Action private constructor(val path: String, val key: Key? = null) {
         /** The paths of the routes of the actions, relative to the page. */
         const val COMMANDS = "api/commands"
         const val EDIT = "api/edit"
-        const val TABS = "api/tabs"
-        const val ADD_MODULE = "api/modules/add"
-        const val REMOVE_MODULE = "api/modules/remove"
+        const val FOCUS = "api/focus"
+        const val FOLDERS = "api/folders"
+        const val ADD_MODULE = "api/files/add"
+        const val REMOVE_FILE = "api/files/remove"
         const val BREAKPOINTS = "api/breakpoints"
         const val TEXTS = "api/texts"
 
@@ -27,14 +28,17 @@ class Action private constructor(val path: String, val key: Key? = null) {
         /** Goes back to the editors. */
         val edit = Action(EDIT)
 
-        /** Shows the source of the tab [index]: a module, or the query (`-1`). */
-        fun tab(index: Int) = Action("$TABS/$index")
+        /** Focuses the file [index]: a module, a data file, or the query (`-1`). */
+        fun focus(index: Int) = Action("$FOCUS/$index")
 
-        /** Adds a module, and shows it in the editors. */
+        /** Opens the folder [index] of the explorer if it is closed, or closes it if it is open. */
+        fun folder(index: Int) = Action("$FOLDERS/$index")
+
+        /** Adds a module, and focuses it in the editors. */
         val addModule = Action(ADD_MODULE)
 
-        /** Removes the module of the editors. */
-        val removeModule = Action(REMOVE_MODULE)
+        /** Removes the file of the editors. */
+        val removeFile = Action(REMOVE_FILE)
 
         /** Colours the new text of the [field], and marks its errors. */
         fun text(field: Field) = Action("$TEXTS/${field.signal}")

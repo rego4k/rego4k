@@ -28,11 +28,14 @@ internal val command = Path.map(
     Command::pathName,
 ).of("command", "The command: ${Command.entries.joinToString(", ") { it.pathName }}")
 
-/** The index of a tab in the path: a module, or -1 for the query. */
-internal val tab = Path.int().of("index", "The index of a module, or ${Signals.QUERY_TAB} for the query")
+/** The index of a file in the path, or -1 for the query. */
+internal val file = Path.int().of("index", "The index of a file, or ${Signals.QUERY} for the query")
+
+/** The index of a folder of the explorer in the path. */
+internal val folder = Path.int().of("index", "The index of a folder of the explorer, in the order of the paths of the folders")
 
 /** The fields with colours. */
-private val COLOURED = listOf(Field.QUERY, Field.EDITOR, Field.INPUT, Field.DATA)
+private val COLOURED = listOf(Field.QUERY, Field.EDITOR, Field.INPUT)
 
 /** A field with colours in the path, for example `editor`: the query, the module of the editor, the input or the data. */
 internal val text = Path.map(

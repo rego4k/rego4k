@@ -10,8 +10,8 @@ import org.http4k.core.then
 import org.http4k.filter.ServerFilters
 import org.http4k.lens.Query
 import rego4k.debugger.server.Debugger
-import rego4k.debugger.signals.ModuleSource
 import rego4k.debugger.signals.Signals
+import rego4k.debugger.signals.SourceFile
 import rego4k.decisions.bundles.BundleName
 import rego4k.encodings.JsonWriter
 import rego4k.server.DecisionServer
@@ -45,8 +45,12 @@ fun DecisionServer.withDebugger(path: String = "/debugger"): HttpHandler {
 /** The page of the debugger with the modules and the data of the bundle with the [name], and the query and the input of the [request]. */
 private fun DecisionServer.page(debugger: Debugger, name: BundleName, request: Request): Response {
     val bundle = bundle(name) ?: return Response(NOT_FOUND).body("the server has no bundle $name")
-    val modules = bundle.modules.map { (file, module) -> ModuleSource(file.value, module.source) }
-    return debugger.page(Signals.of(modules, query(request) ?: "data", input(request).orEmpty(), JsonWriter.write(bundle.data(rego)).toString()))
+    val modules = bundle.modules.map { (file, module) -> SourceFile(file.value, module.source) }
+    // A data file of YAML is a data file of JSON in the debugger, at the same path.
+    val dataFiles = bundle.dataFiles.flatMap { (name, files) ->
+        files.map { SourceFile(name.value.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" } + SourceFile.DATA_FILE, JsonWriter.write(it.document(name, rego)).toString()) }
+    }
+    return debugger.page(Signals.of(modules + dataFiles, query(request) ?: "data", input(request).orEmpty()))
 }
 
 /** The name of the bundle of a page. */

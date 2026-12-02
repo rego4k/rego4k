@@ -1,0 +1,60 @@
+package rego4k.debugger.signals
+
+import rego4k.encodings.JsonReader
+import rego4k.parser.grammar.RegoTokenKind
+import rego4k.parser.grammar.RegoTokens
+import rego4k.values.Str
+
+/**
+ * A file of the page, as in a bundle: its path [name], for example `billing/policy.rego`, and its [text]. A file with
+ * the name `data.json` in any directory is a data file (see [isData]). Each other file is a Rego module. The query is a
+ * file with the name "", as in the locations of its steps.
+ */
+data class SourceFile(val name: String, val text: String) {
+    /** True for a data file: `data.json` in any directory, as in a bundle. */
+    val isData: Boolean get() = name.substringAfterLast('/') == DATA_FILE
+
+    /**
+     * The folder of the file in the explorer of the page: for a data file, the path of its directory, which is its
+     * path in the data document. For a module, the package path. A module with no package that the scanner can read
+     * is at the root.
+     *
+     * ```text
+     * billing/data.json        ["billing"]
+     * policy.rego              ["app", "rules"], if the module has `package app.rules`
+     * ```
+     */
+    val folder: List<String> get() = if (isData) name.split('/').dropLast(1).filter { it.isNotEmpty() } else packagePath(text)
+
+    companion object {
+        /** The name of a data file. */
+        const val DATA_FILE = "data.json"
+    }
+}
+
+/**
+ * The package path of the Rego [text], from its tokens: the vars and the strings of the ref after the keyword
+ * `package`, on the same line. For example, `package a.b["c d"]` gives `["a", "b", "c d"]`. No package gives no path.
+ */
+private fun packagePath(text: String): List<String> {
+    val tokens = RegoTokens.of(text).filter { it.kind != RegoTokenKind.COMMENT }
+    val start = tokens.indexOfFirst { it.kind == RegoTokenKind.KEYWORD && text.substring(it.start, it.end) == "package" }
+    if (start < 0) return emptyList()
+    val path = ArrayList<String>()
+    var end = tokens[start].end
+    for (token in tokens.drop(start + 1)) {
+        val part = text.substring(token.start, token.end)
+        if ('\n' in text.substring(end, token.start)) break
+        when {
+            token.kind == RegoTokenKind.VAR -> path += part
+            token.kind == RegoTokenKind.STRING && part.startsWith('"') -> path += (JsonReader.parse(part) as Str).value
+            token.kind == RegoTokenKind.PUNCTUATION && part in PATH_PUNCTUATION -> {}
+            else -> break
+        }
+        end = token.end
+    }
+    return path
+}
+
+/** The punctuation between the parts of a package path. */
+private val PATH_PUNCTUATION = setOf(".", "[", "]")

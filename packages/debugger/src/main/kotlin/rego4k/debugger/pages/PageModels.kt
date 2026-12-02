@@ -2,6 +2,7 @@ package rego4k.debugger.pages
 
 import rego4k.builtins.contexts.ZoneData
 import rego4k.debugger.colours.Colours
+import rego4k.debugger.colours.jsonLines
 import rego4k.debugger.colours.regoLines
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Binding
@@ -9,7 +10,13 @@ import rego4k.debugger.models.Bindings
 import rego4k.debugger.models.CodeLine
 import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.CommandButton
+import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
+import rego4k.debugger.models.Explorer
+import rego4k.debugger.models.ExplorerRow
+import rego4k.debugger.models.FileKind
+import rego4k.debugger.models.FileRow
+import rego4k.debugger.models.FolderRow
 import rego4k.debugger.models.Field
 import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
@@ -17,8 +24,6 @@ import rego4k.debugger.models.Messages
 import rego4k.debugger.models.PageModel
 import rego4k.debugger.models.Span
 import rego4k.debugger.models.StepPanel
-import rego4k.debugger.models.Tab
-import rego4k.debugger.models.Tabs
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
 import rego4k.debugger.models.pathName
@@ -27,6 +32,7 @@ import rego4k.debugger.recordings.Status
 import rego4k.debugger.replays.Breakpoint
 import rego4k.debugger.replays.Command
 import rego4k.debugger.signals.Signals
+import rego4k.debugger.signals.SourceFile
 import rego4k.encodings.JsonWriter
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.values.Arr
@@ -43,7 +49,7 @@ internal fun pageModel(state: PageState, colours: Colours): PageModel {
     return PageModel(
         toolbar = toolbar(state, colours),
         messages = messages(state),
-        tabs = tabs(state.signals),
+        explorer = explorer(state.signals),
         editors = state.signals.takeIf { replayed == null }?.let { editors(it, colours) },
         code = replayed?.let { codeView(state) },
         step = StepPanel(snapshot?.event?.let(::stepText) ?: ""),
@@ -73,17 +79,20 @@ private fun toolbar(state: PageState, colours: Colours): Toolbar {
             button(Command.STEP_OVER, "Step over", enabled = paused),
             button(Command.STEP_OUT, "Step out", enabled = paused),
             button(Command.CONTINUE, "Continue", enabled = paused),
-            CommandButton("edit", "Edit", "Edit the modules and the documents", Action.edit, enabled = replaying),
+            CommandButton("edit", "Edit", "Edit the files and the input", Action.edit, enabled = replaying),
         ),
     )
 }
 
-/** The editors of the module of the tab, the input and the data. */
+/** The editors of the focused file and the input. */
 internal fun editors(signals: Signals, colours: Colours) = Editors(
-    colours.module(signals.moduleName, signals.editor, readOnly = false),
-    colours.json(Field.INPUT, signals.input, readOnly = false),
-    colours.json(Field.DATA, signals.data, readOnly = false),
+    colours.file(SourceFile(signals.fileName, signals.editor)),
+    colours.json(Field.INPUT, "the input", signals.input, readOnly = false),
 )
+
+/** The coloured text of the [file] in the editor: Rego for a module, JSON for a data file. */
+internal fun Colours.file(file: SourceFile): EditorText =
+    if (file.isData) json(Field.EDITOR, file.name, file.text, readOnly = false) else module(file.name, file.text, readOnly = false)
 
 private fun messages(state: PageState): Messages {
     val snapshot = state.replayed?.snapshot
@@ -102,19 +111,38 @@ private fun messages(state: PageState): Messages {
     return Messages(status, error = state.error != null || snapshot?.status == Status.FAILED, notes)
 }
 
-private fun tabs(signals: Signals): Tabs {
-    val modules = signals.modules.mapIndexed { i, module -> Tab(module.name, i == signals.tab, Action.tab(i)) }
-    if (!signals.editing) return Tabs(modules + Tab("Query", signals.tab == Signals.QUERY_TAB, Action.tab(Signals.QUERY_TAB)), null, null)
-    return Tabs(modules, Action.addModule, Action.removeModule.takeIf { signals.modules.size > 1 })
+/**
+ * The explorer of the files: each folder with its folders first, then its files, in the order of their names. The rows
+ * in a closed folder do not show. In a replay, the query is the first row.
+ */
+private fun explorer(signals: Signals): Explorer {
+    val rows = ArrayList<ExplorerRow>()
+    if (!signals.editing) rows += FileRow(0, "Query", FileKind.QUERY, signals.focus == Signals.QUERY, Action.focus(Signals.QUERY))
+    val folders = signals.folders
+    fun add(folder: List<String>) {
+        folders.forEachIndexed { i, child ->
+            if (child.size != folder.size + 1 || child.take(folder.size) != folder) return@forEachIndexed
+            val open = child !in signals.closed
+            rows += FolderRow(folder.size, child.last(), open, Action.folder(i))
+            if (open) add(child)
+        }
+        signals.files.withIndex().filter { it.value.folder == folder }.sortedBy { it.value.name.substringAfterLast('/') }.forEach { (i, file) ->
+            val kind = if (file.isData) FileKind.DATA else FileKind.MODULE
+            rows += FileRow(folder.size, file.name.substringAfterLast('/'), kind, i == signals.focus, Action.focus(i))
+        }
+    }
+    add(emptyList())
+    if (!signals.editing) return Explorer(rows, null, null)
+    return Explorer(rows, Action.addModule, Action.removeFile.takeIf { signals.files.size > 1 })
 }
 
-/** The source of the tab as lines, with the current step, the breakpoints and the rules that the rule index skips. */
+/** The source of the focused file as lines, with the current step, the breakpoints and the rules that the rule index skips. */
 private fun codeView(state: PageState): CodeView {
     val source = state.signals.source
     val snapshot = state.replayed?.snapshot
     val here = snapshot?.location?.takeIf { it.file == source.name }
     val skipped = (snapshot?.event as? TraceEvent.Index)?.skipped.orEmpty().filterNotNull().filter { it.file == source.name }.map { it.row }.toSet()
-    val coloured = regoLines(source.text)
+    val coloured = if (source.isData) jsonLines(source.text) else regoLines(source.text)
     return CodeView(
         source.text.split("\n").mapIndexed { i, text ->
             val row = i + 1

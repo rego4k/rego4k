@@ -331,8 +331,11 @@ The modules are:
 - `packages/debugger` (`rego4k-debugger`): A policy debugger in the browser. See its README. `./gradlew :debugger:run`
   starts it on http://localhost:8181 (convention plugin `debugger`). `./gradlew :debugger:runExample` opens the example.
   - **No state in the server (user decision, 2026-12-02):** sessions do not work with a server that scales
-    horizontally. All the state is in the Datastar signals of the page (`signals/Signals.kt`): the modules, the query,
-    the documents, the breakpoints, the current step and the recorded values. Each action sends all the signals.
+    horizontally. All the state is in the Datastar signals of the page (`signals/Signals.kt`): the files (the modules and
+    the data files, as in a bundle), the query, the input, the focused file, the closed folders of the explorer, the
+    breakpoints, the current step and the recorded values. Each action sends all the signals.
+  - The page is laid out as an IDE (user request, 2026-12-02): an explorer with a tree of the packages (`Explorer`
+    in `models/Sources.kt`) and the focused file in the main pane. Each step focuses the file of the step.
   - `replays/`: each request evaluates the query again from the start (`Replay`). A tracer counts the steps, and stops
     the evaluation with an exception (`Paused`) at the step of the command. `Recorded.record` evaluates the query to
     its end one time at the start, with no tracer. It records the time, the local zone, the runtime and the version

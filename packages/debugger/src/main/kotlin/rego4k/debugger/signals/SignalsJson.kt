@@ -17,8 +17,8 @@ import java.time.ZoneId
 // The JSON of the signals, as Datastar sends them in the body of a request and as a `datastar-patch-signals` event
 // gives them to the page:
 //
-// {"modules": [{"name": "policy.rego", "text": "package app ..."}], "tab": 0, "editor": "package app ...",
-//  "moduleName": "policy.rego", "query": "data.app", "input": "{...}", "data": "{}",
+// {"files": [{"name": "policy.rego", "text": "package app ..."}], "focus": 0, "editor": "package app ...",
+//  "fileName": "policy.rego", "query": "data.app", "input": "{...}", "closed": [["app"]],
 //  "breakpoints": [{"file": "policy.rego", "row": 7}], "step": 12, "recorded": "{\"time\": ...}"}
 //
 // The signal `recorded` is the JSON of the recorded values as one string, or "" if there are none. The page does not
@@ -30,16 +30,16 @@ fun readSignals(json: String): Signals {
     val o = obj(parse(json, "the signals"), "the signals")
     val recorded = text(o["recorded"], "recorded")
     return Signals(
-        modules = list(o["modules"], "modules").map { m ->
-            val module = obj(m, "a module")
-            ModuleSource(text(module["name"], "the name of a module"), text(module["text"], "the text of a module"))
+        files = list(o["files"], "files").map { f ->
+            val file = obj(f, "a file")
+            SourceFile(text(file["name"], "the name of a file"), text(file["text"], "the text of a file"))
         },
-        tab = int(o["tab"], "tab"),
+        focus = int(o["focus"], "focus"),
         editor = text(o["editor"], "editor"),
-        moduleName = text(o["moduleName"], "moduleName"),
+        fileName = text(o["fileName"], "fileName"),
         query = text(o["query"], "query"),
         input = text(o["input"], "input"),
-        data = text(o["data"], "data"),
+        closed = list(o["closed"], "closed").map { folder -> list(folder, "a folder").map { text(it, "a part of a folder") } }.toSet(),
         breakpoints = list(o["breakpoints"], "breakpoints").map { b ->
             val breakpoint = obj(b, "a breakpoint")
             Breakpoint(text(breakpoint["file"], "the file of a breakpoint"), int(breakpoint["row"], "the row of a breakpoint"))
@@ -52,13 +52,13 @@ fun readSignals(json: String): Signals {
 /** The JSON text of the [signals]. */
 fun writeSignals(signals: Signals): String = JsonWriter.write(
     Obj.of(
-        "modules" to Arr(signals.modules.map { Obj.of("name" to Str(it.name), "text" to Str(it.text)) }),
-        "tab" to Num(signals.tab),
+        "files" to Arr(signals.files.map { Obj.of("name" to Str(it.name), "text" to Str(it.text)) }),
+        "focus" to Num(signals.focus),
         "editor" to Str(signals.editor),
-        "moduleName" to Str(signals.moduleName),
+        "fileName" to Str(signals.fileName),
         "query" to Str(signals.query),
         "input" to Str(signals.input),
-        "data" to Str(signals.data),
+        "closed" to Arr(signals.closed.map { folder -> Arr(folder.map(::Str)) }),
         "breakpoints" to Arr(signals.breakpoints.map { Obj.of("file" to Str(it.file), "row" to Num(it.row)) }),
         "step" to Num(signals.step),
         "recorded" to Str(signals.recorded?.let { JsonWriter.write(recordedJson(it), escapeHtml = false).toString() } ?: ""),

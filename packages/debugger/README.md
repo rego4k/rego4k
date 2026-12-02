@@ -15,7 +15,7 @@ output document as the rules make it.
 ```
 
 To start the example from an IDE, run `main` in `src/testFixtures/kotlin/rego4k/debugger/examples/ExampleDebugger.kt`.
-The page opens with a policy, an input and the data. Press
+The page opens with a policy, a data file and an input. Press
 Ctrl+Enter to start, then F11 to step into the first expression.
 
 The server has the builtins of OPA: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
@@ -37,8 +37,8 @@ the cache makes a compile of the same modules free.
 
 The page sends each action to a path relative to its own URL, for example `api/edit`. Thus an application can serve
 the debugger below a path, for example `/debugger/`. It removes the path from each request, and gives the rest to
-`Debugger`. The URL of the page must end with `/`. `Debugger.page(Signals.of(modules, query, input, data))` is the
-page with the modules, the query and the documents of the application. [`rego4k-server-debugger`](../server-debugger/README.md)
+`Debugger`. The URL of the page must end with `/`. `Debugger.page(Signals.of(files, query, input))` is the
+page with the files (the modules and the data files), the query and the input of the application. [`rego4k-server-debugger`](../server-debugger/README.md)
 does this for the decision server.
 
 ## The screen
@@ -46,15 +46,18 @@ does this for the decision server.
 The header has the query and the buttons. Below it, a status line shows the current step, for example
 `Paused at step 23: Enter expr policy.rego:7 role in data.admins`.
 
-The left half shows the modules:
-- Before a replay, the module of the tab is a text editor, with a field for its file name. The `+` tab adds a module,
-  and the `−` tab removes the module of the editor. Below the module are two editors for the input and the data, as
-  JSON text. The editors and the query show the Rego and the JSON in colours, and mark the parse errors with a red
-  wavy line. The messages of the errors are below the editor (see "The editors" below).
-- In a replay, the module of the current step shows as code with line numbers, in the colours of the editors. The line of the step has a yellow
-  background, and a box marks the source text of the step. A click on a line number sets or removes a breakpoint,
-  which shows as a red dot.
-- In a replay, the `Query` tab shows the query as code. The steps of the query show there, as the steps of a rule
+The page shows the files as an IDE does. The files are the modules and the data files, as in a bundle:
+- The explorer on the left is a tree of folders. A module is in the folder of its package: `package billing.rules`
+  is in `billing/rules`. A data file is a file with the name `data.json`. It is in the folder of its directory, which
+  is its path in the data document, as in a bundle. A click on a folder closes or opens it. A click on a file focuses it.
+- Before a replay, the focused file is a text editor, with a field for its path. The `+ Module` button adds a module,
+  and the `− Remove` button removes the focused file. Below the file is the editor of the input, as JSON text. The
+  editors and the query show the Rego and the JSON in colours, and mark the parse errors with a red wavy line. The
+  messages of the errors are below the editor (see "The editors" below).
+- In a replay, the focused file shows as code with line numbers, in the colours of the editors. Each step focuses the
+  file of the step, and opens its folder. The line of the step has a yellow background, and a box marks the source
+  text of the step. A click on a line number sets or removes a breakpoint, which shows as a red dot.
+- In a replay, the explorer has the query as its first row. The steps of the query show there, as the steps of a rule
   show in its module. A breakpoint can be on a line of the query too.
 - At an `Index` step, the lines of the rules that the rule index skips are gray and struck through, with the note
   "skipped by the rule index".
@@ -106,7 +109,7 @@ a long time. The **Edit** button ends the replay and goes back to the editors.
 ### No state in the server
 
 The server keeps no state between two requests. All the state of the page is in the Datastar signals of the page: the
-modules, the query, the input, the data, the breakpoints, the current step, and the recorded values of the replay
+files, the query, the input, the focused file, the closed folders, the breakpoints, the current step, and the recorded values of the replay
 (`signals/Signals.kt`). Each action sends all the signals, and its response patches them. Thus any instance of the
 server can answer any request, and a load balancer can send each request to another instance. The server scales
 horizontally, with no sessions and no sticky routing.
@@ -173,12 +176,13 @@ not correct gets the status 400.
 | `GET /` | The page, with the example in the signals |
 | `POST /api/commands/{command}` | `start`, `step_into`, `step_over`, `step_out`, `step_back`, `continue` or `show` |
 | `POST /api/edit` | End the replay, and show the editors |
-| `POST /api/tabs/{index}` | Show the source of a tab: a module, or `-1` for the query |
-| `POST /api/modules/add` and `POST /api/modules/remove` | Add a module, or remove the module of the editors |
-| `POST /api/breakpoints/{row}` | Set or remove a breakpoint on a line of the source of the tab |
-| `POST /api/texts/{field}` | Colour the text of an editor (`query`, `editor`, `input` or `data`), and mark its parse errors |
+| `POST /api/focus/{index}` | Focus a file, or the query (`-1`) |
+| `POST /api/folders/{index}` | Close or open a folder of the explorer |
+| `POST /api/files/add` and `POST /api/files/remove` | Add a module, or remove the file of the editors |
+| `POST /api/breakpoints/{row}` | Set or remove a breakpoint on a line of the focused file |
+| `POST /api/texts/{field}` | Colour the text of an editor (`query`, `editor` or `input`), and mark its parse errors |
 
-The body of each action is all the signals, as JSON. A module that does not compile, or an input that is not JSON, gives
+The body of each action is all the signals, as JSON. A module that does not compile, or an input or a data file that is not JSON, gives
 a response with the error in the status line. The page then edits again.
 
 The OpenAPI renderer needs an http4k JSON format. The debugger uses `http4k-format-kondor-json`.
@@ -188,7 +192,7 @@ JSON of its example.
 
 ### The editors
 
-The editors of the modules, the query, the input and the data colour their text, with no JavaScript library. Each
+The editors of the files, the query and the input colour their text, with no JavaScript library. Each
 editor is a plain `textarea` over a `pre` with the coloured text (`components/Editors.kt`):
 - The `textarea` and the `pre` have the same font, size, padding and line height. The text of the `textarea` is
   transparent, and its caret shows. Thus the browser does the editing, the selection, the undo and the paste, and the
@@ -296,8 +300,9 @@ comments, `#` in strings, numbers with exponents, strings with no end, and the m
 `PageTest`, `ReplayTest` and `ComponentsTest` test the page in `DatastarWebDriver` (`http4k-testing-webdriver-datastar`):
 a browser in memory that runs the Datastar attributes of the page and sends each action to the server in the same
 process. They click the buttons and the line numbers, and examine the current line, the mark of the source text, the
-bindings, the highlighted path in the input and the data, the output document, the result, the `Query` tab, the rules
-that the rule index skips, a value that the policy made, two modules, the colours of the editors, a parse error, and
+bindings, the highlighted path in the input and the data, the output document, the result, the query, the rules
+that the rule index skips, a value that the policy made, the explorer with two packages and a data file in a folder,
+the colours of the editors and of the code view, a parse error, and
 a replay of a module that the editor changed. The driver runs `data-on:input` but not `data-on:input__debounce.200ms`,
 so a test of the page sees the new colours after the next action, and `DebuggerTest` posts to `/api/texts/{field}`. `ReplayTest` steps through a policy with
 `rand.intn` and an in-memory `http.send` (`rego4k-http4k`) to its end, back to the start, and to the end again. The

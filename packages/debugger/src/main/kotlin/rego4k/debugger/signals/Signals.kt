@@ -7,21 +7,22 @@ import rego4k.debugger.replays.Recorded
  * All the state of the page of the debugger, as Datastar signals. The page sends the signals with each request, and the
  * response patches them. The server keeps no state, so any instance of the server can answer any request.
  *
- * - The sources: the [modules], the [query], and the [input] and the [data] as JSON text.
- * - The editors: the page edits the module of the [tab] in two fields, [moduleName] and [editor]. A request saves the
- *   fields into [modules] (see [saved]).
+ * - The sources: the [files] (the modules and the data files, as in a bundle), the [query], and the [input] as JSON text.
+ * - The explorer: the [focus] file, and the folders that the user [closed]. Each other folder is open.
+ * - The editors: the page edits the [focus] file in two fields, [fileName] and [editor]. A request saves the fields
+ *   into [files] (see [saved]).
  * - The [breakpoints], and the current [step]: 0 while the page edits, then the number of the step where the replay
  *   pauses. After the last step, [step] is the number of the last step + 1.
  * - The [recorded] values that make each replay give the same steps, or null while the page edits.
  */
 data class Signals(
-    val modules: List<ModuleSource>,
-    val tab: Int,
+    val files: List<SourceFile>,
+    val focus: Int,
     val editor: String,
-    val moduleName: String,
+    val fileName: String,
     val query: String,
     val input: String,
-    val data: String,
+    val closed: Set<List<String>>,
     val breakpoints: Set<Breakpoint>,
     val step: Int,
     val recorded: Recorded?,
@@ -29,47 +30,60 @@ data class Signals(
     /** True while the page edits the sources, before a start and after `Edit`. */
     val editing: Boolean get() = step == 0
 
-    /** The source of the [tab]: a module, or the query with the file name "", as in the locations of its steps. */
-    val source: ModuleSource get() = modules.getOrNull(tab) ?: ModuleSource("", query)
+    /** The [focus] file: a file, or the query with the file name "", as in the locations of its steps. */
+    val source: SourceFile get() = files.getOrNull(focus) ?: SourceFile("", query)
 
-    /** These signals, with the fields of the editors saved in the module of the [tab] while the page edits. */
+    /** The folders of the explorer: the folder of each file and the folders above it, in the order of their paths. */
+    val folders: List<List<String>>
+        get() = files.flatMap { file -> (1..file.folder.size).map { file.folder.subList(0, it) } }.distinct().sortedWith(PATHS)
+
+    /** These signals, with the fields of the editors saved in the [focus] file while the page edits. */
     fun saved(): Signals =
-        if (editing && tab in modules.indices) copy(modules = modules.replaced(tab, ModuleSource(moduleName, editor))) else this
+        if (editing && focus in files.indices) copy(files = files.replaced(focus, SourceFile(fileName, editor))) else this
 
-    /** These signals with the [tab] shown. While the page edits, the editors get the module of the tab. */
-    fun showing(tab: Int): Signals {
-        val shown = copy(tab = tab)
-        return if (editing) shown.copy(editor = shown.source.text, moduleName = shown.source.name) else shown
+    /**
+     * These signals with the [focus] file shown, and the folders above it open. While the page edits, the editors get
+     * the file.
+     */
+    fun focused(focus: Int): Signals {
+        val folder = copy(focus = focus).source.folder
+        val shown = copy(focus = focus, closed = closed.filterNot { folder.take(it.size) == it }.toSet())
+        return if (editing) shown.copy(editor = shown.source.text, fileName = shown.source.name) else shown
     }
+
+    /** These signals with the [folder] closed if it is open, or open if it is closed. */
+    fun toggled(folder: List<String>): Signals = copy(closed = if (folder in closed) closed - setOf(folder) else closed + setOf(folder))
 
     /** These signals with the [breakpoint] if they do not have it, or without it if they have it. */
     fun toggled(breakpoint: Breakpoint): Signals =
         copy(breakpoints = if (breakpoint in breakpoints) breakpoints - breakpoint else breakpoints + breakpoint)
 
     companion object {
-        /** The [tab] of the query. Only a replay shows it. */
-        const val QUERY_TAB = -1
+        /** The [focus] of the query. Only a replay shows it. */
+        const val QUERY = -1
 
         /**
-         * The signals of a new page with the [modules], the [query], and the [input] and the [data] as JSON text. The
-         * page edits the first module. If there is no module, the editors are empty.
+         * The signals of a new page with the [files], the [query], and the [input] as JSON text. The page edits the
+         * first file, and all the folders are open. If there is no file, the editors are empty.
          */
-        fun of(modules: List<ModuleSource>, query: String, input: String, data: String): Signals {
-            val module = modules.firstOrNull() ?: ModuleSource("", "")
-            return Signals(modules, 0, module.text, module.name, query, input, data, breakpoints = emptySet(), step = 0, recorded = null)
+        fun of(files: List<SourceFile>, query: String, input: String): Signals {
+            val file = files.firstOrNull() ?: SourceFile("", "")
+            return Signals(files, 0, file.text, file.name, query, input, emptySet(), breakpoints = emptySet(), step = 0, recorded = null)
         }
 
-        /** The signals of a new page: a policy with the rules `allow` and `deny`, an input, the data and a query. */
+        /** The signals of a new page: a policy with the rules `allow` and `deny`, the data, an input and a query. */
         val EXAMPLE: Signals = of(
-            listOf(ModuleSource("policy.rego", EXAMPLE_POLICY)), "data.app",
+            listOf(SourceFile("policy.rego", EXAMPLE_POLICY), SourceFile(SourceFile.DATA_FILE, """{"admins": ["admin"]}""")),
+            "data.app",
             """{"user": {"roles": ["dev", "admin"]}, "items": [{"id": "a", "price": 5}, {"id": "b", "price": 500}]}""",
-            """{"admins": ["admin"]}""",
         )
     }
 }
 
-/** A module of the page: its file [name] and its source [text]. */
-data class ModuleSource(val name: String, val text: String)
+/** The order of the paths of folders: by their parts, so that a folder comes before the folders in it. */
+private val PATHS = Comparator<List<String>> { a, b ->
+    a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: a.size.compareTo(b.size)
+}
 
 private fun <T> List<T>.replaced(index: Int, item: T): List<T> = toMutableList().also { it[index] = item }
 

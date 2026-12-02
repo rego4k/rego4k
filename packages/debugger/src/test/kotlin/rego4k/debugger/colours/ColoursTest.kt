@@ -75,7 +75,7 @@ class ColoursTest {
 
     @Test
     fun `JSON has strings, numbers, keywords and punctuation, and an error if it is not JSON`() {
-        val input = colours.json(Field.INPUT, """{"a": [1, -2.5e10, true, null], "b # c": "x\"y"}""", readOnly = false)
+        val input = colours.json(Field.INPUT, "the input", """{"a": [1, -2.5e10, true, null], "b # c": "x\"y"}""", readOnly = false)
         assertEquals(
             listOf(
                 PUNCTUATION to "{", STRING to "\"a\"", PUNCTUATION to ":", PUNCTUATION to "[", NUMBER to "1", PUNCTUATION to ",",
@@ -86,8 +86,8 @@ class ColoursTest {
             tokens(input),
         )
         assertEquals(emptyList<String>(), input.errors)
-        val broken = colours.json(Field.DATA, "{\"a\": tru, \"b", readOnly = false)
+        val broken = colours.json(Field.EDITOR, "data.json", "{\"a\": tru, \"b", readOnly = false)
         assertEquals(listOf(PUNCTUATION to "{", STRING to "\"a\"", PUNCTUATION to ":", ILLEGAL to "tru", PUNCTUATION to ",", STRING to "\"b"), tokens(broken))
-        assertTrue(broken.errors.single().startsWith("data is not JSON")) { broken.errors.toString() }
+        assertTrue(broken.errors.single().startsWith("data.json is not JSON")) { broken.errors.toString() }
     }
 }

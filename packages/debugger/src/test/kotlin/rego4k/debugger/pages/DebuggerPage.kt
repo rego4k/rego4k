@@ -3,7 +3,6 @@ package rego4k.debugger.pages
 import org.http4k.core.HttpHandler
 import org.http4k.webdriver.datastar.DatastarWebDriver
 import org.openqa.selenium.By
-import rego4k.debugger.DATA
 import rego4k.debugger.INPUT
 
 /**
@@ -14,12 +13,11 @@ import rego4k.debugger.INPUT
 class DebuggerPage(debugger: HttpHandler) {
     val driver = DatastarWebDriver(debugger).apply { get("/") }
 
-    /** Writes the [policy], the [query] and the documents into the editors. */
-    fun write(policy: String, query: String, input: String = INPUT, data: String = DATA) {
+    /** Writes the [policy] into the editor of the first file, and the [query] and the [input] into their editors. */
+    fun write(policy: String, query: String, input: String = INPUT) {
         type("editor", policy)
         type("query", query)
         type("input", input)
-        type("data", data)
     }
 
     /** Writes the [policy] and the [query] into the editors, and starts a replay. */
@@ -46,8 +44,11 @@ class DebuggerPage(debugger: HttpHandler) {
 
     fun enabled(id: String) = element(id).isEnabled
 
-    /** Clicks the tab of the source [name]. */
-    fun tab(name: String) = driver.findElements(By.cssSelector("#tabs button")).single { it.text == name }.click()
+    /** Clicks the file [name] in the explorer, or `Query`: it focuses the file. */
+    fun focus(name: String) = driver.findElements(By.cssSelector("#explorer .file")).single { it.text == name }.click()
+
+    /** Clicks the folder [name] in the explorer: it opens or closes the folder. */
+    fun folder(name: String) = driver.findElements(By.cssSelector("#explorer .folder")).single { it.text == name }.click()
 
     /** Clicks the line number [row] of the code view: it sets or removes a breakpoint. */
     fun toggleBreakpoint(row: Int) = driver.findElements(By.cssSelector("#code .number"))[row - 1].click()

@@ -6,11 +6,11 @@ import rego4k.debugger.models.Bindings
 import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
+import rego4k.debugger.models.Explorer
 import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
 import rego4k.debugger.models.Messages
 import rego4k.debugger.models.StepPanel
-import rego4k.debugger.models.Tabs
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
 
@@ -57,10 +57,10 @@ interface DebuggerComponents {
     /** The status line and the notes. */
     fun FlowContent.messages(messages: Messages)
 
-    /** The tabs of the modules and, in a replay, of the query. */
-    fun FlowContent.tabs(tabs: Tabs)
+    /** The explorer of the files: the tree of the folders, with the modules and the data files, and in a replay the query. */
+    fun FlowContent.explorer(explorer: Explorer)
 
-    /** The editors of a module, of the input and of the data, before a replay. Make each one with [textEditor]. */
+    /** The editors of the focused file and of the input, before a replay. Make each one with [textEditor]. */
     fun FlowContent.editors(editors: Editors)
 
     /** The coloured spans of the [text] of an editor, in a `pre`, with the marks of the errors. See [textEditor]. */
@@ -69,7 +69,7 @@ interface DebuggerComponents {
     /** The errors of the [text] of an editor, below the editor. */
     fun FlowContent.textErrors(text: EditorText)
 
-    /** The source of the active tab in a replay, with the line numbers, the breakpoints and the current step. */
+    /** The source of the focused file in a replay, with the line numbers, the breakpoints and the current step. */
     fun FlowContent.code(code: CodeView)
 
     /** The event of the current step. */

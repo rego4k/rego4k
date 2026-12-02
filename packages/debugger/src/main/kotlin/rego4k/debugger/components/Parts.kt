@@ -19,7 +19,7 @@ class Parts internal constructor(private val components: DebuggerComponents, pri
 
     fun FlowContent.messages() = with(components) { messages(page.messages) }
 
-    fun FlowContent.tabs() = with(components) { tabs(page.tabs) }
+    fun FlowContent.explorer() = with(components) { explorer(page.explorer) }
 
     /** The code view in a replay, or the editors while the page edits. */
     fun FlowContent.source() = with(components) {

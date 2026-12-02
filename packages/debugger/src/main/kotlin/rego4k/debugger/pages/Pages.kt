@@ -18,6 +18,7 @@ import rego4k.debugger.components.errors
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.models.Field
 import rego4k.debugger.signals.Signals
+import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.signals.writeSignals
 
 /**
@@ -55,9 +56,9 @@ internal class Pages(private val components: DebuggerComponents, private val col
     fun text(signals: Signals, field: Field): String {
         val text = when (field) {
             Field.QUERY -> colours.query(signals.query, readOnly = !signals.editing)
-            Field.EDITOR -> colours.module(signals.moduleName, signals.editor, readOnly = false)
-            Field.INPUT, Field.DATA -> colours.json(field, if (field == Field.INPUT) signals.input else signals.data, readOnly = false)
-            Field.MODULE_NAME -> throw IllegalArgumentException("the module name has no colours")
+            Field.EDITOR -> colours.file(SourceFile(signals.fileName, signals.editor))
+            Field.INPUT -> colours.json(field, "the input", signals.input, readOnly = false)
+            Field.FILE_NAME -> throw IllegalArgumentException("the file name has no colours")
         }
         // The two elements, without the div that holds them.
         return createHTML(prettyPrint = false).div {
