@@ -33,12 +33,38 @@ internal fun illegalCharacter(s: String, i: Int): String? {
  */
 internal fun scannerErrors(s: String, offset: Int): List<String> {
     illegalCharacter(s, offset)?.let { return listOf(it) }
-    val terminated = when (s.getOrNull(offset)) {
-        '"' -> closingQuote(s, offset + 1) != null
-        '`' -> s.indexOf('`', offset + 1) >= 0
-        else -> return numberErrors(s, offset)
+    return when (s.getOrNull(offset)) {
+        '"' -> scanString(s, offset).errors
+        '`' -> if (s.indexOf('`', offset + 1) >= 0) emptyList() else listOf("non-terminated string")
+        else -> numberErrors(s, offset)
     }
-    return if (terminated) emptyList() else listOf("non-terminated string")
+}
+
+/** A string as OPA's scanner reads it: the offset after the string, and the errors of the scanner. */
+internal class ScannedString(val end: Int, val errors: List<String>)
+
+/**
+ * Reads the string that starts with the `"` at [start] of [s], as OPA's `scanString` does. An escape that is not valid
+ * is an error, and the scan continues at the character after the `\`. As in OPA, `\u` skips the `u` and 3 more
+ * characters. A string without its closing `"` ends at the end of the line.
+ */
+internal fun scanString(s: String, start: Int): ScannedString {
+    val errors = mutableListOf<String>()
+    var i = start + 1
+    while (true) {
+        if (i >= s.length || s[i] == '\n') {
+            errors += "non-terminated string"
+            break
+        }
+        val c = s[i++]
+        if (c == '"') break
+        if (c == '\\') when (s.getOrNull(i)) {
+            '\\', '"', '/', 'b', 'f', 'n', 'r', 't' -> i++
+            'u' -> i += 4
+            else -> errors += "illegal escape sequence"
+        }
+    }
+    return ScannedString(minOf(i, s.length), errors)
 }
 
 /**
@@ -106,7 +132,7 @@ private fun tokenEnd(s: String, start: Int): Int {
         c == '#' -> s.indexOf('\n', start).let { if (it < 0) s.length else it }
         c == '`' -> after(s.indexOf('`', start + 1).let { if (it < 0) s.length else it })
         c == '$' && next == '`' -> after(s.indexOf('`', start + 2).let { if (it < 0) s.length else it })
-        c == '"' -> closingQuote(s, start + 1)?.let { it + 1 } ?: lineEnd(s, start)
+        c == '"' -> scanString(s, start).end
         c == '$' && next == '"' -> closingQuote(s, start + 2)?.let { it + 1 } ?: lineEnd(s, start)
         isIdentStart(c) -> (start + 1 until s.length).firstOrNull { !isIdentPart(s[it]) } ?: s.length
         c in '0'..'9' -> numberEnd(s, start)

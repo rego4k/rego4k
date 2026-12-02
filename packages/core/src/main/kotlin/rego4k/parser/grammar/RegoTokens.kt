@@ -63,7 +63,7 @@ private class Scanner(private val source: String) {
                 c == ' ' || c == '\t' || c == '\r' || c == '\n' -> i++
                 nested && c == '}' && depth == 0 -> return i
                 c == '#' -> i = add(RegoTokenKind.COMMENT, i, lineEnd(source, i))
-                c == '"' -> i = add(RegoTokenKind.STRING, i, closingQuote(source, i + 1)?.plus(1) ?: lineEnd(source, i))
+                c == '"' -> i = add(RegoTokenKind.STRING, i, scanString(source, i).end)
                 c == '`' -> i = add(RegoTokenKind.STRING, i, source.indexOf('`', i + 1).let { if (it < 0) source.length else it + 1 })
                 c == '$' && (next == '"' || next == '`') -> i = template(i)
                 isIdentStart(c) -> {

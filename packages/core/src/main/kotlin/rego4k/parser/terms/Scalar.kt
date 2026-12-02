@@ -18,6 +18,7 @@ import kotlin.math.ln
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.readEscape
+import rego4k.parser.grammar.scanString
 import rego4k.parser.grammar.space
 
 /** A number, a string, `true`, `false` or `null`. */
@@ -82,8 +83,9 @@ private val LOG2_10 = ln(10.0) / ln(2.0)
 private const val MAX_BINARY_EXPONENT = 100_000
 
 /**
- * A string: `"..."` with escapes, or a raw string in backticks. A string without its closing quote fails, and the parse
- * error is the error of OPA's scanner ([rego4k.parser.grammar.scannerErrors]).
+ * A string: `"..."` with escapes, or a raw string in backticks. A string with an error of OPA's scanner fails, for example
+ * a string without its closing quote or with an escape that is not valid. Then the parse error is the error of OPA's
+ * scanner at the start of the string ([rego4k.parser.grammar.scannerErrors]).
  */
 internal val Grammar.string: Parser<String> by parser { oneOf(doubleQuoted, rawString) }
 
@@ -91,19 +93,20 @@ private val Grammar.doubleQuoted: Parser<String> by parser {
     Parser { input ->
         val s = input.value
         if (input.offset >= s.length || s[input.offset] != '"') return@Parser fail(input, "string")
+        if (scanString(s, input.offset).errors.isNotEmpty()) return@Parser fail(input, "string")
         val sb = StringBuilder()
         var i = input.offset + 1
         var escapes = false
         var controls = false
-        while (i < s.length && s[i] != '"') {
-            when (s[i]) {
-                // A backslash at the end of the source starts no escape sequence: the string has no end.
-                '\\' -> if (i + 1 == s.length) return@Parser fail(input, "string") else { escapes = true; i = readEscape(s, i + 1, sb) }
-                '\n' -> return@Parser fail(input, "string")
-                else -> { if (s[i] < ' ') controls = true; sb.append(s[i++]) }
+        while (s[i] != '"') {
+            if (s[i] == '\\') {
+                escapes = true
+                i = readEscape(s, i + 1, sb)
+            } else {
+                if (s[i] < ' ') controls = true
+                sb.append(s[i++])
             }
         }
-        if (i >= s.length) return@Parser fail(input, "string")
         // As in OPA, a string with an escape must be valid JSON, and JSON does not allow a control character.
         if (escapes && controls) throw error(input.offset, "illegal string literal: ${s.substring(input.offset, i + 1)}")
         Output(sb.toString(), input.copy(offset = i + 1))

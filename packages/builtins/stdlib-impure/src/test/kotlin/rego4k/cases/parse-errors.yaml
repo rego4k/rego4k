@@ -604,3 +604,13 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: package keyword cannot be used for rule name\n\tpackage= test\n\t^"
+- note: "parse-errors/an escape that is not valid gives the errors of the scanner at the start of the string"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := \\\"a\\\\qb\\\"\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 3 errors occurred:\na.rego:2: rego_parse_error: illegal escape sequence\n\tr := \"a\\qb\"\n\t     ^\na.rego:2: rego_parse_error: illegal token\n\tr := \"a\\qb\"\n\t     ^\na.rego:2: rego_parse_error: illegal token\n\tr := \"a\\qb\"\n\t     ^"
+- note: "parse-errors/a backslash at the end of the source in a string is an escape that is not valid, and the string has no end"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := \\\"a\\\\\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 4 errors occurred:\na.rego:2: rego_parse_error: illegal escape sequence\n\tr := \"a\\\n\t     ^\na.rego:2: rego_parse_error: non-terminated string\n\tr := \"a\\\n\t     ^\na.rego:2: rego_parse_error: illegal token\n\tr := \"a\\\n\t     ^\na.rego:2: rego_parse_error: illegal token\n\tr := \"a\\\n\t     ^"

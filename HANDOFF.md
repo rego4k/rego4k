@@ -557,9 +557,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - The parser gives a result or a `RegoException` for each source, and no other exception. `ParserMutationsTest`
     mutates the queries and the modules of the conformance suite (100000 sources). A backslash at the end of the source
     in a string or a template string gave a `StringIndexOutOfBoundsException` before. Now the string has no end
-    ("non-terminated string"). Limit: OPA gives "illegal escape sequence" at the start of the string first. For an
-    escape that is not valid, for example `"a\q"`, OPA gives "illegal escape sequence" and "illegal token" at the start
-    of the string, and rego4k gives "illegal escape sequence '\q'" at the escape.
+    ("non-terminated string").
+  - `scanString` reads a string as OPA's scanner does. An escape that is not valid, for example `"a\q"`, or a backslash
+    at the end of the source, is an error of the scanner. As in OPA, the errors are at the start of the string:
+    "illegal escape sequence", then "non-terminated string" if the string has no end, then "illegal token".
+    A template string still gives "illegal escape sequence '\q'" at the escape.
   - OPA's parser can give more than one error at the token where the parse stops. Each construct that fails there adds
     an error, from the inside out. `RegoException.errors` holds all the errors, and `rego.parse_module` gives them all.
     - `Grammar.note` adds OPA's note of a construct that finds an unexpected token after a complete part, for example
@@ -581,13 +583,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `Grammar.speculative` forgets the failures of a form that OPA tries and does not keep, for example braces after
       `if` that do not hold a set, or `, v in xs` after a term.
   - `ParseModuleMessagesTest` mutates each module of the conformance suite one time, and compares the message of
-    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (64 of 2513 modules). The
+    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (59 of 2513 modules). The
     test needs the opa binary. On 14520 sources (the modules and queries of the suite, and 12000 mutations of them),
-    rego4k gives OPA's message for 14178 (97.6%). The largest groups of differences that remain:
+    rego4k gives OPA's message for 14205 (97.8%). The largest groups of differences that remain:
     - The notes of sets and calls ("non-terminated set", `expected "," or ")"`) in some places.
     - A second error after an error that OPA keeps, for example "illegal ref (head cannot be number)" and then the
       error of the call after it.
-    - An escape that is not valid, for example `"a\q"`: OPA gives its errors at the start of the string.
     A module without `package` is "empty module" or "package expected", but a parse error of its statements comes first.
     As in OPA, a `-` after a package or an import is "unexpected minus token" (`endedBeforeMinus`), also on a later line.
     As in OPA's `parseModule`, a body or a second `package` can be a statement (`Misplaced` in `Module.kt`). After the
