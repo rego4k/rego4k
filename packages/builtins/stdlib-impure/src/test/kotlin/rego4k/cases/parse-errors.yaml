@@ -589,3 +589,13 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: unexpected minus token\n\t-1\n\t^"
+- note: "parse-errors/or without its import after an expression of a body gives OPA's hint"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { input.x or input.y }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected identifier token: expected \\n or ; or } (hint: `import future.keywords.or` for `x or y` expressions)\n\tr if { input.x or input.y }\n\t               ^"
+- note: "parse-errors/and without its import after an expression of a comprehension gives OPA's hint"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := [x | x := 1 and 2]\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected identifier token: expected \\n or ; or ] (hint: `import future.keywords.and` for `x and y` expressions)\n\tr := [x | x := 1 and 2]\n\t                 ^\na.rego:2: rego_parse_error: unexpected identifier token: expected rule value term (e.g., r := <VALUE> { ... })\n\tr := [x | x := 1 and 2]\n\t                 ^"

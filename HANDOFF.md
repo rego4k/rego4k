@@ -564,6 +564,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     an error, from the inside out. `RegoException.errors` holds all the errors, and `rego.parse_module` gives them all.
     - `Grammar.note` adds OPA's note of a construct that finds an unexpected token after a complete part, for example
       `expected "," or "]"` after an item of an array, or `expected \n or ; or }` after an expression of a body.
+    - After an expression of a body, the note can have OPA's hint, for example
+      ``(hint: `import future.keywords.or` for `x or y` expressions)`` (`missingKeywordHint` in `Body.kt`).
     - `Grammar.noted` adds the note of a construct that fails because a part of it failed, for example
       `expected rule value term (e.g., r := <VALUE> { ... })`. Then OPA's first error is for the part, without a note.
     - `Grammar.noteError` adds an error of OPA without the token, for example "expected path" after the error of the
@@ -581,9 +583,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `ParseModuleMessagesTest` mutates each module of the conformance suite one time, and compares the message of
     `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (69 of 2513 modules). The
     test needs the opa binary. On 14520 sources (the modules and queries of the suite, and 12000 mutations of them),
-    rego4k gives OPA's message for 14167 (97.6%). The largest groups of differences that remain:
-    - The notes of sets and calls ("non-terminated set", `expected "," or ")"`) in some places, and the hints of OPA,
-      for example `(hint: import future.keywords.or)`.
+    rego4k gives OPA's message for 14176 (97.6%). The largest groups of differences that remain:
+    - The notes of sets and calls ("non-terminated set", `expected "," or ")"`) in some places.
     - A second error after an error that OPA keeps, for example "illegal ref (head cannot be number)" and then the
       error of the call after it.
     - An escape that is not valid, for example `"a\q"`: OPA gives its errors at the start of the string.
