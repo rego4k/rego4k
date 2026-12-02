@@ -400,3 +400,14 @@ cases:
   query: "0 in {data.p.r2: data.p.r1, data.p.r1.a: 3}"
   want_error_code: rego_type_error
   want_error: "match error"
+# `input` alone is a ref in OPA. Thus it moves into a local var before the type check, as `input.c` does, and its local
+# comes first in the order of the keys.
+- note: "types/the key input alone is a ref for the dynamic type of an object"
+  modules:
+  - |
+    package p
+
+    r if { input in {input.c: "b", input: input} with input.a as 1 }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "match error"

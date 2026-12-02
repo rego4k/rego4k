@@ -19,8 +19,8 @@ import rego4k.compiler.resolution.UniqueNames
  * OPA's rewrite of the dynamic terms (`rewriteDynamics` in `v1/ast/compile.go`). OPA does it after the safety check and
  * before the type checker, on the body in the order of [UnsafeVars]. Each ref and each comprehension in an argument of a
  * call, or in a composite, moves into an expression of its own before the expression: `f(data.x)` becomes
- * `$d0 = data.x; f($d0)`. The new expression has the `with` modifiers of the expression. An operand of `=` that is a ref
- * or a comprehension stays, but the refs in its path move.
+ * `$d0 = data.x; f($d0)`. `input` and `data` alone are refs too. The new expression has the `with` modifiers of the
+ * expression. An operand of `=` that is a ref or a comprehension stays, but the refs in its path move.
  *
  * Thus the type checker gives the new var the type of the term. If the type of the term is unknown (for example the
  * type of an empty set), the var gets the type any, as in OPA. [subjects] gives the term of each new var, for the messages.
@@ -92,7 +92,9 @@ internal class DynamicTerms(private val names: UniqueNames) {
             is ArrayCompr -> bind(e, t.copy(body = exprs(t.body)), t, before)
             is SetCompr -> bind(e, t.copy(body = exprs(t.body)), t, before)
             is ObjectCompr -> bind(e, t.copy(body = exprs(t.body)), t, before)
-            is Var, is Scalar, is Call, is TemplateString -> t
+            // `input` and `data` alone are refs in OPA.
+            is Var -> if (t.name in UnsafeVars.RESERVED) bind(e, Ref(t, emptyList()), t, before) else t
+            is Scalar, is Call, is TemplateString -> t
         }
     }
 
