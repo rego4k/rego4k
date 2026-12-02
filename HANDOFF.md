@@ -579,12 +579,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `Grammar.speculative` forgets the failures of a form that OPA tries and does not keep, for example braces after
       `if` that do not hold a set, or `, v in xs` after a term.
   - `ParseModuleMessagesTest` mutates each module of the conformance suite one time, and compares the message of
-    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (81 of 2513 modules). The
-    test needs the opa binary. On 14672 sources (the modules and queries of the suite, and 12000 mutations of them),
-    rego4k gives OPA's message for 14311 (97.5%). The largest groups of differences that remain:
-    - A body statement before a rule without `if`: OPA gives "var cannot be used for rule name" first, and then
-      "`if` keyword is required before rule body". OPA gives the errors of its Rego v1 checks after the errors of the
-      statements. rego4k throws the error of `if` at once.
+    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (71 of 2513 modules). The
+    test needs the opa binary. On 14520 sources (the modules and queries of the suite, and 12000 mutations of them),
+    rego4k gives OPA's message for 14146 (97.4%). The largest groups of differences that remain:
     - The notes of sets and calls ("non-terminated set", `expected "," or ")"`) in some places, and the hints of OPA,
       for example `(hint: import future.keywords.or)`.
     - A second error after an error that OPA keeps, for example "illegal ref (head cannot be number)" and then the
@@ -593,6 +590,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     A module without `package` is "empty module" or "package expected", but a parse error of its statements comes first.
     As in OPA's `parseModule`, a body or a second `package` can be a statement (`Misplaced` in `Module.kt`). After the
     parse, each such statement is an error, for example "var cannot be used for rule name".
+    OPA makes a rule of some bodies, for example `p.q`. Such a rule fails OPA's checks of Rego v1.
+    OPA gives the errors of these checks after the errors of all statements, in the order of the rules. Examples are a
+    body without `if`, the name `contains`, and `p.q` without `contains`. A `RuleStatement` keeps them until the end of the parse.
     `Annotations.kt` finds the `# METADATA` blocks in the comments as OPA does. A block belongs to the first
     statement below its first row, and its scope must fit that statement.
 - `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with

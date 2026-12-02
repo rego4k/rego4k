@@ -539,3 +539,43 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: non-terminated expression\n\tr if { x := (1 2) }\n\t               ^"
+- note: "parse-errors/a rule without if after a body statement gives the error of if after the error of the statement"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np f {\\n\\ttrue\\n}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: var cannot be used for rule name\na.rego:2: rego_parse_error: `if` keyword is required before rule body"
+- note: "parse-errors/the checks of Rego v1 come after the errors of all statements, in the order of the rules"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\ncontains := 1\\n1\\nx { true }\\nnull.fo\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 5 errors occurred:\na.rego:3: rego_parse_error: number cannot be used for rule name\na.rego:2: rego_parse_error: contains keyword cannot be used for rule name\na.rego:4: rego_parse_error: `if` keyword is required before rule body\na.rego:5: rego_parse_error: null keyword cannot be used for rule name\na.rego:5: rego_parse_error: `contains` keyword is required for partial set rules"
+- note: "parse-errors/contains without a rule after it is a var as a statement"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\n contains x if {\\n\\ttrue\\n}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: var cannot be used for rule name"
+- note: "parse-errors/each else branch without if gives an error"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np { true } else { false } else := 2 { true }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 3 errors occurred:\na.rego:2: rego_parse_error: `if` keyword is required before rule body\na.rego:2: rego_parse_error: `if` keyword is required before rule body\na.rego:2: rego_parse_error: `if` keyword is required before rule body"
+- note: "parse-errors/a module without package gives the errors of Rego v1 of the rules after the first statement"
+  query: "x := rego.parse_module(\"a.rego\", \"x { true }\\ny { true }\\np.q.r\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 3 errors occurred:\na.rego:1: rego_parse_error: package expected\na.rego:2: rego_parse_error: `if` keyword is required before rule body\na.rego:3: rego_parse_error: rule must have value assignment and/or body declaration"
+- note: "parse-errors/each more body of a rule without if gives an error"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np { true } { false }\\n1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 3 errors occurred:\na.rego:3: rego_parse_error: number cannot be used for rule name\na.rego:2: rego_parse_error: `if` keyword is required before rule body\na.rego:2: rego_parse_error: `if` keyword is required before rule body"
+- note: "parse-errors/input and data as statements are refs without keys"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\ninput\\ndata\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: refs cannot be used for rule head\na.rego:3: rego_parse_error: refs cannot be used for rule head"
+- note: "parse-errors/a syntax error in a body without if comes before the error of if"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np { x := }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected } token\n\tp { x := }\n\t         ^"
