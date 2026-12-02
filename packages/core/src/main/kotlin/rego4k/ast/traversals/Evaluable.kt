@@ -43,8 +43,11 @@ internal fun evaluable(t: Term, isBound: (String) -> Boolean, closureReady: (Ter
     else -> Trampoline.run { with(Evaluability(closureReady)) { term(t, isBound, isBound) } }
 }
 
-/** Returns true if the var [v] can be evaluated: it is bound, or it is the document `input` or `data`. */
-private fun evaluableVar(v: Var, bound: (String) -> Boolean) = bound(v.name) || v.name == "input" || v.name == "data"
+/**
+ * Returns true if the var [v] can be evaluated: it is the document `input` or `data`, or it is bound. The test of the
+ * documents comes first, because the test of a bound var can walk the scopes of a deep nesting.
+ */
+private fun evaluableVar(v: Var, bound: (String) -> Boolean) = v.name == "input" || v.name == "data" || bound(v.name)
 
 /**
  * Returns true if all [items] can be evaluated in some order. The evaluator first evaluates an item that it can
