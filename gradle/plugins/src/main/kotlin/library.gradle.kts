@@ -144,6 +144,61 @@ val readmes by tasks.registering {
 }
 tasks.check { dependsOn(readmes) }
 
+// --- The tree of packages ---------------------------------------------------------------------------
+// packages/README.md shows a tree of the main packages of each module in `packages`. This check fails if the tree of
+// this module does not name exactly the packages of its main source set, or if a tree is for a directory that is not a
+// module. The line before each tree is the link to the README of its module, for example [`core`](core/README.md).
+// In a tree, a name below a parent continues the name of the parent: `ast` below `rego4k` is `rego4k.ast`.
+
+val packageTreeReadme = "packages/README.md"
+
+/** The full name of each package in each tree of [packageTreeReadme], by the path of the module below `packages`. */
+fun packageTrees(): Map<String, Set<String>> {
+    val lines = rootDir.resolve(packageTreeReadme).readLines()
+    val moduleLink = Regex("""^\[`([\w/-]+)`]\(\1/README\.md\)""")
+    val treeLine = Regex("""^((?:[│ ] {3}|[├└]── )*)([\w.]+)""")
+    return lines.indices.filter { lines[it] == "```text" }.associate { start ->
+        val module = moduleLink.find(lines.getOrElse(start - 1) { "" })?.groupValues?.get(1)
+            ?: throw GradleException("$packageTreeReadme:$start: put the link to the README of the module on the line before the tree.")
+        val path = mutableListOf<String>() // the full names from the root of the tree to the last line
+        val packages = lines.drop(start + 1).takeWhile { it != "```" }.mapIndexed { i, line ->
+            val (prefix, name) = treeLine.find(line)?.destructured
+                ?: throw GradleException("$packageTreeReadme:${start + 2 + i}: a line of a tree must start with a package name.")
+            val depth = prefix.length / 4
+            if (depth > path.size) throw GradleException("$packageTreeReadme:${start + 2 + i}: the line is too far to the right.")
+            path.subList(depth, path.size).clear()
+            path.add(if (depth == 0) name else "${path.last()}.$name")
+            path.last()
+        }
+        module to packages.toSet()
+    }
+}
+
+val packagesDir = rootDir.resolve("packages")
+if (projectDir.startsWith(packagesDir)) {
+    val packageTree by tasks.registering {
+        group = "verification"
+        description = "Fails if the tree of this module in packages/README.md does not name exactly its main packages"
+        val sourceRoot = file("src/main/kotlin")
+        val module = projectDir.relativeTo(packagesDir).invariantSeparatorsPath
+        inputs.file(rootDir.resolve(packageTreeReadme))
+        inputs.files(sourceRoot)
+        doLast {
+            val trees = packageTrees()
+            val packages = sourceRoot.walkTopDown().filter { dir -> dir.listFiles().orEmpty().any { it.extension == "kt" } }
+                .map { it.relativeTo(sourceRoot).invariantSeparatorsPath.replace('/', '.') }.toSet()
+            val tree = trees[module].orEmpty()
+            val errors = trees.keys.filter { !packagesDir.resolve("$it/build.gradle.kts").isFile }
+                .map { "$packageTreeReadme has a tree for $it, but packages/$it is not a module. Remove the tree." } +
+                (if (module !in trees) listOf("$packageTreeReadme has no tree for the module $module. Add the link to its README, and a tree below it.") else emptyList()) +
+                (packages - tree).sorted().map { "The tree of $module in $packageTreeReadme has no line for the package $it. Add a line that tells what it holds." } +
+                (tree - packages).sorted().map { "The tree of $module in $packageTreeReadme names $it, but $module has no such package. Remove the line, or correct the name." }
+            if (errors.isNotEmpty()) throw GradleException(errors.joinToString("\n"))
+        }
+    }
+    tasks.check { dependsOn(packageTree) }
+}
+
 // --- Unused imports -------------------------------------------------------------------------------
 // An unused import is not in the bytecode, so the unused-code check cannot see it. It can hide a dependency that the
 // package rules forbid, because ArchUnit also reads bytecode. This check reads the source: an import is used if its

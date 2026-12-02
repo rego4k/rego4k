@@ -18,7 +18,8 @@ it in this order:
 
 In each tree, a package usually comes before the packages that it uses. Thus the dependencies go from the top of a
 module down. The `PackageDependenciesTest` of each module checks the rules of its dependencies. The README of `core`
-shows the layers of `core` as a graph.
+shows the layers of `core` as a graph. The task `packageTree` fails if a tree does not name exactly the packages of its
+module.
 
 [`core`](core/README.md): the Rego engine. It parses, compiles and evaluates Rego, with no builtins of its own.
 ```text
