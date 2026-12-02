@@ -1,136 +1,271 @@
 # rego4k-lsp
 
-`rego4k-lsp` is a language server for Rego v1 files. It uses the Language Server Protocol (LSP), so each editor that has
-an LSP client can use it. It uses the parser and the compiler of rego4k, so its errors are the errors of OPA.
+`rego4k-lsp` is a language server for Rego v1 files. Each editor with a client for the Language Server Protocol (LSP) can
+use it, for example VS Code, Neovim and Helix. It uses the parser, the compiler and the formatter of rego4k. Thus your
+editor shows the errors of OPA, the builtins of OPA and the format of `opa fmt`, but it does not need an `opa` binary.
 
-## Features
+## What it is for
 
-- **Diagnostics.** The server compiles all the modules of the workspace together, because a change in one file can give
-  an error in another file. The diagnostics are the errors of the parser and of the compiler, with OPA's messages and codes.
-  - The range of an error is the source text of its term. If the error has no term, the range is the word at its location.
-  - If a file does not parse, the diagnostics are only the parse errors. A compile without that file can give errors
-    that are not correct, for example for a call of a function in that file.
-  - The server waits until the changes stop for 200 ms. Then it compiles one time and publishes the diagnostics of each file.
-- **Go to definition and references** for these names:
-  - rules: single-value, multi-value (`contains`) and partial rules, `default` rules, functions, and their `else`
-    branches. A rule can be in a different module or a different package.
-  - refs through `data.`, for example `data.lib.roles.admin`, and through imports. An import alias goes to its package.
-  - a path above rules goes to the rules below it, for example `roles` for `roles.reader` and `roles.writer`. A path
-    below a rule goes to the rule, for example `data.app.users.alice` for the rule `users`.
-  - local vars, in their scope. A var in a comprehension or in `every` is a different var from a var with the same name outside it,
-    unless the var outside it occurs first or is declared. A var that has the name of a rule refers to the rule, unless `:=`,
-    `some` or the args of a function declare it.
-  - the vars of the head of a rule with more bodies, for example `x` in `p contains x if { x := 1 } { x := 2 }`. The var
-    of the head is the var of each body, so it goes to `x := 1` and to `x := 2`. A var that is not in the head is a
-    different var in each body.
-  - the `else` keyword goes to its rule.
-- **Hover** on the same names:
-  - a builtin: its signature with OPA's names of the args and of the result, its description, and the types. The
-    builtins come from the `Builtins` that the server has. The builtins of rego4k have the descriptions of OPA. The
-    description is a paragraph after the signature.
-  - a rule or a function: its kind, its data path, the first line of each definition, and the `title` and the `description`
-    of its `# METADATA` blocks.
-  - a package: its data path and the number of its modules.
-- **Document symbols** (the outline): the package of the file, with its rules and functions.
-  - Each rule statement is one entry. A rule with more bodies (`p if { a } { b }`) is one entry, and its range holds
-    all the bodies. Regal groups the rules by name: it gives one entry to `p`, with a child entry for each rule of `p`.
-    Thus Regal also does not give a body an entry next to the rules. An entry for each body next to the rules would
-    have a range inside the range of the first entry.
-- **Completion.** The items depend on the ref before the cursor. The character `.` starts a completion.
-  - A name gets the keywords of Rego v1, `data` and `input`, the local vars at the cursor, the rules of the package in
-    each module of the package, the imports, and the builtins. The names of OPA's internal builtins start with `internal.`,
-    and the server does not give them. A builtin has its signature as its detail, and its description as its
-    documentation.
-  - A ref through `data.` or through an import gets the rules, the packages and the paths above rules below its path.
-    For example, `data.lib.` gives the rules and the packages below `data.lib`, and `r.` gives the rules of `data.lib.roles`
-    with `import data.lib.roles as r`. The server also completes `import data.` in this way.
-  - The name of a builtin namespace with a dot gets the builtins of the namespace, for example `time.` gives `now_ns`.
-  - A ref after a local var, a number, a call or `input` gets no items, because the server does not know the value.
-  - The kinds of the items: `Keyword` for a keyword, `Module` for `data`, `input`, a package, an import and a path above
-    rules, `Field` for a rule, `Function` for a function and a builtin, and `Variable` for a local var.
-  - The detail of a builtin is its signature, with OPA's names of the args, as the hover shows it. The detail of a rule
-    is its kind and its data path, for example `multi-value rule data.lib.admins`.
-  - The local vars at the cursor are the vars of the rule statement and of each comprehension and `every` that hold
-    the cursor. The vars of all the bodies and the `else` branches of a rule are in the scope of the rule statement.
-  - While the editor changes a document, the document often does not parse. Thus the server reads the ref before the
-    cursor from the text now, and it takes the package, the imports and the local vars from the last parse of the
-    document that succeeded. The other files also have their last parse that succeeded.
-- **Rename** of rules, local vars and imports. The server gives the edits of each file, and `prepareRename` gives the range of the name.
-  - A local var: each occurrence of the var in its scope. The var of the head of a rule with more bodies is the var of
-    each body, so the rename changes it in each body.
-  - A rule: each occurrence of its data path in the workspace, in each module of the rule and in the paths of the imports.
-    For a rule with a ref head, for example `roles.reader`, the rename changes the last name, `reader`. A rename at
-    `roles` changes the name `roles` of each rule below `data.lib.roles`. A string key stays a string, for example
-    `data.lib["admins"]`. A name of an import with an other name stays, for example `r` with `import data.lib.roles as r`.
-  - The name of an import, at its alias or at a var that refers to the import: the alias and the vars that refer to the
-    import, in its module only. An import without an alias gets the new name as its alias, for example
-    `import data.lib as library`. Thus its path stays, and the package or the rule of the path keeps its name.
-    A rename at a key of the path of the import renames the rule of the path.
-  - The server does not rename a builtin, `input`, `data`, a keyword or a package. `prepareRename` gives null for these
-    names, and `rename` gives an error. The data path of a package can also hold base documents, which the server does not know.
-  - The new name must be a var name, and not a keyword, `_`, `data` or `input`. Otherwise the server gives an error.
-  - If a file of the workspace does not parse, the server does not rename a rule, because the file can have occurrences of the rule.
+**You rename a rule that three files use.** The rule `is_admin` is in `authz/roles.rego`. The rule `allow` in
+`authz/allow.rego` calls it, and `api/gate.rego` reads it as `data.authz.is_admin`. You put the cursor on `is_admin` and
+rename it to `is_operator`. The server changes the name in the three files, and it does not change a local var that has
+the same name.
 
-- **Formatting** of a whole document (`textDocument/formatting`), with the formatter of `rego4k-formatter`. The text
-  is the text of `opa fmt`, byte for byte. The options of the editor, for example the size of a tab, do not change it.
-  A document that does not parse, or that is already formatted, gets no edit.
+**You get OPA's compile errors while you type.** Your CI runs `opa check`, and it fails on a call with the wrong arguments.
+With the server, your editor shows the same error with the same text, about 200 ms after you stop typing. The server
+compiles all the files of the workspace together. Thus a change in a library file shows the errors that it causes in the
+files that use the library.
 
-The server reads the `.rego` files of the workspace folders when it starts. If the client can watch files, the server
-asks it for the changes to `.rego` files on the disk. The text of an open document replaces the text of the file.
+**You review a policy that uses other packages.** The policy has `permit if data.authz.allow`. You go to the definition of
+`allow`, and the editor opens the two rules `allow` in `authz/allow.rego`. You ask for the references of a rule, and the
+editor lists each place that reads it, through `data.` or through an import.
 
-The server normalizes the URI of each file (`normalizedUri`). Thus the workspace has each file one time, also if the client
-writes its URI in a different form from Java (`Path.toUri`). For example, `file:/a/b.rego`, `file:///a/%62.rego` and
-`file:///a/c/../b.rego` are the URI `file:///a/b.rego`. The answers of the server have the normalized URI.
+**You do not remember the arguments of a builtin.** You put the mouse on `time.parse_rfc3339_ns`. The editor shows OPA's
+signature, `ns := time.parse_rfc3339_ns(value)`, OPA's description and the types. When you type `time.`, the
+editor lists the builtins of `time` with their signatures.
 
-The editor sends the full text of a document after each change (`TextDocumentSyncKind.Full`). The positions are in
-UTF-16 characters, as the LSP requires by default.
+**You want `opa fmt` on save, but the machine has no OPA.** The server formats a document with the text of `opa fmt`,
+byte for byte. Configure the editor to format on save, and each save gives the format that `opa fmt --fail` in your CI
+expects.
 
-## Why it is a separate module
+## Quick start
 
-The server depends on [Eclipse lsp4j](https://github.com/eclipse-lsp4j/lsp4j) 1.0.0 (Eclipse Public License 2.0), and on gson
-through lsp4j. An application that only evaluates policies does not need them. Thus `rego4k-core` stays without them.
+The server is a JVM program. It reads the protocol on its standard input and writes it on its standard output.
 
-The server uses only the public API of core: `Rego` to parse and compile, the AST with its source locations, and the
-builtins with their types. `PackageDependenciesTest` checks this.
+1. Build the start script:
+   ```sh
+   ./gradlew :lsp:installDist
+   ```
+2. Configure your editor to start `packages/lsp/build/install/rego4k-lsp/bin/rego4k-lsp` for Rego files.
+   In the examples below, `/path/to/rego4k-lsp` is the full path of this script.
 
-## Start the server
+### Neovim (0.11 or later)
 
-The server reads the protocol on its standard input and writes it on its standard output.
+```lua
+vim.lsp.config('rego4k', {
+  cmd = { '/path/to/rego4k-lsp' },
+  filetypes = { 'rego' },
+  root_markers = { '.git' },
+})
+vim.lsp.enable('rego4k')
 
-```sh
-./gradlew :lsp:installDist
-packages/lsp/build/install/rego4k-lsp/bin/rego4k-lsp
+-- Optional: format with opa fmt on save.
+vim.api.nvim_create_autocmd('BufWritePre', {
+  pattern = '*.rego',
+  callback = function() vim.lsp.buf.format() end,
+})
 ```
 
-The `main` function gives the server `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`, so that the parser can read
-`# METADATA` blocks, and the compiler knows all the builtins of OPA.
+### Helix (`languages.toml`)
 
-### Use it from an editor
+```toml
+[language-server.rego4k]
+command = "/path/to/rego4k-lsp"
 
-Configure the editor to start the script above for files with the language id `rego`. For example:
+[[language]]
+name = "rego"
+language-servers = ["rego4k"]
+auto-format = true
+```
 
-- Neovim (0.11 or later):
-  ```lua
-  vim.lsp.config('rego4k', {
-    cmd = { '/path/to/rego4k-lsp' },
-    filetypes = { 'rego' },
-    root_markers = { '.git' },
-  })
-  vim.lsp.enable('rego4k')
-  ```
-- Helix (`languages.toml`):
-  ```toml
-  [language-server.rego4k]
-  command = "/path/to/rego4k-lsp"
+### VS Code
 
-  [[language]]
-  name = "rego"
-  language-servers = ["rego4k"]
-  ```
-- VS Code: VS Code needs an extension to start a language server. Use a generic LSP client extension, and give it the
-  command `/path/to/rego4k-lsp` for the language `rego`. This repository does not have a VS Code extension.
+VS Code needs an extension to start a language server, and this repository does not have one. Install a generic LSP
+client extension, and give it the command `/path/to/rego4k-lsp` for the language `rego`. To format on save, set
+`"editor.formatOnSave": true` for Rego files.
 
-### Use it in a process
+## A tour of the features
+
+The examples use this workspace of three files.
+
+```rego
+# authz/roles.rego
+package authz
+
+is_admin if input.user.role == "admin"
+```
+
+```rego
+# authz/allow.rego
+package authz
+
+allow if is_admin
+
+allow if {
+	input.method == "GET"
+	input.path == ["public"]
+}
+```
+
+```rego
+# api/gate.rego
+package api
+
+import data.authz
+
+permit if authz.allow
+
+audit if data.authz.is_admin
+
+stamp := time.parse_rfc3339_ns(input.time)
+```
+
+### Diagnostics
+
+Change `permit if authz.allow` to `permit if authz.allow(1)`. The editor marks `authz.allow(1)` with an error that has
+the code `rego_type_error` and this message:
+
+```text
+undefined function data.authz.allow
+```
+
+For the same files, `opa check` gives `gate.rego:5: rego_type_error: undefined function data.authz.allow`. A type error also shows its details. For `n := count(1)`, the
+editor shows:
+
+```text
+count: invalid argument(s)
+	have: (number, ???)
+	want: (collection: any<...>, n: number)
+```
+
+If a file does not parse, the editor shows only the parse errors, for example `unexpected eof token`. A compile without
+that file can give wrong errors in the other files, so the server does not compile until each file parses.
+
+### Go to definition and references
+
+Go to the definition of `allow` in `authz.allow`. The editor goes to the two rules `allow` in `authz/allow.rego`. Go to
+the definition of `is_admin` in `data.authz.is_admin`, and the editor goes to `authz/roles.rego`. The references of
+`is_admin` are its definition and the two places that use it, in `allow.rego` and in `gate.rego`.
+
+The server also resolves these names:
+
+- an import alias, which goes to its package;
+- a path above rules, for example `roles` in `roles.reader`, which goes to each rule below it;
+- a local var, which goes to its declaration in its own scope;
+- the `else` keyword, which goes to its function or rule.
+
+A local var with the name of a rule hides the rule. Thus `allow := 1` in a body declares a new var, and the definition
+of `allow` after it is that var.
+
+### Hover
+
+Put the mouse on `parse_rfc3339_ns` in `gate.rego`. The editor shows:
+
+````text
+```rego
+ns := time.parse_rfc3339_ns(value)
+```
+
+Returns the time in nanoseconds parsed from the string in RFC3339 format. `undefined` if the result would be outside the valid time range that can fit within an `int64`.
+
+- `value`: `string`
+
+Returns `ns`: `number`
+````
+
+A rule shows its kind, its data path and the first line of each definition. The hover of `allow` in `authz.allow` is:
+
+````text
+rule `data.authz.allow`
+```rego
+allow if is_admin
+allow if {
+```
+````
+
+If a rule has a `# METADATA` block, the hover also shows its `title` and its `description`. A package shows its path and
+its number of modules, for example ``package `data.authz` (2 modules)``.
+
+### Completion
+
+Type `x := authz.` in `gate.rego`. The editor lists the rules of the package:
+
+```text
+is_admin   rule data.authz.is_admin
+allow      rule data.authz.allow
+```
+
+Type `y := time.`, and the editor lists the builtins of `time`, for example `parse_rfc3339_ns` with the detail
+`ns := time.parse_rfc3339_ns(value)`. A name without a dot gets the keywords, `data`, `input`, the local vars, the rules of
+the package, the imports and the builtins.
+
+While you type, a document often does not parse. Thus the server reads the text before the cursor from the document now.
+It takes the package, the imports and the local vars from the last parse of the document that succeeded.
+
+### Rename
+
+Rename `is_admin` to `is_operator` in `roles.rego`. The server gives one edit in each file:
+
+| File | Before | After |
+|---|---|---|
+| `authz/roles.rego` | `is_admin if input.user.role == "admin"` | `is_operator if input.user.role == "admin"` |
+| `authz/allow.rego` | `allow if is_admin` | `allow if is_operator` |
+| `api/gate.rego` | `audit if data.authz.is_admin` | `audit if data.authz.is_operator` |
+
+A rename of a local var changes the var only in its scope. A rename of an import alias changes the alias and its uses in
+its module. If an import has no alias, the new name becomes its alias. For example, a rename of `authz` gives
+`import data.authz as access`, so the package keeps its name.
+
+The server does not rename a builtin, `input`, `data`, a keyword or a package. The new name must be a var name, and it must
+not be a keyword, `_`, `data` or `input`.
+
+### Formatting
+
+The editor sends `textDocument/formatting`, for example on save. The server replaces the text with the text of `opa fmt`:
+
+```rego
+package api
+import data.authz
+permit if { authz.allow
+  input.user != "bob" }
+```
+
+becomes
+
+```rego
+package api
+
+import data.authz
+
+permit if {
+	authz.allow
+	input.user != "bob"
+}
+```
+
+The tab size of the editor does not change the result. A document that does not parse, or that is already formatted, gets
+no edit.
+
+### Outline
+
+The outline of a file is its package, with one entry for each rule statement and each function. The outline of
+`authz/allow.rego` is `package authz` with two entries `allow: rule`.
+
+## How it works
+
+When it starts, the server reads the `.rego` files of the workspace folders. If the editor can watch files, the server
+also gets the changes on the disk. The text of an open document replaces the text of its file. The editor sends the full
+text of a document after each change.
+
+After a change, the server waits until the changes stop for 200 ms. Then it compiles all the modules of the workspace one
+time, with the compiler of rego4k, and it publishes the diagnostics of each file. For navigation, hover, completion and
+rename, the server resolves each name in a module to a data path, a local var or a builtin. An index of all the modules
+then finds the definitions and the uses of each data path.
+
+## Limits
+
+| Topic | Limit |
+|---|---|
+| Completion | The server does not complete the keys of `input` or of a local var. It also completes in comments and in strings. |
+| Rename | The server does not examine if the new name is free. If a rule or a var already has the new name, the meaning of the policy can change. |
+| Rename | If a file of the workspace does not parse, the server does not rename a rule. |
+| Rename | The server does not rename `input` imports or the keys of `input`. |
+| Data | The server does not resolve the names in `input`, and it does not know the base data documents. |
+| Workspace | A file outside the workspace folders becomes a part of the workspace when the editor opens it. |
+
+## For developers
+
+### Use the server in a process
 
 `RegoLanguageServer` is an lsp4j `LanguageServer`. Connect it to a client with lsp4j, for example in a test or in an
 editor plugin that runs on the JVM:
@@ -142,46 +277,37 @@ server.connect(launcher.remoteProxy)
 launcher.startListening()
 ```
 
-The default builtins are `Builtins.stdlib + Builtins.provided + Builtins.impure`. Without `Builtins.yaml`, a `# METADATA` block is a parse error.
+The default builtins are `Builtins.stdlib + Builtins.provided + Builtins.impure`. Without `Builtins.yaml`, a `# METADATA`
+block is a parse error. The `main` function adds `Builtins.yaml`.
 
-## Structure
+### Why it is a separate module
 
-The packages are layers, from the bottom up:
-- `workspaces`: the files of the workspace (`Workspace`), with their text (`SourceFile`) and their parse (`ParsedFile`).
-  `SourceFile` converts the positions of rego4k to the positions of the LSP. `normalizedUri` gives the one form of the
-  URI of a file.
-- `resolution`: the names of one module. `ModuleNames` finds the definitions of the package and of the rules, and
-  `RuleOccurrences` finds each name in a rule and resolves it to a `Target`: a data path, a local var of a `Scope`, or a builtin.
-- `indexes`: `Index` holds the names of all the modules, and answers the requests for definitions and references.
-- `diagnostics`: the errors of the parser and the compiler as LSP diagnostics, and the `Debouncer`.
-- `keywords`: the keywords of Rego v1.
-- `hovers` and `outlines`: the hovers and the document symbols. `signature` gives the signature of a builtin.
-- `completions`: the completion items at a position. They use the signatures of the hovers.
-- `formats`: the edit that formats a document.
-- `renames`: the range and the edits of a rename.
-- `rego4k.lsp`: the server (`RegoLanguageServer`), its services, and `main`.
+The server depends on [Eclipse lsp4j](https://github.com/eclipse-lsp4j/lsp4j) 1.0.0 (Eclipse Public License 2.0), and on
+gson through lsp4j. An application that only evaluates policies does not need them, so `rego4k-core` stays without them.
+The server uses only the public API of core. `PackageDependenciesTest` checks this.
 
-## Tests
+### Structure
 
-The tests start the server and an lsp4j client in the same process, connected by pipes (`sessions/LspSession.kt`).
-- `DiagnosticsTest`, `NavigationTest`, `HoversTest`, `OutlineTest`, `CompletionsTest`, `FormattingTest` and `RenamesTest`
-  examine each feature on small workspaces. `RenamesTest` applies the edits of each rename to the texts, and compares the
-  new texts.
-- `OpaModulesTest` opens the modules of each case of OPA's conformance suite as a workspace. Each case must have no
-  diagnostics, because each module compiles in OPA. The test sends a definition, a references, a hover, a completion and
-  a `prepareRename` request at the start of each word, and a rename request if the name can be renamed. It also asks
-  for the outline of each module. No request may fail, and each edit of a rename must be in the workspace.
-- `FileUrisTest` opens a file of the workspace folder with a different form of its URI. The workspace must have the file one time.
-- `LongInputsTest` runs the steps of the requests on a module with chains of 20000 operators, on a stack of 512 KB and
-  in a time limit of 5 s. The walk over the names of a rule (`RuleOccurrences`) is deep-recursive, so a deep term does
-  not overflow the stack.
+The packages are layers, from the bottom up.
 
-## Limits
+| Package | Contents |
+|---|---|
+| `workspaces` | The files of the workspace (`Workspace`), with their text (`SourceFile`) and their parse (`ParsedFile`). `normalizedUri` gives one form of the URI of a file. |
+| `resolution` | The names of one module. `ModuleNames` finds the definitions, and `RuleOccurrences` resolves each name in a rule to a `Target`. |
+| `indexes` | `Index` holds the names of all the modules, and answers the requests for definitions and references. |
+| `diagnostics` | The errors of the parser and the compiler as LSP diagnostics, and the `Debouncer`. |
+| `keywords` | The keywords of Rego v1. |
+| `hovers`, `outlines` | The hovers and the document symbols. `signature` gives the signature of a builtin. |
+| `completions` | The completion items at a position. |
+| `formats` | The edit that formats a document. |
+| `renames` | The range and the edits of a rename. |
+| `rego4k.lsp` | The server (`RegoLanguageServer`), its services, and `main`. |
 
-- The server does not complete the keys of `input` or of a local var. It does not know when the cursor is in a comment or
-  in a string, so it also completes there.
-- A rename does not examine if the new name is free. If a rule or a var already has the new name, the rename can change
-  the meaning of the policy.
-- The server does not rename the names of `input` imports, or a key of `input`.
-- The server does not resolve the names in `input`, and it does not know the base data documents.
-- A file that is not in a workspace folder becomes a part of the workspace when the editor opens it.
+### Tests
+
+The tests start the server and an lsp4j client in the same process, connected by pipes (`sessions/LspSession.kt`). A test
+for each feature examines it on small workspaces. `RenamesTest` applies the edits of each rename and compares the new texts.
+
+`OpaModulesTest` opens the modules of each case of OPA's conformance suite as a workspace. Each case must have no
+diagnostics. The test sends each kind of request at the start of each word, and no request may fail. `LongInputsTest`
+sends the requests on a module with chains of 20000 operators, on a stack of 512 KB, in a time limit of 5 s.
