@@ -143,3 +143,15 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "crypto.x509.parse_keypair: x509: malformed certificate"
+- note: "x509 key pairs/the error for a key that is not a string names operand 1, as in OPA"
+  query: "x := crypto.x509.parse_keypair(\"a\", input.k)"
+  input: {"k": {}}
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "crypto.x509.parse_keypair: operand 1 must be string but got object"
+- note: "x509 key pairs/OPA examines the certificate before the key"
+  query: "x := crypto.x509.parse_keypair(input.c, input.k)"
+  input: {"c": 1, "k": {}}
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "crypto.x509.parse_keypair: operand 1 must be string but got number"

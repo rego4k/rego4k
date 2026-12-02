@@ -120,7 +120,9 @@ internal object X509 {
             }
         },
         Builtin.Pure("crypto.x509.parse_keypair", Type.function("cert" to ScalarType.STRING, "pem" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Returns a valid key pair") { args ->
-            KeyPairs.parse(args.str(0), args.str(1))
+            // OPA reads the certificate first. Its error for the key also names operand 1.
+            val cert = args.str(0)
+            KeyPairs.parse(cert, (args[1] as? Str)?.value ?: throw typeError(1, args[1], "string"))
         },
         Builtin.Pure("crypto.x509.parse_rsa_private_key", Type.function("pem" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Returns a JWK for signing a JWT from the given PEM-encoded RSA private key.") { args ->
             val s = args.str(0)
