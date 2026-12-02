@@ -72,10 +72,12 @@ needs, for example to find the rules that read a part of the input, or to check 
 `Bundle.shake` keeps only the rules that an entrypoint can reach, and lists the builtins that they call. Then an
 engine gets only those builtins. See [`rego4k-bundles-core`](packages/bundles/core/README.md).
 
-### Results that can be reproduced
+### A choice of deterministic policies
 
-Each builtin is `Builtin.Pure` or `Builtin.Impure`. The timestamp of a query comes from an `InstantSource`, and a pure
-`Rego` rejects each impure builtin. See [A query result can be reproduced](#a-query-result-can-be-reproduced).
+An application can choose to allow only policies whose results are deterministic and can be reproduced. Each builtin
+is `Builtin.Pure` or `Builtin.Impure`, and a pure `Rego` rejects each impure builtin, for example `http.send` or
+`rand.intn`. The timestamp of a query comes from an `InstantSource`, so a test or an audit can give it again. See
+[A query result can be reproduced](#a-query-result-can-be-reproduced).
 
 ### Signed decisions
 
