@@ -54,8 +54,8 @@ The same control gives a Kotlin codebase these things that OPA does not:
 | Module | Artifact | Contents |
 |---|---|---|
 | [`packages/core`](packages/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
-| [`packages/builtins/stdlib`](packages/builtins/stdlib/README.md) | `rego4k-builtins-stdlib` | OPA's standard library without the impure builtins: `Builtins.stdlib`. No dependencies except core. |
-| [`packages/builtins/impure`](packages/builtins/impure/README.md) | `rego4k-builtins-impure` | The impure builtins of OPA's standard library: `Builtins.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122`, `opa.runtime`, the time zone data and the `ES*` and `PS*` signatures of a JWT. |
+| [`packages/builtins/stdlib-pure`](packages/builtins/stdlib-pure/README.md) | `rego4k-builtins-stdlib-pure` | OPA's standard library without the impure builtins: `Builtins.stdlib`. No dependencies except core. |
+| [`packages/builtins/stdlib-impure`](packages/builtins/stdlib-impure/README.md) | `rego4k-builtins-stdlib-impure` | The impure builtins of OPA's standard library: `Builtins.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122`, `opa.runtime`, the time zone data and the `ES*` and `PS*` signatures of a JWT. |
 | [`packages/builtins/yaml`](packages/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`. |
@@ -78,7 +78,7 @@ and the engine treats all of them in the same way. You give an engine its builti
 
 ```kotlin
 Rego(Builtins.stdlib)                                                    // the pure builtins of OPA's library
-Rego(Builtins.stdlib + Builtins.impure)                                  // and the impure builtins (rego4k-builtins-impure)
+Rego(Builtins.stdlib + Builtins.impure)                                  // and the impure builtins (rego4k-builtins-stdlib-impure)
 Rego(Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })   // and one of your own
 Rego(Builtins.of(Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))   // only your own
 ```
@@ -91,7 +91,7 @@ val shaken = bundle.shake(Rego(Builtins.stdlib + Builtins.yaml), "authz/allow")
 val rego = Rego((Builtins.stdlib + Builtins.yaml).only(shaken.builtins))
 ```
 
-The standard library is not privileged. `rego4k-builtins-stdlib` uses only the public API of core. Thus a builtin that you
+The standard library is not privileged. `rego4k-builtins-stdlib-pure` uses only the public API of core. Thus a builtin that you
 write can do everything that a standard builtin can do. To change a standard builtin, add one with the same name:
 the later builtin replaces the earlier one.
 
@@ -129,7 +129,7 @@ same result each time. Thus each builtin is pure or impure, and the kind is a ty
 
 `Builtins.stdlib` holds only the pure builtins. It is the default, because an application must decide to give up
 reproducible results. `Builtins.impure` holds the impure builtins. It is in a separate module,
-[`rego4k-builtins-impure`](packages/builtins/impure/README.md). Thus a pure application does not get the code of the
+[`rego4k-builtins-stdlib-impure`](packages/builtins/stdlib-impure/README.md). Thus a pure application does not get the code of the
 impure builtins, and the dependencies of an application show if it can be impure. `Builtins.impure` also replaces
 the pure builtins that sign a JWT or read a zone. The pure ones fail with a clear message where they need randomness or the time zone data:
 
@@ -366,7 +366,7 @@ than the times when the machine is slower. The margins find large changes only: 
 
 ### Mutation testing
 
-`./gradlew pitest` runs [PIT](https://pitest.org) on the main code of `rego4k-core` and `rego4k-builtins-stdlib`.
+`./gradlew pitest` runs [PIT](https://pitest.org) on the main code of `rego4k-core` and `rego4k-builtins-stdlib-pure`.
 PIT makes small changes (mutants) to the bytecode, for example a changed operator or a removed call. Then it runs the
 tests against each mutant. A mutant that no test finds (a survivor) shows a gap in the tests. The report is in
 `verification/mutation/build/reports/pitest/`. `-Pmutate=rego4k.values.*` mutates only the classes of one package.
@@ -383,7 +383,7 @@ mutants survived, and 8 had no test that reached them. Most survivors are remove
 or a `hashCode` that returns 0: that change makes rego4k slower, but not wrong.
 
 PIT runs these layers against each mutant:
-- the tests of core, stdlib and impure. The tests of `rego4k-builtins-impure` have the conformance suite and the cases
+- the tests of core, stdlib and impure. The tests of `rego4k-builtins-stdlib-impure` have the conformance suite and the cases
   of rego4k, because only that module has the full library,
 - the fuzz gate, as the JUnit test `FuzzGateTest` in `verification/mutation`.
 

@@ -49,7 +49,7 @@ The list has these builtins:
   For example, `http.send` calls `yaml.unmarshal` to decode a YAML response.
 
 The list is for the entrypoints. If a query calls a builtin itself, for example `count(data.authz.deny)`, add that builtin.
-A test in `rego4k-builtins-impure` (`ShakenBuiltinsConformanceTest`) shakes each case of OPA's conformance suite, and
+A test in `rego4k-builtins-stdlib-impure` (`ShakenBuiltinsConformanceTest`) shakes each case of OPA's conformance suite, and
 compares the results with all the builtins and with only the listed builtins.
 
 ## Gaps

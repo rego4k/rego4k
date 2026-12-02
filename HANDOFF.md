@@ -41,7 +41,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - `OpaConformanceTest` runs all the cases two times: with `Builtins.stdlib + Builtins.impure + Builtins.yaml`, and with
     `Builtins.re2` added. The cases in `cases/re2/` run only with RE2. The report puts `re2:` before the id of a case of the second run.
   - `RegoApiTest` passes. It has round trips with Jackson, Gson and Moshi, and a custom builtin.
-  - Each run writes `packages/builtins/impure/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
+  - Each run writes `packages/builtins/stdlib-impure/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
 - Debug helpers:
   - `./gradlew -q opaCase -Pnote='<regex on note>'` shows the compiled rules and the failure for each case whose note matches the regex.
   - `./gradlew -q regoEval -Pq='<query>'` evaluates a query with strict errors.
@@ -89,13 +89,13 @@ The modules are:
   - The evaluator itself handles only `=`, `:=` and `print`.
   - `Rego` adds the builtins `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces their calls
     with the metadata of the rule. In a query, a call gives an error of the builtin, as in OPA.
-- `packages/builtins/stdlib` (`rego4k-builtins-stdlib`): The pure builtins of the OPA standard library, in `Builtins.stdlib`.
+- `packages/builtins/stdlib-pure` (`rego4k-builtins-stdlib-pure`): The pure builtins of the OPA standard library, in `Builtins.stdlib`.
   - `Builtins.stdlib` is an extension property in `Stdlib.kt`. To use it, `import rego4k.stdlib.stdlib`.
   - The pure time builtins know only UTC and the fixed offsets of a timestamp text (`go/zoneinfo/FixedTimeZones.kt`).
     The pure JWT builtins do not sign with `ES*` and `PS*`.
   - `PackageDependenciesTest` fails if the module uses `Builtin.Impure`.
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
-  - Its public API outside `Stdlib.kt` is small. `rego4k-builtins-impure` and `rego4k-builtins-re2` use it:
+  - Its public API outside `Stdlib.kt` is small. `rego4k-builtins-stdlib-impure` and `rego4k-builtins-re2` use it:
     - `regex.RegexEngine`: the engine of the regex builtins (re2).
     - `http.validateHttpRequestOperand`: the check of the request object, which `providers.aws.sign_req` also uses.
     - `go.net.parseIp` and `go.net.ipString`: Go's IP addresses, for `net.lookup_ip_addr`.
@@ -107,8 +107,8 @@ The modules are:
       `Builtin.Impure`). Thus the code of these builtins is in one place, and stdlib has no impure builtin.
     - `http.send` reads a text `timeout` with the builtin `time.parse_duration_ns` (`PureBuiltinContext.call`), so
       `GoTime` stays internal.
-- `packages/builtins/impure` (`rego4k-builtins-impure`): The impure builtins of the OPA standard library, in `Builtins.impure`.
-  It depends on `rego4k-builtins-stdlib` (`api`).
+- `packages/builtins/stdlib-impure` (`rego4k-builtins-stdlib-impure`): The impure builtins of the OPA standard library, in `Builtins.impure`.
+  It depends on `rego4k-builtins-stdlib-pure` (`api`).
   - `Builtins.impure` is an extension property in `Impure.kt`. To use it, `import rego4k.impure.impure`.
   - `Builtins.impure` holds `rand.intn`, `uuid.rfc4122`, `http.send` (with `java.net.http`), `net.lookup_ip_addr`
     and `opa.runtime`. It also replaces 7 time builtins and the 2 builtins that sign a JWT.
@@ -186,7 +186,7 @@ The modules are:
     - `ShakenBuiltins.kt` lists the builtins that the resolved terms of the kept rules name, `yaml.unmarshal` for `# METADATA` blocks
       and YAML data files, and the builtins that these builtins call. A builtin declares the builtins that it calls in `Builtin.calls`.
       Today only `http.send` calls other builtins (`yaml.unmarshal` and `time.parse_duration_ns`). `rego.parse_module` does not, because it does not read annotations.
-    - `ShakenBuiltinsConformanceTest` (in `rego4k-builtins-impure`, which has the suite) shakes each OPA case, with a rule whose body
+    - `ShakenBuiltinsConformanceTest` (in `rego4k-builtins-stdlib-impure`, which has the suite) shakes each OPA case, with a rule whose body
       is the query as the entrypoint. The query must give the same result with only the listed builtins.
     - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
       The walk uses a stack of iterators, not a recursion, so a long chain of rules does not overflow the stack.
@@ -236,7 +236,7 @@ The modules are:
   - `./gradlew fuzz -Pmode=index` generates programs for the rule index. The gate seldom reaches its conditions.
     `./gradlew check` does not run these two tasks, because they need the opa binary.
   - The pre-commit hook (`.githooks`, set with `git config core.hooksPath .githooks`) runs `./gradlew check fuzzGate`.
-    A fixed difference needs a case in `packages/builtins/impure/src/test/kotlin/rego4k/cases/`.
+    A fixed difference needs a case in `packages/builtins/stdlib-impure/src/test/kotlin/rego4k/cases/`.
 - `verification/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
@@ -278,7 +278,7 @@ Each module has a `PackageDependenciesTest` (ArchUnit). It is the documentation 
 - The test of each other module lists the packages of core that the module may use.
 - If you add a dependency between packages, change the test and tell why in its KDoc.
 
-These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins/stdlib/src/main/kotlin/rego4k`:
+These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins/stdlib-pure/src/main/kotlin/rego4k`:
 - `values/`: The Rego values. `Value.kt` holds the sealed class, the OPA order and `index`. Each subclass
   (`Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj`, `SetV`) has its own file. `RegoText.kt` writes values as Rego source text.
   - `Num.text` is the text of a number, as OPA writes it. A number from source or JSON keeps its literal text
@@ -516,7 +516,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib` from the builtins of the categories.
   - Each category of builtins in the OPA policy reference has a package, for example `strings/`, `numbers/` and `tokens/`.
   - Each category package has an object with the name of the category, for example `Strings`. Its `all` property holds
-    the pure builtins. The impure builtins are in `rego4k-builtins-impure`, in packages with the same names.
+    the pure builtins. The impure builtins are in `rego4k-builtins-stdlib-impure`, in packages with the same names.
   - `go/` holds the ports of Go:
     - `GoFloat` emulates `big.Float` for arithmetic.
     - `GoFmt` implements `sprintf`.
@@ -528,7 +528,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `globintersection/` is a port of glob-intersection v0.2.0, which `regex.globs_match` uses. Its algorithm is not
       a correct intersection: for example, `a.*` and `a` do not intersect. The port keeps this behaviour of OPA.
     - `zoneinfo/` has `TimeZones`, the zones that the time builtins know, and `FixedTimeZones`, UTC and the fixed
-      offsets. The time zone data is in `rego4k-builtins-impure`.
+      offsets. The time zone data is in `rego4k-builtins-stdlib-impure`.
     - `asn1/` reads DER as Go's `encoding/asn1` (`Fields.kt`, with Go's errors) and as cryptobyte (`DerReader.kt`).
     - `x509/` is a port of `x509.ParseCertificateRequest` of Go 1.27.4, with which OPA 1.23.0 is built. It gives the JSON
       of all the fields of `x509.CertificateRequest`.
@@ -723,7 +723,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.
   Thus the stack does not grow with the depth of nesting. `DeepNestingTest` runs a depth of 10000 (OPA's limit) on a
   stack of 512 KB. rego4k has no limit on the depth.
-- The three tests are in the package `rego4k.largeinputs` of the tests of `rego4k-builtins-stdlib`.
+- The three tests are in the package `rego4k.largeinputs` of the tests of `rego4k-builtins-stdlib-pure`.
 - **Unification:** If one side can be evaluated, the evaluator evaluates it and matches the other side as a pattern. If not, the evaluator unifies arrays or objects element by element, with deferral.
   - As in OPA's `biunify`, a comprehension is evaluated only if the value on the other side can match it. A set can
     match each comprehension, but an array, an object or a scalar can match only a comprehension of its own kind. A ref

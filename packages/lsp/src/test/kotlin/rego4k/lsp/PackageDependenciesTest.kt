@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
  * - `Rego` parses and compiles the modules. The errors of the parser and the compiler give the diagnostics.
  * - The resolution of names reads the AST and its source locations, and the builtins and their types for the hovers.
  * - `rego4k` is the package of `Rego`, and `values` holds the strings of the AST and of the `# METADATA` blocks.
- * - The `main` function uses the builtins of `rego4k-builtins-stdlib`, `rego4k-builtins-impure` and `rego4k-builtins-yaml`.
+ * - The `main` function uses the builtins of `rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-impure` and `rego4k-builtins-yaml`.
  *
  * Inside the module, the packages are layers, from the bottom up: `workspaces` (the files and their parses), `resolution`
  * (the names of one module), `indexes` (the names of the workspace), `diagnostics`, `hovers` and `outlines`, and the server.

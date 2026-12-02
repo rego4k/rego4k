@@ -21,8 +21,8 @@ import java.time.InstantSource
  * http4k `Json` (Jackson, Gson, Moshi, ...).
  *
  * The engine has only the [builtins] that you give it. Operators such as `==` and `+` are builtins too.
- * The pure builtins of the OPA standard library are one set of builtins (`Builtins.stdlib`, in the `rego4k-builtins-stdlib`
- * module). Its impure builtins are an other set (`Builtins.impure`, in the `rego4k-builtins-impure` module).
+ * The pure builtins of the OPA standard library are one set of builtins (`Builtins.stdlib`, in the `rego4k-builtins-stdlib-pure`
+ * module). Its impure builtins are an other set (`Builtins.impure`, in the `rego4k-builtins-stdlib-impure` module).
  * Your own builtins are the same as the standard ones. You can use them together with the standard library or in its place.
  *
  * ```

@@ -8,9 +8,9 @@ import rego4k.types.FunctionType
  *
  * Core has no builtins. Other modules supply them, as extension properties of `Builtins`:
  * - `Builtins.stdlib` is OPA's standard library, without the `yaml.*` builtins and without the impure builtins.
- *   It is in the `rego4k-builtins-stdlib` module. To use it, `import rego4k.stdlib.stdlib`.
+ *   It is in the `rego4k-builtins-stdlib-pure` module. To use it, `import rego4k.stdlib.stdlib`.
  * - `Builtins.impure` holds the impure builtins of OPA's standard library (see [Builtin.Impure]), for example
- *   `http.send`, `rand.intn` and the `time.*` builtins with the time zone data. It is in the `rego4k-builtins-impure`
+ *   `http.send`, `rand.intn` and the `time.*` builtins with the time zone data. It is in the `rego4k-builtins-stdlib-impure`
  *   module. To use it, `import rego4k.impure.impure`. Add it after `Builtins.stdlib`, because it replaces some
  *   builtins of `Builtins.stdlib`.
  * - `Builtins.yaml` holds the `yaml.*` builtins. It is in the `rego4k-builtins-yaml` module, because it is the only module

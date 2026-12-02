@@ -33,7 +33,7 @@ with `java.util.regex`. The two engines are different:
 - **Error messages.** `regex.is_valid` gives the same result only if both engines accept the same patterns.
 
 The engine is [re2j](https://github.com/google/re2j), a Java port of Go's `regexp` package. The builtins in
-`rego4k-builtins-stdlib` supply the parts of Go's `regexp` package that do not depend on the engine: the empty matches
+`rego4k-builtins-stdlib-pure` supply the parts of Go's `regexp` package that do not depend on the engine: the empty matches
 of `FindAll`, `Split` and `ReplaceAll`, the expansion of `$1` and `${name}`, and OPA's templates.
 
 re2j does not have the limits of Go's parser. Without them, a short pattern can use all the memory, for example
@@ -59,5 +59,5 @@ before re2j compiles a pattern.
 
 ## Dependencies
 
-- [`rego4k-builtins-stdlib`](../stdlib/README.md) (`api`): `Builtins.regex(engine)` and the API of a regex engine.
+- [`rego4k-builtins-stdlib-pure`](../stdlib/README.md) (`api`): `Builtins.regex(engine)` and the API of a regex engine.
 - re2j (`com.google.re2j:re2j`).

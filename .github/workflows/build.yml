@@ -26,7 +26,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: conformance-report
-          path: packages/builtins/impure/build/opa-report.tsv
+          path: packages/builtins/stdlib-impure/build/opa-report.tsv
 
   fuzz-gate:
     runs-on: ubuntu-latest

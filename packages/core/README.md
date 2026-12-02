@@ -65,9 +65,9 @@ Core is the engine with no builtins, not even `==` or `+`. It has no dependencie
 Keep core tight. Put builtins and integrations in other modules.
 
 Give the engine the builtins that it needs:
-- `Builtins.stdlib` from [`rego4k-builtins-stdlib`](../builtins/stdlib/README.md), for the pure builtins of OPA's
+- `Builtins.stdlib` from [`rego4k-builtins-stdlib-pure`](../builtins/stdlib-pure/README.md), for the pure builtins of OPA's
   standard library.
-- `Builtins.impure` from [`rego4k-builtins-impure`](../builtins/impure/README.md), for the impure builtins of OPA's
+- `Builtins.impure` from [`rego4k-builtins-stdlib-impure`](../builtins/stdlib-impure/README.md), for the impure builtins of OPA's
   standard library.
 - `Builtins.yaml` from [`rego4k-builtins-yaml`](../builtins/yaml/README.md), for the `yaml.*` builtins.
 - Your own `Builtin`s.
