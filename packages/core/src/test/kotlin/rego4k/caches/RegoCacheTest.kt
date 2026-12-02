@@ -120,6 +120,40 @@ class RegoCacheTest {
     }
 
     @Test
+    fun `the time of a use orders the policies, and the earlier use is first at the same time`() {
+        val clock = TestClock()
+        val cache = RegoCache(maxEntries = 2, clock = clock)
+        val rego = Rego(hello, cache = cache)
+        val a = modules("package a\n")
+        val b = modules("package b\n")
+        clock.now = Instant.ofEpochSecond(5)
+        rego.compile(a)
+        clock.now = Instant.ofEpochSecond(1)
+        rego.compile(b)
+        clock.now = Instant.ofEpochSecond(6)
+        rego.compile(modules("package c\n"))   // evicts b: its time is the earliest
+        rego.compile(a)
+        assertEquals(1L, cache.statistics.hits)
+
+        rego.compile(b)                         // all uses are at 6 now: evicts c, the earliest use
+        rego.compile(a)
+        rego.compile(modules("package d\n"))   // evicts b
+        rego.compile(a)
+        assertEquals(CacheStatistics(hits = 3, misses = 5, evictions = 3, entries = 2, bytes = cache.statistics.bytes), cache.statistics)
+    }
+
+    @Test
+    fun `the use of an evicted policy does not change the cache`() {
+        val cache = RegoCache(maxEntries = 1)
+        val rego = Rego(hello, cache = cache)
+        val evicted = rego.compile(policy)
+        rego.compile(modules("package q\n"))
+        assertEquals(Str("hello bob"), evicted.eval("data.p.greeting"))
+        rego.compile(modules("package q\n"))
+        assertEquals(CacheStatistics(hits = 1, misses = 2, evictions = 1, entries = 1, bytes = cache.statistics.bytes), cache.statistics)
+    }
+
+    @Test
     fun `a compile that gets a policy is a use`() {
         val clock = TestClock()
         val cache = RegoCache(maxEntries = 2, clock = clock)

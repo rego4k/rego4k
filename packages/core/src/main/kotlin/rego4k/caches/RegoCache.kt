@@ -2,6 +2,7 @@ package rego4k.caches
 
 import rego4k.compiler.compiled.CompiledPolicy
 import java.time.InstantSource
+import java.util.TreeMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
@@ -18,8 +19,10 @@ import java.util.concurrent.FutureTask
  * - [maxEntries]: the maximum number of policies.
  *
  * If a limit is exceeded, the cache evicts the policy with the earliest last use first. A use is an evaluation of a query
- * on the policy, or a compile that gives the policy. [clock] gives the time of a use. An evicted policy continues to
- * work. The next compile of its modules compiles them again.
+ * on the policy, or a compile that gives the policy. [clock] gives the time of a use. If two uses have the same time,
+ * the earlier use is first. The cache keeps its policies in the order of their last use (a [TreeMap] of [Use]s), so an
+ * eviction takes O(log n) time. Each use updates the order under the lock. An evicted policy continues to work. The
+ * next compile of its modules compiles them again.
  *
  * Many threads can use the cache. If two threads compile the same modules at the same time, one thread compiles them,
  * and the other thread waits for its result. One lock guards the state of the cache, but no thread holds it while it
@@ -35,6 +38,9 @@ class RegoCache(
 ) {
     // The lock of this object guards all the fields below.
     private val compiled = HashMap<PolicyKey, CachedPolicy>()
+    /** The keys of [compiled], by the last use of their policies. The first entry has the earliest last use. */
+    private val byLastUse = TreeMap<Use, PolicyKey>()
+    private var uses = 0L
     private val compiling = HashMap<PolicyKey, FutureTask<CachedPolicy>>()
     private var bytes = 0L
     private var hits = 0L
@@ -54,12 +60,12 @@ class RegoCache(
         synchronized(this) {
             compiled[key]?.let { policy ->
                 hits++
-                policy.used()
+                used(policy)
                 return policy
             }
             isNew = key !in compiling
             if (isNew) misses++ else hits++
-            task = compiling.getOrPut(key) { FutureTask { CachedPolicy(compile(), clock) } }
+            task = compiling.getOrPut(key) { FutureTask { CachedPolicy(compile(), this) } }
         }
         if (isNew) {
             task.run()
@@ -75,12 +81,31 @@ class RegoCache(
         }
     }
 
+    /**
+     * Records a use of [policy] now. If the cache does not have the policy, this function does nothing: the cache
+     * evicted it, or it did not add it yet.
+     */
+    internal fun used(policy: CachedPolicy) {
+        synchronized(this) {
+            val key = byLastUse.remove(policy.lastUse ?: return) ?: return
+            use(policy, key)
+        }
+    }
+
+    /** Sets the last use of [policy], the policy of [key], to now. The caller holds the lock. */
+    private fun use(policy: CachedPolicy, key: PolicyKey) {
+        val use = Use(clock.instant(), uses++)
+        policy.lastUse = use
+        byLastUse[use] = key
+    }
+
+    /** Adds [policy], and evicts the policies with the earliest last use until no limit is exceeded. */
     private fun add(key: PolicyKey, policy: CachedPolicy) {
         compiled[key] = policy
+        use(policy, key)
         bytes += policy.bytes
         while (compiled.size > maxEntries || bytes > maxBytes) {
-            val (oldest, evicted) = compiled.minBy { it.value.lastUse }
-            compiled.remove(oldest)
+            val evicted = compiled.remove(byLastUse.pollFirstEntry().value)!!
             bytes -= evicted.bytes
             evictions++
         }

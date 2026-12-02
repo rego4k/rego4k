@@ -111,7 +111,8 @@ The modules are:
     `Builtin` objects that the parser calls: `yaml.unmarshal` and the builtins that it calls. The cache keeps a `CachedPolicy`:
     the `CompiledPolicy`, its `RuleIndexes`, its estimated size and its last use. Each `Rego` wraps it in its own `Policy`,
     so it evaluates with its own builtins. If a limit is exceeded, the cache evicts the policy with the earliest last
-    use. `Prepared.result` and a compile that gives the policy are uses.
+    use. `Prepared.result` and a compile that gives the policy are uses. A `TreeMap` of `Use`s (the time, then the number
+    of the use) keeps the order under the lock, so an eviction takes O(log n) time.
     - The size estimate is 1000 bytes and 230 bytes for each node of the compiled rules (`PolicySizes.kt`).
       `OpaPolicySizeTest` (stdlib-impure) compares it with JOL on the conformance suite.
     - `OpaConformanceTest.cached` runs each case two times with a cache of 4 entries.

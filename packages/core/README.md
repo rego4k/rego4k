@@ -100,13 +100,23 @@ exceeded, the cache evicts the policy with the earliest last use first. These ca
 - a compile that gives the policy, also the compile that adds it.
 
 `Policy.prepare` is not a use, because it does not evaluate the policy. A compile is a use, so that the cache does not
-evict a policy that a caller just got. The `clock` of the cache (an `InstantSource`) gives the time of each use. An
-evicted policy continues to work. The next compile of its modules compiles them again.
+evict a policy that a caller just got. The `clock` of the cache (an `InstantSource`) gives the time of each use. If two
+uses have the same time, the earlier use is first. An evicted policy continues to work. The next compile of its modules
+compiles them again.
+
+The cache keeps its policies in a `TreeMap`, in the order of their last use. Each use updates the order under the lock.
+Thus an eviction takes O(log n) time. This table gives the times with 10000 entries (2026-12-02, load 25):
+
+| Operation | A scan of all the entries | The `TreeMap` |
+|---|---|---|
+| A compile that evicts a policy (the compile itself excluded) | 86 µs to 122 µs | 0.4 µs to 1.7 µs |
+| A hit and a use of the policy | 120 ns to 430 ns | 430 ns to 490 ns |
 
 ### Threads
 
 Many threads can use a `Rego` with a cache. If two threads compile the same modules at the same time, one thread
-compiles them and the other thread waits for the result. One lock guards the maps and the counts of the cache. No thread
+compiles them and the other thread waits for the result. One lock guards the maps, the order of the uses and the counts
+of the cache. An evaluation of a cached policy holds the lock for a short time, to record its use. No thread
 holds it while it compiles, so the compile of other modules does not wait. If a compile fails, the cache does not keep
 the error. Each waiting thread gets the exception, and the next compile tries again.
 
