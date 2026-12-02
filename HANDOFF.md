@@ -240,7 +240,15 @@ The modules are:
     `Snapshot` to the waiting HTTP request, and waits for the next `Command` in a blocking queue.
   - `server/`: the API (`POST /api/sessions`, `POST /api/commands`, `PUT /api/breakpoints`), with JSON from
     `JsonReader` and `JsonWriter`. `pages/`: the page (plain HTML, CSS and JavaScript), read by path.
-  - `DebuggerTest` tests the API with the server in memory. The container has no headless browser, so no test loads the page.
+  - `DebuggerTest` tests the API with the server in memory. `PageTest` loads the page from the real server in a headless
+    browser (`Browser`): the WebKit engine of JavaFX (`WebView`) on Monocle, the headless platform of JavaFX. The jars of
+    JavaFX come from Maven Central, with the native libraries of each platform. The convention plugin `debugger` selects the
+    platform. The container has no Chromium and no Firefox, and it cannot download them: only Maven Central and the npm
+    registry are reachable, and the container has no libraries of X11, GTK or NSS.
+  - The container has no Pango, so JavaFX writes errors of `libjavafx_font_pango` and `GlyphLayout` to the output of the
+    tests. They do not stop the tests. Without Pango, WebKit draws no glyphs for the characters U+0070 to U+007F (`p` to `~`)
+    in a font that has no glyph for U+007F. `PageTest` writes `build/screenshots/debugger.png`. For a screenshot with all
+    the glyphs in the container, run the test with a `FONTCONFIG_FILE` that selects fonts with a glyph for U+007F.
 - `verification/benchmark`: The benchmark against native OPA and OPA wasm. See `verification/benchmark/README.md`.
   - `./gradlew benchGate` (every 10th case, about 6 minutes) and `./gradlew benchNightly` (all the cases) time native OPA
     and rego4k on HotSpot, interleaved. Then `benchThresholds` compares the ratio of rego4k to native OPA, for all the

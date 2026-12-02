@@ -6,6 +6,7 @@ graal = "25.6.5.1"
 asm = "9.8"
 pitest = "1.30.2"
 pitest-junit5 = "1.2.3"
+javafx = "21.0.13"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -28,3 +29,9 @@ graal-wasm = { module = "org.graalvm.polyglot:wasm", version.ref = "graal" }
 asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
 asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
 kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
+javafx-web = { module = "org.openjfx:javafx-web", version.ref = "javafx" }
+javafx-media = { module = "org.openjfx:javafx-media", version.ref = "javafx" }
+javafx-controls = { module = "org.openjfx:javafx-controls", version.ref = "javafx" }
+javafx-graphics = { module = "org.openjfx:javafx-graphics", version.ref = "javafx" }
+javafx-base = { module = "org.openjfx:javafx-base", version.ref = "javafx" }
+openjfx-monocle = { module = "org.testfx:openjfx-monocle", version = "21.0.2" }

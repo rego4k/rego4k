@@ -126,11 +126,20 @@ gives inside a `with` modifier is not in it, because it comes from other documen
 
 `DebuggerTest` tests the API with the server in memory: the first step, step into, step over, step out, continue to a
 breakpoint, a change of the breakpoints, the bindings, the read paths into the input and the data, the output document
-while it grows, stop, and a module with an error. The container of the project has no headless browser, so no test
-loads the page in a browser.
+while it grows, stop, and a module with an error.
+
+`PageTest` loads the page from the real server in a headless browser, and clicks the buttons and the line numbers. It
+examines the current line, the mark of the source text, the bindings, the highlighted path in the input, the output
+document and the result. It also writes a screenshot to `build/screenshots/debugger.png`.
+
+The headless browser (`Browser`, in the tests) is the WebKit engine of JavaFX (`WebView`) on Monocle, the headless
+platform of JavaFX. It needs no display and no browser on the machine. Gradle gets the jars of JavaFX for the platform of
+the machine from Maven Central.
 
 ## Dependencies
 
 - [`rego4k-core`](../core/README.md) (`api`).
 - http4k-core (`org.http4k:http4k-core`, `api`), for the server (`SunHttp`, from the JDK) and the routes.
 - [`rego4k-builtins-stdlib-pure`](../builtins/stdlib-pure/README.md), [`rego4k-builtins-stdlib-impure`](../builtins/stdlib-impure/README.md) and [`rego4k-builtins-yaml`](../builtins/yaml/README.md), for the builtins of the `main` function.
+- For the tests only: JavaFX (`org.openjfx:javafx-web` and its modules, for the platform of the machine) and Monocle
+  (`org.testfx:openjfx-monocle`), for the headless browser.

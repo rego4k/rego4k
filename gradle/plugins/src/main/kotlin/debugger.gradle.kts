@@ -17,3 +17,21 @@ tasks.named<JavaExec>("run") {
     workingDir = projectDir
     args(listOfNotNull(findProperty("port")?.toString()))
 }
+
+// The tests of the page run it in a headless browser: the WebKit engine of JavaFX (`WebView`) on Monocle, the headless
+// platform of JavaFX. Maven Central has a jar of JavaFX for each platform, with the native libraries of the platform.
+val javafxPlatform = System.getProperty("os.name").lowercase().let { os ->
+    val arm = System.getProperty("os.arch") == "aarch64"
+    when {
+        os.startsWith("mac") -> if (arm) "mac-aarch64" else "mac"
+        os.startsWith("windows") -> "win"
+        else -> if (arm) "linux-aarch64" else "linux"
+    }
+}
+val libs = versionCatalogs.named("libs")
+dependencies {
+    for (module in listOf("javafx-base", "javafx-graphics", "javafx-controls", "javafx-media", "javafx-web")) {
+        "testImplementation"(variantOf(libs.findLibrary(module).get()) { classifier(javafxPlatform) })
+    }
+    "testImplementation"(libs.findLibrary("openjfx-monocle").get())
+}

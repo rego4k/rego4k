@@ -50,7 +50,17 @@ function save() {
 
 // --- The API ---------------------------------------------------------------------------------------------------
 
-async function api(method, path, body) {
+// The requests go to the server one after the other, in the order of the clicks. Thus a command that comes after a
+// click on a breakpoint sees the new breakpoint.
+let requests = Promise.resolve();
+
+function api(method, path, body) {
+  const response = requests.then(() => request(method, path, body));
+  requests = response.catch(() => {});
+  return response;
+}
+
+async function request(method, path, body) {
   const response = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (response.status === 204) return null;
   const json = await response.json();

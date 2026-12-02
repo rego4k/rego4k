@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import rego4k.Rego
 import rego4k.builtins.Builtins
+import rego4k.debugger.DATA
+import rego4k.debugger.INPUT
+import rego4k.debugger.POLICY
 import rego4k.debugger.pages.Pages
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
@@ -153,23 +156,3 @@ private fun Obj.text(key: String) = (this[key] as Str).value
 private fun Obj.int(key: String) = (this[key] as Num).toIntOrNull()!!
 private fun Obj.obj(key: String) = this[key] as Obj
 private fun Obj.event() = obj("event")
-
-private val POLICY = """
-    package app
-
-    default allow := false
-
-    allow if {
-    	some role in input.user.roles
-    	role in data.admins
-    }
-
-    deny contains msg if {
-    	some item in input.items
-    	item.price > 100
-    	msg := sprintf("item %s costs too much", [item.id])
-    }
-""".trimIndent()
-
-private const val INPUT = """{"user": {"roles": ["dev", "admin"]}, "items": [{"id": "a", "price": 5}, {"id": "b", "price": 500}]}"""
-private const val DATA = """{"admins": ["admin"]}"""
