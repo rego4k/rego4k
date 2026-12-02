@@ -60,22 +60,26 @@ open class DefaultComponents : DebuggerComponents {
             toolbar()
         }
         messages()
-        main {
+        // While the page edits, the page is an IDE: the explorer and the editors use all the space.
+        main(if (replaying) "replaying" else "editing") {
             nav("explorer") {
                 catalog()
                 explorer()
             }
             section("sources") { source() }
-            section("panels") {
-                panel("Step") { step() }
-                panel("Bindings") { bindings() }
-                div("panel") { input() }
-                panel("Output document") { output() }
-                panel("Data") { data() }
-                panel("Result") { result() }
-                div("panel wide") {
-                    h2 { +"Trace" }
-                    trace()
+            if (replaying) {
+                section("panels") {
+                    id = "panels"
+                    panel("Step") { step() }
+                    panel("Bindings") { bindings() }
+                    div("panel") { input() }
+                    panel("Output document") { output() }
+                    panel("Data") { data() }
+                    panel("Result") { result() }
+                    div("panel wide") {
+                        h2 { +"Trace" }
+                        trace()
+                    }
                 }
             }
         }

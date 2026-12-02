@@ -15,6 +15,12 @@ import rego4k.debugger.models.PageModel
  * ```
  */
 class Parts internal constructor(private val components: DebuggerComponents, private val page: PageModel) {
+    /**
+     * True in a replay, and false while the page edits. A layout can show the panels of a replay (the step, the
+     * bindings, the documents, the result and the trace) only in a replay.
+     */
+    val replaying: Boolean get() = page.code != null
+
     fun FlowContent.toolbar() = with(components) { toolbar(page.toolbar) }
 
     fun FlowContent.messages() = with(components) { messages(page.messages) }

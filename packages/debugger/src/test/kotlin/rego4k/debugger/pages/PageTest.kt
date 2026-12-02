@@ -85,6 +85,17 @@ class PageTest {
     }
 
     @Test
+    fun `the panels of a replay show only in a replay`() {
+        val panels = listOf("step", "bindings", "input-tree", "output-tree", "data-tree", "result", "trace")
+        assertEquals(emptyList<String>(), panels.filter { page.driver.findElements(By.id(it)).isNotEmpty() })
+        page.debug(POLICY, "x := data.app.allow")
+        assertEquals(panels, panels.filter { page.driver.findElements(By.id(it)).isNotEmpty() })
+        page.click("edit")
+        assertEquals(emptyList<String>(), panels.filter { page.driver.findElements(By.id(it)).isNotEmpty() })
+        assertEquals("editing", page.driver.findElement(By.tagName("main")).getDomAttribute("class"))
+    }
+
+    @Test
     fun `edit goes back to the editors with the sources`() {
         page.debug(POLICY, "x := data.app.allow")
         page.click("edit")

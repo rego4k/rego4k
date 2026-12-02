@@ -74,7 +74,10 @@ examples come from the files, in this order:
 2. The example files: `examples/<name>.input.json` in any directory, for example `billing/examples/large.input.json`.
    This is a convention of rego4k. OPA ignores these files in a bundle.
 
-The right half has these panels:
+While the page edits, it shows only the explorer and the editors, and the editors use all the space. The panels
+below show only in a replay. The **Edit** button hides them again.
+
+In a replay, the right half has these panels:
 - **Step**: the current event of the trace, for example `Read input.user.roles = ["dev", "admin"]`.
 - **Bindings**: the vars of the body of the step and their values.
 - **Input**: the input document as a JSON tree. The part that the last read examined has a blue background, for
