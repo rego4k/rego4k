@@ -1,5 +1,6 @@
 package rego4k.debugger.pages
 
+import org.http4k.core.Request
 import org.http4k.server.Http4kServer
 import org.http4k.server.SunHttp
 import org.http4k.server.asServer
@@ -30,10 +31,19 @@ class BrowserTest {
 
     @BeforeEach
     fun start(@TempDir storage: File) {
-        server = Debugger(Rego(Builtins.stdlib, cache = RegoCache())).asServer(SunHttp(0)).start()
+        val debugger = Debugger(Rego(Builtins.stdlib, cache = RegoCache()))
+        // The debugger at `/`, and below the path `/debugger/`, as an application mounts it.
+        val mounted = { request: Request ->
+            if (request.uri.path.startsWith("/debugger/")) debugger(request.uri(request.uri.path(request.uri.path.removePrefix("/debugger")))) else debugger(request)
+        }
+        server = mounted.asServer(SunHttp(0)).start()
         browser = Browser(storage)
-        browser.load("http://localhost:${server.port()}/")
-        // Datastar runs as a module after the load. It is ready when it has bound the query field to its signal.
+        load("/")
+    }
+
+    /** Loads the page at [path], and waits until Datastar runs it: it has bound the query field to its signal. */
+    private fun load(path: String) {
+        browser.load("http://localhost:${server.port()}$path")
         browser.waitUntil("document.getElementById('query').value === 'data.app'")
     }
 
@@ -76,7 +86,8 @@ class BrowserTest {
         println("A key to the new colours of a module of 200 lines: the median of 20 keys is ${times[10]} ms, the maximum ${times.last()} ms")
         // 200 lines, and the empty text after the last newline.
         assertEquals(201, browser.text("document.getElementById('editor').value.split('\\n').length").toInt())
-        assertTrue(browser.text("document.querySelector('#colours-editor pre').textContent").endsWith("xxxxxxxxxxxxxxxxxxxx\n"))
+        // The last line is a var of 20 x. It does not parse, so the mark of the error can come after it.
+        assertEquals("xxxxxxxxxxxxxxxxxxxx", browser.text("[...document.querySelectorAll('#colours-editor .tok-var')].pop().textContent"))
         assertEquals("66", browser.text("document.querySelectorAll('#colours-editor .tok-comment').length"))
 
         // The module does not parse. The server gives the error, and its mark shows after the debounce.
@@ -84,6 +95,16 @@ class BrowserTest {
         assertEquals("0", browser.text("document.querySelectorAll('#colours-editor .tok-error').length"))
         browser.waitUntil("document.querySelectorAll('#colours-editor .tok-error').length === 1")
         assertTrue(browser.text("document.getElementById('errors-editor').textContent").contains("rego_parse_error"))
+    }
+
+    @Test
+    fun `the page below a path sends its actions to the paths below the path`() {
+        load("/debugger/")
+        assertTrue(browser.text("[...document.scripts].map((s) => s.src).join(' ')").contains("/debugger/colours.js"))
+        key("Enter", ctrl = true)
+        assertEquals("Paused at step 1: Enter query", status())
+        key("F11")
+        assertTrue(status().startsWith("Paused at step 2: Enter expr")) { status() }
     }
 
     @Test

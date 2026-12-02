@@ -368,7 +368,8 @@ steps and the result are the same, and the handler of `http.send` gets one reque
 
 The driver does not run JavaScript, so it cannot test the keys. `BrowserTest` loads the page from the real server in
 a headless browser (`Browser`): the WebKit engine of JavaFX (`WebView`) on Monocle, the headless platform of JavaFX. It
-examines only what the driver cannot: WebKit loads the Datastar client as an ES module, Datastar reads the streamed
+examines only what the driver cannot: the page below a path (`/debugger/`) sends its actions to the paths below it,
+WebKit loads the Datastar client as an ES module, Datastar reads the streamed
 responses of `fetch`, the keys start the commands, and a change of a text patches its colours after the debounce. It also writes `build/screenshots/debugger.png`, the source of
 `screenshot.png`. Gradle gets the jars of JavaFX for the platform of the machine from Maven Central.
 
