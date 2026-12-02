@@ -107,7 +107,9 @@ rego4k.stdlib               `Builtins.stdlib`, and `Builtins.regex` for the buil
 ├── keys                    PEM keys, JWKs as jwx reads them, and the keys of Go, for tokens and X.509
 ├── go                      Ports of Go: `big.Float`, `fmt`, `strconv`, `text/template`, `time` and `net/url`
 │   ├── x509                Ports of crypto/x509: names, public keys, algorithms and certificate requests
-│   │   └── certificates    Certificates as crypto/x509 parses them, with their extensions and policies
+│   │   ├── certificates    Certificates as crypto/x509 parses them, with their extensions and policies
+│   │   └── verification    `Certificate.Verify`: the pool, the chains, the signatures, the host names and the policies
+│   │       └── constraints The name constraints of a chain, as Go's `constraints.go` checks them
 │   ├── asn1                A port of Go's `encoding/asn1`: a DER reader, fields, strings and times
 │   ├── net                 IP addresses as Go's `net` package parses them
 │   ├── fastjson            A port of the parser of valyala/fastjson, which the JWT library of OPA uses
