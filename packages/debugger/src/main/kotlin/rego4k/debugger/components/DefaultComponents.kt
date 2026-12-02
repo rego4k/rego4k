@@ -29,6 +29,7 @@ import rego4k.debugger.models.Field
 import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
 import rego4k.debugger.models.Messages
+import rego4k.debugger.models.Span
 import rego4k.debugger.models.StepPanel
 import rego4k.debugger.models.Tabs
 import rego4k.debugger.models.Toolbar
@@ -125,17 +126,10 @@ open class DefaultComponents : DebuggerComponents {
         }
     }
 
-    /** The spans in a `pre`. A span with an error has the class `tok-error` and the error as its title. */
+    /** The spans in a `pre` (see [spans]). */
     override fun FlowContent.colouredText(text: EditorText) {
         pre {
-            for (span in text.spans) {
-                val classes = listOfNotNull(span.token?.cssClass, "tok-error".takeIf { span.error != null })
-                if (classes.isEmpty()) +span.text
-                else span(classes.joinToString(" ")) {
-                    span.error?.let { title = it }
-                    +span.text
-                }
-            }
+            spans(text.spans)
             // A text that ends with a newline has one more line, so the coloured text keeps the height of the text.
             +"\n"
         }
@@ -159,9 +153,9 @@ open class DefaultComponents : DebuggerComponents {
                         +line.row.toString()
                     }
                     span("text") {
-                        +line.before
-                        line.marked?.let { span("mark") { +it } }
-                        +line.after
+                        spans(line.before)
+                        line.marked?.let { span("mark") { spans(it) } }
+                        spans(line.after)
                         if (line.before.isEmpty() && line.marked == null) +" "
                     }
                     if (line.skipped) span("note") { +"skipped by the rule index" }
@@ -201,6 +195,18 @@ open class DefaultComponents : DebuggerComponents {
             scrollToEnd(trace.lines.hashCode())
             trace.lines.forEachIndexed { i, line ->
                 div(if (trace.current && i == trace.lines.lastIndex) "last" else null) { +line }
+            }
+        }
+    }
+
+    /** The coloured [spans] of a text. A span with an error has the class `tok-error` and the error as its title. */
+    protected fun FlowContent.spans(spans: List<Span>) {
+        for (span in spans) {
+            val classes = listOfNotNull(span.token?.cssClass, "tok-error".takeIf { span.error != null })
+            if (classes.isEmpty()) +span.text
+            else span(classes.joinToString(" ")) {
+                span.error?.let { title = it }
+                +span.text
             }
         }
     }

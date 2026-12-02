@@ -131,7 +131,7 @@ input, textarea { background: var(--panel); color: var(--text); border: 1px soli
 .line.current { background: var(--current); }
 .line .text { padding-right: 12px; }
 .mark { outline: 1px solid var(--current-text); border-radius: 2px; }
-.line.skipped .text { color: var(--muted); text-decoration: line-through; }
+.line.skipped .text, .line.skipped .text span { color: var(--muted); text-decoration: line-through; }
 .line .note { color: var(--muted); font-family: system-ui, sans-serif; font-size: 11px; font-style: italic; padding-left: 8px; }
 
 .panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-content: start; }

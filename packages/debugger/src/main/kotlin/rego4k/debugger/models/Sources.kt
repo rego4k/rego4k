@@ -13,17 +13,17 @@ class Tab(val name: String, val active: Boolean, val select: Action)
 class CodeView(val lines: List<CodeLine>)
 
 /**
- * A line [row] (1-based) of the code view. Its text is [before], then [marked], then [after]. [marked] is the source
- * text of the current step, or null if the step is not on this line.
+ * A line [row] (1-based) of the code view. Its text is [before], then [marked], then [after], as coloured spans of
+ * Rego with no errors. [marked] is the source text of the current step, or null if the step is not on this line.
  * - [current]: the current step is on this line.
  * - [breakpoint]: the line has a breakpoint. [toggle] sets or removes it.
  * - [skipped]: at an `Index` step, the rule index skips the rule on this line.
  */
 class CodeLine(
     val row: Int,
-    val before: String,
-    val marked: String?,
-    val after: String,
+    val before: List<Span>,
+    val marked: List<Span>?,
+    val after: List<Span>,
     val current: Boolean,
     val breakpoint: Boolean,
     val skipped: Boolean,

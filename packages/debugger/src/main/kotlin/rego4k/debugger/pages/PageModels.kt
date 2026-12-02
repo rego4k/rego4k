@@ -2,6 +2,7 @@ package rego4k.debugger.pages
 
 import rego4k.builtins.contexts.ZoneData
 import rego4k.debugger.colours.Colours
+import rego4k.debugger.colours.regoLines
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Binding
 import rego4k.debugger.models.Bindings
@@ -14,6 +15,7 @@ import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
 import rego4k.debugger.models.Messages
 import rego4k.debugger.models.PageModel
+import rego4k.debugger.models.Span
 import rego4k.debugger.models.StepPanel
 import rego4k.debugger.models.Tab
 import rego4k.debugger.models.Tabs
@@ -112,6 +114,7 @@ private fun codeView(state: PageState): CodeView {
     val snapshot = state.replayed?.snapshot
     val here = snapshot?.location?.takeIf { it.file == source.name }
     val skipped = (snapshot?.event as? TraceEvent.Index)?.skipped.orEmpty().filterNotNull().filter { it.file == source.name }.map { it.row }.toSet()
+    val coloured = regoLines(source.text)
     return CodeView(
         source.text.split("\n").mapIndexed { i, text ->
             val row = i + 1
@@ -121,9 +124,9 @@ private fun codeView(state: PageState): CodeView {
             }
             CodeLine(
                 row = row,
-                before = mark?.let { text.substring(0, it.first) } ?: text,
-                marked = mark?.let { text.substring(it.first, it.last + 1) },
-                after = mark?.let { text.substring(it.last + 1) } ?: "",
+                before = mark?.let { coloured[i].cut(0, it.first) } ?: coloured[i],
+                marked = mark?.let { coloured[i].cut(it.first, it.last + 1) },
+                after = mark?.let { coloured[i].cut(it.last + 1, text.length) } ?: emptyList(),
                 current = mark != null,
                 breakpoint = Breakpoint(source.name, row) in state.signals.breakpoints,
                 skipped = row in skipped,
@@ -131,6 +134,17 @@ private fun codeView(state: PageState): CodeView {
             )
         },
     )
+}
+
+/** The parts of the [Span]s of a line from the column [from] (inclusive) to [to] (exclusive), both from 0. */
+private fun List<Span>.cut(from: Int, to: Int): List<Span> {
+    var start = 0
+    return mapNotNull { span ->
+        val length = span.text.length
+        val part = span.text.substring((from - start).coerceIn(0, length), (to - start).coerceIn(0, length))
+        start += length
+        part.takeIf { it.isNotEmpty() }?.let { Span(it, span.token, span.error) }
+    }
 }
 
 /** The text of the [event] without the `| ` of its depth. */

@@ -51,7 +51,7 @@ The left half shows the modules:
   and the `−` tab removes the module of the editor. Below the module are two editors for the input and the data, as
   JSON text. The editors and the query show the Rego and the JSON in colours, and mark the parse errors with a red
   wavy line. The messages of the errors are below the editor (see "The editors" below).
-- In a replay, the module of the current step shows as code with line numbers. The line of the step has a yellow
+- In a replay, the module of the current step shows as code with line numbers, in the colours of the editors. The line of the step has a yellow
   background, and a box marks the source text of the step. A click on a line number sets or removes a breakpoint,
   which shows as a red dot.
 - In a replay, the `Query` tab shows the query as code. The steps of the query show there, as the steps of a rule

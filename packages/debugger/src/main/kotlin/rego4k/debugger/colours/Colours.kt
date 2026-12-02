@@ -41,12 +41,30 @@ internal class Colours(private val rego: Rego) {
     }
 
     private fun rego(field: Field, text: String, readOnly: Boolean, errors: List<RegoException>): EditorText {
-        val tokens = RegoTokens.of(text).map { Token(tokenClass(it.kind), it.start, it.end) }
+        val tokens = regoTokens(text)
         // The first error at an offset marks it.
         val marks = errors.mapNotNull { e -> e.location?.let { offset(text, it) to e.fullMessage } }.distinctBy { it.first }.toMap()
         return EditorText(field, spans(text, tokens, marks), errors.map { it.fullMessage }, readOnly)
     }
 }
+
+/**
+ * The coloured lines of the Rego [text], with no errors: one list of spans for each line. A token on more than one line,
+ * for example a raw string, has a span on each of its lines. The code view of a replay shows these lines.
+ */
+internal fun regoLines(text: String): List<List<Span>> {
+    val lines = mutableListOf(ArrayList<Span>())
+    for (span in spans(text, regoTokens(text), emptyMap())) {
+        span.text.split("\n").forEachIndexed { i, part ->
+            if (i > 0) lines += ArrayList<Span>()
+            if (part.isNotEmpty()) lines.last() += Span(part, span.token, null)
+        }
+    }
+    return lines
+}
+
+/** The tokens of the Rego [text], from the scanner of rego4k. */
+private fun regoTokens(text: String) = RegoTokens.of(text).map { Token(tokenClass(it.kind), it.start, it.end) }
 
 /** A token of the class [kind], from [start] (inclusive) to [end] (exclusive). The text between tokens has no class. */
 internal class Token(val kind: TokenClass?, val start: Int, val end: Int)

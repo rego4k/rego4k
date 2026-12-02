@@ -41,7 +41,7 @@ class ComponentsTest {
 
         override fun FlowContent.code(code: CodeView) = ol {
             id = "plain-code"
-            for (line in code.lines) li(if (line.current) "here" else null) { on(line.toggle); +(line.before + (line.marked ?: "") + line.after) }
+            for (line in code.lines) li(if (line.current) "here" else null) { on(line.toggle); +(line.before + line.marked.orEmpty() + line.after).joinToString("") { it.text } }
         }
     }
 

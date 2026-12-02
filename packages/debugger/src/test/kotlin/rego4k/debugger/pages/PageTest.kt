@@ -134,6 +134,19 @@ class PageTest {
     }
 
     @Test
+    fun `the code view colours the source, and keeps the mark of the step and the breakpoints`() {
+        page.debug(POLICY, "x := data.app.allow")
+        page.tab("policy.rego")
+        page.toggleBreakpoint(7)
+        page.click("continue")
+        assertEquals(listOf("package", "default", "false", "if", "some", "in", "in", "contains"), page.texts("#code .tok-keyword").take(8))
+        assertEquals("role in data.admins", page.texts("#code .mark").single())
+        assertEquals(listOf("role", "in", "data", ".", "admins"), page.texts("#code .mark span"))
+        assertEquals(listOf("7"), page.texts("#code .breakpoint .number"))
+        assertEquals(listOf("\"item %s costs too much\""), page.texts("#code .tok-string"))
+    }
+
+    @Test
     fun `the page steps through a policy that the editor changed`() {
         page.write(POLICY.replace("role in data.admins", "role == \"dev\""), "x := data.app.allow")
         page.tab("policy.rego")
