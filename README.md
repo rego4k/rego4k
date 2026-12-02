@@ -25,6 +25,13 @@ But the main reason is a different one. We want to see how a policy makes its de
 and to see which part of the input each step examines. OPA's evaluator is not built for that. An engine that we
 control, in a language and runtime that we know, is. [`rego4k-debugger`](packages/debugger/README.md) is that debugger.
 
+The same control lets us operate on the AST of a policy in Kotlin:
+- Tree shaking: `Bundle.shake` keeps only the rules that an entrypoint can reach, and lists the builtins that they
+  call. See [`rego4k-bundles-core`](packages/bundles/core/README.md).
+- Any static analysis that an application needs, for example to find the rules that read a part of the input, to
+  check a policy against the rules of a team, or to give a language server its definitions and references
+  ([`rego4k-lsp`](packages/lsp/README.md)). The parser and the compiler give typed Kotlin data, not text.
+
 ## Modules
 
 | Module | Artifact | Contents |
