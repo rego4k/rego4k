@@ -22,6 +22,9 @@ import rego4k.types.Type
  * Builtin.Impure("dice", Type.function(result = ScalarType.NUMBER)) { Num(Random.nextInt(1, 7)) }
  * ```
  *
+ * A builtin can have a [description] in Markdown. The `Builtins` of rego4k have the descriptions of OPA. A language
+ * server shows the description of a builtin in its hover.
+ *
  * To signal an error, an implementation throws [BuiltinException] or [OperandTypeException].
  * If strict builtin errors are not enabled, these errors make the call undefined.
  */
@@ -36,6 +39,8 @@ sealed class Builtin(
      * must declare it here. [Builtins] rejects a builtin that calls an impure builtin.
      */
     val calls: Set<String>,
+    /** What the builtin does, in Markdown, or null if the builtin has no description. It does not change the evaluation. */
+    val description: String?,
 ) {
     /** The number of input arguments. A call can pass one more argument. The evaluator unifies that argument with the result. */
     val arity: Int get() = type.args.size
@@ -52,11 +57,17 @@ sealed class Builtin(
         type: FunctionType,
         isGenerative: Boolean,
         calls: Set<String>,
+        description: String?,
         internal val impl: (PureBuiltinContext, List<Value>) -> List<Value>,
-    ) : Builtin(name, type, isGenerative, calls) {
+    ) : Builtin(name, type, isGenerative, calls, description) {
         companion object {
-            operator fun invoke(name: String, type: FunctionType, calls: Set<String> = emptySet(), fn: PureBuiltinContext.(List<Value>) -> Value?): Pure =
-                Pure(name, type, isGenerative = false, calls) { context, args -> listOfNotNull(context.fn(args)) }
+            operator fun invoke(
+                name: String,
+                type: FunctionType,
+                calls: Set<String> = emptySet(),
+                description: String? = null,
+                fn: PureBuiltinContext.(List<Value>) -> Value?,
+            ): Pure = Pure(name, type, isGenerative = false, calls, description) { context, args -> listOfNotNull(context.fn(args)) }
 
             /** A builtin with [arity] arguments of any type, and a result of any type. */
             operator fun invoke(name: String, arity: Int, fn: PureBuiltinContext.(List<Value>) -> Value?): Pure =
@@ -73,8 +84,8 @@ sealed class Builtin(
              * Builtin.Pure.generative("walk", Type.function("x" to Type.ANY, result = "output" to ArrayType(listOf(Type.arrayOf(Type.ANY), Type.ANY), null))) { args -> nodesOf(args[0]) }
              * ```
              */
-            fun generative(name: String, type: FunctionType, fn: PureBuiltinContext.(List<Value>) -> List<Value>): Pure =
-                Pure(name, type, isGenerative = true, calls = emptySet()) { context, args -> context.fn(args) }
+            fun generative(name: String, type: FunctionType, description: String? = null, fn: PureBuiltinContext.(List<Value>) -> List<Value>): Pure =
+                Pure(name, type, isGenerative = true, calls = emptySet(), description) { context, args -> context.fn(args) }
         }
     }
 
@@ -87,11 +98,17 @@ sealed class Builtin(
         name: String,
         type: FunctionType,
         calls: Set<String>,
+        description: String?,
         internal val impl: (BuiltinContext, List<Value>) -> List<Value>,
-    ) : Builtin(name, type, isGenerative = false, calls) {
+    ) : Builtin(name, type, isGenerative = false, calls, description) {
         companion object {
-            operator fun invoke(name: String, type: FunctionType, calls: Set<String> = emptySet(), fn: BuiltinContext.(List<Value>) -> Value?): Impure =
-                Impure(name, type, calls) { context, args -> listOfNotNull(context.fn(args)) }
+            operator fun invoke(
+                name: String,
+                type: FunctionType,
+                calls: Set<String> = emptySet(),
+                description: String? = null,
+                fn: BuiltinContext.(List<Value>) -> Value?,
+            ): Impure = Impure(name, type, calls, description) { context, args -> listOfNotNull(context.fn(args)) }
         }
     }
 }
