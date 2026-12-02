@@ -27,6 +27,8 @@ import java.util.concurrent.TimeUnit
  *    server rejects `not contains(x, "a")`: "not keyword cannot be used for rule name". For a parse error of the
  *    query, the outcome is [QUERY_REJECTED].
  * 4. It deletes the modules.
+ * 5. It examines the shared empty values of OPA (see [SHARED_EMPTY_VALUES]). If the case changed one, the engine
+ *    starts a new OPA process.
  *
  * The query API has no strict mode for builtin errors. Thus builtin errors make a call undefined.
  * The engine keeps the JSON text of each solution, for example the number `1.0`.
@@ -114,8 +116,17 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
         } catch (_: HttpTimeoutException) {
             return Outcome.Unsupported("timeout")
         } finally {
-            if (process.isAlive) delete(put)
+            if (process.isAlive) {
+                delete(put)
+                if (!sharedEmptyValuesAreEmpty()) restart()
+            }
         }
+    }
+
+    /** True if the [SHARED_EMPTY_VALUES] of the OPA process are still empty. */
+    private fun sharedEmptyValuesAreEmpty(): Boolean {
+        val response = send("POST", "/v1/query", "{\"query\":${Json.Text(SHARED_EMPTY_VALUES).text()}}")
+        return response.ok && Json.parse(response.body).text() == EMPTY_VALUES_RESULT
     }
 
     /**
@@ -154,6 +165,21 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
          */
         private const val STOP_WITH_STDIN =
             "exec 3<&0; \"\$0\" \"\$@\" <&- & server=\$!; (cat <&3 > /dev/null; kill \$server 2> /dev/null) & wait \$server"
+
+        /**
+         * A query that gives the shared empty object, array and set of OPA (`ast.InternedEmptyObject`, `...Array` and
+         * `...Set`). Some builtins give these values, for example `object.union_n([])`, and the compiler puts the empty
+         * object in place of `rego.metadata.rule()` for a rule without annotations. A fault of OPA can change a shared
+         * value. For example, with the data `{"d": {"b": 1}, "p": {"base": {}}}`, this query adds the key `b` to the
+         * empty object:
+         * `not input.a != input.a with input as data.p.base with input.a.b as data.d with input.a as {k: 1 | some k in []}`.
+         * Then each later case in the process sees the changed value. For example, `rego.metadata.rule()` gives
+         * `{"b": {"b": 1}}`, and a case can get a `rego_type_error` "match error" that it does not get alone.
+         */
+        private const val SHARED_EMPTY_VALUES = "x := [object.union_n([]), array.slice([], 0, 0), set() & set()]"
+
+        /** The response to [SHARED_EMPTY_VALUES] if the values are empty. A set is an array in JSON. */
+        private val EMPTY_VALUES_RESULT = Json.parse("{\"result\":[{\"x\":[{},[],[]]}]}").text()
 
         /** The ports that the servers of this process use or used. */
         private val TAKEN = ConcurrentHashMap.newKeySet<Int>()

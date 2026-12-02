@@ -230,6 +230,10 @@ the input while the signature stays the same. The summary on stdout shows the fi
     adds the modules, evaluates the query with `POST /v1/query`, and deletes the modules. It is fast.
     OPA rejects the deletion of a module that another module needs. Thus the engine deletes the modules again until
     all are gone, or it starts a new server. Else a module of one case can change the outcome of the next case.
+    A fault of OPA can change the shared empty object of the OPA process (`ast.InternedEmptyObject`). Then
+    `rego.metadata.rule()` and `object.union_n([])` give an object with keys in each later case, and a case can get a
+    `rego_type_error` "match error" that it does not get alone. Thus after each case, the engine examines the shared
+    empty object, array and set with a query. If one of them is not empty, the engine starts a new server.
   - `OpaEval.kt`: one `opa eval` process for each case (about 5 ms). `Opa.kt` uses it if the server cannot give the
     correct outcome: the case calls `print` (the server removes the calls), its input is `null` (the server reads it as
     no input), the case is strict (the server has no strict builtin errors), or its modules need each other (the server
