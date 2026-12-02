@@ -1,21 +1,33 @@
 package rego4k.parser
 
+import parser4k.Output
 import parser4k.Parser
 import parser4k.inOrder
-import parser4k.map
 import parser4k.zeroOrMore
 import rego4k.ast.With
 import rego4k.parser.terms.refTerm
 import rego4k.parser.terms.infixTerm
 import rego4k.parser.grammar.Grammar
+import rego4k.parser.grammar.identifier
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 
-/** `with target as value`. */
+/**
+ * `with target as value`. As in OPA (`parseWith`), an identifier must start the target, and `as` must come after the
+ * target. If not, the note is `expected ident` or `expected as keyword`.
+ */
 internal val Grammar.withClause: Parser<With> by parser {
-    inOrder(space, keyword("with"), space, refTerm, space, keyword("as"), space, infixTerm)
-        .map { (_, _, _, target, _, _, _, value) -> With(target, value) }
+    val start = inOrder(space, keyword("with"), space)
+    Parser { input ->
+        val at = start.parse(input)?.nextInput ?: return@Parser null
+        identifier.parse(at) ?: return@Parser null.also { note(at.offset, "expected ident") }
+        val target = refTerm.parse(at) ?: return@Parser null
+        val asAt = space.parse(target.nextInput)!!.nextInput
+        val afterAs = keyword("as").parse(asAt) ?: return@Parser null.also { note(asAt.offset, "expected as keyword") }
+        val value = inOrder(space, infixTerm).parse(afterAs.nextInput) ?: return@Parser null
+        Output(With(target.payload, value.payload.second), value.nextInput)
+    }
 }
 
 /** Zero or more `with` clauses. */

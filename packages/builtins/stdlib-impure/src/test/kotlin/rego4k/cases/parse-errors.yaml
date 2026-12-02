@@ -478,3 +478,18 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected if keyword\n\tr if { x := if }\n\t            ^"
+- note: "parse-errors/the target of with must come before as"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { x with data.a+b as 1 }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected plus token: expected as keyword\n\tr if { x with data.a+b as 1 }\n\t                    ^"
+- note: "parse-errors/with at the end of the source expects as"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if {\\n\\tx with i\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: unexpected eof token: expected as keyword\n\tx with i\n\t       ^"
+- note: "parse-errors/the target of with must start with an identifier"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { x with 1 as 2 }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected number token: expected ident\n\tr if { x with 1 as 2 }\n\t              ^"
