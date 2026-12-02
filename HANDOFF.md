@@ -222,6 +222,11 @@ The modules are:
   - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
     A golden test fixes the hash of one bundle, because users keep these hashes.
+- `packages/formatter` (`rego4k-formatter`): `Formatter.format(source)`, a port of OPA's `v1/format/format.go`. See its README.
+  - The output is the output of `opa fmt` of OPA 1.23.0, byte for byte. `OpaFormatTest` compares the two on the modules
+    of the conformance suite and on a mutation of the layout of each module. It needs `OPA_BIN` or `.bench-tools/opa`.
+  - OPA's formatter reads the locations of OPA's AST. The formatter gives the same locations to the nodes of rego4k's
+    AST (`Locations.kt`). If the parser changes a location, run `OpaFormatTest`.
 - `packages/lsp` (`rego4k-lsp`): A language server for Rego v1 files, with Eclipse lsp4j. See its README.
   - `RegoLanguageServer(builtins, debounce)` is an lsp4j `LanguageServer`. `main` starts it on stdio with
     `Builtins.stdlib + Builtins.impure + Builtins.yaml`. `./gradlew :lsp:installDist` writes the start script (convention plugin `lsp`).
