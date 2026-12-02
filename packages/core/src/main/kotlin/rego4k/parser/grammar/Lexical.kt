@@ -109,26 +109,29 @@ private fun tokenEnd(s: String, start: Int): Int {
         c == '"' -> closingQuote(s, start + 1)?.let { it + 1 } ?: lineEnd(s, start)
         c == '$' && next == '"' -> closingQuote(s, start + 2)?.let { it + 1 } ?: lineEnd(s, start)
         isIdentStart(c) -> (start + 1 until s.length).firstOrNull { !isIdentPart(s[it]) } ?: s.length
-        c in '0'..'9' -> (start + 1 until s.length).firstOrNull { i ->
-            val d = s[i]
-            !(d in '0'..'9' || d == '.' || d == 'e' || d == 'E' || ((d == '+' || d == '-') && s[i - 1] in "eE"))
-        } ?: s.length
+        c in '0'..'9' -> numberEnd(s, start)
         else -> start + (OPERATOR_TOKENS.firstOrNull { (symbol, _) -> s.startsWith(symbol, start) }?.first?.length ?: 1)
     }
 }
 
+/** The end of the number at [start] of [s]: its digits, its fraction and its exponent, as OPA's scanner reads them. */
+internal fun numberEnd(s: String, start: Int): Int = (start + 1 until s.length).firstOrNull { i ->
+    val d = s[i]
+    !(d in '0'..'9' || d == '.' || d == 'e' || d == 'E' || ((d == '+' || d == '-') && s[i - 1] in "eE"))
+} ?: s.length
+
 /** The offset of the `"` that closes a string whose text starts at [i], or null if the line ends before it. */
-private fun closingQuote(s: String, i: Int): Int? {
+internal fun closingQuote(s: String, i: Int): Int? {
     var j = i
     while (j < s.length && s[j] != '"' && s[j] != '\n') j += if (s[j] == '\\') 2 else 1
     return j.takeIf { it < s.length && s[it] == '"' }
 }
 
 /** The offset of the end of the line at [i]. */
-private fun lineEnd(s: String, i: Int): Int = s.indexOf('\n', i).let { if (it < 0) s.length else it }
+internal fun lineEnd(s: String, i: Int): Int = s.indexOf('\n', i).let { if (it < 0) s.length else it }
 
 /** The operators and the punctuation of OPA's scanner, with their names. A longer symbol comes before its prefix. */
-private val OPERATOR_TOKENS = listOf(
+internal val OPERATOR_TOKENS = listOf(
     ":=" to "assign", "==" to "equal", "!=" to "neq", ">=" to "gte", "<=" to "lte",
     ":" to ":", "=" to "eq", ">" to "gt", "<" to "lt", "+" to "plus", "-" to "minus", "*" to "mul", "/" to "div",
     "%" to "rem", "&" to "and", "|" to "or", "." to ".", ";" to ";", "," to ",",
