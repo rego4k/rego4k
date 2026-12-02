@@ -798,7 +798,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `DeepRecursiveFunction` (see `trampolines/StackLevels.kt` for the form). Before, these two walks took 20% and 3%
     of the time of an evaluation in the benchmark.
   - The checks get the bound vars of nested bodies as a chain of tests (`or` in `ast/traversals/Scopes.kt`). A loop
-    examines the chain. `Scope` walks its parents with a loop.
+    examines the chain. `Scope` walks its parents with a loop. Each link of the chain first examines the test at the
+    end of the chain, for example the globals. `evaluableVar` examines `input` and `data` before the bound vars. Thus a
+    name that only the outermost body binds does not walk the chain.
   - Some steps walked the whole term again at each level, so their time grew with the square of the depth. Now
     `evalList` takes a nested constant collection in one walk (`groundValue`), `Evaluability` collects the vars of an
     item or of a key only for the items or keys after it, and `termOutputs` of the safety check adds the pattern vars
@@ -809,9 +811,35 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     safety order, the type checker, the rule index (`OpaBodies.kt`, `RefIndices.update`) and the evaluator (`evalCheck`,
     `unifyPairs`). `Evaluability.all` stops when the ready items bind no new vars. Before, the time of such a pattern
     doubled with each other level.
-  - Limit: the checks examine each operand of `and` or `or`, each `not { }` body and each level of a pattern again
-    with the levels below it. Thus their time grows with the square of the depth: 1000 levels of `or` compile in about
-    1 s, and 10000 levels in about 100 s. `LongInputsTest` runs 1000 levels (`quadraticCases`).
+  - The checks examine each operand of `and` or `or`, each `not { }` body and each level of a pattern again with the
+    levels below it, as OPA does. Before, they also walked the levels below again each time, so their time grew with
+    the square of the depth: 10000 levels of `or` took about 100 s to compile, and 3000 levels of the pattern 33 s.
+    Now the checks keep what they found for each level:
+    - `ExprVars` (`SafetyVars.kt`) keeps the safety vars and all the vars of each expression for one check of
+      `UnsafeVars`. `Safety` keeps all the vars of each expression for the rule (the resolution orders a nested body
+      before the body around it). `PrintCalls` collects the vars before a call of `print` only if the body has one.
+    - `ExprTerms` keeps the terms of each `not` and each block for the type checker (`closures` and `RefChecker`).
+    - An array, a set and an object know if they have only vars, scalars, arrays, sets and objects (`Term.isPattern`).
+      Such a pattern can be evaluated if each of its vars is bound, so `evaluable` walks its vars and stops at the first
+      var that is not bound. `Unification` (`compiler/safety`) adds the vars of the unified pairs to one set, and a pair
+      that fails removes its vars. The type checker does not compute the types of two arrays whose types are nil
+      (`unify2Parts`): `unify2` unifies their items without the types.
+    - `LongInputsTest` runs 10000 levels of each in linear time. Measured on 2026-12-02 at a load of 7 to 16 (compile
+      and evaluation, 1000 / 3000 / 10000 levels): `or` 0.5 / 0.5 / 1.1 s, `and` 0.8 / 0.5 / 1.2 s, `not { }` 0.5 /
+      0.2 / 0.5 s, the pattern 0.5 / 0.5 / 0.8 s (the first size includes the warm-up of the JIT compiler). Before:
+      `or` 1.0 / 7.4 s, `and` 1.2 / 9.0 s, `not { }` 0.4 / 2.7 s, the pattern 1.5 / 33.6 s.
+    - OPA 1.23.0 is quadratic here: `opa eval` takes 0.5 / 4.8 / 51 s for `or`, 0.6 / 4.7 / 51 s for `and`, 0.5 / 3.7 /
+      39 s for the `not { }` bodies and 0.1 / 1.0 / 10 s for the pattern.
+    - The compile of the cases of the conformance suite is not slower. An interleaved A/B on 2026-12-02 (main before
+      the fixes, then the fixes; 6 JVMs of each, 3 rounds of warm-up and 5 timed rounds of the compile and the
+      preparation of the query of 5190 cases, at a load of 9 to 15 and with 5.7 GB to 7.8 GB of free memory) gave a
+      median of 758 ms before and 729 ms after.
+    - The compile results did not change: the compiled rules, the compiled queries, the errors and the results of
+      the 5190 cases of the conformance suite and of `cases/` were the same before and after each fix. A fuzz run
+      (`-Pseed=20261202 -Pcount=3000`, 17058 cases) gave the same 35 differences from OPA in the same 8 groups before
+      and after.
+  - Limit: a nesting whose levels have many vars or terms still makes each level examine the vars or the terms of the
+    levels below it, as OPA does. Then the kept sets and lists of each level have the size of the levels below it.
   - Limit: OPA's type checker examines each comprehension again for each comprehension around it (`checkClosures`),
     so its time grows exponentially with the depth of nested comprehensions. rego4k does the same, so that it gives
     the same errors: an outer environment can give other types, and OPA reports the errors of these checks too. The
