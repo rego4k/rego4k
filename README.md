@@ -29,6 +29,18 @@ step examines. OPA's evaluator is not built for that. [`rego4k-debugger`](packag
 the Rego in the browser, shows the part of the input that each step reads, and shows the output document as the rules
 make it.
 
+To show it, do these steps:
+1. Run `./gradlew :debugger:runExample`. It opens the page in your browser, with an example policy: the rule `allow`
+   reads the roles of the user, and the rule `deny` reads the price of each item.
+2. Press Ctrl+Enter to start a session of the query `data.app`.
+3. Press F11 a few times. The code view marks each step. At `some role in input.user.roles`, the Input panel
+   highlights `input.user.roles[0]`, and the Bindings panel shows `role`.
+4. Click the line number of `item.price > 100` (line 12) to set a breakpoint, then press F8. The debugger stops for
+   each item, and the Input panel highlights `input.items[0].price`, then `input.items[1].price`.
+5. Press F8 again. The Output panel shows `deny` as it grows: `"item b costs too much"`.
+
+The first start compiles the modules, so it can take a minute. After that, the page opens in about 3 s.
+
 ### A small attack surface
 
 The OPA 1.23.0 binary holds 84 Go modules (`go version -m opa` lists them), for example
