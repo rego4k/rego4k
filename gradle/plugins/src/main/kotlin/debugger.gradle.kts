@@ -6,6 +6,7 @@
 plugins {
     id("library")
     application
+    `java-test-fixtures`
 }
 
 application {
@@ -34,4 +35,14 @@ dependencies {
         "testImplementation"(variantOf(libs.findLibrary(module).get()) { classifier(javafxPlatform) })
     }
     "testImplementation"(libs.findLibrary("openjfx-monocle").get())
+}
+
+// `src/testFixtures/kotlin` holds `ExampleDebugger.kt`: a `main` that starts the debugger on a free port and opens the
+// page with its example in a browser. Run it from an IDE, or with `./gradlew :debugger:runExample`.
+tasks.register<JavaExec>("runExample") {
+    group = "application"
+    description = "Starts the debugger with its example and opens it in a browser"
+    workingDir = projectDir
+    classpath = sourceSets["testFixtures"].runtimeClasspath
+    mainClass.set("rego4k.debugger.examples.ExampleDebuggerKt")
 }

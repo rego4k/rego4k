@@ -11,7 +11,12 @@ output document as the rules make it.
 ```sh
 ./gradlew :debugger:run                 # http://localhost:8181
 ./gradlew :debugger:run -Pport=9000     # another port
+./gradlew :debugger:runExample          # a free port, and open the example in the default browser
 ```
+
+To start the example from an IDE, run `main` in `src/testFixtures/kotlin/rego4k/debugger/examples/ExampleDebugger.kt`,
+with the directory of the module as the working directory. The page opens with a policy, an input and the data. Press
+F11 to step into the first expression.
 
 Then open the page in a browser. The server has the builtins of OPA: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
 
