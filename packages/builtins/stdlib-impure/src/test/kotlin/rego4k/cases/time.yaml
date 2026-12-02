@@ -190,3 +190,16 @@ cases:
   query: "x := time.format([0, \"posixrules\", \"MST -0700\"])"
   want_result:
   - x: "EST -0500"
+- note: "time/a duration number has one decimal point, and the unit ends at the next one"
+  query: "x := [d | some d in [\"1.5.5h\", \"1..5h\", \"1.5.h\", \"-1.5.5s\"]; time.parse_duration_ns(d)]"
+  want_result:
+  - x: []
+- note: "time/a duration with two decimal points has no unit after the first number"
+  query: "x := time.parse_duration_ns(\"1.5.5h\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_duration_ns: time: missing unit in duration \"1.5.5h\""
+- note: "time/a duration number can start or end with a decimal point"
+  query: "x := [time.parse_duration_ns(\"1.h\"), time.parse_duration_ns(\".5h\"), time.parse_duration_ns(\"+.5s\")]"
+  want_result:
+  - x: [3600000000000, 1800000000000, 500000000]

@@ -566,13 +566,15 @@ internal object GoTime {
         if (s.isEmpty()) fail(invalid)
         var total = BigDecimal.ZERO
         while (s.isNotEmpty()) {
-            var i = 0
-            while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
+            // As in Go, a number has digits, then an optional '.' and digits. The unit ends at the next '.' or digit.
+            fun digitsFrom(start: Int): Int = (start until s.length).firstOrNull { s[it] !in '0'..'9' } ?: s.length
+            var i = digitsFrom(0)
+            if (i < s.length && s[i] == '.') i = digitsFrom(i + 1)
             val numStr = s.substring(0, i)
             if (numStr.isEmpty() || numStr == ".") fail(invalid)
             s = s.substring(i)
             var j = 0
-            while (j < s.length && !(s[j].isDigit() || s[j] == '.')) j++
+            while (j < s.length && s[j] != '.' && s[j] !in '0'..'9') j++
             val unit = s.substring(0, j)
             s = s.substring(j)
             val mult: Long = when (unit) {
