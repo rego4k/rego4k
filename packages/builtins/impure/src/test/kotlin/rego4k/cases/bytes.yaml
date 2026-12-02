@@ -275,3 +275,7 @@ cases:
   query: 'x := [hex.decode("c280") == "\u0080", hex.decode("dfbf") == "\u07ff", hex.decode("e0a080") == "\u0800", hex.decode("e1bfbf") == "\u1fff", hex.decode("ed9fbf") == "\ud7ff", hex.decode("ee8080") == "\ue000", hex.decode("efbfbf") == "\uffff", hex.decode("f0908080") == "\ud800\udc00", hex.decode("f1808080") == "\ud8c0\udc00", hex.decode("f3bfbfbf") == "\udbbf\udfff", hex.decode("f48fbfbf") == "\udbff\udfff"]'
   want_result:
   - x: [true, true, true, true, true, true, true, true, true, true, true]
+- note: "bytes/a lone surrogate escape in a string is U+FFFD"
+  query: 'x := [hex.encode("a\ud800"), hex.encode("\udc00a"), hex.encode("\ud800\udc00"), hex.encode("\udc00\ud800"), hex.encode("\ud800\ud800\udc00")]'
+  want_result:
+  - x: ["61efbfbd", "efbfbd61", "f0908080", "efbfbdefbfbd", "efbfbdf0908080"]
