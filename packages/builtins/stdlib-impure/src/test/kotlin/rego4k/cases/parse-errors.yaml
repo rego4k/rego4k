@@ -534,3 +534,8 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: expected exponent\n\tr if { x := 1e }\n\t            ^\na.rego:2: rego_parse_error: illegal token\n\tr if { x := 1e }\n\t            ^"
+- note: "parse-errors/parentheses without a closing parenthesis are a non-terminated expression"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { x := (1 2) }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: non-terminated expression\n\tr if { x := (1 2) }\n\t               ^"

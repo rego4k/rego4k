@@ -4,7 +4,6 @@ import parser4k.Output
 import parser4k.Parser
 import parser4k.char
 import parser4k.inOrder
-import parser4k.map
 import parser4k.oneOf
 import parser4k.with
 import rego4k.ast.terms.Term
@@ -76,7 +75,12 @@ internal val Grammar.primary: Parser<Term> by parser {
     oneOf(located(templateString), located(scalar), variable, located(brackets).with(enclosedTerms), located(braces).with(enclosedTerms), parens.with(enclosedTerms))
 }
 
-/** `(t)`, or `(k, v in xs)`. */
+/** `(t)`, or `(k, v in xs)`. As in OPA, if no `)` comes after the term, the error is "non-terminated expression". */
 private val Grammar.parens: Parser<Term> by parser {
-    inOrder(char('('), space, infixTerm, space, token(")")).map { (_, _, t, _, _) -> t }
+    val open = inOrder(char('('), space, infixTerm, space)
+    Parser { input ->
+        val inner = open.parse(input) ?: return@Parser null
+        token(")").parse(inner.nextInput)?.let { Output(inner.payload.val3, it.nextInput) }
+            ?: failWith(inner.nextInput.offset, "non-terminated expression")
+    }
 }
