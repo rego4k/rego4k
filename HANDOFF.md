@@ -204,9 +204,10 @@ The modules are:
   - Finding (2026-12-01): rego4k on HotSpot takes 0.51 to 0.87 of the time of native OPA, not 0.27 as in the last full
     run of the README. A bisect with an interleaved bench (rego4k only, every 20th case) found commit `4e0921c`
     ("Exclude the rules that OPA's rule index excludes"): it made rego4k 2.5 times slower than its parent. The parent
-    was 1.3 times slower than `9faef6c` (2026-11-29). `indexKeeps` (`evaluator/rules/RuleIndex.kt`) walks all the
-    terms of each rule branch and builds two maps at each evaluation of the rule. The thresholds take the slower state
-    as the base. Lower them after a fix.
+    was 1.3 times slower than `9faef6c` (2026-11-29). At that commit, `indexKeeps` walked all the terms of each rule
+    branch and built two maps at each evaluation of the rule. On 2026-12-02, after the port of OPA's trie
+    (`evaluator/rules/Candidates.kt`), `benchGate` still gave 0.667 (rego4k 9.6 µs, native OPA 14.4 µs). The thresholds
+    take the slower state as the base. Lower them after a fix.
 - `verification/fuzz`: Differential testing against native OPA. `./gradlew fuzz -Pseed=1 -Pcount=10000` generates programs,
   evaluates them in rego4k and in OPA, and writes the differences to `build/fuzz/`. See `verification/fuzz/README.md`.
   - `./gradlew fuzzGate` compares a fixed run (4500 programs, about 30 s) with `known-differences.txt`.
