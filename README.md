@@ -310,8 +310,10 @@ In the last full run (1135 cases, 4 passes), the geometric mean of rego4k's time
 (95% CI 0.265–0.281). Native OPA with `opa build -O=1` and `GOGC=400` was at 0.38. The WebAssembly build was at 0.33,
 over the 732 cases that it supports without builtins from the host.
 
-That run was before commit `4e0921c` (2026-11-30), which made rego4k approximately 2.5 times slower. On 2026-12-01,
-`benchGate` gave a ratio of 0.69 for rego4k on HotSpot. See "Finding" in [HANDOFF.md](HANDOFF.md).
+That run was before commit `4e0921c` (2026-11-30), which made rego4k approximately 2.5 times slower: it built the
+rule index again for each evaluation. On 2026-12-02, after the fixes, three runs of `benchGate` gave a ratio of 0.23
+to 0.25 for rego4k on HotSpot (rego4k 3.4 µs to 3.6 µs, native OPA 13.6 µs to 15.7 µs). Before the fixes, the ratio
+was 0.67. See "Finding" in [HANDOFF.md](HANDOFF.md).
 
 These policies are small (microseconds for each evaluation), so the fixed cost of each evaluation is the largest part
 of the time. The results do not show the performance of large policies. See [verification/benchmark/README.md](verification/benchmark/README.md) for the method.

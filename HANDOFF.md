@@ -300,13 +300,28 @@ The modules are:
     cases and for each group of categories, with `thresholds.txt`. It also fails for a wrong result of rego4k.
   - The margins find large changes only, about 1.6 times slower on a machine with a low load. Before `benchGate` can
     run, `./gradlew benchPrepare` must write the cases to `build/bench/`.
-  - Finding (2026-12-01): rego4k on HotSpot takes 0.51 to 0.87 of the time of native OPA, not 0.27 as in the last full
-    run of the README. A bisect with an interleaved bench (rego4k only, every 20th case) found commit `4e0921c`
-    ("Exclude the rules that OPA's rule index excludes"): it made rego4k 2.5 times slower than its parent. The parent
-    was 1.3 times slower than `9faef6c` (2026-11-29). At that commit, `indexKeeps` walked all the terms of each rule
-    branch and built two maps at each evaluation of the rule. On 2026-12-02, after the port of OPA's trie
-    (`evaluator/rules/Candidates.kt`), `benchGate` still gave 0.667 (rego4k 9.6 µs, native OPA 14.4 µs). The thresholds
-    take the slower state as the base. Lower them after a fix.
+  - Finding (2026-12-01): rego4k on HotSpot took 0.51 to 0.87 of the time of native OPA, not 0.27 as in the last full
+    run of the README. A bisect found commit `4e0921c` ("Exclude the rules that OPA's rule index excludes"): it made
+    rego4k 2.5 times slower than its parent. On 2026-12-02, `benchGate` still gave 0.667 after the port of OPA's trie.
+  - Fix (2026-12-02): a profile with JFR of the benchmark found these causes. An interleaved A/B (each third case, 757
+    cases, 2 passes) measured the gain of each fix as the geometric mean of the ratio of the times:
+    - Each query made a new `Evaluator`, so it built the rule index of each node again, with the rewrite of the
+      bodies into OPA's form. Now `RuleIndexes` builds the indexes when the policy is made: 0.48.
+    - `Call.opName` joined the parts of the operator at each read: 0.85.
+    - `evalPartialRules` made the name of the rule for each evaluation: 0.98.
+    - Since the walk of deep terms, `evaluable` started a trampoline for each term that the evaluator unifies: 0.86.
+    - `constantValue` made a `DeepRecursiveFunction` for each call: 0.97.
+    - The early exit computed the constants of the heads at each evaluation, and a lookup walked the trie also when
+      it reads no value: 0.93.
+    Together, rego4k became approximately 3.2 times faster. Three runs of `benchGate` then gave 0.23 to 0.25 (rego4k
+    3.4 µs to 3.6 µs, native OPA 13.6 µs to 15.7 µs), and the thresholds use this state.
+  - The 1.3 times between `9faef6c` (2026-11-29) and the parent of `4e0921c` (`d95c2ce`): an interleaved run gave 1.17
+    for the whole range. Commit `511900d` ("Use one rule for can be evaluated") gave 1.10 against its parent: the
+    evaluator decides each term with the rule of the compiler, so that the two cannot disagree. This is the cost of a
+    correctness fix. The fast path of `evaluable` for a scalar, a var and a simple ref removes most of it. Commit
+    `4f199c8` (the recursion check in each context) gave 0.98 against its parent: no cost.
+  - Measure with free memory: on 2026-12-02 the machine used its swap (15 of 15 GB used), and the runs at that time
+    were not valid. Examine `free -g` before a run, and give the load and the free memory with each result.
 - `verification/fuzz`: Differential testing against native OPA. `./gradlew fuzz -Pseed=1 -Pcount=10000` generates programs,
   evaluates them in rego4k and in OPA, and writes the differences to `build/fuzz/`. See `verification/fuzz/README.md`.
   - `./gradlew fuzzGate` compares a fixed run (4500 programs, about 30 s) with `known-differences.txt`.
@@ -761,6 +776,14 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - Cost: the trampoline and the deep-recursive functions make the compile slower. The compile of the modules of the
     conformance suite took 260 ms to 290 ms before, and 350 ms to 480 ms after (the mean of 10 rounds after a warm-up,
     on a machine with other load). The compile of the queries took 160 ms to 175 ms before, and 195 ms to 265 ms after.
+  - Later, `Rego` got one `Compiler`, and the compiler builds the type tree of the builtins one time. Before, each
+    compile and each query put the type of each builtin into a new tree. An interleaved A/B of the compile of the
+    modules and the queries of the 2270 benchmark cases (the median of 24 rounds, at a load of 7 to 20) gave: before
+    the deep terms (`624fce0`) 428 ms and 134 ms, after them (`de227be`) 472 ms and 136 ms, now 423 ms and 61 ms. The
+    compile of the modules now also builds the rule indexes.
+  - The remaining cost of the deep terms is the frame objects of the suspend functions of the walks of more than one
+    function. A version of each walk without suspend functions for shallow terms would duplicate the code, so these
+    walks stay as they are.
 - **Closures in long bodies:** The safety checks (`PrintCalls`, `UnsafeVars`, `compiler/safety`) and the resolution
   (`Scope.hasLocal`) get the safe vars of the bodies around a closure as a function, and do not copy them for each
   closure. `UnsafeVars` computes the outputs of the ordered expressions again only if one of them has a var that is not
@@ -803,11 +826,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `RuleMember`, `Index` and `Error`. `Index` gives the rules and `else` branches that OPA's rule index keeps and the
     ones that it skips, at each lookup of the index (`traceIndex` in `rules/Candidates.kt`). The nodes are the query, rule and function bodies, expressions, `not`, `with`, the body
     of `every` for each element, and comprehension bodies. `TracerTest` has golden traces (`tracers/traces/`).
-  - No cost without a tracer: `Evaluator.tracing` is null, and each hook only examines it. A traced step runs in a
+  - A small cost without a tracer: `Evaluator.tracing` is null, and each hook only examines it. A traced step runs in a
     function of its own (`traceExpr`, `evalBodyNode`, `traceReads`, `Tracing.unifies`), so that the hot functions
-    keep their tail calls (see "Deep evaluations"). An interleaved bench of rego4k on HotSpot (main, branch, main,
-    branch; each third case, 757 cases, 2 passes) gave a geometric mean of 0.80 and 1.02 for the branch. Two runs of
-    the same commit differed by 8% and 27%, so the cost is not measurable.
+    keep their tail calls (see "Deep evaluations"). An interleaved A/B on 2026-12-02 compared the commit before the
+    tracer with the commit after it (both with the first three fixes of "Fix (2026-12-02)"; each third case, 757 cases,
+    2 passes, at a load of 2.2 and with 5.4 GB of free memory): the tracer makes rego4k 3% slower (1.032 and 1.028 for
+    the two passes; 589 of the 757 cases were slower).
   - No change of the evaluation: `OpaConformanceTest.traced` runs the whole suite with a `TraceChecker`. The depth is
     0 at the end of each query. If an exception goes out of a node, `Tracing.node` sets the depth back, because a caller
     can catch it (a lazy `with` value). The key of a read that is a ref (`data.roles[input.user]`) is evaluated again,
