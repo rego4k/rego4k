@@ -565,3 +565,17 @@ example, OPA accepts `q contains x if { x = 1; {"a" | x} > unbound }`, and its e
    - The signed decision also names the security principal of the system that sent the input. The application
      authenticates each request with its own http4k filter, which the server trusts, and the filter gives the
      principal to the server. The server does not authenticate requests itself.
+
+## Ideas to specify
+
+These ideas are not designed yet. They are not part of the current work. The next step for each is a specification.
+
+### Lazy input and data, with a record of the reads
+
+Define an `InputSource<T>`, similar to a JSON converter of Kondor: a property of the source names a property of the
+input, and the source reads the value from a Kotlin object only when the policy reads it. An `InputSource` is a special
+kind of `Value`. rego4k records each path into an `InputSource` that an evaluation actually reads. The record is the
+base for a dirty check of a decision, as in a signals library such as alien-signals: a decision must be evaluated again
+only when a value that the policy actually read changes, not when any value in the scope of the input changes.
+Questions to answer first: how the record works with the rule cache, `with`, the rule index and builtins that read a
+whole value (for example `json.marshal` or `walk`), and how the record works with data as well as input.
