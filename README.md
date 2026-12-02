@@ -540,6 +540,7 @@ rego4k must give the same results as OPA, and it must not get much slower withou
 | The benchmark thresholds on all the cases | `./gradlew benchNightly` | each night |
 | The long fuzz run: 50000 programs with the date as the seed | `./gradlew fuzzNightly` | each night |
 | The mutation testing of core and stdlib, against the tests and the fuzz gate | `./gradlew pitest` | each night |
+| The tests and the fuzz gate against the latest release of OPA, if it is not the pinned version | the workflow `opa-latest` | each day |
 
 ### Benchmark thresholds
 
@@ -600,12 +601,14 @@ Thus the benchmark does not share its runner with the other jobs.
 [.github/workflows/nightly.yml](.github/workflows/nightly.yml) runs each night at 02:00 UTC, and when you start it
 ("Run workflow"). Its jobs are `benchmark` (`benchNightly`), `fuzz` (`fuzzNightly`) and `mutation` (`pitest`). A new difference in the long
 fuzz run does not fail the job. Examine its report.
+[.github/workflows/opa-latest.yml](.github/workflows/opa-latest.yml) runs each day the checks against the latest
+release of OPA. See [The latest release of OPA](#the-latest-release-of-opa).
 
 The jobs get the tools with `./gradlew fetchBenchTools` (pinned versions, with checksums). They keep the Gradle caches
 and `.bench-tools` between runs.
 
 To see the results, do these steps:
-1. Open the "Actions" tab of the repository on GitHub, and select the workflow `build` or `nightly`.
+1. Open the "Actions" tab of the repository on GitHub, and select the workflow `build`, `nightly` or `opa-latest`.
 2. Select a run. The page shows each job with a mark for success or failure.
 3. Select a job to see its log. The log of `benchGate` and `benchNightly` has the table of the ratios and the maximums.
 4. Download the files from the "Artifacts" part at the bottom of the page of the run:
@@ -613,6 +616,52 @@ To see the results, do these steps:
    - `fuzz-nightly`: the report of the long fuzz run, with one YAML file for each group of differences.
    - `mutation-report`: the report of PIT. Open `index.html`.
    - `conformance-report`: the result of each conformance case. The `check` job keeps it only if it fails.
+   - `opa-latest`: the summary and the reports of the checks against the latest release of OPA.
+
+### The latest release of OPA
+
+The build uses the pinned version of OPA (`opaVersion` in `gradle.properties`). A new release of OPA can add cases to
+the conformance suite, change a builtin or add a builtin. [.github/workflows/opa-latest.yml](.github/workflows/opa-latest.yml)
+runs each day at 04:00 UTC, and when you start it. It does not change the pinned version. It has two jobs:
+1. `latest` gets the tag of the latest release from the GitHub API. If the tag is the pinned version, the job summary
+   says so, and the workflow passes.
+2. `compatibility` runs only if the latest release is not the pinned version. It does these steps:
+   1. `fetchOpa -PopaVersion=<tag>` downloads the opa binary of the release, and examines its published checksum.
+      `OPA_BIN` is this binary in all the later steps.
+   2. `tests`: `./gradlew test -PopaVersion=<tag>` runs the conformance suite of the release, and all the other tests.
+      These tests also compare rego4k with the new binary, for example `DataApiOpaTest` (`opa run --server`),
+      `OpaFormatTest` (`opa fmt`), `ParseModuleMessagesTest`, `BuiltinDescriptionsTest` (`opa capabilities`) and
+      `HttpSendOpaTest`.
+   3. `fuzz-gate`: the fuzz gate with the new binary. It compares the differences with `known-differences.txt` of
+      the pinned version. A known difference does not fail it. A new difference, a changed difference and a
+      difference that is gone fail it.
+   4. `fuzz`: `fuzzNightly`, with the date as the seed. A difference does not fail it.
+   5. `report`: [.github/scripts/opa-latest-report.py](.github/scripts/opa-latest-report.py) writes the job summary.
+      The summary lists the failed conformance cases (new, changed and unchanged cases), the other failed tests, the
+      output of the fuzz gate and the groups of the fuzz run. The step fails if one of the steps 2 to 4 failed.
+
+Thus the workflow fails each day until somebody updates rego4k to the new release. The artifact `opa-latest` holds
+the summary, the conformance report, the JUnit results, the output of the fuzz gate and the report of the fuzz run.
+
+To run the same checks locally against a release, do these steps:
+1. Download the binary of the release into a directory of your own, and examine its checksum.
+2. Set `OPA_BIN` to the binary.
+3. Run `./gradlew test fuzzGate -PopaVersion=<tag> --continue`.
+
+### Update the pinned version of OPA
+
+When the workflow `opa-latest` fails for a new release, do these steps:
+1. Set `opaVersion` in `gradle.properties` to the tag of the release.
+2. Set `OPA_VERSION` in `.devcontainer/Dockerfile` to the same tag. Then build the devcontainer again.
+3. Run `./gradlew fetchOpa`, or set `OPA_BIN` to the new binary. The repository has no checksum of the opa binary
+   to change: `fetchOpa` and the Dockerfile examine the checksum that OPA publishes with each release. The cache key
+   of `.bench-tools` holds `gradle.properties`, so the GitHub Actions build gets the new binary.
+4. Run `./gradlew check`. Correct rego4k for each conformance case and each test that fails.
+5. Run `./gradlew fuzzGate`. Examine each new, changed and gone difference. Correct rego4k, or document the
+   difference in [Divergences from OPA](#divergences-from-opa). Then run `./gradlew fuzzGate -Pupdate`.
+6. Run `./gradlew benchGate`. A new release of OPA can be faster or slower.
+7. Change the version in the text of `README.md` and `HANDOFF.md`, for example "2538 cases (OPA v1.23.0)".
+8. Add a note about the update to the status in `HANDOFF.md`: the version, and what changed for rego4k.
 
 ## Build
 

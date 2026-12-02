@@ -57,6 +57,21 @@ and examine the report in `build/fuzz-nightly/`. It does not fail for a differen
 night again, give its seed: `./gradlew fuzzNightly -Pseed=20261130`. To examine one program of the night, use
 `./gradlew fuzz -Pseed=20261130 -Pcase=N`.
 
+## Another version of OPA
+
+`known-differences.txt` belongs to the pinned version of OPA (`opaVersion` in `gradle.properties`). The workflow
+`opa-latest` (see "The latest release of OPA" in the README of the root) runs the gate and `fuzzNightly` with
+`OPA_BIN` set to the binary of the latest release of OPA. Then the gate compares the differences of that release with
+the list of the pinned version:
+- A known difference does not fail the gate.
+- A new difference shows that rego4k is not compatible with the release.
+- A gone difference shows that the release changed a behaviour that rego4k does not copy, for example a fault of OPA.
+- If the release adds a builtin, the generator also calls it (see [Builtins](#builtins)). Thus the programs of the
+  gate change, and many differences can be new or gone. Examine them, and run `./gradlew fuzzGate -Pupdate`.
+
+To run the gate against a different binary locally, set `OPA_BIN`, and give its version:
+`./gradlew fuzzGate -PopaVersion=<tag>`.
+
 ## Modes
 
 ### `generate` (default)

@@ -18,6 +18,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 ## Conformance suite
 - `./gradlew test` runs `fetchOpaTests`. This task does these steps:
   1. It downloads the OPA `$opaVersion` tarball from codeload.github.com. `gradle.properties` sets `$opaVersion`. The current value is v1.23.0.
+     `-PopaVersion=<tag>` gives a different version. The workflow `opa-latest` uses it for the latest release of OPA.
   2. It extracts `v1/test/cases/testdata/v1` into `<module>/build/opa-tests/<version>`.
 - The suite has 2538 cases in approximately 150 directories. Each YAML file holds a `cases:` list. Each case has these fields:
   `note, query, modules[], data, input, input_term, want_result (list of binding maps), want_error_code,
@@ -442,6 +443,9 @@ The modules are:
 - `.github/`: The GitHub Actions build. See "The GitHub Actions build" in `README.md`.
   - `workflows/build.yml`: for each push and pull request, the jobs `check`, `fuzz-gate` and `benchmark` (`benchGate`).
   - `workflows/nightly.yml`: each night, `benchNightly`, `fuzzNightly` and `pitest`.
+  - `workflows/opa-latest.yml`: each day, the tests, the fuzz gate and `fuzzNightly` against the latest release of
+    OPA, if it is not the pinned version. `scripts/opa-latest-report.py` writes the job summary. See "The latest
+    release of OPA" and "Update the pinned version of OPA" in `README.md`.
   - `actions/setup` installs JDK 21 and Gradle with its caches. `actions/bench-tools` runs `fetchBenchTools` and keeps
     `.bench-tools` in a cache, with a key from the files that give the versions.
   - Nobody can push from the devcontainer, so the workflows did not run on GitHub yet. `actionlint` 1.7.12 found no

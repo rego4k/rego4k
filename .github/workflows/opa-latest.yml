@@ -1,0 +1,84 @@
+# Each day: the checks of rego4k against the latest release of OPA. The normal build uses the pinned version
+# (`opaVersion` in gradle.properties), and this workflow does not change it. See "The GitHub Actions build" in README.md.
+name: opa-latest
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Finds the latest release of OPA. If it is the pinned version, the job says so, and the job `compatibility` does not run.
+  latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.versions.outputs.latest }}
+      pinned: ${{ steps.versions.outputs.pinned }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pinned=$(sed -n 's/^opaVersion=//p' gradle.properties)
+          latest=$(gh api repos/open-policy-agent/opa/releases/latest --jq .tag_name)
+          echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          if [ "$latest" = "$pinned" ]; then
+            echo "rego4k uses OPA $pinned. This is the latest release of OPA." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "rego4k uses OPA $pinned. The latest release of OPA is $latest." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # The checks against the latest release. Each check runs, also if an earlier check fails. Then the step `report`
+  # writes the job summary, and fails if a check failed.
+  compatibility:
+    needs: latest
+    if: needs.latest.outputs.version != needs.latest.outputs.pinned
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      OPA_VERSION: ${{ needs.latest.outputs.version }}
+      OPA_BIN: ${{ github.workspace }}/.bench-tools/opa
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # The opa binary of the release, with its published checksum, and the suite of the pinned version for the report.
+      - run: ./gradlew :benchmark:fetchOpa -PopaVersion="$OPA_VERSION" :builtins-stdlib-impure:fetchOpaTests
+      # The conformance suite of the release, and the tests that run the opa binary.
+      - name: tests
+        id: tests
+        continue-on-error: true
+        run: ./gradlew test --continue -PopaVersion="$OPA_VERSION"
+      - name: fuzz-gate
+        id: fuzz-gate
+        continue-on-error: true
+        run: |
+          mkdir -p build/opa-latest
+          ./gradlew fuzzGate -PopaVersion="$OPA_VERSION" 2>&1 | tee build/opa-latest/fuzz-gate.txt
+      # The seed is the date. A difference does not fail the step.
+      - name: fuzz
+        id: fuzz
+        continue-on-error: true
+        run: ./gradlew fuzzNightly -PopaVersion="$OPA_VERSION"
+      - name: report
+        if: "!cancelled()"
+        run: |
+          mkdir -p build/opa-latest
+          python3 -I .github/scripts/opa-latest-report.py "$OPA_VERSION" \
+            ${{ steps.tests.outcome }} ${{ steps.fuzz-gate.outcome }} ${{ steps.fuzz.outcome }} \
+            | tee build/opa-latest/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: opa-latest
+          path: |
+            build/opa-latest/
+            build/fuzz-nightly/
+            packages/builtins/stdlib-impure/build/opa-report.tsv
+            packages/**/build/test-results/test/
+            verification/**/build/test-results/test/
