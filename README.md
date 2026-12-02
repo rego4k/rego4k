@@ -12,16 +12,28 @@ val input = Jackson.toValue(Jackson.parse(requestBody))        // rego4k-http4k
 val allowed = policy.eval("data.authz.allow", input) == Bool.TRUE
 ```
 
-## What rego4k gives a Kotlin codebase that OPA does not
+## Why rego4k exists
 
-- **One process.** The policy runs in the JVM of the application, with no server, no network call and no extra
-  deployment. A test of a policy is a plain unit test.
-- **A debugger for policies.** [`rego4k-debugger`](packages/debugger/README.md) steps through the Rego in the browser,
-  shows the part of the input that each step reads, and shows the output document as the rules make it.
-- **The AST in Kotlin.** The parser and the compiler give typed Kotlin data. An application can do its own static
-  analysis of a policy, and [`rego4k-lsp`](packages/lsp/README.md) is a language server that is built on it.
+OPA is the standard engine for Rego, and it is written in Go. A JVM application has these choices to use it:
+- Call an OPA server (a sidecar or a service). This adds a process, a network call and a deployment.
+- Run OPA's WebAssembly build in a WebAssembly runtime. This needs a runtime, and the WebAssembly build does not
+  include all builtins. The application must supply many of them itself.
+
+rego4k is a third choice: a library that evaluates Rego in the same process, with the same results as OPA. A test of
+a policy is then a plain unit test.
+
+But the main reason is a different one. We want to see how a policy makes its decision: to step through the Rego,
+and to see which part of the input each step examines. OPA's evaluator is not built for that. An engine that we
+control, in a language and runtime that we know, is. [`rego4k-debugger`](packages/debugger/README.md) is that debugger.
+It steps through the Rego in the browser, shows the part of the input that each step reads, and shows the output
+document as the rules make it.
+
+The same control gives a Kotlin codebase these things that OPA does not:
+- **The AST in Kotlin.** The parser and the compiler give typed Kotlin data, not text. An application can do any
+  static analysis that it needs, for example to find the rules that read a part of the input, or to check a policy
+  against the rules of a team. [`rego4k-lsp`](packages/lsp/README.md) is a language server that is built on it.
 - **Tree shaking.** `Bundle.shake` keeps only the rules that an entrypoint can reach, and lists the builtins that they
-  call. Then an engine gets only those builtins.
+  call. Then an engine gets only those builtins. See [`rego4k-bundles-core`](packages/bundles/core/README.md).
 - **Results that can be reproduced.** Each builtin is `Builtin.Pure` or `Builtin.Impure`. The timestamp of a query
   comes from an `InstantSource`, and a pure `Rego` rejects each impure builtin. See
   [A query result can be reproduced](#a-query-result-can-be-reproduced).
@@ -36,26 +48,6 @@ val allowed = policy.eval("data.authz.allow", input) == Bool.TRUE
   that it needs, for example `rego4k-builtins-yaml` or `rego4k-builtins-re2`.
 - **No limits from the stack.** A long body, a deep rule chain or a deep document does not overflow the stack, and
   rego4k has no limit on the depth of JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
-
-## Why rego4k exists
-
-OPA is the standard engine for Rego, and it is written in Go. A JVM application has these choices to use it:
-- Call an OPA server (a sidecar or a service). This adds a process, a network call and a deployment.
-- Run OPA's WebAssembly build in a WebAssembly runtime. This needs a runtime, and the WebAssembly build does not
-  include all builtins. The application must supply many of them itself.
-
-rego4k is a third choice: a library that evaluates Rego in the same process, with the same results as OPA.
-
-But the main reason is a different one. We want to see how a policy makes its decision: to step through the Rego,
-and to see which part of the input each step examines. OPA's evaluator is not built for that. An engine that we
-control, in a language and runtime that we know, is. [`rego4k-debugger`](packages/debugger/README.md) is that debugger.
-
-The same control lets us operate on the AST of a policy in Kotlin:
-- Tree shaking: `Bundle.shake` keeps only the rules that an entrypoint can reach, and lists the builtins that they
-  call. See [`rego4k-bundles-core`](packages/bundles/core/README.md).
-- Any static analysis that an application needs, for example to find the rules that read a part of the input, to
-  check a policy against the rules of a team, or to give a language server its definitions and references
-  ([`rego4k-lsp`](packages/lsp/README.md)). The parser and the compiler give typed Kotlin data, not text.
 
 ## Modules
 
