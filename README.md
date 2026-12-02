@@ -22,6 +22,19 @@ OPA is the standard engine for Rego, and it is written in Go. A JVM application 
 rego4k is a third choice: a library that evaluates Rego in the same process, with the same results as OPA. A test of
 a policy is then a plain unit test.
 
+**A small attack surface.** The OPA binary includes a large tree of Go modules, and each of them can cause a CVE
+alert in the image of the application. rego4k keeps its dependencies to a minimum, so that it causes few alerts:
+- `rego4k-core` depends only on [parser4k](https://github.com/fork-handles/forkhandles) (with its `tuples4k`) and the
+  Kotlin standard library. These have no other dependencies.
+- OPA's standard library (`rego4k-builtins-stdlib-pure` and `rego4k-builtins-stdlib-impure`), bundles, bundle signing
+  and signed decisions add no external dependency. They use the JDK, for example for the cryptography.
+- Each module that needs an external dependency is a module that you choose:
+  - `rego4k-builtins-yaml`: snakeyaml-engine.
+  - `rego4k-builtins-re2`: re2j.
+  - `rego4k-http4k` and `rego4k-debugger`: http4k. We chose http4k because it has few dependencies and a very good
+    record of CVEs.
+  - `rego4k-lsp`: lsp4j.
+
 But the main reason is a different one. We want to see how a policy makes its decision: to step through the Rego,
 and to see which part of the input each step examines. OPA's evaluator is not built for that. An engine that we
 control, in a language and runtime that we know, is. [`rego4k-debugger`](packages/debugger/README.md) is that debugger.
@@ -44,8 +57,6 @@ The same control gives a Kotlin codebase these things that OPA does not:
   `HttpHandler`. A test gives an in-memory handler, and production gives a client with its own filters.
 - **Deterministic bundles.** A bundle written by rego4k always has the same bytes. `Bundle.hash` can leave out the
   revision, so that a deployment changes only when the behaviour can change.
-- **Small dependencies.** The core has no YAML, regex engine or HTTP library. An application adds only the modules
-  that it needs, for example `rego4k-builtins-yaml` or `rego4k-builtins-re2`.
 - **No limits from the stack.** A long body, a deep rule chain or a deep document does not overflow the stack, and
   rego4k has no limit on the depth of JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 
