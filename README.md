@@ -133,13 +133,46 @@ result depends on randomness or on the time zone data (see the next section).
 
 ### A query result can be reproduced
 
-A policy decides. A test must prove that it decides correctly, and an audit must show why it decided. Both need the
-same result each time. Thus each builtin is pure or impure, and the kind is a type:
-- **`Builtin.Pure`** depends only on its arguments and on the timestamp of the query. For example `count`, `sprintf`,
+#### The problem: the same question, a different answer
+
+Six months after a decision, an auditor asks why the policy denied Alice access to a document. You have the policy,
+the input and the data of that day. You evaluate the query again, and the policy now allows her. Nothing is wrong
+with the policy. The query read something that is not in the input:
+
+```rego
+token_valid if time.now_ns() < input.token.exp * 1000000000             # the clock moved on
+
+on_call if http.send({"method": "GET", "url": "https://rota.example/today"}).body.on_call  # the rota changed
+
+working_hours if time.clock([time.now_ns(), "Europe/London"])[0] < 18   # the time zone data changed
+```
+
+A test has the same problem. A test of `token_valid` passes today and fails next month, when the token in the test
+has expired. A policy decides, a test must prove that it decides correctly, and an audit must show why it decided.
+Each needs the same result each time.
+
+#### Some inputs can be fixed, and some cannot
+
+The time of a query is an input, like `input` itself. If the application gives the query a fixed time, `time.now_ns`
+gives the same value each time, and `token_valid` above is reproducible. OPA already gives each query one time: all
+calls of `time.now_ns` in a query give the same value.
+
+The other sources cannot be fixed in the same way:
+- A random seed is not a stable input. The values that come from a seed depend on the algorithm and on the order of
+  the calls, and both can change between versions. `uuid.rfc4122` and an `ES256` signature differ each time.
+- The network is not under the control of the application. `http.send` can give a different body tomorrow.
+- The host is different on each machine. `opa.runtime` gives the environment of the process.
+- The time zone data changes. In 2022 Mexico stopped daylight saving time, and the rules of `America/Mexico_City`
+  changed in the next release of the data. `time.clock` with that zone gave a different hour for the same instant.
+
+#### Thus each builtin is pure or impure
+
+The kind is a type, so a builtin cannot be in neither kind, and the compiler shows the kind to a reader:
+- **`Builtin.Pure`** depends only on its arguments and on the time of the query. For example `count`, `sprintf`,
   `regex.match`, `time.now_ns`, the expiry checks of `io.jwt.decode_verify` and of x509 certificates, and the `time.*`
-  builtins in UTC. Also `print`, `trace` and `test.sleep`: they write output or wait, but they do not change a result.
-  `json.verify_schema` and `json.match_schema` are pure too: OPA can fetch a remote schema, but rego4k reads only a
-  `$ref` in the same schema.
+  builtins in UTC and with the fixed offset in the text of a timestamp, such as `+02:00`. Also `print`, `trace` and `test.sleep`: they write output
+  or wait, but they do not change a result. `json.verify_schema` and `json.match_schema` are pure too: OPA can fetch a
+  remote schema, but rego4k reads only a `$ref` in the same schema.
 - **`Builtin.Impure`** depends on something more:
   - **randomness:** `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of `io.jwt.encode_sign` and
     `io.jwt.encode_sign_raw`, because these signatures use a random value. The `HS*`, `RS*` and `EdDSA` signatures are
@@ -147,15 +180,15 @@ same result each time. Thus each builtin is pure or impure, and the kind is a ty
   - **the network:** `http.send` and `net.lookup_ip_addr`;
   - **the host:** `opa.runtime`;
   - **the time zone data:** `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`, `time.format`,
-    `time.add_date` and `time.diff` with a named zone, with `"Local"`, or with a zone abbreviation such as `MST`. The
-    rules of named zones come from the time zone data of the JVM, and they change when it changes. OPA looks for a
-    zone abbreviation in the zone of the host, so its result also depends on `TZ`.
+    `time.add_date` and `time.diff` with a named zone, with `"Local"`, or with a zone abbreviation such as `MST`. OPA
+    looks for a zone abbreviation in the zone of the host, so its result also depends on `TZ`.
 
-`Builtins.stdlib` holds only the pure builtins. It is the default, because an application must decide to give up
-reproducible results. `Builtins.impure` holds the impure builtins. It is in a separate module,
-[`rego4k-builtins-stdlib-impure`](packages/builtins/stdlib-impure/README.md). Thus a pure application does not get the code of the
-impure builtins, and the dependencies of an application show if it can be impure. `Builtins.impure` also replaces
-the pure builtins that sign a JWT or read a zone. The pure ones fail with a clear message where they need randomness or the time zone data:
+#### Pure is the default, and impure is a choice
+
+`Builtins.stdlib` holds only the pure builtins. An application must decide to give up reproducible results, and the
+decision shows in the code and in the dependencies: `Builtins.impure` is in a separate module,
+[`rego4k-builtins-stdlib-impure`](packages/builtins/stdlib-impure/README.md). A pure builtin fails with a clear
+message where it needs something more:
 
 ```kotlin
 Rego(Builtins.stdlib)                        // time.date([0, "Europe/Paris"]) fails: add Builtins.impure
@@ -163,29 +196,36 @@ Rego(Builtins.stdlib + Builtins.impure)      // OPA's full library, as in OPA
 Rego(Builtins.stdlib, pure = true)           // rejects each impure builtin when the builtins are registered
 ```
 
-The timestamp of the query is an input, like `input` itself. `Rego` reads it one time for each query from an
-`InstantSource` (`InstantSource.system()` by default), and all calls of `time.now_ns` in one query give the same value,
-as in OPA. The x509 builtins also verify a certificate at this timestamp. A test can give a fixed timestamp:
-`Rego(Builtins.stdlib, timestamps = InstantSource.fixed(instant))`. A random seed is not such an input: the values that
-come from a seed depend on the algorithm and on the order of the calls, and both can change between versions.
+`Rego` reads the time one time for each query from an `InstantSource` (`InstantSource.system()` by default). The
+x509 builtins also verify a certificate at that time. A test gives a fixed time, and `token_valid` then passes on any
+day:
 
-The evaluator records for each query whether it called an impure builtin. `Prepared.result` gives the solutions in a
-`QueryResult`, with the timestamp and `calledImpureBuiltin`. It can also evaluate the query again at a given timestamp:
+```kotlin
+val rego = Rego(Builtins.stdlib, timestamps = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")))
+```
+
+The evaluator records for each query whether it called an impure builtin. `Prepared.result` gives the solutions with
+the time and `calledImpureBuiltin`, and it can evaluate the query again at a given time:
 
 ```kotlin
 val result = policy.prepare("data.authz.allow").result(input, data)
-val again = policy.prepare("data.authz.allow").result(input, data, timestamp = result.timestamp)   // the same solutions, if the query is pure
+val again = policy.prepare("data.authz.allow").result(input, data, timestamp = result.timestamp)
+// the same solutions, if result.calledImpureBuiltin is false
 ```
 
-To reproduce the result of a query that calls no impure builtin, store these items:
+#### The conclusion: what to store
+
+To reproduce the result of a query that called no impure builtin, store these items:
 - the version of the policy, for example the hash of its bundle (see `Bundle.hash`);
-- the input, the data that the query got, and the timestamp;
+- the input, the data that the query got, and the time of the query;
 - the version of rego4k and of its builtins, because a fix can change a result.
 
-A pure builtin gets a `PureBuiltinContext`, the supertype of `BuiltinContext`. It has the timestamp, and it can call
-only pure builtins. A builtin declares the builtins that it calls in `Builtin.calls`, and `Builtins` rejects a builtin
-that calls an impure builtin. With `pure = true`, `Rego` rejects each impure builtin. Nothing can stop a pure builtin
-that calls the network on purpose. The kinds prevent mistakes, not malice. A policy cannot measure time inside one
+With these items, the auditor gets the same answer six months later. [Signed decisions](#a-decision-can-be-signed)
+store them for you, and sign them.
+
+The kinds prevent mistakes, not malice. A pure builtin gets a `PureBuiltinContext`, which has the time and can call
+only pure builtins, and `Builtins` rejects a builtin that declares a call of an impure builtin (`Builtin.calls`). But
+nothing can stop a pure builtin that calls the network on purpose. Also, a policy cannot measure time inside one
 query, for example the time of an `http.send`. That is correct: a policy decides, and the application measures.
 
 ### A decision can be signed
