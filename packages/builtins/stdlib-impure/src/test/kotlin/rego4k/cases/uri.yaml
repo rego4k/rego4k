@@ -35,3 +35,11 @@ cases:
 - note: "uri.parse: a path without a host"
   query: "x := uri.parse(\"http:/omit\")"
   want_result: [{"x": {"path": "/omit", "raw_path": "/omit", "scheme": "http"}}]
+- note: "uri.parse: an IP literal that is not an IPv6 address"
+  query: "x := uri.parse(\"http://[::1.2.3]/\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "uri.parse: parse \"http://[::1.2.3]/\": invalid host: ParseAddr(\"::1.2.3\"): IPv4 address too short"
+- note: "uri.parse: an IPv6 address with a zone"
+  query: "x := uri.parse(\"http://[fe80::1%25en0]:8080/\")"
+  want_result: [{"x": {"hostname": "fe80::1%en0", "path": "/", "port": "8080", "raw_path": "/", "scheme": "http"}}]

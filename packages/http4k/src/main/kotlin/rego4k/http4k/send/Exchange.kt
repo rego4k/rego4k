@@ -5,8 +5,9 @@ import org.http4k.core.Method
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status
-import org.http4k.core.Uri
 import rego4k.http4k.go.GoStrconv
+import rego4k.stdlib.http.InvalidRequestException
+import rego4k.stdlib.http.RequestUrl
 import rego4k.values.*
 import java.net.URI
 import java.net.URISyntaxException
@@ -57,10 +58,11 @@ private fun HttpHandler.follow(outgoing: OutgoingRequest): Response {
     val first = outgoing.request
     val op = first.method.name.let { it.take(1) + it.drop(1).lowercase() }
     var request = first
+    var url = outgoing.url
     var stripSensitiveHeaders = false
     var redirects = 0
     while (true) {
-        val response = send(request, op)
+        val response = send(request, url, op)
         if (!outgoing.enableRedirect) return response
         val (method, includeBody) = redirectBehaviour(request.method, response.status) ?: return response
         val location = response.header("Location")?.takeIf { it.isNotEmpty() } ?: return response
@@ -68,11 +70,16 @@ private fun HttpHandler.follow(outgoing: OutgoingRequest): Response {
         val reference = try {
             URI(location)
         } catch (e: URISyntaxException) {
-            throw SendError.network(op, request.uri.toString(), "failed to parse Location header ${GoStrconv.quote(location)}: ${e.message}")
+            throw SendError.network(op, url.text, "failed to parse Location header ${GoStrconv.quote(location)}: ${e.message}")
         }
-        val target = Uri.of(URI.create(request.uri.toString()).resolve(reference).toString())
-        if (!isDomainOrSubdomain(target.host, first.uri.host)) stripSensitiveHeaders = true
-        request = redirect(first, request, target, method, includeBody, stripSensitiveHeaders, isRelative = !reference.isAbsolute)
+        val target = try {
+            RequestUrl.parse(URI.create(request.uri.toString()).resolve(reference).toString())
+        } catch (e: InvalidRequestException) {
+            throw SendError.network(op, url.text, "failed to parse Location header ${GoStrconv.quote(location)}: ${e.message}")
+        }
+        if (!isDomainOrSubdomain(target.hostname, outgoing.url.hostname)) stripSensitiveHeaders = true
+        request = redirect(first, url, target, method, includeBody, stripSensitiveHeaders, isRelative = !reference.isAbsolute)
+        url = target
     }
 }
 
@@ -105,38 +112,39 @@ private val BODY_HEADERS = setOf("content-encoding", "content-language", "conten
  *   its subdomains, it does not have the [SENSITIVE_HEADERS]. If it does not have the body, it does not have the
  *   [BODY_HEADERS].
  * - It has the `Host` header of [first] only if the `Location` is relative.
- * - Its `Referer` is the URL of [last] without user information, if [first] has no `Referer` and the redirect does
- *   not go from `https` to `http`.
+ * - Its `Referer` is the URL of [last] without the user, if [first] has no `Referer` and the redirect does not go from
+ *   `https` to `http`.
  */
 private fun redirect(
-    first: Request, last: Request, target: Uri, method: Method, includeBody: Boolean, stripSensitiveHeaders: Boolean, isRelative: Boolean,
+    first: Request, last: RequestUrl, target: RequestUrl, method: Method, includeBody: Boolean, stripSensitiveHeaders: Boolean, isRelative: Boolean,
 ): Request {
     val headers = first.headers.filter { (name, _) ->
         val lower = name.lowercase()
         !(stripSensitiveHeaders && lower in SENSITIVE_HEADERS) && !(!includeBody && lower in BODY_HEADERS) && (isRelative || lower != "host")
     }
-    var request = Request(method, target).headers(headers)
+    var request = Request(method, target.uri()).headers(headers)
     if (includeBody) request = request.body(first.body)
     val referer = when {
-        last.uri.scheme == "https" && target.scheme == "http" -> null
+        last.scheme == "https" && target.scheme == "http" -> null
         request.header("Referer") != null -> null
-        else -> last.uri.userInfo("").toString()
+        else -> last.referer
     }
     return if (referer == null) request else request.header("Referer", referer)
 }
 
-/** The response of the handler to [request], or a [SendError.network] if the handler fails. */
-private fun HttpHandler.send(request: Request, op: String): Response {
-    val url = request.uri.toString()
-    val scheme = request.uri.scheme.lowercase()
-    if (scheme != "http" && scheme != "https") throw SendError.network(op, url, "unsupported protocol scheme ${GoStrconv.quote(scheme)}")
+/**
+ * The response of the handler to [request] for [url], or a [SendError.network] if the handler fails. As in Go, the
+ * request fails before the handler if Go's client cannot send it (see [RequestUrl.sendError]).
+ */
+private fun HttpHandler.send(request: Request, url: RequestUrl, op: String): Response {
+    url.sendError?.let { throw SendError.network(op, url.text, it) }
     val response = try {
         this(request)
     } catch (e: Exception) {
-        throw SendError.network(op, url, e.message ?: e.javaClass.name)
+        throw SendError.network(op, url.text, e.message ?: e.javaClass.name)
     }
     if (response.status.clientGenerated) {
-        throw SendError.network(op, url, response.status.description, isTimeout = response.status.code == Status.CLIENT_TIMEOUT.code)
+        throw SendError.network(op, url.text, response.status.description, isTimeout = response.status.code == Status.CLIENT_TIMEOUT.code)
     }
     return response
 }

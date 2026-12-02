@@ -53,9 +53,9 @@ data class HttpSendOutcome(val x: Value?, val error: String?) {
 
 /**
  * The app that the cases call. OPA calls it on a server on localhost, and rego4k calls it in memory. It has these paths:
- * - `/echo` gives the request as JSON: the method, the path, the query, the body, and the headers in lower case. It
- *   does not give the headers that the client of OPA adds (`accept-encoding`, `user-agent`, `content-length` and
- *   `connection`). It gives `host` as the `Host` header, or else as the host of the URL.
+ * - `/echo` and each path below it give the request as JSON: the method, the path, the query, the body, and the
+ *   headers in lower case. It does not give the headers that the client of OPA adds (`accept-encoding`, `user-agent`,
+ *   `content-length` and `connection`). It gives `host` as the `Host` header, or else as the host of the URL.
  * - `/status/{code}` gives the status `code`, with the `body` and the `type` (the `Content-Type`) of the URL query.
  * - `/redirect/{code}` gives the status `code`, with the URL query `to` as the `Location`.
  * - `/headers` gives a header with two values and a header with an empty value.
@@ -67,7 +67,7 @@ fun testApp(): HttpHandler {
         val path = request.uri.path
         fun status(code: Int = path.substringAfterLast('/').toInt()) = Status.fromCode(code) ?: Status(code, "")
         when {
-            path == "/echo" -> {
+            path.startsWith("/echo") -> {
                 val headers = request.headers.filter { (name, _) -> name.lowercase() !in CLIENT_HEADERS }
                     .groupBy({ (name, _) -> name.lowercase() }, { (_, value) -> Str(value ?: "") })
                     .mapValues { (_, values) -> Arr(values) as Value } + ("host" to Arr(listOf(Str(request.header("Host") ?: request.uri.authority))))

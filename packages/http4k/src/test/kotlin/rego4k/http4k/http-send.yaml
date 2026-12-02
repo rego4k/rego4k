@@ -18,6 +18,12 @@
 - note: a string body is JSON
   query: 'x := http.send({"method": "patch", "url": "http://{{host}}/echo", "body": "a b"}).body'
   want: '{"body":"\"a\\u2028b\"","headers":{"host":["{{host}}"]},"method":"PATCH","path":"/echo","query":""}'
+- note: the methods of http4k, in lower case
+  query: 'x := [http.send({"method": m, "url": "http://{{host}}/echo"}).body.method | m := ["query", "purge", "trace", "options", "Put"][_]]'
+  want: '["QUERY","PURGE","TRACE","OPTIONS","PUT"]'
+- note: a HEAD request
+  query: 'x := http.send({"method": "head", "url": "http://{{host}}/echo"}).status_code'
+  want: '200'
 - note: an empty method is GET
   query: 'x := http.send({"method": "", "url": "http://{{host}}/echo"}).body.method'
   want: '"GET"'
@@ -100,6 +106,84 @@
 - note: a URL without a scheme
   query: 'x := http.send({"method": "post", "url": "echo"})'
   want_error: 'eval_builtin_error: http.send: Post "echo": unsupported protocol scheme ""'
+- note: a URL with an escape that is not valid
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/a%zz"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://{{host}}/a%zz": invalid URL escape "%zz"'
+- note: a URL with an escape that is not valid, with raise_error false
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/a%zz", "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"http.send({\"method\": \"get\", \"url\": \"http://{{host}}/a%zz\", \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://{{host}}/a%zz\": invalid URL escape \"%zz\""},"status_code":0}'
+- note: an escape that is not valid in the fragment
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo#a%z"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://{{host}}/echo#a%z": invalid URL escape "%z"'
+- note: a space in the host
+  query: 'x := http.send({"method": "get", "url": "http://a b/echo"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://a b/echo": invalid character " " in host name'
+- note: an escape in the host of a byte that is ASCII
+  query: 'x := http.send({"method": "get", "url": "http://a%41/echo"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://a%41/echo": invalid URL escape "%41"'
+- note: a port that is not a number
+  query: 'x := http.send({"method": "get", "url": "http://127.0.0.1:x/echo"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://127.0.0.1:x/echo": invalid port ":x" after host'
+- note: a host with two colons
+  query: 'x := http.send({"method": "get", "url": "http://a:1:2/echo"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://a:1:2/echo": invalid port ":1:2" after host'
+- note: a URL that starts with a colon
+  query: 'x := http.send({"method": "get", "url": ":echo"})'
+  want_error: 'eval_builtin_error: http.send: parse ":echo": missing protocol scheme'
+- note: a colon in the first segment of a path without a scheme
+  query: 'x := http.send({"method": "get", "url": "1a:b/echo"})'
+  want_error: 'eval_builtin_error: http.send: parse "1a:b/echo": first path segment in URL cannot contain colon'
+- note: a control character in the URL
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo\u007f"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://{{host}}/echo\x7f": net/url: invalid control character in URL'
+- note: a user information that is not valid
+  query: 'x := http.send({"method": "get", "url": "http://a b@{{host}}/echo"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://a b@{{host}}/echo": net/url: invalid userinfo'
+- note: an IP literal without the closing bracket
+  query: 'x := http.send({"method": "get", "url": "http://[::1/echo"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://[::1/echo": missing '']'' in host'
+- note: an IP literal after the start of the host
+  query: 'x := http.send({"method": "get", "url": "http://a[::1]/echo"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://a[::1]/echo": invalid IP-literal'
+- note: a port that is not valid after an IP literal
+  query: 'x := http.send({"method": "get", "url": "http://[::1]x/echo"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://[::1]x/echo": invalid port "x" after host'
+- note: an IPv4 address in brackets
+  query: 'x := http.send({"method": "get", "url": "http://[127.0.0.1]/echo"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://[127.0.0.1]/echo": invalid IP-literal'
+- note: IP literals that are not IPv6 addresses
+  query: 'x := [http.send({"method": "get", "url": concat("", ["http://[", h, "]/echo"]), "raise_error": false}).error.message | h := ["zz", "%25en0", "::1%25", "1:2:3:4:5:6:7:8:9", "1::2::3", "12345::", "1:2", "::1.2.3", "::01.2.3.4", "::1.2.3.256", "1::2:3:4:5:6:7:8", ":1::", "1:", "1:2:3:4:5:6:1.2.3.4:5", "1:2:3:4:5:1.2.3.4", "::1.2.3.4.5", "::1..2.3", "::1.2.3.4x", "1:x"][_]]'
+  want: '["http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[zz]/echo\": invalid host: ParseAddr(\"zz\"): unable to parse IP","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[%25en0]/echo\": invalid host: ParseAddr(\"%en0\"): missing IPv6 address","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[::1%25]/echo\": invalid host: ParseAddr(\"::1%\"): zone must be a non-empty string","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[1:2:3:4:5:6:7:8:9]/echo\": invalid host: ParseAddr(\"1:2:3:4:5:6:7:8:9\"): trailing garbage after address (at \"9\")","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[1::2::3]/echo\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[12345::]/echo\": invalid host: ParseAddr(\"12345::\"): each group must have 4 or less digits (at \"12345::\")","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[1:2]/echo\": invalid host: ParseAddr(\"1:2\"): address string too short","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[::1.2.3]/echo\": invalid host: ParseAddr(\"::1.2.3\"): IPv4 address too short","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[::01.2.3.4]/echo\": invalid host: ParseAddr(\"::01.2.3.4\"): IPv4 field has octet with leading zero","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[::1.2.3.256]/echo\": invalid host: ParseAddr(\"::1.2.3.256\"): IPv4 field has value \u003e255","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[1::2:3:4:5:6:7:8]/echo\": invalid host: ParseAddr(\"1::2:3:4:5:6:7:8\"): the :: must expand to at least one field of zeros","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[:1::]/echo\": invalid host: ParseAddr(\":1::\"): each colon-separated field must have at least one digit (at \":1::\")","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[1:]/echo\": invalid host: ParseAddr(\"1:\"): colon must be followed by more characters (at \":\")","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[1:2:3:4:5:6:1.2.3.4:5]/echo\": invalid host: ParseAddr(\"1:2:3:4:5:6:1.2.3.4:5\"): unexpected character (at \":5\")","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[1:2:3:4:5:1.2.3.4]/echo\": invalid host: ParseAddr(\"1:2:3:4:5:1.2.3.4\"): embedded IPv4 address must replace the final 2 fields of the address (at \"1.2.3.4\")","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[::1.2.3.4.5]/echo\": invalid host: ParseAddr(\"::1.2.3.4.5\"): IPv4 address too long","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[::1..2.3]/echo\": invalid host: ParseAddr(\"::1..2.3\"): IPv4 field must have at least one digit (at \".2.3\")","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[::1.2.3.4x]/echo\": invalid host: ParseAddr(\"::1.2.3.4x\"): unexpected character (at \"x\")","http.send({\"method\": \"get\", \"url\": concat(\"\", [\"http://[\", h, \"]/echo\"]), \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[1:x]/echo\": invalid host: ParseAddr(\"1:x\"): each colon-separated field must have at least one digit (at \"x\")"]'
+- note: an IPv4-mapped IPv6 address in brackets is valid
+  query: 'x := http.send({"method": "get", "url": "ftp://[::ffff:127.0.0.1]/echo", "raise_error": false}).error.message'
+  want: '"Get \"ftp://[::ffff:127.0.0.1]/echo\": unsupported protocol scheme \"ftp\""'
+- note: a URL without a host
+  query: 'x := http.send({"method": "get", "url": "http:///echo", "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_network_error","message":"Get \"http:///echo\": http: no Host in request URL"},"status_code":0}'
+- note: an opaque URL has no host
+  query: 'x := http.send({"method": "delete", "url": "http:echo"})'
+  want_error: 'eval_builtin_error: http.send: Delete "http:echo": http: no Host in request URL'
+- note: the URL of a network error is the URL that Go writes, without the password
+  query: 'x := http.send({"method": "get", "url": "FTP://u:p%41@{{host}}/a%7e b?q#f%41", "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_network_error","message":"Get \"ftp://u:***@{{host}}/a~%20b?q#f%41\": unsupported protocol scheme \"ftp\""},"status_code":0}'
+- note: the scheme can have upper-case letters
+  query: 'x := http.send({"method": "get", "url": "HTTP://{{host}}/echo"}).body.path'
+  want: '"/echo"'
+- note: the request has the escaped path and the query of the URL, without the fragment
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo?q=%41&r#frag"}).body.query'
+  want: '"q=%41\u0026r"'
+- note: the request has the path of the URL with Go's escapes
+  query: 'x := [http.send({"method": "get", "url": concat("", ["http://{{host}}", p])}).body.path | p := ["/echo/%65", "/echo?", "/echo/a%2fb%3f", "/echo/a b"][_]]'
+  want: '["/echo/%65","/echo","/echo/a%2fb%3f","/echo/a%20b"]'
+- note: the user information of the URL becomes an Authorization header
+  query: 'x := http.send({"method": "get", "url": "http://u%41:p:q@{{host}}/echo"}).body.headers'
+  want: '{"authorization":["Basic dUE6cDpx"],"host":["{{host}}"]}'
+- note: an Authorization header comes before the user information of the URL
+  query: 'x := http.send({"method": "get", "url": "http://u@{{host}}/echo", "headers": {"authorization": "x"}}).body.headers'
+  want: '{"authorization":["x"],"host":["{{host}}"]}'
+- note: the error of the method comes before the error of the URL
+  query: 'x := http.send({"method": "a b", "url": "http://a b/"})'
+  want_error: 'eval_builtin_error: http.send: net/http: invalid method "A B"'
 
 # --- The timeout ---
 - note: timeouts that are valid

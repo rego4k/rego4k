@@ -38,63 +38,15 @@ fun ipString(ip: ByteArray): String {
     return sb.toString()
 }
 
-private fun parseV4(s: String): ByteArray? {
-    val parts = s.split('.')
-    if (parts.size != 4) return null
-    val out = ByteArray(4)
-    for ((i, p) in parts.withIndex()) {
-        if (p.isEmpty() || p.length > 3 || !p.all { it in '0'..'9' }) return null
-        if (p.length > 1 && p[0] == '0') return null
-        val n = p.toInt()
-        if (n > 255) return null
-        out[i] = n.toByte()
-    }
-    return out
-}
-
-private fun parseV6(s: String): ByteArray? {
-    if (s.isEmpty()) return null
-    var str = s
-    var tail: ByteArray? = null
-    // An embedded IPv4 suffix
-    val lastColon = str.lastIndexOf(':')
-    if (lastColon >= 0 && str.substring(lastColon + 1).contains('.')) {
-        tail = parseV4(str.substring(lastColon + 1)) ?: return null
-        str = str.substring(0, lastColon + 1) + "0:0"
-    }
-    val dbl = str.indexOf("::")
-    if (dbl >= 0 && str.indexOf("::", dbl + 1) >= 0) return null
-    fun groups(p: String): List<Int>? {
-        if (p.isEmpty()) return emptyList()
-        return p.split(':').map { g ->
-            if (g.isEmpty() || g.length > 4 || !g.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }) return null
-            g.toInt(16)
-        }
-    }
-    val all: List<Int> = if (dbl >= 0) {
-        val head = groups(str.substring(0, dbl)) ?: return null
-        val rest = groups(str.substring(dbl + 2)) ?: return null
-        if (head.size + rest.size > 7) return null
-        head + List(8 - head.size - rest.size) { 0 } + rest
-    } else groups(str)?.takeIf { it.size == 8 } ?: return null
-    val out = ByteArray(16)
-    all.forEachIndexed { i, g -> out[2 * i] = (g shr 8).toByte(); out[2 * i + 1] = g.toByte() }
-    if (tail != null) System.arraycopy(tail, 0, out, 12, 4)
-    return out
-}
-
 /**
- * Go's `netip.ParseAddr` without a zone: 4 bytes for IPv4, 16 bytes for IPv6. `net.ParseIP` and `net.ParseCIDR`
- * reject an address with a zone such as `%eth0`.
+ * Go's `netip.ParseAddr` for an address without a zone, as `net.ParseIP` and `net.ParseCIDR` read it: 4 bytes for IPv4,
+ * 16 bytes for IPv6, or null. These functions reject an address with a zone such as `%eth0`.
  */
-internal fun parseAddr(s: String): ByteArray? = when {
-    s.contains('%') -> null
-    s.contains(':') -> parseV6(s)
-    else -> parseV4(s)
-}
+internal fun parseAddrWithoutZone(s: String): ByteArray? =
+    if (s.contains('%')) null else try { parseAddr(s) } catch (e: ParseAddrError) { null }
 
 /**
  * Go's `net.ParseIP`: the address with 16 bytes, or null. It is public, because `net.lookup_ip_addr` in
  * `rego4k-builtins-stdlib-impure` uses it.
  */
-fun parseIp(s: String): ByteArray? = parseAddr(s)?.let { if (it.size == 4) v4InV6Prefix + it else it }
+fun parseIp(s: String): ByteArray? = parseAddrWithoutZone(s)?.let { if (it.size == 4) v4InV6Prefix + it else it }

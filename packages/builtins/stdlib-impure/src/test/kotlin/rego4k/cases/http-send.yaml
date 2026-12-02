@@ -1,0 +1,30 @@
+# The http.send builtin of Builtins.impure: the errors of Go's url.Parse and of Go's client before a connection.
+# These cases need no server. The expected results come from OPA 1.23.0.
+cases:
+- note: "http.send: a URL with an escape that is not valid"
+  query: "x := http.send({\"method\": \"get\", \"url\": \"http://a/%zz\"})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "http.send: parse \"http://a/%zz\": invalid URL escape \"%zz\""
+- note: "http.send: a URL with an escape that is not valid, with raise_error false"
+  query: "x := http.send({\"method\": \"get\", \"url\": \"http://a/%zz\", \"raise_error\": false})"
+  want_result: [{"x": {"error": {"code": "eval_http_send_internal_error", "message": "http.send({\"method\": \"get\", \"url\": \"http://a/%zz\", \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://a/%zz\": invalid URL escape \"%zz\""}, "status_code": 0}}]
+- note: "http.send: an IPv4 address in brackets"
+  query: "x := http.send({\"method\": \"get\", \"url\": \"http://[1.2.3.4]/\"})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "http.send: parse \"http://[1.2.3.4]/\": invalid IP-literal"
+- note: "http.send: an IPv6 address with an empty zone, with raise_error false"
+  query: "x := http.send({\"method\": \"get\", \"url\": \"http://[::1%25]/\", \"raise_error\": false}).error"
+  want_result: [{"x": {"code": "eval_http_send_internal_error", "message": "http.send({\"method\": \"get\", \"url\": \"http://[::1%25]/\", \"raise_error\": false}): eval_builtin_error: http.send: parse \"http://[::1%25]/\": invalid host: ParseAddr(\"::1%\"): zone must be a non-empty string"}}]
+- note: "http.send: a scheme that is not HTTP, with the URL that Go writes, without the password"
+  query: "x := http.send({\"method\": \"post\", \"url\": \"FTP://u:p@a/b c?q#f\", \"raise_error\": false})"
+  want_result: [{"x": {"error": {"code": "eval_http_send_network_error", "message": "Post \"ftp://u:***@a/b%20c?q#f\": unsupported protocol scheme \"ftp\""}, "status_code": 0}}]
+- note: "http.send: a URL without a host"
+  query: "x := http.send({\"method\": \"get\", \"url\": \"http:///x\"})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "http.send: Get \"http:///x\": http: no Host in request URL"
+- note: "http.send: a port that is larger than 65535"
+  query: "x := http.send({\"method\": \"get\", \"url\": \"http://a:70000/\", \"raise_error\": false})"
+  want_result: [{"x": {"error": {"code": "eval_http_send_network_error", "message": "Get \"http://a:70000/\": dial tcp: address 70000: invalid port"}, "status_code": 0}}]

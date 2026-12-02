@@ -7,7 +7,7 @@ import java.math.BigInteger
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.go.net.ipString
-import rego4k.stdlib.go.net.parseAddr
+import rego4k.stdlib.go.net.parseAddrWithoutZone
 import rego4k.stdlib.go.net.parseIp
 import rego4k.stdlib.go.net.to4
 import rego4k.stdlib.go.net.v4InV6Prefix
@@ -65,7 +65,7 @@ internal object Net {
     private fun parseCidr(s: String): IpNet? {
         val slash = s.indexOf('/')
         if (slash < 0) return null
-        val ip = parseAddr(s.substring(0, slash)) ?: return null
+        val ip = parseAddrWithoutZone(s.substring(0, slash)) ?: return null
         val prefix = s.substring(slash + 1)
         if (prefix.isEmpty() || !prefix.all { it in '0'..'9' } || prefix.length > 8) return null
         val ones = prefix.toInt()

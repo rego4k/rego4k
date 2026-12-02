@@ -1,10 +1,12 @@
 package rego4k.stdlib.go
 
+import rego4k.stdlib.go.net.ParseAddrError
+import rego4k.stdlib.go.net.parseAddr
 import rego4k.values.Str
 
 /**
- * A port of Go's `net/url.Parse`, for `uri.parse`, `providers.aws.sign_req` and the URIs of a certificate request.
- * It does not check the IP address in the brackets of a host, as Go's `netip.ParseAddr` does.
+ * A port of Go's `net/url.Parse`, for `uri.parse`, `providers.aws.sign_req`, the URIs of a certificate request and
+ * the URL of `http.send`.
  *
  * As in Go, the parser reads bytes, and the parts of a URL can hold bytes that are not UTF-8, for example the path of
  * `/%ff`. In this file, each `String` is a byte text: it has one char for each byte (ISO-8859-1). The functions of the
@@ -43,12 +45,8 @@ internal object GoUrl {
             } else {
                 if ((scheme.isNotEmpty() || host.isNotEmpty() || hasUser) && !(omitHost && host.isEmpty() && !hasUser)) {
                     if (host.isNotEmpty() || path.isNotEmpty() || hasUser) sb.append("//")
-                    if (hasUser) {
-                        sb.append(escape(username, USER))
-                        password?.let { sb.append(':').append(escape(it, USER)) }
-                        sb.append('@')
-                    }
-                    if (host.isNotEmpty()) sb.append(escape(this.host, HOST))
+                    if (hasUser) sb.append(userinfo()).append('@')
+                    if (host.isNotEmpty()) sb.append(escapedHost())
                 }
                 var escapedPath = escapedPath()
                 if (omitHost && host.isEmpty() && !hasUser && escapedPath.startsWith("//")) {
@@ -65,6 +63,31 @@ internal object GoUrl {
             if (fragment.isNotEmpty()) sb.append('#').append(escapedFragment())
             return sb.toString().str()
         }
+
+        /** The host with Go's escapes, as [string] writes it. */
+        fun escapedHost(): String = escape(host, HOST)
+
+        /** Go's `URL.RequestURI`: the escaped path, or the opaque part, and the query. A request line has it. */
+        fun requestUri(): Str {
+            var result = opaque.byteText()
+            if (result.isEmpty()) result = escapedPath().ifEmpty { "/" }
+            else if (result.startsWith("//")) result = "${scheme.byteText()}:$result"
+            if (forceQuery || rawQuery.isNotEmpty()) result += "?${rawQuery.byteText()}"
+            return result.str()
+        }
+
+        /** Go's `stripPassword` of `net/http`: the [string] of the URL, with `***` in place of the password. */
+        fun redacted(): Str = if (password == null) string() else replaceUser("${username.byteText()}:***@")
+
+        /** The [string] of the URL without the user and its `@`, as Go's `net/http` writes the `Referer` of a redirect. */
+        fun withoutUser(): Str = if (!hasUser) string() else replaceUser("")
+
+        /** The [string] of the URL, with [replacement] in place of the first text of the user and its `@`. */
+        private fun replaceUser(replacement: String): Str =
+            string().byteText().replaceFirst("${userinfo()}@", replacement).str()
+
+        /** Go's `Userinfo.String`: the escaped user name, and the escaped password after a `:`. */
+        private fun userinfo(): String = escape(username, USER) + (password?.let { ":${escape(it, USER)}" } ?: "")
 
         /** Go's `EscapedPath`: the raw path if it is a valid escape of the path. */
         private fun escapedPath(): String {
@@ -220,13 +243,15 @@ internal object GoUrl {
             if (i < 0) throw UrlError("missing ']' in host")
             val colonPort = host.substring(i + 1)
             if (!validOptionalPort(colonPort)) throw UrlError("invalid port ${quote(colonPort)} after host")
-            val zone = host.substring(0, i).indexOf("%25")
-            if (zone >= 0) {
-                val h1 = unescape(host.substring(0, zone), HOST)
-                val h2 = unescape(host.substring(zone, i), ZONE)
-                val h3 = unescape(host.substring(i), HOST)
-                return Str.join(listOf(h1, h2, h3))
-            }
+            // A zone starts with "%25". It can escape each byte, but the address can escape only the bytes that are not ASCII.
+            val hostname = host.substring(1, i)
+            val zone = hostname.indexOf("%25")
+            val address = if (zone < 0) unescape(hostname, HOST).byteText()
+            else unescape(hostname.substring(0, zone), HOST).byteText() + unescape(hostname.substring(zone), ZONE).byteText()
+            // Only an IPv6 address can be in brackets. An IPv4-mapped IPv6 address is valid.
+            val bytes = try { parseAddr(address) } catch (e: ParseAddrError) { throw UrlError("invalid host: ${e.message}") }
+            if (bytes.size == 4) throw UrlError("invalid IP-literal")
+            return "[$address]$colonPort".str()
         } else {
             // A host of an http or https URL can have only one colon. Other hosts can be lists, for example of databases.
             val i = if (scheme == "http" || scheme == "https") host.indexOf(':') else host.lastIndexOf(':')

@@ -62,7 +62,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - x509 output: `crypto.x509.parse_certificate_request` and the certificate builtins give all the fields of Go. Some
     errors for DER that is not valid are not Go's errors: Go's text of the field `RawAttributes` has an address, and
     cryptobyte and encoding/asn1 have different rules for rare encodings, for example tags with a high tag number.
-    `url.Parse` does not check the IP address in the brackets of a host. Java verifies the certificate chains, not a port of Go.
+    Java verifies the certificate chains, not a port of Go.
 - These tasks are not done:
   - The parser4k upstream branches. See the list at the end of this file.
   - The README and the docs.
@@ -98,9 +98,11 @@ The modules are:
     The pure JWT builtins do not sign with `ES*` and `PS*`.
   - `PackageDependenciesTest` fails if the module uses `Builtin.Impure`.
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
-  - Its public API outside `Stdlib.kt` is small. `rego4k-builtins-stdlib-impure` and `rego4k-builtins-re2` use it:
+  - Its public API outside `Stdlib.kt` is small. `rego4k-builtins-stdlib-impure`, `rego4k-builtins-re2` and `rego4k-http4k` use it:
     - `regex.RegexEngine`: the engine of the regex builtins (re2).
     - `http.validateHttpRequestOperand`: the check of the request object, which `providers.aws.sign_req` also uses.
+    - `http.RequestUrl` and `http.InvalidRequestException`: the URL of `http.send` (`GoUrl`), the URL that Go's client
+      sends, and the errors of Go's client before a connection. Both `http.send` builtins use them.
     - `go.net.parseIp` and `go.net.ipString`: Go's IP addresses, for `net.lookup_ip_addr`.
     - `go.zoneinfo.TimeZones` and `time.zonedTimeBuiltins`: the 7 time builtins that read a zone, with the zones that
       the caller gives. `Builtins.stdlib` makes them with `FixedTimeZones`, as pure builtins.
@@ -140,6 +142,8 @@ The modules are:
     TLS configuration and the time-outs. The module README lists the differences from OPA.
   - `send/` holds the steps of the builtin, and `go/` holds the ports of Go that it needs (`strconv`, `time.ParseDuration`,
     `mime.ParseMediaType`, the canonical header names and `%q`).
+  - The module depends on `rego4k-builtins-stdlib-pure` for `http.RequestUrl`, the port of Go's `url.Parse`. The handler gets
+    the URL that Go sends, without the user and the fragment. An IPv6 address is in brackets.
   - OPA puts the location of the call in some errors with `raise_error: false`. `BuiltinContext.location` gives it.
   - `http-send.yaml` holds the cases with OPA's results. `HttpSendOpaTest` compares them with OPA on a local server (it
     needs `OPA_BIN` or `.bench-tools/opa`). `HttpSendTest` compares them with rego4k and an in-memory handler.
@@ -581,7 +585,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - `GoFloat` emulates `big.Float` for arithmetic.
     - `GoFmt` implements `sprintf`.
     - `GoTime` implements the Go time layouts.
-    - `GoUrl` is a port of `net/url.Parse`.
+    - `GoUrl` is a port of `net/url.Parse`. It checks the IP address in the brackets of a host with `go/net/ParseAddr.kt`,
+      a port of `netip.ParseAddr` with Go's messages. `net.*` also uses `ParseAddr.kt`.
     - `GoTemplate` implements the part of `text/template` that `strings.render_template` uses.
     - `fastjson/FastJson.kt` is a port of the parser of `valyala/fastjson`. jwx, the JWT library of OPA, reads a JWS
       header and finds the `keys` of a JWK set with it. Its error messages are in the messages of `io.jwt.*`.

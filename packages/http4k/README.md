@@ -55,6 +55,11 @@ The builtin copies OPA 1.23.0 and the Go HTTP client of OPA:
   fields in the order of their names, as OPA does, so the first error is the same. It uses `method` (in upper case),
   `url`, `headers` (with Go's canonical names), `body` (as Go's JSON text) or `raw_body`, `enable_redirect`,
   `force_json_decode`, `force_yaml_decode`, `raise_error`, `max_retry_attempts` and `cache_ignored_headers`.
+- **The URL.** The builtin reads the URL with the port of Go's `url.Parse` in `rego4k-builtins-stdlib-pure`, with Go's
+  errors. The handler gets the URL that Go sends: the scheme, the host, the port, the escaped path and the query, without
+  the user and the fragment. As in Go, the user becomes an `Authorization` header (`Basic`), if the request has no such
+  header. A scheme that is not `http` or `https`, a URL without a host, and a port larger than 65535 are network errors,
+  as in Go. An error has the URL as Go writes it, with `***` in place of the password.
 - **The response object.** `status` (for example `"200 OK"`), `status_code`, `body`, `raw_body`, and `headers` with the
   names in lower case and a list of values for each name.
 - **The body.** The builtin decodes the body as JSON if the `Content-Type` is `application/json` or
@@ -90,9 +95,9 @@ Some fields of the request object configure a network client. The handler is the
 ### Differences from OPA
 
 - An http4k `Method` is an enum. Thus a method that is not in it, for example `PROPFIND`, is an error.
-- A URL with a scheme that is not `http` or `https` is a network error, as in Go. A `unix://` URL (a Unix socket in OPA)
-  is such an error too. The builtin does not examine the syntax of a URL as Go's `url.Parse` does. The handler gets it
-  as an http4k `Uri`.
+- A `unix://` URL (a Unix socket in OPA) is a network error, as other schemes that are not `http` or `https` are.
+- The handler gets the host of a URL without Go's changes: Go sends a host that is not ASCII in punycode, and it sends
+  a port with leading zeros, for example `0080`, as `80` to the dialer, but as `0080` in the `Host` header.
 - The builtin does not add a `User-Agent` header. The client of the application can add one with a filter.
 - OPA follows a loop of redirects until the time-out. The builtin stops at the 10th redirect, as Go usually does.
 - The delays between the retries do not have OPA's random part of ±20 %.
@@ -117,6 +122,8 @@ The application keeps its JSON library and its HTTP client. Only an application 
 ## Dependencies
 
 - [`rego4k-core`](../core/README.md) (`api`).
+- [`rego4k-builtins-stdlib-pure`](../builtins/stdlib-pure/README.md) (`implementation`), for its port of Go's
+  `url.Parse`. An application that adds `Builtins.impure` already has it.
 - http4k-core (`org.http4k:http4k-core`, `api`), for `HttpHandler`.
 - http4k-format-core (`org.http4k:http4k-format-core`, `api`). Also add the http4k format of your JSON library,
   for example `http4k-format-jackson`.

@@ -10,11 +10,23 @@ import rego4k.http4k.go.GoError
 import rego4k.http4k.go.GoFmt
 import rego4k.http4k.go.GoHeaders
 import rego4k.http4k.go.GoStrconv
+import rego4k.stdlib.http.InvalidRequestException
+import rego4k.stdlib.http.RequestUrl
 import rego4k.values.*
 import java.nio.ByteBuffer
 
-/** The http4k [request] for a request object of `http.send`, and whether the builtin follows redirects. */
-internal class OutgoingRequest(val request: Request, val enableRedirect: Boolean) {
+/**
+ * The http4k URI of the URL that Go's client sends: the scheme, the host, the port, the escaped path and the query. It
+ * has no user and no fragment. An IPv6 address is in brackets. If the port is not an `Int`, the URI has no port, but
+ * then Go's client does not send the request (see [RequestUrl.sendError]).
+ */
+internal fun RequestUrl.uri(): Uri = Uri(
+    scheme, "", if (hostname.contains(':')) "[$hostname]" else hostname, port.toIntOrNull(),
+    requestUri.substringBefore('?'), requestUri.substringAfter('?', ""), "",
+)
+
+/** The http4k [request] for a request object of `http.send`, its [url], and whether the builtin follows redirects. */
+internal class OutgoingRequest(val request: Request, val url: RequestUrl, val enableRedirect: Boolean) {
     companion object {
         /** The fields that must be strings, if they are in the request object. */
         private val STRING_FIELDS = setOf(
@@ -28,6 +40,9 @@ internal class OutgoingRequest(val request: Request, val enableRedirect: Boolean
          * order of their names, and it throws a [RequestError] for the first field that is not valid:
          * - It uses `method` in upper case (`GET` if it is empty), `url`, `headers` with the canonical names of Go
          *   (`Content-Type` for `content-type`), and `enable_redirect`.
+         * - It reads the URL as Go's `url.Parse` does (see [RequestUrl]). The http4k request has the URL that Go sends,
+         *   without the user and the fragment. As in Go, the user becomes an `Authorization` header, if the request
+         *   object has no such header.
          * - The body is `raw_body`, or else the JSON text of `body`. As in OPA, `"` characters at the start and at the
          *   end of a string field are removed: a `raw_body` of `"\"x\""` sends `x`.
          * - It examines the types of the TLS fields and the syntax of `timeout`, as OPA does, but it does not use their
@@ -57,9 +72,18 @@ internal class OutgoingRequest(val request: Request, val enableRedirect: Boolean
             } catch (e: GoError) {
                 throw RequestError(e.message!!)
             }
-            val request = Request(httpMethod(method.ifEmpty { "GET" }), Uri.of(url))
+            val httpMethod = httpMethod(method.ifEmpty { "GET" })
+            val requestUrl = try {
+                RequestUrl.parse(url)
+            } catch (e: InvalidRequestException) {
+                throw RequestError(e.message)
+            }
+            var request = Request(httpMethod, requestUrl.uri())
                 .headers(headers.entries.map { (k, v) -> GoHeaders.canonicalKey((k as Str).value) to headerValue(v) })
-            return OutgoingRequest(if (body == null) request else request.body(Body(ByteBuffer.wrap(body))), enableRedirect)
+            val authorization = requestUrl.authorization
+            if (authorization != null && request.header("Authorization").isNullOrEmpty()) request = request.replaceHeader("Authorization", authorization)
+            if (body != null) request = request.body(Body(ByteBuffer.wrap(body)))
+            return OutgoingRequest(request, requestUrl, enableRedirect)
         }
 
         /** The bytes without the `"` bytes at the start and at the end, as Go's `strings.Trim(s, "\"")` gives them. */
