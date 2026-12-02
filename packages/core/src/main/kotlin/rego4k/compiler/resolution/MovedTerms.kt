@@ -42,21 +42,29 @@ internal class MovedTerms(private val names: UniqueNames, private val location: 
      * [count(x), data.d[x]]     # [$term0, data.d[x]]: $term0 = count(x)
      * ```
      */
-    fun moveCalls(t: Term): Term = when (t) {
-        is Call, is TemplateString -> move(t)
-        is Ref -> Ref(moveCalls(t.head), t.path.map(::moveCalls))
-        is ArrayTerm -> ArrayTerm(t.items.map(::moveCalls))
-        is SetTerm -> SetTerm(t.items.map(::moveCalls))
-        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> moveCalls(k) to moveCalls(v) })
-        else -> t
+    fun moveCalls(t: Term): Term = calls(t)
+
+    /** The function of [moveCalls]. It is deep-recursive, so a deep term does not overflow the stack. */
+    private val calls = DeepRecursiveFunction<Term, Term> { t ->
+        when (t) {
+            is Call, is TemplateString -> move(t)
+            is Ref -> Ref(callRecursive(t.head), t.path.map { callRecursive(it) })
+            is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
+            is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
+            is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> callRecursive(k) to callRecursive(v) })
+            else -> t
+        }
     }
 
-    private fun needsEvaluation(t: Term): Boolean = when (t) {
-        is Var, is Scalar -> false
-        is ArrayTerm -> t.items.any(::needsEvaluation)
-        is SetTerm -> t.items.any(::needsEvaluation)
-        is ObjectTerm -> t.entries.any { (k, v) -> needsEvaluation(k) || needsEvaluation(v) }
-        else -> true
+    /** True if a term has a ref, a call, a comprehension or a template string. It is deep-recursive, so a deep term does not overflow the stack. */
+    private val needsEvaluation = DeepRecursiveFunction<Term, Boolean> { t ->
+        when (t) {
+            is Var, is Scalar -> false
+            is ArrayTerm -> t.items.any { callRecursive(it) }
+            is SetTerm -> t.items.any { callRecursive(it) }
+            is ObjectTerm -> t.entries.any { (k, v) -> callRecursive(k) || callRecursive(v) }
+            else -> true
+        }
     }
 }
 

@@ -6,27 +6,32 @@ import rego4k.ast.With
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.compiler.uniqueKeys
+import rego4k.trampolines.checkpoint
 import rego4k.values.Str
 import rego4k.parser.body
 
 // The resolution of terms: vars, refs, calls and comprehensions.
 
-/** Resolves [term] in [scope]. The function is deep-recursive, so a deep term, for example a chain of 10000 operators, does not overflow the stack. */
-internal fun Resolver.resolveTerm(term: Term, scope: Scope): Term = DeepRecursiveFunction<Term, Term> { t ->
-    when (t) {
+/**
+ * Resolves [t] in [scope]. The function does a checkpoint of the trampoline, so a deep term, for example a chain of 10000
+ * operators or 10000 nested comprehensions, does not overflow the stack.
+ */
+internal suspend fun Resolver.resolveTerm(t: Term, scope: Scope): Term {
+    checkpoint()
+    return when (t) {
         is Scalar -> t
         is Var -> resolveVar(t, scope)
         is Ref -> {
             val head = when (val h = t.head) {
                 is Var -> resolveVar(h, scope)
-                else -> callRecursive(h)
+                else -> resolveTerm(h, scope)
             }
-            val path = t.path.map { callRecursive(it) }
+            val path = t.path.map { resolveTerm(it, scope) }
             if (head is Ref) Ref(head.head, head.path + path) else Ref(head, path)
         }
-        is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
-        is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
-        is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries) { resolveTerm(it, scope) }.map { (k, v) -> callRecursive(k) to callRecursive(v) })
+        is ArrayTerm -> ArrayTerm(t.items.map { resolveTerm(it, scope) })
+        is SetTerm -> SetTerm(t.items.map { resolveTerm(it, scope) })
+        is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries) { resolveTerm(it, scope) }.map { (k, v) -> resolveTerm(k, scope) to resolveTerm(v, scope) })
         is ArrayCompr -> MovedTerms(names, null).let { moved ->
             val head = moved.moveIfEvaluated(t.head)
             comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ArrayCompr(resolveTerm(head, s), b) }
@@ -40,17 +45,17 @@ internal fun Resolver.resolveTerm(term: Term, scope: Scope): Term = DeepRecursiv
             val value = moved.moveIfEvaluated(t.value)
             comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ObjectCompr(resolveTerm(key, s), resolveTerm(value, s), b) }
         }
-        is Call -> metadata?.replace(t)?.let { callRecursive(it) }
-            ?: Call(resolveOperator(t.op, t), t.args.map { callRecursive(it) }, t.location)
+        is Call -> metadata?.replace(t)?.let { resolveTerm(it, scope) }
+            ?: Call(resolveOperator(t.op, t), t.args.map { resolveTerm(it, scope) }, t.location)
         is TemplateString -> TemplateString(t.parts.map {
             when (it) {
-                is Term -> callRecursive(placeholder(it, emptyList(), scope))
-                is Expr -> callRecursive(placeholder((it.kind as TermExpr).term, it.with, scope))
+                is Term -> resolveTerm(placeholder(it, emptyList(), scope), scope)
+                is Expr -> resolveTerm(placeholder((it.kind as TermExpr).term, it.with, scope), scope)
                 else -> it
             }
         })
     }
-}(term)
+}
 
 /**
  * A placeholder [t] of a template string, as OPA makes it (`rewriteTemplateString`). [scope] tells if a var of [t]
@@ -68,7 +73,7 @@ internal fun Resolver.resolveTerm(term: Term, scope: Scope): Term = DeepRecursiv
  * $"a{data.p.r}"       # $"a{{data.p.r}}" if data.p.r has a default rule
  * ```
  */
-private fun Resolver.placeholder(t: Term, with: List<With>, scope: Scope): Term {
+private suspend fun Resolver.placeholder(t: Term, with: List<With>, scope: Scope): Term {
     val resolved = when (t) {
         is Scalar -> return t
         is Var -> resolveVar(t, scope)
@@ -93,7 +98,7 @@ private fun Resolver.resolveVar(v: Var, scope: Scope): Term {
 }
 
 /** Resolves a comprehension in a new scope. Its body is reordered with the vars of the outer scopes bound. */
-private fun <T : Term> Resolver.comprehension(scope: Scope, resolve: (Scope) -> T): Term {
+private inline fun <T : Term> Resolver.comprehension(scope: Scope, resolve: (Scope) -> T): Term {
     val t = resolve(Scope(scope))
     return when (t) {
         is ArrayCompr -> t.copy(body = order(t.body, scope::hasLocal, listOf(t.head)))

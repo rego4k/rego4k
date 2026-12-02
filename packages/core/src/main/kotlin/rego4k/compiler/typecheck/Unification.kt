@@ -10,6 +10,7 @@ import rego4k.types.isNil
 import rego4k.types.or
 import rego4k.types.unifies
 import rego4k.types.values
+import rego4k.trampolines.checkpoint
 
 // The unification of terms with types, as in `check.go` of OPA: `unify1` and `unify2`. `unifies` is in `rego4k.types`.
 
@@ -17,7 +18,12 @@ import rego4k.types.values
  * Unifies the term [term] with the type [t] in [env]: a var without a type gets the type [t], and the parts of a composite
  * term unify with the parts of [t]. If [union] is true, a var gets the union of its type and [t].
  */
-internal fun unify1(env: TypeEnv, term: Term, t: Type?, union: Boolean): Boolean = when (term) {
+internal suspend fun unify1(env: TypeEnv, term: Term, t: Type?, union: Boolean): Boolean {
+    checkpoint()
+    return unify1Term(env, term, t, union)
+}
+
+private suspend fun unify1Term(env: TypeEnv, term: Term, t: Type?, union: Boolean): Boolean = when (term) {
     is ArrayTerm -> when (t) {
         is ArrayType -> unify1Array(env, term, t, union)
         is AnyType -> unifyAnyComposite(env, term, t) { term.items.forEach { unify1(env, it, Type.ANY, true) } }
@@ -46,19 +52,19 @@ internal fun unify1(env: TypeEnv, term: Term, t: Type?, union: Boolean): Boolean
 }
 
 /** A composite term and a union type: with [Type.ANY], each part of the term gets any type. Else one type of the union must unify. */
-private fun unifyAnyComposite(env: TypeEnv, term: Term, t: AnyType, anyParts: () -> Unit): Boolean {
+private suspend inline fun unifyAnyComposite(env: TypeEnv, term: Term, t: AnyType, anyParts: () -> Unit): Boolean {
     if (t.of.isEmpty()) { anyParts(); return true }
     var result = false
     for (x in t.of) result = unify1(env, term, x, true) || result
     return result
 }
 
-private fun unify1Array(env: TypeEnv, v: ArrayTerm, t: ArrayType, union: Boolean): Boolean {
+private suspend fun unify1Array(env: TypeEnv, v: ArrayTerm, t: ArrayType, union: Boolean): Boolean {
     if (v.items.size != t.static.size && t.dynamic == null) return false
     return v.items.withIndex().all { (i, x) -> unify1(env, x, t.select(i), union) }
 }
 
-private fun unify1Object(env: TypeEnv, v: ObjectTerm, t: ObjectType, union: Boolean): Boolean {
+private suspend fun unify1Object(env: TypeEnv, v: ObjectTerm, t: ObjectType, union: Boolean): Boolean {
     if (v.entries.size != t.static.size && t.dynamic?.second == null) return false
     return v.entries.all { (k, x) ->
         constantKey(k)?.let { key -> t.select(key)?.let { unify1(env, x, it, union) } ?: false }
@@ -67,7 +73,8 @@ private fun unify1Object(env: TypeEnv, v: ObjectTerm, t: ObjectType, union: Bool
 }
 
 /** Unifies the terms [a] and [b], with their types [ta] and [tb]. A side with an unknown type gets the type of the other side. */
-internal fun unify2(env: TypeEnv, a: Term, ta: Type?, b: Term, tb: Type?): Boolean {
+internal suspend fun unify2(env: TypeEnv, a: Term, ta: Type?, b: Term, tb: Type?): Boolean {
+    checkpoint()
     val nilA = isNil(ta)
     val nilB = isNil(tb)
     if (nilA && !nilB) return unify1(env, a, tb, false)
@@ -92,13 +99,13 @@ internal fun unify2(env: TypeEnv, a: Term, ta: Type?, b: Term, tb: Type?): Boole
     return false
 }
 
-private fun unify2Array(env: TypeEnv, a: ArrayTerm, b: Term): Boolean = when (b) {
+private suspend fun unify2Array(env: TypeEnv, a: ArrayTerm, b: Term): Boolean = when (b) {
     is ArrayTerm -> a.items.size == b.items.size && a.items.zip(b.items).all { (x, y) -> unify2(env, x, env.type(x), y, env.type(y)) }
     is Var -> unify1(env, a, Type.ANY, false) && unify1(env, b, env.type(a), false)
     else -> false
 }
 
-private fun unify2Object(env: TypeEnv, a: ObjectTerm, b: Term): Boolean = when (b) {
+private suspend fun unify2Object(env: TypeEnv, a: ObjectTerm, b: Term): Boolean = when (b) {
     is ObjectTerm -> {
         val bm = b.entries.toMap()
         val common = a.entries.mapNotNull { (k, v) -> bm[k]?.let { v to it } }

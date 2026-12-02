@@ -12,8 +12,12 @@ import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
+import rego4k.trampolines.Trampoline
+import rego4k.trampolines.checkpoint
+import rego4k.ast.traversals.walk
 import rego4k.errors.RegoException
 import java.util.IdentityHashMap
+import rego4k.ast.traversals.or
 
 /**
  * OPA's safety check of rules and queries (`reorderBodyForSafety` and `checkSafetyRuleHeads` in OPA's compiler).
@@ -51,11 +55,11 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
     /** The body of an expanded branch of a rule: the vars of its parameters are safe. */
     fun check(rule: Rule.Defined): Checked {
         val args = argVars(rule).filterNot { isWildcard(it) }
-        return checked(reorder((RESERVED + args)::contains, rule.body))
+        return checked(Trampoline.run { reorder((RESERVED + args)::contains, rule.body) })
     }
 
     /** An expanded query. */
-    fun check(query: Body): Checked = checked(reorder(RESERVED::contains, query))
+    fun check(query: Body): Checked = checked(Trampoline.run { reorder(RESERVED::contains, query) })
 
     private fun checked(ordered: Ordered) = Checked(ordered.body, errors(ordered.unsafe))
 
@@ -64,7 +68,7 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
      * closures. [isGlobal] tells the vars that are safe at the start. The function does not copy the set of the safe vars
      * for each expression or each closure, so that its time grows linearly with the length of the body.
      */
-    private fun reorder(isGlobal: (String) -> Boolean, body: Body): Ordered {
+    private suspend fun reorder(isGlobal: (String) -> Boolean, body: Body): Ordered {
         val bodyVars = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, s) } }
         val safe = bodyVars.filterTo(mutableSetOf(), isGlobal)
         val unsafe = IdentityHashMap<Expr, MutableSet<String>>()
@@ -117,7 +121,7 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
         val closureGlobals = mutableSetOf<String>()
         val ordered = reordered.mapIndexed { i, e ->
             if (i > 0) safetyVars(reordered[i - 1], closureGlobals)
-            Closures(e, { it in closureGlobals || isGlobal(it) }, closureGlobals, unsafe).expr(e)
+            with(Closures(e, isGlobal.or { it in closureGlobals }, closureGlobals, unsafe)) { expr(e) }
         }
         return Ordered(ordered + body.filter { it !in added }, unsafe)
     }
@@ -133,7 +137,7 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
         val globals: MutableSet<String>,
         val unsafe: IdentityHashMap<Expr, MutableSet<String>>,
     ) {
-        fun expr(e: Expr): Expr = when (val k = e.kind) {
+        suspend fun expr(e: Expr): Expr = when (val k = e.kind) {
             is Every -> {
                 listOfNotNull(k.key, k.value).forEach { allVars(it, globals) }
                 e.copy(kind = k.copy(body = nested(emptySet(), k.body)))
@@ -144,7 +148,7 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
                 else -> e.copy(kind = Not(expr(k.expr)))
             }
             is Logic -> {
-                fun operand(op: Expr) = when (val kind = op.kind) {
+                suspend fun operand(op: Expr) = when (val kind = op.kind) {
                     is Block -> op.copy(kind = Block(nested(emptySet(), kind.body)))
                     else -> nested(emptySet(), listOf(op)).single()
                 }
@@ -157,21 +161,25 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
             is SomeIn, is SomeDecl -> e
         }
 
-        private fun term(t: Term): Term = when (t) {
-            is Var, is Scalar -> t
-            is Ref -> Ref(term(t.head), t.path.map(::term))
-            is ArrayTerm -> ArrayTerm(t.items.map(::term))
-            is SetTerm -> SetTerm(t.items.map(::term))
-            is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> term(k) to term(v) })
-            is Call -> Call(t.op, t.args.map(::term), t.location)
-            is TemplateString -> TemplateString(t.parts.map { if (it is Term) term(it) else if (it is Expr) expr(it) else it })
-            is ArrayCompr -> t.copy(body = nested(allVars(t.head), t.body))
-            is SetCompr -> t.copy(body = nested(allVars(t.head), t.body))
-            is ObjectCompr -> t.copy(body = nested(allVars(t.key) + allVars(t.value), t.body))
+        /** [t] with its closures in order. The function does a checkpoint of the trampoline, so a deep term does not overflow the stack. */
+        private suspend fun term(t: Term): Term {
+            checkpoint()
+            return when (t) {
+                is Var, is Scalar -> t
+                is Ref -> Ref(term(t.head), t.path.map { term(it) })
+                is ArrayTerm -> ArrayTerm(t.items.map { term(it) })
+                is SetTerm -> SetTerm(t.items.map { term(it) })
+                is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> term(k) to term(v) })
+                is Call -> Call(t.op, t.args.map { term(it) }, t.location)
+                is TemplateString -> TemplateString(t.parts.map { if (it is Term) term(it) else if (it is Expr) expr(it) else it })
+                is ArrayCompr -> t.copy(body = nested(allVars(t.head), t.body))
+                is SetCompr -> t.copy(body = nested(allVars(t.head), t.body))
+                is ObjectCompr -> t.copy(body = nested(allVars(t.key) + allVars(t.value), t.body))
+            }
         }
 
         /** Examines and orders a closure [body]. The vars of its head [headVars] must occur in the body or be safe outside it. */
-        private fun nested(headVars: Set<String>, body: Body): Body {
+        private suspend fun nested(headVars: Set<String>, body: Body): Body {
             val inBody = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, s) } }
             headVars.filter { it !in inBody && !isGlobal(it) }.takeIf { it.isNotEmpty() }?.let { unsafe.getOrPut(current) { mutableSetOf() } += it }
             val ordered = reorder(isGlobal, body)
@@ -203,38 +211,38 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
 }
 
 /** The vars of a head term that stays in the head. */
-private fun headVars(t: Term, out: MutableSet<String>) {
-    when (t) {
-        is Var -> out += t.name
-        is ArrayTerm -> t.items.forEach { headVars(it, out) }
-        is SetTerm -> t.items.forEach { headVars(it, out) }
-        is ObjectTerm -> t.entries.forEach { headVars(it.first, out); headVars(it.second, out) }
-        else -> {}
+private fun headVars(t: Term, out: MutableSet<String>) = walk(t) { part ->
+    when (part) {
+        is Var -> { out += part.name; emptyList() }
+        is ArrayTerm -> part.items
+        is SetTerm -> part.items
+        is ObjectTerm -> part.entries.flatMap { it.toList() }
+        else -> emptyList()
     }
 }
 
 /** The vars that the parameters of [rule] bind: each var of a parameter, except the head var of a ref. */
 private fun argVars(rule: Rule.Defined): MutableSet<String> = mutableSetOf<String>().also { s -> rule.head.args?.forEach { argVars(it, s) } }
 
-private fun argVars(t: Term, out: MutableSet<String>) {
-    when (t) {
-        is Var -> out += t.name
-        is Ref -> t.path.forEach { argVars(it, out) }
-        is ArrayTerm -> t.items.forEach { argVars(it, out) }
-        is SetTerm -> t.items.forEach { argVars(it, out) }
-        is ObjectTerm -> t.entries.forEach { argVars(it.first, out); argVars(it.second, out) }
-        else -> out += allVars(t)
+private fun argVars(t: Term, out: MutableSet<String>) = walk(t) { part ->
+    when (part) {
+        is Var -> { out += part.name; emptyList() }
+        is Ref -> part.path
+        is ArrayTerm -> part.items
+        is SetTerm -> part.items
+        is ObjectTerm -> part.entries.flatMap { it.toList() }
+        else -> { out += allVars(part); emptyList() }
     }
 }
 
 /** The head vars of the refs in [t]. As in OPA, the keys of an object are not patterns, so their refs stay. */
-private fun refHeadVars(t: Term, out: MutableSet<String>) {
-    when (t) {
-        is Ref -> { (t.head as? Var)?.let { out += it.name }; t.path.forEach { refHeadVars(it, out) } }
-        is ArrayTerm -> t.items.forEach { refHeadVars(it, out) }
-        is SetTerm -> t.items.forEach { refHeadVars(it, out) }
-        is ObjectTerm -> t.entries.forEach { refHeadVars(it.second, out) }
-        else -> {}
+private fun refHeadVars(t: Term, out: MutableSet<String>) = walk(t) { part ->
+    when (part) {
+        is Ref -> { (part.head as? Var)?.let { out += it.name }; part.path }
+        is ArrayTerm -> part.items
+        is SetTerm -> part.items
+        is ObjectTerm -> part.entries.map { it.second }
+        else -> emptyList()
     }
 }
 

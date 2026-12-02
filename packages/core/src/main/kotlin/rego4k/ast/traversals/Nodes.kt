@@ -60,7 +60,7 @@ private fun Term.parts(): List<Any> = when (this) {
 }
 
 /** The terms and the expressions directly in [this], in the order of the source: the parts of its kind, then its `with` modifiers. */
-private fun Expr.parts(): List<Any> = when (val k = kind) {
+internal fun Expr.parts(): List<Any> = when (val k = kind) {
     is TermExpr -> listOf(k.term)
     is SomeDecl -> k.vars
     is SomeIn -> listOfNotNull(k.key, k.value, k.collection)

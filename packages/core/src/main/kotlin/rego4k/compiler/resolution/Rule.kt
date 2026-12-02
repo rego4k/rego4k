@@ -8,18 +8,19 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.values.Str
 import rego4k.ast.traversals.collectVars
+import rego4k.trampolines.Trampoline
 import rego4k.parser.body
 
 // The resolution of rules: the head, the parameters of functions, and the body.
 
-internal fun Resolver.resolveDefault(rule: Rule.Default): Rule.Default {
+internal fun Resolver.resolveDefault(rule: Rule.Default): Rule.Default = Trampoline.run {
     val scope = Scope(null)
     val args = rule.head.args?.map { declareArg(it, scope) }
-    return rule.copy(head = resolveHead(rule.head, args, scope))
+    rule.copy(head = resolveHead(rule.head, args, scope))
 }
 
 /** Resolves one branch of a rule. Its `else` branches are resolved separately, so the result has no `else` branches. */
-internal fun Resolver.resolveDefined(rule0: Rule.Defined): Rule.Defined {
+internal fun Resolver.resolveDefined(rule0: Rule.Defined): Rule.Defined = Trampoline.run {
     val rule = liftHeadTerms(rule0)
     val scope = Scope(null)
     val args = rule.head.args?.map { declareArg(it, scope) }
@@ -27,10 +28,10 @@ internal fun Resolver.resolveDefined(rule0: Rule.Defined): Rule.Defined {
     val head = resolveHead(rule.head, args, scope)
     val bound = mutableSetOf<String>()
     args?.forEach { collectVars(it, bound, false) }
-    return rule.copy(head = head, body = order(body, bound::contains, listOfNotNull(head.ref, head.key, head.value)), elseRule = null)
+    rule.copy(head = head, body = order(body, bound::contains, listOfNotNull(head.ref, head.key, head.value)), elseRule = null)
 }
 
-private fun Resolver.resolveHead(head: Head, args: List<Term>?, scope: Scope) = head.copy(
+private suspend fun Resolver.resolveHead(head: Head, args: List<Term>?, scope: Scope) = head.copy(
     ref = resolveHeadRef(head.ref, scope),
     args = args,
     key = head.key?.let { resolveTerm(it, scope) },
@@ -41,7 +42,7 @@ private fun Resolver.resolveHead(head: Head, args: List<Term>?, scope: Scope) = 
  * The full ref of a rule head: `p[x]` in `package a` is `data.a.p[x]`.
  * As in OPA, an import does not change the head: after `import data.q.p`, the rule `p` is still `data.a.p`.
  */
-private fun Resolver.resolveHeadRef(ref: Ref, scope: Scope): Ref {
+private suspend fun Resolver.resolveHeadRef(ref: Ref, scope: Scope): Ref {
     val base = (pkg!! + ref.headVar!!.name).map { Scalar(Str(it)) }
     return Ref(Var("data"), base + ref.path.map { resolveTerm(it, scope) })
 }

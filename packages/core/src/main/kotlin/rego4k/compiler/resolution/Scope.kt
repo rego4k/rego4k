@@ -19,13 +19,16 @@ internal class Scope(val parent: Scope?) {
     /** The unique name of the local [name] of this scope. The scope must have it. */
     fun local(name: String): String = names.getValue(name)
 
-    fun lookup(name: String): String? = names[name] ?: parent?.lookup(name)
+    fun lookup(name: String): String? = scopes().firstNotNullOfOrNull { it.names[name] }
 
     /**
      * True if [unique] is the unique name of a local in this scope or in a scope that encloses it. A set of the unique
      * names of each scope answers it, so the check of a var does not copy the names of the scopes.
      */
-    fun hasLocal(unique: String): Boolean = unique in uniqueNames || parent?.hasLocal(unique) == true
+    fun hasLocal(unique: String): Boolean = scopes().any { unique in it.uniqueNames }
+
+    /** This scope and the scopes that enclose it, from the inside out. A loop walks them, so a deep nesting does not overflow the stack. */
+    private fun scopes() = generateSequence(this) { it.parent }
 }
 
 /** The counter for the unique names that the compiler makes: `x$1`, `$head2`, ... One counter serves a whole compile. */

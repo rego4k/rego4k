@@ -20,15 +20,16 @@ import rego4k.values.Str
 import rego4k.ast.terms.Var
 import rego4k.ast.traversals.collectVars
 import rego4k.compiler.isPrintCall
+import rego4k.trampolines.Trampoline
 import rego4k.parser.body
 import rego4k.parser.withs
 
 // The resolution of bodies and expressions.
 
-internal fun Resolver.resolveQuery(body: Body): Body = order(resolveBody(body, Scope(null)), { false })
+internal fun Resolver.resolveQuery(body: Body): Body = order(Trampoline.run { resolveBody(body, Scope(null)) }, { false })
 
 /** Resolves [body] in [scope]. The vars that the body uses, and that nothing declares, become locals of [scope]. */
-internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
+internal suspend fun Resolver.resolveBody(body: Body, scope: Scope): Body {
     val exprs = body.flatMap { replaceMetadata(it) }.map { printArgsInClosures(it) }
     // Register the vars that this body uses directly before the closures, so that nested closures share them.
     val direct = linkedSetOf<String>()
@@ -52,7 +53,7 @@ internal fun Resolver.resolveBody(body: Body, scope: Scope): Body {
         .flatMap { moveNestedCalls(it) }
 }
 
-internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
+internal suspend fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
     val withs = e.with.map { With(resolveWithTarget(it.target), resolveTerm(it.value, scope)) }
     val kind = when (val k = e.kind) {
         is SomeDecl -> SomeDecl(k.vars.map { declare(it, scope) as Var })
@@ -60,7 +61,7 @@ internal fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
         is Block -> Block(resolveGroup(k.body, scope))
         is Logic -> {
             // An operand with nested calls becomes more than one expression (see [moveNestedCalls]). Then it is a block.
-            fun operand(op: Expr) = resolveGroup(listOf(op), scope).let { if (it.size == 1) it.single() else Expr(Block(it), location = op.location) }
+            suspend fun operand(op: Expr) = resolveGroup(listOf(op), scope).let { if (it.size == 1) it.single() else Expr(Block(it), location = op.location) }
             val left = operand(k.left)
             val right = operand(k.right)
             when (k) { is Logic.And -> Logic.And(left, right); is Logic.Or -> Logic.Or(left, right) }
@@ -179,7 +180,7 @@ private fun Resolver.resolveWithTarget(target: Ref): Ref {
 }
 
 /** A block or logic operand. It has its own scope. The evaluator evaluates it when its outer vars are bound. */
-private fun Resolver.resolveGroup(body: Body, scope: Scope): Body = order(resolveBody(body, Scope(scope)), scope::hasLocal)
+private suspend fun Resolver.resolveGroup(body: Body, scope: Scope): Body = order(resolveBody(body, Scope(scope)), scope::hasLocal)
 
 /**
  * Orders [body] for safety (see [rego4k.compiler.safety.Safety.reorder]), with the vars for which [isBound] is true

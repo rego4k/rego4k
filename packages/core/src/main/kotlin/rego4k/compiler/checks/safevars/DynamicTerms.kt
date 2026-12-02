@@ -11,6 +11,8 @@ import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.compareTerms
+import rego4k.trampolines.Trampoline
+import rego4k.trampolines.checkpoint
 import rego4k.compiler.resolution.UniqueNames
 
 /**
@@ -27,21 +29,27 @@ internal class DynamicTerms(private val names: UniqueNames) {
     val subjects = HashMap<String, Term>()
 
     /** [body] with its dynamic terms moved. */
-    fun body(body: Body): Body = body.flatMap(::expr)
+    fun body(body: Body): Body = Trampoline.run { exprs(body) }
 
-    private fun expr(e: Expr): List<Expr> {
+    /** The expressions of [body] with their dynamic terms moved. */
+    private suspend fun exprs(body: Body): Body {
+        checkpoint()
+        return body.flatMap { expr(it) }
+    }
+
+    private suspend fun expr(e: Expr): List<Expr> {
         val before = mutableListOf<Expr>()
         val kind = when (val k = e.kind) {
             is TermExpr -> TermExpr(term(e, k.term, before))
             is Not -> when (val inner = k.expr.kind) {
-                is Block -> Not(k.expr.copy(kind = Block(body(inner.body))))
+                is Block -> Not(k.expr.copy(kind = Block(exprs(inner.body))))
                 is TermExpr -> Not(k.expr.copy(kind = TermExpr(term(e, inner.term, before))))
                 else -> k
             }
-            is Every -> Every(k.key, k.value, one(e, k.domain, before), body(k.body))
-            is Block -> Block(body(k.body))
+            is Every -> Every(k.key, k.value, one(e, k.domain, before), exprs(k.body))
+            is Block -> Block(exprs(k.body))
             is Logic -> {
-                fun operand(op: Expr) = (op.kind as? Block)?.let { op.copy(kind = Block(body(it.body))) }
+                suspend fun operand(op: Expr) = (op.kind as? Block)?.let { op.copy(kind = Block(exprs(it.body))) }
                     ?: expr(op).let { if (it.size == 1) it.single() else Expr(Block(it), location = op.location) }
                 when (k) {
                     is Logic.And -> Logic.And(operand(k.left), operand(k.right))
@@ -54,7 +62,7 @@ internal class DynamicTerms(private val names: UniqueNames) {
     }
 
     /** The term of an expression: the operands of `=` and `:=` (`rewriteDynamicsEqExpr`), the args of a call, or one term. */
-    private fun term(e: Expr, t: Term, before: MutableList<Expr>): Term = when {
+    private suspend fun term(e: Expr, t: Term, before: MutableList<Expr>): Term = when {
         t is Call && (t.opName == "eq" || t.opName == "assign") && t.args.size == 2 ->
             Call(t.op, t.args.map { inTerm(e, it, before) }, t.location)
         t is Call -> Call(t.op, t.args.map { one(e, it, before) }, t.location)
@@ -62,24 +70,30 @@ internal class DynamicTerms(private val names: UniqueNames) {
     }
 
     /** OPA's `rewriteDynamicsInTerm`: a ref or a comprehension stays, but the refs in its path and its body move. */
-    private fun inTerm(e: Expr, t: Term, before: MutableList<Expr>): Term = when (t) {
+    private suspend fun inTerm(e: Expr, t: Term, before: MutableList<Expr>): Term = when (t) {
         is Ref -> Ref(t.head, t.path.map { one(e, it, before) })
-        is ArrayCompr -> t.copy(body = body(t.body))
-        is SetCompr -> t.copy(body = body(t.body))
-        is ObjectCompr -> t.copy(body = body(t.body))
+        is ArrayCompr -> t.copy(body = exprs(t.body))
+        is SetCompr -> t.copy(body = exprs(t.body))
+        is ObjectCompr -> t.copy(body = exprs(t.body))
         else -> one(e, t, before)
     }
 
-    /** OPA's `rewriteDynamicsOne`: each ref and each comprehension moves into an expression of its own. */
-    private fun one(e: Expr, t: Term, before: MutableList<Expr>): Term = when (t) {
-        is Ref -> bind(e, Ref(t.head, t.path.map { one(e, it, before) }), t, before)
-        is ArrayTerm -> ArrayTerm(t.items.map { one(e, it, before) })
-        is SetTerm -> SetTerm(t.items.sortedWith(::compareTerms).map { one(e, it, before) })
-        is ObjectTerm -> ObjectTerm(t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.map { (k, v) -> one(e, k, before) to one(e, v, before) })
-        is ArrayCompr -> bind(e, t.copy(body = body(t.body)), t, before)
-        is SetCompr -> bind(e, t.copy(body = body(t.body)), t, before)
-        is ObjectCompr -> bind(e, t.copy(body = body(t.body)), t, before)
-        is Var, is Scalar, is Call, is TemplateString -> t
+    /**
+     * OPA's `rewriteDynamicsOne`: each ref and each comprehension moves into an expression of its own. The function does
+     * a checkpoint of the trampoline, so a deep term does not overflow the stack.
+     */
+    private suspend fun one(e: Expr, t: Term, before: MutableList<Expr>): Term {
+        checkpoint()
+        return when (t) {
+            is Ref -> bind(e, Ref(t.head, t.path.map { one(e, it, before) }), t, before)
+            is ArrayTerm -> ArrayTerm(t.items.map { one(e, it, before) })
+            is SetTerm -> SetTerm(t.items.sortedWith(::compareTerms).map { one(e, it, before) })
+            is ObjectTerm -> ObjectTerm(t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.map { (k, v) -> one(e, k, before) to one(e, v, before) })
+            is ArrayCompr -> bind(e, t.copy(body = exprs(t.body)), t, before)
+            is SetCompr -> bind(e, t.copy(body = exprs(t.body)), t, before)
+            is ObjectCompr -> bind(e, t.copy(body = exprs(t.body)), t, before)
+            is Var, is Scalar, is Call, is TemplateString -> t
+        }
     }
 
     /** Adds `$dN = t` with the `with` modifiers of [e] to [before], and returns `$dN`. [subject] is the term of the source. */

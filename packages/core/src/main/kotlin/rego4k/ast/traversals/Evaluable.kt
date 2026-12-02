@@ -3,6 +3,8 @@ package rego4k.ast.traversals
 import rego4k.ast.Expr
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
+import rego4k.trampolines.Trampoline
+import rego4k.trampolines.checkpoint
 
 // Whether a term can be evaluated. The compiler uses this rule to order a body, and the evaluator uses the same rule
 // to order the terms of a list. Thus the evaluator can evaluate each expression in the order of the compiler.
@@ -31,59 +33,66 @@ import rego4k.ast.terms.*
  * ```
  */
 internal fun evaluable(t: Term, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean =
-    Evaluability(closureReady).term(t, isBound, isBound)
+    Trampoline.run { with(Evaluability(closureReady)) { term(t, isBound, isBound) } }
 
 /**
  * Returns true if all [items] can be evaluated in some order. The evaluator first evaluates an item that it can
  * evaluate. The vars in the ref paths of that item are then bound for the other items.
  */
 internal fun evaluableAll(items: List<Term>, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean =
-    Evaluability(closureReady).all(items, isBound, isBound)
+    Trampoline.run { with(Evaluability(closureReady)) { all(items, isBound, isBound) } }
 
 /**
  * The rule of [evaluable]. In each function, [bound] tells the vars that are bound for a term, and [calls] tells the
  * vars that are bound for a nested call: the vars of the earlier expressions, and the vars that other nested calls bind.
+ * A [Trampoline] runs the functions, and [term] does a checkpoint. Thus a deep term does not overflow the stack.
  */
 private class Evaluability(val closureReady: (Term) -> Boolean) {
     /** Returns true if [t] can be evaluated. */
-    fun term(t: Term, bound: (String) -> Boolean, calls: (String) -> Boolean): Boolean = when (t) {
-        is Scalar -> true
-        is Var -> bound(t.name) || t.name == "input" || t.name == "data"
-        is Ref -> term(t.head, bound, calls) && run {
-            val pathVars = mutableSetOf<String>()
-            val boundInPath = { name: String -> name in pathVars || bound(name) }
-            t.path.all { p ->
-                when (p) {
-                    is Var, is ArrayTerm, is ObjectTerm -> { collectVars(p, pathVars, includeClosures = false); true }
-                    // OPA enumerates a call in a ref path as a var, and then checks the call. Thus the vars of the path bind its args.
-                    is Call -> all(p.args, boundInPath, boundInPath)
-                    else -> term(p, boundInPath, calls).also { pathVars += refPathVars(p) }
+    suspend fun term(t: Term, bound: (String) -> Boolean, calls: (String) -> Boolean): Boolean {
+        checkpoint()
+        return when (t) {
+            is Scalar -> true
+            is Var -> bound(t.name) || t.name == "input" || t.name == "data"
+            is Ref -> term(t.head, bound, calls) && path(t.path, bound, calls)
+            is ArrayTerm -> all(t.items, bound, calls)
+            is SetTerm -> all(t.items, bound, calls)
+            is ObjectTerm -> all(t.entries.flatMap { listOf(it.first, it.second) }, bound, calls)
+            is Call -> all(t.args, calls, calls)
+            is ArrayCompr, is SetCompr, is ObjectCompr -> closureReady(t)
+            // OPA makes a template string a call, so it is a nested call too.
+            is TemplateString -> t.parts.all {
+                when (it) {
+                    is Term -> term(it, calls, calls)
+                    is Expr -> term((it.kind as TermExpr).term, calls, calls) && it.with.all { w -> term(w.value, calls, calls) }
+                    else -> true
                 }
             }
         }
-        is ArrayTerm -> all(t.items, bound, calls)
-        is SetTerm -> all(t.items, bound, calls)
-        is ObjectTerm -> all(t.entries.flatMap { listOf(it.first, it.second) }, bound, calls)
-        is Call -> all(t.args, calls, calls)
-        is ArrayCompr, is SetCompr, is ObjectCompr -> closureReady(t)
-        // OPA makes a template string a call, so it is a nested call too.
-        is TemplateString -> t.parts.all {
-            when (it) {
-                is Term -> term(it, calls, calls)
-                is Expr -> term((it.kind as TermExpr).term, calls, calls) && it.with.all { w -> term(w.value, calls, calls) }
-                else -> true
+    }
+
+    /** Returns true if the [path] of a ref can be evaluated. Its vars can be unbound: the walk of the ref binds them. */
+    private suspend fun path(path: List<Term>, bound: (String) -> Boolean, calls: (String) -> Boolean): Boolean {
+        val pathVars = mutableSetOf<String>()
+        val boundInPath = bound.or { it in pathVars }
+        return path.all { p ->
+            when (p) {
+                is Var, is ArrayTerm, is ObjectTerm -> { collectVars(p, pathVars, includeClosures = false); true }
+                // OPA enumerates a call in a ref path as a var, and then checks the call. Thus the vars of the path bind its args.
+                is Call -> all(p.args, boundInPath, boundInPath)
+                else -> term(p, boundInPath, calls).also { pathVars += refPathVars(p) }
             }
         }
     }
 
     /** Returns true if all [items] can be evaluated in some order. */
-    fun all(items: List<Term>, bound: (String) -> Boolean, calls: (String) -> Boolean): Boolean {
+    suspend fun all(items: List<Term>, bound: (String) -> Boolean, calls: (String) -> Boolean): Boolean {
         val pathVars = mutableSetOf<String>()
         val callVars = mutableSetOf<String>()
         var waiting = items
         while (waiting.isNotEmpty()) {
             val (ready, rest) = waiting.partition {
-                term(it, { name -> name in pathVars || name in callVars || bound(name) }, { name -> name in callVars || calls(name) })
+                term(it, bound.or { name -> name in pathVars || name in callVars }, calls.or { it in callVars })
             }
             if (ready.isEmpty()) return false
             ready.forEach { pathVars += refPathVars(it); callVars += callRefVars(it) }
@@ -94,28 +103,35 @@ private class Evaluability(val closureReady: (Term) -> Boolean) {
 }
 
 /** The vars in the ref paths of the nested calls of [t], outside closures. The evaluation of the calls binds them. */
-private fun callRefVars(t: Term): Set<String> = when (t) {
-    is Call -> refPathVars(t)
-    is Ref -> callRefVars(t.head) + t.path.flatMap { callRefVars(it) }
-    is ArrayTerm -> t.items.flatMap { callRefVars(it) }.toSet()
-    is SetTerm -> t.items.flatMap { callRefVars(it) }.toSet()
-    is ObjectTerm -> t.entries.flatMap { callRefVars(it.first) + callRefVars(it.second) }.toSet()
-    else -> emptySet()
+private fun callRefVars(t: Term): Set<String> = mutableSetOf<String>().also { out ->
+    walk(t) { part ->
+        when (part) {
+            is Call -> { out += refPathVars(part); emptyList() }
+            is Ref -> listOf(part.head) + part.path
+            is ArrayTerm -> part.items
+            is SetTerm -> part.items
+            is ObjectTerm -> part.entries.flatMap { it.toList() }
+            else -> emptyList()
+        }
+    }
 }
 
 /** The vars in the ref paths of [t], outside closures. The evaluation of [t] binds those that are not bound yet. */
-internal fun refPathVars(t: Term): Set<String> = when (t) {
-    is Ref -> refPathVars(t.head) + t.path.flatMap { p ->
-        when (p) {
-            is Var, is ArrayTerm, is ObjectTerm -> mutableSetOf<String>().also { collectVars(p, it, includeClosures = false) }
-            else -> refPathVars(p)
+internal fun refPathVars(t: Term): Set<String> = mutableSetOf<String>().also { out ->
+    walk(t) { part ->
+        when (part) {
+            is Ref -> {
+                val (patterns, terms) = part.path.partition { it is Var || it is ArrayTerm || it is ObjectTerm }
+                patterns.forEach { collectVars(it, out, includeClosures = false) }
+                listOf(part.head) + terms
+            }
+            is ArrayTerm -> part.items
+            is SetTerm -> part.items
+            is ObjectTerm -> part.entries.flatMap { it.toList() }
+            is Call -> part.args
+            else -> emptyList()
         }
     }
-    is ArrayTerm -> t.items.flatMap { refPathVars(it) }.toSet()
-    is SetTerm -> t.items.flatMap { refPathVars(it) }.toSet()
-    is ObjectTerm -> t.entries.flatMap { refPathVars(it.first) + refPathVars(it.second) }.toSet()
-    is Call -> t.args.flatMap { refPathVars(it) }.toSet()
-    else -> emptySet()
 }
 
 /**
@@ -136,17 +152,16 @@ internal fun cyclicParts(v: String, t: Term): List<Term>? {
     if (t !is ArrayTerm && t !is ObjectTerm) return null
     var inKey = false
     val parts = mutableListOf<Term>()
-    fun collect(t: Term) {
-        when (t) {
-            is ArrayTerm -> t.items.forEach(::collect)
-            is ObjectTerm -> t.entries.forEach { (key, value) ->
+    DeepRecursiveFunction<Term, Unit> { part ->
+        when (part) {
+            is ArrayTerm -> part.items.forEach { callRecursive(it) }
+            is ObjectTerm -> part.entries.forEach { (key, value) ->
                 if (v in vars(key)) inKey = true else parts += key
-                collect(value)
+                callRecursive(value)
             }
-            else -> parts += t
+            else -> parts += part
         }
-    }
-    collect(t)
+    }(t)
     return parts.takeIf { inKey && parts.none { v in vars(it) } }
 }
 

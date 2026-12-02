@@ -10,6 +10,8 @@ import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
+import rego4k.ast.traversals.parts
+import rego4k.ast.traversals.walk
 
 // The vars that OPA's safety check examines, and the vars that an expression binds (`outputVarsForExpr` in OPA).
 // A closure (a comprehension, a template string, a `not { }` body, an `every` body or a block) has its own check.
@@ -26,15 +28,17 @@ internal enum class VarWalk(val refHeads: Boolean, val objectKeys: Boolean, val 
     ARGS(false, false, false),
 }
 
-internal fun vars(t: Term, walk: VarWalk, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
-    when (t) {
-        is Var -> out += t.name
-        is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr, is TemplateString -> {}
-        is Ref -> { if (walk.refHeads) vars(t.head, walk, out); t.path.forEach { vars(it, walk, out) } }
-        is ArrayTerm -> t.items.forEach { vars(it, walk, out) }
-        is SetTerm -> if (walk.sets) t.items.forEach { vars(it, walk, out) }
-        is ObjectTerm -> t.entries.forEach { (k, v) -> if (walk.objectKeys) vars(k, walk, out); vars(v, walk, out) }
-        is Call -> t.args.forEach { vars(it, walk, out) }
+internal fun vars(t: Term, kind: VarWalk, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
+    walk(t) { part ->
+        when (part) {
+            is Var -> { out += part.name; emptyList() }
+            is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr, is TemplateString -> emptyList()
+            is Ref -> if (kind.refHeads) listOf(part.head) + part.path else part.path
+            is ArrayTerm -> part.items
+            is SetTerm -> if (kind.sets) part.items else emptyList()
+            is ObjectTerm -> part.entries.flatMap { (k, v) -> if (kind.objectKeys) listOf(k, v) else listOf(v) }
+            is Call -> part.args
+        }
     }
     return out
 }
@@ -69,15 +73,15 @@ internal fun withVars(w: With, out: MutableSet<String> = mutableSetOf()): Mutabl
 /** All the vars in the closures of [e], at any depth. A `not { }` body is a closure, but `not expr` is not. */
 internal fun closureVars(e: Expr): Set<String> {
     val out = mutableSetOf<String>()
-    fun closures(t: Term) {
-        when (t) {
-            is ArrayCompr, is SetCompr, is ObjectCompr, is TemplateString -> allVars(t, out)
-            is Var, is Scalar -> {}
-            is Ref -> { closures(t.head); t.path.forEach(::closures) }
-            is ArrayTerm -> t.items.forEach(::closures)
-            is SetTerm -> t.items.forEach(::closures)
-            is ObjectTerm -> t.entries.forEach { closures(it.first); closures(it.second) }
-            is Call -> t.args.forEach(::closures)
+    fun closures(t: Term) = walk(t) { part ->
+        when (part) {
+            is ArrayCompr, is SetCompr, is ObjectCompr, is TemplateString -> { allVars(part, out); emptyList() }
+            is Var, is Scalar -> emptyList()
+            is Ref -> listOf(part.head) + part.path
+            is ArrayTerm -> part.items
+            is SetTerm -> part.items
+            is ObjectTerm -> part.entries.flatMap { it.toList() }
+            is Call -> part.args
         }
     }
     when (val k = e.kind) {
@@ -94,35 +98,29 @@ internal fun closureVars(e: Expr): Set<String> {
 }
 
 /** All the vars of [t], in closures too. */
-internal fun allVars(t: Term, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
-    when (t) {
-        is Var -> out += t.name
-        is Scalar -> {}
-        is Ref -> { allVars(t.head, out); t.path.forEach { allVars(it, out) } }
-        is ArrayTerm -> t.items.forEach { allVars(it, out) }
-        is SetTerm -> t.items.forEach { allVars(it, out) }
-        is ObjectTerm -> t.entries.forEach { allVars(it.first, out); allVars(it.second, out) }
-        is Call -> t.args.forEach { allVars(it, out) }
-        is TemplateString -> t.parts.forEach { if (it is Term) allVars(it, out); if (it is Expr) allVars(it, out) }
-        is ArrayCompr -> { allVars(t.head, out); t.body.forEach { allVars(it, out) } }
-        is SetCompr -> { allVars(t.head, out); t.body.forEach { allVars(it, out) } }
-        is ObjectCompr -> { allVars(t.key, out); allVars(t.value, out); t.body.forEach { allVars(it, out) } }
-    }
-    return out
-}
+internal fun allVars(t: Term, out: MutableSet<String> = mutableSetOf()): MutableSet<String> = allVarsOf(t, out)
 
 /** All the vars of [e]: the vars of its kind, of nested bodies and of its `with` modifiers. */
-internal fun allVars(e: Expr, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
-    when (val k = e.kind) {
-        is TermExpr -> allVars(k.term, out)
-        is SomeDecl -> k.vars.forEach { allVars(it, out) }
-        is SomeIn -> listOfNotNull(k.key, k.value, k.collection).forEach { allVars(it, out) }
-        is Every -> { listOfNotNull(k.key, k.value, k.domain).forEach { allVars(it, out) }; k.body.forEach { allVars(it, out) } }
-        is Block -> k.body.forEach { allVars(it, out) }
-        is Logic -> { allVars(k.left, out); allVars(k.right, out) }
-        is Not -> allVars(k.expr, out)
+internal fun allVars(e: Expr, out: MutableSet<String> = mutableSetOf()): MutableSet<String> = allVarsOf(e, out)
+
+/** All the vars of the term or the expression [node]. The names of the functions that it calls are not vars. */
+private fun allVarsOf(node: Any, out: MutableSet<String>): MutableSet<String> {
+    walk(node) { part ->
+        when (part) {
+            is Var -> { out += part.name; emptyList() }
+            is Scalar -> emptyList()
+            is Ref -> listOf(part.head) + part.path
+            is ArrayTerm -> part.items
+            is SetTerm -> part.items
+            is ObjectTerm -> part.entries.flatMap { it.toList() }
+            is Call -> part.args
+            is TemplateString -> part.parts.filter { it is Term || it is Expr }
+            is ArrayCompr -> listOf(part.head) + part.body
+            is SetCompr -> listOf(part.head) + part.body
+            is ObjectCompr -> listOf(part.key, part.value) + part.body
+            else -> (part as Expr).parts()
+        }
     }
-    e.with.forEach { allVars(it.target, out); allVars(it.value, out) }
     return out
 }
 
@@ -172,23 +170,20 @@ private fun callOutputs(call: Call, isSafe: (String) -> Boolean, arity: (String)
 /** The vars in the paths of refs that the evaluator enumerates: a ref with a safe head binds the vars of its path. */
 private fun termOutputs(t: Term, isSafe: (String) -> Boolean): Set<String> {
     val out = mutableSetOf<String>()
-    fun walk(t: Term) {
-        when (t) {
-            is Ref -> {
-                // The walk does not enter a ref with an unsafe head, as in OPA.
-                if (isRefSafe(t, isSafe)) {
-                    t.path.forEach { vars(it, VarWalk.PATTERN, out) }
-                    walk(t.head); t.path.forEach(::walk)
-                }
-            }
-            is ArrayTerm -> t.items.forEach(::walk)
-            is SetTerm -> t.items.forEach(::walk)
-            is ObjectTerm -> t.entries.forEach { walk(it.first); walk(it.second) }
-            is Call -> t.args.forEach(::walk)
-            else -> {}
+    walk(t) { part ->
+        when (part) {
+            // The walk does not enter a ref with an unsafe head, as in OPA.
+            is Ref -> if (isRefSafe(part, isSafe)) {
+                part.path.forEach { vars(it, VarWalk.PATTERN, out) }
+                listOf(part.head) + part.path
+            } else emptyList()
+            is ArrayTerm -> part.items
+            is SetTerm -> part.items
+            is ObjectTerm -> part.entries.flatMap { it.toList() }
+            is Call -> part.args
+            else -> emptyList()
         }
     }
-    walk(t)
     return out
 }
 
@@ -213,7 +208,10 @@ private class Unifier(val inBasis: (String) -> Boolean) {
         else -> false
     }
 
-    fun unify(a: Term, b: Term) {
+    fun unify(a: Term, b: Term) = unifyTerms(a to b)
+
+    /** The unification of a pair of terms. It is deep-recursive, so patterns nested 10000 levels deep do not overflow the stack. */
+    private val unifyTerms = DeepRecursiveFunction<Pair<Term, Term>, Unit> { (a, b) ->
         when (a) {
             is Var -> when (b) {
                 is Var -> when {
@@ -237,7 +235,7 @@ private class Unifier(val inBasis: (String) -> Boolean) {
                 is Var -> unifyAll(b.name, a)
                 is ArrayCompr, is ObjectCompr, is SetCompr -> markAllSafe(a)
                 is Ref, is Call -> if (safeTerm(b)) markAllSafe(a)
-                is ArrayTerm -> if (a.items.size == b.items.size) a.items.zip(b.items).forEach { (x, y) -> unify(x, y) }
+                is ArrayTerm -> if (a.items.size == b.items.size) a.items.zip(b.items).forEach { callRecursive(it) }
                 else -> {}
             }
             is ObjectTerm -> when (b) {
@@ -246,7 +244,7 @@ private class Unifier(val inBasis: (String) -> Boolean) {
                 is ObjectTerm -> {
                     val am = a.entries.toMap()
                     val bm = b.entries.toMap()
-                    if (am.size == bm.size) am.entries.sortedBy { it.key.toString() }.forEach { (k, v) -> bm[k]?.let { unify(v, it) } }
+                    if (am.size == bm.size) am.entries.sortedBy { it.key.toString() }.forEach { (k, v) -> bm[k]?.let { callRecursive(v to it) } }
                 }
                 else -> {}
             }

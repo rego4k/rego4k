@@ -27,6 +27,7 @@ import rego4k.types.values
 import rego4k.values.Num
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.trampolines.checkpoint
 
 /**
  * Examines the refs of one expression (`refChecker` in OPA): each key of a ref must be a key that the value can have.
@@ -36,19 +37,20 @@ import rego4k.values.Value
 internal class RefChecker(private val env: TypeEnv, private val subjects: Map<String, Term>) {
     val errors = mutableListOf<RegoException>()
 
-    fun visit(e: Expr) {
+    suspend fun visit(e: Expr) {
         when (val k = e.kind) {
             is TermExpr -> k.term.let { t -> if (t is Call) t.args.forEach { visit(it, e.location) } else visit(t, e.location) }
             is Not -> visit(k.expr)
             // As in OPA, the check enters the body of `every`, but the type checker does not examine the body otherwise.
-            is Every -> { listOfNotNull(k.key, k.value, k.domain).forEach { visit(it, e.location) }; k.body.forEach(::visit) }
+            is Every -> { listOfNotNull(k.key, k.value, k.domain).forEach { visit(it, e.location) }; k.body.forEach { visit(it) } }
             is Logic -> { visit(k.left); visit(k.right) }
-            is Block -> k.body.forEach(::visit)
+            is Block -> k.body.forEach { visit(it) }
             is SomeIn, is SomeDecl -> {}
         }
     }
 
-    private fun visit(t: Term, location: Location?) {
+    private suspend fun visit(t: Term, location: Location?) {
+        checkpoint()
         when (t) {
             is Ref -> {
                 check(t, location)?.let { errors += it }
@@ -63,14 +65,14 @@ internal class RefChecker(private val env: TypeEnv, private val subjects: Map<St
         }
     }
 
-    private fun check(ref: Ref, location: Location?): RegoException? {
+    private suspend fun check(ref: Ref, location: Location?): RegoException? {
         // OPA gives the location of the head of the ref.
         val at = ref.head.location ?: location
         env.refType(ref)?.let { if (it is FunctionType) return unsupportedRef(at, ref, ref.path.size, it, subjects) }
         return checkRef(env, env.tree, listOf(ref.head) + ref.path, 0, ref, at)
     }
 
-    private fun checkRef(curr: TypeEnv, node: TypeTree, terms: List<Term>, idx: Int, ref: Ref, location: Location?): RegoException? {
+    private suspend fun checkRef(curr: TypeEnv, node: TypeTree, terms: List<Term>, idx: Int, ref: Ref, location: Location?): RegoException? {
         if (idx == terms.size) return null
         val head = terms[idx]
         val invalid = { have: Type?, want: Type? -> invalidRef(location, ref, idx, have, want, node.children.keys.toList(), subjects) }
@@ -98,7 +100,7 @@ internal class RefChecker(private val env: TypeEnv, private val subjects: Map<St
         return checkRef(curr, child, terms, idx + 1, ref, location)
     }
 
-    private fun checkLeaf(t: Type?, terms: List<Term>, idx: Int, ref: Ref, location: Location?): RegoException? {
+    private suspend fun checkLeaf(t: Type?, terms: List<Term>, idx: Int, ref: Ref, location: Location?): RegoException? {
         if (idx == terms.size) return null
         val head = terms[idx]
         val invalid = { have: Type?, want: Type?, oneOf: List<Value> -> invalidRef(location, ref, idx, have, want, oneOf, subjects) }

@@ -17,6 +17,7 @@ import rego4k.evaluator.documents.evalRootRef
 import rego4k.ast.sources.Location
 import rego4k.evaluator.tracers.NodeKind
 import rego4k.parser.body
+import rego4k.ast.traversals.walk
 
 // Terms: variables, collections, comprehensions, template strings and lists of terms.
 
@@ -162,13 +163,17 @@ internal fun knownValue(t: Term, env: Env): Value? = when (t) {
  * [1, input.a]      # null: a ref needs an evaluation
  * ```
  */
-internal fun constantValue(t: Term, env: Env): Value? = when (t) {
-    is Scalar, is Var -> knownValue(t, env)
-    is ArrayTerm -> Arr(t.items.map { constantValue(it, env) ?: return null })
-    is SetTerm -> SetV(t.items.map { constantValue(it, env) ?: return null })
-    is ObjectTerm -> Obj(t.entries.map { (constantValue(it.first, env) ?: return null) to (constantValue(it.second, env) ?: return null) })
-    else -> null
-}
+internal fun constantValue(t: Term, env: Env): Value? = DeepRecursiveFunction<Term, Value?> { part ->
+    when (part) {
+        is Scalar, is Var -> knownValue(part, env)
+        is ArrayTerm -> Arr(part.items.map { callRecursive(it) ?: return@DeepRecursiveFunction null })
+        is SetTerm -> SetV(part.items.map { callRecursive(it) ?: return@DeepRecursiveFunction null })
+        is ObjectTerm -> Obj(part.entries.map {
+            (callRecursive(it.first) ?: return@DeepRecursiveFunction null) to (callRecursive(it.second) ?: return@DeepRecursiveFunction null)
+        })
+        else -> null
+    }
+}(t)
 
 /** The part of [evalList] for a list with a term that is not a constant or a bound var. */
 private suspend fun Evaluator.evalTerms(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
@@ -221,13 +226,18 @@ private suspend fun Evaluator.evalTerms(terms: List<Term>, ctx: Ctx, env: Env, k
 }
 
 /** Returns true if [t] has a call or a template string outside a comprehension. OPA makes a template string a call. */
-private fun hasNestedCall(t: Term): Boolean = when (t) {
-    is Call, is TemplateString -> true
-    is Ref -> hasNestedCall(t.head) || t.path.any(::hasNestedCall)
-    is ArrayTerm -> t.items.any(::hasNestedCall)
-    is SetTerm -> t.items.any(::hasNestedCall)
-    is ObjectTerm -> t.entries.any { hasNestedCall(it.first) || hasNestedCall(it.second) }
-    is Var, is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr -> false
+private fun hasNestedCall(t: Term): Boolean {
+    walk(t) { part ->
+        when (part) {
+            is Call, is TemplateString -> return true
+            is Ref -> listOf(part.head) + part.path
+            is ArrayTerm -> part.items
+            is SetTerm -> part.items
+            is ObjectTerm -> part.entries.flatMap { it.toList() }
+            is Var, is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr -> emptyList()
+        }
+    }
+    return false
 }
 
 /**
@@ -241,13 +251,18 @@ private fun hasNestedCall(t: Term): Boolean = when (t) {
  * [x | x := data.p.r]       # false: OPA evaluates a comprehension in full before it continues
  * ```
  */
-internal fun readsRules(t: Term): Boolean = when (t) {
-    is Var -> t.name == "data"
-    is Ref -> readsRules(t.head) || t.path.any(::readsRules)
-    is Call -> t.opName.startsWith("data.") || t.args.any(::readsRules)
-    is ArrayTerm -> t.items.any(::readsRules)
-    is SetTerm -> t.items.any(::readsRules)
-    is ObjectTerm -> t.entries.any { readsRules(it.first) || readsRules(it.second) }
-    is TemplateString -> t.parts.any { it is Term && readsRules(it) }
-    is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr -> false
+internal fun readsRules(t: Term): Boolean {
+    walk(t) { part ->
+        when (part) {
+            is Var -> if (part.name == "data") return true else emptyList()
+            is Ref -> listOf(part.head) + part.path
+            is Call -> if (part.opName.startsWith("data.")) return true else part.args
+            is ArrayTerm -> part.items
+            is SetTerm -> part.items
+            is ObjectTerm -> part.entries.flatMap { it.toList() }
+            is TemplateString -> part.parts.filterIsInstance<Term>()
+            is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr -> emptyList()
+        }
+    }
+    return false
 }

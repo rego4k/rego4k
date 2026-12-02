@@ -22,7 +22,7 @@ internal fun Safety.evaluableAll(items: List<Term>, isBound: (String) -> Boolean
     evaluableAll(items, isBound) { closureReady(it, isBound) }
 
 private fun Safety.closureReady(t: Term, isBound: (String) -> Boolean): Boolean =
-    mutableSetOf<String>().also { collectVars(t, it, true) }.all { isBound(it) || it !in bodyLocals }
+    mutableSetOf<String>().also { collectVars(t, it, true) }.all { it !in bodyLocals || isBound(it) }
 
 /** For `with f as g`: returns true if [t] names a builtin or a user function. */
 internal fun Safety.namesFunction(t: Term): Boolean = when {

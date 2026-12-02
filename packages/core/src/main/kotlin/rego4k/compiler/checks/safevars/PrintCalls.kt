@@ -11,7 +11,11 @@ import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
+import rego4k.trampolines.Trampoline
+import rego4k.trampolines.checkpoint
+import rego4k.ast.traversals.walk
 import rego4k.errors.RegoException
+import rego4k.ast.traversals.or
 
 /**
  * OPA's check of the arguments of `print` (`rewritePrintCalls`). Each var of an argument must be bound by an expression
@@ -31,30 +35,32 @@ internal class PrintCalls(private val arity: (String) -> Int?, private val isDet
     /** The errors of an expanded branch of a rule: the vars of its parameters are declared. */
     fun check(rule: Rule.Defined): List<RegoException> {
         val globals = UnsafeVars.RESERVED + mutableSetOf<String>().also { s -> rule.head.args?.forEach { allVars(it, s) } }
-        return check(rule.body, globals::contains, globals::contains)
+        return Trampoline.run { check(rule.body, globals::contains, globals::contains) }
     }
 
     /** The errors of an expanded query. */
-    fun check(query: Body): List<RegoException> = check(query, UnsafeVars.RESERVED::contains, UnsafeVars.RESERVED::contains)
+    fun check(query: Body): List<RegoException> = Trampoline.run { check(query, UnsafeVars.RESERVED::contains, UnsafeVars.RESERVED::contains) }
 
     /**
      * The errors of [body], where the vars for which [isSafe] is true are safe. Each expression sees these vars and the
      * vars that the expressions before it bind (`outputVarsForBody` in OPA). The check adds the bound vars to one set,
      * expression by expression, and does not copy the safe vars. Thus its time grows linearly with the length of the body.
-     * [isGlobal] is true for the globals of the rule or the query.
+     * [isGlobal] is true for the globals of the rule or the query. The function does a checkpoint of the trampoline, so
+     * closures nested 10000 levels deep do not overflow the stack.
      */
-    private fun check(body: Body, isSafe: (String) -> Boolean, isGlobal: (String) -> Boolean): List<RegoException> {
+    private suspend fun check(body: Body, isSafe: (String) -> Boolean, isGlobal: (String) -> Boolean): List<RegoException> {
+        checkpoint()
         val boundForClosures = mutableSetOf<String>()
-        val safeInClosures = { v: String -> v in boundForClosures || isSafe(v) }
+        val safeInClosures = isSafe.or { it in boundForClosures }
         for (e in body) {
             val safeAround = if (isDetached(e)) isGlobal else safeInClosures
             closures(e).firstNotNullOfOrNull { (closure, declared) ->
-                check(closure, { v -> v in declared || safeAround(v) }, isGlobal).ifEmpty { null }
+                check(closure, safeAround.or { it in declared }, isGlobal).ifEmpty { null }
             }?.let { return it }
             boundForClosures += outputVars(e, safeInClosures, arity)
         }
         val bound = mutableSetOf<String>()
-        val safe = { v: String -> v in bound || isSafe(v) }
+        val safe = isSafe.or { it in bound }
         val before = mutableSetOf<String>()
         for (e in body) {
             val call = (e.kind as? TermExpr)?.term as? Call
@@ -76,17 +82,17 @@ internal class PrintCalls(private val arity: (String) -> Int?, private val isDet
     /** The closures of [e] that are not in another closure, each with the vars that it declares: the key and the value of `every`. */
     private fun closures(e: Expr): List<Pair<Body, Set<String>>> {
         val out = mutableListOf<Pair<Body, Set<String>>>()
-        fun term(t: Term) {
-            when (t) {
-                is ArrayCompr -> out += t.body to emptySet()
-                is SetCompr -> out += t.body to emptySet()
-                is ObjectCompr -> out += t.body to emptySet()
-                is Ref -> { term(t.head); t.path.forEach(::term) }
-                is ArrayTerm -> t.items.forEach(::term)
-                is SetTerm -> t.items.forEach(::term)
-                is ObjectTerm -> t.entries.forEach { term(it.first); term(it.second) }
-                is Call -> t.args.forEach(::term)
-                is Var, is Scalar, is TemplateString -> {}
+        fun term(t: Term) = walk(t) { part ->
+            when (part) {
+                is ArrayCompr -> { out += part.body to emptySet(); emptyList() }
+                is SetCompr -> { out += part.body to emptySet(); emptyList() }
+                is ObjectCompr -> { out += part.body to emptySet(); emptyList() }
+                is Ref -> listOf(part.head) + part.path
+                is ArrayTerm -> part.items
+                is SetTerm -> part.items
+                is ObjectTerm -> part.entries.flatMap { it.toList() }
+                is Call -> part.args
+                is Var, is Scalar, is TemplateString -> emptyList()
             }
         }
         when (val k = e.kind) {

@@ -11,8 +11,11 @@ import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
+import rego4k.trampolines.Trampoline
+import rego4k.trampolines.checkpoint
 import rego4k.compiler.TEMPLATE_STRING
 import rego4k.errors.RegoException
+import rego4k.ast.traversals.or
 
 /**
  * OPA's check of the parts of template strings (`rewriteTemplateStrings`). A part that is not a var becomes a closure.
@@ -32,39 +35,43 @@ internal class TemplateStrings(private val arity: (String) -> Int?) {
 
     /** The errors of an expanded branch of a rule: the vars of its parameters are bound. */
     fun check(rule: Rule.Defined): List<RegoException> =
-        check(rule.body, emptyList(), (UnsafeVars.RESERVED + mutableSetOf<String>().also { s -> rule.head.args?.forEach { allVars(it, s) } })::contains)
+        Trampoline.run { check(rule.body, emptyList(), (UnsafeVars.RESERVED + mutableSetOf<String>().also { s -> rule.head.args?.forEach { allVars(it, s) } })::contains) }
 
     /** The errors of an expanded query. */
-    fun check(query: Body): List<RegoException> = check(query, emptyList(), UnsafeVars.RESERVED::contains)
+    fun check(query: Body): List<RegoException> = Trampoline.run { check(query, emptyList(), UnsafeVars.RESERVED::contains) }
 
     /** The errors of [body], and of [heads] (the head of a comprehension), where the vars for which [isGlobal] is true are bound. */
-    private fun check(body: Body, heads: List<Term>, isGlobal: (String) -> Boolean): List<RegoException> {
+    private suspend fun check(body: Body, heads: List<Term>, isGlobal: (String) -> Boolean): List<RegoException> {
         val bound = mutableSetOf<String>()
-        val safe = { v: String -> v in bound || isGlobal(v) }
+        val safe = isGlobal.or { it in bound }
         body.forEach { bound += outputVars(it, safe, arity) }
         return body.flatMap { expr(it, safe) } + heads.flatMap { term(it, safe) }
     }
 
-    private fun expr(e: Expr, safe: (String) -> Boolean): List<RegoException> = when (val k = e.kind) {
+    private suspend fun expr(e: Expr, safe: (String) -> Boolean): List<RegoException> = when (val k = e.kind) {
         is TermExpr -> term(k.term, safe)
         is SomeIn -> listOfNotNull(k.key, k.value, k.collection).flatMap { term(it, safe) }
-        is Every -> term(k.domain, safe) + closure(k.body, emptyList(), safe) { v -> safe(v) || listOfNotNull(k.key, k.value).any { v in allVars(it) } }
+        is Every -> term(k.domain, safe) + closure(k.body, emptyList(), safe, safe.or { v -> listOfNotNull(k.key, k.value).any { v in allVars(it) } })
         is Not -> expr(k.expr, safe)
         is Block -> k.body.flatMap { expr(it, safe) }
         is Logic -> expr(k.left, safe) + expr(k.right, safe)
         is SomeDecl -> emptyList()
     } + e.with.flatMap { term(it.value, safe) }
 
-    private fun term(t: Term, safe: (String) -> Boolean): List<RegoException> = when (t) {
-        is Call -> if (t.op == TEMPLATE_STRING) parts(t, safe) else t.args.flatMap { term(it, safe) }
-        is Ref -> term(t.head, safe) + t.path.flatMap { term(it, safe) }
-        is ArrayTerm -> t.items.flatMap { term(it, safe) }
-        is SetTerm -> t.items.flatMap { term(it, safe) }
-        is ObjectTerm -> t.entries.flatMap { (k, v) -> term(k, safe) + term(v, safe) }
-        is ArrayCompr -> closure(t.body, listOf(t.head), safe, safe)
-        is SetCompr -> closure(t.body, listOf(t.head), safe, safe)
-        is ObjectCompr -> closure(t.body, listOf(t.key, t.value), safe, safe)
-        is Var, is Scalar, is TemplateString -> emptyList()
+    /** The errors of [t]. The function does a checkpoint of the trampoline, so a deep term does not overflow the stack. */
+    private suspend fun term(t: Term, safe: (String) -> Boolean): List<RegoException> {
+        checkpoint()
+        return when (t) {
+            is Call -> if (t.op == TEMPLATE_STRING) parts(t, safe) else t.args.flatMap { term(it, safe) }
+            is Ref -> term(t.head, safe) + t.path.flatMap { term(it, safe) }
+            is ArrayTerm -> t.items.flatMap { term(it, safe) }
+            is SetTerm -> t.items.flatMap { term(it, safe) }
+            is ObjectTerm -> t.entries.flatMap { (k, v) -> term(k, safe) + term(v, safe) }
+            is ArrayCompr -> closure(t.body, listOf(t.head), safe, safe)
+            is SetCompr -> closure(t.body, listOf(t.head), safe, safe)
+            is ObjectCompr -> closure(t.body, listOf(t.key, t.value), safe, safe)
+            is Var, is Scalar, is TemplateString -> emptyList()
+        }
     }
 
     /**
@@ -72,7 +79,7 @@ internal class TemplateStrings(private val arity: (String) -> Int?) {
      * As in OPA, a template string of the closure that has an error stays in the closure. Then OPA examines it again
      * with the vars of the outer body ([outer]), so it can give more errors.
      */
-    private fun closure(body: Body, heads: List<Term>, outer: (String) -> Boolean, inner: (String) -> Boolean): List<RegoException> {
+    private suspend fun closure(body: Body, heads: List<Term>, outer: (String) -> Boolean, inner: (String) -> Boolean): List<RegoException> {
         val errors = check(body, heads, inner)
         return if (errors.isEmpty()) errors else errors + body.flatMap { expr(it, outer) } + heads.flatMap { term(it, outer) }
     }

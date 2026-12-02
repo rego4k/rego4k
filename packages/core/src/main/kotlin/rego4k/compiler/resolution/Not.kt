@@ -65,19 +65,21 @@ internal fun Resolver.expandNot(e: Expr): Body = rewriteNot(e) { term, before ->
  * ```
  */
 internal fun Resolver.hoistNotRefs(e: Expr): Body = rewriteNot(e) { term, before ->
-    /** OPA's `rewriteDynamicsOne`: each ref and comprehension becomes a var. */
-    fun dynamics(t: Term): Term = when (t) {
-        is Ref -> bind(Ref(t.head, t.path.map(::dynamics)), e, before)
-        is ArrayTerm -> ArrayTerm(t.items.map(::dynamics))
-        is SetTerm -> SetTerm(t.items.map(::dynamics))
-        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> dynamics(k) to dynamics(v) })
-        is ArrayCompr, is SetCompr, is ObjectCompr -> bind(t, e, before)
-        else -> t
+    /** OPA's `rewriteDynamicsOne`: each ref and comprehension becomes a var. It is deep-recursive, so a deep term does not overflow the stack. */
+    val dynamics = DeepRecursiveFunction<Term, Term> { t ->
+        when (t) {
+            is Ref -> bind(Ref(t.head, t.path.map { callRecursive(it) }), e, before)
+            is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
+            is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
+            is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> callRecursive(k) to callRecursive(v) })
+            is ArrayCompr, is SetCompr, is ObjectCompr -> bind(t, e, before)
+            else -> t
+        }
     }
 
     /** OPA's `rewriteDynamicsInTerm`: an operand that is a ref or a comprehension stays. The refs in the path of a ref become vars. */
     fun dynamicsIn(t: Term): Term = when (t) {
-        is Ref -> Ref(t.head, t.path.map(::dynamics))
+        is Ref -> Ref(t.head, t.path.map { dynamics(it) })
         is ArrayCompr, is SetCompr, is ObjectCompr -> t
         else -> dynamics(t)
     }

@@ -18,21 +18,24 @@ import rego4k.ast.terms.*
  * {input.nope, data.p.c}       # data.p.c is evaluated first: data comes before input
  * ```
  */
-internal fun compareTerms(a: Term, b: Term): Int {
+internal fun compareTerms(a: Term, b: Term): Int = compare(a to b)
+
+/** The comparison of [compareTerms]. It is deep-recursive, so arrays nested 10000 levels deep do not overflow the stack. */
+private val compare = DeepRecursiveFunction<Pair<Term, Term>, Int> { (a, b) ->
     val rank = termRank(a).compareTo(termRank(b))
-    return when {
+    when {
         rank != 0 -> rank
         a is Scalar && b is Scalar -> a.value.compareTo(b.value)
         a is Var && b is Var -> a.name.compareTo(b.name)
-        a is Ref && b is Ref -> compareTermLists(listOf(a.head) + a.path, listOf(b.head) + b.path)
-        a is ArrayTerm && b is ArrayTerm -> compareTermLists(a.items, b.items)
+        a is Ref && b is Ref -> compareLists(listOf(a.head) + a.path, listOf(b.head) + b.path)
+        a is ArrayTerm && b is ArrayTerm -> compareLists(a.items, b.items)
         else -> 0
     }
 }
 
 /** Compares two lists of terms item by item, then by their sizes. See [compareTerms]. */
-private fun compareTermLists(a: List<Term>, b: List<Term>): Int {
-    for (i in 0 until minOf(a.size, b.size)) compareTerms(a[i], b[i]).let { if (it != 0) return it }
+private suspend fun DeepRecursiveScope<Pair<Term, Term>, Int>.compareLists(a: List<Term>, b: List<Term>): Int {
+    for (i in 0 until minOf(a.size, b.size)) callRecursive(a[i] to b[i]).let { if (it != 0) return it }
     return a.size.compareTo(b.size)
 }
 

@@ -3,6 +3,8 @@ package rego4k.compiler.safety
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.cyclicParts
 import rego4k.ast.traversals.refPathVars
+import rego4k.ast.traversals.or
+import rego4k.ast.traversals.walk
 
 // The vars that a term binds when the evaluator evaluates it.
 // The functions get the bound vars as a function [isBound], not as a set. Thus a function can add the vars that it
@@ -25,7 +27,7 @@ internal fun Safety.termOutputs(t: Term, isBound: (String) -> Boolean): Set<Stri
             if (!evaluableAll(inputs, isBound)) return null
             val refs = inputs.flatMapTo(mutableSetOf()) { refOutputs(it, isBound) }
             val out = mutableSetOf<String>()
-            unifyOutputs(t.args.last(), { it in refs || isBound(it) }, out) ?: return null
+            unifyOutputs(t.args.last(), isBound.or { it in refs }, out) ?: return null
             return refs + out
         }
     }
@@ -39,10 +41,10 @@ internal fun Safety.termOutputs(t: Term, isBound: (String) -> Boolean): Set<Stri
  * A var also unifies with an array or object that refers to the var only in object keys (see [cyclicParts]).
  */
 private fun Safety.unifySafe(a: Term, b: Term, isBound: (String) -> Boolean, out: MutableSet<String>): Boolean {
-    val cur = { v: String -> v in out || isBound(v) }
+    val cur = isBound.or { it in out }
     if (evaluable(a, cur)) {
         val refsOfA = refOutputs(a, cur)
-        val afterA = { v: String -> v in refsOfA || cur(v) }
+        val afterA = cur.or { it in refsOfA }
         if (evaluable(b, afterA)) { out += refsOfA; out += refOutputs(b, afterA); return true }
         val o = mutableSetOf<String>()
         if (unifyOutputs(b, afterA, o) != null) { out += refsOfA; out += o; return true }
@@ -50,7 +52,7 @@ private fun Safety.unifySafe(a: Term, b: Term, isBound: (String) -> Boolean, out
     if (evaluable(b, cur)) {
         val refsOfB = refOutputs(b, cur)
         val o = mutableSetOf<String>()
-        if (unifyOutputs(a, { v -> v in refsOfB || cur(v) }, o) != null) { out += refsOfB; out += o; return true }
+        if (unifyOutputs(a, cur.or { it in refsOfB }, o) != null) { out += refsOfB; out += o; return true }
     }
     if (a is ArrayTerm && b is ArrayTerm && a.items.size == b.items.size) {
         val pending = a.items.zip(b.items).toMutableList()
@@ -81,18 +83,18 @@ private fun Safety.unifySafe(a: Term, b: Term, isBound: (String) -> Boolean, out
 
 /** If [t] can bind as a pattern against a value, adds the vars that it binds to [out]. If not, returns null. */
 internal fun Safety.unifyOutputs(t: Term, isBound: (String) -> Boolean, out: MutableSet<String>): Unit? {
-    when (t) {
-        is Var -> if (!isBound(t.name)) out += t.name
-        is Scalar -> {}
-        is ArrayTerm -> t.items.forEach { unifyOutputs(it, isBound, out) ?: return null }
-        is ObjectTerm -> t.entries.forEach { (k, v) ->
-            if (!evaluable(k, isBound)) return null
-            unifyOutputs(v, isBound, out) ?: return null
-        }
-        else -> {
-            val cur = { v: String -> v in out || isBound(v) }
-            if (!evaluable(t, cur)) return null
-            out += refOutputs(t, cur)
+    walk(t) { part ->
+        when (part) {
+            is Var -> { if (!isBound(part.name)) out += part.name; emptyList() }
+            is Scalar -> emptyList()
+            is ArrayTerm -> part.items
+            is ObjectTerm -> if (part.entries.all { evaluable(it.first, isBound) }) part.entries.map { it.second } else return null
+            else -> {
+                val cur = isBound.or { it in out }
+                if (!evaluable(part, cur)) return null
+                out += refOutputs(part, cur)
+                emptyList()
+            }
         }
     }
     return Unit

@@ -7,6 +7,7 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.compiler.RuleMetadata
 import rego4k.compiler.safety.Safety
+import rego4k.trampolines.checkpoint
 
 /**
  * Resolves the names in one rule or query. A global (a rule of the package, or an import) becomes its ref.
@@ -40,32 +41,39 @@ internal class Resolver(
     fun newVar() = Var("\$local${names.next()}")
 
     /** Declares the vars of [term] in [scope] (`some x`, `x := ...`, `some k, v in ...`). Other parts of [term] are resolved. */
-    fun declare(term: Term, scope: Scope): Term = declare(listOf(term), scope).single()
+    suspend fun declare(term: Term, scope: Scope): Term = declare(listOf(term), scope).single()
 
     /**
      * Declares the vars of [terms] in [scope], as one declaration. As in OPA, a var that occurs more than one time
      * is one var: `some x, x in xs` enumerates only the items whose key and value are equal.
+     * The functions do a checkpoint of the trampoline, so a deep pattern does not overflow the stack.
      */
-    fun declare(terms: List<Term>, scope: Scope): List<Term> {
+    suspend fun declare(terms: List<Term>, scope: Scope): List<Term> {
         val declared = HashSet<String>()
-        fun declare(term: Term): Term = when (term) {
-            is Var -> when {
-                term.isWildcard -> term
-                !declared.add(term.name) -> Var(scope.local(term.name))
-                else -> Var(fresh(term.name, scope).also { scope.declare(term.name, it) })
+        suspend fun declare(term: Term): Term {
+            checkpoint()
+            return when (term) {
+                is Var -> when {
+                    term.isWildcard -> term
+                    !declared.add(term.name) -> Var(scope.local(term.name))
+                    else -> Var(fresh(term.name, scope).also { scope.declare(term.name, it) })
+                }
+                is ArrayTerm -> ArrayTerm(term.items.map { declare(it) })
+                is ObjectTerm -> ObjectTerm(term.entries.map { (k, v) -> resolveTerm(k, scope) to declare(v) })
+                else -> resolveTerm(term, scope)
             }
-            is ArrayTerm -> ArrayTerm(term.items.map(::declare))
-            is ObjectTerm -> ObjectTerm(term.entries.map { (k, v) -> resolveTerm(k, scope) to declare(v) })
-            else -> resolveTerm(term, scope)
         }
-        return terms.map(::declare)
+        return terms.map { declare(it) }
     }
 
     /** Declares the vars of a function parameter in [scope]. Parameters keep their names. */
-    fun declareArg(t: Term, scope: Scope): Term = when (t) {
-        is Var -> if (t.isWildcard) t else Var(t.name).also { scope.declare(t.name, t.name) }
-        is ArrayTerm -> ArrayTerm(t.items.map { declareArg(it, scope) })
-        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> resolveTerm(k, scope) to declareArg(v, scope) })
-        else -> resolveTerm(t, scope)
+    suspend fun declareArg(t: Term, scope: Scope): Term {
+        checkpoint()
+        return when (t) {
+            is Var -> if (t.isWildcard) t else Var(t.name).also { scope.declare(t.name, t.name) }
+            is ArrayTerm -> ArrayTerm(t.items.map { declareArg(it, scope) })
+            is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> resolveTerm(k, scope) to declareArg(v, scope) })
+            else -> resolveTerm(t, scope)
+        }
     }
 }

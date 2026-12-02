@@ -14,6 +14,8 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.collectVars
+import rego4k.trampolines.Trampoline
+import rego4k.trampolines.checkpoint
 import rego4k.compiler.RuleMetadata
 import rego4k.compiler.resolution.UniqueNames
 import rego4k.compiler.TEMPLATE_STRING
@@ -80,7 +82,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
      * A branch of a rule with the terms of its head that OPA moves into the body. The head keeps the name of the rule.
      * A call of `rego.metadata.*` becomes the [metadata] of the rule (see [RuleMetadata.replace]).
      */
-    fun rule(rule: Rule.Defined, metadata: RuleMetadata): Rule.Defined {
+    fun rule(rule: Rule.Defined, metadata: RuleMetadata): Rule.Defined = Trampoline.run {
         this.metadata = metadata
         metadataVars.clear()
         val args = mutableSetOf<String>().also { s -> rule.head.args?.forEach { collectVars(it, s, includeClosures = false); rootRefHeads(it, s) } }
@@ -91,27 +93,27 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val headExprs = mutableListOf<Expr>()
         val head = rule.head
         val location = rule.location
-        fun evaluated(t: Term) = term(t, location, headExprs).let { if (requiresEval(it)) hoist(it, location, headExprs) else it }
+        suspend fun evaluated(t: Term) = term(t, location, headExprs).let { if (requiresEval(it)) hoist(it, location, headExprs) else it }
         val path = head.ref.path.map { t -> term(t, location, headExprs).let { if (it is Var || it is Scalar) it else hoist(it, location, headExprs) } }
-        val expanded = head.copy(ref = Ref(head.ref.head, path), args = head.args?.map { term(it, location, headExprs) }, key = head.key?.let(::evaluated), value = head.value?.let(::evaluated))
+        val expanded = head.copy(ref = Ref(head.ref.head, path), args = head.args?.map { term(it, location, headExprs) }, key = head.key?.let { evaluated(it) }, value = head.value?.let { evaluated(it) })
         scopes.removeLast()
         detached += headExprs
         val metadataExprs = listOf("rego.metadata.chain", "rego.metadata.rule").mapNotNull { metadataVars[it] }
             .map { (v, value) -> eq(v, Scalar(value), location) }
-        return rule.copy(head = expanded, body = metadataExprs + body + headExprs, elseRule = null)
+        rule.copy(head = expanded, body = metadataExprs + body + headExprs, elseRule = null)
     }
 
     /** A query: a body at the top level, with the captures of OPA's `rego` package (see [rego4k.compiler.QueryCaptures]). */
     fun query(query: Body): Body {
         inQuery = true
-        return body(query)
+        return Trampoline.run { body(query) }
     }
 
     /** True for a query. OPA moves the `with` values of a query into vars only at the top level, and those of a rule in each body. */
     private var inQuery = false
 
     /** Expands [body] in a new scope. */
-    private fun body(body: Body): Body {
+    private suspend fun body(body: Body): Body {
         scopes.addLast(mutableMapOf())
         return exprs(body).also { scopes.removeLast() }
     }
@@ -120,7 +122,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
      * Expands the expressions of a body in the current scope. Each declaration gives its vars unique names.
      * The left side of `x := ...` gets the new names after the right side and the `with` values, as in OPA.
      */
-    private fun exprs(body: Body): Body = body.flatMap { e ->
+    private suspend fun exprs(body: Body): Body = body.flatMap { e ->
         val assign = ((e.kind as? TermExpr)?.term as? Call)?.takeIf { it.opName == "assign" }
         if (assign == null) {
             declarations(e).forEach { scopes.last()[it] = unique(it) }
@@ -167,7 +169,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         }
     }
 
-    private fun expr(source: Expr): List<Expr> {
+    private suspend fun expr(source: Expr): List<Expr> {
         val e = if (source.isPrintCall) source.copy(with = emptyList()) else source
         val support = mutableListOf<Expr>()
         // OPA replaces the expression after it moves the calls of the `with` values into expressions of their own.
@@ -211,7 +213,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
                 else -> expr(k.expr).let { exprs -> extras += exprs.dropLast(1); Not(exprs.last()) }
             }
             is Logic -> {
-                fun operand(op: Expr) = (op.kind as? Block)?.let { op.copy(kind = Block(body(it.body))) }
+                suspend fun operand(op: Expr) = (op.kind as? Block)?.let { op.copy(kind = Block(body(it.body))) }
                     ?: expr(op).let { if (it.size == 1) it.single() else Expr(Block(it), location = op.location) }
                 when (k) {
                     is Logic.And -> Logic.And(operand(k.left), operand(k.right))
@@ -229,7 +231,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     /** True while the expansion is in the pattern of `some ... in`. */
     private var pattern = false
 
-    private fun <T> inPattern(f: () -> T): T {
+    private inline fun <T> inPattern(f: () -> T): T {
         pattern = true
         return f().also { pattern = false }
     }
@@ -244,32 +246,33 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     private fun operator(op: Ref): Ref = globals[op.headVar?.name]?.let { Ref(it.head, it.path + op.path) } ?: op
 
     /**
-     * The term [term] without nested calls. The expressions that compute the calls go to [support].
-     * The function is deep-recursive, so a deep term, for example a chain of 10000 operators, does not overflow the stack.
+     * The term [t] without nested calls. The expressions that compute the calls go to [support]. The function does a
+     * checkpoint of the [Trampoline], so a deep term, for example a chain of 10000 operators, does not overflow the stack.
      */
-    private fun term(term: Term, location: Location?, support: MutableList<Expr>): Term = DeepRecursiveFunction<Term, Term> { t ->
-        when (t) {
+    private suspend fun term(t: Term, location: Location?, support: MutableList<Expr>): Term {
+        checkpoint()
+        return when (t) {
             is Var -> if (t.isWildcard) t else name(t)
             is Call -> {
                 val replaced = metadata?.replace(t, ::metadataVar)
-                if (replaced != null) callRecursive(replaced) else {
-                    val call = Call(operator(t.op), t.args.map { callRecursive(it) }, t.location)
+                if (replaced != null) term(replaced, location, support) else {
+                    val call = Call(operator(t.op), t.args.map { term(it, location, support) }, t.location)
                     val out = fresh(call)
                     support += Expr(TermExpr(Call(call.op, call.args + out, call.location)), location = call.location ?: location)
                     out
                 }
             }
-            is Ref -> ref(callRecursive(t.head), t.path.map { callRecursive(it) }, location, support)
-            is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
-            is SetTerm -> SetTerm(t.items.map { callRecursive(it) })
-            is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries, ::renamed).map { (k, v) -> callRecursive(k) to callRecursive(v) })
+            is Ref -> ref(term(t.head, location, support), t.path.map { term(it, location, support) }, location, support)
+            is ArrayTerm -> ArrayTerm(t.items.map { term(it, location, support) })
+            is SetTerm -> SetTerm(t.items.map { term(it, location, support) })
+            is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries) { renamed(it) }.map { (k, v) -> term(k, location, support) to term(v, location, support) })
             is ArrayCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> t.copy(head = h[0], body = b) }
             is SetCompr -> comprehension(listOf(t.head), t.body, location) { h, b -> t.copy(head = h[0], body = b) }
             is ObjectCompr -> comprehension(listOf(t.key, t.value), t.body, location) { h, b -> t.copy(key = h[0], value = h[1], body = b) }
-            is TemplateString -> callRecursive(templateCall(t))
+            is TemplateString -> term(templateCall(t), location, support)
             is Scalar -> t
         }
-    }(term)
+    }
 
     /**
      * The call that OPA makes of a template string (`rewriteTemplateStrings`): `internal.template_string` with an array
@@ -294,7 +297,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     })), null)
 
     /** An expression of a template string, with the new names of its vars and nothing else. */
-    private fun renamed(e: Expr): Expr = e.copy(
+    private suspend fun renamed(e: Expr): Expr = e.copy(
         kind = when (val k = e.kind) {
             is TermExpr -> TermExpr(renamed(k.term))
             is Not -> Not(renamed(k.expr))
@@ -305,17 +308,20 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         with = e.with.map { With(it.target, renamed(it.value)) },
     )
 
-    /** The term [t] with the new names of its vars. Its calls stay in it. */
-    private fun renamed(t: Term): Term = when (t) {
-        is Var -> if (t.isWildcard) t else name(t)
-        is Ref -> renamed(t.head).let { h -> if (h is Ref) Ref(h.head, h.path + t.path.map(::renamed)) else Ref(h, t.path.map(::renamed)) }
-        is ArrayTerm -> ArrayTerm(t.items.map(::renamed))
-        is SetTerm -> SetTerm(t.items.map(::renamed))
-        is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> renamed(k) to renamed(v) })
-        is Call -> Call(operator(t.op), t.args.map(::renamed), t.location)
-        is TemplateString -> TemplateString(t.parts.map { if (it is Term) renamed(it) else if (it is Expr) renamed(it) else it })
-        is ArrayCompr, is SetCompr, is ObjectCompr -> term(t, null, mutableListOf())
-        is Scalar -> t
+    /** The term [t] with the new names of its vars. Its calls stay in it. The function does a checkpoint of the [Trampoline]. */
+    private suspend fun renamed(t: Term): Term {
+        checkpoint()
+        return when (t) {
+            is Var -> if (t.isWildcard) t else name(t)
+            is Ref -> renamed(t.head).let { h -> if (h is Ref) Ref(h.head, h.path + t.path.map { renamed(it) }) else Ref(h, t.path.map { renamed(it) }) }
+            is ArrayTerm -> ArrayTerm(t.items.map { renamed(it) })
+            is SetTerm -> SetTerm(t.items.map { renamed(it) })
+            is ObjectTerm -> ObjectTerm(t.entries.map { (k, v) -> renamed(k) to renamed(v) })
+            is Call -> Call(operator(t.op), t.args.map { renamed(it) }, t.location)
+            is TemplateString -> TemplateString(t.parts.map { if (it is Term) renamed(it) else if (it is Expr) renamed(it) else it })
+            is ArrayCompr, is SetCompr, is ObjectCompr -> term(t, null, mutableListOf())
+            is Scalar -> t
+        }
     }
 
     /** The ref of [path] in [head]. A composite or a closure as the head becomes a var. */
@@ -325,7 +331,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         else -> Ref(head, path)
     }
 
-    private fun comprehension(head: List<Term>, body: Body, location: Location?, make: (List<Term>, Body) -> Term): Term {
+    private suspend fun comprehension(head: List<Term>, body: Body, location: Location?, make: (List<Term>, Body) -> Term): Term {
         scopes.addLast(mutableMapOf())
         val b = exprs(body)
         val extra = mutableListOf<Expr>()
@@ -345,12 +351,14 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
     private fun namesFunction(t: Term) = t is Ref && t.head is Var && t.path.all { it is Scalar && it.value is Str } && arity(refToName(t)) != null
 
     /** OPA's `requiresEval`: the term has a ref or a closure. */
-    private fun requiresEval(t: Term): Boolean = when (t) {
-        is Ref, is ArrayCompr, is SetCompr, is ObjectCompr -> true
-        is ArrayTerm -> t.items.any(::requiresEval)
-        is SetTerm -> t.items.any(::requiresEval)
-        is ObjectTerm -> t.entries.any { requiresEval(it.first) || requiresEval(it.second) }
-        is Call -> t.args.any(::requiresEval)
-        is Var, is Scalar, is TemplateString -> false
+    private val requiresEval = DeepRecursiveFunction<Term, Boolean> { t ->
+        when (t) {
+            is Ref, is ArrayCompr, is SetCompr, is ObjectCompr -> true
+            is ArrayTerm -> t.items.any { callRecursive(it) }
+            is SetTerm -> t.items.any { callRecursive(it) }
+            is ObjectTerm -> t.entries.any { callRecursive(it.first) || callRecursive(it.second) }
+            is Call -> t.args.any { callRecursive(it) }
+            is Var, is Scalar, is TemplateString -> false
+        }
     }
 }

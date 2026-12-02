@@ -16,6 +16,7 @@ import rego4k.values.Num
 import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.trampolines.checkpoint
 
 /**
  * A tree of types, by the path of a ref (`TypeTree` in OPA). The children of the root have the names of the root vars:
@@ -25,11 +26,15 @@ internal class TypeTree {
     var type: Type? = null
     val children = LinkedHashMap<Value, TypeTree>()
 
+    /** The number of changes below this node with [put], [insert] and [TypeEnv.putVar]. See [TypeEnv.version]. */
+    var changes = 0L
+
     val isLeaf get() = type != null
 
     fun childOrNew(key: Value): TypeTree = children.getOrPut(key) { TypeTree() }
 
     fun put(path: List<Value>, t: Type?) {
+        changes++
         path.fold(this) { node, key -> node.childOrNew(key) }.type = t
     }
 
@@ -37,7 +42,8 @@ internal class TypeTree {
      * Puts [t] at [path], and merges it with the types that are there. If a node on the path is an object type,
      * [t] goes into the dynamic part of that object type (OPA's `Insert`).
      */
-    fun insert(path: List<Term>, t: Type, env: TypeEnv) {
+    suspend fun insert(path: List<Term>, t: Type, env: TypeEnv) {
+        changes++
         var node = this
         path.forEachIndexed { i, term ->
             val key = (term as Scalar).value
@@ -61,7 +67,7 @@ internal class TypeTree {
     }
 }
 
-private fun insertIntoObject(o: ObjectType, path: List<Term>, t: Type, env: TypeEnv): ObjectType {
+private suspend fun insertIntoObject(o: ObjectType, path: List<Term>, t: Type, env: TypeEnv): ObjectType {
     if (path.isEmpty()) return o
     val key = env.type(path[0])
     val value: Type = if (path.size == 1) t else insertIntoObject(ObjectType(emptyList(), null), path.drop(1), t, env)
@@ -97,15 +103,30 @@ internal class TypeEnv(val next: TypeEnv?, val checker: TypeChecker) {
 
     fun wrapWith() = TypeEnv(this, checker).also { it.vars = vars }
 
+    /**
+     * The number of changes to the types of this environment and of the environments around it. The number only grows.
+     * Thus if it is the same, the environment has the same types.
+     */
+    fun version(): Long = generateSequence(this) { it.next }.sumOf { it.tree.changes + if (it.vars === it.tree) 0 else it.vars.changes }
+
     fun putVar(name: String, t: Type?) {
+        vars.changes++
         vars.childOrNew(Str(name)).type = t
     }
 
-    /** The type of the term [t], or null if it is unknown. */
-    fun type(t: Term): Type? = when (t) {
+    /**
+     * The type of the term [t], or null if it is unknown. The function does a checkpoint of the trampoline, so a deep
+     * term, for example 10000 nested comprehensions, does not overflow the stack.
+     */
+    suspend fun type(t: Term): Type? {
+        checkpoint()
+        return typeOf(t)
+    }
+
+    private suspend fun typeOf(t: Term): Type? = when (t) {
         is Scalar -> Type.of(t.value)
         is TemplateString -> ScalarType.STRING
-        is ArrayTerm -> ArrayType(t.items.map(::type), null)
+        is ArrayTerm -> ArrayType(t.items.map { type(it) }, null)
         // As in OPA, the type of the last key that is not a constant, in OPA's order of terms, is the dynamic type of the object.
         is ObjectTerm -> {
             var dynamic: Pair<Type?, Type?>? = null
@@ -125,15 +146,15 @@ internal class TypeEnv(val next: TypeEnv?, val checker: TypeChecker) {
     }
 
     /** The type of the value of [ref]. A ref into `data` or `input` that this environment does not know has any type. */
-    fun refType(ref: Ref): Type? {
+    suspend fun refType(ref: Ref): Type? {
         val head = ref.head as? Var ?: return selectRef(type(ref.head), ref.path)
         val node = tree.children[Str(head.name)] ?: return fallback(ref)
         return refType(node, ref, ref.path)
     }
 
-    private fun fallback(ref: Ref): Type? = next?.refType(ref) ?: if (ref.headVar?.name in ROOTS) Type.ANY else null
+    private suspend fun fallback(ref: Ref): Type? = next?.refType(ref) ?: if (ref.headVar?.name in ROOTS) Type.ANY else null
 
-    private fun refType(node: TypeTree, ref: Ref, tail: List<Term>): Type? {
+    private suspend fun refType(node: TypeTree, ref: Ref, tail: List<Term>): Type? {
         if (tail.isEmpty()) return extent(node)
         val key = (tail[0] as? Scalar)?.value
         if (node.isLeaf) {

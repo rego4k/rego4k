@@ -18,6 +18,7 @@ import rego4k.types.SetType
 import rego4k.types.Type
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.trampolines.Trampoline
 
 /**
  * A branch of a rule for the type checker: the rule after OPA's rewrites and in OPA's order, its [path] in the data document
@@ -57,7 +58,7 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
         val targets = rules.flatMap { r -> r.rule.exprs().flatMap { it.with }.map { it.target }.filter { it.headVar?.name == "data" } }
             .map { t -> t.path.map { (it as? Scalar)?.value } }
         replaced = targets.flatMap(graph::selectedBy).map(typed::getValue).toSet()
-        dependencyOrder(graph).map(typed::getValue).forEach(::check)
+        dependencyOrder(graph).map(typed::getValue).forEach { Trampoline.run { check(it) } }
     }
 
     /** Puts the [types] of the rules of a policy into [env], for the type check of a query. */
@@ -74,7 +75,7 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
         else -> node.children.flatMap { (k, c) -> leaves(c, path + k).entries.map { it.toPair() } }.toMap()
     }
 
-    private fun check(r: TypedRule) {
+    private suspend fun check(r: TypedRule) {
         val rule = r.rule
         val path = (listOf(Str("data")) + r.path).map(::Scalar)
         val body = (rule as? Rule.Defined)?.body ?: emptyList()
@@ -88,7 +89,7 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
         val t = when (rule.kind) {
             RuleKind.FUNCTION -> {
                 head.args!!.forEach { arg -> argVars(arg).forEach { v -> if (bodyEnv.type(Var(v)) == null) bodyEnv.putVar(v, Type.ANY) } }
-                FunctionType(head.args.map(bodyEnv::type), value(bodyEnv, head))
+                FunctionType(head.args.map { bodyEnv.type(it) }, value(bodyEnv, head))
             }
             RuleKind.SINGLE -> nested(bodyEnv, r.suffix, value(bodyEnv, head))
             RuleKind.MULTI -> bodyEnv.type(head.key!!)?.let { nested(bodyEnv, r.suffix, SetType(it)) }
@@ -107,7 +108,7 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
     }
 
     /** The type of the value of a head. A head without a value has the value `true`. */
-    private fun value(env: TypeEnv, head: Head): Type? = head.value?.let(env::type) ?: ScalarType.BOOLEAN
+    private suspend fun value(env: TypeEnv, head: Head): Type? = head.value?.let { env.type(it) } ?: ScalarType.BOOLEAN
 
     /** The vars of the function parameter [t], also in the keys of an object and in a set (`WalkVars` in OPA). */
     private fun argVars(t: Term): List<String> = when (t) {
@@ -119,7 +120,7 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
     }
 
     /** An object for each term of the ref [suffix] after the ground part of a head: `p[x].y := 1` gives `object[string: object[...]]`. */
-    private fun nested(env: TypeEnv, suffix: List<Term>, t: Type?): Type? {
+    private suspend fun nested(env: TypeEnv, suffix: List<Term>, t: Type?): Type? {
         if (suffix.isEmpty()) return t
         val value = nested(env, suffix.drop(1), t) ?: return null
         val key = env.type(suffix[0]) ?: return null
@@ -127,7 +128,7 @@ internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjec
     }
 
     /** The type errors of a query. */
-    fun checkQuery(query: Body): List<RegoException> = TypeChecker(subjects, equalsAsUnification = false, dependents).checkBody(env, query).second
+    fun checkQuery(query: Body): List<RegoException> = Trampoline.run { TypeChecker(subjects, equalsAsUnification = false, dependents).checkBody(env, query).second }
 
     companion object {
         /**
