@@ -508,3 +508,11 @@ In these cases, rego4k gives a different result from OPA, on purpose:
   - OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. For
     example, OPA accepts `q contains x if { x = 1; {"a" | x} > unbound }`, and its evaluation fails with
     `eval_internal_error`. rego4k gives "var unbound is unsafe".
+
+## Next
+
+1. **A decision server.** An http4k server that hosts policies, as OPA's server does, and that can sign each decision
+   with a private key. Another system then verifies the signed decision against the public certificate of an
+   authority, with no call back to the server. The server uses `rego4k-decisions`. The signed decision must carry the
+   certificate chain of the signing key (`x5c`), or a reference that a verifier can resolve, so that a verifier needs
+   only the certificate of the authority.
