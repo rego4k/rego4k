@@ -33,7 +33,7 @@ dependencies {
 val opaVersion = providers.gradleProperty("opaVersion").get()
 val opaTestsDir = layout.buildDirectory.dir("opa-tests/$opaVersion")
 
-val fetchOpaTests by tasks.registering {
+val fetchOpaTests = tasks.register("fetchOpaTests") {
     description = "Downloads the OPA YAML conformance test cases for $opaVersion"
     val out = opaTestsDir
     outputs.dir(out)
@@ -69,7 +69,7 @@ tasks.test {
 // --- Unused code ---------------------------------------------------------------------------------
 // The compiler does not report unused declarations that are not local. This check (verification/unused-code) does:
 // a declaration of this module must have a use somewhere in the build, in main code, tests or the benchmark.
-val unusedCode by tasks.registering(JavaExec::class) {
+val unusedCode = tasks.register<JavaExec>("unusedCode") {
     group = "verification"
     description = "Fails if a declaration in the main code of this module has no use in the build"
     val tool = project(":unused-code")
@@ -88,7 +88,7 @@ tasks.check { dependsOn(unusedCode) }
 // A package with many files hides its concepts. This check fails if a package has more than 7 Kotlin files,
 // unless `large-packages.txt` in the root allows it. It counts the main and the test sources separately.
 val maxPackageFiles = 7
-val packageSize by tasks.registering {
+val packageSize = tasks.register("packageSize") {
     group = "verification"
     description = "Fails if a package has more than $maxPackageFiles Kotlin files, unless large-packages.txt allows it"
     val sourceRoots = file("src").listFiles().orEmpty().map { it.resolve("kotlin") }.filter { it.isDirectory }
@@ -126,7 +126,7 @@ tasks.check { dependsOn(packageSize) }
 // A reader must find the bounded context of a module before they read its code. This check fails if the directory of
 // the module, or a directory between it and the root, has no README.md. Below the directory of the module, the
 // packages and the KDoc explain the code.
-val readmes by tasks.registering {
+val readmes = tasks.register("readmes") {
     group = "verification"
     description = "Fails if the directory of the module, or a directory above it, has no README.md"
     val dirs = generateSequence(projectDir) { it.parentFile }.takeWhile { it != rootDir }.toList()
@@ -176,7 +176,7 @@ fun packageTrees(): Map<String, Set<String>> {
 
 val packagesDir = rootDir.resolve("packages")
 if (projectDir.startsWith(packagesDir)) {
-    val packageTree by tasks.registering {
+    val packageTree = tasks.register("packageTree") {
         group = "verification"
         description = "Fails if the tree of this module in packages/README.md does not name exactly its main packages"
         val sourceRoot = file("src/main/kotlin")
@@ -207,7 +207,7 @@ if (projectDir.startsWith(packagesDir)) {
 // destructuring declaration. An import of one of these names also counts as used. A declaration with the same name,
 // for example `operator fun invoke` in the file, is not a use of the import.
 val operatorNames = setOf("getValue", "setValue", "provideDelegate") + (1..9).map { "component$it" }
-val unusedImports by tasks.registering {
+val unusedImports = tasks.register("unusedImports") {
     group = "verification"
     description = "Fails if a Kotlin file has an import that it does not use"
     val sources = fileTree("src") { include("*/kotlin/**/*.kt") }

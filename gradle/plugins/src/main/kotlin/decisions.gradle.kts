@@ -6,7 +6,7 @@ plugins {
 }
 
 val rego4kVersion = version.toString()
-val writeVersion by tasks.registering {
+val writeVersion = tasks.register("writeVersion") {
     description = "Writes the version of rego4k into a Kotlin source file"
     val dir = layout.buildDirectory.dir("generated/version")
     inputs.property("version", rego4kVersion)

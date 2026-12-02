@@ -19,7 +19,7 @@ val runtimeClasspath = sourceSets.main.get().runtimeClasspath
  * The tools are opa, GraalVM JDK and d3. This task works on Linux and macOS.
  * If `OPA_BIN` or `GRAALVM_HOME` is set, the task makes a symlink to that installation instead.
  */
-val fetchBenchTools by tasks.registering {
+val fetchBenchTools = tasks.register("fetchBenchTools") {
     group = "benchmark"
     description = "Downloads OPA $opaVersion, GraalVM CE $graalVersion and d3 into .bench-tools/"
     doLast {
