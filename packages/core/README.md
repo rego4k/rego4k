@@ -39,9 +39,11 @@ and it fails if the arrows here are not the same as its rules.
 
 ```mermaid
 graph TD
+    rego4k --> caches
     rego4k --> evaluator
     rego4k --> compiler
     rego4k --> parser
+    caches --> evaluator
     evaluator --> compiled
     evaluator --> builtins
     compiler --> compiled
@@ -61,6 +63,7 @@ graph TD
 ```
 
 - `rego4k` is the package of `Rego`, the entry point. No package uses it.
+- `caches` holds `RegoCache`. A cached policy holds its rule indexes, so `caches` uses `evaluator`.
 - `compiled` is `compiler/compiled/`: the output of the compiler. The evaluator uses it, and not the compiler itself.
 - The parser uses `builtins` to call `yaml.unmarshal` for a `# METADATA` block. With `MetadataBlocks.COMMENTS`, the blocks
   stay comments, and the parser does not call it.

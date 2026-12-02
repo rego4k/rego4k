@@ -3,6 +3,9 @@ package rego4k
 import rego4k.ast.Module
 import rego4k.builtins.*
 import rego4k.builtins.contexts.BuiltinContext
+import rego4k.caches.CachedPolicy
+import rego4k.caches.CanonicalForm
+import rego4k.caches.RegoCache
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.Compiler
@@ -50,6 +53,12 @@ import java.time.ZoneId
  *
  * If [pure] is true, the engine rejects each impure builtin (see [Builtin.Impure]). Then the result of each query
  * depends only on the policy, the input, the data and the provided values that it read, so a reader can reproduce it.
+ *
+ * If [cache] is not null, [compile] keeps each compiled policy in it, and it compiles the same modules only one time.
+ * By default, a `Rego` has no cache. See [RegoCache].
+ * ```
+ * val rego = Rego(Builtins.stdlib, cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100))
+ * ```
  */
 class Rego(
     builtins: Builtins = Builtins.NONE,
@@ -58,6 +67,7 @@ class Rego(
     val localZone: ZoneId = ZoneId.systemDefault(),
     val runtime: Value = Obj.EMPTY,
     pure: Boolean = false,
+    private val cache: RegoCache? = null,
 ) {
 
     /**
@@ -83,8 +93,40 @@ class Rego(
     private fun outsideRule(name: String): Nothing =
         throw BuiltinException("the $name function must only be called within the scope of a rule")
 
-    /** Parses and compiles [modules]. See [parse] for the `# METADATA` blocks. */
-    fun compile(modules: Map<RegoFileName, RegoFile>): Policy = compileModules(modules.map { (name, file) -> parse(name, file) })
+    /**
+     * Parses and compiles [modules]. See [parse] for the `# METADATA` blocks.
+     *
+     * If the `Rego` has a [cache], the key of the compiled policy is a SHA-256 hash of all the inputs of the compile:
+     * - the name and the text of each module, in the order of [modules];
+     * - [metadataBlocks];
+     * - the name, the type and the kind (generative or not) of each builtin. The compiler reads only these parts of a builtin.
+     *
+     * The parser also calls `yaml.unmarshal` for a `# METADATA` block. The key has the name and the type of that builtin,
+     * not its code. Thus two `Rego`s with different implementations of `yaml.unmarshal` must not share a cache.
+     */
+    fun compile(modules: Map<RegoFileName, RegoFile>): Policy {
+        val parse = { modules.map { (name, file) -> parse(name, file) } }
+        return if (cache == null) compileModules(parse()) else Policy(cache.policy(cacheKey(modules)) { compiler.compile(parse()) })
+    }
+
+    /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile. See [compile]. */
+    private fun cacheKey(modules: Map<RegoFileName, RegoFile>): String = CanonicalForm().run {
+        text(metadataBlocks.name)
+        val types = builtins.types.toSortedMap()
+        val generative = builtins.generative
+        size(types.size)
+        for ((name, type) in types) {
+            text(name)
+            type(type)
+            text(if (name in generative) "generative" else "function")
+        }
+        size(modules.size)
+        for ((name, file) in modules) {
+            text(name.value)
+            text(file.source)
+        }
+        sha256()
+    }
 
     /**
      * Parses one module. With [MetadataBlocks.ANNOTATIONS], a `# METADATA` block needs the `yaml.unmarshal` builtin
@@ -103,10 +145,19 @@ class Rego(
     /** The compiler of the engine. Each compile has its own state, so all the compiles share it. */
     private val compiler = Compiler(this.builtins.types, this.builtins.generative)
 
-    /** Compiled modules. Run queries against them with [query], [eval] or [prepare]. */
-    inner class Policy internal constructor(val compiled: CompiledPolicy) {
-        /** The rule indexes of the policy. All its queries share them (see [RuleIndexes]). */
-        private val ruleIndexes = RuleIndexes(compiled.root)
+    /**
+     * Compiled modules. Run queries against them with [query], [eval] or [prepare].
+     * All the queries share the [ruleIndexes] (see [RuleIndexes]). If the policy is in a cache, [cached] records each
+     * evaluation as a use.
+     */
+    inner class Policy private constructor(
+        val compiled: CompiledPolicy,
+        private val ruleIndexes: RuleIndexes,
+        private val cached: CachedPolicy?,
+    ) {
+        internal constructor(compiled: CompiledPolicy) : this(compiled, RuleIndexes(compiled.root), null)
+
+        internal constructor(cached: CachedPolicy) : this(cached.compiled, cached.ruleIndexes, cached)
 
         /**
          * Runs [query]. Returns one map of variable bindings for each solution.
@@ -148,6 +199,7 @@ class Rego(
                 runtime: Value = this@Rego.runtime,
                 tracer: Tracer? = null,
             ): QueryResult {
+                cached?.used()
                 val context = BuiltinContext(builtins, timestamp, localZone, runtime)
                 return Evaluator(compiled, builtins, data, ruleIndexes, tracer).query(query, input, context, strictBuiltinErrors)
             }

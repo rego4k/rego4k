@@ -21,6 +21,7 @@ import java.io.File
  *   A `CompiledPolicy` holds the types of its rules, for the type check of a query.
  * - `compiler`: the compiler. It does not call builtins, but it examines the calls of builtins with their types.
  * - `evaluator`: the evaluator. It evaluates the output of the compiler, not the compiler itself. It calls builtins.
+ * - `caches`: `RegoCache`. It keeps each compiled policy with its rule indexes, which the evaluator builds.
  * - `rego4k`: `Rego`, the entry point. No other layer uses it.
  *
  * [uses] holds the direct dependencies. A layer can use each layer that it can reach through them, and no other layer.
@@ -31,6 +32,7 @@ class PackageDependenciesTest {
 
     private val packages = mapOf(
         "rego4k" to arrayOf("rego4k"),
+        "caches" to arrayOf("rego4k.caches.."),
         "evaluator" to arrayOf("rego4k.evaluator.."),
         "compiler" to arrayOf("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety..", "rego4k.compiler.checks..", "rego4k.compiler.typecheck.."),
         "compiled" to arrayOf("rego4k.compiler.compiled.."),
@@ -45,7 +47,8 @@ class PackageDependenciesTest {
     )
 
     private val uses = mapOf(
-        "rego4k" to listOf("evaluator", "compiler", "parser"),
+        "rego4k" to listOf("caches", "evaluator", "compiler", "parser"),
+        "caches" to listOf("evaluator"),
         "evaluator" to listOf("compiled", "builtins"),
         "compiler" to listOf("compiled", "errors", "types"),
         "compiled" to listOf("ast", "types"),

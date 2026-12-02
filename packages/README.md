@@ -24,6 +24,7 @@ module.
 [`core`](core/README.md): the Rego engine. It parses, compiles and evaluates Rego, with no builtins of its own.
 ```text
 rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileName` and `MetadataBlocks`
+├── caches                  `RegoCache`: compiled policies by the hash of their inputs, evicted by their last use
 ├── evaluator               `Evaluator` and `QueryResult`: bodies, terms, calls, unification and `with` modifiers
 │   ├── rules               The values of complete rules, partial rules and functions, and the early exit
 │   │   └── indexes         OPA's rule index: a trie that selects the candidate rules for the input

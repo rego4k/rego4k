@@ -27,7 +27,7 @@ fun Rule.exprs(): Sequence<Expr> = nodes().filterIsInstance<Expr>()
 fun Expr.exprs(): Sequence<Expr> = nodes(listOf(this)).filterIsInstance<Expr>()
 
 /** Each term and each expression of the rule and its `else` branches, in the order of the source. A node comes before its parts. */
-private fun Rule.nodes(): Sequence<Any> = nodes(generateSequence(this) { (it as? Rule.Defined)?.elseRule }.flatMap { rule ->
+internal fun Rule.nodes(): Sequence<Any> = nodes(generateSequence(this) { (it as? Rule.Defined)?.elseRule }.flatMap { rule ->
     val head = rule.head
     listOf(head.ref) + head.args.orEmpty() + listOfNotNull(head.key, head.value) + ((rule as? Rule.Defined)?.body ?: emptyList())
 }.toList())

@@ -1,0 +1,161 @@
+package rego4k.caches
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import rego4k.MetadataBlocks
+import rego4k.Rego
+import rego4k.RegoFile
+import rego4k.RegoFileName
+import rego4k.builtins.Builtin
+import rego4k.builtins.Builtins
+import rego4k.builtins.str
+import rego4k.errors.RegoException
+import rego4k.types.ScalarType
+import rego4k.types.Type
+import rego4k.values.Str
+import java.time.Instant
+import java.time.InstantSource
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+
+class RegoCacheTest {
+    /** A clock that a test moves. */
+    private class TestClock : InstantSource {
+        var now: Instant = Instant.EPOCH
+        override fun instant() = now
+    }
+
+    private val hello = Builtins.of(Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })
+
+    private fun modules(vararg sources: String) = sources.withIndex().associate { (i, source) -> RegoFileName("p$i.rego") to RegoFile(source) }
+
+    private val policy = modules("package p\n\ngreeting := hello(\"bob\")\n")
+
+    @Test
+    fun `the same modules give the same compiled policy`() {
+        val cache = RegoCache()
+        val rego = Rego(hello, cache = cache)
+        val first = rego.compile(policy)
+        val second = rego.compile(modules("package p\n\ngreeting := hello(\"bob\")\n"))
+        assertSame(first.compiled, second.compiled)
+        assertEquals(Str("hello bob"), second.eval("data.p.greeting"))
+        assertEquals(CacheStatistics(hits = 1, misses = 1, evictions = 0, entries = 1, bytes = first.compiled.estimatedBytes()), cache.statistics)
+    }
+
+    @Test
+    fun `a change in a module or in the options gives a new compiled policy`() {
+        val cache = RegoCache()
+        val compiled = Rego(hello, cache = cache).compile(policy).compiled
+        val changes = listOf(
+            Rego(hello, cache = cache).compile(modules("package p\n\ngreeting := hello(\"alice\")\n")),
+            Rego(hello, cache = cache).compile(mapOf(RegoFileName("other.rego") to policy.values.single())),
+            Rego(hello, cache = cache).compile(policy + modules("package q\n", "package r\n")),
+            Rego(hello, MetadataBlocks.COMMENTS, cache = cache).compile(policy),
+            Rego(hello + Builtin.Pure("bye", 1) { Str("bye") }, cache = cache).compile(policy),
+            Rego(Builtins.of(Builtin.Pure("hello", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.str(0)) }), cache = cache).compile(policy),
+            Rego(Builtins.of(Builtin.Pure("hello", Type.function("name" to ScalarType.STRING, result = "greeting" to ScalarType.STRING)) { args -> Str(args.str(0)) }), cache = cache).compile(policy),
+        )
+        changes.forEach { assertNotSame(compiled, it.compiled) }
+        assertEquals(changes.size + 1, cache.statistics.entries)
+    }
+
+    @Test
+    fun `each Rego evaluates a shared policy with its own builtins`() {
+        val cache = RegoCache()
+        val shout = Builtins.of(Builtin.Pure("hello", 1) { args -> Str("HELLO ${args.str(0)}") })
+        Rego(hello, cache = cache).compile(policy)
+        assertEquals(Str("HELLO bob"), Rego(shout, cache = cache).compile(policy).eval("data.p.greeting"))
+        assertEquals(1L, cache.statistics.hits)
+    }
+
+    @Test
+    fun `the cache evicts the policy with the earliest last use`() {
+        val clock = TestClock()
+        val cache = RegoCache(maxEntries = 2, clock = clock)
+        val rego = Rego(hello, cache = cache)
+        val a = modules("package a\n")
+        val b = modules("package b\n")
+        val aPolicy = rego.compile(a)
+        clock.now = Instant.ofEpochSecond(1)
+        rego.compile(b)
+        clock.now = Instant.ofEpochSecond(2)
+        aPolicy.eval("data.a")
+        clock.now = Instant.ofEpochSecond(3)
+        rego.compile(modules("package c\n"))
+        assertEquals(1L, cache.statistics.evictions)
+
+        rego.compile(a)
+        assertEquals(CacheStatistics(hits = 1, misses = 3, evictions = 1, entries = 2, bytes = cache.statistics.bytes), cache.statistics)
+        rego.compile(b)
+        assertEquals(4L, cache.statistics.misses)
+    }
+
+    @Test
+    fun `a compile that gets a policy is a use`() {
+        val clock = TestClock()
+        val cache = RegoCache(maxEntries = 2, clock = clock)
+        val rego = Rego(hello, cache = cache)
+        val a = modules("package a\n")
+        rego.compile(a)
+        clock.now = Instant.ofEpochSecond(1)
+        rego.compile(modules("package b\n"))
+        clock.now = Instant.ofEpochSecond(2)
+        rego.compile(a)
+        rego.compile(modules("package c\n"))
+        rego.compile(a)
+        assertEquals(CacheStatistics(hits = 2, misses = 3, evictions = 1, entries = 2, bytes = cache.statistics.bytes), cache.statistics)
+    }
+
+    @Test
+    fun `the cache keeps the estimated size under its limit`() {
+        val rego = Rego(hello)
+        val bytes = rego.compile(policy).compiled.estimatedBytes()
+        val cache = RegoCache(maxBytes = 2 * bytes)
+        val cached = Rego(hello, cache = cache)
+        cached.compile(policy)
+        cached.compile(modules("package p\n\ngreeting := hello(\"eve\")\n"))
+        assertEquals(CacheStatistics(hits = 0, misses = 2, evictions = 0, entries = 2, bytes = 2 * bytes), cache.statistics)
+        cached.compile(modules("package p\n\ngreeting := hello(\"joe\")\n"))
+        assertEquals(CacheStatistics(hits = 0, misses = 3, evictions = 1, entries = 2, bytes = 2 * bytes), cache.statistics)
+    }
+
+    @Test
+    fun `a policy larger than the limit works, and the cache does not keep it`() {
+        val cache = RegoCache(maxBytes = 1)
+        assertEquals(Str("hello bob"), Rego(hello, cache = cache).compile(policy).eval("data.p.greeting"))
+        assertEquals(CacheStatistics(hits = 0, misses = 1, evictions = 1, entries = 0, bytes = 0), cache.statistics)
+    }
+
+    @Test
+    fun `the cache does not keep an error`() {
+        val cache = RegoCache()
+        val rego = Rego(hello, cache = cache)
+        val wrong = modules("package p\n\ngreeting := goodbye(\"bob\")\n")
+        repeat(2) { assertThrows<RegoException> { rego.compile(wrong) } }
+        assertEquals(CacheStatistics(hits = 0, misses = 2, evictions = 0, entries = 0, bytes = 0), cache.statistics)
+    }
+
+    @Test
+    fun `many threads compile the same modules one time`() {
+        val cache = RegoCache()
+        val rego = Rego(hello, cache = cache)
+        val threads = 16
+        val start = CyclicBarrier(threads)
+        val pool = Executors.newFixedThreadPool(threads)
+        try {
+            val policies = (1..threads).map { pool.submit<Rego.Policy> { start.await(); rego.compile(policy) } }.map { it.get() }
+            policies.forEach { assertSame(policies.first().compiled, it.compiled) }
+        } finally {
+            pool.shutdown()
+        }
+        assertEquals(CacheStatistics(hits = threads - 1L, misses = 1, evictions = 0, entries = 1, bytes = cache.statistics.bytes), cache.statistics)
+    }
+
+    @Test
+    fun `the global cache is one cache`() {
+        assertSame(RegoCache.global, RegoCache.global)
+    }
+}
