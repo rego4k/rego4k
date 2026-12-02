@@ -13,7 +13,6 @@
   "containerEnv": {
     "CLAUDE_CONFIG_DIR": "/home/dev/.claude"
   },
-  "postCreateCommand": "grep -q '^org.gradle.projectcachedir=' ~/.gradle/gradle.properties 2>/dev/null || echo 'org.gradle.projectcachedir=/home/dev/.gradle/project-caches/rego4k' >> ~/.gradle/gradle.properties",
   "postStartCommand": "sudo /usr/local/bin/init-firewall.sh",
   "waitFor": "postStartCommand",
   "customizations": {
