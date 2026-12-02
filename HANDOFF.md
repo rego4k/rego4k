@@ -247,8 +247,12 @@ The modules are:
   - A decision can name its bundle (`BundleName`, in `rego4k.decisions.bundles`): `"policy": {"sha256": ..., "bundle":
     "billing"}`. `DecisionSigner(..., bundleName = ...)` sets it. The key is optional, so the predicate stays version 2.
   - Not done: the Sigstore bundle format of cosign v3, and a timestamp from a third party.
-- `packages/server` (`rego4k-server`): `DecisionServer`, an http4k `HttpHandler` that hosts a bundle. It serves
+- `packages/server` (`rego4k-server`): `DecisionServer`, an http4k `HttpHandler` that hosts bundles. It serves
   `GET /health`, `POST /v1/data/{path}`, `POST /v1/query` and `POST /v1/signed/data/{path}` (the DSSE envelope).
+  - More than one bundle: the default bundle (`DecisionServer.DEFAULT_BUNDLE`, `default`) has OPA's paths. Each bundle
+    has the same API below `/bundles/{name}` (a `BundleName`), so an OPA client with that base URL works. `GET /bundles`
+    lists the name, the revision and the hash of each bundle (a Kondor converter). `HostedBundle` reloads each bundle on
+    its own (`reload(name)`), and a bundle that fails keeps its policy. A signed decision names its bundle.
   - The application gives a function that reads the bundle (`reload()` calls it again), the `Rego`, the `SigningKey`
     and the authentication filter. The filter sets `DecisionServer.principal` (a `RequestKey`). The server does not
     sign an impure decision unless `signImpure` is true. It signs a decision that read only pure and provided builtins.

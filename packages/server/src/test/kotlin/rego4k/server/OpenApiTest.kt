@@ -22,7 +22,11 @@ class OpenApiTest {
         assertEquals(OK, response.status)
         val paths = (JsonReader.parse(response.bodyString()) as Obj)["paths"] as Obj
         assertEquals(
-            listOf("/health", "/v1/data", "/v1/data/{path}", "/v1/query", "/v1/signed/data", "/v1/signed/data/{path}").map(::Str).toSet(),
+            listOf(
+                "/health", "/bundles", "/v1/data", "/v1/data/{path}", "/v1/query", "/v1/signed/data", "/v1/signed/data/{path}",
+                "/bundles/{name}/v1/data", "/bundles/{name}/v1/data/{path}", "/bundles/{name}/v1/query",
+                "/bundles/{name}/v1/signed/data", "/bundles/{name}/v1/signed/data/{path}",
+            ).map(::Str).toSet(),
             paths.keys.toSet(),
         )
         val signed = (paths["/v1/signed/data/{path}"] as Obj)["post"] as Obj
@@ -42,8 +46,9 @@ class OpenApiTest {
     @Test
     fun `the path of a document can have its parts in one segment, as the description gives it`() {
         val body = """{"input": {"user": "alice"}}"""
-        assertEquals("""{"result":true}""", server(authenticated(Request(POST, "/v1/data/authz%2Fallow").body(body))).bodyString())
-        assertEquals("""{"result":true}""", server(authenticated(Request(POST, "/v1/data/authz/allow").body(body))).bodyString())
+        for (path in listOf("/v1/data/authz%2Fallow", "/v1/data/authz/allow", "/bundles/default/v1/data/authz%2Fallow", "/bundles/default/v1/data/authz/allow")) {
+            assertEquals("""{"result":true}""", server(authenticated(Request(POST, path).body(body))).bodyString())
+        }
     }
 
     /** The example of the JSON body of the response with the [status] in [responses]. */

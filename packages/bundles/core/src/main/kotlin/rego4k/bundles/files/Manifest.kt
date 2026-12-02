@@ -34,6 +34,10 @@ value class Manifest(val text: String) {
         fileRegoVersions.forEach { (pattern, version) -> checkRegoVersion(version, "manifest has unknown rego-version $version for file '$pattern'") }
     }
 
+    /** The `revision` of the manifest, or null if it has none. */
+    val revision: String?
+        get() = read { string("revision") }
+
     /** The `roots` of the manifest. If it has none, the bundle owns the whole data document: [Roots.ALL]. */
     val roots: Roots
         get() = read { strings("roots") }?.let { roots -> Roots(roots.map { root -> root.split('/').filter { it.isNotEmpty() } }) } ?: Roots.ALL

@@ -6,12 +6,16 @@ import org.http4k.lens.Path
 import org.http4k.lens.string
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
+import rego4k.decisions.bundles.BundleName
 
 // The typed lenses of the API of the server. The bodies that hold a Rego document are rego4k `Value`s, with the JSON
 // of core, as OPA reads and writes them with Go's `encoding/json`. The body of an error is in `errors.ErrorBody`.
 
 /** The path of a document in `data`, for example `authz/allow`. See [DocumentPaths]. */
 internal val documentPath = Path.of("path", "The path of the document in data, with / between its parts, for example authz/allow")
+
+/** The name of a bundle in the path, for example `billing`. A path with a name that is not valid matches no route. */
+internal val bundleName = Path.map(::BundleName, BundleName::value).of("name", "The name of a bundle, for example billing")
 
 /** The body of a request of the Data API, read as OPA reads it (see [RequestBodies.data]). */
 internal val dataRequest = Body.string(APPLICATION_JSON, "The input document: {\"input\": ...}")

@@ -21,6 +21,9 @@ internal class ApiError(val status: Status, val code: String, override val messa
         /** The code of an error in the request. */
         const val INVALID_PARAMETER = "invalid_parameter"
 
+        /** The code of an error for a resource that the server does not have, for example a bundle. */
+        const val NOT_FOUND = "resource_not_found"
+
         /** The code of an error in the server, for example in the evaluation of a query. */
         const val INTERNAL = "internal_error"
 

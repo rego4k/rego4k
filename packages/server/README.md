@@ -1,6 +1,6 @@
 # rego4k-server
 
-`rego4k-server` is an http4k server that hosts the policy of a bundle, as OPA's server does. It can also sign each
+`rego4k-server` is an http4k server that hosts the policies of bundles, as OPA's server does. It can also sign each
 decision with a private key. Another system then verifies the signed decision with only the certificate of an
 authority that it trusts, with no call back to the server. The signed decision names the security principal of the
 caller.
@@ -44,7 +44,8 @@ The root can be left out. The leaf certificate must allow signatures: its key us
 `digitalSignature`, and its extended key usage, if it has one, must have `codeSigning`.
 
 To read the bundle again, call `server.reload()`, for example on a timer or when the file changes. If the new bundle
-cannot be read or compiled, `reload()` throws the error, and the server keeps its policy.
+cannot be read or compiled, `reload()` throws the error, and the server keeps its policy. To host more than one bundle,
+see [More than one bundle](#more-than-one-bundle).
 
 ## The API
 
@@ -58,11 +59,43 @@ error codes:
 | `POST /v1/query`, with the body `{"query": "...", "input": ...}` | `{"result": [...]}` with the bindings of each solution, or `{}` if there is none. |
 | `POST /v1/signed/data/{path}` and `POST /v1/signed/data`, with the body `{"input": ...}` | The signed decision: a DSSE envelope. See [A signed decision](#a-signed-decision). |
 
+These routes serve the default bundle. See [More than one bundle](#more-than-one-bundle) for the other bundles.
+
 The errors have OPA's form: `{"code": ..., "message": ..., "errors": [...]}`.
 - A body that is not valid JSON, or that is not a JSON object, gives 400 with the code `invalid_parameter` and Go's message.
 - A parse error or a compile error of a query gives 400 with the code `invalid_parameter`. Each error of Rego has its
   code, its message and its location.
 - An error of the evaluation, for example a conflict, gives 500 with the code `internal_error`.
+
+### More than one bundle
+
+The server can host more than one bundle. Each bundle has a `BundleName`, for example `billing`: 1 to 64 ASCII letters,
+digits, `.`, `_` and `-`, with a letter or a digit first. The application gives the other bundles in `bundles`:
+
+```kotlin
+val server = DecisionServer(
+    { Bundle.read(Path.of("bundle")) }, rego, signingKey, authentication,
+    bundles = mapOf(BundleName("billing") to { Bundle.read(Path.of("billing")) }),
+)
+```
+
+- The first bundle is the default bundle, with the name `default` (`DecisionServer.DEFAULT_BUNDLE`). It has the paths
+  of OPA's API, for example `/v1/data/{path}`. Thus a client of OPA works with no change.
+- Each bundle, the default bundle too, has the same API below `/bundles/{name}`, for example
+  `POST /bundles/billing/v1/data/{path}` and `POST /bundles/billing/v1/signed/data/{path}`. We put the name before
+  `/v1`, so that the API of a bundle has OPA's paths below a base URL. A client of OPA with the base URL
+  `http://host:8181/bundles/billing` gets the bundle `billing`.
+- `GET /bundles` lists the bundles: `{"bundles": [{"name": "billing", "revision": "r7", "sha256": "9a1c..."}]}`. The
+  `revision` is the revision of the manifest, if it has one. The `sha256` is `Bundle.hash` with the revision: the
+  `policy` of a signed decision.
+- A bundle that the server does not have gives 404 with the code `resource_not_found`. A name that is not valid
+  matches no route, and gives 404 with no body.
+- A signed decision names its bundle, next to the hash of the bundle: `"policy": {"sha256": "9a1c...", "bundle":
+  "billing"}`. Thus a verifier knows which policy decided.
+- `reload(name)` reads the bundle with the name again. Each bundle reloads on its own. If a bundle cannot be read or
+  compiled, `reload` throws the error, and that bundle keeps its policy. The other bundles do not change. `reload()`
+  reloads the default bundle.
+- One `Rego` compiles all the bundles. Give it a `RegoCache`, so that a bundle that did not change compiles only one time.
 
 ### The contract and the OpenAPI description
 
@@ -142,14 +175,16 @@ signature. A changed output, input, principal or timestamp gives a `DecisionExce
 `main` runs a server on this computer, to try it:
 
 ```sh
-rego4k-server <bundle> <port> <private key PEM> <certificate chain PEM> <algorithm>
+rego4k-server <bundle> <port> <private key PEM> <certificate chain PEM> <algorithm> [<name>=<bundle> ...]
 ./gradlew :server:run --args="/path/bundle.tar.gz 8181 /path/leaf.key /path/chain.pem ES256"
 ```
 
 Gradle runs `main` in the directory of the module, so give absolute paths.
 
 - The server has OPA's builtins: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
-- It reads the bundle again each 30 s.
+- The first bundle is the default bundle. Each `<name>=<bundle>` adds a bundle with the name.
+- It reads each bundle again each 30 s. A bundle that fails keeps its policy.
+- One `Rego` with a `RegoCache` compiles all the bundles.
 - It authenticates nobody. Each signed decision names the principal `{"issuer": "rego4k-server", "subject": "unauthenticated"}`.
   In production, write a `main` that gives `DecisionServer` the authentication filter of the application.
 
@@ -165,6 +200,8 @@ curl -X POST localhost:8181/v1/signed/data/authz/allow -d '{"input": {"user": "a
   with an other authority, with a leaf that expired before the decision, or with a changed principal.
 - `ReloadTest` changes the bundle and reloads it.
 - `OpenApiTest` examines the OpenAPI description, and the two forms of the path of a document.
+- `BundlesTest` hosts two bundles: the API of each bundle, the list, the name in a signed decision, and the reload of
+  each bundle on its own.
 
 The certificates of the tests are in `rego4k-decisions-verification`, with the script that made them.
 

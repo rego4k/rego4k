@@ -19,6 +19,13 @@ internal fun RouteMetaDsl.describeHealth() {
     returning(OK, document to Obj.EMPTY)
 }
 
+/** The list of the bundles. */
+internal fun RouteMetaDsl.describeBundles() {
+    summary = "The bundles of the server, with the revision and the hash of each bundle"
+    description = "The hash is the policy of a signed decision. The default bundle is at the paths of OPA's API, and each bundle is at /bundles/{name}."
+    returning(OK, bundleList to BundleList(listOf(BundleSummary("default", "r1", "9a1c..."), BundleSummary("billing", "2026-12-01", "4413..."))))
+}
+
 /** The Data API. */
 internal fun RouteMetaDsl.describeData() {
     summary = "Evaluate the document at the path, with the input"
