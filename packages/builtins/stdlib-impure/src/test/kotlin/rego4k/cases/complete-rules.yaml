@@ -78,3 +78,43 @@ cases:
     f(_) := 1
   query: "x := data.p.r; y := data.p.f(0)"
   want_result: [{"x": 1.0, "y": 1.0}]
+# OPA's parser makes `p.q := v` and `p["q"] := v` without `if` a partial object rule, with the key `q`. Thus OPA does
+# not stop at its first value. With `if`, or with a longer ref, the rule is a complete rule.
+- note: "complete-rules/no early exit for a rule p.q without if"
+  modules:
+  - |
+    package p
+    r.b := null
+    r.b := null if 1 / 0 == 1
+  query: "y := data.p.r.b"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "complete-rules/no early exit for a rule p[\"q\"] without if"
+  modules:
+  - |
+    package p
+    r["b"] := null
+    r["b"] := null if 1 / 0 == 1
+  query: "y := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "complete-rules/early exit for a rule p.q with if"
+  modules:
+  - |
+    package p
+    r.b := null if true
+    r.b := null if 1 / 0 == 1
+  query: "y := data.p.r.b"
+  strict_error: true
+  want_result: [{"y": null}]
+- note: "complete-rules/early exit for a rule p.q.r without if"
+  modules:
+  - |
+    package p
+    r.b.c := null
+    r.b.c := null if 1 / 0 == 1
+  query: "y := data.p.r"
+  strict_error: true
+  want_result: [{"y": {"b": {"c": null}}}]

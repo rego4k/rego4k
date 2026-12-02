@@ -35,12 +35,14 @@ internal class RuleIndexes(private val root: RuleNode) {
     fun nodeRules(node: RuleNode): List<NodeRule> = nodeRules.getValue(node)
 
     private fun build(node: RuleNode): RuleIndex {
-        val groups = when {
-            node.hasFunctions -> node.rules.filter { it.kind == RuleKind.FUNCTION && !it.isDefault }.map { it.elseChain }
-            node.hasCompleteRules -> node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }.map { it.elseChain }
-            else -> collectNodeRules(node).also { nodeRules[node] = it }.map { listOf(it.branch) }
+        val rules = when {
+            node.hasFunctions -> node.rules.filter { it.kind == RuleKind.FUNCTION && !it.isDefault }
+            node.hasCompleteRules -> node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }
+            else -> null
         }
-        val constants = if (node.hasFunctions || node.hasCompleteRules) groups.flatten().map(::headConstant) else null
+        val groups = rules?.map { it.elseChain } ?: collectNodeRules(node).also { nodeRules[node] = it }.map { listOf(it.branch) }
+        // As in OPA, a partial object rule has no constant for the early exit (see [CompiledRule.isPartialObject]).
+        val constants = rules?.flatMap { r -> r.elseChain.map { if (r.isPartialObject) null else headConstant(it) } }
         return RuleIndex(groups, { it.root == "data" && isVirtual(it.path) }, constants)
     }
 

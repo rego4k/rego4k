@@ -10,6 +10,11 @@ class CompiledRule(
     val rule: Rule,
     /** For a [Rule.Defined], the rule and its `else` branches, in order. Each one is resolved separately. For a [Rule.Default], this list is empty. */
     val elseChain: List<Rule.Defined>,
+    /**
+     * True for a rule `p.q := v` or `p["q"] := v` without a body. OPA's parser makes such a rule a partial object rule
+     * with the key `q` (`Head.Key`). Thus OPA never stops at the first value of the rules of its path (early exit).
+     */
+    val isPartialObject: Boolean,
 ) {
     val kind get() = rule.kind
     val isDefault get() = rule is Rule.Default

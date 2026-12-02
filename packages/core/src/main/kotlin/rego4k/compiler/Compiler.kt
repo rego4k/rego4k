@@ -3,6 +3,7 @@ package rego4k.compiler
 import rego4k.ast.Body
 import rego4k.ast.Module
 import rego4k.ast.Rule
+import rego4k.ast.RuleKind
 import rego4k.compiler.checks.CompileErrors
 import rego4k.compiler.checks.LocalVars
 import rego4k.compiler.checks.ruleConflicts
@@ -141,7 +142,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
                     continue
                 }
                 val (ground, suffix) = headPath(resolved.head.ref)
-                ground.fold(root) { node, name -> node.child(name) }.rules += CompiledRule(suffix, resolved, chain)
+                ground.fold(root) { node, name -> node.child(name) }.rules += CompiledRule(suffix, resolved, chain, isPartialObject(rule))
             }
         }
         val calls = modules.flatMap { m ->
@@ -170,6 +171,10 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         errors.finish(resolutionErrors)
         return CompiledPolicy(root, types.types())
     }
+
+    /** See [CompiledRule.isPartialObject]. [rule] is a rule as the parser gives it. */
+    private fun isPartialObject(rule: Rule) =
+        rule is Rule.Defined && rule.body.isEmpty() && rule.kind == RuleKind.SINGLE && rule.head.ref.path.size == 1
 
     /** Compiles a query against [policy]. The arities of the functions of [policy] show the output argument of a call. */
     fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery {
