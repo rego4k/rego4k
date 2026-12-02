@@ -17,21 +17,24 @@ import rego4k.parser.grammar.token
 
 /**
  * `every x in xs { ... }`, or `every k, v in xs { ... }`.
- * As in OPA, the parser reads an [infixTerm] after `every`, which must be an `in` call. The key and the value must be vars,
- * and the body cannot be empty.
+ * As in OPA (`parseEvery`), the parser reads an [infixTerm] after `every`, which must be an `in` call. The key and the
+ * value must be vars, and the body cannot be empty. Each error of these is at the token after the term, with OPA's note.
  */
 internal val Grammar.every: Parser<ExprKind> by parser {
     Parser { input ->
         val start = inOrder(keyword("every"), space).parse(input)?.nextInput ?: return@Parser null
         val head = infixTerm.parse(start) ?: return@Parser null
+        val after = space.parse(head.nextInput)!!.nextInput
+        fun expected(text: String) = null.also { note(after.offset, text) }
         val call = head.payload as? Call
         val (key, value, domain) = when (call?.opName) {
             "internal.member_2" -> Triple(null, call.args[0], call.args[1])
             "internal.member_3" -> Triple(call.args[0], call.args[1], call.args[2])
-            else -> return@Parser fail(start, "every x in xs")
+            else -> return@Parser expected("expected `x[, y] in xs { ... }` expression")
         }
-        if ((key != null && key !is Var) || value !is Var) return@Parser fail(start, "variable")
-        val open = inOrder(space, token("{"), space).parse(head.nextInput)?.nextInput ?: return@Parser null
+        if (key != null && key !is Var) return@Parser expected("expected key to be a variable")
+        if (value !is Var) return@Parser expected("expected value to be a variable")
+        val open = inOrder(token("{"), space).parse(after)?.nextInput ?: return@Parser expected("missing body")
         if (token("}").parse(open) != null) throw error(open.offset, "found empty body")
         val rest = inOrder(bodyBefore("}"), space, token("}")).parse(open) ?: return@Parser null
         Output(Every(key, value, domain, rest.payload.first), rest.nextInput)

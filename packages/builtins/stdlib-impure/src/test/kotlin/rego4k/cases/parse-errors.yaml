@@ -499,3 +499,23 @@ cases:
   query: "x := data.p"
   want_result:
   - x: {"as": {"foo": 1}, "if": {"bar": 2}}
+- note: "parse-errors/every without a body is missing body"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { every x in [1] }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected } token: missing body\n\tr if { every x in [1] }\n\t                      ^"
+- note: "parse-errors/every without a membership expects x in xs"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { every x { true } }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected { token: expected `x[, y] in xs { ... }` expression\n\tr if { every x { true } }\n\t               ^"
+- note: "parse-errors/the value of every must be a variable"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { every 1 in [1] { true } }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected { token: expected value to be a variable\n\tr if { every 1 in [1] { true } }\n\t                      ^"
+- note: "parse-errors/the key of every must be a variable"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { every 1, x in [1] { true } }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected { token: expected key to be a variable\n\tr if { every 1, x in [1] { true } }\n\t                         ^"
