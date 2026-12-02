@@ -52,7 +52,8 @@ The same control gives a Kotlin codebase these things that OPA does not:
   [A query result can be reproduced](#a-query-result-can-be-reproduced).
 - **Signed decisions.** [`rego4k-decisions-signing`](packages/decisions/signing/README.md) signs the output of a query with the hashes
   of the policy, the input and the data, as an in-toto statement that cosign can verify. A verifier can evaluate the
-  query again at the same timestamp.
+  query again at the same timestamp. [`rego4k-server`](packages/server/README.md) is a server, like OPA's, that signs
+  each decision for the principal of the caller. Another system verifies it with only the certificate of an authority.
 - **`http.send` in memory.** [`rego4k-http4k`](packages/http4k/README.md) sends each request to an http4k
   `HttpHandler`. A test gives an in-memory handler, and production gives a client with its own filters.
 - **Deterministic bundles.** A bundle written by rego4k always has the same bytes. `Bundle.hash` can leave out the
@@ -75,6 +76,7 @@ The same control gives a Kotlin codebase these things that OPA does not:
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
 | [`packages/decisions/verification`](packages/decisions/verification/README.md) | `rego4k-decisions-verification` | The verification of a signed decision by its signature, for a system that receives decisions. No engine, bundles or builtins. |
 | [`packages/decisions/signing`](packages/decisions/signing/README.md) | `rego4k-decisions-signing` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by a new evaluation. |
+| [`packages/server`](packages/server/README.md) | `rego4k-server` | A decision server on http4k: OPA's Data API, Query API and health check for a bundle, and decisions signed with a key and its certificate chain. Each signed decision names the principal that the authentication filter of the application gives. |
 | [`packages/lsp`](packages/lsp/README.md) | `rego4k-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover and the outline. |
 | [`packages/debugger`](packages/debugger/README.md) | `rego4k-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :debugger:run`. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
@@ -572,17 +574,6 @@ evaluation fails with `eval_internal_error`. rego4k gives "var _ is unsafe", as 
 OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. For
 example, OPA accepts `q contains x if { x = 1; {"a" | x} > unbound }`, and its evaluation fails with
 `eval_internal_error`. rego4k gives "var unbound is unsafe".
-## Next
-
-1. **A decision server.** An http4k server that hosts policies, as OPA's server does, and that can sign each decision
-   with a private key. Another system then verifies the signed decision against the public certificate of an
-   authority, with no call back to the server. The server uses `rego4k-decisions-signing`. The signed decision must carry the
-   certificate chain of the signing key (`x5c`), or a reference that a verifier can resolve, so that a verifier needs
-   only the certificate of the authority.
-   - The signed decision also names the security principal of the system that sent the input. The application
-     authenticates each request with its own http4k filter, which the server trusts, and the filter gives the
-     principal to the server. The server does not authenticate requests itself.
-
 ## Ideas to specify
 
 These ideas are not designed yet. They are not part of the current work. The next step for each is a specification.

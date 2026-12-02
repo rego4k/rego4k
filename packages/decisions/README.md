@@ -9,4 +9,5 @@ part, and each one has its own module:
 | [`signing`](signing/README.md) | `rego4k-decisions-signing` | A system that decides. It evaluates a query of a bundle, signs the decision, and can evaluate the query again to reproduce a decision. |
 
 The signing module uses the verification module for the format: the `Decision`, the in-toto Statement and the DSSE
-envelope. The verification module does not use the signing module.
+envelope. The verification module does not use the signing module. [`rego4k-server`](../server/README.md) is a server
+that signs decisions with the signing module.

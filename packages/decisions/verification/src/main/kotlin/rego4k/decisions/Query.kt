@@ -12,11 +12,12 @@ sealed interface Query {
     fun output(solutions: List<Map<String, Value>>): Value?
 
     /**
-     * The value of the rule at a [path] of `data`, as an OPA entrypoint: `authz/allow` is `data.authz.allow`.
+     * The value of the rule at a [path] of `data`, as an OPA entrypoint: `authz/allow` is `data.authz.allow`. The
+     * empty path is all of `data`, as in OPA's Data API.
      * The output is the value, or undefined.
      */
     data class Entrypoint(val path: String) : Query {
-        override val source = "$OUTPUT = data" + path.split('/').joinToString("") { "[${JsonWriter.write(Str(it))}]" }
+        override val source = "$OUTPUT = data" + path.split('/').filter { it.isNotEmpty() }.joinToString("") { "[${JsonWriter.write(Str(it))}]" }
 
         override fun output(solutions: List<Map<String, Value>>): Value? = solutions.firstOrNull()?.get(OUTPUT)
 

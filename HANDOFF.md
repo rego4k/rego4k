@@ -185,6 +185,19 @@ The modules are:
   - A decision can name the `Principal` (an issuer and a subject) that sent the input. It is in the predicate as
     `principal`. The signer gets it from the application, and does not examine it.
   - Not done: the Sigstore bundle format of cosign v3, and a timestamp from a third party.
+- `packages/server` (`rego4k-server`): `DecisionServer`, an http4k `HttpHandler` that hosts a bundle. It serves
+  `GET /health`, `POST /v1/data/{path}`, `POST /v1/query` and `POST /v1/signed/data/{path}` (the DSSE envelope).
+  - The application gives a function that reads the bundle (`reload()` calls it again), the `Rego`, the `SigningKey`
+    and the authentication filter. The filter sets `DecisionServer.principal` (a `RequestKey`). The server does not
+    sign an impure decision unless `signImpure` is true.
+  - The server reads and writes JSON with `JsonReader.parseFirst` and `JsonWriter` of core, as OPA does with Go's
+    `json.Decoder`. The packages are `api` (OPA's request bodies, responses and errors), `policies` (`HostedPolicy`)
+    and `server`.
+  - `DataApiOpaTest` compares 33 requests with `opa run --server` on the same bundle: the status, the body, and for an
+    error the code, the message and the codes of the errors of Rego. It needs `OPA_BIN` in a worktree.
+  - `main` runs a server with OPA's builtins and the principal `rego4k-server`/`unauthenticated`, and reloads each 30 s.
+  - Not done: the `GET` forms of the Data API and the Query API, the Policy API, the parameters of OPA (`pretty`,
+    `explain`, `metrics`, `provenance`), YAML bodies, decision logs, and signed decisions of the Query API.
 - `packages/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
   the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.
   - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing`. They throw a `SigningException`.
