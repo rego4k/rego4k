@@ -17,24 +17,23 @@ class OpenApiTest {
     private fun authenticated(request: Request) = request.header("Authorization", "Bearer alice")
 
     @Test
-    fun `the description has each route with its bodies, the DSSE envelope and OPA's errors`() {
+    fun `the description has each route with its bodies and OPA's errors`() {
         val response = server(authenticated(Request(GET, "/openapi.json")))
         assertEquals(OK, response.status)
         val paths = (JsonReader.parse(response.bodyString()) as Obj)["paths"] as Obj
         assertEquals(
             listOf(
-                "/health", "/bundles", "/v1/data", "/v1/data/{path}", "/v1/query", "/v1/signed/data", "/v1/signed/data/{path}",
+                "/health", "/bundles", "/v1/data", "/v1/data/{path}", "/v1/query",
                 "/bundles/{name}/v1/data", "/bundles/{name}/v1/data/{path}", "/bundles/{name}/v1/query",
-                "/bundles/{name}/v1/signed/data", "/bundles/{name}/v1/signed/data/{path}",
             ).map(::Str).toSet(),
             paths.keys.toSet(),
         )
-        val signed = (paths["/v1/signed/data/{path}"] as Obj)["post"] as Obj
-        val responses = signed["responses"] as Obj
-        assertEquals(Str("application/vnd.in-toto+json"), example(responses, "200")["payloadType"])
+        val data = (paths["/v1/data/{path}"] as Obj)["post"] as Obj
+        val responses = data["responses"] as Obj
+        assertEquals(Obj.of("result" to Bool.TRUE), example(responses, "200"))
         assertEquals(Str("invalid_parameter"), example(responses, "400")["code"])
         assertEquals(Str("internal_error"), example(responses, "500")["code"])
-        val body = ((signed["requestBody"] as Obj)["content"] as Obj)["application/json"] as Obj
+        val body = ((data["requestBody"] as Obj)["content"] as Obj)["application/json"] as Obj
         assertEquals(Obj.of("input" to Obj.of("user" to Str("alice"))), body["example"])
     }
 

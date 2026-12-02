@@ -1,28 +1,29 @@
 package rego4k.server
 
+import com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo
+import com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage
+import com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
-import com.tngtech.archunit.library.Architectures.layeredArchitecture
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import org.junit.jupiter.api.Test
 
 class PackageDependenciesTest {
-    private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.server")
+    private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.server.opa")
 
     /**
-     * The packages of the module are layers. From the bottom up, the layers are these:
-     * - `api` and `policies`: the requests, responses and errors of OPA's REST API, and the policy that the server hosts.
-     *   They do not know each other.
-     * - `server`: the `DecisionServer` and `main`.
+     * The module `OpaApi` uses the public API of `rego4k-server-core`: `ServerModule`, the hosted bundles (`bundles`) and
+     * the plumbing of the contract (`api`). It does not use `DecisionServer` or `Mount`: the application puts the module
+     * on a server.
      */
     @Test
-    fun `the packages of the module are layers`() {
-        layeredArchitecture().consideringOnlyDependenciesInLayers()
-            .layer("server").definedBy("rego4k.server")
-            .layer("api").definedBy("rego4k.server.api..")
-            .layer("policies").definedBy("rego4k.server.policies..")
-            .whereLayer("server").mayNotBeAccessedByAnyLayer()
-            .whereLayer("api").mayOnlyBeAccessedByLayers("server")
-            .whereLayer("policies").mayOnlyBeAccessedByLayers("server")
+    fun `the module uses the module API, the bundles and the plumbing of the contract`() {
+        classes().that().resideInAPackage("rego4k.server.opa..")
+            .should().onlyDependOnClassesThat(
+                resideOutsideOfPackage("rego4k.server..")
+                    .or(resideInAnyPackage("rego4k.server.opa..", "rego4k.server.api..", "rego4k.server.bundles.."))
+                    .or(equivalentTo(ServerModule::class.java)),
+            )
             .check(module)
     }
 }

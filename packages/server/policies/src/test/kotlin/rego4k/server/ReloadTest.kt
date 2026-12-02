@@ -19,16 +19,17 @@ class ReloadTest {
     fun `the server reads the bundle again when it reloads, and keeps its policy if the new bundle fails`(@TempDir dir: Path) {
         val policy = dir.resolve("authz").createDirectories().resolve("policy.rego")
         policy.writeText("package authz\n\nallow := true\n")
-        val server = TestServers.server(bundle = { Bundle.read(dir) })
+        val bundles = TestServers.bundles { Bundle.read(dir) }
+        val server = TestServers.server(bundles)
         assertEquals("""{"result":true}""", server(request).bodyString())
 
         policy.writeText("package authz\n\nallow := false\n")
         assertEquals("""{"result":true}""", server(request).bodyString())
-        server.reload()
+        bundles.reload()
         assertEquals("""{"result":false}""", server(request).bodyString())
 
         policy.writeText("package authz\n\nallow := \n")
-        assertThrows<RegoException> { server.reload() }
+        assertThrows<RegoException> { bundles.reload() }
         assertEquals("""{"result":false}""", server(request).bodyString())
     }
 }

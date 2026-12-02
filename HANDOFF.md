@@ -252,41 +252,44 @@ The modules are:
   - A decision can name its bundle (`BundleName`, in `rego4k.decisions.bundles`): `"policy": {"sha256": ..., "bundle":
     "billing"}`. `DecisionSigner(..., bundleName = ...)` sets it. The key is optional, so the predicate stays version 2.
   - Not done: the Sigstore bundle format of cosign v3, and a timestamp from a third party.
-- `packages/server` is a group of modules: the decision server. `policies`, `signing`, `debugger` and `all`.
-  `signing` and `all` hold no code yet.
-- `packages/server/policies` (`rego4k-server-policies`): `DecisionServer`, an http4k `HttpHandler` that hosts bundles. It serves
-  `GET /health`, `POST /v1/data/{path}`, `POST /v1/query` and `POST /v1/signed/data/{path}` (the DSSE envelope).
-  - More than one bundle: the default bundle (`DecisionServer.DEFAULT_BUNDLE`, `default`) has OPA's paths. Each bundle
-    has the same API below `/bundles/{name}` (a `BundleName`), so an OPA client with that base URL works. `GET /bundles`
-    lists the name, the revision and the hash of each bundle (a Kondor converter). `HostedBundle` reloads each bundle on
-    its own (`reload(name)`), and a bundle that fails keeps its policy. A signed decision names its bundle.
-- `packages/server/debugger` (`rego4k-server-debugger`) also holds `DecisionServer.withDebugger(path)`. It puts the
-  debugger below a path, behind the authentication filter of the server, with the `Rego` of the server. `GET /debugger/?bundle=...&query=...&input=...`
-  starts it with the modules and the data of a bundle. It is a separate module, so that the server does not get the
-  dependencies of the debugger (kotlinx.html, Datastar, values4k). The page sends each action to a relative path
-  (`api/edit`), so the URL of the page must end with `/`. `DatastarWebDriver` does not resolve a relative URL, so
-  `MountedDebuggerTest` resolves it as a browser does.
-  - The application gives a function that reads the bundle (`reload()` calls it again), the `Rego`, the `SigningKey`
-    and the authentication filter. The filter sets `DecisionServer.principal` (a `RequestKey`). The server does not
-    sign an impure decision unless `signImpure` is true. It signs a decision that read only pure and provided builtins.
-  - The routes are an http4k contract with typed lenses (`api/Lenses.kt`), and `GET /openapi.json` is its OpenAPI 3
-    description. Kondor writes the description and the error body (`api/errors/ErrorBody.kt`, a `JAny` converter).
+- `packages/server`: the decision server, a group of modules. Its README tells how to choose the modules.
+- `packages/server/core` (`rego4k-server-core`): the base, with no routes.
+  - A `DecisionServer(authentication, modules)` has a list of `ServerModule`s: a name, contract routes, and a filter
+    before the contract. All the routes are in one http4k contract, behind the authentication filter, with one
+    `GET /openapi.json`. A filter in front of a `RoutingHttpHandler` runs only after the routing matched, so the
+    contract has the type `HttpHandler` there.
+  - `HostedBundles(rego, default, others)` holds the named bundles. The default bundle (`HostedBundles.DEFAULT`,
+    `default`) has OPA's paths. Each bundle has the same API below `/bundles/{name}` (a `BundleName`), so an OPA client
+    with that base URL works. `reload(name)` reads a bundle again, and a bundle that fails keeps its policy.
+    `HostedPolicy` is the compiled policy and the data of one load of a bundle.
+  - The plumbing of OPA's REST API (`api`): typed lenses, the request bodies, the descriptions of the errors. Kondor
+    writes the OpenAPI description and the error body (`api/errors/ErrorBody.kt`, a `JAny` converter).
   - The bodies with a Rego document stay `Value`s. The lenses read and write them with `JsonReader.parseFirst` and
     `JsonWriter` of core, as OPA does with Go's `json.Decoder`. Kondor's parser has other errors, and it rejects the
     text after the first value, which OPA ignores.
   - A body lens throws OPA's `ApiError`. The `ErrorResponseRenderer` of the contract (`ApiErrors`) gives the response of
     that error, so a malformed body gets OPA's status, code and message, not the error of the contract.
-  - A contract route matches a fixed number of path segments. Thus `DocumentPaths.joined` joins the path of a document
-    into one segment (`authz%2Fallow`) before the contract, and after the authentication filter. The contract matches a
-    route before its filters, so this cannot be a filter of the contract.
-  - The packages are `api` (OPA's request bodies, responses and the lenses), `api.errors` (`ApiError` and its body),
-    `policies` (`HostedPolicy`) and `server`.
+  - A contract route matches a fixed number of path segments. Thus the filter `DocumentPaths.joined(routes)` of a
+    module joins the path of a document into one segment (`authz%2Fallow`) before the contract.
+  - `Mount(prefix, handler)` serves a handler below a path of a host application (`route` for the host's `routes`).
+- `packages/server/policies` (`rego4k-server-policies`): `OpaApi.module(bundles)` (module `policies`) serves
+  `GET /health`, `GET /bundles`, `POST /v1/data/{path}` and `POST /v1/query`.
   - `DataApiOpaTest` compares 33 requests with `opa run --server` on the same bundle: the status, the body, and for an
     error the code, the message and the codes of the errors of Rego. It needs `OPA_BIN` in a worktree.
-  - `main` runs a server with OPA's builtins and the principal `rego4k-server`/`unauthenticated`, and reloads each 30 s.
-  - A request with an other method on a route gets 404, as from any contract. Before the contract, it got 405.
+  - A request with an other method on a route gets 404, as from any contract.
   - Not done: the `GET` forms of the Data API and the Query API, the Policy API, the parameters of OPA (`pretty`,
     `explain`, `metrics`, `provenance`), YAML bodies, decision logs, and signed decisions of the Query API.
+- `packages/server/signing` (`rego4k-server-signing`): `SignedDecisions.module(bundles, signingKey, signImpure)`
+  (module `signing`) serves `POST /v1/signed/data/{path}` (the DSSE envelope), also below `/bundles/{name}`.
+  - The authentication filter sets `SignedDecisions.principal` (a `RequestKey`). The module does not sign an impure
+    decision unless `signImpure` is true. It signs a decision that read only pure and provided builtins.
+  - `Signers` keeps one `DecisionSigner` for each bundle, for the policy that `HostedBundles` gives now.
+- `packages/server/debugger` (`rego4k-server-debugger`) also holds `DebuggerModule.module(bundles, path)` (module
+  `debugger`): the debugger below a path, with the `Rego` of the hosted bundles and `ServerCatalog` as its catalog.
+  The page sends each action to a relative path (`api/edit`), so the URL of the page must end with `/`.
+  `DatastarWebDriver` does not resolve a relative URL, so `DebuggerModuleTest` resolves it as a browser does.
+- `packages/server/all` (`rego4k-server-all`): `main` runs all the modules, with OPA's builtins and the principal
+  `rego4k-server`/`unauthenticated`, and reloads each bundle each 30 s. `--without=<module>` turns a module off.
 - `packages/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
   the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.
   - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing`. They throw a `SigningException`.

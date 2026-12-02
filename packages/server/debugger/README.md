@@ -43,16 +43,13 @@ this for the decision server (see [On the decision server](#on-the-decision-serv
 
 ## On the decision server
 
-`DecisionServer.withDebugger(path)` puts the policy debugger on the decision server of
-[`rego4k-server-policies`](../policies/README.md), below a path. The operator chooses it: a server without this module has no
-debugger.
+`DebuggerModule.module(bundles, path)` is the module `debugger` of the decision server of
+[`rego4k-server-core`](../core/README.md): the debugger below a path. The operator chooses it: a server without this
+module has no debugger.
 
 ```kotlin
-val server = DecisionServer(
-    { Bundle.read(Path.of("bundle")) }, rego, signingKey, authentication,
-    bundles = mapOf(BundleName("billing") to { Bundle.read(Path.of("billing")) }),
-)
-server.withDebugger("/debugger").asServer(SunHttp(8181)).start()
+val bundles = HostedBundles(rego, { Bundle.read(Path.of("bundle")) }, mapOf(BundleName("billing") to { Bundle.read(Path.of("billing")) }))
+DecisionServer(authentication, listOf(OpaApi.module(bundles), DebuggerModule.module(bundles, "/debugger"))).asServer(SunHttp(8181)).start()
 ```
 
 - `GET /debugger/` is the page of the debugger with its example and the catalog of the bundles of the server: the
@@ -62,7 +59,7 @@ server.withDebugger("/debugger").asServer(SunHttp(8181)).start()
   with the files of the bundle `billing` of the server, the query `x := data.billing.allow` and the input
   `{"amount": 5}`. Without a query, the query is the package of the first module. Without an input, the input is the
   first example input of the bundle. A bundle that the server does not have gives 404.
-- The other requests go to the server.
+- The other requests go to the other modules of the server.
 
 The files of a bundle are its modules, its data files and its example inputs. A YAML data file shows as JSON, at the
 same path. The page offers these example inputs, in this order:
@@ -73,12 +70,12 @@ same path. The page offers these example inputs, in this order:
    holds them.
 3. The input that the user writes. A click on an example copies it into the editor of the input.
 
-The debugger uses the `Rego` of the server, with its `RegoCache`. The authentication filter of the server examines each
+The debugger uses the `Rego` of the hosted bundles, with its `RegoCache`. The authentication filter of the server examines each
 request to the debugger too. The debugger keeps no state, so it works with many instances of the server. The debugger
 reads its Datastar client and its stylesheet from the classpath, so it works in any working directory.
 
-`ServerCatalog` is the catalog of the bundles of the server. It uses only the public API of the server:
-`DecisionServer.rego`, `DecisionServer.authentication`, `DecisionServer.bundles()` and `DecisionServer.bundle(name)`.
+`ServerCatalog` is the `BundleCatalog` of the hosted bundles: the name, the revision, the hash and the files of each
+bundle.
 
 ## The screen
 
@@ -416,14 +413,15 @@ WebKit loads the Datastar client as an ES module, Datastar reads the streamed
 responses of `fetch`, the keys start the commands, and a change of a text patches its colours after the debounce. It also writes `build/screenshots/debugger.png`, the source of
 `screenshot.png`. Gradle gets the jars of JavaFX for the platform of the machine from Maven Central.
 
-`MountedDebuggerTest` runs the decision server with the debugger below `/debugger`. It tests the authentication, the
+`DebuggerModuleTest` runs the decision server with the debugger below `/debugger`. It tests the authentication, the
 redirect, the page and `datastar.js`, a page with a bundle of the server, a replay of its query in `DatastarWebDriver`,
 and the errors for a bundle.
 
 ## Dependencies
 
 - [`rego4k-core`](../../core/README.md) (`api`).
-- [`rego4k-server-policies`](../policies/README.md) (`api`), for `DecisionServer.withDebugger`.
+- [`rego4k-server-core`](../core/README.md) (`api`), for `DebuggerModule`.
+- For the tests only: [`rego4k-server-policies`](../policies/README.md), for a server with OPA's API next to the debugger.
 - http4k-core (`org.http4k:http4k-core`, `api`), for the server (`SunHttp`, from the JDK) and the routes.
 - kotlinx.html (`org.jetbrains.kotlinx:kotlinx-html-jvm`, `api`), for the components. It depends only on the Kotlin
   standard library.

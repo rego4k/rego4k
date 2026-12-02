@@ -1,0 +1,35 @@
+package rego4k.server.signing
+
+import rego4k.decisions.Principal
+import rego4k.decisions.Query
+import rego4k.decisions.bundles.BundleName
+import rego4k.decisions.signing.DecisionSigner
+import rego4k.decisions.signing.SignedDecision
+import rego4k.decisions.signing.SigningKey
+import rego4k.server.api.errors.ApiError
+import rego4k.server.bundles.HostedBundles
+import rego4k.server.bundles.HostedPolicy
+import rego4k.values.Value
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The signers of the [bundles], with the [signingKey]. A signer names its bundle in each decision. If
+ * [pure] is true, it does not sign a decision of a query that called an impure builtin.
+ *
+ * A signer holds the compiled policy and the hash of one bundle. Each bundle has the signer of the policy that the
+ * [bundles] give now. After a reload, they give a new policy, and the next decision makes a new signer.
+ */
+internal class Signers(private val bundles: HostedBundles, private val signingKey: SigningKey, private val pure: Boolean) {
+    private class Signer(val policy: HostedPolicy, val signer: DecisionSigner)
+
+    private val signers = ConcurrentHashMap<BundleName, Signer>()
+
+    /** The signed decision of [query] with [input] for [principal], with the bundle with the [name]. */
+    fun sign(name: BundleName, query: Query, input: Value, principal: Principal): SignedDecision {
+        val policy = bundles.policy(name) ?: throw ApiError.noBundle(name)
+        val signer = signers.compute(name) { _, signer ->
+            if (signer?.policy === policy) signer else Signer(policy, DecisionSigner(policy.bundle, bundles.rego, signingKey, pure, name))
+        }!!
+        return signer.signer.sign(query, input, policy.data, principal)
+    }
+}

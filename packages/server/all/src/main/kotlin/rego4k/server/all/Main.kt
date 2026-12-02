@@ -1,0 +1,85 @@
+package rego4k.server.all
+
+import org.http4k.core.Filter
+import org.http4k.core.with
+import org.http4k.server.SunHttp
+import org.http4k.server.asServer
+import rego4k.Rego
+import rego4k.builtins.Builtins
+import rego4k.bundles.Bundle
+import rego4k.caches.RegoCache
+import rego4k.decisions.Key
+import rego4k.decisions.Principal
+import rego4k.decisions.signing.SigningKey
+import rego4k.impure.impure
+import rego4k.provided.provided
+import rego4k.server.DecisionServer
+import rego4k.server.ServerModule
+import rego4k.server.debugger.DebuggerModule
+import rego4k.server.opa.OpaApi
+import rego4k.server.bundles.HostedBundles
+import rego4k.server.signing.SignedDecisions
+import rego4k.signing.algorithms.SignatureAlgorithm
+import rego4k.stdlib.stdlib
+import rego4k.yaml.yaml
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.system.exitProcess
+
+/**
+ * Runs the decision server with all its modules on this computer, to try it. See [Options] for the command line.
+ * - The modules are `policies` (OPA's REST API), `signing` (the signed decisions) and `debugger` (the debugger below
+ *   `/debugger`). `--without=<module>` turns a module off.
+ * - The first bundle is the default bundle. The server reads each bundle again each 30 s. A bundle that fails keeps its policy.
+ * - The builtins are OPA's: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. The server does not sign an impure decision.
+ * - One `Rego` with a `RegoCache` compiles all the bundles.
+ * - The server authenticates nobody. Each signed decision names the principal [UNAUTHENTICATED].
+ *
+ * In production, write a `main` that gives [DecisionServer] the authentication filter of the application.
+ */
+fun main(args: Array<String>) {
+    val options = try {
+        Options.parse(args.toList())
+    } catch (e: IllegalArgumentException) {
+        System.err.println("rego4k-server: ${e.message}\n${Options.USAGE}")
+        exitProcess(2)
+    }
+    val bundles = HostedBundles(
+        Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml, cache = RegoCache(CACHE_BYTES, CACHED_POLICIES)),
+        { read(options.bundle) },
+        options.bundles.mapValues { (_, file) -> { read(file) } },
+    )
+    val reloads = Executors.newSingleThreadScheduledExecutor()
+    for (policy in bundles.policies) {
+        reloads.scheduleWithFixedDelay(
+            { runCatching { bundles.reload(policy.name) }.onFailure { System.err.println("rego4k-server: the bundle ${policy.name} was not reloaded: ${it.message}") } },
+            30, 30, TimeUnit.SECONDS,
+        )
+    }
+    server(options, bundles).asServer(SunHttp(options.port)).start()
+    println("rego4k-server: http://localhost:${options.port}")
+}
+
+/** The server of the [options], with the [bundles], and the principal [UNAUTHENTICATED] for each request. */
+fun server(options: Options, bundles: HostedBundles): DecisionServer {
+    val modules = mapOf<String, () -> ServerModule>(
+        "policies" to { OpaApi.module(bundles) },
+        "signing" to { SignedDecisions.module(bundles, signingKey(options.signing!!)) },
+        "debugger" to { DebuggerModule.module(bundles) },
+    )
+    val authentication = Filter { next -> { request -> next(request.with(SignedDecisions.principal of UNAUTHENTICATED)) } }
+    return DecisionServer(authentication, Options.MODULES.filter { it !in options.without }.map { modules.getValue(it)() })
+}
+
+private fun signingKey(signing: Options.Signing) =
+    SigningKey("rego4k-server", Key(signing.key.readText(), SignatureAlgorithm.of(signing.algorithm)), signing.chain.readText())
+
+/** The principal of each request to the server of [main], which authenticates nobody. */
+private val UNAUTHENTICATED = Principal("rego4k-server", "unauthenticated")
+
+private const val CACHE_BYTES = 64L * 1024 * 1024
+private const val CACHED_POLICIES = 256
+
+/** The bundle in [file]: a directory or a `.tar.gz` file. */
+private fun read(file: File): Bundle = if (file.isDirectory) Bundle.read(file.toPath()) else file.inputStream().use { Bundle.read(it) }

@@ -1,0 +1,74 @@
+package rego4k.server.signing
+
+import org.http4k.contract.bindContract
+import org.http4k.contract.div
+import org.http4k.contract.meta
+import org.http4k.core.Method.POST
+import org.http4k.core.Request
+import org.http4k.core.Response
+import org.http4k.core.Status.Companion.BAD_REQUEST
+import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
+import org.http4k.core.Status.Companion.OK
+import org.http4k.core.with
+import org.http4k.lens.RequestKey
+import rego4k.decisions.Principal
+import rego4k.decisions.Query
+import rego4k.decisions.bundles.BundleName
+import rego4k.decisions.errors.DecisionException
+import rego4k.decisions.signing.SigningKey
+import rego4k.server.ServerModule
+import rego4k.server.api.DocumentPaths
+import rego4k.server.api.bundleName
+import rego4k.server.api.dataRequest
+import rego4k.server.api.documentPath
+import rego4k.server.api.errors.ApiError
+import rego4k.server.bundles.HostedBundles
+
+/**
+ * The module `signing`: signed decisions for the bundles of a [HostedBundles].
+ *
+ * `POST /v1/signed/data/{path}` (and `POST /v1/signed/data`) takes the body of the Data API, and gives a signed
+ * decision: a DSSE envelope with an in-toto Statement (see `Decision`). The decision names the [principal] of the
+ * request and the bundle. `/bundles/{name}/v1/signed/data/{path}` is the same route for the bundle with the name.
+ */
+object SignedDecisions {
+    /**
+     * The security principal of the system that sent a request. The authentication filter of the application sets
+     * it on each request that it accepts, for example `request.with(SignedDecisions.principal of Principal(iss, sub))`.
+     * The module trusts the principal that the filter sets.
+     */
+    @JvmField
+    val principal = RequestKey.optional<Principal>("rego4k.principal")
+
+    /**
+     * The module that signs the decisions of the [bundles] with the [signingKey]. If [signImpure] is
+     * false, it does not sign a decision whose query called an impure builtin, because nobody can reproduce it.
+     */
+    fun module(bundles: HostedBundles, signingKey: SigningKey, signImpure: Boolean = false): ServerModule =
+        ServerModule("signing", Routes(Signers(bundles, signingKey, pure = !signImpure)).routes, DocumentPaths.joined("/v1/signed/data"))
+
+    private class Routes(private val signers: Signers) {
+        val routes = listOf(
+            "/v1/signed/data" meta { describeSigned() } bindContract POST to { request: Request -> signed(HostedBundles.DEFAULT, request, "") },
+            "/v1/signed/data" / documentPath meta { describeSigned() } bindContract POST to { path -> { request -> signed(HostedBundles.DEFAULT, request, path) } },
+            // A fixed part of a path is a parameter of the function.
+            "/bundles" / bundleName / "v1" / "signed" / "data" meta { describeSigned() } bindContract POST to
+                { name, _, _, _ -> { request -> signed(name, request, "") } },
+            "/bundles" / bundleName / "v1" / "signed" / "data" / documentPath meta { describeSigned() } bindContract POST to
+                { name, _, _, _, path -> { request -> signed(name, request, path) } },
+        )
+
+        private fun signed(name: BundleName, request: Request, path: String): Response {
+            val input = dataRequest(request).input
+                ?: throw ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, "the request has no input, and a signed decision needs one")
+            val principal = principal(request)
+                ?: throw ApiError(INTERNAL_SERVER_ERROR, ApiError.INTERNAL, "the authentication filter gave the request no principal")
+            val signed = try {
+                signers.sign(name, Query.Entrypoint(path), input, principal)
+            } catch (e: DecisionException) {
+                throw ApiError(INTERNAL_SERVER_ERROR, ApiError.INTERNAL, e.message)
+            }
+            return Response(OK).with(envelope of signed.envelope)
+        }
+    }
+}

@@ -199,16 +199,23 @@ rego4k.decisions            `Decision`, `DecisionVerifier`, `Trust`, `Key`, `Pri
 rego4k.decisions.signing    `DecisionSigner`, `SigningKey`, `SignedDecision` and `Decision.reproduce`
 ```
 
-[`server/policies`](server/policies/README.md): a decision server with OPA's REST API and signed decisions.
+[`server/core`](server/core/README.md): the base of the decision server: its modules, its bundles and the plumbing of the API.
 ```text
-rego4k.server               `DecisionServer`: the contract of the routes of the bundles, with OpenAPI, and `main`
-├── policies                `HostedBundle` and `HostedPolicy`: a named bundle, its compiled policy, its data and the signer
-└── api                     OPA's REST API: the typed lenses of the contract, the bodies and the list of the bundles
-    └── errors              `ApiError` and its body, with OPA's codes and messages
+rego4k.server               `DecisionServer`: one contract with the routes of its `ServerModule`s, with OpenAPI
+├── api                     The plumbing of OPA's REST API: the typed lenses, the request bodies and the descriptions of errors
+│   └── errors              `ApiError` and its body, with OPA's codes and messages
+├── bundles                 `HostedBundles`: the named bundles, their reloads, and the compiled policy and data of each
+└── mounts                  `Mount`: a handler below a path of a host application
 ```
 
-[`server/signing`](server/signing/README.md): the signed decisions of the decision server. Now it holds no code.
+[`server/policies`](server/policies/README.md): OPA's REST API for the bundles of a decision server.
 ```text
+rego4k.server.opa           `OpaApi`: the module with the Data API, the Query API, `/health` and `GET /bundles`
+```
+
+[`server/signing`](server/signing/README.md): the signed decisions of the decision server.
+```text
+rego4k.server.signing       `SignedDecisions`: the module with the signed decisions, and the signer of each bundle
 ```
 
 [`server/debugger`](server/debugger/README.md): a policy debugger in the browser, alone or on the decision server.
@@ -224,11 +231,12 @@ rego4k.debugger             `main`: it starts the debugger with the builtins of 
 ├── signals                 `Signals`: all the state of the page, as Datastar signals, and their files and JSON
 ├── replays                 `Replay`: an evaluation to a step, with the recorded provided values and impure calls
 └── recordings              `Recording` and `Snapshot`: the state of an evaluation, from its trace events
-rego4k.server.debugger      `DecisionServer.withDebugger`: the debugger, with the bundles of the server as its catalog
+rego4k.server.debugger      `DebuggerModule`: the debugger below a path of the server, with the bundles as its catalog
 ```
 
-[`server/all`](server/all/README.md): the default decision server, with all the modules. Now it holds no code.
+[`server/all`](server/all/README.md): the default decision server, with all the modules.
 ```text
+rego4k.server.all           `main`: the server with the modules that its command line does not turn off
 ```
 
 [`http4k`](http4k/README.md): rego4k and http4k.

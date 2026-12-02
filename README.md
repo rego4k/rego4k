@@ -114,7 +114,7 @@ A pure `Rego` accepts pure and provided builtins, and rejects each impure builti
 
 [`rego4k-decisions-signing`](packages/decisions/signing/README.md) signs the output of a query with the hashes of the
 policy, the input and the data, as an in-toto statement that cosign can verify. A verifier can evaluate the query again
-with the same provided values. [`rego4k-server-policies`](packages/server/policies/README.md) is a server, like OPA's, that signs each decision
+with the same provided values. [`rego4k-server-signing`](packages/server/signing/README.md) adds to the server, like OPA's, a route that signs each decision
 for the principal of the caller. Another system verifies it with only the certificate of an authority. The caller
 does not know the provided values before the query, so each signed decision gives them, and the signature covers them.
 The plain Data API of the server gives them with `provided=true`.
@@ -150,12 +150,13 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
 | [`packages/decisions/verification`](packages/decisions/verification/README.md) | `rego4k-decisions-verification` | The verification of a signed decision by its signature, for a system that receives decisions. No engine, bundles or builtins. |
 | [`packages/decisions/signing`](packages/decisions/signing/README.md) | `rego4k-decisions-signing` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by a new evaluation. |
-| [`packages/server/policies`](packages/server/policies/README.md) | `rego4k-server-policies` | A decision server on http4k: OPA's Data API, Query API and health check for a bundle, and decisions signed with a key and its certificate chain. Each signed decision names the principal that the authentication filter of the application gives. |
+| [`packages/server/core`](packages/server/core/README.md) | `rego4k-server-core` | The base of the decision server on http4k: `DecisionServer` and its modules, the hosted bundles, and the plumbing of OPA's REST API. See [`packages/server`](packages/server/README.md). |
+| [`packages/server/policies`](packages/server/policies/README.md) | `rego4k-server-policies` | OPA's Data API, Query API and health check for the bundles of the server. |
 | [`packages/formatter`](packages/formatter/README.md) | `rego4k-formatter` | A formatter for Rego v1 modules. Its output is the output of `opa fmt` of OPA 1.23.0, byte for byte. |
 | [`packages/lsp`](packages/lsp/README.md) | `rego4k-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover, the outline and formatting. |
 | [`packages/server/debugger`](packages/server/debugger/README.md) | `rego4k-server-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :server-debugger:run`. It can also run on the decision server, below a path such as `/debugger`, behind its authentication filter, with the bundles of the server. |
-| [`packages/server/signing`](packages/server/signing/README.md) | `rego4k-server-signing` | The signed decisions of the decision server. Now it holds no code. |
-| [`packages/server/all`](packages/server/all/README.md) | `rego4k-server-all` | The default decision server, with all the modules of the server. Now it holds no code. |
+| [`packages/server/signing`](packages/server/signing/README.md) | `rego4k-server-signing` | The signed decisions of the decision server, with a key and its certificate chain. Each signed decision names the principal that the authentication filter of the application gives. |
+| [`packages/server/all`](packages/server/all/README.md) | `rego4k-server-all` | The default decision server: its `main` runs all the modules of the server. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | [`verification/fuzz`](verification/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
 | `verification/unused-code` | | The check that fails the build if a declaration has no use. |

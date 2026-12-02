@@ -1,0 +1,73 @@
+package rego4k.server.signing
+
+import org.http4k.core.Filter
+import org.http4k.core.Response
+import org.http4k.core.Status.Companion.UNAUTHORIZED
+import org.http4k.core.with
+import rego4k.Rego
+import rego4k.builtins.Builtins
+import rego4k.bundles.Bundle
+import rego4k.caches.RegoCache
+import rego4k.decisions.Key
+import rego4k.decisions.Principal
+import rego4k.decisions.bundles.BundleName
+import rego4k.decisions.signing.SigningKey
+import rego4k.impure.impure
+import rego4k.provided.provided
+import rego4k.server.DecisionServer
+import rego4k.server.opa.OpaApi
+import rego4k.server.bundles.HostedBundles
+import rego4k.signing.algorithms.SignatureAlgorithm
+import rego4k.stdlib.stdlib
+import java.io.File
+import java.nio.file.Path
+import java.time.Instant
+import java.time.InstantSource
+
+/** The bundle, the keys and the authentication filter of the tests of the signed decisions. */
+object SigningServers {
+    /** The bundle of the tests of `rego4k-server-policies`. */
+    val bundle: Path = Path.of("../policies/src/test/kotlin/rego4k/server/bundle")
+
+    /** The timestamp of each query of the tests. */
+    val timestamp: Instant = Instant.parse("2026-12-01T10:00:00Z")
+
+    /** The issuer of the principals that [authentication] gives. */
+    const val ISSUER = "https://login.example.com"
+
+    /**
+     * The authentication filter of a test application. The bearer token is the name of the user. A request with no
+     * token gets 401, and the server does not see it.
+     */
+    val authentication = Filter { next ->
+        { request ->
+            val user = request.header("Authorization")?.removePrefix("Bearer ")
+            if (user == null) Response(UNAUTHORIZED) else next(request.with(SignedDecisions.principal of Principal(ISSUER, user)))
+        }
+    }
+
+    /**
+     * The text of a certificate or a key that `make-certificates.sh` of `rego4k-decisions-verification` made with
+     * openssl. `root.pem` issued `intermediate.pem`, and `intermediate.pem` issued the leaf certificates.
+     */
+    fun certificate(name: String): String = File("../../decisions/verification/src/test/kotlin/rego4k/decisions/certificates/$name").readText()
+
+    /** The signing key of the leaf certificate [leaf], with its chain. */
+    fun signingKey(leaf: String = "leaf") =
+        SigningKey("decisions", Key(certificate("$leaf.key"), SignatureAlgorithm.ES256), certificate("$leaf.pem") + certificate("intermediate.pem"))
+
+    /** A bundles with the [bundle] as the default bundle and the [others], with OPA's builtins and the [timestamp]. */
+    fun bundles(others: Map<BundleName, () -> Bundle> = emptyMap()) = HostedBundles(
+        Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, timestamps = InstantSource.fixed(timestamp), cache = RegoCache()),
+        { Bundle.read(bundle) },
+        others,
+    )
+
+    /** A server with OPA's REST API and the signed decisions of the [bundles]. */
+    fun server(
+        bundles: HostedBundles = bundles(),
+        signingKey: SigningKey = signingKey(),
+        authentication: Filter = this.authentication,
+        signImpure: Boolean = false,
+    ) = DecisionServer(authentication, listOf(OpaApi.module(bundles), SignedDecisions.module(bundles, signingKey, signImpure)))
+}

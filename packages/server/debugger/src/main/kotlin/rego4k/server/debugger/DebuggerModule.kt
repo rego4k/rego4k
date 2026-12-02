@@ -1,0 +1,26 @@
+package rego4k.server.debugger
+
+import org.http4k.core.Filter
+import rego4k.debugger.server.Debugger
+import rego4k.server.ServerModule
+import rego4k.server.bundles.HostedBundles
+import rego4k.server.mounts.Mount
+
+/**
+ * The module `debugger`: the policy debugger below a path of the server, for example `/debugger`. The debugger is
+ * behind the authentication filter of the server, and it uses the `Rego` of the [HostedBundles], with its `RegoCache`.
+ * Its catalog is the hosted bundles (see [ServerCatalog]).
+ * - `GET /debugger/` is the page of the debugger with its example and the catalog. `GET /debugger` redirects to it,
+ *   because the page sends each action to a path relative to its own URL.
+ * - `GET /debugger/?bundle=billing&query=data.billing.allow&input={"amount": 5}` is the page with the files of the
+ *   bundle `billing`, the query and the input (see `Debugger`). If the server has no such bundle, the response is 404.
+ *
+ * The debugger keeps no state, so this works with many instances of the server.
+ */
+object DebuggerModule {
+    /** The module with the debugger of the [bundles] below the [path]. */
+    fun module(bundles: HostedBundles, path: String = "/debugger"): ServerModule {
+        val mount = Mount(path, Debugger(bundles.rego, catalog = ServerCatalog(bundles)))
+        return ServerModule("debugger", emptyList(), Filter { next -> { request -> if (mount.contains(request)) mount(request) else next(request) } })
+    }
+}

@@ -2,7 +2,7 @@ plugins { id("debugger") }
 
 dependencies {
     api(project(":core"))
-    api(project(":server-policies"))
+    api(project(":server-core"))
     api(libs.http4k.core)
     api(libs.kotlinx.html)
     implementation(libs.http4k.web.datastar)
@@ -14,6 +14,7 @@ dependencies {
     implementation(project(":builtins-yaml"))
 
     testImplementation(project(":http4k"))
+    testImplementation(project(":server-policies"))
     testImplementation(libs.http4k.testing.webdriver.datastar)
     testImplementation(libs.archunit)
     testImplementation(libs.snakeyaml.engine)

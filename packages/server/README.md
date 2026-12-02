@@ -1,11 +1,79 @@
 # server
 
 The decision server: an http4k server that hosts the policies of bundles, as OPA's server does. The server is a group
-of modules, so that an operator gets only the code and the dependencies of the parts that they use.
+of modules. An operator chooses the modules by the dependencies of the application, so the application gets only the
+code and the dependencies of the parts that it uses.
 
 | Module | Artifact | What it holds |
 |---|---|---|
-| [`policies`](policies/README.md) | `rego4k-server-policies` | The base of the server: the bundles, OPA's REST API and the signed decisions. |
-| [`signing`](signing/README.md) | `rego4k-server-signing` | The signed decisions. Now they are in `policies`. |
-| [`debugger`](debugger/README.md) | `rego4k-server-debugger` | The policy debugger, alone or on the server below a path. |
-| [`all`](all/README.md) | `rego4k-server-all` | The default server, with all the modules. |
+| [`core`](core/README.md) | `rego4k-server-core` | The base: `DecisionServer`, `ServerModule`, `HostedBundles` (the named bundles and their reloads), the plumbing of OPA's REST API (lenses, bodies, errors, OpenAPI with Kondor) and `Mount`. No routes. |
+| [`policies`](policies/README.md) | `rego4k-server-policies` | The module `OpaApi`: OPA's Data API and Query API, `/health` and `GET /bundles`. |
+| [`signing`](signing/README.md) | `rego4k-server-signing` | The module `SignedDecisions`: `/v1/signed/data/...` and the same routes below `/bundles/{name}`. |
+| [`debugger`](debugger/README.md) | `rego4k-server-debugger` | The policy debugger in the browser. It runs alone, or as the module `DebuggerModule` below a path of the server. |
+| [`all`](all/README.md) | `rego4k-server-all` | The default server: its `main` runs all the modules. |
+
+## The modules of a server
+
+A `DecisionServer` has an authentication filter and a list of `ServerModule`s. A `ServerModule` has a name, the
+routes that it adds to the one http4k contract of the server, and a filter that sees each request before the contract.
+
+```kotlin
+val bundles = HostedBundles(rego, { Bundle.read(Path.of("bundle")) }, mapOf(BundleName("billing") to { Bundle.read(Path.of("billing")) }))
+val server = DecisionServer(
+    authentication,
+    listOf(
+        OpaApi.module(bundles),                          // rego4k-server-policies
+        SignedDecisions.module(bundles, signingKey),     // rego4k-server-signing
+        DebuggerModule.module(bundles, "/debugger"),     // rego4k-server-debugger
+    ),
+)
+server.asServer(SunHttp(8181)).start()
+```
+
+- The authentication filter wraps the routes of each module, and `GET /openapi.json`. The server does not
+  authenticate a request itself. For a signed decision, the filter sets `SignedDecisions.principal`.
+- `GET /openapi.json` describes the routes of all the modules. The routes of the debugger are not in the contract of
+  the server. The debugger has its own description below its path.
+- All the modules use one `HostedBundles`, so they see the same bundles and the same `Rego` with its `RegoCache`.
+  `bundles.reload(name)` reads a bundle again.
+- To write a module, make a `ServerModule` with contract routes. Use the lenses, the bodies and `ApiError` of
+  `rego4k.server.api`. A route that throws an `ApiError` or a `RegoException` gets OPA's error body.
+- The routes start at `/`. To serve the server below a path of a host application, use `Mount`:
+
+```kotlin
+val application = hostFilter.then(routes("/home" bind GET to home, Mount("/tools/policies/opa", server).route))
+```
+
+## Choose the modules
+
+Choose the modules with the dependencies of the application:
+- Only OPA's REST API: depend on `rego4k-server-policies`. Give the server `OpaApi.module(bundles)`.
+- With signed decisions: also depend on `rego4k-server-signing`, and add `SignedDecisions.module(bundles, signingKey)`.
+- With the debugger: also depend on `rego4k-server-debugger`, and add `DebuggerModule.module(bundles)`.
+- All the modules: depend on `rego4k-server-all`.
+
+## Run the default server
+
+The `main` of `rego4k-server-all` runs all the modules. Gradle runs it in the directory of the module, so give
+absolute paths.
+
+```sh
+./gradlew :server-all:run --args="--key=/path/leaf.key --chain=/path/chain.pem --algorithm=ES256 /path/bundle.tar.gz 8181"
+./gradlew :server-all:run --args="--without=signing --without=debugger /path/bundle 8181 billing=/path/billing.tar.gz"
+```
+
+The command line is `rego4k-server [--without=<module>]... [--key=<PEM> --chain=<PEM> --algorithm=<algorithm>]
+<bundle> <port> [<name>=<bundle> ...]`. See [`all`](all/README.md).
+
+## Dependencies
+
+The external dependencies at run time, from `./gradlew :<module>:dependencies --configuration runtimeClasspath`. Each
+module also has the external dependencies of the modules that it depends on.
+
+| Module | External dependencies |
+|---|---|
+| `core` | parser4k and tuples4k (`dev.forkhandles`, through `rego4k-core`), `http4k-core`, `http4k-api-openapi` (with `http4k-api-jsonschema`, `http4k-format-core`, `http4k-realtime-core` and `http4k-security-core`), `http4k-format-kondor-json` (with `kondor-core` and `kondor-outcome`), and the Kotlin standard library. |
+| `policies` | No other external dependencies. |
+| `signing` | No other external dependencies. `rego4k-decisions-signing` uses only the JDK. |
+| `debugger` | `kotlinx-html-jvm`, `http4k-web-datastar` (with `values4k`), and `snakeyaml-engine` (through `rego4k-builtins-yaml`, for the builtins of its `main`). |
+| `all` | No other external dependencies. |
