@@ -93,6 +93,18 @@ internal class Grammar(val file: String, private val source: String) {
      */
     fun hasScannerError(offset: Int) = offset == illegalToken?.first || scannerErrors(src, offset).any { it != "illegal token" }
 
+    /**
+     * The errors that OPA's parser records without a stop, in the order of the parse: the offset and the message of each.
+     * For example, OPA records "illegal ref (head cannot be number)" for `1[0]`, and its parse continues after the ref.
+     * The parse error has these errors before its other errors ([parseAll]).
+     */
+    private var recorded = LinkedHashMap<Int, String>()
+
+    /** Records OPA's error [message] at [offset]. The parse continues (see [recorded]). */
+    fun recordError(offset: Int, message: String) {
+        recorded.putIfAbsent(offset, message)
+    }
+
     /** The number of failures at [furthest]. [noted] uses it to find if a part failed at [furthest]. */
     private var furthestFailures = 0
 
@@ -245,7 +257,7 @@ internal class Grammar(val file: String, private val source: String) {
      * the [enclosedTerms] that [parse] read, because an output from the cache does not record the failures of its parse again.
      */
     fun <T> speculative(termsFailed: () -> Boolean = { true }, parse: () -> T?): T? {
-        val saved = Failure(furthest, furthestExpected, furthestMessage, notes.toList(), firstNoteFromPart, partEndedAtError, errorKept)
+        val saved = Failure(furthest, furthestExpected, furthestMessage, notes.toList(), firstNoteFromPart, partEndedAtError, errorKept, LinkedHashMap(recorded))
         return parse() ?: null.also {
             if (termsFailed()) enclosedTerms.clear()
             furthest = saved.offset
@@ -256,6 +268,7 @@ internal class Grammar(val file: String, private val source: String) {
             firstNoteFromPart = saved.firstNoteFromPart
             partEndedAtError = saved.partEnded
             errorKept = saved.kept
+            recorded = saved.recorded
         }
     }
 
@@ -268,6 +281,7 @@ internal class Grammar(val file: String, private val source: String) {
         val firstNoteFromPart: Boolean,
         val partEnded: Boolean,
         val kept: Boolean,
+        val recorded: LinkedHashMap<Int, String>,
     )
 
     /**
@@ -307,14 +321,26 @@ internal class Grammar(val file: String, private val source: String) {
      * Parses all of the source text with [parser]. Whitespace and comments can come before and after it.
      * As in OPA, a byte-order mark can start the text. A null character, or a byte-order mark at a different place, makes
      * the token that OPA's scanner reads it in an illegal token (see [illegalToken]).
+     * If the parse has [recorded] errors, the parse error starts with them, also if the parse does not fail.
      */
     fun <T> parseAll(parser: Parser<T>): T {
-        val out = inOrder(space, parser, space).parse(Input(src, if (src.startsWith('﻿')) 1 else 0))
-        if (out == null || out.nextInput.offset < src.length || errorKept) {
-            throw failure(if (errorKept) furthest else maxOf(furthest, out?.nextInput?.offset ?: 0))
+        val out = try {
+            inOrder(space, parser, space).parse(Input(src, if (src.startsWith('﻿')) 1 else 0))
+        } catch (e: RegoException) {
+            throw afterRecordedErrors(e.errors)
         }
+        if (out == null || out.nextInput.offset < src.length || errorKept) {
+            throw afterRecordedErrors(failure(if (errorKept) furthest else maxOf(furthest, out?.nextInput?.offset ?: 0)).errors)
+        }
+        if (recorded.isNotEmpty()) throw afterRecordedErrors(emptyList())
         val (_, result, _) = out.payload
         return result
+    }
+
+    /** The [recorded] errors, and then the [errors], as one exception. One of them must have an error. */
+    private fun afterRecordedErrors(errors: List<RegoException>): RegoException {
+        val all = recorded.map { (offset, message) -> error(offset, message) } + errors
+        return all.first().with(all.drop(1))
     }
 
     /** OPA's first error of a part that failed: the first error of [failure] at [furthest]. */

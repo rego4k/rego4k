@@ -577,18 +577,21 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     - A null character, or a byte-order mark after the start, makes the token that OPA's scanner reads it in an illegal
       token (`Grammar.illegalToken`). The parsers read a copy of the source text in which no parser reads the first
       character of that token. The errors give the original text.
+    - OPA records some errors, and its parse continues, for example "illegal ref (head cannot be number)" for `1[0]`.
+      `Grammar.recordError` keeps such an error. The parse error starts with the recorded errors, in the order of the
+      parse, also if the parse does not fail after them.
     - If the operand of a binary operator fails, OPA keeps the error, and the term is the first operand. The parse
       continues at the token of the error (`Grammar.keepError`). After it, no failure goes further.
     - A template string gives only the first error of its expression (`Grammar.firstError`), as OPA does.
     - `Grammar.speculative` forgets the failures of a form that OPA tries and does not keep, for example braces after
       `if` that do not hold a set, or `, v in xs` after a term.
   - `ParseModuleMessagesTest` mutates each module of the conformance suite one time, and compares the message of
-    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (59 of 2513 modules). The
+    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (52 of 2513 modules). The
     test needs the opa binary. On 14520 sources (the modules and queries of the suite, and 12000 mutations of them),
-    rego4k gives OPA's message for 14205 (97.8%). The largest groups of differences that remain:
+    rego4k gives OPA's message for 14230 (98.0%). The largest groups of differences that remain:
     - The notes of sets and calls ("non-terminated set", `expected "," or ")"`) in some places.
-    - A second error after an error that OPA keeps, for example "illegal ref (head cannot be number)" and then the
-      error of the call after it.
+    - After a recorded error, OPA stops at the next statement that is not a rule, and gives no error for it.
+      rego4k continues, and can give one more error.
     A module without `package` is "empty module" or "package expected", but a parse error of its statements comes first.
     As in OPA, a `-` after a package or an import is "unexpected minus token" (`endedBeforeMinus`), also on a later line.
     As in OPA's `parseModule`, a body or a second `package` can be a statement (`Misplaced` in `Module.kt`). After the

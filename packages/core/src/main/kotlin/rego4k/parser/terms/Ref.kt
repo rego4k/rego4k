@@ -30,6 +30,7 @@ import rego4k.parser.grammar.token
  * For example `input.users[0].name` and `count(xs)`. No whitespace can come before a suffix.
  * As in OPA, a `.`, a `[` or a `(` after the term starts a suffix, and the term fails if the suffix fails.
  * `set()` is the empty set. As in OPA, a scalar or a template string cannot have suffixes: `null.a` is a parse error.
+ * OPA records this error, and its parse continues with the suffixes ([Grammar.recordError]).
  */
 internal val Grammar.postfixTerm: Parser<Term> by parser {
     Parser { input ->
@@ -37,7 +38,7 @@ internal val Grammar.postfixTerm: Parser<Term> by parser {
         var t = p.payload
         var cur = p.nextInput
         if ((t is Scalar || t is TemplateString) && src.getOrNull(cur.offset)?.let { it in ".[(" } == true)
-            return@Parser failWith(input.offset, "illegal ref (head cannot be ${t.typeName})")
+            recordError(input.offset, "illegal ref (head cannot be ${t.typeName})")
         while (true) {
             val s = suffix.parse(cur) ?: if (src.getOrNull(cur.offset)?.let { it in ".[(" } == true) return@Parser null else break
             t = when (val sx = s.payload) {
