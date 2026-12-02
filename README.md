@@ -32,12 +32,14 @@ make it.
 To show it, do these steps:
 1. Run `./gradlew :debugger:runExample`. It opens the page in your browser, with an example policy: the rule `allow`
    reads the roles of the user, and the rule `deny` reads the price of each item.
-2. Press Ctrl+Enter to start a session of the query `data.app`.
+2. Press Ctrl+Enter (or click **Debug**) to start a replay of the query `data.app`.
 3. Press F11 a few times. The code view marks each step. At `some role in input.user.roles`, the Input panel
    highlights `input.user.roles[0]`, and the Bindings panel shows `role`.
 4. Click the line number of `item.price > 100` (line 12) to set a breakpoint, then press F8. The debugger stops for
    each item, and the Input panel highlights `input.items[0].price`, then `input.items[1].price`.
 5. Press F8 again. The Output panel shows `deny` as it grows: `"item b costs too much"`.
+6. Click **Step back**. Each step evaluates the query again from the start, so the server keeps no state, and a step
+   back is as cheap as a step forward.
 
 The first start compiles the modules, so it can take a minute. After that, the page opens in about 3 s.
 
@@ -70,6 +72,13 @@ minimum, so that it causes few alerts:
     Kotlin. `rego4k-http4k` converts the JSON of http4k to values, and sends `http.send` to an `HttpHandler`. The
     decision server and the debugger are web servers. We chose http4k because it has few dependencies and a very good
     record of CVEs.
+  - `rego4k-debugger` also uses these modules of http4k: `http4k-web-datastar` (the events of
+    [Datastar](https://data-star.dev)), `http4k-api-openapi` (the typed routes and their OpenAPI description) and
+    `http4k-format-argo` (the JSON of that description). They bring only small modules of http4k, `values4k` and
+    [Argo](https://argo.sourceforge.net), a JSON library in one jar with no dependencies. We did not use Jackson, which
+    has many modules and a long record of CVEs. The debugger renders its HTML with
+    [kotlinx.html](https://github.com/Kotlin/kotlinx.html), which depends only on the Kotlin standard library. It
+    serves the Datastar client (one JavaScript file, MIT licence) from its own module, and it has no other JavaScript.
   - `rego4k-lsp`: [lsp4j](https://github.com/eclipse-lsp4j/lsp4j), the Eclipse implementation of the Language Server
     Protocol for Java. It reads and writes the JSON-RPC messages between the editor and the language server, so that
     rego4k-lsp holds only the Rego part.

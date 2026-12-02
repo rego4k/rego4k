@@ -303,27 +303,39 @@ The modules are:
   - `OpaModulesTest` opens the modules of each OPA case. Each case must have no diagnostics, and no request may fail. A
     module whose tests have a name that starts with `Opa` (`Opa*Test.kt`) downloads the suite (`fetchOpaTests`).
 - `packages/debugger` (`rego4k-debugger`): A policy debugger in the browser. See its README. `./gradlew :debugger:run`
-  starts it on http://localhost:8181 (convention plugin `debugger`).
+  starts it on http://localhost:8181 (convention plugin `debugger`). `./gradlew :debugger:runExample` opens the example.
+  - **No state in the server (user decision, 2026-12-02):** sessions do not work with a server that scales
+    horizontally. All the state is in the Datastar signals of the page (`signals/Signals.kt`): the modules, the query,
+    the documents, the breakpoints, the current step and the recorded values. Each action sends all the signals.
+  - `replays/`: each request evaluates the query again from the start (`Replay`). A tracer counts the steps, and stops
+    the evaluation with an exception (`Paused`) at the step of the command. `Recorded.record` evaluates the query to
+    its end one time at the start, with no tracer. It records the time, the local zone, the runtime and the version
+    of the zone data, and the result or the builtin error of each impure call, through `ImpureCalls` of core
+    (`Prepared.result(impureCalls = ...)`). Each replay gives these again, so it gives the same steps.
+  - `main` makes one `Rego` with a `RegoCache`. Make one `Rego` for all the requests, never one for each request.
   - `recordings/`: the state of an evaluation from its trace (`Recording`): the bindings, the last read (`LastRead`),
-    and the output document. `DocumentIndex.examined` finds the part of the input or the data that a read examines, by
-    the identity of the values. For a value that the policy made (`object.union`, `with input as`), it finds the first
-    part on the path of the read that is a part of the documents, or no part.
-  - `sessions/Session.kt`: the evaluation runs on a thread of its own. The tracer pauses it at a step: it gives a
-    `Snapshot` to the waiting HTTP request, and waits for the next `Command` in a blocking queue. `Session.stop` does
-    not wait: the tracer stops the evaluation at its next step. `Sessions` holds one session for each tab of a browser,
-    by id, with a limit (16 in `Main.kt`) and a time without requests (30 minutes) after which it stops a session.
-  - `server/`: the API (`POST /api/sessions`, `POST /api/sessions/{id}/commands`, `PUT /api/sessions/{id}/breakpoints`),
-    with JSON from `JsonReader` and `JsonWriter`. `pages/`: the page (plain HTML, CSS and JavaScript), read by path. The
-    page shows the query in a `Query` tab, and the rules that the rule index skips at an `Index` step.
-  - `DebuggerTest` tests the API with the server in memory. `PageTest` loads the page from the real server in a headless
-    browser (`Browser`): the WebKit engine of JavaFX (`WebView`) on Monocle, the headless platform of JavaFX. The jars of
-    JavaFX come from Maven Central, with the native libraries of each platform. The convention plugin `debugger` selects the
-    platform. The container has no Chromium and no Firefox, and it cannot download them: only Maven Central and the npm
-    registry are reachable, and the container has no libraries of X11, GTK or NSS.
+    the last location and the output document. `DocumentIndex.examined` finds the part of the input or the data that a
+    read examines, by the identity of the values. For a value that the policy made (`object.union`, `with input as`),
+    it finds the first part on the path of the read that is a part of the documents, or no part.
+  - `models/`, `components/` and `pages/`: the page is HTML from kotlinx.html. `DebuggerComponents` has one function
+    for each part, with a typed model of the part. `DefaultComponents` is the default look, with `debugger.css`. The
+    server puts the layout in the element `debugger`, and each response replaces it. `on(action)` and `bind(field)`
+    write the Datastar attributes, so a custom component cannot break the protocol.
+  - `server/`: an http4k contract with typed lenses (`Lenses.kt`) and `/openapi.json` (OpenAPI 3 with Argo, which has
+    no dependencies). Each response is a stream of `datastar-patch-signals` and `datastar-patch-elements`. The server
+    serves the Datastar client 1.0.5 (`server/datastar.js`, MIT licence, SHA-256 in `DebuggerTest`).
+  - `PageTest`, `ReplayTest` and `ComponentsTest` use `DatastarWebDriver` (`http4k-testing-webdriver-datastar`): the
+    page in memory, in the same process. It runs the Datastar attributes but no JavaScript, so it cannot press a key.
+    Each key has a button with the same action.
+  - `BrowserTest` loads the page from the real server in a headless browser (`Browser`): the WebKit engine of JavaFX
+    (`WebView`) on Monocle. It tests only what the driver cannot: WebKit runs Datastar (ES modules, the streamed
+    responses of `fetch`), and the keys work. Datastar is ready when it has bound the query field. The jars of JavaFX
+    come from Maven Central, with the native libraries of each platform. The container has no Chromium and no Firefox.
   - The container has no Pango, so JavaFX writes errors of `libjavafx_font_pango` and `GlyphLayout` to the output of the
     tests. They do not stop the tests. Without Pango, WebKit draws no glyphs for the characters U+0070 to U+007F (`p` to `~`)
-    in a font that has no glyph for U+007F. `PageTest` writes `build/screenshots/debugger.png`. For a screenshot with all
+    in a font that has no glyph for U+007F. `BrowserTest` writes `build/screenshots/debugger.png`. For a screenshot with all
     the glyphs in the container, run the test with a `FONTCONFIG_FILE` that selects fonts with a glyph for U+007F.
+  - Round trips (2026-12-02, load 3): 1.4 ms to 18 ms for the steps 10 to 10000, with the cache. See the module README.
 - `verification/benchmark`: The benchmark against native OPA and OPA wasm. See `verification/benchmark/README.md`.
   - `./gradlew benchGate` (every 10th case, about 6 minutes) and `./gradlew benchNightly` (all the cases) time native OPA
     and rego4k on HotSpot, interleaved. Then `benchThresholds` compares the ratio of rego4k to native OPA, for all the
