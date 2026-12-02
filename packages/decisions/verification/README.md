@@ -66,6 +66,8 @@ statement is the input. The predicate is the decision:
 - `provided`: the provided values that the query read, with a key for each value: `time` (the time of the query, for
   example for `time.now_ns`), `zoneData` (the version of the time zone data of the JVM), `localZone` (the zone of
   `"Local"`) and `runtime` (the value of `opa.runtime`). A query that read none has an empty object.
+  `Decision.provided` gives them, and `decision.reproduce` of `rego4k-decisions-signing` gives them to the query again.
+  See [The signature covers the provided values](#the-signature-covers-the-provided-values).
 - `policy`: `Bundle.hash` with the revision of the manifest (`RevisionHashTreatment.INCLUDED`), and `bundle`, the
   name of the bundle, if the signer names one (`Decision.bundle`). A server that hosts more than one bundle names it.
 - `input` (the subject) and `data`: the SHA-256 of the canonical JSON form that bundle signing hashes for a structured

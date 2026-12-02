@@ -54,6 +54,24 @@ The time zone data cannot be given again. Thus `reproduce` refuses a decision th
 the query read the time zone data 2025b, but this JVM has the time zone data 2026e
 ```
 
+The signer sets the provided values, so the caller does not know them before the query. The caller gets them from
+the decision. `SignedDecision.decision.provided` gives them to the service that decides. The envelope gives them to
+each other system, in the predicate (`"provided"`), and the signature covers them:
+
+```kotlin
+val signed = signer.sign(Query.Entrypoint("authz/token_valid"), input, data, principal)
+signed.decision.provided                          // ProvidedValues(time = 2026-12-01T10:00:00Z)
+ProvidedJson.write(signed.decision.provided)      // {"time": "2026-12-01T10:00:00Z"}, as in the predicate
+
+// The auditor, a year later
+val decision = verifier.verify(envelope)
+decision.provided                                 // the same values, proved by the signature
+decision.reproduce(bundle, rego, input, data)     // evaluates the query again at 2026-12-01T10:00:00Z
+```
+
+[`rego4k-server`](../../server/README.md) gives the same values in each signed decision. Its plain Data API and
+Query API give them with `provided=true`, with no signature.
+
 Only the output of a query that called no impure builtin can be reproduced. The decision records
 `calledImpureBuiltin`. A `DecisionSigner` with `pure = true` does not sign an impure decision, and
 `Decision.reproduce` refuses one. A `Rego` with `pure = true` has no impure builtins.

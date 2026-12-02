@@ -115,7 +115,9 @@ A pure `Rego` accepts pure and provided builtins, and rejects each impure builti
 [`rego4k-decisions-signing`](packages/decisions/signing/README.md) signs the output of a query with the hashes of the
 policy, the input and the data, as an in-toto statement that cosign can verify. A verifier can evaluate the query again
 with the same provided values. [`rego4k-server`](packages/server/README.md) is a server, like OPA's, that signs each decision
-for the principal of the caller. Another system verifies it with only the certificate of an authority.
+for the principal of the caller. Another system verifies it with only the certificate of an authority. The caller
+does not know the provided values before the query, so each signed decision gives them, and the signature covers them.
+The plain Data API of the server gives them with `provided=true`.
 
 ### `http.send` in memory
 
