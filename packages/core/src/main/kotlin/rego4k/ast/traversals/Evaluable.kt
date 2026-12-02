@@ -31,9 +31,20 @@ import rego4k.trampolines.checkpoint
  * count(input.a[x]) < count(x)  # true: the first call binds x for the second call
  * [input.a[x], $"{x}"]   # true only if x is bound: a template string is a call
  * ```
+ *
+ * A scalar, a var and a ref whose keys are scalars or vars have no nested terms to walk. The function decides them at
+ * once, as [Evaluability.term] does. Only another term needs the [Trampoline]. Thus the evaluator, which asks for each
+ * term that it unifies, pays nothing for the trampoline in the usual case.
  */
-internal fun evaluable(t: Term, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean =
-    Trampoline.run { with(Evaluability(closureReady)) { term(t, isBound, isBound) } }
+internal fun evaluable(t: Term, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean = when {
+    t is Scalar -> true
+    t is Var -> evaluableVar(t, isBound)
+    t is Ref && t.head is Var && t.path.all { it is Scalar || it is Var } -> evaluableVar(t.head, isBound)
+    else -> Trampoline.run { with(Evaluability(closureReady)) { term(t, isBound, isBound) } }
+}
+
+/** Returns true if the var [v] can be evaluated: it is bound, or it is the document `input` or `data`. */
+private fun evaluableVar(v: Var, bound: (String) -> Boolean) = bound(v.name) || v.name == "input" || v.name == "data"
 
 /**
  * Returns true if all [items] can be evaluated in some order. The evaluator first evaluates an item that it can
@@ -53,7 +64,7 @@ private class Evaluability(val closureReady: (Term) -> Boolean) {
         checkpoint()
         return when (t) {
             is Scalar -> true
-            is Var -> bound(t.name) || t.name == "input" || t.name == "data"
+            is Var -> evaluableVar(t, bound)
             is Ref -> term(t.head, bound, calls) && path(t.path, bound, calls)
             is ArrayTerm -> all(t.items, bound, calls)
             is SetTerm -> all(t.items, bound, calls)
