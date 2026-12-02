@@ -21,7 +21,7 @@ val valid = SignatureAlgorithm.ES256.verify(File("public_key.pem").readText(), d
 
 ## Why it is a separate module
 
-[`rego4k-bundles-signing`](../bundles/signing/README.md) signs bundles, and [`rego4k-decisions`](../decisions/README.md)
+[`rego4k-bundles-signing`](../bundles/signing/README.md) signs bundles, and [`rego4k-decisions-signing`](../decisions/signing/README.md)
 signs the output of a query. A team can use the same keys for both. Thus the keys and the algorithms are in one module.
 This module does not know bundles or the engine.
 

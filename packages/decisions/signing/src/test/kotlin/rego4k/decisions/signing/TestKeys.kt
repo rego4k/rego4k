@@ -1,5 +1,6 @@
-package rego4k.decisions
+package rego4k.decisions.signing
 
+import rego4k.decisions.Key
 import rego4k.signing.algorithms.SignatureAlgorithm
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec

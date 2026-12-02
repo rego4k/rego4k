@@ -1,14 +1,7 @@
 package rego4k.decisions
 
-import rego4k.Rego
-import rego4k.bundles.Bundle
-import rego4k.bundles.hashing.BundleHash
-import rego4k.bundles.hashing.RevisionHashTreatment
-import rego4k.bundles.hashing.hash
 import rego4k.decisions.errors.DecisionException
 import rego4k.decisions.statements.Statement
-import rego4k.encodings.JsonReader
-import rego4k.signing.encodings.CanonicalJson
 import rego4k.values.*
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -39,33 +32,14 @@ data class Decision(
     val query: Query,
     val output: Value?,
     val timestamp: Instant,
-    val policy: BundleHash,
+    val policy: Sha256,
     val input: Sha256,
     val data: Sha256,
     val rego4kVersion: String,
     val calledImpureBuiltin: Boolean,
 ) {
-    /**
-     * Evaluates the query again and compares the output. If the decision cannot be reproduced, this function throws a
-     * [DecisionException]. The checks are, in this order:
-     * 1. The query did not call an impure builtin.
-     * 2. The hash of [bundle] is [policy]. The SHA-256 of [input] and of [data] are [Decision.input] and [Decision.data].
-     * 3. [rego] evaluates the query again at [timestamp], with no impure builtin, and gives the same [output].
-     *
-     * Use a [rego] with the builtins of the engine that made the decision. A different version of rego4k can give a
-     * different output, see [rego4kVersion].
-     */
-    fun reproduce(bundle: Bundle, rego: Rego, input: Value, data: Value) {
-        if (calledImpureBuiltin) throw DecisionException("the query called an impure builtin, so its output cannot be reproduced")
-        if (bundle.hash(RevisionHashTreatment.INCLUDED) != policy) throw DecisionException("the bundle is not the policy of the decision")
-        if (Sha256.of(input) != this.input) throw DecisionException("the input is not the input of the decision")
-        if (Sha256.of(data) != this.data) throw DecisionException("the data is not the data of the decision")
-        val again = decide(bundle.compile(rego), policy, query, input, data, timestamp)
-        if (again.calledImpureBuiltin) throw DecisionException("the query called an impure builtin when it was evaluated again")
-        if (again.output != output) throw DecisionException("the output of the query is not the output of the decision")
-    }
-
-    internal fun statement(): Statement {
+    /** The in-toto Statement of the decision. A signer signs it. */
+    fun statement(): Statement {
         val predicate = listOfNotNull(
             when (query) {
                 is Query.Entrypoint -> "entrypoint" to Str(query.path)
@@ -88,13 +62,6 @@ data class Decision(
         /** The name of the subject of a decision: the input. */
         private const val INPUT = "input"
 
-        /** Evaluates [query] at [timestamp], and gives the decision. [policy] is the hash of the bundle of [compiled]. */
-        internal fun decide(compiled: Rego.Policy, policy: BundleHash, query: Query, input: Value, data: Value, timestamp: Instant): Decision {
-            val result = compiled.prepare(query.source).result(input, data, timestamp = timestamp)
-            val output = query.output(result.solutions)?.let { JsonReader.parse(CanonicalJson.write(it)) }
-            return Decision(query, output, timestamp, policy, Sha256.of(input), Sha256.of(data), REGO4K_VERSION, result.calledImpureBuiltin)
-        }
-
         /** The decision in [statement]. If the statement does not hold a decision, this function throws a [DecisionException]. */
         internal fun of(statement: Statement): Decision {
             if (statement.predicateType != PREDICATE_TYPE) throw DecisionException("the predicate type is not $PREDICATE_TYPE")
@@ -110,7 +77,7 @@ data class Decision(
             }
             val calledImpureBuiltin = p["calledImpureBuiltin"] as? Bool ?: throw DecisionException("the predicate has no boolean calledImpureBuiltin")
             return Decision(
-                query, p["output"], timestamp, BundleHash(sha256(p, "policy")), Sha256(input.sha256), Sha256(sha256(p, "data")),
+                query, p["output"], timestamp, Sha256(sha256(p, "policy")), Sha256(input.sha256), Sha256(sha256(p, "data")),
                 string(p, "rego4kVersion"), calledImpureBuiltin.value,
             )
         }

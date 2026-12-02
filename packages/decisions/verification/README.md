@@ -1,32 +1,25 @@
-# rego4k-decisions
+# rego4k-decisions-verification
 
-`rego4k-decisions` signs the output of a query, so that a reader can prove which policy gave which output for which
-input, and when. A verifier checks the signature. If it has the policy, the input and the data, it can also evaluate
-the query again and compare the output.
+`rego4k-decisions-verification` is for a system that receives signed decisions. It verifies the signature of a signed
+decision and gives the `Decision`: the output, the query, the timestamp, the hash of the policy and the digests of the
+input and the data. It does not evaluate Rego. [`rego4k-decisions-signing`](../signing/README.md) signs decisions.
 
 ## Contents
 
-- `DecisionSigner` evaluates a query of the policy in a bundle, and signs the decision with a `Key`.
 - `DecisionVerifier` checks the signature of a signed decision, and gives the `Decision`.
-- `Decision.reproduce` evaluates the query again at the timestamp of the decision, and compares the output.
-- `Query.Entrypoint` (the value of a rule, for example `authz/allow`) and `Query.Text` (a Rego query) are the queries.
+- `Decision` holds the facts of a decision. `Query.Entrypoint` (the value of a rule, for example `authz/allow`) and
+  `Query.Text` (a Rego query) are the queries.
+- `Key` is a key that signs or verifies decisions. `Sha256` is a digest.
+- `envelopes/`: the DSSE envelope. `statements/`: the in-toto Statement. `errors/`: `DecisionException`.
 
 ```kotlin
-val rego = Rego(Builtins.stdlib, timestamps = InstantSource.system())
-val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
-val data = bundle.data(rego)
-
-// The service that decides
-val signer = DecisionSigner(bundle, rego, "decisions-2026", Key(File("private_key.pem").readText(), SignatureAlgorithm.ES256))
-val signed = signer.sign(Query.Entrypoint("authz/allow"), input, data)
-if (signed.decision.output == Bool.TRUE) allow()
-auditLog.write(signed.envelope)
-
-// The auditor
 val verifier = DecisionVerifier(mapOf("decisions-2026" to Key(File("public_key.pem").readText(), SignatureAlgorithm.ES256)))
 val decision = verifier.verify(envelope)          // the signature
-decision.reproduce(bundle, rego, input, data)     // the output, if the auditor has the bundle, the input and the data
+if (decision.output == Bool.TRUE) accept()
 ```
+
+To evaluate the query again, use `Decision.reproduce` of `rego4k-decisions-signing`. It needs the bundle, the input and
+the data.
 
 ## A signed decision
 
@@ -59,8 +52,7 @@ statement is the input. The predicate is the decision:
   file (`CanonicalJson`). Thus a change to the whitespace or the key order of a JSON document does not change the digest.
 - `rego4kVersion`: the version of rego4k. A fix in rego4k can change an output.
 - `calledImpureBuiltin`: true if the query called an impure builtin (see "A query result can be reproduced" in the
-  [README](../../README.md)). Nobody can reproduce such an output. `Decision.reproduce` refuses it. A
-  `DecisionSigner` with `pure = true` does not sign it. A `Rego` with `pure = true` has no impure builtins.
+  [README](../../../README.md)). Nobody can reproduce such an output.
 
 The envelope names the key with its `keyid`. The verifier finds the key by this ID. The key can be a PEM public key, a
 certificate or a private key, or the secret of an `HS*` algorithm.
@@ -80,7 +72,7 @@ We compared three formats:
 We chose the in-toto Statement in a DSSE envelope. A team can verify and store decisions with the tools that it uses
 for its other attestations. The format is as simple as a JWS. It uses the same keys and the same 13 algorithms as bundle
 signing (`rego4k-signing`). One difference: an ECDSA signature has the DER form of DSSE tools, not the JWS form.
-cosign v2 verifies a signed decision (`CosignTest`, with `COSIGN_BIN`):
+cosign v2 verifies a signed decision (`CosignTest` in `rego4k-decisions-signing`, with `COSIGN_BIN`):
 
 ```sh
 cosign verify-blob-attestation --key public_key.pem --signature decision.json \
@@ -91,11 +83,12 @@ cosign verify-blob-attestation --key public_key.pem --signature decision.json \
 
 ## Why it is a separate module
 
-Most applications do not sign their decisions. Signing needs bundles and the cryptography of `rego4k-signing`, so its
-code is not in core.
+A system that receives decisions only verifies them. It does not need the engine of the policy, bundles or a server.
+This module has no bundles and no builtins. The signer and `Decision.reproduce` are in `rego4k-decisions-signing`,
+because they evaluate Rego.
 
 ## Dependencies
 
-- [`rego4k-bundles-core`](../bundles/core/README.md) (`api`), for the policy and its hash.
-- [`rego4k-signing`](../signing/README.md) (`api`), for the keys, the algorithms and the canonical JSON.
+- [`rego4k-signing`](../../signing/README.md) (`api`), for the keys, the algorithms and the canonical JSON. It uses the
+  values and the JSON text of [`rego4k-core`](../../core/README.md).
 - No third-party libraries. The module uses the cryptography of the JDK.

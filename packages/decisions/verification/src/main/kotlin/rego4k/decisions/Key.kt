@@ -11,7 +11,7 @@ import rego4k.signing.algorithms.SignatureEncoding
  * An ECDSA signature has the DER form, as in cosign and the other DSSE tools. It does not have the JWS form.
  */
 data class Key(val text: String, val algorithm: SignatureAlgorithm) {
-    internal fun sign(data: ByteArray): ByteArray = algorithm.sign(text, data, SignatureEncoding.DER)
+    fun sign(data: ByteArray): ByteArray = algorithm.sign(text, data, SignatureEncoding.DER)
 
-    internal fun verifies(data: ByteArray, signature: ByteArray): Boolean = algorithm.verify(text, data, signature, SignatureEncoding.DER)
+    fun verifies(data: ByteArray, signature: ByteArray): Boolean = algorithm.verify(text, data, signature, SignatureEncoding.DER)
 }

@@ -7,7 +7,7 @@ import rego4k.decisions.statements.Statement
 /**
  * Verifies signed decisions with the [keys], by key ID. To verify a decision:
  * 1. [verify] checks the signature of the envelope, and gives the decision.
- * 2. If the verifier has the policy, the input and the data, [Decision.reproduce] evaluates the query again at the
+ * 2. If the verifier has the policy, the input and the data, `Decision.reproduce` (`rego4k-decisions-signing`) evaluates the query again at the
  *    timestamp of the decision, and compares the output.
  *
  * ```

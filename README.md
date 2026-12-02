@@ -50,7 +50,7 @@ The same control gives a Kotlin codebase these things that OPA does not:
 - **Results that can be reproduced.** Each builtin is `Builtin.Pure` or `Builtin.Impure`. The timestamp of a query
   comes from an `InstantSource`, and a pure `Rego` rejects each impure builtin. See
   [A query result can be reproduced](#a-query-result-can-be-reproduced).
-- **Signed decisions.** [`rego4k-decisions`](packages/decisions/README.md) signs the output of a query with the hashes
+- **Signed decisions.** [`rego4k-decisions-signing`](packages/decisions/signing/README.md) signs the output of a query with the hashes
   of the policy, the input and the data, as an in-toto statement that cosign can verify. A verifier can evaluate the
   query again at the same timestamp.
 - **`http.send` in memory.** [`rego4k-http4k`](packages/http4k/README.md) sends each request to an http4k
@@ -73,7 +73,8 @@ The same control gives a Kotlin codebase these things that OPA does not:
 | [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
 | [`packages/signing`](packages/signing/README.md) | `rego4k-signing` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing and decision signing use them. |
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
-| [`packages/decisions`](packages/decisions/README.md) | `rego4k-decisions` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by the signature and by a new evaluation. |
+| [`packages/decisions/verification`](packages/decisions/verification/README.md) | `rego4k-decisions-verification` | The verification of a signed decision by its signature, for a system that receives decisions. No engine, bundles or builtins. |
+| [`packages/decisions/signing`](packages/decisions/signing/README.md) | `rego4k-decisions-signing` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by a new evaluation. |
 | [`packages/lsp`](packages/lsp/README.md) | `rego4k-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover and the outline. |
 | [`packages/debugger`](packages/debugger/README.md) | `rego4k-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :debugger:run`. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
@@ -177,7 +178,7 @@ query, for example the time of an `http.send`. That is correct: a policy decides
 
 ### A decision can be signed
 
-A reader must be able to prove which policy gave which output for which input, and when. `rego4k-decisions` signs the
+A reader must be able to prove which policy gave which output for which input, and when. `rego4k-decisions-signing` signs the
 output of a query. A signed decision holds the output, the timestamp, the hash of the bundle (`Bundle.hash`), the
 SHA-256 of the input and of the data, the query or the entrypoint, the version of rego4k, and whether the query called
 an impure builtin:
@@ -197,7 +198,9 @@ decisions with the tools that it uses for its other attestations. For example, c
 its public key, and checks the digest of the input. DSSE has no algorithm field to trust, and it signs the payload with
 its type. The envelope names the key with `keyid`. Only the output of a pure query can be reproduced. A
 `DecisionSigner` with `pure = true` does not sign an impure decision, and `Decision.reproduce` refuses one. See the
-[README of `rego4k-decisions`](packages/decisions/README.md).
+READMEs of [`rego4k-decisions-signing`](packages/decisions/signing/README.md) and
+[`rego4k-decisions-verification`](packages/decisions/verification/README.md). A system that only receives decisions
+needs only `rego4k-decisions-verification`.
 
 ### Documents are Values. JSON is at the edge
 
@@ -329,7 +332,7 @@ below is the OPA 1.23.0 binary, or a published specification, not a test that th
    the code before it, on tens of thousands of inputs, including inputs that fail. For example, the trampolined
    evaluator ran about 68000 fuzz cases on both versions, and the parser changes ran up to 192000 inputs.
 6. **External tools.** OPA loads, runs and verifies the bundles that rego4k writes and signs. cosign verifies the
-   decisions that `rego4k-decisions` signs.
+   decisions that `rego4k-decisions-signing` signs.
 7. **Long and large inputs.** Tests run bodies of 20000 expressions, chains of 10000 rules, 10000 nested brackets and
    collections of 100000 elements on a 512 KB stack. A test fails if the time of size n is more than 30 times the time
    of size n / 10, so a quadratic or exponential step fails it on any machine.
@@ -570,7 +573,7 @@ example, OPA accepts `q contains x if { x = 1; {"a" | x} > unbound }`, and its e
 
 1. **A decision server.** An http4k server that hosts policies, as OPA's server does, and that can sign each decision
    with a private key. Another system then verifies the signed decision against the public certificate of an
-   authority, with no call back to the server. The server uses `rego4k-decisions`. The signed decision must carry the
+   authority, with no call back to the server. The server uses `rego4k-decisions-signing`. The signed decision must carry the
    certificate chain of the signing key (`x5c`), or a reference that a verifier can resolve, so that a verifier needs
    only the certificate of the authority.
    - The signed decision also names the security principal of the system that sent the input. The application

@@ -161,9 +161,13 @@ The modules are:
 - `packages/signing` (`rego4k-signing`): the cryptography that bundle signing and decision signing share: `Jws`,
   `SignatureAlgorithm` (the 13 algorithms of OPA), `Pem` (the PEM keys), `CanonicalJson` and `SigningException`. It uses
   only the values and the JSON text of core, and the JDK.
-- `packages/decisions` (`rego4k-decisions`): signed decisions. `DecisionSigner` evaluates a `Query` (`Entrypoint` or
-  `Text`) of a bundle and signs the `Decision`. `DecisionVerifier.verify` checks the signature. `Decision.reproduce`
-  evaluates the query again at the timestamp of the decision (`Prepared.result`) and compares the output.
+- `packages/decisions/verification` (`rego4k-decisions-verification`) and `packages/decisions/signing`
+  (`rego4k-decisions-signing`): signed decisions. `DecisionSigner` (signing) evaluates a `Query` (`Entrypoint` or
+  `Text`) of a bundle and signs the `Decision`. `DecisionVerifier.verify` (verification) checks the signature.
+  `Decision.reproduce` (signing) evaluates the query again at the timestamp of the decision (`Prepared.result`) and
+  compares the output.
+  - The verification module has no engine, bundles or builtins, so that a system that receives decisions gets little
+    code. Its tests use the signing module.
   - The format is an in-toto Statement v1 (`statements/`) in a DSSE envelope (`envelopes/`). The subject is the input.
     The predicate type is `https://github.com/savagematt/rego4k/decision/v1`. The README compares it with a JWS.
   - The input and the data are hashed with `CanonicalJson`. The policy is `Bundle.hash(RevisionHashTreatment.INCLUDED)`.

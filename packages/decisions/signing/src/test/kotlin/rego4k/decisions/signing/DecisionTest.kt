@@ -1,4 +1,4 @@
-package rego4k.decisions
+package rego4k.decisions.signing
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
+import rego4k.decisions.*
 import rego4k.decisions.envelopes.Envelope
 import rego4k.decisions.errors.DecisionException
 import rego4k.encodings.JsonReader
