@@ -13,6 +13,7 @@ reproduced from its input, its data and its timestamp (see "A query result can b
 - **The time zone data:** `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`, `time.format`, `time.add_date`
   and `time.diff`. They know the named zones, `"Local"` and the zone abbreviations. The rules of the zones come from
   the JVM. The zone abbreviations come from the TZif files of the host, for example in `/usr/share/zoneinfo`, as in Go.
+  As in Go, a zone file of the host comes before the zones of the JVM. rego4k does not know the zone `Factory`.
 - **Random signatures:** `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`, also with `ES*` and `PS*`. These
   signatures use a random value, so two signatures of the same token differ.
 

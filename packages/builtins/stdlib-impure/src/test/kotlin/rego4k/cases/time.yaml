@@ -158,3 +158,35 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "time.date: time: invalid location name"
+- note: "time/Go does not know the names of Java for a fixed offset"
+  query: "x := [z | some z in [\"+02:00\", \"-05\", \"GMT+2\", \"UTC+01:00\", \"UT\", \"Z\", \"SystemV/AST4\"]; time.format([0, z, \"MST\"])]"
+  want_result:
+  - x: []
+- note: "time/a zone name with an offset is an unknown zone also in the layout MST"
+  query: "x := time.format([0, \"+02:00\", \"2006 MST -0700\"])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.format: unknown time zone +02:00"
+- note: "time/the links of the time zone database that Java does not have"
+  query: "x := [time.format([0, \"ROC\", \"MST -0700\"]), time.format([0, \"GMT+0\", \"MST -0700\"]), time.format([0, \"GMT-0\", \"MST -0700\"])]"
+  want_result:
+  - x: ["CST +0800", "GMT +0000", "GMT +0000"]
+- note: "time/a directory of the time zone files of the host is not a zone"
+  query: "x := time.format([0, \"Europe\", \"MST\"])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.format: is a directory"
+- note: "time/a zone name with a slash at the end opens a directory"
+  query: "x := time.date([0, \"Etc/UTC/\"])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.date: not a directory"
+- note: "time/a file of the host that is not a TZif file"
+  query: "x := time.date([0, \"zone.tab\"])"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.date: malformed time zone information"
+- note: "time/a zone file of the host that links to a zone"
+  query: "x := time.format([0, \"posixrules\", \"MST -0700\"])"
+  want_result:
+  - x: "EST -0500"

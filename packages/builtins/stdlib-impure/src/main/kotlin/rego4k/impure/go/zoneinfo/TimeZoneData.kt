@@ -6,6 +6,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.zone.ZoneRulesProvider
 import java.util.Locale
 
 /**
@@ -16,14 +17,38 @@ internal object TimeZoneData : TimeZones {
     /** The zones of Go's time zone database that have a fixed offset and their own abbreviation. Java does not know them. */
     private val fixedZones = mapOf("EST" to ZoneOffset.ofHours(-5), "MST" to ZoneOffset.ofHours(-7), "HST" to ZoneOffset.ofHours(-10))
 
-    /** Go rejects a name with `..` or a name that starts with a slash before it opens a file. The system call to open a file with a NUL byte in its name fails with "invalid argument". */
+    /**
+     * The zones of Java's time zone data that stand for the data in OPA's binary. Java also knows the `SystemV/`
+     * zones, which the time zone database removed. `ZoneId.of` also reads names that are not zones, for example
+     * `+02:00`, `GMT+2` and `Z`. Go does not know them.
+     */
+    private val javaZones = ZoneRulesProvider.getAvailableZoneIds().filterNot { it.startsWith("SystemV/") }.toSet()
+
+    /** The links of the time zone database that Java does not have, with the zones that Java knows. */
+    private val links = mapOf("ROC" to "Asia/Taipei", "GMT+0" to "GMT", "GMT-0" to "GMT")
+
+    /** Go's `time.LoadLocation`. Go rejects a name with `..` or a name that starts with a slash before it opens a file. */
     override fun load(name: String): ZoneId = when {
         name == "" || name == "UTC" -> ZoneOffset.UTC
         name == "Local" -> ZoneId.systemDefault()
         ".." in name || name.startsWith('/') || name.startsWith('\\') -> throw BuiltinException("time: invalid location name")
-        '\u0000' in name -> throw BuiltinException("invalid argument")
-        else -> fixedZones[name] ?: try { ZoneId.of(name) } catch (e: Exception) { throw BuiltinException("unknown time zone $name") }
+        else -> fixedZones[name] ?: loadLocation(name)
     }
+
+    /**
+     * Go's `loadLocation`: a valid file of the host comes first, then the time zone data of OPA's binary. A file of the
+     * host can be a link to a zone that Java knows, for example `localtime`. Java does not know the other files, for
+     * example `Factory`.
+     */
+    private fun loadLocation(name: String): ZoneId {
+        val unknown = BuiltinException("unknown time zone $name")
+        return when (val search = ZoneFiles.search(name)) {
+            is ZoneFiles.Search.Found -> javaZone(name) ?: javaZone(search.target) ?: throw unknown
+            is ZoneFiles.Search.Missing -> javaZone(name) ?: throw search.error?.let { BuiltinException(it) } ?: unknown
+        }
+    }
+
+    private fun javaZone(name: String): ZoneId? = (links[name] ?: name).takeIf { it in javaZones }?.let { ZoneId.of(it) }
 
     /**
      * rego4k uses UTC as the local zone of Go's `time.Parse`. UTC has no abbreviation other than `UTC`. Thus Go makes
@@ -37,8 +62,8 @@ internal object TimeZoneData : TimeZones {
      */
     override fun abbreviation(time: ZonedDateTime): String? {
         val zone = time.zone
-        if (zone is ZoneOffset) return fixedZones.entries.first { it.value == zone }.key
-        ZoneAbbreviations.of(zone.id, time.toEpochSecond(), time.offset.totalSeconds)?.let { return it }
+        fixedZones.entries.firstOrNull { it.value == zone }?.let { return it.key }
+        ZoneAbbreviations.of(zone, time.toEpochSecond())?.let { return it }
         val letters = DateTimeFormatter.ofPattern("zzz", Locale.US).format(time)
         return letters.takeIf { name -> name.all { it.isLetter() } }
     }

@@ -116,9 +116,15 @@ The modules are:
   - `Builtins.impure` holds `rand.intn`, `uuid.rfc4122`, `http.send` (with `java.net.http`), `net.lookup_ip_addr`
     and `opa.runtime`. It also replaces 7 time builtins and the 2 builtins that sign a JWT.
   - The packages have the names of the categories, as in stdlib. `go/zoneinfo/` holds the time zone data:
-    `TimeZoneData.kt` (Go's `time.LoadLocation`) and `ZoneAbbreviations.kt`. `ZoneAbbreviations` reads the zone
-    abbreviations from the TZif files of the system, as Go does. Java's names are not Go's names, for example `BRT`
-    and `-03` for `America/Sao_Paulo`.
+    `TimeZoneData.kt` (Go's `time.LoadLocation`), `ZoneFiles.kt` (the TZif files of the host), `Tzif.kt` (Go's
+    `LoadLocationFromTZData`) and `ZoneAbbreviations.kt`. `ZoneAbbreviations` reads the zone abbreviations from the
+    TZif files of the system, as Go does. Java's names are not Go's names, for example `BRT` and `-03` for
+    `America/Sao_Paulo`.
+    - As in Go, a valid file of the host comes first. Then the zones of the JVM stand for the data in OPA's binary.
+      An error of the host files ("is a directory", "malformed time zone information") has Go's text.
+    - `ZoneId.of` also reads names that Go does not know, for example `+02:00`, `GMT+2`, `Z` and `SystemV/AST4`.
+      `TimeZoneData` uses only the zones of the JVM's time zone data, without `SystemV/`.
+    - rego4k does not know the zone `Factory`, because the JVM does not have it. The host can have its file.
   - `PackageDependenciesTest` fails if the module uses `Builtin.Pure`, and it lists the packages of stdlib that the module uses.
   - This module holds the conformance tests (`OpaConformanceTest`, `cases/`), the tracer tests, the parser mutations,
     `ShakenBuiltinsConformanceTest` and the tests of the kinds (package `rego4k.kinds`), because only this module
