@@ -241,6 +241,8 @@ The modules are:
   - Completion (`completions/`): the ref before the cursor comes from the text now. The package, the imports and the
     local vars come from the last parse that succeeded (`Workspace.lastParsedFiles`), because a document that the editor
     changes often does not parse. A `Scope` has the range of its source, so that the index finds the local vars at a position.
+  - Rename (`renames/`): local vars, rules (all the occurrences of the data path) and import names (the alias, or a new
+    alias for an import without one). The server rejects a builtin, `input`, `data`, a keyword and a package.
   - `OpaModulesTest` opens the modules of each OPA case. Each case must have no diagnostics, and no request may fail. A
     module whose tests have a name that starts with `Opa` (`Opa*Test.kt`) downloads the suite (`fetchOpaTests`).
 - `packages/debugger` (`rego4k-debugger`): A policy debugger in the browser. See its README. `./gradlew :debugger:run`

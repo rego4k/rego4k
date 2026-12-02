@@ -39,7 +39,8 @@ an LSP client can use it. It uses the parser and the compiler of rego4k, so its 
 - **Completion.** The items depend on the ref before the cursor. The character `.` starts a completion.
   - A name gets the keywords of Rego v1, `data` and `input`, the local vars at the cursor, the rules of the package in
     each module of the package, the imports, and the builtins. The names of OPA's internal builtins start with `internal.`,
-    and the server does not give them. A builtin has its signature as its detail, and its description as its documentation.
+    and the server does not give them. A builtin has its signature as its detail, and its description as its
+    documentation.
   - A ref through `data.` or through an import gets the rules, the packages and the paths above rules below its path.
     For example, `data.lib.` gives the rules and the packages below `data.lib`, and `r.` gives the rules of `data.lib.roles`
     with `import data.lib.roles as r`. The server also completes `import data.` in this way.
@@ -54,6 +55,21 @@ an LSP client can use it. It uses the parser and the compiler of rego4k, so its 
   - While the editor changes a document, the document often does not parse. Thus the server reads the ref before the
     cursor from the text now, and it takes the package, the imports and the local vars from the last parse of the
     document that succeeded. The other files also have their last parse that succeeded.
+- **Rename** of rules, local vars and imports. The server gives the edits of each file, and `prepareRename` gives the range of the name.
+  - A local var: each occurrence of the var in its scope. The var of the head of a rule with more bodies is the var of
+    each body, so the rename changes it in each body.
+  - A rule: each occurrence of its data path in the workspace, in each module of the rule and in the paths of the imports.
+    For a rule with a ref head, for example `roles.reader`, the rename changes the last name, `reader`. A rename at
+    `roles` changes the name `roles` of each rule below `data.lib.roles`. A string key stays a string, for example
+    `data.lib["admins"]`. A name of an import with an other name stays, for example `r` with `import data.lib.roles as r`.
+  - The name of an import, at its alias or at a var that refers to the import: the alias and the vars that refer to the
+    import, in its module only. An import without an alias gets the new name as its alias, for example
+    `import data.lib as library`. Thus its path stays, and the package or the rule of the path keeps its name.
+    A rename at a key of the path of the import renames the rule of the path.
+  - The server does not rename a builtin, `input`, `data`, a keyword or a package. `prepareRename` gives null for these
+    names, and `rename` gives an error. The data path of a package can also hold base documents, which the server does not know.
+  - The new name must be a var name, and not a keyword, `_`, `data` or `input`. Otherwise the server gives an error.
+  - If a file of the workspace does not parse, the server does not rename a rule, because the file can have occurrences of the rule.
 
 - **Formatting** of a whole document (`textDocument/formatting`), with the formatter of `rego4k-formatter`. The text
   is the text of `opa fmt`, byte for byte. The options of the editor, for example the size of a tab, do not change it.
@@ -142,16 +158,19 @@ The packages are layers, from the bottom up:
 - `hovers` and `outlines`: the hovers and the document symbols. `signature` gives the signature of a builtin.
 - `completions`: the completion items at a position. They use the signatures of the hovers.
 - `formats`: the edit that formats a document.
+- `renames`: the range and the edits of a rename.
 - `rego4k.lsp`: the server (`RegoLanguageServer`), its services, and `main`.
 
 ## Tests
 
 The tests start the server and an lsp4j client in the same process, connected by pipes (`sessions/LspSession.kt`).
-- `DiagnosticsTest`, `NavigationTest`, `HoversTest`, `OutlineTest`, `CompletionsTest` and `FormattingTest` examine each
-  feature on small workspaces.
+- `DiagnosticsTest`, `NavigationTest`, `HoversTest`, `OutlineTest`, `CompletionsTest`, `FormattingTest` and `RenamesTest`
+  examine each feature on small workspaces. `RenamesTest` applies the edits of each rename to the texts, and compares the
+  new texts.
 - `OpaModulesTest` opens the modules of each case of OPA's conformance suite as a workspace. Each case must have no
-  diagnostics, because each module compiles in OPA. The test sends a definition, a references, a hover and a completion
-  request at the start of each word, and asks for the outline of each module. No request may fail.
+  diagnostics, because each module compiles in OPA. The test sends a definition, a references, a hover, a completion and
+  a `prepareRename` request at the start of each word, and a rename request if the name can be renamed. It also asks
+  for the outline of each module. No request may fail, and each edit of a rename must be in the workspace.
 - `FileUrisTest` opens a file of the workspace folder with a different form of its URI. The workspace must have the file one time.
 - `LongInputsTest` runs the steps of the requests on a module with chains of 20000 operators, on a stack of 512 KB and
   in a time limit of 5 s. The walk over the names of a rule (`RuleOccurrences`) is deep-recursive, so a deep term does
@@ -159,8 +178,10 @@ The tests start the server and an lsp4j client in the same process, connected by
 
 ## Limits
 
-- The server does not rename names.
 - The server does not complete the keys of `input` or of a local var. It does not know when the cursor is in a comment or
   in a string, so it also completes there.
+- A rename does not examine if the new name is free. If a rule or a var already has the new name, the rename can change
+  the meaning of the policy.
+- The server does not rename the names of `input` imports, or a key of `input`.
 - The server does not resolve the names in `input`, and it does not know the base data documents.
 - A file that is not in a workspace folder becomes a part of the workspace when the editor opens it.

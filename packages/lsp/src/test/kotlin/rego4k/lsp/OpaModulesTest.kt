@@ -18,8 +18,9 @@ import kotlin.time.Duration
  * The modules of OPA's conformance suite, as real policies. `fetchOpaTests` downloads the suite (see `library.gradle.kts`).
  *
  * For each case, the test opens the modules of the case as a workspace. Each module compiles in OPA, so the server must
- * publish no diagnostics. Then the test sends a definition, a references, a hover and a completion request at the start of
- * each word of each module, and asks for the outline of each module. No request may fail, and each definition must be in the workspace.
+ * publish no diagnostics. Then the test sends a definition, a references, a hover, a completion and a prepareRename request
+ * at the start of each word of each module, and a rename request if the name can be renamed. It also asks for the outline of
+ * each module. No request may fail, and each definition and each edit of a rename must be in the workspace.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OpaModulesTest {
@@ -51,6 +52,10 @@ class OpaModulesTest {
                     session.references(uri, position)
                     session.hover(uri, position)
                     session.completion(uri, position)
+                    if (session.prepareRename(uri, position) != null) {
+                        val edit = session.rename(uri, position, "renamed")
+                        assertTrue(edit.changes.keys.all { it in modules }) { "case $i: a rename outside the workspace: ${edit.changes.keys}" }
+                    }
                 }
                 session.outline(uri)
             }

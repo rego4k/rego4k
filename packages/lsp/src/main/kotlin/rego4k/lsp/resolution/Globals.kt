@@ -15,9 +15,12 @@ internal class Globals(val packagePath: List<String>, val ruleNames: Set<String>
     /** The imports of `data` and `input`. The imports of `future` and `rego` do not give names. */
     val imports = imports.filter { (it.path.head as? Var)?.name in setOf("data", "input") }
 
+    /** The import that gives the global [name], or null. As in OPA, the last import with the name wins. */
+    fun import(name: String): Import? = imports.lastOrNull { it.name == name }
+
     /** The data path that the global [name] refers to, or null if the name is not a global with a data path. */
     fun dataPath(name: String): List<String>? {
-        val import = imports.lastOrNull { it.name == name }
+        val import = import(name)
         return when {
             import != null -> staticPath(import.path)?.takeIf { it.first() == "data" }
             name == "data" -> listOf("data")

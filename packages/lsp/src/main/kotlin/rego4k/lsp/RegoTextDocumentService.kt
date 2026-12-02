@@ -15,15 +15,24 @@ import org.eclipse.lsp4j.Hover
 import org.eclipse.lsp4j.HoverParams
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.LocationLink
+import org.eclipse.lsp4j.PrepareRenameDefaultBehavior
+import org.eclipse.lsp4j.PrepareRenameParams
+import org.eclipse.lsp4j.PrepareRenameResult
+import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.ReferenceParams
+import org.eclipse.lsp4j.RenameParams
 import org.eclipse.lsp4j.SymbolInformation
 import org.eclipse.lsp4j.TextEdit
+import org.eclipse.lsp4j.WorkspaceEdit
 import org.eclipse.lsp4j.jsonrpc.messages.Either
+import org.eclipse.lsp4j.jsonrpc.messages.Either3
 import org.eclipse.lsp4j.services.TextDocumentService
 import rego4k.lsp.formats.formatEdits
 import rego4k.lsp.completions.completions
 import rego4k.lsp.hovers.hover
 import rego4k.lsp.outlines.outline
+import rego4k.lsp.renames.rename
+import rego4k.lsp.renames.renameRange
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletableFuture.completedFuture
 
@@ -71,6 +80,12 @@ internal class RegoTextDocumentService(private val server: RegoLanguageServer) :
         val source = server.workspace.file(params.textDocument.uri)?.source
         return completedFuture(Either.forLeft(source?.let { completions(it, params.position, server.lastParsedIndex(), server.builtins) }.orEmpty()))
     }
+
+    override fun prepareRename(params: PrepareRenameParams): CompletableFuture<Either3<Range, PrepareRenameResult, PrepareRenameDefaultBehavior>?> =
+        completedFuture(renameRange(server.index(), params.textDocument.uri, params.position)?.let { Either3.forFirst(it) })
+
+    override fun rename(params: RenameParams): CompletableFuture<WorkspaceEdit> =
+        completedFuture(rename(server.index(), params.textDocument.uri, params.position, params.newName))
 
     override fun documentSymbol(params: DocumentSymbolParams): CompletableFuture<List<Either<SymbolInformation, DocumentSymbol>>> =
         completedFuture(outline(server.index().definitionsIn(params.textDocument.uri)).map { Either.forRight(it) })

@@ -20,16 +20,19 @@ import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.MessageActionItem
 import org.eclipse.lsp4j.MessageParams
 import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.PrepareRenameParams
 import org.eclipse.lsp4j.PublishDiagnosticsParams
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.ReferenceContext
 import org.eclipse.lsp4j.ReferenceParams
+import org.eclipse.lsp4j.RenameParams
 import org.eclipse.lsp4j.ShowMessageRequestParams
 import org.eclipse.lsp4j.TextDocumentContentChangeEvent
 import org.eclipse.lsp4j.TextEdit
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.TextDocumentItem
 import org.eclipse.lsp4j.VersionedTextDocumentIdentifier
+import org.eclipse.lsp4j.WorkspaceEdit
 import org.eclipse.lsp4j.WorkspaceFolder
 import org.eclipse.lsp4j.launch.LSPLauncher
 import rego4k.builtins.Builtins
@@ -154,6 +157,12 @@ class LspSession(folder: Path? = null, debounce: Duration = 10.milliseconds) : A
         server.textDocumentService.formatting(DocumentFormattingParams(TextDocumentIdentifier(uri), FormattingOptions(4, true))).get(10, TimeUnit.SECONDS)
     fun completion(uri: String, position: Position): List<CompletionItem> =
         server.textDocumentService.completion(CompletionParams(TextDocumentIdentifier(uri), position)).get(10, TimeUnit.SECONDS).left
+
+    fun prepareRename(uri: String, position: Position): Range? =
+        server.textDocumentService.prepareRename(PrepareRenameParams(TextDocumentIdentifier(uri), position)).get(10, TimeUnit.SECONDS)?.first
+
+    fun rename(uri: String, position: Position, newName: String): WorkspaceEdit =
+        server.textDocumentService.rename(RenameParams(TextDocumentIdentifier(uri), position, newName)).get(10, TimeUnit.SECONDS)
 
     override fun close() {
         server.shutdown().get(10, TimeUnit.SECONDS)

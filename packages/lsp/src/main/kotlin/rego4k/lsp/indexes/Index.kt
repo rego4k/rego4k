@@ -12,6 +12,7 @@ import rego4k.lsp.resolution.Occurrence
 import rego4k.lsp.resolution.Target
 import rego4k.lsp.resolution.staticPath
 import rego4k.lsp.workspaces.ParsedFile
+import rego4k.lsp.workspaces.SourceFile
 import rego4k.lsp.workspaces.normalizedUri
 
 /**
@@ -30,6 +31,9 @@ class Index(files: List<ParsedFile>, builtins: Builtins) {
     /** The names of each file, by URI. */
     private val namesByUri: Map<String, ModuleNames>
 
+    /** The URIs of the files that do not parse. */
+    val unparsed: List<String> = files.filter { it.module == null }.map { it.source.uri }
+
     init {
         val modules = files.mapNotNull { file -> file.module?.let { file.source to it } }
         val packagePaths = modules.associate { (source, module) -> source.uri to listOf("data") + staticPath(module.pkg)!! }
@@ -45,6 +49,9 @@ class Index(files: List<ParsedFile>, builtins: Builtins) {
         occurrences = names.flatMap { it.occurrences }.groupBy { it.uri }
         namesByUri = names.associateBy { it.file.uri }
     }
+
+    /** The source of the file at [uri], or null if the file does not parse. */
+    fun source(uri: String): SourceFile? = namesByUri[normalizedUri(uri)]?.file
 
     /** The globals of the file at [uri], or null if the file does not parse. */
     internal fun globals(uri: String): Globals? = namesByUri[normalizedUri(uri)]?.globals

@@ -32,6 +32,9 @@ class SourceFile(val uri: String, val text: String) {
         return minOf(lineStart + position.character, lineEnd)
     }
 
+    /** The text in [range]. */
+    fun text(range: Range): String = text.substring(offset(range.start), offset(range.end))
+
     /** The range of the text of [span]. */
     fun range(span: Span): Range = Range(position(span.start), position(span.end))
 

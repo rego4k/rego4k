@@ -201,9 +201,12 @@ internal class RuleOccurrences(
         else globals.dataPath(name)?.let { dataPath(use.v, use.keys, it) }
     }
 
-    /** The occurrences of the var [v] that refers to the data [path], and of each string key in [keys] after it. */
+    /**
+     * The occurrences of the global var [v] that refers to the data [path], and of each string key in [keys] after it.
+     * If [v] is the name of an import, its occurrence has the import.
+     */
     private fun dataPath(v: Var, keys: List<Term>, path: List<String>) {
-        if (path.size > 1) found += Occurrence(file.uri, file.range(v.location!!), Target.DataPath(path), declaration = false)
+        if (path.size > 1) found += Occurrence(file.uri, file.range(v.location!!), Target.DataPath(path), declaration = false, globals.import(v.name))
         var prefix = path
         for (key in keys) {
             val name = ((key as? Scalar)?.value as? Str)?.value ?: break

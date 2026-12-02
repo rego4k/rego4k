@@ -11,6 +11,7 @@ import org.eclipse.lsp4j.MessageType
 import org.eclipse.lsp4j.PublishDiagnosticsParams
 import org.eclipse.lsp4j.Registration
 import org.eclipse.lsp4j.RegistrationParams
+import org.eclipse.lsp4j.RenameOptions
 import org.eclipse.lsp4j.ServerCapabilities
 import org.eclipse.lsp4j.ServerInfo
 import org.eclipse.lsp4j.TextDocumentSyncKind
@@ -37,7 +38,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A language server for Rego v1 files. It gives the diagnostics of the parser and the compiler, the definitions and the
- * references of names, hovers, the outline of a file, and completions.
+ * references of names, hovers, the outline of a file, completions, and renames.
  *
  * The server knows the [builtins] of the engine, for the compile and for the hovers. After a change, it waits for the
  * time [debounce] without changes before it compiles the workspace and publishes the diagnostics. [onExit] runs when the
@@ -81,6 +82,7 @@ class RegoLanguageServer(
             setDocumentSymbolProvider(true)
             setDocumentFormattingProvider(true)
             completionProvider = CompletionOptions(false, listOf("."))
+            setRenameProvider(RenameOptions(true))
         }
         diagnose()
         return CompletableFuture.completedFuture(InitializeResult(capabilities, ServerInfo("rego4k")))

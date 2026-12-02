@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test
  *
  * Inside the module, the packages are layers, from the bottom up: `workspaces` (the files and their parses), `resolution`
  * (the names of one module), `indexes` (the names of the workspace), `keywords`, `diagnostics`, `hovers` and `outlines`,
- * and `completions` (with the signatures of the hovers), and the server.
+ * `completions` (with the signatures of the hovers) and `renames`, and the server.
  */
 class PackageDependenciesTest {
     private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.lsp")
@@ -49,5 +49,6 @@ class PackageDependenciesTest {
         layer("formats", "workspaces")
         layer("keywords")
         layer("completions", "hovers", "indexes", "keywords", "resolution", "workspaces")
+        layer("renames", "indexes", "keywords", "resolution", "workspaces")
     }
 }

@@ -41,7 +41,7 @@ internal class ModuleNames(val file: SourceFile, module: Module, val globals: Gl
             val span = import.span
             if (alias != null && span != null) {
                 val aliasRange = Range(file.position(span.end - alias.length), file.position(span.end))
-                occurrences += Occurrence(file.uri, aliasRange, Target.DataPath(staticPath(import.path)!!), declaration = false)
+                occurrences += Occurrence(file.uri, aliasRange, Target.DataPath(staticPath(import.path)!!), declaration = false, import)
             }
         }
         // A rule of a more body (`p if { a } { b }`) has no span. It comes after the rule with the first body, and has its head.
