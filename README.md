@@ -135,8 +135,8 @@ result depends on randomness or on the time zone data (see the next section).
 
 #### The problem: the same question, a different answer
 
-Six months after a decision, an auditor asks why the policy denied Alice access to a document. You have the policy,
-the input and the data of that day. You evaluate the query again, and the policy now allows her. Nothing is wrong
+Six months after a decision, an auditor asks why the policy allowed Alice to read a document. You have the policy,
+the input and the data of that day. You evaluate the query again, and the policy now denies her. Nothing is wrong
 with the policy. The query read something that is not in the input:
 
 ```rego
