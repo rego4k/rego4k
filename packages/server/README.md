@@ -7,7 +7,8 @@ caller.
 
 ## Contents
 
-- `DecisionServer` is an http4k `HttpHandler`. It serves a part of OPA's REST API, and signed decisions.
+- `DecisionServer` is an http4k `HttpHandler`. It serves a part of OPA's REST API, and signed decisions, as an http4k
+  contract with an OpenAPI description.
 - `DecisionServer.principal` is the `RequestKey` of the principal of a request. The authentication filter of the
   application sets it.
 - `main` runs a server on this computer, to try it. See [Run it](#run-it).
@@ -62,6 +63,33 @@ The errors have OPA's form: `{"code": ..., "message": ..., "errors": [...]}`.
 - A parse error or a compile error of a query gives 400 with the code `invalid_parameter`. Each error of Rego has its
   code, its message and its location.
 - An error of the evaluation, for example a conflict, gives 500 with the code `internal_error`.
+
+### The contract and the OpenAPI description
+
+The routes are an http4k contract, with typed lenses for the path, the bodies and the responses (`api/Lenses.kt`).
+`GET /openapi.json` is its OpenAPI 3 description. It has each route, an example of each body, the DSSE envelope of a
+signed decision, and OPA's error body. The authentication filter also wraps this route.
+
+```sh
+curl -H "Authorization: Bearer alice" localhost:8181/openapi.json
+```
+
+The server keeps the behaviour of OPA where a contract is stricter or looser:
+- The lenses read the bodies with the JSON of core, as OPA does with Go's `json.Decoder`. A Rego document stays a
+  rego4k `Value`. Kondor's parser has other error messages, and it rejects the text after the first JSON value. OPA
+  ignores that text.
+- A body that a lens cannot read gives OPA's error, not the error of the contract. The lens throws OPA's error, and the
+  error renderer of the contract (`ApiErrors`) writes it. An empty query gives 500 with the code `internal_error`, as
+  in OPA.
+- The lenses do not check the `Content-Type` of a request. OPA does not check it.
+- A contract route matches a fixed number of path segments, but the path of a document has any number of parts. Before
+  the contract, the server joins the parts into one segment: `/v1/data/authz/allow` becomes `/v1/data/authz%2Fallow`.
+  The description has `/v1/data/{path}`. A client that follows it encodes the `/` as `%2F`, and the server accepts
+  both forms.
+- A request with an other method on a route, for example `GET /v1/data`, gets 404 with no body.
+
+Kondor writes the description and the error body (a `JAny` converter). The JSON of an error has the same values as
+OPA's JSON, but Kondor does not escape `<`, `>` and `&` as Go does.
 
 These parts of OPA's API are not in the server: the `GET` forms of the Data API and the Query API, the Policy API,
 `PUT` and `PATCH` of data, the parameters (for example `pretty`, `explain`, `metrics` and `provenance`), YAML bodies,
@@ -136,6 +164,7 @@ curl -X POST localhost:8181/v1/signed/data/authz/allow -d '{"input": {"user": "a
 - `SignedDecisionTest` verifies the signed decisions with the certificate of the root only. A decision does not verify
   with an other authority, with a leaf that expired before the decision, or with a changed principal.
 - `ReloadTest` changes the bundle and reloads it.
+- `OpenApiTest` examines the OpenAPI description, and the two forms of the path of a document.
 
 The certificates of the tests are in `rego4k-decisions-verification`, with the script that made them.
 
@@ -143,5 +172,10 @@ The certificates of the tests are in `rego4k-decisions-verification`, with the s
 
 - [`rego4k-decisions-signing`](../decisions/signing/README.md) (`api`), for the signer and the bundles.
 - http4k-core (`org.http4k:http4k-core`, `api`), for `HttpHandler` and `Filter`.
+- http4k-api-openapi (`org.http4k:http4k-api-openapi`), for the contract and the OpenAPI description. It brings
+  `http4k-api-jsonschema`, `http4k-format-core`, `http4k-realtime-core` and `http4k-security-core`.
+- http4k-format-kondor-json (`org.http4k:http4k-format-kondor-json`), for the JSON of the OpenAPI description and of
+  the error body. It brings [Kondor](https://github.com/uberto/kondor-json) (`kondor-core` and `kondor-outcome`),
+  which depends only on the Kotlin standard library.
 - `rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-provided`, `rego4k-builtins-stdlib-impure` and `rego4k-builtins-yaml` (`implementation`), for the builtins of `main`.
-- The server reads and writes JSON with the JSON of core, as OPA does with Go's `encoding/json`. It needs no JSON library.
+- The server reads and writes the Rego documents with the JSON of core, as OPA does with Go's `encoding/json`.

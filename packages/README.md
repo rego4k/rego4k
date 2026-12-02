@@ -199,9 +199,10 @@ rego4k.decisions.signing    `DecisionSigner`, `SigningKey`, `SignedDecision` and
 
 [`server`](server/README.md): a decision server with OPA's REST API and signed decisions.
 ```text
-rego4k.server               `DecisionServer`, an http4k server of the policy of a bundle, and `main`
+rego4k.server               `DecisionServer`: the contract of the routes of a bundle, with OpenAPI, and `main`
 ├── policies                `HostedPolicy`: the compiled policy and the data of the bundle, and the signer
-└── api                     OPA's REST API: the request bodies, the responses and `ApiError`
+└── api                     OPA's REST API: the typed lenses of the contract, the request bodies and the responses
+    └── errors              `ApiError` and its body, with OPA's codes and messages
 ```
 
 [`http4k`](http4k/README.md): rego4k and http4k.

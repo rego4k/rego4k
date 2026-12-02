@@ -1,8 +1,13 @@
-package rego4k.server.api
+package rego4k.server.api.errors
 
+import org.http4k.contract.ErrorResponseRenderer
+import org.http4k.core.Filter
+import org.http4k.core.Response
 import org.http4k.core.Status
 import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
+import org.http4k.core.with
+import org.http4k.lens.LensFailure
 import rego4k.errors.RegoException
 
 /**
@@ -29,4 +34,31 @@ internal class ApiError(val status: Status, val code: String, override val messa
             else -> ApiError(INTERNAL_SERVER_ERROR, INTERNAL, "error(s) occurred while evaluating query", e.errors)
         }
     }
+}
+
+/**
+ * The responses of the errors of the server, as OPA gives them. The body of each error is an [ErrorBody].
+ * - The contract calls [badRequest] if a lens cannot read a request. A body lens throws OPA's [ApiError] (see
+ *   `RequestBodies`). Thus the response has OPA's status, code and message, not the error of the contract.
+ * - [filter] gives the response of an [ApiError] or a [RegoException] that a route throws.
+ */
+internal object ApiErrors : ErrorResponseRenderer {
+    override fun badRequest(lensFailure: LensFailure): Response =
+        response(lensFailure.cause as? ApiError ?: ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, lensFailure.message.orEmpty()))
+
+    /** The filter that gives the response of an error of a route. */
+    val filter = Filter { next ->
+        { request ->
+            try {
+                next(request)
+            } catch (e: ApiError) {
+                response(e)
+            } catch (e: RegoException) {
+                response(ApiError.of(e))
+            }
+        }
+    }
+
+    /** The response of [error]. */
+    private fun response(error: ApiError): Response = Response(error.status).with(errorBody of ErrorBody.of(error))
 }

@@ -72,11 +72,13 @@ minimum, so that it causes few alerts:
     Kotlin. `rego4k-http4k` converts the JSON of http4k to values, and sends `http.send` to an `HttpHandler`. The
     decision server and the debugger are web servers. We chose http4k because it has few dependencies and a very good
     record of CVEs.
-  - `rego4k-debugger` also uses these modules of http4k: `http4k-web-datastar` (the events of
-    [Datastar](https://data-star.dev)), `http4k-api-openapi` (the typed routes and their OpenAPI description) and
-    `http4k-format-kondor-json` (the JSON of that description). They bring only small modules of http4k, `values4k` and
-    [Kondor](https://github.com/uberto/kondor-json), a small JSON library for Kotlin with no reflection. Kondor depends
-    only on the Kotlin standard library. We did not use Jackson, which has many modules and a long record of CVEs. The debugger renders its HTML with
+  - `rego4k-server` and `rego4k-debugger` also use `http4k-api-openapi` (the typed routes and their OpenAPI
+    description) and `http4k-format-kondor-json` (the JSON of that description). They bring only small modules of
+    http4k and [Kondor](https://github.com/uberto/kondor-json), a small JSON library for Kotlin with no reflection.
+    Kondor depends only on the Kotlin standard library. We did not use Jackson, which has many modules and a long
+    record of CVEs. The Rego documents in the bodies of the server stay values, with the JSON of core.
+  - `rego4k-debugger` also uses `http4k-web-datastar` (the events of [Datastar](https://data-star.dev)), which brings
+    `values4k`. The debugger renders its HTML with
     [kotlinx.html](https://github.com/Kotlin/kotlinx.html), which depends only on the Kotlin standard library. It
     serves the Datastar client (one JavaScript file, MIT licence) from its own module, and it has no other JavaScript.
   - `rego4k-lsp`: [lsp4j](https://github.com/eclipse-lsp4j/lsp4j), the Eclipse implementation of the Language Server

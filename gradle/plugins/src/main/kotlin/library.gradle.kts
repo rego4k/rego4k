@@ -203,10 +203,11 @@ if (projectDir.startsWith(packagesDir)) {
 // An unused import is not in the bytecode, so the unused-code check cannot see it. It can hide a dependency that the
 // package rules forbid, because ArchUnit also reads bytecode. This check reads the source: an import is used if its
 // name occurs in the file outside the import and package lines. A star import always counts as used. Kotlin calls
-// some functions without their name: `getValue`, `setValue` and `provideDelegate` for `by`, and `componentN` for a
-// destructuring declaration. An import of one of these names also counts as used. A declaration with the same name,
+// some functions without their name: `getValue`, `setValue` and `provideDelegate` for `by`, `componentN` for a
+// destructuring declaration, and `plus`, `minus`, `times`, `div` and `rem` for the operators `+`, `-`, `*`, `/` and
+// `%`. An import of one of these names also counts as used. A declaration with the same name,
 // for example `operator fun invoke` in the file, is not a use of the import.
-val operatorNames = setOf("getValue", "setValue", "provideDelegate") + (1..9).map { "component$it" }
+val operatorNames = setOf("getValue", "setValue", "provideDelegate", "plus", "minus", "times", "div", "rem") + (1..9).map { "component$it" }
 val unusedImports = tasks.register("unusedImports") {
     group = "verification"
     description = "Fails if a Kotlin file has an import that it does not use"

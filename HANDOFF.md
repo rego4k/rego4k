@@ -250,12 +250,22 @@ The modules are:
   - The application gives a function that reads the bundle (`reload()` calls it again), the `Rego`, the `SigningKey`
     and the authentication filter. The filter sets `DecisionServer.principal` (a `RequestKey`). The server does not
     sign an impure decision unless `signImpure` is true. It signs a decision that read only pure and provided builtins.
-  - The server reads and writes JSON with `JsonReader.parseFirst` and `JsonWriter` of core, as OPA does with Go's
-    `json.Decoder`. The packages are `api` (OPA's request bodies, responses and errors), `policies` (`HostedPolicy`)
-    and `server`.
+  - The routes are an http4k contract with typed lenses (`api/Lenses.kt`), and `GET /openapi.json` is its OpenAPI 3
+    description. Kondor writes the description and the error body (`api/errors/ErrorBody.kt`, a `JAny` converter).
+  - The bodies with a Rego document stay `Value`s. The lenses read and write them with `JsonReader.parseFirst` and
+    `JsonWriter` of core, as OPA does with Go's `json.Decoder`. Kondor's parser has other errors, and it rejects the
+    text after the first value, which OPA ignores.
+  - A body lens throws OPA's `ApiError`. The `ErrorResponseRenderer` of the contract (`ApiErrors`) gives the response of
+    that error, so a malformed body gets OPA's status, code and message, not the error of the contract.
+  - A contract route matches a fixed number of path segments. Thus `DocumentPaths.joined` joins the path of a document
+    into one segment (`authz%2Fallow`) before the contract, and after the authentication filter. The contract matches a
+    route before its filters, so this cannot be a filter of the contract.
+  - The packages are `api` (OPA's request bodies, responses and the lenses), `api.errors` (`ApiError` and its body),
+    `policies` (`HostedPolicy`) and `server`.
   - `DataApiOpaTest` compares 33 requests with `opa run --server` on the same bundle: the status, the body, and for an
     error the code, the message and the codes of the errors of Rego. It needs `OPA_BIN` in a worktree.
   - `main` runs a server with OPA's builtins and the principal `rego4k-server`/`unauthenticated`, and reloads each 30 s.
+  - A request with an other method on a route gets 404, as from any contract. Before the contract, it got 405.
   - Not done: the `GET` forms of the Data API and the Query API, the Policy API, the parameters of OPA (`pretty`,
     `explain`, `metrics`, `provenance`), YAML bodies, decision logs, and signed decisions of the Query API.
 - `packages/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
