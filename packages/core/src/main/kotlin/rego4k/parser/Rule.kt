@@ -70,7 +70,8 @@ internal fun Grammar.checkKeywordRuleName(offset: Int, default: Boolean) {
     if (!isReserved(word.payload) || src.startsWith(".", word.nextInput.offset)) return
     val followers = ruleNameFollowers[word.payload] ?: return
     val next = space.parse(word.nextInput)!!.nextInput
-    if (default || followers.any { it.parse(next) != null }) throw error(offset, "${word.payload} keyword cannot be used for rule name")
+    // The parse forgets the failures of the look-ahead. They are not errors of OPA.
+    if (default || followers.any { speculative { it.parse(next) } != null }) throw error(offset, "${word.payload} keyword cannot be used for rule name")
 }
 
 /**

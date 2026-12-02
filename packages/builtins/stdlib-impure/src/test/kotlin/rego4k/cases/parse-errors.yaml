@@ -463,3 +463,18 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected eof token\n\timport\n\t     ^"
+- note: "parse-errors/a keyword alone is an unexpected keyword"
+  query: "x := rego.parse_module(\"a.rego\", \"if\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: unexpected if keyword\n\tif\n\t^"
+- note: "parse-errors/a keyword after a package is an unexpected keyword"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nif {\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected if keyword\n\tif {\n\t^"
+- note: "parse-errors/a keyword as a term is an unexpected keyword"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { x := if }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected if keyword\n\tr if { x := if }\n\t            ^"
