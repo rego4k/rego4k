@@ -560,11 +560,14 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     not in the order of the source. Thus the error of the rules of the first key comes first.
   - Complete rules and functions call the continuation at their first solution, and cache its value. Then they
     evaluate the other solutions to find conflicts (`evalVirtualComplete`, `evalFunc`). If all the rules have the same
-    constant value, the evaluator stops after the first solution (`IndexResult.EarlyExit`, `rules/EarlyExit.kt`).
+    constant value, the evaluator stops after the first solution (`IndexResult.EarlyExit`, `rules/EarlyExit.kt`). The
+    lookup of the rule index decides it for the candidates (`Lookup.earlyExit`).
   - `rules/indexes/` is a port of OPA's rule index (`v1/ast/index.go`): a rule or a function rule whose conditions on
     the input, the base data or the args cannot hold is not evaluated, so its errors and conflicts do not occur.
-    `rules/Candidates.kt` builds one `RuleIndex` for the rules of each node, at its first use, and looks up the
-    candidates for each evaluation.
+    `rules/RuleIndexes.kt` builds one `RuleIndex` for the rules of each node when `Rego.Policy` is made, as OPA's
+    compiler does (`buildRuleIndices`). All the queries of the policy share the indexes. `rules/Candidates.kt` looks
+    up the candidates for each evaluation. If a lookup reads no value, the index gives a result that it made when it
+    was built.
     - `OpaBodies.kt` gives the body of a rule the form that OPA's compiler gives it, because the index reads that
       form: `some x in xs` becomes `x = xs[k]`, `:=` and `==` become `=`, and the refs in the operands of a call move
       into expressions of their own (`rewriteDynamics`).
@@ -733,6 +736,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `DynamicTerms`, the resolution, `Evaluability` and the type checker). One function of each cycle calls
     `checkpoint`. A `DeepRecursiveFunction` cannot call a suspend function of another receiver, for example an
     extension of `Resolver`. Thus the cycles of more than one function use the trampoline.
+  - The evaluator calls some of these walks for each step, so they must cost nothing for a shallow term. `evaluable`
+    decides a scalar, a var and a ref whose keys are scalars or vars without the trampoline. `constantValue` (also
+    `groundValue`) runs its first `STACK_LEVELS` (100) levels on the JVM stack, and only a deeper term continues in a
+    `DeepRecursiveFunction` (see `trampolines/StackLevels.kt` for the form). Before, these two walks took 20% and 3%
+    of the time of an evaluation in the benchmark.
   - The checks get the bound vars of nested bodies as a chain of tests (`or` in `ast/traversals/Scopes.kt`). A loop
     examines the chain. `Scope` walks its parents with a loop.
   - Some steps walked the whole term again at each level, so their time grew with the square of the depth. Now
