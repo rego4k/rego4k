@@ -70,15 +70,17 @@ class LongInputsTest {
     @ParameterizedTest
     @MethodSource("evaluatedNestings")
     fun `a deep nesting compiles and evaluates on a small stack`(case: Evaluated) {
-        val module = "package p\n\na := [0]\n\nr := ${case.nesting.term(case.depth)}\n"
-        val outcome = onSmallStackInTime(case.toString()) {
-            try {
-                rego.compile(mapOf(RegoFileName("p.rego") to RegoFile(module))).query("x := data.p.r").single()["x"]
-            } catch (e: RegoException) {
-                e.message
-            }
-        }
-        assertEquals(case.outcome, outcome)
+        fun run(depth: Int) = case.outcome(depth) to evaluate(case.nesting.term(depth))
+        val (expected, outcome) =
+            if (case.linear) onSmallStackInLinearTime(case.toString(), case.depth, ::run) else onSmallStack(case.toString()) { run(case.depth) }
+        assertEquals(expected, outcome)
+    }
+
+    /** The value of `data.p.r` for the rule `r := term` in a module with the rule `a := [0]`, or the message of its error. */
+    private fun evaluate(term: String): Any? = try {
+        rego.compile(mapOf(RegoFileName("p.rego") to RegoFile("package p\n\na := [0]\n\nr := $term\n"))).query("x := data.p.r").single()["x"]
+    } catch (e: RegoException) {
+        e.message
     }
 
     /** The module of the rule `x := term`, or its parse error. */
@@ -100,9 +102,10 @@ class LongInputsTest {
 
     /**
      * A [nesting] [depth] levels deep in the rule `r` of a module that also has the rule `a := [0]`, and the value of
-     * `data.p.r` or the message of the error of the compile ([outcome]).
+     * `data.p.r` or the message of the error of the compile for a depth ([outcome]). If [linear] is true, the time must
+     * grow linearly with the depth (see [onSmallStackInLinearTime]). If not, the test does not examine the time.
      */
-    class Evaluated(val nesting: Nesting, val depth: Int, val outcome: Any?) {
+    class Evaluated(val nesting: Nesting, val depth: Int, val linear: Boolean, val outcome: (depth: Int) -> Any?) {
         override fun toString() = "${nesting.name} $depth levels deep"
     }
 
@@ -212,35 +215,39 @@ class LongInputsTest {
          */
         @JvmStatic
         fun evaluatedNestings() = listOf(
-            Evaluated(arrays, DEEP, nested(Num(1)) { Arr(it) }),
-            Evaluated(sets, DEEP, nested(Num(1)) { SetV.of(it) }),
-            Evaluated(objects, DEEP, nested(Num(1)) { Obj.of("a" to it) }),
-            Evaluated(parentheses, DEEP, Num(1)),
-            Evaluated(refs, DEEP, Num(0)),
-            Evaluated(calls, DEEP, Num(1)),
-            Evaluated(arrayComprehensions, EXPONENTIAL, nested(Num(1), EXPONENTIAL) { Arr(it) }),
-            Evaluated(setComprehensions, EXPONENTIAL, nested(Num(1), EXPONENTIAL) { SetV.of(it) }),
-            Evaluated(objectComprehensions, EXPONENTIAL, nested(Num(1), EXPONENTIAL) { Obj(listOf(Num(1) to it)) }),
-            Evaluated(templateStrings, EXPONENTIAL, Str("1")),
-            Evaluated(comprehensionHeads, EXPONENTIAL, nested(Num(1), EXPONENTIAL) { Arr(it) }),
-            Evaluated(operatorsAfterItems, DEEP, "plus: invalid argument(s)"),
-            Evaluated(unionsAfterItems, DEEP, "var x is unsafe"),
-            Evaluated(setUnionsAfterItems, DEEP, "var x is unsafe"),
-            Evaluated(objectKeys, EXPONENTIAL, nested(Num(1), EXPONENTIAL) { Obj(listOf(it to Num(1))) }),
-            Evaluated(collectionsInComprehensions, QUADRATIC, nested(Arr(Num(1)), QUADRATIC) { Arr(Obj.of("k" to SetV.of(it))) }),
+            Evaluated(arrays, DEEP, true) { depth -> nested(Num(1), depth) { Arr(it) } },
+            Evaluated(sets, DEEP, true) { depth -> nested(Num(1), depth) { SetV.of(it) } },
+            Evaluated(objects, DEEP, true) { depth -> nested(Num(1), depth) { Obj.of("a" to it) } },
+            Evaluated(parentheses, DEEP, true) { Num(1) },
+            Evaluated(refs, DEEP, true) { Num(0) },
+            Evaluated(calls, DEEP, true) { Num(1) },
+            Evaluated(arrayComprehensions, EXPONENTIAL, false) { depth -> nested(Num(1), depth) { Arr(it) } },
+            Evaluated(setComprehensions, EXPONENTIAL, false) { depth -> nested(Num(1), depth) { SetV.of(it) } },
+            Evaluated(objectComprehensions, EXPONENTIAL, false) { depth -> nested(Num(1), depth) { Obj(listOf(Num(1) to it)) } },
+            Evaluated(templateStrings, EXPONENTIAL, false) { Str("1") },
+            Evaluated(comprehensionHeads, EXPONENTIAL, false) { depth -> nested(Num(1), depth) { Arr(it) } },
+            Evaluated(operatorsAfterItems, DEEP, true) { "plus: invalid argument(s)" },
+            Evaluated(unionsAfterItems, DEEP, true) { "var x is unsafe" },
+            Evaluated(setUnionsAfterItems, DEEP, true) { "var x is unsafe" },
+            Evaluated(objectKeys, EXPONENTIAL, false) { depth -> nested(Num(1), depth) { Obj(listOf(it to Num(1))) } },
+            Evaluated(collectionsInComprehensions, QUADRATIC, false) { depth -> nested(Arr(Num(1)), depth) { Arr(Obj.of("k" to SetV.of(it))) } },
         )
 
         /** [inner] in [depth] levels of [level]. A loop makes the value, so the test does not overflow the stack. */
-        private fun nested(inner: Value, depth: Int = DEEP, level: (Value) -> Value): Value = (0 until depth).fold(inner) { v, _ -> level(v) }
+        private fun nested(inner: Value, depth: Int, level: (Value) -> Value): Value = (0 until depth).fold(inner) { v, _ -> level(v) }
 
-        /** The depth of the nestings in [evaluatedNestings] whose time grows exponentially with the depth, as in OPA. */
+        /**
+         * The depth of the nestings in [evaluatedNestings] whose time grows exponentially with the depth, as in OPA. The
+         * test does not examine their time.
+         */
         private const val EXPONENTIAL = 12
 
         /**
          * The depth of the collections in comprehensions in [evaluatedNestings]. The evaluator examines the items of a
          * collection that is not constant before it evaluates them (see `evalTerms`), and each examination walks the
          * nesting below the item. Thus the time of the evaluation grows with the square of the depth: 1000 levels take
-         * about 1.3 s, and 3000 levels about 10 s. The compile of 10000 levels takes less than 1 s.
+         * about 1.3 s, and 3000 levels about 10 s. The compile of 10000 levels takes less than 1 s. Thus the test does not
+         * examine the time of this nesting.
          */
         private const val QUADRATIC = 1000
 
