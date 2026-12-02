@@ -202,14 +202,23 @@ rego4k.http4k               `Builtins.httpSend` on an `HttpHandler`, and the val
 └── go                      Ports of Go for `http.send`: durations, headers, media types, `fmt` and `strconv`
 ```
 
+[`formatter`](formatter/README.md): a formatter for Rego v1, with the output of `opa fmt`.
+```text
+rego4k.formatter            `Formatter`: a port of OPA's `format.go`, with the locations of OPA's AST
+```
+
 [`lsp`](lsp/README.md): a language server for Rego.
 ```text
 rego4k.lsp                  `RegoLanguageServer`, its services for text documents and the workspace, and `main`
+├── completions             The completion items at a position: names, refs, keywords and builtins
+├── renames                 The range and the edits of a rename of a rule, a local var or an import
+├── formats                 The edit that formats a document with `rego4k-formatter`
 ├── hovers                  The hover text of a name: a local var, a path in `data` or a builtin
 ├── outlines                The outline of a file: its package, its rules and its functions
 ├── indexes                 `Index`: the definitions and the occurrences of the names of all the modules
 ├── resolution              The names of one module: definitions, occurrences, targets and scopes
 ├── diagnostics             The errors of the parser and the compiler for each file, and `Debouncer`
+├── keywords                The keywords of Rego v1
 └── workspaces              `Workspace`: the Rego files by URI, with their text and their parse
 ```
 
