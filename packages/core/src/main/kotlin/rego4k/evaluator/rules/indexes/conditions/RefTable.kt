@@ -4,10 +4,12 @@ import rego4k.ast.sources.Location
 
 /**
  * The cost of a ref that a rule reaches by more than one value (OPA's `alternation`). A ref with a higher cost becomes a
- * lower level of the trie. [CONVERGING]: the values of the rule meet again in one node of the trie, and the path of the
- * rule continues there.
+ * lower level of the trie.
+ * - [CONVERGING]: the values of the rule meet again in one node of the trie, and the path of the rule continues there.
+ * - [TERMINAL]: the rule hangs off each value, and the trie does not examine the refs below this level for the rule.
+ *   Affixes (`startswith`) are terminal.
  */
-internal enum class Alternation { NONE, CONVERGING }
+internal enum class Alternation { NONE, CONVERGING, TERMINAL }
 
 /**
  * The refs that the conditions of a set of rules read, in the order that the index first reads them, with the

@@ -1,12 +1,63 @@
 package rego4k.evaluator.rules.indexes.conditions
 
 import rego4k.ast.terms.*
+import rego4k.ast.traversals.compareTerms
 import rego4k.values.Str
 
-// The conditions of `glob.match` (`updateGlobMatch` in OPA's `v1/ast/index.go`).
+// The conditions of the string builtins: `startswith`, `endswith`, `strings.any_prefix_match` and
+// `strings.any_suffix_match` (`v1/ast/index_affix.go` in OPA), and `glob.match` (`updateGlobMatch` in `index.go`).
 
 /** The var of a `*` segment of a glob pattern (OPA's `globwildcard`). It matches any segment. */
 private val GLOB_WILDCARD = Var("\$globwildcard")
+
+/**
+ * `startswith(ref, "base")` or `endswith(ref, "base")` (OPA's `updateAffix`): the value at the ref must be a string
+ * that starts or ends with the constant string base.
+ */
+internal fun RefIndices.updateAffix(operands: List<Term>, affix: Affix, constants: Map<String, Term>) {
+    val ref = resolveAndValidateRef(operands[0]) ?: return
+    val base = constantOf(operands[1], constants)?.takeIf { scalarOf(it) is Str } ?: return
+    insert(RefIndex(table.intern(ref), base, affix))
+}
+
+/**
+ * `strings.any_prefix_match(ref, bases)` or `strings.any_suffix_match(ref, bases)` (OPA's `updateAnyAffixMatch`):
+ * the value at the ref must start or end with one of the bases. The bases are a constant string, or an array or a set
+ * of constant strings. Each base is an alternative.
+ */
+internal fun RefIndices.updateAnyAffixMatch(operands: List<Term>, affix: Affix, constants: Map<String, Term>) {
+    val ref = resolveAndValidateRef(operands[0]) ?: return
+    val base = constantOf(operands[1], constants) ?: return
+    if (scalarOf(base) is Str) return insert(RefIndex(table.intern(ref), base, affix))
+    val bases = when (base) {
+        is ArrayTerm -> base.items
+        is SetTerm -> base.items.sortedWith(::compareTerms).distinct()
+        else -> return
+    }
+    if (bases.isEmpty() || bases.any { scalarOf(it) !is Str }) return
+    insertAffixes(ref, bases, affix)
+}
+
+/** [t], or the constant value of the var [t], or null for a var with no constant value. */
+private fun constantOf(t: Term, constants: Map<String, Term>): Term? = if (t is Var) constants[t.name] else t
+
+/**
+ * Adds a condition with [affix] for each of the [bases] (OPA's `insertAffixes`). Each base is an alternative, and the
+ * alternatives of an affix are terminal (see [Alternation]).
+ */
+private fun RefIndices.insertAffixes(ref: IndexRef, bases: List<Term>, affix: Affix) {
+    val interned = table.intern(ref)
+    val ofRef = entries.filter { it.ref == interned }
+    var concrete = ofRef.count { !it.isVar }
+    val seen = ofRef.filter { it.affix == affix }.mapTo(HashSet()) { it.value }
+    count(interned, if (ofRef.isNotEmpty()) bases.size - 1 else bases.size)
+    for (base in bases) {
+        if (!seen.add(base)) continue
+        concrete++
+        entries += RefIndex(interned, base, affix)
+    }
+    if (concrete > 1) alternate(interned, Alternation.TERMINAL)
+}
 
 /**
  * `glob.match(pattern, delimiters, x)` with a constant pattern and an array of constant delimiters (OPA's

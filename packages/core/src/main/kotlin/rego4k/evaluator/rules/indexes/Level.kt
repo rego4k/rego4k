@@ -2,12 +2,14 @@ package rego4k.evaluator.rules.indexes
 
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.evaluator.rules.indexes.conditions.Affix
 import rego4k.evaluator.rules.indexes.conditions.GlobSplit
 import rego4k.evaluator.rules.indexes.conditions.IndexRef
 import rego4k.evaluator.rules.indexes.conditions.RefIndex
 import rego4k.evaluator.rules.indexes.conditions.elements
 import rego4k.evaluator.rules.indexes.conditions.items
 import rego4k.evaluator.rules.indexes.conditions.scalarOf
+import rego4k.values.Str
 import rego4k.values.Value
 import java.util.BitSet
 
@@ -29,6 +31,8 @@ internal class Level(private val ref: IndexRef) {
     private val members = HashMap<Value, TrieNode>()
 
     private val globs = mutableListOf<GlobSplit>()
+    private val prefixes = HashMap<String, TrieNode>()
+    private val suffixes = HashMap<String, TrieNode>()
 
     /** The nodes where the alternative values of a rule meet again (see [insertAlternatives]), by value. */
     private val alternatives = HashMap<Value, MutableList<TrieNode>>()
@@ -40,7 +44,12 @@ internal class Level(private val ref: IndexRef) {
     /** The node that a path with the condition [index] on [ref] continues from (OPA's `insertInto`). */
     fun insert(index: RefIndex): TrieNode {
         index.glob?.let { if (it !in globs) globs += it }
-        return if (index.member) members.getOrPut(scalarOf(index.value)!!) { TrieNode() } else insertValue(index.value)
+        return when {
+            index.affix == Affix.PREFIX -> prefixes.getOrPut(string(index.value)) { TrieNode() }
+            index.affix == Affix.SUFFIX -> suffixes.getOrPut(string(index.value)) { TrieNode() }
+            index.member -> members.getOrPut(scalarOf(index.value)!!) { TrieNode() }
+            else -> insertValue(index.value)
+        }
     }
 
     /** OPA's `insertValue`: a var, an object and a set go to [any]. */
@@ -77,6 +86,7 @@ internal class Level(private val ref: IndexRef) {
         any?.traverse(resolve, hits)
         traverseValue(value, resolve, hits)
         if (members.isNotEmpty() || memberAlternatives.isNotEmpty()) traverseMembers(value, resolve, hits)
+        if (prefixes.isNotEmpty() || suffixes.isNotEmpty()) traverseAffixes(value, resolve, hits)
         for (glob in globs) glob.segments(value)?.let { array?.traverse(it, 0, resolve, hits) }
     }
 
@@ -89,6 +99,18 @@ internal class Level(private val ref: IndexRef) {
         }
     }
 
+    /**
+     * OPA's `traversePrefixes` and `traverseSuffixes`: a string reaches the nodes of its prefixes and suffixes. A
+     * collection does this for each string element, as `strings.any_prefix_match` takes a collection of strings too.
+     */
+    private fun traverseAffixes(value: Term, resolve: (IndexRef) -> Term?, hits: BitSet) {
+        val strings = if (scalarOf(value) is Str) listOf(value) else elements(value)
+        for (s in strings.mapNotNull { (scalarOf(it) as? Str)?.value }) {
+            prefixes.forEach { (base, node) -> if (s.startsWith(base)) node.traverse(resolve, hits) }
+            suffixes.forEach { (base, node) -> if (s.endsWith(base)) node.traverse(resolve, hits) }
+        }
+    }
+
     /** OPA's `traverseValue`: an array goes into the array trie, and a scalar to its nodes. */
     private fun traverseValue(value: Term, resolve: (IndexRef) -> Term?, hits: BitSet) {
         items(value)?.let { array?.traverse(it, 0, resolve, hits) }
@@ -97,3 +119,6 @@ internal class Level(private val ref: IndexRef) {
         alternatives[scalar]?.forEach { it.traverse(resolve, hits) }
     }
 }
+
+/** The string of the scalar [t]. An affix condition always has a string. */
+private fun string(t: Term) = (scalarOf(t) as Str).value

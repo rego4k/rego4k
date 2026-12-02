@@ -63,6 +63,10 @@ internal class RefIndices(
             "eq" to 2 -> if (!updateEqWildcardRef(operands[0], operands[1], constants)) updateEq(operands[0], operands[1], constants)
             "glob.match" to 3 -> updateGlobMatch(operands)
             "internal.member_2" to 2 -> updateMember(operands[0], operands[1], constants)
+            "startswith" to 2 -> updateAffix(operands, Affix.PREFIX, constants)
+            "strings.any_prefix_match" to 2 -> updateAnyAffixMatch(operands, Affix.PREFIX, constants)
+            "endswith" to 2 -> updateAffix(operands, Affix.SUFFIX, constants)
+            "strings.any_suffix_match" to 2 -> updateAnyAffixMatch(operands, Affix.SUFFIX, constants)
         }
     }
 
@@ -81,7 +85,7 @@ internal class RefIndices(
     }
 
     /**
-     * Adds [index] to [entries], as OPA's `insert` does. A condition with a value takes the place of the
+     * Adds [index] to [entries], as OPA's `insert` does. A condition with a value, not an affix, takes the place of the
      * first condition "is defined" of the same ref. Then the var of that condition no longer names the ref. Thus
      * `x := input.a; x == "a"; x in ["b"]` reads only `input.a == "a"`.
      */
@@ -90,12 +94,14 @@ internal class RefIndices(
         for ((pos, other) in entries.withIndex()) {
             if (other.ref != index.ref) continue
             seen = true
-            if (other.member == index.member && other.value == index.value) return
-            if (!index.isVar && other.isVar) {
+            if (other.affix == index.affix && other.member == index.member && other.value == index.value) return
+            if (!index.isVar && !index.isAffix && other.isVar) {
                 entries[pos] = index
                 return
             }
-            if (!index.isVar && !other.isVar) alternate(index.ref, Alternation.CONVERGING)
+            if (!index.isVar && !other.isVar) {
+                alternate(index.ref, if (index.isAffix || other.isAffix) Alternation.TERMINAL else Alternation.CONVERGING)
+            }
         }
         if (!seen) count(index.ref, 1)
         entries += index

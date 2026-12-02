@@ -6,6 +6,7 @@ import rego4k.ast.traversals.terms
 import rego4k.evaluator.rules.indexes.conditions.*
 import rego4k.values.Obj
 import rego4k.values.SetV
+import rego4k.values.Str
 import java.util.BitSet
 
 /** The branches of the group [group] of a [RuleIndex] that the index keeps, in order: a rule and its `else` branches. */
@@ -68,7 +69,7 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
      * path continues in the node of the conditions of the branch on the ref of the level. If a branch has more than one
      * value for a ref, the values are alternatives:
      * - If the values are scalars, they meet again in one node, and the path continues there.
-     * - If a value is not a scalar, or if no condition remains, the branch ends at the node of each value.
+     * - If a value is an affix or not a scalar, or if no condition remains, the branch ends at the node of each value.
      *   Then the trie does not examine the conditions of the branch on the levels below.
      * The path ends after the last level of its conditions.
      */
@@ -84,8 +85,8 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
             node = when {
                 values.isEmpty() -> next.insertUndefined()
                 values.size == 1 || values.all { it.isVar } -> values.map(next::insert).first()
-                remaining == 0 || values.any { it.isComposite } -> {
-                    values.forEach { next.insert(it).rules += id }
+                remaining == 0 || values.any { it.isAffix || it.isComposite } -> {
+                    oneAffixEnd(values).forEach { next.insert(it).rules += id }
                     return
                 }
                 else -> next.insertAlternatives(values)
@@ -118,6 +119,18 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
         }
         return candidates
     }
+}
+
+/**
+ * Keeps the affixes of one end of the string where [values] have both prefixes and suffixes (OPA's `oneAffixEnd`): the
+ * end with the shortest base string. The other values stay. A trie cannot examine both ends of one value.
+ */
+private fun oneAffixEnd(values: List<RefIndex>): List<RefIndex> {
+    fun shortest(affix: Affix) = values.filter { it.affix == affix }.mapNotNull { (scalarOf(it.value) as? Str)?.value?.length }.minOrNull()
+    val prefix = shortest(Affix.PREFIX) ?: return values
+    val suffix = shortest(Affix.SUFFIX) ?: return values
+    val drop = if (suffix > prefix) Affix.PREFIX else Affix.SUFFIX
+    return values.filter { it.affix != drop }
 }
 
 /**

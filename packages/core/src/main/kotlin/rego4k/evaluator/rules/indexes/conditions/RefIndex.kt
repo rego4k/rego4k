@@ -24,20 +24,26 @@ internal class IndexRef(val root: String, val path: List<Value>, val location: L
     fun toRef(rest: List<Term>) = Ref(Var(root, location), path.map { Scalar(it) } + rest)
 }
 
+/** The end of a string that a condition constrains (OPA's `affix`): none, the start or the end. */
+internal enum class Affix { NONE, PREFIX, SUFFIX }
+
 /**
  * A condition on the value at [ref] (a `refindex` in OPA). The form of [value] gives the condition:
  * - A var: the value must be defined. A var other than [ANY] also names the ref (`x := input.a`).
  * - A scalar or an array: the value must match it (see `Level`). An object or a set admits any value.
+ * - With an [affix], the value must be a string that starts or ends with the string [value].
  * - If [member] is true, the value must be a collection with the scalar [value] as an element (`"a" in input.xs`).
  * - With a [glob], the value can also be a string that splits into the array [value] (`glob.match`).
  */
 internal class RefIndex(
     val ref: IndexRef,
     val value: Term,
+    val affix: Affix = Affix.NONE,
     val member: Boolean = false,
     val glob: GlobSplit? = null,
 ) {
     val isVar get() = value is Var
+    val isAffix get() = affix != Affix.NONE
 
     /** True if the value is not a scalar, so that a level cannot key it among its alternatives (OPA's `isComposite`). */
     val isComposite get() = scalarOf(value) == null

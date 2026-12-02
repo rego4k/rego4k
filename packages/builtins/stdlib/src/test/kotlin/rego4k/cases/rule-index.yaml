@@ -1388,3 +1388,168 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "div: divide by zero"
+- note: "rule-index/affix/startswith excludes a rule"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	startswith(input.path, "/a")
+    }
+  input: {"path": "/b/c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/affix/startswith keeps a rule"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	startswith(input.path, "/a")
+    }
+  input: {"path": "/a/c"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/affix/endswith excludes a rule"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	endswith(input.path, ".go")
+    }
+  input: {"path": "/b/c.rego"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/affix/strings.any_prefix_match with a collection of bases"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	strings.any_prefix_match(input.path, ["/a", "/b"])
+    }
+  input: {"path": "/c/d"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/affix/strings.any_suffix_match with a collection of values"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	strings.any_suffix_match(input.paths, ".go")
+    }
+  input: {"paths": ["x.rego", "y.go"]}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/affix/strings.any_suffix_match with a collection of values excludes a rule"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	strings.any_suffix_match(input.paths, ".go")
+    }
+  input: {"paths": ["x.rego", "y.py"]}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/affix/a local with a constant base"
+  modules:
+  - |
+    package p
+
+    r if {
+    	b := "/a"
+    	1 / 0 == 1
+    	startswith(input.path, b)
+    }
+  input: {"path": "/b"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/affix/an arg of a function is not indexed"
+  modules:
+  - |
+    package p
+
+    f(x) if {
+    	1 / 0 == 1
+    	startswith(x, "/a")
+    }
+  query: "x := data.p.f(\"/b\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/affix/alternative bases drop the levels below them"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	strings.any_prefix_match(input.path, ["/a", "/b"])
+    	strings.any_prefix_match(input.method, ["G", "H"])
+    }
+  input: {"path": "/a/c", "method": "POST"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/affix/a prefix and a suffix of one ref keep the shortest end"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	strings.any_prefix_match(input.path, ["/ab", "/cd"])
+    	strings.any_suffix_match(input.path, [".go", ".x"])
+    }
+  input: {"path": "/ef.x"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/affix/the end that a rule does not keep is not examined"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	strings.any_prefix_match(input.path, ["/ab", "/cd"])
+    	strings.any_suffix_match(input.path, [".go", ".x"])
+    }
+  input: {"path": "/ab.y"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/affix/a value with a captured output is not indexed"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	startswith(input.path, "/a", false)
+    }
+  input: {"path": "/b"}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"

@@ -54,7 +54,7 @@ private fun RefIndices.insertMembers(ref: IndexRef, members: List<Term>) {
     insert(RefIndex(interned, members[0]))
     val ofRef = entries.filter { it.ref == interned }
     var concrete = ofRef.count { !it.isVar }
-    val seen = ofRef.filter { !it.member }.mapTo(HashSet()) { it.value }
+    val seen = ofRef.filter { !it.isAffix && !it.member }.mapTo(HashSet()) { it.value }
     for (m in members.drop(1)) {
         if (!seen.add(m)) continue
         concrete++
