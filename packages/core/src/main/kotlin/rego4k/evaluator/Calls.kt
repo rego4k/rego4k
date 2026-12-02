@@ -12,7 +12,6 @@ import rego4k.trampolines.checkpoint
 import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.rules.evaluateOnce
-import rego4k.evaluator.rules.earlyExit
 import rego4k.evaluator.rules.candidates
 import rego4k.evaluator.rules.traceIndex
 import rego4k.evaluator.contexts.RuleEvaluation
@@ -152,7 +151,7 @@ private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): 
  *   The `else` chain of each rule works as for other rules.
  * - At the first solution, the evaluator calls [k]. Each other solution must give the same value. If not, it is a conflict.
  *   The call of [k] is a nested call, so it does a [checkpoint] first: a chain of functions can be deep.
- * - If all the rules have the same constant value (see [earlyExit]), the evaluator stops after the first solution.
+ * - If all the rules have the same constant value (see [rego4k.evaluator.rules.headConstant]), the evaluator stops after the first solution.
  * - If there is no solution, the value comes from the `default` function, if there is one.
  * - The cache key does not have the output argument, as in OPA. Thus a call with an output argument can cache a value
  *   that another call then uses.
@@ -175,10 +174,10 @@ internal suspend fun Evaluator.callUserFunction(path: List<String>, node: RuleNo
     val evaluation: RuleEvaluation = node to args
     ctx.ruleValues[evaluation]?.let { return k(it) }
     return evaluateOnce(evaluation, ctx, { "function data.${path.joinToString(".")}" }) {
-        val candidates = candidates(node, args, ctx)
-        if (tracing != null) traceIndex(tracing, node, path.map(::Str), candidates)
-        val rules = candidates.map { it.branches }
-        val stopAtFirst = earlyExit(rules)
+        val lookup = candidates(node, args, ctx)
+        if (tracing != null) traceIndex(tracing, node, path.map(::Str), lookup.candidates)
+        val rules = lookup.candidates.map { it.branches }
+        val stopAtFirst = lookup.earlyExit
         var first: Value? = null
         var more = true
         suspend fun solution(v: Value, location: Location?): Boolean {

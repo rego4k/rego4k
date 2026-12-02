@@ -40,8 +40,8 @@ internal class RuleIndexes(private val root: RuleNode) {
             node.hasCompleteRules -> node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }.map { it.elseChain }
             else -> collectNodeRules(node).also { nodeRules[node] = it }.map { listOf(it.branch) }
         }
-        val complete = node.hasFunctions || node.hasCompleteRules
-        return RuleIndex(groups, { it.root == "data" && isVirtual(it.path) }, mayEarlyExit = complete && earlyExit(groups))
+        val constants = if (node.hasFunctions || node.hasCompleteRules) groups.flatten().map(::headConstant) else null
+        return RuleIndex(groups, { it.root == "data" && isVirtual(it.path) }, constants)
     }
 
     /** Returns true if the data path [path] has rules, so OPA does not index it (`TreeNode.isVirtual`). */

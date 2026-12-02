@@ -10,6 +10,7 @@ import rego4k.evaluator.documents.baseDoc
 import rego4k.evaluator.documents.indexTerm
 import rego4k.evaluator.documents.meets
 import rego4k.evaluator.rules.indexes.Candidate
+import rego4k.evaluator.rules.indexes.Lookup
 import rego4k.evaluator.rules.indexes.conditions.IndexRef
 import rego4k.evaluator.tracers.Tracing
 import rego4k.values.Value
@@ -23,7 +24,7 @@ import java.util.IdentityHashMap
  * The rules of [node] that OPA's rule index keeps as candidates in [ctx], for a function call with [args] (null for
  * rules). Each candidate is a rule with its `else` branches that the index keeps (see [RuleIndexes]).
  */
-internal fun Evaluator.candidates(node: RuleNode, args: List<Value>?, ctx: Ctx): List<Candidate> =
+internal fun Evaluator.candidates(node: RuleNode, args: List<Value>?, ctx: Ctx): Lookup =
     ruleIndexes.index(node).lookup { resolve(it, args, ctx) }
 
 /**

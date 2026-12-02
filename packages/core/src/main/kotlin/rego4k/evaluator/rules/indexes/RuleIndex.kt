@@ -12,10 +12,17 @@ import rego4k.evaluator.rules.indexes.conditions.*
 import rego4k.values.Obj
 import rego4k.values.SetV
 import rego4k.values.Str
+import rego4k.values.Value
 import java.util.BitSet
 
 /** The branches of the group [group] of a [RuleIndex] that the index keeps, in order: a rule and its `else` branches. */
 internal class Candidate(val group: Int, val branches: List<Rule.Defined>)
+
+/**
+ * The result of a [RuleIndex.lookup]: the [candidates], and [earlyExit]. If [earlyExit] is true, all the branches of the
+ * candidates have the same constant value, so the evaluator can stop at their first solution (see `headConstant`).
+ */
+internal class Lookup(val candidates: List<Candidate>, val earlyExit: Boolean)
 
 /**
  * OPA's rule index of a set of rules (`baseDocEqIndex` in `v1/ast/index.go`). It excludes the rules whose conditions on
@@ -23,9 +30,11 @@ internal class Candidate(val group: Int, val branches: List<Rule.Defined>)
  * and conflicts do not occur.
  *
  * Each of the [groups] is a rule and its `else` branches. Each branch has an id: its position in the flat list of the
- * branches. [isVirtual] tells if a ref has rules: OPA does not index such a ref. [mayEarlyExit] tells if the evaluator
- * can stop at the first solution of the rules (see `earlyExit`). If it cannot, the index also examines the memberships
- * of the rules (OPA's `consultsCollections`).
+ * branches. [isVirtual] tells if a ref has rules: OPA does not index such a ref. For complete rules and functions,
+ * [constants] has the constant value of the head of each branch, by id, or null if the head is not a constant. Partial
+ * rules have no [constants]: the evaluator never stops at their first solution. If the evaluator can stop at the first
+ * solution of all the branches (see `headConstant`), the index does not examine the memberships of the rules (OPA's
+ * `consultsCollections`).
  *
  * The index reads the conditions of each branch (see [RefIndices]) and puts them in a trie. Each ref with a value
  * condition is a level of the trie, in the order of [RefTable.sorted]. The path of a branch goes through the levels
@@ -41,7 +50,7 @@ internal class Candidate(val group: Int, val branches: List<Rule.Defined>)
  * # With input.role = "user", OPA does not evaluate the rule, so the error of 1 / 0 does not occur.
  * ```
  */
-internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef) -> Boolean, private val mayEarlyExit: Boolean) {
+internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef) -> Boolean, private val constants: List<Value?>?) {
     /** The branches of the [groups], in order. The id of a branch is its position. */
     val branches = groups.flatten()
     private val groupOf = groups.flatMapIndexed { g, branches -> branches.map { g } }
@@ -51,6 +60,14 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
     private val required = HashMap<Int, List<IndexRef>>()
 
     private val memberships = HashMap<Int, List<Membership>>()
+
+    private val mayEarlyExit = constants != null && sameConstant(constants)
+
+    /**
+     * The result of each lookup, if the lookup reads no value: the trie has no levels, no branch needs a defined ref,
+     * and the index does not examine memberships. Else null.
+     */
+    private val unconditional: Lookup?
 
     init {
         val table = RefTable()
@@ -68,6 +85,7 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
             paths.forEach { insertPath(levels, it, id) }
             unvalued.filter { ref -> paths.all { path -> path.any { it.ref == ref } } }.takeIf { it.isNotEmpty() }?.let { required[id] = it }
         }
+        unconditional = if (levels.isEmpty() && required.isEmpty() && (mayEarlyExit || memberships.isEmpty())) gather { null } else null
     }
 
     /**
@@ -106,10 +124,14 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
      * the walk of the trie reaches, whose required refs are defined and whose memberships hold. The first branch of a
      * group that the index keeps comes first, and the next kept `else` branch takes the place of an excluded one.
      */
-    fun lookup(resolve: (IndexRef) -> Term?): List<Candidate> {
+    fun lookup(resolve: (IndexRef) -> Term?): Lookup = unconditional ?: gather(resolve)
+
+    /** The [lookup] of the candidates in the trie. */
+    private fun gather(resolve: (IndexRef) -> Term?): Lookup {
         val hits = BitSet()
         root.traverse(resolve, hits)
         val candidates = mutableListOf<Candidate>()
+        val keptConstants = mutableListOf<Value?>()
         var kept = mutableListOf<Rule.Defined>()
         var id = hits.nextSetBit(0)
         while (id >= 0) {
@@ -120,12 +142,16 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
                     candidates += Candidate(groupOf[id], kept)
                 }
                 kept += branches[id]
+                keptConstants += constants?.get(id)
             }
             id = hits.nextSetBit(id + 1)
         }
-        return candidates
+        return Lookup(candidates, constants != null && sameConstant(keptConstants))
     }
 }
+
+/** Returns true if all the [values] are constants, and the same constant. */
+private fun sameConstant(values: List<Value?>): Boolean = values.all { it != null } && values.distinct().size <= 1
 
 /**
  * Keeps the affixes of one end of the string where [values] have both prefixes and suffixes (OPA's `oneAffixEnd`): the

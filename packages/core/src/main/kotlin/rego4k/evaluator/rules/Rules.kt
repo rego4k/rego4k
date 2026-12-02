@@ -25,7 +25,7 @@ import rego4k.parser.body
  * - The evaluator calls [k] at the first solution of the rules, and caches its value. Then it evaluates the other
  *   solutions. Each one must give the same value. If not, it is a conflict. Thus an error in [k] comes before a conflict.
  *   The call of [k] is a nested call, so it does a [checkpoint] first: a chain of rules can be deep.
- * - If the rules can only give one value (see [earlyExit]), the evaluator stops after the first solution.
+ * - If the rules can only give one value (see [headConstant]), the evaluator stops after the first solution.
  * - If there is no solution, the value comes from the `default` rule, if there is one.
  *
  * ```rego
@@ -46,10 +46,10 @@ internal suspend fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Va
     val evaluation: RuleEvaluation = node to emptyList()
     if (evaluation in ctx.ruleValues) return ctx.ruleValues[evaluation]?.let { k(it) } ?: true
     return evaluateOnce(evaluation, ctx, { "rule ${ruleName(prefix)}" }) {
-        val candidates = candidates(node, null, ctx)
-        if (tracing != null) traceIndex(tracing, node, prefix, candidates)
-        val rules = candidates.map { it.branches }
-        val stopAtFirst = earlyExit(rules)
+        val lookup = candidates(node, null, ctx)
+        if (tracing != null) traceIndex(tracing, node, prefix, lookup.candidates)
+        val rules = lookup.candidates.map { it.branches }
+        val stopAtFirst = lookup.earlyExit
         var first: Value? = null
         var more = true
         for (branches in rules) {

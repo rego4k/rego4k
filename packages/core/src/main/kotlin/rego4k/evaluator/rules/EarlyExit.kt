@@ -7,10 +7,13 @@ import rego4k.evaluator.constantValue
 import rego4k.evaluator.contexts.Env
 
 /**
- * Returns true if the evaluator can stop at the first solution of the [branches] of complete rules or functions, as OPA
- * does (`IndexResult.EarlyExit`): each rule and each `else` branch has a constant value, and all these values are the same.
- * OPA decides it for the candidates of its rule index (see [candidates]).
+ * The constant value of the head of [branch], or null if the head is not a constant.
+ *
+ * The evaluator can stop at the first solution of the branches of complete rules or functions, as OPA does
+ * (`IndexResult.EarlyExit`), if each rule and each `else` branch has a constant value, and all these values are the same.
  * Then the other solutions cannot give another value. Thus OPA does not evaluate them, and does not report their errors.
+ * OPA decides it for the candidates of its rule index. [RuleIndexes] gives the constant of each branch to the index, and
+ * each lookup of the index decides it (see [rego4k.evaluator.rules.indexes.Lookup]).
  *
  * ```rego
  * allow if input.admin
@@ -20,8 +23,4 @@ import rego4k.evaluator.contexts.Env
  * p := x if x := input.b        # false: x is not a constant
  * ```
  */
-internal fun earlyExit(branches: List<List<Rule.Defined>>): Boolean {
-    val env = Env()
-    val values = branches.flatten().map { constantValue(it.head.value ?: Scalar(Bool.TRUE), env) }
-    return values.all { it != null } && values.distinct().size <= 1
-}
+internal fun headConstant(branch: Rule.Defined): Value? = constantValue(branch.head.value ?: Scalar(Bool.TRUE), Env())
