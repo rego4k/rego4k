@@ -7,6 +7,7 @@ import rego4k.builtins.Builtins
 import rego4k.compiler.compiled.RuleNode
 import rego4k.impure.impure
 import rego4k.stdlib.stdlib
+import rego4k.tracers.TraceChecker
 import java.io.File
 
 /** Runs the OPA cases whose note matches `args[1]`. Prints the compiled rules and the results. */
@@ -30,9 +31,9 @@ fun main(args: Array<String>) {
                 }
                 dump(compiled.compiled.root, "data")
                 val tc = OpaConformanceTest()
-                val m = OpaConformanceTest::class.java.getDeclaredMethod("check", Map::class.java, Rego::class.java)
+                val m = OpaConformanceTest::class.java.getDeclaredMethod("check", Map::class.java, Rego::class.java, TraceChecker::class.java)
                 m.isAccessible = true
-                m.invoke(tc, c, engine)
+                m.invoke(tc, c, engine, null)
                 println("PASS")
             } catch (e: Throwable) {
                 val cause = (e as? java.lang.reflect.InvocationTargetException)?.targetException ?: e
