@@ -91,7 +91,7 @@ internal class Grammar(val file: String, private val source: String) {
      * True if OPA's scanner gives an error for the token at [offset], also for the [illegalToken]. A character that no
      * token starts with is an illegal token without an error.
      */
-    fun hasScannerError(offset: Int) = offset == illegalToken?.first || scannerError(src, offset).let { it != null && it != "illegal token" }
+    fun hasScannerError(offset: Int) = offset == illegalToken?.first || scannerErrors(src, offset).any { it != "illegal token" }
 
     /** The number of failures at [furthest]. [noted] uses it to find if a part failed at [furthest]. */
     private var furthestFailures = 0
@@ -325,7 +325,7 @@ internal class Grammar(val file: String, private val source: String) {
         val notes = if (at == furthest) notes.toList() else emptyList()
         // OPA gives an error for the part that failed, unless a note is for it, and an error for each note.
         val partFailed = (notes.isEmpty() && !partEndedAtError) || firstNoteFromPart
-        val scanner = if (at == illegalToken?.first) illegalToken.second else listOfNotNull(scannerError(src, at))
+        val scanner = if (at == illegalToken?.first) illegalToken.second else scannerErrors(src, at)
         scanner.takeIf { it.isNotEmpty() }?.let { scannerMessages ->
             // After an error of OPA's scanner, the token is illegal. Each error of the parser is "illegal token".
             // A character that no token starts with is an illegal token without an error of the scanner.

@@ -28,17 +28,41 @@ internal fun illegalCharacter(s: String, i: Int): String? {
 }
 
 /**
- * The error of OPA's scanner for the token at [offset] of [s], or null if the token has no error: an illegal character
- * ([illegalCharacter]), or a string without its closing quote.
+ * The errors of OPA's scanner for the token at [offset] of [s]: an illegal character ([illegalCharacter]), a string
+ * without its closing quote, or the errors of a number ([numberErrors]).
  */
-internal fun scannerError(s: String, offset: Int): String? {
-    illegalCharacter(s, offset)?.let { return it }
+internal fun scannerErrors(s: String, offset: Int): List<String> {
+    illegalCharacter(s, offset)?.let { return listOf(it) }
     val terminated = when (s.getOrNull(offset)) {
         '"' -> closingQuote(s, offset + 1) != null
         '`' -> s.indexOf('`', offset + 1) >= 0
-        else -> true
+        else -> return numberErrors(s, offset)
     }
-    return if (terminated) null else "non-terminated string"
+    return if (terminated) emptyList() else listOf("non-terminated string")
+}
+
+/**
+ * The errors of OPA's scanner for a number at [offset] of [s], as `scanNumber` gives them: no digit after the `.`, no
+ * digit in the exponent, and a letter after the number. A number of the scanner starts with a digit.
+ */
+private fun numberErrors(s: String, offset: Int): List<String> {
+    fun isDecimal(i: Int) = s.getOrNull(i)?.let { it in '0'..'9' } == true
+    if (!isDecimal(offset)) return emptyList()
+    var i = offset
+    fun digits(): Boolean = isDecimal(i).also { while (isDecimal(i)) i++ }
+    val errors = mutableListOf<String>()
+    digits()
+    if (s.getOrNull(i) == '.') {
+        i++
+        if (!digits()) errors += "expected fraction"
+    }
+    if (s.getOrNull(i) == 'e' || s.getOrNull(i) == 'E') {
+        i++
+        if (s.getOrNull(i) == '+' || s.getOrNull(i) == '-') i++
+        if (!digits()) errors += "expected exponent"
+    }
+    if (s.getOrNull(i)?.let(::isIdentStart) == true) errors += "illegal number format"
+    return errors
 }
 
 /**

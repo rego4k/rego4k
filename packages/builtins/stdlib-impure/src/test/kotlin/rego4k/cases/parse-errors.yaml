@@ -519,3 +519,18 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected { token: expected key to be a variable\n\tr if { every 1, x in [1] { true } }\n\t                         ^"
+- note: "parse-errors/a number with a letter after it is an illegal token"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := 1x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 3 errors occurred:\na.rego:2: rego_parse_error: illegal number format\n\tr := 1x\n\t     ^\na.rego:2: rego_parse_error: illegal token\n\tr := 1x\n\t     ^\na.rego:2: rego_parse_error: illegal token\n\tr := 1x\n\t     ^"
+- note: "parse-errors/a number without a fraction and with a letter gives both errors of the scanner"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr := [1.x]\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 4 errors occurred:\na.rego:2: rego_parse_error: expected fraction\n\tr := [1.x]\n\t      ^\na.rego:2: rego_parse_error: illegal number format\n\tr := [1.x]\n\t      ^\na.rego:2: rego_parse_error: illegal token\n\tr := [1.x]\n\t      ^\na.rego:2: rego_parse_error: illegal token\n\tr := [1.x]\n\t      ^"
+- note: "parse-errors/a number without an exponent is an illegal token"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { x := 1e }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: expected exponent\n\tr if { x := 1e }\n\t            ^\na.rego:2: rego_parse_error: illegal token\n\tr if { x := 1e }\n\t            ^"

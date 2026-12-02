@@ -11,7 +11,7 @@ import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Call
 import rego4k.parser.expr
-import rego4k.parser.grammar.scannerError
+import rego4k.parser.grammar.scannerErrors
 import rego4k.ast.terms.TemplateString
 import rego4k.ast.terms.Term
 import rego4k.parser.grammar.Grammar
@@ -92,7 +92,7 @@ private fun Grammar.templateExpression(input: Input): Output<Expr> {
     }
     unexpected?.let { throw error(start.offset, "unexpected $it in template-string expression") }
     val end = space.parse(e.nextInput)!!.nextInput
-    scannerError(src, end.offset)?.takeIf { it != "illegal token" }?.let { throw error(end.offset, it) }
+    scannerErrors(src, end.offset).firstOrNull { it != "illegal token" }?.let { throw error(end.offset, it) }
     if (!src.startsWith("}", end.offset)) throw error(end.offset, "expected } to end template string expression")
     return Output(e.payload, end.copy(offset = end.offset + 1))
 }

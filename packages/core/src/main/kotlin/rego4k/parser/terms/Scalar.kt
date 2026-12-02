@@ -47,17 +47,18 @@ internal val Grammar.number: Parser<Term> by parser {
             if (i < s.length && s[i] == '.') note(space.parse(input.copy(offset = i + 1))!!.nextInput.offset, "expected number")
             return@Parser fail(input, "number")
         }
+        // A number with an error of OPA's scanner is an illegal token (see [rego4k.parser.grammar.scannerErrors]).
         digits()
         if (i < s.length && s[i] == '.') {
             i++
-            if (!digits()) throw error(start, "expected fraction")
+            if (!digits()) return@Parser fail(input, "number")
         }
         if (i < s.length && (s[i] == 'e' || s[i] == 'E')) {
             i++
             if (i < s.length && (s[i] == '+' || s[i] == '-')) i++
-            if (!digits()) throw error(start, "expected exponent")
+            if (!digits()) return@Parser fail(input, "number")
         }
-        if (i < s.length && isIdentStart(s[i])) throw error(start, "illegal number format")
+        if (i < s.length && isIdentStart(s[i])) return@Parser fail(input, "number")
         val text = s.substring(start, i)
         if (text.length > 1 && text[0] == '0' && text[1] !in ".eE")
             throw error(start, "unexpected number token: expected number without leading zero")
@@ -82,7 +83,7 @@ private const val MAX_BINARY_EXPONENT = 100_000
 
 /**
  * A string: `"..."` with escapes, or a raw string in backticks. A string without its closing quote fails, and the parse
- * error is the error of OPA's scanner ([rego4k.parser.grammar.scannerError]).
+ * error is the error of OPA's scanner ([rego4k.parser.grammar.scannerErrors]).
  */
 internal val Grammar.string: Parser<String> by parser { oneOf(doubleQuoted, rawString) }
 
