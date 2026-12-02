@@ -33,7 +33,6 @@ import rego4k.debugger.models.StepPanel
 import rego4k.debugger.models.Tabs
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
-import java.io.File
 
 /**
  * The look of the debugger: a header with the query and the buttons, the sources on the left, and the panels on the
@@ -43,9 +42,9 @@ import java.io.File
  * The elements have fixed ids, for example `status`, `code`, `bindings` and `input-tree`, so that a test can find them.
  */
 open class DefaultComponents : DebuggerComponents {
-    /** The stylesheet, in a `style` element. The server reads it at each load of the page. */
+    /** The stylesheet, in a `style` element. */
     override fun HEAD.styles() {
-        style { unsafe { +File(STYLESHEET).readText() } }
+        style { unsafe { +STYLESHEET } }
     }
 
     override fun FlowContent.layout(parts: Parts) = with(parts) {
@@ -232,5 +231,8 @@ open class DefaultComponents : DebuggerComponents {
     }
 }
 
-/** The stylesheet of [DefaultComponents]. Gradle runs the tests and the `run` task in the directory of the module. */
-private const val STYLESHEET = "src/main/kotlin/rego4k/debugger/components/debugger.css"
+/**
+ * The stylesheet of [DefaultComponents]: `debugger.css`, next to this file. The build copies it to the classes (see
+ * `debugger.gradle.kts`), so that the debugger works in any working directory, also in the jar of an application.
+ */
+private val STYLESHEET = DefaultComponents::class.java.getResource("debugger.css")!!.readText()

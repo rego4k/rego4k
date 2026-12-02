@@ -32,7 +32,6 @@ import rego4k.debugger.pages.Pages
 import rego4k.debugger.replays.Breakpoint
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.writeSignals
-import java.io.File
 
 /**
  * The HTTP server of the debugger: the page, the Datastar client, and the actions of the page. The server keeps no
@@ -94,7 +93,7 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
 
     private val routes = routes(
         "/" bind GET to { Response(OK).header("Content-Type", "text/html; charset=utf-8").body(pages.document(PageState(Signals.EXAMPLE, null, null))) },
-        "/datastar.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(File(DATASTAR).readText()) },
+        "/datastar.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(DATASTAR) },
         actions,
     )
 
@@ -123,5 +122,8 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
 /** The JSON of the OpenAPI description. */
 private val KONDOR = KondorJson()
 
-/** The Datastar client, next to this file. Gradle runs the tests and the `run` task in the directory of the module. */
-private const val DATASTAR = "src/main/kotlin/rego4k/debugger/server/datastar.js"
+/**
+ * The Datastar client: `datastar.js`, next to this file. The build copies it to the classes (see `debugger.gradle.kts`),
+ * so that the debugger works in any working directory, also in the jar of an application.
+ */
+private val DATASTAR = Debugger::class.java.getResource("datastar.js")!!.readText()

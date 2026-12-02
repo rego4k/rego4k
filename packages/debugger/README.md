@@ -14,14 +14,16 @@ output document as the rules make it.
 ./gradlew :debugger:runExample          # a free port, and open the example in the default browser
 ```
 
-To start the example from an IDE, run `main` in `src/testFixtures/kotlin/rego4k/debugger/examples/ExampleDebugger.kt`,
-with the directory of the module as the working directory. The page opens with a policy, an input and the data. Press
+To start the example from an IDE, run `main` in `src/testFixtures/kotlin/rego4k/debugger/examples/ExampleDebugger.kt`.
+The page opens with a policy, an input and the data. Press
 Ctrl+Enter to start, then F11 to step into the first expression.
 
 The server has the builtins of OPA: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
 
-The server reads the Datastar client and the stylesheet from `src/main/kotlin/rego4k/debugger`. Thus start it in the
-directory of the module. The `run` task does this.
+The Datastar client and the stylesheet are next to the Kotlin code that reads them, in `src/main/kotlin/rego4k/debugger`.
+The module has no `resources` source set. The task `pageFiles` copies them to an output directory of the main source
+set, so that the classes, the jar and the tests have them. The server reads them from the classpath, so it works in
+any working directory.
 
 To put the debugger in an application, give it a `Rego` with a `RegoCache`:
 
@@ -279,6 +281,8 @@ The title of the Input panel tells which case it is:
 `DebuggerTest` tests the HTTP API with the server in memory: a request with the signals gives a response, the same
 signals give the same response, also from a second instance of the server, each command replays to its step, the
 editors, a module with an error, a body that is not correct, the OpenAPI description, and the SHA-256 of `datastar.js`.
+
+`WorkingDirectoryTest` runs `main` in an empty directory, and gets the page with the stylesheet and `datastar.js`.
 
 `ColoursTest` tests the colours of Rego and JSON: template strings with nested expressions and strings, raw strings,
 comments, `#` in strings, numbers with exponents, strings with no end, and the marks of the errors.

@@ -1,7 +1,5 @@
 // The policy debugger module (`packages/debugger`). It is a library, and also an application: a web server.
 // `./gradlew :debugger:run` starts it on http://localhost:8181. `-Pport=<port>` chooses another port.
-// The server reads the Datastar client and its stylesheet from `src/main/kotlin`, next to the Kotlin code that reads
-// them. The `run` task runs in the directory of the module, so it finds them.
 
 plugins {
     id("library")
@@ -14,8 +12,18 @@ application {
     mainClass.set("rego4k.debugger.MainKt")
 }
 
+// The Datastar client and the stylesheet are in `src/main/kotlin`, next to the Kotlin code that reads them. The module
+// has no `resources` source set. This task copies them to an output directory of the main source set. Thus the classes,
+// the jar and the tests have them, and the server reads them from the classpath in any working directory.
+val pageFiles = tasks.register<Sync>("pageFiles") {
+    description = "Copies the JavaScript and the CSS of the page to the classpath"
+    from("src/main/kotlin") { include("**/*.js", "**/*.css") }
+    includeEmptyDirs = false
+    into(layout.buildDirectory.dir("page-files"))
+}
+sourceSets.named("main") { output.dir(mapOf("builtBy" to pageFiles), layout.buildDirectory.dir("page-files")) }
+
 tasks.named<JavaExec>("run") {
-    workingDir = projectDir
     args(listOfNotNull(findProperty("port")?.toString()))
 }
 
@@ -42,7 +50,6 @@ dependencies {
 tasks.register<JavaExec>("runExample") {
     group = "application"
     description = "Starts the debugger with its example and opens it in a browser"
-    workingDir = projectDir
     classpath = sourceSets["testFixtures"].runtimeClasspath
     mainClass.set("rego4k.debugger.examples.ExampleDebuggerKt")
 }

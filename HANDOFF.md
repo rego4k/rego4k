@@ -344,6 +344,9 @@ The modules are:
   - `server/`: an http4k contract with typed lenses (`Lenses.kt`) and `/openapi.json` (OpenAPI 3 with Kondor, the JSON
     library of http4k in rego4k). Each response is a stream of `datastar-patch-signals` and `datastar-patch-elements`. The server
     serves the Datastar client 1.0.5 (`server/datastar.js`, MIT licence, SHA-256 in `DebuggerTest`).
+  - The task `pageFiles` (`debugger.gradle.kts`) copies `datastar.js` and `debugger.css` to an output directory of the
+    main source set, with no `resources` source set. The server reads them from the classpath, so it works in any
+    working directory. `WorkingDirectoryTest` runs `main` in an empty directory.
   - `PageTest`, `ReplayTest` and `ComponentsTest` use `DatastarWebDriver` (`http4k-testing-webdriver-datastar`): the
     page in memory, in the same process. It runs the Datastar attributes but no JavaScript, so it cannot press a key.
     Each key has a button with the same action.
