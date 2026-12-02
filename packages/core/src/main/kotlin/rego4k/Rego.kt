@@ -86,12 +86,13 @@ class Rego(
         MetadataBlocks.COMMENTS -> RegoParser.parseModuleWithoutAnnotations(file.source, name.value)
     }
 
-    fun compileModules(modules: List<Module>): Policy = Policy(compiler().compile(modules))
+    fun compileModules(modules: List<Module>): Policy = Policy(compiler.compile(modules))
 
     /** Evaluates a constant term, for example an `input_term`. */
     fun evalTerm(source: String): Value? = compileModules(emptyList()).eval(source)
 
-    private fun compiler() = Compiler(builtins.types, builtins.generative)
+    /** The compiler of the engine. Each compile has its own state, so all the compiles share it. */
+    private val compiler = Compiler(this.builtins.types, this.builtins.generative)
 
     /** Compiled modules. Run queries against them with [query], [eval] or [prepare]. */
     inner class Policy internal constructor(val compiled: CompiledPolicy) {
@@ -116,7 +117,7 @@ class Rego(
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
 
         /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
-        fun prepare(query: String): Prepared = Prepared(compiler().compileQuery(RegoParser.parseQuery(query), compiled))
+        fun prepare(query: String): Prepared = Prepared(compiler.compileQuery(RegoParser.parseQuery(query), compiled))
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
             /** Evaluates the query. See [Policy.query]. */

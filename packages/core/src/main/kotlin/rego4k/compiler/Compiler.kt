@@ -21,6 +21,7 @@ import rego4k.compiler.checks.safevars.PrintCalls
 import rego4k.compiler.checks.safevars.TemplateStrings
 import rego4k.compiler.typecheck.Dependents
 import rego4k.compiler.typecheck.RuleTypes
+import rego4k.compiler.typecheck.builtinTypeTree
 import rego4k.compiler.typecheck.TypedRule
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
@@ -74,13 +75,16 @@ internal val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_
  * 8. It examines the types of the rules in OPA's order (`typecheck/`).
  * 9. An unsafe var that only the order of rego4k finds is an error of the last stage.
  * 10. It puts the rules into the rule tree at their paths.
+ *
+ * Each compile has its own state, so a compiler can compile many policies and queries, also at the same time.
  */
 class Compiler(private val builtins: Map<String, FunctionType>, private val generative: Set<String>) {
 
-    private val names = UniqueNames()
-
     /** The types of the builtins, with the call that OPA makes of a template string (see [TEMPLATE_STRING]). */
     private val types = builtins + (refToName(TEMPLATE_STRING) to Type.function(Type.arrayOf(Type.ANY), result = ScalarType.STRING))
+
+    /** The tree of the [types] for the type checker. It does not change, so all the compiles share it (see [RuleTypes]). */
+    private val typeTree = builtinTypeTree(types)
 
     private fun builtinArity(name: String): Int? = if (name == "print") -1 else types[name]?.args?.size
 
@@ -88,6 +92,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
     private val builtinNames = builtins.keys + setOf("eq", "assign", "print")
 
     fun compile(modules: List<Module>): CompiledPolicy {
+        val names = UniqueNames()
         val errors = CompileErrors()
         errors.stage(rootShadows(modules))
         errors.recoverable(duplicateImports(modules))
@@ -161,7 +166,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         }
         val graph = RuleGraph(typed.map { RulePath(it.path, it.rule) })
         errors.stage(recursion(graph))
-        val types = RuleTypes(this.types, subjects + dynamics.subjects, Dependents(graph))
+        val types = RuleTypes(typeTree, subjects + dynamics.subjects, Dependents(graph))
         types.check(typed)
         errors.stage(types.errors)
         errors.finish(resolutionErrors)
@@ -171,6 +176,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
     /** Compiles a query against [policy]. The arities of the functions of [policy] show the output argument of a call. */
     fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery {
         throwAll(LocalVars.check(body))
+        val names = UniqueNames()
         val arity = { name: String -> policy.functionArity(name) ?: builtinArity(name) }
         val captures = QueryCaptures(arity, generative, names)
         val expansion = Expansion(emptyMap(), names, arity)
@@ -187,7 +193,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         throwAll(checked.errors)
         val dynamics = DynamicTerms(names)
         val typedQuery = dynamics.body(checked.body)
-        val types = RuleTypes(this.types, expansion.subjects + dynamics.subjects, Dependents(RuleGraph(rulePaths(policy.root, emptyList())))).apply { put(policy.ruleTypes) }
+        val types = RuleTypes(typeTree, expansion.subjects + dynamics.subjects, Dependents(RuleGraph(rulePaths(policy.root, emptyList())))).apply { put(policy.ruleTypes) }
         throwAll(types.checkQuery(typedQuery))
         val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()

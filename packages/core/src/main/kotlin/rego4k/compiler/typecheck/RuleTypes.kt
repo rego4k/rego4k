@@ -28,22 +28,27 @@ import rego4k.trampolines.Trampoline
 internal class TypedRule(val path: List<Value>, val suffix: List<Term>, val rule: Rule)
 
 /**
+ * The tree of the [types] of the builtins, by the parts of their names. The type checker only reads it: each change goes
+ * into an environment that wraps it. Thus all the compiles of a [rego4k.compiler.Compiler] share one tree.
+ */
+internal fun builtinTypeTree(types: Map<String, FunctionType>): TypeTree =
+    TypeTree().apply { types.forEach { (name, t) -> put(name.split('.').map(::Str), t) } }
+
+/**
  * The types of the rules of a policy (`CheckTypes` in OPA). The type checker examines the rules in the order of their
  * dependencies, so that a rule knows the types of the rules that it uses. A rule with an error has any type.
  *
- * [builtins] are the types of the builtins, by name. [subjects] gives the term that each var of the compiler stands for.
+ * [builtins] is the tree of the types of the builtins (see [builtinTypeTree]). [subjects] gives the term that each var of the compiler stands for.
  * [dependents] gives the rules that a `with` modifier can change.
  */
-internal class RuleTypes(builtins: Map<String, FunctionType>, private val subjects: Map<String, Term>, private val dependents: Dependents) {
+internal class RuleTypes(builtins: TypeTree, private val subjects: Map<String, Term>, private val dependents: Dependents) {
     val errors = mutableListOf<RegoException>()
 
     /**
      * The environment with the types of the rules. It wraps the environment with the types of the builtins, as in OPA.
      * Thus a ref into `data` that no rule has goes to the builtins, and there it has any type.
      */
-    val env = TypeEnv(null, TypeChecker(subjects, equalsAsUnification = true, dependents)).also { builtinEnv ->
-        builtins.forEach { (name, t) -> builtinEnv.tree.put(name.split('.').map(::Str), t) }
-    }.wrap()
+    val env = TypeEnv(null, TypeChecker(subjects, equalsAsUnification = true, dependents)).also { it.tree = builtins }.wrap()
 
     /**
      * The rules that a `with` modifier of a rule replaces. Their values are not known, so the empty collections in their
