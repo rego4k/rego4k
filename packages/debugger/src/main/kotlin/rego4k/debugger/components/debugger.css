@@ -82,9 +82,16 @@ button.start { background: var(--accent); color: #fff; border-color: var(--accen
 .status.error { color: var(--error); }
 .status.note { color: var(--muted); }
 
-main { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
+/* The debugger fills the height of its box, and the page itself does not scroll: each column scrolls in its own box.
+   Thus a step that changes the size of a panel does not move the layout, and the toolbar stays in view. A host page
+   that frames the debugger gives the box of #debugger a height. */
+html, body { height: 100%; }
+#debugger { height: 100%; display: flex; flex-direction: column; }
+#debugger > header, #debugger > .status { flex: 0 0 auto; }
+main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
+main > * { min-height: 0; overflow: auto; }
 main.editing { grid-template-columns: 200px minmax(0, 1fr); }
-@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } #debugger { height: auto; } main > * { overflow: visible; } }
 
 input, textarea { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
 
@@ -144,7 +151,7 @@ input, textarea { background: var(--panel); color: var(--text); border: 1px soli
 .files .query { font-style: italic; }
 .files .focused { background: var(--current); font-weight: 600; }
 
-.code { font-family: var(--mono); font-size: 13px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; overflow: auto; max-height: 70vh; }
+.code { font-family: var(--mono); font-size: 13px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; overflow: auto; max-height: 100%; }
 .line { display: flex; white-space: pre; }
 .line .number { flex: 0 0 48px; text-align: right; padding-right: 10px; color: var(--muted); cursor: pointer; user-select: none; position: relative; }
 .line .number:hover { color: var(--text); }
@@ -167,13 +174,19 @@ input, textarea { background: var(--panel); color: var(--text); border: 1px soli
 #bindings td { border-top: 1px solid var(--border); padding: 2px 6px; vertical-align: top; word-break: break-all; }
 #bindings td:first-child { color: var(--muted); white-space: nowrap; }
 
-.tree { font-family: var(--mono); font-size: 12px; max-height: 300px; overflow: auto; }
+/* Each panel has a fixed height and scrolls itself, so that the content of a step does not move the panels below it. */
+.panels > .panel:not(.wide) { height: 280px; overflow: auto; }
+.tree { font-family: var(--mono); font-size: 12px; }
 .tree .row { white-space: pre; }
 .tree .row.hit { background: var(--read); box-shadow: inset 2px 0 var(--read-border); }
 .tree .row.changed { background: var(--changed); }
 .tree .key { color: var(--accent); }
 
-.trace { font-family: var(--mono); font-size: 12px; max-height: 260px; overflow: auto; margin: 0; }
-.trace div { cursor: pointer; }
+main.replaying .sources { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+main.replaying .sources > .code { flex: 1 1 60%; min-height: 0; max-height: none; }
+.trace-panel { flex: 0 0 35%; min-height: 0; display: flex; flex-direction: column; }
+.trace { font-family: var(--mono); font-size: 12px; flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; }
+.trace { overflow-x: hidden; }
+.trace div { cursor: pointer; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .trace div:hover { background: var(--panel-hover, rgba(127, 127, 127, 0.15)); }
 .trace .current { background: var(--current); }

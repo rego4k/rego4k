@@ -23,10 +23,21 @@ fun Tag.bind(field: Field) {
     attributes["data-bind"] = field.signal
 }
 
-/** The browser scrolls the page or its box, so that this element is in view, when the element shows. */
+/**
+ * When the element shows, the browser scrolls the nearest box around it that can scroll, so that the element is in
+ * view. It does not scroll the page or the other boxes around it, as `Element.scrollIntoView` does, so the toolbar of
+ * the page stays in view.
+ */
 fun Tag.scrollIntoView() {
-    attributes["data-init"] = "el.scrollIntoView({block: 'nearest'})"
+    attributes["data-init"] = SCROLL_ITS_BOX
 }
+
+private const val SCROLL_ITS_BOX = "for (let box = el.parentElement; box; box = box.parentElement) {" +
+    " const style = getComputedStyle(box);" +
+    " if (!/(auto|scroll)/.test(style.overflowY) || box.scrollHeight <= box.clientHeight) continue;" +
+    " const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();" +
+    " if (r.top < b.top || r.bottom > b.bottom) box.scrollTop += r.top - b.top - (b.height - r.height) / 2;" +
+    " break; }"
 
 /**
  * The browser scrolls this box to its end when the box shows, and again for each new [version] of its content, for

@@ -66,7 +66,16 @@ open class DefaultComponents : DebuggerComponents {
                 catalog()
                 explorer()
             }
-            section("sources") { source() }
+            // In a replay, the trace stays in view below the code, and the panels of the step scroll in their column.
+            section("sources") {
+                source()
+                if (replaying) {
+                    div("panel trace-panel") {
+                        h2 { +"Trace" }
+                        trace()
+                    }
+                }
+            }
             if (replaying) {
                 section("panels") {
                     id = "panels"
@@ -76,10 +85,6 @@ open class DefaultComponents : DebuggerComponents {
                     panel("Output document") { output() }
                     panel("Data") { data() }
                     panel("Result") { result() }
-                    div("panel wide") {
-                        h2 { +"Trace" }
-                        trace()
-                    }
                 }
             }
         }
@@ -254,6 +259,7 @@ open class DefaultComponents : DebuggerComponents {
                 div(if (line.current) "current" else null) {
                     if (line.current) scrollIntoView()
                     on(line.select)
+                    title = line.text
                     +line.text
                 }
             }
