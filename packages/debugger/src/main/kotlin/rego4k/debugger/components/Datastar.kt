@@ -28,9 +28,13 @@ fun Tag.scrollIntoView() {
     attributes["data-init"] = "el.scrollIntoView({block: 'nearest'})"
 }
 
-/** The browser scrolls this box to its end when the box shows, for example a trace with the newest line last. */
-fun Tag.scrollToEnd() {
-    attributes["data-init"] = "el.scrollTop = el.scrollHeight"
+/**
+ * The browser scrolls this box to its end when the box shows, and again for each new [version] of its content, for
+ * example a trace with the newest line last. A patch keeps an attribute that does not change, and Datastar runs the
+ * expression again only for a new attribute. Thus the expression holds the version.
+ */
+fun Tag.scrollToEnd(version: Int) {
+    attributes["data-init"] = "el.scrollTop = el.scrollHeight; $version"
 }
 
 /** The JavaScript condition that the `KeyboardEvent` `evt` is the [key]. */

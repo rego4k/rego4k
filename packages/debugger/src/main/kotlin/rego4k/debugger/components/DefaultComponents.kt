@@ -183,7 +183,7 @@ open class DefaultComponents : DebuggerComponents {
     override fun FlowContent.trace(trace: Trace) {
         pre("trace") {
             id = "trace"
-            scrollToEnd()
+            scrollToEnd(trace.lines.hashCode())
             trace.lines.forEachIndexed { i, line ->
                 div(if (trace.current && i == trace.lines.lastIndex) "last" else null) { +line }
             }
