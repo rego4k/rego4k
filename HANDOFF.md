@@ -186,6 +186,15 @@ The modules are:
     the definition and references requests. It needs the locations of the terms, which the parser gives with their text.
   - `OpaModulesTest` opens the modules of each OPA case. Each case must have no diagnostics, and no request may fail. A
     module whose tests have a name that starts with `Opa` (`Opa*Test.kt`) downloads the suite (`fetchOpaTests`).
+- `packages/debugger` (`rego4k-debugger`): A policy debugger in the browser. See its README. `./gradlew :debugger:run`
+  starts it on http://localhost:8181 (convention plugin `debugger`).
+  - `recordings/`: the state of an evaluation from its trace (`Recording`): the bindings, the path of the last read
+    (`DocumentIndex` finds the path of a read of a local var by the identity of its value), and the output document.
+  - `sessions/Session.kt`: the evaluation runs on a thread of its own. The tracer pauses it at a step: it gives a
+    `Snapshot` to the waiting HTTP request, and waits for the next `Command` in a blocking queue.
+  - `server/`: the API (`POST /api/sessions`, `POST /api/commands`, `PUT /api/breakpoints`), with JSON from
+    `JsonReader` and `JsonWriter`. `pages/`: the page (plain HTML, CSS and JavaScript), read by path.
+  - `DebuggerTest` tests the API with the server in memory. The container has no headless browser, so no test loads the page.
 - `verification/fuzz`: Differential testing against native OPA. `./gradlew fuzz -Pseed=1 -Pcount=10000` generates programs,
   evaluates them in rego4k and in OPA, and writes the differences to `build/fuzz/`. See `verification/fuzz/README.md`.
   - `./gradlew fuzzGate` compares a fixed run (4500 programs, about 30 s) with `known-differences.txt`.
@@ -391,6 +400,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `QueryState.kt`, `FunctionOverride.kt`, `RuleEvaluation.kt` and `Cache.kt` hold the parts of `Ctx`.
   - `documents/Values.kt` and `rules/RuleNodes.kt` hold small helpers on values and rule nodes.
   - `trampolines/Trampoline.kt` runs the evaluation, so that the depth of the nested calls has no limit (see "Deep evaluations" below).
+  - `tracers/`: the tracer (see "The tracer" below).
   - A ref evaluates only the rules that can give its keys, as OPA does. At a node with partial rules, the evaluator
     unifies the keys of the ref with the head ref of each rule before it evaluates the body (`evalVirtualPartial`).
     A partial rule with a var in its head ref includes the rules of the nodes below it. OPA ignores the `default`
@@ -587,6 +597,23 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `LongInputsTest` runs these cases on a stack of 512 KB: a chain of 10000 rules from its start, 10000 rule reads in a
     rule body and in a query, a chain of 10000 functions, and chains of 10000 rules through `every`, comprehensions,
     partial sets and `not`. OPA 1.23.0 gives the same results.
+- **The tracer** (`evaluator/tracers/`): a `Tracer` gets each step as a `TraceEvent`. `Tracing` holds the tracer and the
+  depth of one evaluation.
+  - Events: the ports of the nodes (`Enter`, `Exit`, `Redo`, `Fail`, the box model of a Prolog debugger and of OPA's
+    trace), `Unify`, `Read` (with the exact path, and the value of a local var as its `base`), `RuleValue`,
+    `RuleMember` and `Error`. The nodes are the query, rule and function bodies, expressions, `not`, `with`, the body
+    of `every` for each element, and comprehension bodies. `TracerTest` has golden traces (`tracers/traces/`).
+  - No cost without a tracer: `Evaluator.tracing` is null, and each hook only examines it. A traced step runs in a
+    function of its own (`traceExpr`, `evalBodyNode`, `traceReads`, `Tracing.unifies`), so that the hot functions
+    keep their tail calls (see "Deep evaluations"). An interleaved bench of rego4k on HotSpot (main, branch, main,
+    branch; each third case, 757 cases, 2 passes) gave a geometric mean of 0.80 and 1.02 for the branch. Two runs of
+    the same commit differed by 8% and 27%, so the cost is not measurable.
+  - No change of the evaluation: `OpaConformanceTest.traced` runs the whole suite with a `TraceChecker`. The depth is
+    0 at the end of each query. If an exception goes out of a node, `Tracing.node` sets the depth back, because a caller
+    can catch it (a lazy `with` value). The key of a read that is a ref (`data.roles[input.user]`) is evaluated again,
+    with no events, only if it is a ref into `input` or `data` with known keys.
+  - The parser gives each expression the source text of its location (`Expr.kt`). An expression that the compiler made
+    has the location of its rule, with no text. Then the trace shows the Rego text of its term (`withText`).
 - **Deep values:** `JsonReader`, `JsonWriter`, `RegoText` and `Value.compareTo` use loops with a stack, not recursion.
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.
   Thus the stack does not grow with the depth of nesting. `DeepNestingTest` runs a depth of 10000 (OPA's limit) on a
