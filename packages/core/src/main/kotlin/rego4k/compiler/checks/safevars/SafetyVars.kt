@@ -170,17 +170,19 @@ private fun callOutputs(call: Call, isSafe: (String) -> Boolean, arity: (String)
 /** The vars in the paths of refs that the evaluator enumerates: a ref with a safe head binds the vars of its path. */
 private fun termOutputs(t: Term, isSafe: (String) -> Boolean): Set<String> {
     val out = mutableSetOf<String>()
-    walk(t) { part ->
+    // Each term of the walk, and true if the vars of the path of an enclosing ref already have its pattern vars. Then the
+    // pattern vars of its own path are in `out` too, so a ref nested 10000 levels deep in a path takes linear time.
+    walk(t to false) { (part, covered) ->
         when (part) {
             // The walk does not enter a ref with an unsafe head, as in OPA.
             is Ref -> if (isRefSafe(part, isSafe)) {
-                part.path.forEach { vars(it, VarWalk.PATTERN, out) }
-                listOf(part.head) + part.path
+                if (!covered) part.path.forEach { vars(it, VarWalk.PATTERN, out) }
+                listOf(part.head to false) + part.path.map { it to true }
             } else emptyList()
-            is ArrayTerm -> part.items
-            is SetTerm -> part.items
-            is ObjectTerm -> part.entries.flatMap { it.toList() }
-            is Call -> part.args
+            is ArrayTerm -> part.items.map { it to covered }
+            is SetTerm -> part.items.map { it to covered }
+            is ObjectTerm -> part.entries.flatMap { (k, v) -> listOf(k to false, v to covered) }
+            is Call -> part.args.map { it to covered }
             else -> emptyList()
         }
     }

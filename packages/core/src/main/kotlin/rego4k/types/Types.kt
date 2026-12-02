@@ -10,18 +10,23 @@ import rego4k.values.Str
 import rego4k.values.Value
 
 // The operations on types, as in `v1/types/types.go` of OPA. A null type is unknown: OPA calls it nil.
+// The type of a term nested 10000 levels deep is nested 10000 levels deep too. Thus each operation that walks the parts
+// of a type is a `DeepRecursiveFunction`, so that it does not overflow the stack.
 
 /** OPA's order of types: by kind, then by the parts of the types. An unknown type comes first. */
-fun compareTypes(a: Type?, b: Type?): Int {
+fun compareTypes(a: Type?, b: Type?): Int = compare(a to b)
+
+/** The function of [compareTypes]. */
+private val compare = DeepRecursiveFunction<Pair<Type?, Type?>, Int> { (a, b) ->
     val c = (a?.order ?: -1).compareTo(b?.order ?: -1)
-    if (c != 0 || a == null || b == null) return c
-    return when (a) {
+    if (c != 0 || a == null || b == null) return@DeepRecursiveFunction c
+    when (a) {
         is ArrayType -> {
             b as ArrayType
             when {
                 a.dynamic != null && b.dynamic == null -> 1
                 a.dynamic == null && b.dynamic != null -> -1
-                else -> compareTypes(a.dynamic, b.dynamic).takeIf { it != 0 } ?: compareLists(a.static, b.static)
+                else -> callRecursive(a.dynamic to b.dynamic).takeIf { it != 0 } ?: compareLists(a.static, b.static)
             }
         }
         is ObjectType -> {
@@ -29,26 +34,26 @@ fun compareTypes(a: Type?, b: Type?): Int {
             when {
                 a.dynamic != null && b.dynamic == null -> 1
                 a.dynamic == null && b.dynamic != null -> -1
-                else -> (a.dynamic?.let { (ak, av) -> val (bk, bv) = b.dynamic!!; compareTypes(ak, bk).takeIf { it != 0 } ?: compareTypes(av, bv) } ?: 0)
+                else -> (a.dynamic?.let { (ak, av) -> val (bk, bv) = b.dynamic!!; callRecursive(ak to bk).takeIf { it != 0 } ?: callRecursive(av to bv) } ?: 0)
                     .takeIf { it != 0 }
                     ?: a.static.zip(b.static).firstNotNullOfOrNull { (x, y) ->
-                        (x.first.compareTo(y.first).takeIf { it != 0 } ?: compareTypes(x.second, y.second)).takeIf { it != 0 }
+                        (x.first.compareTo(y.first).takeIf { it != 0 } ?: callRecursive(x.second to y.second)).takeIf { it != 0 }
                     }
                     ?: a.static.size.compareTo(b.static.size)
             }
         }
-        is SetType -> compareTypes(a.of, (b as SetType).of)
+        is SetType -> callRecursive(a.of to (b as SetType).of)
         is AnyType -> compareLists(a.of, (b as AnyType).of)
         is FunctionType -> {
             b as FunctionType
-            a.args.size.compareTo(b.args.size).takeIf { it != 0 } ?: compareLists(a.args, b.args).takeIf { it != 0 } ?: compareTypes(a.result, b.result)
+            a.args.size.compareTo(b.args.size).takeIf { it != 0 } ?: compareLists(a.args, b.args).takeIf { it != 0 } ?: callRecursive(a.result to b.result)
         }
         else -> 0
     }
 }
 
-private fun compareLists(a: List<Type?>, b: List<Type?>): Int =
-    a.zip(b).firstNotNullOfOrNull { (x, y) -> compareTypes(x, y).takeIf { it != 0 } } ?: a.size.compareTo(b.size)
+private suspend fun DeepRecursiveScope<Pair<Type?, Type?>, Int>.compareLists(a: List<Type?>, b: List<Type?>): Int =
+    a.zip(b).firstNotNullOfOrNull { (x, y) -> callRecursive(x to y).takeIf { it != 0 } } ?: a.size.compareTo(b.size)
 
 /** True if a value of type [b] is a value of type [a]: [a] is a union that has [b], or [a] is the same as [b]. */
 fun contains(a: Type?, b: Type?): Boolean = if (a is AnyType) a.contains(b) else compareTypes(a, b) == 0
@@ -93,48 +98,63 @@ fun values(t: Type?): Type? = when (t) {
 }
 
 /** True if [t] is unknown, or has an unknown part. */
-fun isNil(t: Type?): Boolean = when (t) {
-    null -> true
-    is FunctionType -> t.args.any(::isNil) || isNil(t.result)
-    is ArrayType -> t.static.any(::isNil) || (t.dynamic != null && isNil(t.dynamic))
-    is ObjectType -> t.static.any { isNil(it.second) } || t.dynamic?.let { (k, v) -> isNil(k) || isNil(v) } == true
-    is SetType -> isNil(t.of)
-    else -> false
+fun isNil(t: Type?): Boolean = nil(t)
+
+/** The function of [isNil]. */
+private val nil = DeepRecursiveFunction<Type?, Boolean> { t ->
+    when (t) {
+        null -> true
+        is FunctionType -> t.args.any { callRecursive(it) } || callRecursive(t.result)
+        is ArrayType -> t.static.any { callRecursive(it) } || (t.dynamic != null && callRecursive(t.dynamic))
+        is ObjectType -> t.static.any { callRecursive(it.second) } || t.dynamic?.let { (k, v) -> callRecursive(k) || callRecursive(v) } == true
+        is SetType -> callRecursive(t.of)
+        else -> false
+    }
 }
 
-internal fun typeOf(v: Value): Type = when (v) {
-    is Null -> ScalarType.NULL
-    is Bool -> ScalarType.BOOLEAN
-    is Num -> ScalarType.NUMBER
-    is Str -> ScalarType.STRING
-    is Arr -> ArrayType(v.items.map(::typeOf), null)
-    is Obj -> ObjectType(v.entries.map { (k, x) -> k to typeOf(x) }, null)
-    is SetV -> SetType(v.fold(null as Type?) { r, x -> or(r, typeOf(x)) })
+internal fun typeOf(v: Value): Type = valueType(v)
+
+/** The function of [typeOf]. */
+private val valueType = DeepRecursiveFunction<Value, Type> { v ->
+    when (v) {
+        is Null -> ScalarType.NULL
+        is Bool -> ScalarType.BOOLEAN
+        is Num -> ScalarType.NUMBER
+        is Str -> ScalarType.STRING
+        is Arr -> ArrayType(v.items.map { callRecursive(it) }, null)
+        is Obj -> ObjectType(v.entries.map { (k, x) -> k to callRecursive(x) }, null)
+        is SetV -> SetType(v.fold(null as Type?) { r, x -> or(r, callRecursive(x)) })
+    }
 }
 
 /** True if a value can have the type [a] and the type [b] (`unifies` in OPA). An unknown type unifies with nothing. */
-internal fun unifies(a: Type?, b: Type?): Boolean {
-    if (a == null || b == null) return false
-    if (a is AnyType && unifiesAny(a, b)) return true
-    if (b is AnyType && unifiesAny(b, a)) return true
-    if (a is AnyType || b is AnyType) return false
-    return when (a) {
+internal fun unifies(a: Type?, b: Type?): Boolean = unification(a to b)
+
+/** The function of [unifies]. */
+private val unification = DeepRecursiveFunction<Pair<Type?, Type?>, Boolean> { (a, b) ->
+    if (a == null || b == null) return@DeepRecursiveFunction false
+    if (a is AnyType && unifiesAny(a, b)) return@DeepRecursiveFunction true
+    if (b is AnyType && unifiesAny(b, a)) return@DeepRecursiveFunction true
+    if (a is AnyType || b is AnyType) return@DeepRecursiveFunction false
+    when (a) {
         is ArrayType -> b is ArrayType && unifiesStatic(a, b) && unifiesStatic(b, a) &&
-            (a.dynamic == null || b.dynamic == null || unifies(a.dynamic, b.dynamic))
+            (a.dynamic == null || b.dynamic == null || callRecursive(a.dynamic to b.dynamic))
         is ObjectType -> b is ObjectType && unifiesStatic(a, b) && unifiesStatic(b, a) &&
-            (a.dynamic?.second == null || b.dynamic?.second == null || unifies(a.dynamic.second, b.dynamic.second))
+            (a.dynamic?.second == null || b.dynamic?.second == null || callRecursive(a.dynamic.second to b.dynamic.second))
         // A set type without an element type is the empty set. It is a member of each set type.
-        is SetType -> b is SetType && (a.of == null || b.of == null || unifies(values(a), values(b)))
-        is FunctionType -> b is FunctionType && a.args.size == b.args.size && a.args.zip(b.args).all { (x, y) -> unifies(x, y) }
+        is SetType -> b is SetType && (a.of == null || b.of == null || callRecursive(values(a) to values(b)))
+        is FunctionType -> b is FunctionType && a.args.size == b.args.size && a.args.zip(b.args).all { callRecursive(it) }
         else -> compareTypes(a, b) == 0
     }
 }
 
-private fun unifiesAny(a: AnyType, b: Type): Boolean = b !is FunctionType && (a.of.isEmpty() || a.of.any { unifies(it, b) })
+private suspend fun DeepRecursiveScope<Pair<Type?, Type?>, Boolean>.unifiesAny(a: AnyType, b: Type): Boolean =
+    b !is FunctionType && (a.of.isEmpty() || a.of.any { callRecursive(it to b) })
 
-private fun unifiesStatic(a: ArrayType, b: ArrayType) = a.static.indices.all { unifies(a.select(it), b.select(it)) }
+private suspend fun DeepRecursiveScope<Pair<Type?, Type?>, Boolean>.unifiesStatic(a: ArrayType, b: ArrayType) =
+    a.static.indices.all { callRecursive(a.select(it) to b.select(it)) }
 
-private fun unifiesStatic(a: ObjectType, b: ObjectType) = a.static.all { (k, v) ->
+private suspend fun DeepRecursiveScope<Pair<Type?, Type?>, Boolean>.unifiesStatic(a: ObjectType, b: ObjectType) = a.static.all { (k, v) ->
     val tb = b.select(k)
-    if (tb == null) a.dynamic?.second != null || b.dynamic?.second != null else unifies(v, tb)
+    if (tb == null) a.dynamic?.second != null || b.dynamic?.second != null else callRecursive(v to tb)
 }

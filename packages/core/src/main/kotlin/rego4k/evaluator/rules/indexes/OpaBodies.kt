@@ -65,20 +65,22 @@ private class OpaRewrites {
 
     /**
      * [t] with each call and each ref with a collection as its head moved into a new expression in [moved]
-     * (`expandExprTerm`). A call gets an output local.
+     * (`expandExprTerm`). A call gets an output local. It is deep-recursive, so a deep term does not overflow the stack.
      */
-    private fun expand(t: Term, moved: MutableList<Expr>, with: List<With>): Term = when (t) {
-        is Call -> local().also { out -> moved += Expr(TermExpr(t.copy(args = t.args.map { expand(it, moved, with) } + out)), with) }
-        is Ref -> {
-            val head = expand(t.head, moved, with)
-            val path = t.path.map { expand(it, moved, with) }
-            if (head is Var || head is Scalar) t.copy(head = head, path = path) else Ref(move(head, moved, with), path)
+    private fun expand(t: Term, moved: MutableList<Expr>, with: List<With>): Term = DeepRecursiveFunction<Term, Term> { x ->
+        when (x) {
+            is Call -> local().also { out -> moved += Expr(TermExpr(x.copy(args = x.args.map { callRecursive(it) } + out)), with) }
+            is Ref -> {
+                val head = callRecursive(x.head)
+                val path = x.path.map { callRecursive(it) }
+                if (head is Var || head is Scalar) x.copy(head = head, path = path) else Ref(move(head, moved, with), path)
+            }
+            is ArrayTerm -> x.copy(items = x.items.map { callRecursive(it) })
+            is SetTerm -> x.copy(items = x.items.map { callRecursive(it) })
+            is ObjectTerm -> x.copy(entries = x.entries.map { (k, v) -> callRecursive(k) to callRecursive(v) })
+            else -> x
         }
-        is ArrayTerm -> t.copy(items = t.items.map { expand(it, moved, with) })
-        is SetTerm -> t.copy(items = t.items.map { expand(it, moved, with) })
-        is ObjectTerm -> t.copy(entries = t.entries.map { (k, v) -> expand(k, moved, with) to expand(v, moved, with) })
-        else -> t
-    }
+    }(t)
 
     /** The expressions of `rewriteDynamics` for [e], then [e]. */
     private fun dynamics(e: Expr): List<Expr> {
@@ -102,18 +104,21 @@ private class OpaRewrites {
 
     /**
      * [t] with each ref and each comprehension in it moved into a new expression in [moved] (`rewriteDynamicsOne`). The
-     * entries of an object and the items of a set move in the order of their keys.
+     * entries of an object and the items of a set move in the order of their keys. It is deep-recursive, so a deep term
+     * does not overflow the stack.
      */
-    private fun dynamic(t: Term, moved: MutableList<Expr>, with: List<With>): Term = when (t) {
-        is Ref -> move(t.copy(path = t.path.map { dynamic(it, moved, with) }), moved, with)
-        is Var -> if (isRoot(t)) move(Ref(t, emptyList()), moved, with) else t
-        is ArrayTerm -> t.copy(items = t.items.map { dynamic(it, moved, with) })
-        is SetTerm -> t.copy(items = t.items.sortedWith(::compareTerms).map { dynamic(it, moved, with) })
-        is ObjectTerm -> t.copy(entries = t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }
-            .map { (k, v) -> dynamic(k, moved, with) to dynamic(v, moved, with) })
-        is ArrayCompr, is SetCompr, is ObjectCompr -> move(t, moved, with)
-        else -> t
-    }
+    private fun dynamic(t: Term, moved: MutableList<Expr>, with: List<With>): Term = DeepRecursiveFunction<Term, Term> { x ->
+        when (x) {
+            is Ref -> move(x.copy(path = x.path.map { callRecursive(it) }), moved, with)
+            is Var -> if (isRoot(x)) move(Ref(x, emptyList()), moved, with) else x
+            is ArrayTerm -> x.copy(items = x.items.map { callRecursive(it) })
+            is SetTerm -> x.copy(items = x.items.sortedWith(::compareTerms).map { callRecursive(it) })
+            is ObjectTerm -> x.copy(entries = x.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }
+                .map { (k, v) -> callRecursive(k) to callRecursive(v) })
+            is ArrayCompr, is SetCompr, is ObjectCompr -> move(x, moved, with)
+            else -> x
+        }
+    }(t)
 
     /** A new local, and the expression `local = t` in [moved]. */
     private fun move(t: Term, moved: MutableList<Expr>, with: List<With>): Var =

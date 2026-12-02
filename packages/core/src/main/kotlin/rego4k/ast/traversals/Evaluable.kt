@@ -71,16 +71,20 @@ private class Evaluability(val closureReady: (Term) -> Boolean) {
         }
     }
 
-    /** Returns true if the [path] of a ref can be evaluated. Its vars can be unbound: the walk of the ref binds them. */
+    /**
+     * Returns true if the [path] of a ref can be evaluated. Its vars can be unbound: the walk of the ref binds them.
+     * The function collects the vars of a key only for the keys after it, and adds a test of them only if a key before
+     * has vars. Thus refs nested 10000 levels deep in one key each, `a[a[...]]`, take linear time.
+     */
     private suspend fun path(path: List<Term>, bound: (String) -> Boolean, calls: (String) -> Boolean): Boolean {
         val pathVars = mutableSetOf<String>()
-        val boundInPath = bound.or { it in pathVars }
-        return path.all { p ->
+        return path.withIndex().all { (i, p) ->
+            val boundInPath = if (pathVars.isEmpty()) bound else bound.or { it in pathVars }
             when (p) {
                 is Var, is ArrayTerm, is ObjectTerm -> { collectVars(p, pathVars, includeClosures = false); true }
                 // OPA enumerates a call in a ref path as a var, and then checks the call. Thus the vars of the path bind its args.
                 is Call -> all(p.args, boundInPath, boundInPath)
-                else -> term(p, boundInPath, calls).also { pathVars += refPathVars(p) }
+                else -> term(p, boundInPath, calls).also { if (i < path.lastIndex) pathVars += refPathVars(p) }
             }
         }
     }
@@ -91,11 +95,12 @@ private class Evaluability(val closureReady: (Term) -> Boolean) {
         val callVars = mutableSetOf<String>()
         var waiting = items
         while (waiting.isNotEmpty()) {
-            val (ready, rest) = waiting.partition {
-                term(it, bound.or { name -> name in pathVars || name in callVars }, calls.or { it in callVars })
-            }
+            val boundItems = if (pathVars.isEmpty() && callVars.isEmpty()) bound else bound.or { name -> name in pathVars || name in callVars }
+            val callItems = if (callVars.isEmpty()) calls else calls.or { it in callVars }
+            val (ready, rest) = waiting.partition { term(it, boundItems, callItems) }
             if (ready.isEmpty()) return false
-            ready.forEach { pathVars += refPathVars(it); callVars += callRefVars(it) }
+            // Only the items that wait need the vars that the ready items bind. Thus nested collections take linear time.
+            if (rest.isNotEmpty()) ready.forEach { pathVars += refPathVars(it); callVars += callRefVars(it) }
             waiting = rest
         }
         return true

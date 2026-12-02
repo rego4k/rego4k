@@ -21,6 +21,7 @@ import rego4k.ast.sources.Location
 import rego4k.evaluator.constantValue
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.evaluator.tracers.Tracing
+import rego4k.trampolines.checkpoint
 
 // Refs: a walk along the path of a ref, in a value, in the input, or in the data document.
 
@@ -147,9 +148,20 @@ internal suspend fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx:
     if (j == path.size) return k(value)
     val p = path[j]
     if (isPattern(p, env)) return walkPattern(value, path, j, ctx, env, k, dataKeys)
-    return evalTerm(p, ctx, env) { key ->
-        val child = if (dataKeys) storeIndex(value, key) else value.index(key)
-        if (child == null) true else walkPath(child, path, j + 1, ctx, env, k, dataKeys)
+    return walkEvaluatedKey(value, path, j, ctx, env, k, dataKeys)
+}
+
+/**
+ * The part of [walkPath] for the key at index [i] of [path] that needs an evaluation, for example `a[b[0]]`. The key can
+ * be a ref with such a key too: refs nested 10000 levels deep are a deep recursion, and so are the continuations of
+ * their keys. Thus the function and its continuation do a [checkpoint].
+ */
+private suspend fun Evaluator.walkEvaluatedKey(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean {
+    checkpoint()
+    return evalTerm(path[i], ctx, env) { key ->
+        checkpoint()
+        val child = if (dataKeys) storeIndex(v, key) else v.index(key)
+        if (child == null) true else walkPath(child, path, i + 1, ctx, env, k, dataKeys)
     }
 }
 

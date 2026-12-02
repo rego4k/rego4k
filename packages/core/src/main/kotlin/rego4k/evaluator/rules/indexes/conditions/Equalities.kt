@@ -84,10 +84,15 @@ private fun indexValue(b: Term): Term? = when (b) {
 }
 
 /** Returns true if [t] has no var, no ref, no call and no comprehension (OPA's `IsConstant`). */
-private fun isConstant(t: Term): Boolean = when (t) {
-    is Scalar -> true
-    is ArrayTerm -> t.items.all(::isConstant)
-    is SetTerm -> t.items.all(::isConstant)
-    is ObjectTerm -> t.entries.all { (k, v) -> isConstant(k) && isConstant(v) }
-    else -> false
+private fun isConstant(t: Term): Boolean = constant(t)
+
+/** The function of [isConstant]. It is deep-recursive, so a deep term does not overflow the stack. */
+private val constant = DeepRecursiveFunction<Term, Boolean> { t ->
+    when (t) {
+        is Scalar -> true
+        is ArrayTerm -> t.items.all { callRecursive(it) }
+        is SetTerm -> t.items.all { callRecursive(it) }
+        is ObjectTerm -> t.entries.all { (k, v) -> callRecursive(k) && callRecursive(v) }
+        else -> false
+    }
 }

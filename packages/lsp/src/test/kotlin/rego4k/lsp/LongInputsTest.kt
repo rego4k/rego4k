@@ -56,11 +56,10 @@ class LongInputsTest {
         const val N = 20_000
 
         /**
-         * The number of levels of nested collections, with 3 brackets in each level. The parser reads 10000 levels of
-         * brackets on a small stack, but some steps of the compiler are a recursion over nested collections. They overflow
-         * the stack at 300 levels.
+         * The number of levels of nested collections, with 3 brackets in each level. Before the fix, the steps of the
+         * compiler that were a recursion over nested collections overflowed the stack at 300 levels.
          */
-        const val NESTED = 100
+        const val NESTED = 10_000
 
         /** Each kind of collection, in a chain of n operators. */
         fun collections(n: Int) = (0 until n / 4).joinToString(" + ") { "count([b]) + count({b}) + count({\"k\": b}) + count([y | y := 1])" }

@@ -144,9 +144,26 @@ private fun placeholderText(part: Term, value: Value): Str {
  */
 internal suspend fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
     val known = ArrayList<Value>(terms.size)
-    for (t in terms) known += knownValue(t, env) ?: return evalTerms(terms, ctx, env, k)
+    for (t in terms) known += knownValue(t, env) ?: groundValue(t) ?: return evalTerms(terms, ctx, env, k)
     return k(known)
 }
+
+/**
+ * The value of [t] if it is a collection of constants, at any depth. If not, null. Its value is the value that
+ * [evalTerm] gives, but one walk finds it. Thus arrays nested 10000 levels deep take linear time, not one walk of the
+ * items for each level.
+ */
+private fun groundValue(t: Term): Value? = if (t !is ArrayTerm && t !is SetTerm && t !is ObjectTerm) null else DeepRecursiveFunction<Term, Value?> { part ->
+    when (part) {
+        is Scalar -> part.value
+        is ArrayTerm -> Arr(part.items.map { callRecursive(it) ?: return@DeepRecursiveFunction null })
+        is SetTerm -> SetV(part.items.map { callRecursive(it) ?: return@DeepRecursiveFunction null })
+        is ObjectTerm -> Obj(part.entries.map {
+            (callRecursive(it.first) ?: return@DeepRecursiveFunction null) to (callRecursive(it.second) ?: return@DeepRecursiveFunction null)
+        })
+        else -> null
+    }
+}(t)
 
 /** The value of [t] if it has one without an evaluation: a constant or a bound var. If not, null. */
 internal fun knownValue(t: Term, env: Env): Value? = when (t) {

@@ -29,7 +29,9 @@ import java.time.Duration
  *
  * The nestings examine the parser. Before the fix, the parser read the first item of brackets two times, so the time of
  * the parse doubled with each level: arrays nested 24 levels deep took 24 s. A nesting of 200 levels gave a
- * `StackOverflowError`.
+ * `StackOverflowError`. The nestings also examine the compiler and the evaluator (see [evaluatedNestings]). Before the
+ * fix, 300 levels of collections in comprehensions overflowed the stack of the compiler, and an object key nested
+ * 10000 levels deep overflowed the stack in the hash of the term.
  */
 class LongInputsTest {
     private val rego = Rego(Builtins.stdlib)
@@ -60,9 +62,23 @@ class LongInputsTest {
     }
 
     @ParameterizedTest
-    @MethodSource("deepNestings")
+    @MethodSource("nestings")
     fun `a deep nesting does not overflow the stack of the parser`(nesting: Nesting) {
         onSmallStackInLinearTime(nesting.name, DEEP) { depth -> parse(nesting.term(depth)) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("evaluatedNestings")
+    fun `a deep nesting compiles and evaluates on a small stack`(case: Evaluated) {
+        val module = "package p\n\na := [0]\n\nr := ${case.nesting.term(case.depth)}\n"
+        val outcome = onSmallStackInTime(case.toString()) {
+            try {
+                rego.compile(mapOf(RegoFileName("p.rego") to RegoFile(module))).query("x := data.p.r").single()["x"]
+            } catch (e: RegoException) {
+                e.message
+            }
+        }
+        assertEquals(case.outcome, outcome)
     }
 
     /** The module of the rule `x := term`, or its parse error. */
@@ -80,6 +96,14 @@ class LongInputsTest {
         fun term(depth: Int) = (0 until depth).joinToString("", transform = open) + inner + close.repeat(depth)
 
         override fun toString() = name
+    }
+
+    /**
+     * A [nesting] [depth] levels deep in the rule `r` of a module that also has the rule `a := [0]`, and the value of
+     * `data.p.r` or the message of the error of the compile ([outcome]).
+     */
+    class Evaluated(val nesting: Nesting, val depth: Int, val outcome: Any?) {
+        override fun toString() = "${nesting.name} $depth levels deep"
     }
 
     companion object {
@@ -162,23 +186,63 @@ class LongInputsTest {
         @JvmStatic
         fun nestings() = listOf(
             arrays, sets, objects, parentheses, refs, calls, arrayComprehensions, setComprehensions, objectComprehensions, templateStrings,
-            Nesting("comprehension heads", "[", "1", " | true]"),
-            Nesting("operators after items", "[", "1", "] + 1"),
-            Nesting("unions after items", "[x | ", "1", ", 1]"),
-            Nesting("set unions after items", "{x | ", "1", ", 1}"),
-            objectKeys,
+            comprehensionHeads, operatorsAfterItems, unionsAfterItems, setUnionsAfterItems, objectKeys,
             Nesting("unterminated arrays", "[", "1", ""),
-            Nesting("collections in comprehensions", "[{\"k\": {", "[z | z := 1]", "}}]"),
+            collectionsInComprehensions,
         )
+
+        private val comprehensionHeads = Nesting("comprehension heads", "[", "1", " | true]")
+        private val operatorsAfterItems = Nesting("operators after items", "[", "1", "] + 1")
+        private val unionsAfterItems = Nesting("unions after items", "[x | ", "1", ", 1]")
+        private val setUnionsAfterItems = Nesting("set unions after items", "{x | ", "1", ", 1}")
+        private val collectionsInComprehensions = Nesting("collections in comprehensions", "[{\"k\": {", "[z | z := 1]", "}}]")
 
         private val objectKeys = Nesting("object keys", "{", "1", ": 1}")
 
         /**
-         * The [nestings] that the parser can read [DEEP] levels deep. An object key is not one of them: the parser puts
-         * the keys in a map, and the hash of a term is a recursion over the term.
+         * Each nesting that the parser can read, compiled and evaluated [DEEP] levels deep. OPA 1.23.0 gives the same results
+         * for 300 levels, and for 12 levels of the nestings of comprehensions, of template strings and of object keys.
+         * OPA needs more than 300 s for 300 levels of these.
+         *
+         * OPA's type checker examines each comprehension again for each comprehension around it (`checkClosures`), so
+         * its time grows exponentially with the depth of nested comprehensions. rego4k does the same, so that it gives
+         * the same errors. The static key of the type of an object is the JSON text of the key (`ast.JSON` in OPA). The
+         * text of a key that is an object escapes the text of its own key again, so its length doubles with each level.
+         * Thus the nestings of comprehensions, of template strings and of object keys are only [EXPONENTIAL] levels deep.
          */
         @JvmStatic
-        fun deepNestings() = nestings() - objectKeys
+        fun evaluatedNestings() = listOf(
+            Evaluated(arrays, DEEP, nested(Num(1)) { Arr(it) }),
+            Evaluated(sets, DEEP, nested(Num(1)) { SetV.of(it) }),
+            Evaluated(objects, DEEP, nested(Num(1)) { Obj.of("a" to it) }),
+            Evaluated(parentheses, DEEP, Num(1)),
+            Evaluated(refs, DEEP, Num(0)),
+            Evaluated(calls, DEEP, Num(1)),
+            Evaluated(arrayComprehensions, EXPONENTIAL, nested(Num(1), EXPONENTIAL) { Arr(it) }),
+            Evaluated(setComprehensions, EXPONENTIAL, nested(Num(1), EXPONENTIAL) { SetV.of(it) }),
+            Evaluated(objectComprehensions, EXPONENTIAL, nested(Num(1), EXPONENTIAL) { Obj(listOf(Num(1) to it)) }),
+            Evaluated(templateStrings, EXPONENTIAL, Str("1")),
+            Evaluated(comprehensionHeads, EXPONENTIAL, nested(Num(1), EXPONENTIAL) { Arr(it) }),
+            Evaluated(operatorsAfterItems, DEEP, "plus: invalid argument(s)"),
+            Evaluated(unionsAfterItems, DEEP, "var x is unsafe"),
+            Evaluated(setUnionsAfterItems, DEEP, "var x is unsafe"),
+            Evaluated(objectKeys, EXPONENTIAL, nested(Num(1), EXPONENTIAL) { Obj(listOf(it to Num(1))) }),
+            Evaluated(collectionsInComprehensions, QUADRATIC, nested(Arr(Num(1)), QUADRATIC) { Arr(Obj.of("k" to SetV.of(it))) }),
+        )
+
+        /** [inner] in [depth] levels of [level]. A loop makes the value, so the test does not overflow the stack. */
+        private fun nested(inner: Value, depth: Int = DEEP, level: (Value) -> Value): Value = (0 until depth).fold(inner) { v, _ -> level(v) }
+
+        /** The depth of the nestings in [evaluatedNestings] whose time grows exponentially with the depth, as in OPA. */
+        private const val EXPONENTIAL = 12
+
+        /**
+         * The depth of the collections in comprehensions in [evaluatedNestings]. The evaluator examines the items of a
+         * collection that is not constant before it evaluates them (see `evalTerms`), and each examination walks the
+         * nesting below the item. Thus the time of the evaluation grows with the square of the depth: 1000 levels take
+         * about 1.3 s, and 3000 levels about 10 s. The compile of 10000 levels takes less than 1 s.
+         */
+        private const val QUADRATIC = 1000
 
         /** The depth of a nesting that must parse in less than 10 s. The old parser needed more than 30 s for 24 levels. */
         private const val SHALLOW = 30
