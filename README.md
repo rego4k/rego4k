@@ -572,25 +572,46 @@ In these cases, rego4k gives a different result from OPA, on purpose.
 
 OPA computes `round`, `floor`, `ceil` and `abs` of a number outside the int32 range, and some divisions of large
 numbers, with a Go `big.Float` (`arithmetic.go`). `SetString` gives this `big.Float` a mantissa of 64 bits, so OPA loses
-precision. rego4k computes these numbers exactly. For example, `round(12345678901234567890123)` is
-`12345678901234567889920` in OPA. `floor(1e30 + 0.5)` is `1000000000000000000024696061952` in OPA. The two results
-differ only for a number that a mantissa of 64 bits cannot hold. Such a number has more than 19 significant digits, or
-an exponent of 28 or more. For example, `ceil(1e28)` is `9999999999999999999731564544` in OPA. `ceil(1e400)` is
-`10000000000000000000281880683947...` (401 digits) in OPA, and exactly 10 to the power 400 in rego4k.
+precision. rego4k computes these numbers exactly:
+
+```rego
+round(12345678901234567890123)  # OPA: 12345678901234567889920          rego4k: 12345678901234567890123
+floor(1e30 + 0.5)               # OPA: 1000000000000000000024696061952  rego4k: 10 to the power 30
+ceil(1e28)                      # OPA: 9999999999999999999731564544     rego4k: 10 to the power 28
+ceil(1e400)                     # OPA: 10000000000000000000281880683947... (401 digits)
+                                # rego4k: exactly 10 to the power 400
+```
+
+The two results differ only for a number that a mantissa of 64 bits cannot hold. Such a number has more than 19
+significant digits, or an exponent of 28 or more.
 
 ### Regex with `java.util.regex`
 
 OPA uses Go's RE2 engine. `Builtins.stdlib` uses `java.util.regex`, because it has no dependencies. Its syntax, its
-semantics and its running time are different from RE2. For example, it accepts `(?=a)`, it rejects `[[:alpha:]]`, its
-`$` also matches before a final `\n`, and it backtracks: `^(.*a){12}$` does not finish in 60 s on an input of 53
-characters. OPA takes 10 ms. For OPA's behaviour, use `rego4k-builtins-re2`: `Rego(Builtins.stdlib + Builtins.re2)`. See
-its [README](packages/builtins/re2/README.md).
+semantics and its running time are different from RE2:
+
+```rego
+regex.is_valid("(?=a)")          # OPA: false  java.util.regex: true (a look-ahead)
+regex.match("[[:alpha:]]", "b")  # OPA: true   java.util.regex: false (it reads the characters : a l p h)
+regex.match("a$", "a\n")         # OPA: false  java.util.regex: true ($ also matches before a final \n)
+regex.match("^(.*a){12}$", x)    # x of 53 characters: OPA takes 10 ms, java.util.regex does not end in 60 s
+```
+
+For OPA's behaviour, use `rego4k-builtins-re2`: `Rego(Builtins.stdlib + Builtins.re2)`. See its
+[README](packages/builtins/re2/README.md).
 
 ### A rule and base data at the same path
 
-OPA rejects this at compile time, for example `x := 1` in `package p` with the data `{"p": {"x": 5}}`. rego4k gets the
-data only when it evaluates a query, so it does not reject it. The base data wins: `data.p.x` is 5. If you want OPA's
-behaviour, do not give base data and rules at the same path.
+OPA rejects this at compile time. rego4k gets the data only when it evaluates a query, so it does not reject it. The
+base data wins:
+
+```rego
+package p
+
+x := 1   # with the data {"p": {"x": 5}}: OPA gives a compile error, rego4k gives data.p.x == 5
+```
+
+If you want OPA's behaviour, do not give base data and rules at the same path.
 
 ### The depth of nesting of JSON and YAML
 
@@ -617,68 +638,104 @@ rego4k does not copy these faults of OPA 1.23.0:
 
 #### A `with` changes the source of another `with`
 
-A `with` on a part of a document that another `with` replaces changes the source of the replacement. For example, `with
-data.d as data.p.base with data.d.a as {}` also changes `data.p.base` in OPA, and the change stays after the `with`. In
-rego4k, a `with` changes only its target. The fault also occurs with `input` as the target: after the query expression
-`t := 1 with input as data.d with input.a as 2`, `data.d` has the key `a` in OPA.
+A `with` on a part of a document that another `with` replaces changes the source of the replacement, and the change
+stays after the `with`. In rego4k, a `with` changes only its target.
+
+```rego
+x with data.d as data.p.base with data.d.a as {}   # OPA also changes data.p.base
+t := 1 with input as data.d with input.a as 2      # after this query expression, data.d has the key a in OPA
+```
 
 #### A ref in a `with` value stays a ref
 
-In some places, OPA does not evaluate a ref in a `with` value, and the value holds the ref. For example, the query
-`every v in [1] { v; x := data.d with data.d.a as data.p.r; print(x) }` prints `{"a": data.p.r}`. If a builtin gets
-such a value, its result or its error is not correct. For example, `io.jwt.encode_sign` gives "illegal value:
-data.p.base" in a comprehension in a `with` value, and a rule error in `data.p.r` does not stop the query. If OPA
-gives `eval_internal_error`, the fuzzer counts the case as unsupported. In other cases, the fuzzer finds a difference,
-for example the fuzz cases `g13-888` and `g15-5701`. rego4k evaluates the ref.
+In some places, OPA does not evaluate a ref in a `with` value, and the value holds the ref. rego4k evaluates the ref.
+
+```rego
+every v in [1] { v; x := data.d with data.d.a as data.p.r; print(x) }   # OPA prints {"a": data.p.r}
+```
+
+If a builtin gets such a value, its result or its error is not correct. For example, `io.jwt.encode_sign` gives
+"illegal value: data.p.base" in a comprehension in a `with` value, and a rule error in `data.p.r` does not stop the
+query. If OPA gives `eval_internal_error`, the fuzzer counts the case as unsupported. In other cases, the fuzzer finds
+a difference, for example the fuzz cases `g13-888` and `g15-5701`.
 
 #### A set term with equal items
 
-A set term with two items that become equal gives each item when OPA iterates over it, but `count` gives 1. For example,
-with `x = "p"`, `some y in {x, "p"}` gives 2 solutions in OPA. In rego4k, a set has no duplicates.
+A set term with two items that become equal gives each item when OPA iterates over it, but `count` gives 1. In rego4k,
+a set has no duplicates.
+
+```rego
+x = "p"; some y in {x, "p"}   # OPA: 2 solutions   rego4k: 1 solution
+```
 
 #### A var that an object key of its own pattern binds
 
-If OPA reads a var that an object key of its own pattern binds, for example after `v = {v: 1}`, OPA crashes. rego4k
-gives no solution for that expression, as OPA does, and it does not crash later.
+If OPA reads a var that an object key of its own pattern binds, OPA crashes. rego4k gives no solution for that
+expression, as OPA does, and it does not crash later.
+
+```rego
+v = {v: 1}   # no solution in both engines; a later read of v crashes OPA
+```
 
 #### An object term with equal keys
 
-An object term with two keys that become equal has one key and two values in OPA. For example, with `x = "a"`, `o :=
-{"a": 1, x: 2}` gives `{"a": 2}` and `count(o) == 1`, but `o.a` is 1, and `some v in o` gives 1 two times. In rego4k,
-the later key wins: `o.a` is 2, and `some v in o` gives 2 one time.
+An object term with two keys that become equal has one key and two values in OPA. In rego4k, the later key wins.
+
+```rego
+x = "a"
+o := {"a": 1, x: 2}   # both engines: o == {"a": 2} and count(o) == 1
+o.a                   # OPA: 1   rego4k: 2
+some v in o           # OPA: 1, two times   rego4k: 2, one time
+```
 
 #### `print` and a comprehension in a `with` value
 
 If an expression calls `print` and has a `with` value with a comprehension, a local var of the comprehension gets the
-argument of `print` in the result of the query. For example, `print("p") with input.a as [x | y := 1]` gives the binding
-`y = ["p"]` in OPA. rego4k gives no binding.
+argument of `print` in the result of the query. rego4k gives no binding.
+
+```rego
+print("p") with input.a as [x | y := 1]   # OPA gives the binding y = ["p"]
+```
 
 #### `print` in the domain of `every` in a query
 
 OPA's query compiler does not rewrite a `print` call in the domain of `every`. Its `rewritePrintCalls` does not walk
-into the domain of an `every`, and only the rule compiler walks each nested body again (`WalkBodies`). Thus the query
-`every m in [1 | print(input.x, 0)] { m }` gives "print: arity mismatch", and `print(1)` there gives
-`eval_internal_error` when OPA evaluates it. The same body in a rule has no error. rego4k gives the result of the rule.
+into the domain of an `every`, and only the rule compiler walks each nested body again (`WalkBodies`). The same body in
+a rule has no error. rego4k gives the result of the rule.
+
+```rego
+every m in [1 | print(input.x, 0)] { m }   # OPA: "print: arity mismatch"
+every m in [1 | print(1)] { m }            # OPA: eval_internal_error
+```
 
 #### `every` in the domain of `every` in a query
 
 OPA's query compiler does not rewrite the vars of an `every` in a comprehension in the domain of another `every`. Then
-the result of the query has bindings of these vars, with the values of other terms of the query. For example, the
-query `every k in [1, 2] { k > 0 }; every e in [true | every i in [3] { i > 0 }] { e }` gives the binding `i = [true]`
-in OPA. rego4k gives no binding.
+the result of the query has bindings of these vars, with the values of other terms of the query. rego4k gives no
+binding.
+
+```rego
+every k in [1, 2] { k > 0 }; every e in [true | every i in [3] { i > 0 }] { e }   # OPA gives the binding i = [true]
+```
 
 #### Outputs of a call that `every` gets
 
 OPA's safety check keeps the outputs of a call that it cannot order yet in a buffer, and gives them to an `every` that
-it examines next (`outputVarsForExpr`). Thus a var can become safe without an expression that binds it. For example, OPA
-accepts the query `y[s] < sprintf(s, ["a"]); every z in ["p"] { y; z }; y = {"a": "a"}`, although `s` is unsafe, and its
-evaluation fails with `eval_internal_error`. rego4k gives "var _ is unsafe", as OPA does without the `every`.
+it examines next (`outputVarsForExpr`). Thus a var can become safe without an expression that binds it. rego4k gives
+"var _ is unsafe", as OPA does without the `every`.
+
+```rego
+y[s] < sprintf(s, ["a"]); every z in ["p"] { y; z }; y = {"a": "a"}   # OPA accepts it, then eval_internal_error
+```
 
 #### An unsafe var with a closure
 
-OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. For
-example, OPA accepts `q contains x if { x = 1; {"a" | x} > unbound }`, and its evaluation fails with
-`eval_internal_error`. rego4k gives "var unbound is unsafe".
+OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. rego4k
+gives "var unbound is unsafe".
+
+```rego
+q contains x if { x = 1; {"a" | x} > unbound }   # OPA accepts it, then eval_internal_error
+```
 
 ### Faults in OPA that rego4k copies
 
@@ -688,13 +745,20 @@ result in both engines.
 #### `not` and `with` on a call of `rego.metadata.*`
 
 Before it evaluates a body, OPA replaces each call of `rego.metadata.rule()` and `rego.metadata.chain()` with its
-value. It then drops the `not` and the `with` modifiers of that expression. Thus `not rego.metadata.rule()` is true,
-although `rego.metadata.rule()` always has a value, and `rego.metadata.rule() with rego.metadata.chain as 1` ignores
-the `with`. rego4k gives the same results.
+value. It then drops the `not` and the `with` modifiers of that expression. rego4k gives the same results.
 
-A policy has no reason to write `not rego.metadata.rule()`. To find a rule with no `# METADATA` block, write
-`rego.metadata.rule() == {}`: with no block, the value is `{}`, not undefined. In both engines,
-`not rego.metadata.rule()` is true also for a rule that has a block.
+```rego
+not rego.metadata.rule()                             # true, although rego.metadata.rule() always has a value
+rego.metadata.rule() with rego.metadata.chain as 1   # the with has no effect
+```
+
+A policy has no reason to write `not rego.metadata.rule()`. With no `# METADATA` block, the value is `{}`, not
+undefined. In both engines, `not rego.metadata.rule()` is true also for a rule that has a block. To find a rule with no
+block, write this:
+
+```rego
+rego.metadata.rule() == {}
+```
 
 ## Ideas to specify
 
