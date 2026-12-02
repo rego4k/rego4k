@@ -336,6 +336,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `StackOverflowError` on a stack of 512 KB.
   - `Grammar.error` makes a parse error as OPA's parser does. Its details are the line of the source and a `^` below the error.
     A character that no token of OPA starts with is an "illegal token" (`illegalCharacter`).
+  - The parser gives a result or a `RegoException` for each source, and no other exception. `ParserMutationsTest`
+    mutates the queries and the modules of the conformance suite (100000 sources). A backslash at the end of the source
+    in a string or a template string gave a `StringIndexOutOfBoundsException` before. Now the string has no end
+    ("non-terminated string"). Limit: OPA gives "illegal escape sequence" at the start of the string first. For an
+    escape that is not valid, for example `"a\q"`, OPA gives "illegal escape sequence" and "illegal token" at the start
+    of the string, and rego4k gives "illegal escape sequence '\q'" at the escape.
   - OPA's parser can give more than one error at the token where the parse stops. Each construct that fails there adds
     an error, from the inside out. `RegoException.errors` holds all the errors, and `rego.parse_module` gives them all.
     - `Grammar.note` adds OPA's note of a construct that finds an unexpected token after a complete part, for example
@@ -390,7 +396,9 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `typecheck/`: OPA's type checker (`check.go` and `env.go` in OPA). It examines the rules after the rewrites of
     `Expansion` and in the order of `UnsafeVars`, as OPA does. A type error has the code `rego_type_error`.
     - `RuleTypes.kt`: the types of the rules, in the order of their dependencies. A `CompiledPolicy` keeps them for the queries.
-    - `TypeChecker.kt`: the check of a body: calls, `=`, `in` and `with`. As in OPA, it does not examine the body of `every`.
+    - `TypeChecker.kt`: the check of a body: calls, `=`, `in` and `with`. As in OPA, it does not examine the body of `every`,
+      and it does not examine the calls and the unifications of an operand of `and` or `or`. It examines the refs and
+      the comprehensions of an operand. Thus `y == true or ...` does not give `y` a type.
     - `Dependents.kt`: the rules that a `with` modifier on `data` can change. They have any type in the expression.
     - `TypeEnv.kt`: the types of vars and refs. `RefChecker.kt`: the keys of refs. `Unification.kt`: OPA's `unify1`
       and `unify2`. `unifies` is in `rego4k.types`.
@@ -441,7 +449,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `contexts/Env.kt` holds the bindings with the undo trail. `contexts/Ctx.kt` holds the input, the `with` overrides and the caches.
     `QueryState.kt`, `FunctionOverride.kt`, `RuleEvaluation.kt` and `Cache.kt` hold the parts of `Ctx`.
   - `documents/Values.kt` and `rules/RuleNodes.kt` hold small helpers on values and rule nodes.
-  - `trampolines/Trampoline.kt` runs the evaluation, so that the depth of the nested calls has no limit (see "Deep evaluations" below).
+  - `rego4k.trampolines.Trampoline` runs the evaluation, so that the depth of the nested calls has no limit (see "Deep
+    evaluations" below). The compiler uses it too (see "Nested terms"). Thus it is a package of its own, below `ast`.
   - `tracers/`: the tracer (see "The tracer" below).
   - A ref evaluates only the rules that can give its keys, as OPA does. At a node with partial rules, the evaluator
     unifies the keys of the ref with the head ref of each rule before it evaluates the body (`evalVirtualPartial`).
@@ -602,17 +611,41 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   expression for each call. As OPA does, the resolution makes each placeholder of a template string a set
   comprehension, so the calls of a placeholder move into its body. `LongInputsTest` has chains of 20000 operators,
   also in a ref path and in a template string.
-- **Nested terms:** `LongInputsTest` parses each kind of brackets, comprehensions and template strings nested 10000
-  levels deep on a stack of 512 KB (see `Nesting` in the parser notes). It also parses each kind nested 30 levels deep
-  in less than 10 s (a parse that doubles its time with each level takes minutes). Thus it fails if the time of the
-  parse grows exponentially with the depth again. An object key
-  nested 10000 levels deep still overflows the stack: the parser puts the keys in a map, and the hash of a term is a
-  recursion over the term.
-  - The compiler cannot compile all of these terms yet. Some of its steps are a recursion over nested collections and
-    comprehensions, for example `vars` and `termOutputs` (`SafetyVars.kt`), `LocalVars.comprehension`,
-    `LocalVars.headComprehensions` and `Expansion.comprehension`. On a stack of 512 KB, 300 levels of collections in
-    comprehensions (900 brackets) overflow it. The `LongInputsTest` of `rego4k-lsp` has 100 levels of nested
-    collections (300 brackets) for this reason.
+- **Nested terms:** `LongInputsTest` parses each kind of brackets, comprehensions, template strings and object keys
+  nested 10000 levels deep on a stack of 512 KB (see `Nesting` in the parser notes). It also parses each kind nested
+  30 levels deep in less than 10 s (a parse that doubles its time with each level takes minutes). Thus it fails if
+  the time of the parse grows exponentially with the depth again.
+  It also compiles and evaluates each of these nestings (`evaluatedNestings`), and the `LongInputsTest` of `rego4k-lsp`
+  has 10000 levels of nested collections. OPA 1.23.0 gives the same results.
+  - Each node of the AST that holds other nodes computes its hash when it is made, and `equalNodes`
+    (`ast/traversals/Equality.kt`) compares two nodes with a loop. The hash of an `Expr` leaves out its location.
+  - Each walk of the nesting of terms has one of three forms (see `ast/traversals/Walk.kt`): a loop with a stack
+    (`walk`) for a walk that only visits the terms, a `DeepRecursiveFunction` for a recursion of one function, and
+    suspend functions that the trampoline runs for a recursion of more than one function, for example through the
+    bodies of comprehensions (`LocalVars`, `Expansion`, `UnsafeVars`, `PrintCalls`, `TemplateStrings`,
+    `DynamicTerms`, the resolution, `Evaluability` and the type checker). One function of each cycle calls
+    `checkpoint`. A `DeepRecursiveFunction` cannot call a suspend function of another receiver, for example an
+    extension of `Resolver`. Thus the cycles of more than one function use the trampoline.
+  - The checks get the bound vars of nested bodies as a chain of tests (`or` in `ast/traversals/Scopes.kt`). A loop
+    examines the chain. `Scope` walks its parents with a loop.
+  - Some steps walked the whole term again at each level, so their time grew with the square of the depth. Now
+    `evalList` takes a nested constant collection in one walk (`groundValue`), `Evaluability` collects the vars of an
+    item or of a key only for the items or keys after it, and `termOutputs` of the safety check adds the pattern vars
+    of a path only one time.
+  - Limit: OPA's type checker examines each comprehension again for each comprehension around it (`checkClosures`),
+    so its time grows exponentially with the depth of nested comprehensions. rego4k does the same, so that it gives
+    the same errors: an outer environment can give other types, and OPA reports the errors of these checks too. The
+    checker keeps the last result for each body while the environment does not change (`checkClosure`). This removes
+    one factor of 2 for each level, but not the walk of `checkClosures`. Thus 20 levels take about 2 s. OPA needs more
+    than 300 s for 300 levels.
+  - Limit: the static key of the type of an object is the JSON text of the key. The text of a key that is an object
+    escapes the text of its own key again, so its length doubles with each level of object keys, as in OPA.
+  - Limit: `evalTerms` examines each item of a collection that is not constant (`hasNestedCall`, `canEval`,
+    `refPathVars`, `readsRules`), and each examination walks the nesting below the item. Thus the evaluation of 1000
+    levels of collections in comprehensions takes 1.3 s, and of 3000 levels 10 s.
+  - Cost: the trampoline and the deep-recursive functions make the compile slower. The compile of the modules of the
+    conformance suite took 260 ms to 290 ms before, and 350 ms to 480 ms after (the mean of 10 rounds after a warm-up,
+    on a machine with other load). The compile of the queries took 160 ms to 175 ms before, and 195 ms to 265 ms after.
 - **Closures in long bodies:** The safety checks (`PrintCalls`, `UnsafeVars`, `compiler/safety`) and the resolution
   (`Scope.hasLocal`) get the safe vars of the bodies around a closure as a function, and do not copy them for each
   closure. `UnsafeVars` computes the outputs of the ordered expressions again only if one of them has a var that is not
