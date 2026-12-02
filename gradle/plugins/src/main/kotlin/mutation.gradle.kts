@@ -50,7 +50,9 @@ pitest {
     ))
 }
 tasks.pitest {
-    // A provider, because the classes of a shard exist only after the compile.
+    // A provider, because the classes of a shard exist only after the compile. The configuration cache would compute the
+    // value before the compile.
+    notCompatibleWithConfigurationCache("the classes of a shard exist only after the compile")
     targetClasses.set(provider { (findProperty("shard") as String?)?.let(::shard) ?: listOf((findProperty("mutate") as String?) ?: "rego4k.*") })
     // The tests of impure read the cases of rego4k from a path in the impure module.
     workingDir = impure.projectDir
