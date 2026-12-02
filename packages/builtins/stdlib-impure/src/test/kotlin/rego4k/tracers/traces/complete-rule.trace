@@ -1,5 +1,6 @@
 Enter query
 | Enter expr data.app.allow
+| | Index data.app.allow: evaluates 1 of 1 rule
 | | Enter rule complete-rule.rego:8
 | | | Enter expr complete-rule.rego:9 some u in input.users
 | | | | Read input.users = [{"admin": true, "name": "alice"}, {"admin": true, "name": "bob"}]

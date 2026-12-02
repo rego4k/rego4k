@@ -1,5 +1,6 @@
 Enter query
 | Enter expr data.app
+| | Index data.app.expensive: evaluates 1 of 1 rule
 | | Enter rule partial-rules.rego:6
 | | | Enter expr partial-rules.rego:7 some item in input.items
 | | | | Read input.items = [{"id": "a", "price": 5}, {"id": "b", "price": 50}]
@@ -26,6 +27,7 @@ Enter query
 | | | Redo expr partial-rules.rego:7 some item in input.items
 | | | Fail expr partial-rules.rego:7 some item in input.items
 | | Fail rule partial-rules.rego:6
+| | Index data.app.prices: evaluates 1 of 1 rule
 | | Enter rule partial-rules.rego:11
 | | | Enter expr partial-rules.rego:11 some item in input.items
 | | | | Read input.items = [{"id": "a", "price": 5}, {"id": "b", "price": 50}]

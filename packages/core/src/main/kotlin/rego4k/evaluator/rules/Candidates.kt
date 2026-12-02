@@ -1,5 +1,6 @@
 package rego4k.evaluator.rules
 
+import rego4k.ast.Rule
 import rego4k.ast.RuleKind
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
@@ -12,9 +13,12 @@ import rego4k.evaluator.documents.meets
 import rego4k.evaluator.rules.indexes.Candidate
 import rego4k.evaluator.rules.indexes.RuleIndex
 import rego4k.evaluator.rules.indexes.conditions.IndexRef
+import rego4k.evaluator.tracers.Tracing
 import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.values.index
+import java.util.Collections
+import java.util.IdentityHashMap
 
 // The rules that OPA's rule index keeps as candidates (see RuleIndex).
 
@@ -25,6 +29,17 @@ import rego4k.values.index
  */
 internal fun Evaluator.candidates(node: RuleNode, args: List<Value>?, ctx: Ctx): List<Candidate> =
     ruleIndex(node).lookup { resolve(it, args, ctx) }
+
+/**
+ * Gives the [rego4k.evaluator.tracers.TraceEvent.Index] of the [candidates] of [node] at the data [path] to [tracing]:
+ * the locations of the branches that the index keeps, and of the branches that it skips.
+ */
+internal fun Evaluator.traceIndex(tracing: Tracing, node: RuleNode, path: List<Value>, candidates: List<Candidate>) {
+    val kept = Collections.newSetFromMap(IdentityHashMap<Rule.Defined, Boolean>())
+    candidates.forEach { kept += it.branches }
+    val (evaluated, skipped) = ruleIndex(node).branches.partition { it in kept }
+    tracing.index(path, evaluated.map { it.location }, skipped.map { it.location })
+}
 
 /** The rule index of [node], built at its first use. See [candidates]. */
 private fun Evaluator.ruleIndex(node: RuleNode): RuleIndex = ruleIndexMemo.getOrPut(node) {

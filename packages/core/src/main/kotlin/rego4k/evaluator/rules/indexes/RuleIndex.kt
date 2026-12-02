@@ -42,7 +42,8 @@ internal class Candidate(val group: Int, val branches: List<Rule.Defined>)
  * ```
  */
 internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef) -> Boolean, private val mayEarlyExit: Boolean) {
-    private val branches = groups.flatten()
+    /** The branches of the [groups], in order. The id of a branch is its position. */
+    val branches = groups.flatten()
     private val groupOf = groups.flatMapIndexed { g, branches -> branches.map { g } }
     private val root = TrieNode()
 

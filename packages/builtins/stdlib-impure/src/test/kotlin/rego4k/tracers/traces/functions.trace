@@ -1,6 +1,7 @@
 Enter query
 | Enter expr data.app.grade(input.score)
 | | Read input.score = 85
+| | Index data.app.grade: evaluates 3 of 3 rules
 | | Enter function functions.rego:6
 | | | Enter expr functions.rego:6 score >= 90
 | | | Fail expr functions.rego:6 score >= 90
@@ -14,6 +15,7 @@ Enter query
 | | Unify x := data.app.grade(input.score) {x: "B"}
 | Exit expr x := data.app.grade(input.score) {$local7: "B", x: "B"}
 | Enter expr y := data.app.roles[input.user]
+| | Index data.app.roles: evaluates 1 of 1 rule
 | | Enter rule functions.rego:10
 | | Exit rule functions.rego:10
 | | Value data.app.roles = {"alice": "admin", "bob": "dev"}

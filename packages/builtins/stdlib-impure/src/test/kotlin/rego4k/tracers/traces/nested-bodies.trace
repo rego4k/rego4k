@@ -1,7 +1,9 @@
 Enter query
 | Enter expr data.app.ok
+| | Index data.app.ok: evaluates 1 of 1 rule
 | | Enter rule nested-bodies.rego:8
 | | | Enter expr nested-bodies.rego:9 every x in doubled { x > 1 }
+| | | | Index data.app.doubled: evaluates 1 of 1 rule
 | | | | Enter rule nested-bodies.rego:6
 | | | | | Enter expr nested-bodies.rego:6 [y | some x in input.xs; y := x * 2]
 | | | | | | Enter comprehension nested-bodies.rego:6 [y | some x in input.xs; y := x * 2]
@@ -76,6 +78,7 @@ Enter query
 | | | Exit not nested-bodies.rego:10 not input.blocked {$domain13: [2, 4, 6]}
 | | | Enter expr nested-bodies.rego:11 small with input.xs as [1]
 | | | | Enter with nested-bodies.rego:11 small with input.xs as [1]
+| | | | | Index data.app.small: evaluates 1 of 1 rule
 | | | | | Enter rule nested-bodies.rego:14
 | | | | | | Enter expr nested-bodies.rego:14 count(input.xs)
 | | | | | | | Read input.xs = [1]

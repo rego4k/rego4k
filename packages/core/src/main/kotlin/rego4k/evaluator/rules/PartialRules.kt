@@ -54,7 +54,9 @@ internal suspend fun Evaluator.partialValue(node: RuleNode, prefix: List<Value>,
 private suspend fun Evaluator.evalPartialRules(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
     val rules = nodeRules(node)
     val builder = PartialDocBuilder(ruleName(prefix), isSet = rules.all { it.rule.kind == RuleKind.MULTI && it.ref.isEmpty() })
-    for (r in candidates(node, null, ctx).map { rules[it.group] }) {
+    val candidates = candidates(node, null, ctx)
+    if (tracing != null) traceIndex(tracing, node, prefix, candidates)
+    for (r in candidates.map { rules[it.group] }) {
         val env = Env()
         unifyKeys(r, keys, 0, ctx, env) {
             evalBodyNode(NodeKind.RULE, r.branch.location, r.branch.body, ctx, env) {

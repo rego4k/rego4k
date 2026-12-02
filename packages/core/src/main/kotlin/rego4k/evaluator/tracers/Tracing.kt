@@ -50,6 +50,10 @@ internal class Tracing(private val tracer: Tracer) {
         if (mutes == 0) tracer.trace(TraceEvent.RuleMember(depth, location, path, member))
     }
 
+    fun index(path: List<Value>, evaluated: List<Location?>, skipped: List<Location?>) {
+        if (mutes == 0) tracer.trace(TraceEvent.Index(depth, path, evaluated, skipped))
+    }
+
     fun error(error: RegoException) = tracer.trace(TraceEvent.Error(depth, error))
 
     /**

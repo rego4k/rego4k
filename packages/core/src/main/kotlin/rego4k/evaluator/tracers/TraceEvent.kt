@@ -117,6 +117,32 @@ sealed interface TraceEvent {
         override fun toString() = line(depth, "Member ${ref("data", path)} contains ${RegoText.format(member)}")
     }
 
+    /**
+     * OPA's rule index selects the rules at the [path] of the data document that the evaluator evaluates. The index
+     * examines the conditions of the rules on the input, the base data and the args of a function call. It skips
+     * each rule whose conditions cannot hold, so the evaluator does not evaluate it. [evaluated] holds the locations of
+     * the rules and `else` branches that the index keeps, and [skipped] the locations of the others. The index has no
+     * `default` rule.
+     *
+     * ```rego
+     * allow if input.role == "admin"     # Index data.app.allow: evaluates 1 of 2 rules, skips policy.rego:4
+     * allow if input.role == "owner"     # with the input {"role": "admin"}
+     * ```
+     */
+    data class Index(
+        override val depth: Int,
+        val path: List<Value>,
+        val evaluated: List<Location?>,
+        val skipped: List<Location?>,
+    ) : TraceEvent {
+        override val location: Location? get() = null
+        override fun toString(): String {
+            val rules = evaluated.size + skipped.size
+            val skips = if (skipped.isEmpty()) "" else ", skips " + skipped.joinToString(", ")
+            return line(depth, "Index ${ref("data", path)}: evaluates ${evaluated.size} of $rules ${if (rules == 1) "rule" else "rules"}$skips")
+        }
+    }
+
     /** The evaluation stops with the [error]. It is the last event of the evaluation. */
     data class Error(override val depth: Int, val error: RegoException) : TraceEvent {
         override val location get() = error.location
