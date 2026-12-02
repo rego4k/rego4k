@@ -191,6 +191,7 @@ The modules are:
   - `./gradlew fuzzGate` compares a fixed run (4500 programs, about 30 s) with `known-differences.txt`.
     Each line has a digest of both outcomes, so a known difference that changes also fails the gate.
   - `./gradlew fuzzNightly` runs 50000 programs with the date as the seed, for a scheduled run.
+  - `./gradlew fuzz -Pmode=index` generates programs for the rule index. The gate seldom reaches its conditions.
     `./gradlew check` does not run these two tasks, because they need the opa binary.
   - The pre-commit hook (`.githooks`, set with `git config core.hooksPath .githooks`) runs `./gradlew check fuzzGate`.
     A fixed difference needs a case in `packages/builtins/stdlib/src/test/kotlin/rego4k/cases/`.
@@ -411,6 +412,18 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       them in a trie, with one level for each ref with a value condition. `RefTable.sorted` gives the order of the
       levels, as OPA's `Sorted`. If a rule has more than one value for a ref and one of them is not a scalar, the rule
       ends at that level, and the trie does not examine its conditions on the levels below, as in OPA.
+    - The index reads all the conditions of OPA 1.23.0: `=` (also `:=` and `==`), a ref alone, `in` in both
+      directions, an element of a collection (`input.xs[_] == "a"`, `x := input.xs[_]; x == "a"`), a key of a
+      collection of the base data (`data.g.admins[input.user]`), an iteration over a literal
+      (`some x in {"a", "b"}; input.y == x`), `and`, `or`, `glob.match`, `startswith`, `endswith`,
+      `strings.any_prefix_match` and `strings.any_suffix_match`. The cases are in `cases/rule-index.yaml`.
+    - OPA examines the keys of the base data collections only if the rules cannot stop at their first solution
+      (`mayEarlyExit` of `RuleIndex`).
+    - `./gradlew fuzz -Pmode=index` compares the index with OPA's on generated programs (see `verification/fuzz/README.md`).
+    - Limits: `OpaBodies.kt` rewrites the body that the compiler of rego4k ordered for safety. OPA orders the body after
+      its own rewrites, so an order can differ. OPA also moves a call in a `with` value into an expression without
+      `with`, and `OpaBodies.kt` does not. A key of a membership must be a scalar in a lazy `with` value. The split of
+      `glob.match` and the affixes compare UTF-16 characters, not the bytes of a Go string.
   - The cache key of a function call has the args, not the output argument. The output argument is unified with the
     head value before the body, as in OPA.
   - Each `Ctx` has its own recursion check. A function mock runs with no mocks, but with the caches of its `with`, as in OPA.
