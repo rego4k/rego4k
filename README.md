@@ -591,6 +591,15 @@ data.d as data.p.base with data.d.a as {}` also changes `data.p.base` in OPA, an
 rego4k, a `with` changes only its target. The fault also occurs with `input` as the target: after the query expression
 `t := 1 with input as data.d with input.a as 2`, `data.d` has the key `a` in OPA.
 
+#### A ref in a `with` value stays a ref
+
+In some places, OPA does not evaluate a ref in a `with` value, and the value holds the ref. For example, the query
+`every v in [1] { v; x := data.d with data.d.a as data.p.r; print(x) }` prints `{"a": data.p.r}`. If a builtin gets
+such a value, its result or its error is not correct. For example, `io.jwt.encode_sign` gives "illegal value:
+data.p.base" in a comprehension in a `with` value, and a rule error in `data.p.r` does not stop the query. If OPA
+gives `eval_internal_error`, the fuzzer counts the case as unsupported. In other cases, the fuzzer finds a difference,
+for example the fuzz cases `g13-888` and `g15-5701`. rego4k evaluates the ref.
+
 #### A set term with equal items
 
 A set term with two items that become equal gives each item when OPA iterates over it, but `count` gives 1. For example,
