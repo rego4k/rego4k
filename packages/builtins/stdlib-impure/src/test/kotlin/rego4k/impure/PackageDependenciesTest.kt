@@ -17,7 +17,6 @@ class PackageDependenciesTest {
      * - `builtins`, `types`, `values` and `encodings` of core: the builtin API, the types of the builtins, the values and JSON.
      * - `stdlib.http`: the check of the request object of `http.send`, which `providers.aws.sign_req` also uses.
      * - `stdlib.go.net`: Go's IP addresses, which the `net.*` builtins of the standard library also use.
-     * - `stdlib.time` and `stdlib.go.zoneinfo`: the time builtins that read a zone, with the zones that this module gives.
      * - `stdlib.tokens`: the builtins that sign a token, with the random signatures.
      */
     @Test
@@ -25,15 +24,19 @@ class PackageDependenciesTest {
         classes().that().resideInAPackage("rego4k.impure..")
             .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage(
                 "rego4k.impure..", "rego4k.builtins..", "rego4k.types..", "rego4k.values..", "rego4k.encodings..",
-                "rego4k.stdlib.http", "rego4k.stdlib.go.net", "rego4k.stdlib.time", "rego4k.stdlib.go.zoneinfo", "rego4k.stdlib.tokens",
+                "rego4k.stdlib.http", "rego4k.stdlib.go.net", "rego4k.stdlib.tokens",
             )))
             .check(module)
     }
 
-    /** The module holds only impure builtins. A pure builtin belongs in `rego4k-builtins-stdlib-pure`. */
+    /**
+     * The module holds only impure builtins. A pure builtin belongs in `rego4k-builtins-stdlib-pure`, and a provided
+     * builtin belongs in `rego4k-builtins-stdlib-provided`.
+     */
     @Test
-    fun `the module makes no pure builtin`() {
-        noClasses().should().dependOnClassesThat().belongToAnyOf(Builtin.Pure::class.java, Builtin.Pure.Companion::class.java)
-            .check(module)
+    fun `the module makes no pure or provided builtin`() {
+        noClasses().should().dependOnClassesThat().belongToAnyOf(
+            Builtin.Pure::class.java, Builtin.Pure.Companion::class.java, Builtin.Provided::class.java, Builtin.Provided.Companion::class.java,
+        ).check(module)
     }
 }

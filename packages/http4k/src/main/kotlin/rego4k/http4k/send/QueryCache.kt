@@ -1,6 +1,6 @@
 package rego4k.http4k.send
 
-import rego4k.builtins.BuiltinContext
+import rego4k.builtins.contexts.BuiltinContext
 import rego4k.values.*
 
 /**

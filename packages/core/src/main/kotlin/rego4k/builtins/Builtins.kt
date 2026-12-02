@@ -1,5 +1,6 @@
 package rego4k.builtins
 
+import rego4k.builtins.contexts.PureBuiltinContext
 import rego4k.types.FunctionType
 
 /**
@@ -7,34 +8,41 @@ import rego4k.types.FunctionType
  * are builtins too. If two builtins have the same name, the later builtin replaces the earlier builtin.
  *
  * Core has no builtins. Other modules supply them, as extension properties of `Builtins`:
- * - `Builtins.stdlib` is OPA's standard library, without the `yaml.*` builtins and without the impure builtins.
- *   It is in the `rego4k-builtins-stdlib-pure` module. To use it, `import rego4k.stdlib.stdlib`.
- * - `Builtins.impure` holds the impure builtins of OPA's standard library (see [Builtin.Impure]), for example
- *   `http.send`, `rand.intn` and the `time.*` builtins with the time zone data. It is in the `rego4k-builtins-stdlib-impure`
- *   module. To use it, `import rego4k.impure.impure`. Add it after `Builtins.stdlib`, because it replaces some
+ * - `Builtins.stdlib` holds the pure builtins of OPA's standard library (see [Builtin.Pure]), without the `yaml.*`
+ *   builtins. It is in the `rego4k-builtins-stdlib-pure` module. To use it, `import rego4k.stdlib.stdlib`.
+ * - `Builtins.provided` holds the provided builtins of OPA's standard library (see [Builtin.Provided]), for example
+ *   `time.now_ns` and the `time.*` builtins with the time zone data. It is in the `rego4k-builtins-stdlib-provided`
+ *   module. To use it, `import rego4k.provided.provided`. Add it after `Builtins.stdlib`, because it replaces some
  *   builtins of `Builtins.stdlib`.
+ * - `Builtins.impure` holds the impure builtins of OPA's standard library (see [Builtin.Impure]), for example
+ *   `http.send` and `rand.intn`. It is in the `rego4k-builtins-stdlib-impure` module. To use it,
+ *   `import rego4k.impure.impure`. Add it after `Builtins.stdlib`, because it replaces some builtins of `Builtins.stdlib`.
  * - `Builtins.yaml` holds the `yaml.*` builtins. It is in the `rego4k-builtins-yaml` module, because it is the only module
  *   that depends on snakeyaml. To use it, `import rego4k.yaml.yaml`.
  *   If an engine does not have `yaml.unmarshal`, the parser cannot read a `# METADATA` block.
  *
- * The full OPA library is `Builtins.stdlib + Builtins.impure + Builtins.yaml`.
+ * The full OPA library is `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
  *
  * ```
  * Builtins.stdlib                                                       // OPA's pure standard library
- * Builtins.stdlib + Builtins.impure + Builtins.yaml                     // and the impure and the yaml.* builtins
+ * Builtins.stdlib + Builtins.provided                                   // and the provided builtins
+ * Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml  // OPA's full library
  * Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }   // and a builtin of your own
  * Builtins.of(Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] })  // only your own
  * ```
  *
- * A builtin can call only pure builtins (see [Builtin.calls]). Thus the builtins cannot have a builtin that calls an
- * impure builtin of the same `Builtins`.
+ * A pure builtin can call only pure builtins, and another builtin can call only pure and provided builtins (see
+ * [Builtin.calls] and [PureBuiltinContext.call]). Thus the builtins cannot have a builtin that calls an impure builtin of
+ * the same `Builtins`, or a pure builtin that calls a provided builtin.
  */
 @ConsistentCopyVisibility
 data class Builtins private constructor(private val byName: Map<String, Builtin>) {
     init {
         for (builtin in byName.values) {
             val impure = builtin.calls.filter { byName[it] is Builtin.Impure }
-            require(impure.isEmpty()) { "the builtin ${builtin.name} calls the impure builtin ${impure.first()}. A builtin can call only pure builtins" }
+            require(impure.isEmpty()) { "the builtin ${builtin.name} calls the impure builtin ${impure.first()}. A builtin can call only pure and provided builtins" }
+            val provided = builtin.calls.filter { builtin is Builtin.Pure && byName[it] is Builtin.Provided }
+            require(provided.isEmpty()) { "the pure builtin ${builtin.name} calls the provided builtin ${provided.first()}. A pure builtin can call only pure builtins" }
         }
     }
 

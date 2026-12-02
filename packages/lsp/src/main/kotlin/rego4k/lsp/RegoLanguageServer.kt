@@ -29,6 +29,7 @@ import rego4k.lsp.indexes.Index
 import rego4k.lsp.workspaces.ParsedFile
 import rego4k.lsp.workspaces.Workspace
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import java.net.URI
 import java.nio.file.Path
@@ -53,7 +54,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * ```
  */
 class RegoLanguageServer(
-    internal val builtins: Builtins = Builtins.stdlib + Builtins.impure,
+    internal val builtins: Builtins = Builtins.stdlib + Builtins.provided + Builtins.impure,
     debounce: Duration = 200.milliseconds,
     private val onExit: () -> Unit = {},
 ) : LanguageServer, LanguageClientAware {

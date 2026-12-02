@@ -15,6 +15,7 @@ import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.builtins.Builtins
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.tracers.TraceChecker
 import java.io.File
@@ -46,15 +47,15 @@ class OpaConformanceTest {
     private val executor = Executors.newCachedThreadPool { r -> Thread(null, r, "opa-case", 512L * 1024 * 1024).apply { isDaemon = true } }
 
     @TestFactory
-    fun opa(): List<DynamicNode> = suite("", Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml))
+    fun opa(): List<DynamicNode> = suite("", Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml))
 
     /** The OPA suite and the cases of rego4k with a tracer. A tracer must not change a result (see [TraceChecker]). */
     @TestFactory
-    fun traced(): List<DynamicNode> = suite("traced:", Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml), traced = true)
+    fun traced(): List<DynamicNode> = suite("traced:", Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml), traced = true)
 
     @TestFactory
     fun re2(): List<DynamicNode> {
-        val engine = Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml + Builtins.re2)
+        val engine = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml + Builtins.re2)
         return suite("re2:", engine) + container("re2:", "rego4k-re2", File(REGO4K_CASES, "re2"), engine)
     }
 

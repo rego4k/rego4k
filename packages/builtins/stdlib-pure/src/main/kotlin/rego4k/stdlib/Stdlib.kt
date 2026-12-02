@@ -1,5 +1,6 @@
 package rego4k.stdlib
 
+import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
 import rego4k.stdlib.aggregates.Aggregates
 import rego4k.stdlib.arrays.Arrays
@@ -25,6 +26,7 @@ import rego4k.stdlib.rego.Rego
 import rego4k.stdlib.semver.Semver
 import rego4k.stdlib.sets.Sets
 import rego4k.stdlib.strings.Strings
+import rego4k.stdlib.time.FixedClock
 import rego4k.stdlib.time.Time
 import rego4k.stdlib.tokens.Tokens
 import rego4k.stdlib.tracing.Tracing
@@ -62,13 +64,18 @@ private val stdlib by lazy {
             Semver.all +
             Rego.all +
             Tracing.all
-    ) + Builtins.regex(JavaRegexEngine)
+    ) + Builtins.of(clockBuiltins { name, type, description, fn -> Builtin.Pure(name, type, description = description) { args -> fn(FixedClock, args) } }) +
+        Builtins.regex(JavaRegexEngine)
 }
 
 /**
  * The pure builtins of OPA's standard library (see `Builtin.Pure`), without the `yaml.*` builtins. A query that calls
- * only these builtins gives the same result for the same input, data and timestamp. For the impure builtins of OPA,
- * add `Builtins.impure` of the module `rego4k-builtins-stdlib-impure`: `Builtins.stdlib + Builtins.impure`.
+ * only these builtins gives the same result for the same input and data.
+ *
+ * The builtins that read the clock (see [clockBuiltins]) know only UTC and the fixed offsets of a timestamp text, and
+ * they do not know the time of the query. For the time of the query and the time zone data, add `Builtins.provided` of
+ * the module `rego4k-builtins-stdlib-provided`. For the impure builtins of OPA, add `Builtins.impure` of the module
+ * `rego4k-builtins-stdlib-impure`. OPA's full library is `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
  *
  * The builtins that compile a regex use `java.util.regex`, which is not RE2. For OPA's regex semantics, add the
  * builtins of `rego4k-builtins-re2`: `Builtins.stdlib + Builtins.re2`.

@@ -3,17 +3,24 @@ package rego4k.kinds
 import rego4k.Rego
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import rego4k.builtins.Builtins
+import rego4k.builtins.contexts.ProvidedValues
+import rego4k.errors.RegoException
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.time.Instant
 import java.time.InstantSource
 
-/** The timestamp of a query is an input of the query: `Rego` reads it from its `InstantSource` one time for each query. */
+/**
+ * The timestamp of a query is a provided value: `Rego` reads it from its `InstantSource` one time for each query, and the
+ * query records it if a builtin reads it.
+ */
 class QueryTimestampTest {
     private val timestamp = Instant.parse("2026-12-01T10:15:30.123456789Z")
 
-    private fun rego(timestamp: Instant) = Rego(Builtins.stdlib, timestamps = InstantSource.fixed(timestamp), pure = true).compile(emptyMap())
+    private fun rego(timestamp: Instant) = Rego(Builtins.stdlib + Builtins.provided, timestamps = InstantSource.fixed(timestamp), pure = true).compile(emptyMap())
 
     @Test
     fun `the same query with a fixed timestamp gives the same result each time`() {
@@ -26,9 +33,25 @@ class QueryTimestampTest {
     fun `all calls in one query give the same timestamp`() {
         var reads = 0L
         val ticks = InstantSource { Instant.ofEpochSecond(++reads) }
-        val policy = Rego(Builtins.stdlib, timestamps = ticks).compile(emptyMap())
+        val policy = Rego(Builtins.stdlib + Builtins.provided, timestamps = ticks).compile(emptyMap())
         assertEquals(Bool.TRUE, policy.eval("time.now_ns() == time.now_ns()"))
         assertEquals(Num(2_000_000_000L), policy.eval("time.now_ns()"))
+    }
+
+    @Test
+    fun `the query records the timestamp only if a builtin reads it`() {
+        val policy = rego(timestamp)
+        assertEquals(ProvidedValues(time = timestamp), policy.prepare("x := time.now_ns()").result().provided)
+        assertEquals(ProvidedValues(), policy.prepare("x := time.date(0)").result().provided)
+        val decodeVerify = "x := io.jwt.decode_verify(\"a.b.c\", {\"secret\": \"s\", \"time\": 0})"
+        assertEquals(ProvidedValues(), policy.prepare(decodeVerify).result().provided)
+    }
+
+    @Test
+    fun `without Builtins provided, a builtin that reads the timestamp fails`() {
+        val stdlib = Rego(Builtins.stdlib, pure = true).compile(emptyMap())
+        val e = assertThrows<RegoException> { stdlib.query("x := time.now_ns()", strictBuiltinErrors = true) }
+        assertEquals("time.now_ns: the time of the query is a provided value: add Builtins.provided", e.message)
     }
 
     /** The root certificate of `TestParseAndVerifyX509CertsWithOptions` in OPA. It is valid from 2021-07-01 to 2031-06-29. */

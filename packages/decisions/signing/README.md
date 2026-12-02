@@ -40,11 +40,19 @@ authenticates the caller. The signer names the principal in the decision, and do
 
 The format of a signed decision is in the [README of `rego4k-decisions-verification`](../verification/README.md).
 
-## Impure queries
+## Provided values and impure queries
 
-Only the output of a pure query can be reproduced (see "A query result can be reproduced" in the
-[README](../../../README.md)). The decision records `calledImpureBuiltin`. A `DecisionSigner` with `pure = true` does
-not sign an impure decision, and `Decision.reproduce` refuses one. A `Rego` with `pure = true` has no impure builtins.
+A decision records the provided values that the query read (see "A builtin is pure, provided or impure" in the
+[README](../../../README.md)). `Decision.reproduce` gives the recorded time, local zone and runtime to the query again.
+The time zone data cannot be given again. Thus `reproduce` refuses a decision that read another version of the data:
+
+```text
+the query read the time zone data 2025b, but this JVM has the time zone data 2026e
+```
+
+Only the output of a query that called no impure builtin can be reproduced. The decision records
+`calledImpureBuiltin`. A `DecisionSigner` with `pure = true` does not sign an impure decision, and
+`Decision.reproduce` refuses one. A `Rego` with `pure = true` has no impure builtins.
 
 ## Why it is a separate module
 

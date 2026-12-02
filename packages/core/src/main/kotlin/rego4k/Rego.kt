@@ -2,6 +2,7 @@ package rego4k
 
 import rego4k.ast.Module
 import rego4k.builtins.*
+import rego4k.builtins.contexts.BuiltinContext
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.Compiler
@@ -15,6 +16,7 @@ import rego4k.parser.parseModule
 import rego4k.types.Type
 import java.time.Instant
 import java.time.InstantSource
+import java.time.ZoneId
 
 /**
  * The entry point. It parses, compiles and evaluates Rego. The documents (input, data and results) are [Value]s.
@@ -23,7 +25,8 @@ import java.time.InstantSource
  *
  * The engine has only the [builtins] that you give it. Operators such as `==` and `+` are builtins too.
  * The pure builtins of the OPA standard library are one set of builtins (`Builtins.stdlib`, in the `rego4k-builtins-stdlib-pure`
- * module). Its impure builtins are an other set (`Builtins.impure`, in the `rego4k-builtins-stdlib-impure` module).
+ * module). Its provided builtins are another set (`Builtins.provided`, in the `rego4k-builtins-stdlib-provided` module),
+ * and its impure builtins are a third set (`Builtins.impure`, in the `rego4k-builtins-stdlib-impure` module).
  * Your own builtins are the same as the standard ones. You can use them together with the standard library or in its place.
  *
  * ```
@@ -35,19 +38,25 @@ import java.time.InstantSource
  * [metadataBlocks] tells the parser what to do with a `# METADATA` block. By default, it reads the annotations of the block,
  * with the `yaml.unmarshal` builtin. With [MetadataBlocks.COMMENTS], the blocks stay comments and the engine needs no YAML.
  *
- * [timestamps] gives the timestamp of each query, for example for `time.now_ns`. The engine reads it one time when the
- * query starts. The timestamp is an input of the query, as `input` is. A test can give a fixed timestamp:
+ * The runtime provides values to the provided builtins (see [Builtin.Provided]). A test can fix each value:
+ * - [timestamps] gives the time of each query, for example for `time.now_ns`. The engine reads it one time when the
+ *   query starts.
+ * - [localZone] is the zone of `"Local"` in the `time.*` builtins. By default, it is the zone of the JVM.
+ * - [runtime] is the value of `opa.runtime`. By default, it is an empty object.
  * ```
- * val rego = Rego(Builtins.stdlib, timestamps = InstantSource.fixed(Instant.parse("2026-01-01T00:00:00Z")))
+ * val rego = Rego(Builtins.stdlib + Builtins.provided, timestamps = InstantSource.fixed(Instant.parse("2026-01-01T00:00:00Z")))
  * ```
+ * The time zone data comes from the JVM (see `ZoneData`), so a `Rego` cannot replace it.
  *
  * If [pure] is true, the engine rejects each impure builtin (see [Builtin.Impure]). Then the result of each query
- * depends only on the policy, the input, the data and the timestamp, so a reader can reproduce it.
+ * depends only on the policy, the input, the data and the provided values that it read, so a reader can reproduce it.
  */
 class Rego(
     builtins: Builtins = Builtins.NONE,
     private val metadataBlocks: MetadataBlocks = MetadataBlocks.ANNOTATIONS,
     val timestamps: InstantSource = InstantSource.system(),
+    val localZone: ZoneId = ZoneId.systemDefault(),
+    val runtime: Value = Obj.EMPTY,
     pure: Boolean = false,
 ) {
 
@@ -82,7 +91,7 @@ class Rego(
      * (`rego4k-builtins-yaml`). With [MetadataBlocks.COMMENTS], a block stays a comment.
      */
     fun parse(name: RegoFileName, file: RegoFile): Module = when (metadataBlocks) {
-        MetadataBlocks.ANNOTATIONS -> RegoParser.parseModule(file.source, name.value, builtins, timestamps)
+        MetadataBlocks.ANNOTATIONS -> RegoParser.parseModule(file.source, name.value, builtins)
         MetadataBlocks.COMMENTS -> RegoParser.parseModuleWithoutAnnotations(file.source, name.value)
     }
 
@@ -125,17 +134,23 @@ class Rego(
                 result(input, data, strictBuiltinErrors, tracer = tracer).solutions
 
             /**
-             * Evaluates the query at [timestamp], and returns the solutions with the facts that a reader needs to
-             * reproduce them: the timestamp, and whether the query called an impure builtin. To reproduce a result,
-             * evaluate the query again with the same input, data and timestamp. The [tracer] gets each step of the evaluation.
+             * Evaluates the query at [timestamp], with the [localZone] and the [runtime], and returns the solutions with
+             * the facts that a reader needs to reproduce them: the provided values that the query read, and whether the
+             * query called an impure builtin. To reproduce a result, evaluate the query again with the same input, data
+             * and provided values. The [tracer] gets each step of the evaluation.
              */
             fun result(
                 input: Value? = null,
                 data: Value = Obj.EMPTY,
                 strictBuiltinErrors: Boolean = false,
                 timestamp: Instant = timestamps.instant(),
+                localZone: ZoneId = this@Rego.localZone,
+                runtime: Value = this@Rego.runtime,
                 tracer: Tracer? = null,
-            ): QueryResult = Evaluator(compiled, builtins, data, ruleIndexes, tracer).query(query, input, timestamp, strictBuiltinErrors)
+            ): QueryResult {
+                val context = BuiltinContext(builtins, timestamp, localZone, runtime)
+                return Evaluator(compiled, builtins, data, ruleIndexes, tracer).query(query, input, context, strictBuiltinErrors)
+            }
         }
     }
 }

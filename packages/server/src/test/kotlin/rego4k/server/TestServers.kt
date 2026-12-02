@@ -11,6 +11,7 @@ import rego4k.decisions.Key
 import rego4k.decisions.Principal
 import rego4k.decisions.signing.SigningKey
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.signing.algorithms.SignatureAlgorithm
 import rego4k.stdlib.stdlib
 import java.io.File
@@ -56,5 +57,5 @@ object TestServers {
         signingKey: SigningKey = signingKey(),
         authentication: Filter = this.authentication,
         signImpure: Boolean = false,
-    ) = DecisionServer(bundle, Rego(Builtins.stdlib + Builtins.impure, timestamps = InstantSource.fixed(timestamp)), signingKey, authentication, signImpure)
+    ) = DecisionServer(bundle, Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, timestamps = InstantSource.fixed(timestamp)), signingKey, authentication, signImpure)
 }

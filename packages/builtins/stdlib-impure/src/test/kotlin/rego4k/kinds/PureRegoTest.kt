@@ -9,13 +9,17 @@ import org.junit.jupiter.api.assertThrows
 import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.values.*
 import rego4k.yaml.yaml
 
-/** A pure `Rego` rejects the impure builtins, and a builtin can call only pure builtins. */
+/**
+ * A pure `Rego` rejects the impure builtins and accepts the provided builtins. A pure builtin can call only pure
+ * builtins, and another builtin can call only pure and provided builtins.
+ */
 class PureRegoTest {
     @TestFactory
     fun `a pure Rego rejects each impure builtin`(): List<DynamicTest> = Builtins.impure.types.keys.map { name ->
@@ -33,9 +37,15 @@ class PureRegoTest {
     }
 
     @Test
+    fun `a pure Rego accepts the provided builtins`() {
+        val rego = Rego(Builtins.stdlib + Builtins.provided, runtime = Obj.of("version" to Str("1")), pure = true)
+        assertEquals(Obj.of("version" to Str("1")), rego.compile(emptyMap()).eval("opa.runtime()"))
+    }
+
+    @Test
     fun `a Rego that is not pure accepts the impure builtins`() {
         val rego = Rego(Builtins.stdlib + Builtins.impure)
-        assertEquals(Obj.EMPTY, rego.compile(emptyMap()).eval("opa.runtime()"))
+        assertEquals(Num(0), rego.compile(emptyMap()).eval("rand.intn(\"x\", 1)"))
     }
 
     @Test
@@ -50,6 +60,19 @@ class PureRegoTest {
     fun `the builtins cannot have a builtin that calls an impure builtin`() {
         val dice = Builtin.Pure("dice", Type.function(result = ScalarType.NUMBER), calls = setOf("rand.intn")) { call("rand.intn", Str("dice"), Num(6)) }
         val e = assertThrows<IllegalArgumentException> { Builtins.impure + dice }
-        assertEquals("the builtin dice calls the impure builtin rand.intn. A builtin can call only pure builtins", e.message)
+        assertEquals("the builtin dice calls the impure builtin rand.intn. A builtin can call only pure and provided builtins", e.message)
+    }
+
+    @Test
+    fun `a provided builtin can call a provided builtin`() {
+        val later = Builtin.Provided("later", Type.function(result = ScalarType.NUMBER), calls = setOf("time.now_ns")) { call("time.now_ns") }
+        assertEquals(Bool.TRUE, Rego(Builtins.stdlib + Builtins.provided + later).compile(emptyMap()).eval("later() == time.now_ns()"))
+    }
+
+    @Test
+    fun `the builtins cannot have a pure builtin that calls a provided builtin`() {
+        val now = Builtin.Pure("now", Type.function(result = ScalarType.NUMBER), calls = setOf("time.now_ns")) { call("time.now_ns") }
+        val e = assertThrows<IllegalArgumentException> { Builtins.provided + now }
+        assertEquals("the pure builtin now calls the provided builtin time.now_ns. A pure builtin can call only pure builtins", e.message)
     }
 }

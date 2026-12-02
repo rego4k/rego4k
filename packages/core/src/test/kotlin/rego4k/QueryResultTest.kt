@@ -5,22 +5,31 @@ import org.junit.jupiter.api.Test
 import rego4k.builtins.Builtin
 import rego4k.builtins.BuiltinException
 import rego4k.builtins.Builtins
+import rego4k.builtins.contexts.ProvidedValues
+import rego4k.builtins.contexts.ZoneData
 import rego4k.builtins.num
+import rego4k.builtins.str
 import rego4k.types.Type
 import rego4k.values.*
 import java.time.Instant
 import java.time.InstantSource
+import java.time.ZoneId
 
 class QueryResultTest {
     private val start = Instant.parse("2026-12-01T10:00:00Z")
     private val rego = Rego(
         Builtins.of(
             Builtin.Pure("double", 1) { args -> Num(args.num(0).value * 2.toBigDecimal()) },
-            Builtin.Pure("now", 0) { Num(timestamp.epochSecond) },
+            Builtin.Provided("now", Type.anyFunction(0)) { Num(time.epochSecond) },
+            Builtin.Provided("zone", Type.anyFunction(1)) { args -> Str(zoneData.zone(args.str(0)).id) },
+            Builtin.Provided("local", Type.anyFunction(0)) { Str(localZone.id) },
+            Builtin.Provided("runtime", Type.anyFunction(0)) { runtime },
             Builtin.Impure("dice", Type.anyFunction(0)) { Num(4) },
             Builtin.Impure("broken", Type.anyFunction(0)) { throw BuiltinException("no value") },
         ),
         timestamps = InstantSource.fixed(start),
+        localZone = ZoneId.of("Europe/Paris"),
+        runtime = Obj.of("version" to Str("test")),
     )
     private val policy = rego.compile(
         mapOf(
@@ -66,13 +75,29 @@ class QueryResultTest {
         assertEquals(listOf(true, false), listOf(Str("impure"), Str("pure")).map { prepared.result(it).calledImpureBuiltin })
     }
 
+    private fun provided(query: String) = policy.prepare(query).result().provided
+
     @Test
-    fun `the result has the timestamp of the query, and a query can run again at the same timestamp`() {
-        val prepared = policy.prepare("x := now()")
-        assertEquals(start, prepared.result().timestamp)
+    fun `the result records each provided value that the query read`() {
+        assertEquals(ProvidedValues(), provided("x := double(1)"))
+        assertEquals(ProvidedValues(time = start), provided("x := now()"))
+        assertEquals(ProvidedValues(zoneData = ZoneData.version), provided("x := zone(\"Asia/Tokyo\")"))
+        assertEquals(ProvidedValues(zoneData = ZoneData.version, localZone = ZoneId.of("Europe/Paris")), provided("x := local()"))
+        assertEquals(ProvidedValues(runtime = Obj.of("version" to Str("test"))), provided("x := runtime()"))
+        assertEquals(ProvidedValues(time = start, runtime = Obj.of("version" to Str("test"))), provided("x := [now(), runtime()]"))
+    }
+
+    @Test
+    fun `a provided builtin that a with replaces reads nothing`() {
+        assertEquals(ProvidedValues(), provided("x := now() with now as 3"))
+    }
+
+    @Test
+    fun `a query can run again with the provided values of a result`() {
+        val prepared = policy.prepare("x := [now(), local(), runtime()]")
         val earlier = Instant.parse("2020-01-01T00:00:00Z")
-        val again = prepared.result(timestamp = earlier)
-        assertEquals(earlier, again.timestamp)
-        assertEquals(listOf(mapOf("x" to Num(earlier.epochSecond))), again.solutions)
+        val again = prepared.result(timestamp = earlier, localZone = ZoneId.of("Asia/Tokyo"), runtime = Obj.EMPTY)
+        assertEquals(ProvidedValues(earlier, ZoneData.version, ZoneId.of("Asia/Tokyo"), Obj.EMPTY), again.provided)
+        assertEquals(listOf(mapOf("x" to Arr(listOf(Num(earlier.epochSecond), Str("Asia/Tokyo"), Obj.EMPTY)))), again.solutions)
     }
 }

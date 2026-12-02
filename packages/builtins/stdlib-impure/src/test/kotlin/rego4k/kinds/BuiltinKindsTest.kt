@@ -1,6 +1,7 @@
 package rego4k.kinds
 
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -11,45 +12,58 @@ import rego4k.yaml.yaml
 import java.io.File
 
 /**
- * The kind of each builtin of OPA's library, against the list in the section "A query result can be reproduced" of
- * `README.md`.
+ * The kind of each builtin of OPA's library, against the lists in the section "A builtin is pure, provided or impure"
+ * of `README.md`.
  */
 class BuiltinKindsTest {
-    /** The impure builtins of OPA's library. `README.md` names each of them. */
-    private val impure = setOf(
-        "rand.intn", "uuid.rfc4122", "io.jwt.encode_sign", "io.jwt.encode_sign_raw", "http.send", "net.lookup_ip_addr", "opa.runtime",
-        "time.parse_ns", "time.date", "time.clock", "time.weekday", "time.format", "time.add_date", "time.diff",
+    /** The provided builtins of OPA's library. `README.md` names each of them. */
+    private val provided = setOf(
+        "time.now_ns", "time.parse_ns", "time.date", "time.clock", "time.weekday", "time.format", "time.add_date", "time.diff",
+        "io.jwt.decode_verify", "crypto.x509.parse_and_verify_certificates", "crypto.x509.parse_and_verify_certificates_with_options",
+        "opa.runtime",
     )
 
-    private val library = Builtins.stdlib + Builtins.impure + Builtins.yaml
+    /** The impure builtins of OPA's library. `README.md` names each of them. */
+    private val impure = setOf("rand.intn", "uuid.rfc4122", "io.jwt.encode_sign", "io.jwt.encode_sign_raw", "http.send", "net.lookup_ip_addr")
+
+    private val library = Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml
 
     /** The kind of each builtin, by name. */
     private val kinds: Map<String, String> = library.types.keys.associateWith { name ->
         when (library[name]) {
             is Builtin.Pure -> "pure"
+            is Builtin.Provided -> "provided"
             is Builtin.Impure -> "impure"
             null -> error(name)
         }
     }
 
+    /** The list item of the [kind] in the section of `README.md`. */
+    private fun readmeList(kind: String): String {
+        val section = File("../../../README.md").readText().substringAfter("### A builtin is pure, provided or impure").substringBefore("\n### ")
+        return section.substringAfter("- **`Builtin.$kind`**").substringBefore("\n- **").substringBefore("\n\n")
+    }
+
     @Test
-    fun `the impure builtins are the builtins that README names`() {
+    fun `the provided and the impure builtins are the builtins that README names`() {
+        assertEquals(provided, kinds.filterValues { it == "provided" }.keys)
         assertEquals(impure, kinds.filterValues { it == "impure" }.keys)
-        val section = File("../../../README.md").readText().substringAfter("### A query result can be reproduced").substringBefore("\n### ")
-        val impureList = section.substringAfter("- **`Builtin.Impure`**").substringBefore("\n\n")
-        for (name in impure) assertTrue("`$name`" in impureList, name)
+        for (name in provided) assertTrue("`$name`" in readmeList("Provided"), name)
+        for (name in impure) assertTrue("`$name`" in readmeList("Impure"), name)
     }
 
     @Test
     fun `the builtins that README names as pure examples are pure`() {
-        for (name in listOf("count", "sprintf", "regex.match", "time.now_ns", "io.jwt.decode_verify", "trace", "test.sleep")) {
-            assertEquals("pure", kinds[name], name)
-        }
+        val examples = Regex("`([a-z_.0-9]+)`").findAll(readmeList("Pure")).map { it.groupValues[1] }.toList()
+        assertTrue(examples.isNotEmpty())
+        for (name in examples) assertEquals("pure", kinds[name], name)
     }
 
     @Test
-    fun `Builtins stdlib holds the pure builtins and Builtins impure holds the impure builtins`() {
+    fun `each module holds the builtins of one kind`() {
         assertTrue(Builtins.stdlib.types.keys.all { Builtins.stdlib[it] is Builtin.Pure })
+        assertEquals(provided, Builtins.provided.types.keys)
+        assertTrue(provided.all { Builtins.provided[it] is Builtin.Provided })
         assertEquals(impure, Builtins.impure.types.keys)
         assertTrue(impure.all { Builtins.impure[it] is Builtin.Impure })
     }

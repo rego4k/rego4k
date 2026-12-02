@@ -43,7 +43,8 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 │   ├── exprkinds           The parsers of the kinds of expressions: `some`, `every`, `and`, `or` and `not`
 │   ├── terms               The parsers of terms: scalars, refs, calls, collections, comprehensions and operators
 │   └── grammar             `RegoParser`, the state of one parse, the lexical rules and the `# METADATA` blocks
-├── builtins                `Builtin` and `Builtins`: the API of builtins, with their contexts and their errors
+├── builtins                `Builtin` and `Builtins`: the API of builtins, with their errors
+│   └── contexts            The context of each kind of builtin, the provided values and their record, and `ZoneData`
 ├── errors                  `RegoException`: an error with an OPA error code
 ├── types                   The types of values, as OPA's type checker sees them
 ├── ast                     The nodes of a parsed module: `Module`, `Import`, `Rule`, `Head`, `Expr` and `With`
@@ -59,7 +60,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 
 [`builtins/stdlib-pure`](builtins/stdlib-pure/README.md): the pure builtins of OPA's library.
 ```text
-rego4k.stdlib               `Builtins.stdlib`, and `Builtins.regex` for the builtins with a different regex engine
+rego4k.stdlib               `Builtins.stdlib`, `Builtins.regex` for another regex engine, and `clockBuiltins`
 ├── comparisons             `==`, `!=`, `<`, `<=`, `>` and `>=`, in the order of Rego values
 ├── numbers                 Arithmetic, rounding, ranges and OPA's limit on a number from a string
 ├── aggregates              `count`, `sum`, `product`, `max`, `min`, `sort` and the `in` operator
@@ -75,7 +76,7 @@ rego4k.stdlib               `Builtins.stdlib`, and `Builtins.regex` for the buil
 ├── types                   `type_name`, `is_number`, `is_string` and the other `is_` builtins
 ├── encodings               The base64, hex, URL query and JSON builtins, with Go's base64 decoder
 ├── tokens                  `io.jwt.*`: they decode, verify and sign JSON Web Tokens
-├── time                    `time.*`, with Go's time layouts and the zones of a `TimeZones`
+├── time                    `time.*`, with Go's time layouts, and the `Clock` of the builtins that read the time
 ├── cryptography            `crypto.*`: hashes, HMACs, X.509 certificates and private keys
 ├── graphs                  `walk`, `graph.reachable` and `graph.reachable_paths`
 ├── graphql                 `graphql.*`, as gqlparser, the GraphQL library of OPA, gives them
@@ -118,17 +119,22 @@ rego4k.stdlib               `Builtins.stdlib`, and `Builtins.regex` for the buil
 └── codepoints              The code points of a string, to count and index a string as OPA does
 ```
 
+[`builtins/stdlib-provided`](builtins/stdlib-provided/README.md): the provided builtins of OPA's library.
+```text
+rego4k.provided             `Builtins.provided`: the provided builtins, in the order of the OPA policy reference
+├── time                    The builtins that read the clock, with the time of the query and the time zone data
+├── opa                     `opa.runtime`, which gives the runtime value of `Rego`
+└── go.zoneinfo             The time zone data: the zones of the JVM, `Local` and Go's zone abbreviations
+```
+
 [`builtins/stdlib-impure`](builtins/stdlib-impure/README.md): the impure builtins of OPA's library.
 ```text
 rego4k.impure               `Builtins.impure`: the impure builtins, in the order of the OPA policy reference
 ├── numbers                 `rand.intn`
 ├── tokens                  `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`, also with `ES*` and `PS*`
-├── time                    The time builtins that read a zone, with the time zone data of the host
 ├── http                    `http.send`, with `java.net.http`
 ├── net                     `net.lookup_ip_addr`, with the DNS of the host
-├── uuid                    `uuid.rfc4122`
-├── opa                     `opa.runtime`, which gives an empty object
-└── go.zoneinfo             The time zone data: the zones of the JVM, `Local` and Go's zone abbreviations
+└── uuid                    `uuid.rfc4122`
 ```
 
 [`builtins/yaml`](builtins/yaml/README.md): the `yaml.*` builtins, with snakeyaml.

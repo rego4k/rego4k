@@ -5,12 +5,19 @@
 ## Contents
 
 - `Rego`: the entry point. It compiles modules into a `Policy`. A `Policy` runs queries with `eval`, `query` or `prepare`.
-  `Prepared.result` gives a `QueryResult`: the solutions, the timestamp of the query, and whether the query called an
-  impure builtin. It can evaluate a query again at the timestamp of an earlier result.
+  `Prepared.result` gives a `QueryResult`: the solutions, the provided values that the query read (`ProvidedValues`),
+  and whether the query called an impure builtin. It can evaluate a query again with the provided values of an earlier
+  result: the time, the local zone and the runtime.
 - `values/`: the documents (input, data and results) are `Value`s: `Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj` and `SetV`.
-- `builtins/`: `Builtin` and `Builtins`. Use them to give an engine its builtins. Each builtin is `Builtin.Pure` or
-  `Builtin.Impure`. A pure builtin gets a `PureBuiltinContext`, with the timestamp of the query. An impure builtin gets
-  a `BuiltinContext`. With `pure = true`, `Rego` rejects each impure builtin.
+- `builtins/`: `Builtin` and `Builtins`. Use them to give an engine its builtins. Each builtin is `Builtin.Pure`,
+  `Builtin.Provided` or `Builtin.Impure`. `builtins/contexts/` holds the context of each kind:
+  - A pure builtin gets a `PureBuiltinContext`. It can call only pure builtins.
+  - A provided builtin gets a `ProvidedBuiltinContext`. It gives the provided values: the time of the query, the time
+    zone data of the JVM (`ZoneData`), the local zone and the runtime. It records each value that the builtin reads.
+  - An impure builtin gets a `BuiltinContext`, with a memo and the location of the call.
+
+  `Rego` takes the providers: `timestamps`, `localZone` and `runtime`. With `pure = true`, `Rego` rejects each impure
+  builtin and accepts the provided builtins.
 - `ast/`, `parser/`, `compiler/` and `evaluator/`: the AST, the parser, the compiler and the evaluator.
 - `evaluator/tracers/`: a `Tracer` gets each step of an evaluation as a `TraceEvent`: the ports of each node
   (`Enter`, `Exit`, `Redo` and `Fail`, as in OPA's trace) with their bindings, each unification, each read with its

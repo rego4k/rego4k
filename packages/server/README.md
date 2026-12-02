@@ -72,6 +72,7 @@ gzip, and decision logs. The JSON of an error is not indented. OPA indents it.
 To get a signed decision, send the request of the Data API to `/v1/signed/data/{path}`. The response is the JSON text
 of a DSSE envelope with an in-toto Statement, as `rego4k-decisions-signing` makes it. The decision has these facts:
 - the entrypoint (the path), the output, and the timestamp of the query;
+- the provided values that the query read, for example the version of the time zone data;
 - the hash of the bundle, and the SHA-256 of the input and of the data;
 - the principal of the caller, from the authentication filter: `{"issuer": ..., "subject": ...}`;
 - whether the query called an impure builtin.
@@ -86,7 +87,8 @@ If the authentication filter gives a request no principal, the server gives 500.
 
 - **The server does not sign an impure decision.** If the query calls an impure builtin, for example `http.send` or
   `rand.intn`, nobody can reproduce the output. Thus the server gives 500 with the code `internal_error`. To sign such
-  decisions, give `signImpure = true`. The decision then has `calledImpureBuiltin: true`. The unsigned Data API
+  decisions, give `signImpure = true`. The decision then has `calledImpureBuiltin: true`. A query that calls only pure
+  and provided builtins, for example `time.now_ns`, gets a signature: its decision records the provided values. The unsigned Data API
   evaluates each query, as OPA does.
 - **The server trusts the filter.** It does not examine a token or a certificate. The filter is the only place that
   decides who the caller is.
@@ -118,7 +120,7 @@ rego4k-server <bundle> <port> <private key PEM> <certificate chain PEM> <algorit
 
 Gradle runs `main` in the directory of the module, so give absolute paths.
 
-- The server has OPA's builtins: `Builtins.stdlib + Builtins.impure + Builtins.yaml`.
+- The server has OPA's builtins: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
 - It reads the bundle again each 30 s.
 - It authenticates nobody. Each signed decision names the principal `{"issuer": "rego4k-server", "subject": "unauthenticated"}`.
   In production, write a `main` that gives `DecisionServer` the authentication filter of the application.
@@ -141,5 +143,5 @@ The certificates of the tests are in `rego4k-decisions-verification`, with the s
 
 - [`rego4k-decisions-signing`](../decisions/signing/README.md) (`api`), for the signer and the bundles.
 - http4k-core (`org.http4k:http4k-core`, `api`), for `HttpHandler` and `Filter`.
-- `rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-impure` and `rego4k-builtins-yaml` (`implementation`), for the builtins of `main`.
+- `rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-provided`, `rego4k-builtins-stdlib-impure` and `rego4k-builtins-yaml` (`implementation`), for the builtins of `main`.
 - The server reads and writes JSON with the JSON of core, as OPA does with Go's `encoding/json`. It needs no JSON library.

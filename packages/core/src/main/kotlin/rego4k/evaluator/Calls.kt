@@ -113,6 +113,7 @@ private suspend fun Evaluator.callBuiltin(name: String, args: List<Value>, call:
         ctx.query.builtinContext.location = call.location
         when (builtin) {
             is Builtin.Pure -> builtin.impl(ctx.query.builtinContext, args)
+            is Builtin.Provided -> builtin.impl(ctx.query.builtinContext, args)
             is Builtin.Impure -> {
                 ctx.query.calledImpureBuiltin = true
                 builtin.impl(ctx.query.builtinContext, args)

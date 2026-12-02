@@ -12,5 +12,8 @@ conflict := 1 if input.x
 
 conflict := 2 if input.x
 
-# An impure builtin: the rules of a named zone come from the time zone data.
+# A provided builtin: the rules of a named zone come from the time zone data. The decision records its version.
 epoch_date := time.date([0, "Europe/Paris"])
+
+# An impure builtin: it asks the DNS of the host. An IP address needs no lookup, so OPA and rego4k give the same value.
+loopback := net.lookup_ip_addr("127.0.0.1")

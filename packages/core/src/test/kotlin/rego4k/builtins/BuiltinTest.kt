@@ -11,8 +11,12 @@ class BuiltinTest {
     fun `each factory keeps the description of the builtin`() {
         val pure = Builtin.Pure("one", Type.anyFunction(0), description = "Returns 1.") { Num(1) }
         val generative = Builtin.Pure.generative("ones", Type.anyFunction(0), description = "Gives 1 two times.") { listOf(Num(1), Num(1)) }
+        val provided = Builtin.Provided("now", Type.anyFunction(0), description = "Returns the time.") { Num(time.epochSecond) }
         val impure = Builtin.Impure("empty", Type.anyFunction(0), description = "Returns an empty array.") { Arr(emptyList()) }
-        assertEquals(listOf("Returns 1.", "Gives 1 two times.", "Returns an empty array."), listOf(pure, generative, impure).map { it.description })
+        assertEquals(
+            listOf("Returns 1.", "Gives 1 two times.", "Returns the time.", "Returns an empty array."),
+            listOf(pure, generative, provided, impure).map { it.description },
+        )
     }
 
     @Test

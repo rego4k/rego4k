@@ -13,7 +13,7 @@ output document as the rules make it.
 ./gradlew :debugger:run -Pport=9000     # another port
 ```
 
-Then open the page in a browser. The server has the builtins of OPA: `Builtins.stdlib + Builtins.impure + Builtins.yaml`.
+Then open the page in a browser. The server has the builtins of OPA: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
 
 The server reads its page from `src/main/kotlin/rego4k/debugger/pages`. Thus start it in the directory of the module.
 The `run` task does this.

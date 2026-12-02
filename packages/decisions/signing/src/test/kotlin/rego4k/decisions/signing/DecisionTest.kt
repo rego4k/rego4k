@@ -7,6 +7,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import rego4k.Rego
 import rego4k.builtins.Builtins
+import rego4k.builtins.contexts.ProvidedValues
+import rego4k.builtins.contexts.ZoneData
 import rego4k.bundles.Bundle
 import rego4k.decisions.*
 import rego4k.decisions.envelopes.Envelope
@@ -15,14 +17,18 @@ import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.signing.algorithms.SignatureAlgorithm
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.time.Instant
 import java.time.InstantSource
+import java.time.ZoneId
 
 class DecisionTest {
     private val timestamp = Instant.parse("2026-12-01T10:00:00.123456789Z")
-    private val rego = Rego(Builtins.stdlib + Builtins.impure, timestamps = InstantSource.fixed(timestamp))
+    private val tokyo = ZoneId.of("Asia/Tokyo")
+    private val runtime = Obj.of("version" to Str("test"))
+    private val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, timestamps = InstantSource.fixed(timestamp), localZone = tokyo, runtime = runtime)
     private val bundle = Bundle.of(
         listOf(
             "authz/policy.rego" to """
@@ -32,6 +38,8 @@ class DecisionTest {
                 allow if input.user in data.admins
 
                 hour := floor(time.now_ns() / 3600000000000) % 24
+                paris := time.clock([time.now_ns(), "Europe/Paris"])[0]
+                local := [time.clock([0, "Local"])[0], opa.runtime()]
                 ticket := rand.intn("ticket", 1000)
             """.trimIndent().toByteArray(),
             "data.json" to """{"admins": ["alice"]}""".toByteArray(),
@@ -59,6 +67,7 @@ class DecisionTest {
         val decision = signer.sign(Query.Entrypoint("authz/allow"), alice, data, null).decision
         assertEquals(Query.Entrypoint("authz/allow"), decision.query)
         assertEquals(timestamp, decision.timestamp)
+        assertEquals(ProvidedValues(), decision.provided)
         assertEquals(Sha256.of(JsonReader.parse("""{"user":"alice"}""")), decision.input)
         assertEquals(Sha256.of(JsonReader.parse("""{ "admins" : [ "alice" ] }""")), decision.data)
         assertEquals(false, decision.calledImpureBuiltin)
@@ -124,6 +133,7 @@ class DecisionTest {
         val changes = listOf<(Obj) -> Obj>(
             { it.with(Str("output"), Bool.FALSE) },
             { it.with(Str("timestamp"), Str("2026-12-01T11:00:00Z")) },
+            { it.with(Str("provided"), Obj.of("time" to Str("2026-12-01T11:00:00Z"))) },
             { it.with(Str("policy"), Obj.of("sha256" to Str("0".repeat(64)))) },
             { it.with(Str("data"), Obj.of("sha256" to Str("0".repeat(64)))) },
             { it.with(Str("calledImpureBuiltin"), Bool.TRUE) },
@@ -155,10 +165,42 @@ class DecisionTest {
     fun `a decision is reproduced at its timestamp, and a different output fails`() {
         val decision = signer.sign(Query.Entrypoint("authz/hour"), alice, data, null).decision
         assertEquals(Num(10), decision.output)
-        val later = Rego(Builtins.stdlib + Builtins.impure, timestamps = InstantSource.fixed(timestamp.plusSeconds(3600)))
+        val later = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, timestamps = InstantSource.fixed(timestamp.plusSeconds(3600)))
         decision.reproduce(bundle, later, alice, data)
-        val e = assertThrows<DecisionException> { decision.copy(timestamp = timestamp.plusSeconds(3600)).reproduce(bundle, rego, alice, data) }
+        val e = assertThrows<DecisionException> { decision.copy(provided = ProvidedValues(time = timestamp.plusSeconds(3600))).reproduce(bundle, rego, alice, data) }
         assertEquals("the output of the query is not the output of the decision", e.message)
+    }
+
+    @Test
+    fun `a decision records each provided value that the query read`() {
+        val hour = verifier.verify(signer.sign(Query.Entrypoint("authz/hour"), alice, data, null).envelope)
+        assertEquals(ProvidedValues(time = timestamp), hour.provided)
+        val paris = verifier.verify(signer.sign(Query.Entrypoint("authz/paris"), alice, data, null).envelope)
+        assertEquals(ProvidedValues(time = timestamp, zoneData = ZoneData.version), paris.provided)
+        val local = verifier.verify(signer.sign(Query.Entrypoint("authz/local"), alice, data, null).envelope)
+        assertEquals(ProvidedValues(zoneData = ZoneData.version, localZone = tokyo, runtime = runtime), local.provided)
+        assertEquals(Arr(listOf(Num(9), runtime)), local.output)
+    }
+
+    @Test
+    fun `reproduce gives the recorded local zone and runtime again`() {
+        val decision = signer.sign(Query.Entrypoint("authz/local"), alice, data, null).decision
+        decision.reproduce(bundle, Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, localZone = ZoneId.of("UTC")), alice, data)
+    }
+
+    @Test
+    fun `reproduce refuses a decision that read other time zone data`() {
+        val decision = signer.sign(Query.Entrypoint("authz/paris"), alice, data, null).decision
+        val old = decision.copy(provided = decision.provided.copy(zoneData = "2020a"))
+        val e = assertThrows<DecisionException> { old.reproduce(bundle, rego, alice, data) }
+        assertEquals("the query read the time zone data 2020a, but this JVM has the time zone data ${ZoneData.version}", e.message)
+    }
+
+    @Test
+    fun `reproduce refuses a query that reads other provided values`() {
+        val decision = signer.sign(Query.Entrypoint("authz/allow"), alice, data, null).decision
+        val e = assertThrows<DecisionException> { decision.copy(provided = ProvidedValues(time = timestamp)).reproduce(bundle, rego, alice, data) }
+        assertEquals("the query read other provided values when it was evaluated again", e.message)
     }
 
     @Test

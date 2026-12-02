@@ -7,12 +7,13 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.bundleOf
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
 
 class ShakenBuiltinsTest {
-    private val all = Builtins.stdlib + Builtins.impure + Builtins.yaml
+    private val all = Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml
     private val rego = Rego(all)
 
     private fun builtins(vararg files: Pair<String, String>, entrypoint: String = "authz/allow") =

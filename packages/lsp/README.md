@@ -102,7 +102,7 @@ The server reads the protocol on its standard input and writes it on its standar
 packages/lsp/build/install/rego4k-lsp/bin/rego4k-lsp
 ```
 
-The `main` function gives the server `Builtins.stdlib + Builtins.impure + Builtins.yaml`, so that the parser can read
+The `main` function gives the server `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`, so that the parser can read
 `# METADATA` blocks, and the compiler knows all the builtins of OPA.
 
 ### Use it from an editor
@@ -136,13 +136,13 @@ Configure the editor to start the script above for files with the language id `r
 editor plugin that runs on the JVM:
 
 ```kotlin
-val server = RegoLanguageServer(Builtins.stdlib + Builtins.impure + Builtins.yaml)
+val server = RegoLanguageServer(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)
 val launcher = LSPLauncher.createServerLauncher(server, input, output)
 server.connect(launcher.remoteProxy)
 launcher.startListening()
 ```
 
-The default builtins are `Builtins.stdlib + Builtins.impure`. Without `Builtins.yaml`, a `# METADATA` block is a parse error.
+The default builtins are `Builtins.stdlib + Builtins.provided + Builtins.impure`. Without `Builtins.yaml`, a `# METADATA` block is a parse error.
 
 ## Structure
 

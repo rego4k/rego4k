@@ -3,6 +3,7 @@ package rego4k.stdlib.cryptography
 import java.time.Instant
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.stdlib.time.Clock
 import rego4k.stdlib.go.x509.certificates.Certificate
 import rego4k.stdlib.go.x509.verification.CertPool
 import rego4k.stdlib.go.x509.verification.VerifyOptions
@@ -19,11 +20,11 @@ private val extKeyUsages = listOf(
 /**
  * OPA's `extractVerifyOpts`: the Go `x509.VerifyOptions` of the options of
  * `crypto.x509.parse_and_verify_certificates_with_options`. A key that is not a string has no effect. The errors have
- * OPA's messages. Without `CurrentTime`, the time is the [timestamp] of the query, as Go uses the time of the call.
+ * OPA's messages. Without `CurrentTime`, the time is the time of the query of the [clock], as Go uses the time of the call.
  */
-internal fun verifyOptions(options: Obj, timestamp: Instant): VerifyOptions {
+internal fun verifyOptions(options: Obj, clock: Clock): VerifyOptions {
     var dnsName = ""
-    var currentTime = timestamp
+    var currentTime: Instant? = null
     val keyUsages = ArrayList<Int>()
     for ((key, value) in options.entries) {
         when ((key as? Str ?: continue).value) {
@@ -51,7 +52,7 @@ internal fun verifyOptions(options: Obj, timestamp: Instant): VerifyOptions {
             else -> throw BuiltinException("invalid key option")
         }
     }
-    return VerifyOptions(dnsName, currentTime, keyUsages)
+    return VerifyOptions(dnsName, currentTime ?: clock.now(), keyUsages)
 }
 
 /**

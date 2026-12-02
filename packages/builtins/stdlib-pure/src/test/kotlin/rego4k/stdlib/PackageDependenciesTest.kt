@@ -35,7 +35,8 @@ class PackageDependenciesTest {
      *   with `go.fastjson.FastJson`, as jwx does.
      * - The categories: one package for each category of builtins in the OPA policy reference, for example `strings`.
      *   A category can use a different category. For example, `aggregates` uses `numbers` to add numbers.
-     * - `stdlib`: `Builtins.stdlib`. It holds the builtins of all the categories.
+     * - `stdlib`: `Builtins.stdlib`. It holds the builtins of all the categories. `clockBuiltins` holds the builtins of
+     *   the categories that read the clock.
      */
     @Test
     fun `the packages of the module are layers`() {
@@ -56,12 +57,13 @@ class PackageDependenciesTest {
     }
 
     /**
-     * The module holds only pure builtins, so a query that calls only `Builtins.stdlib` can be reproduced. An impure
-     * builtin belongs in `rego4k-builtins-stdlib-impure`.
+     * The module holds only pure builtins, so a query that calls only `Builtins.stdlib` can be reproduced. A provided
+     * builtin belongs in `rego4k-builtins-stdlib-provided`, and an impure builtin belongs in `rego4k-builtins-stdlib-impure`.
      */
     @Test
-    fun `the module makes no impure builtin`() {
-        noClasses().should().dependOnClassesThat().belongToAnyOf(Builtin.Impure::class.java, Builtin.Impure.Companion::class.java)
-            .check(module)
+    fun `the module makes no provided or impure builtin`() {
+        noClasses().should().dependOnClassesThat().belongToAnyOf(
+            Builtin.Provided::class.java, Builtin.Provided.Companion::class.java, Builtin.Impure::class.java, Builtin.Impure.Companion::class.java,
+        ).check(module)
     }
 }

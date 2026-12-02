@@ -11,6 +11,7 @@ import rego4k.fuzz.FuzzCase
 import rego4k.fuzz.comparison.Json
 import rego4k.fuzz.comparison.Outcome
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.Obj
 import rego4k.values.Str
@@ -30,7 +31,7 @@ import java.util.concurrent.TimeoutException
  * [TIMEOUT_SECONDS], the engine leaves the thread and continues on a new thread. The outcome is `rego4k_timeout`.
  */
 class Rego4kEngine : Engine {
-    private val rego = Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml)
+    private val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)
     private var executor = executor()
 
     private fun executor(): ExecutorService =

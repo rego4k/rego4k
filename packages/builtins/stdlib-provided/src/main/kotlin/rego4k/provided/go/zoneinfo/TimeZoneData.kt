@@ -1,36 +1,31 @@
-package rego4k.impure.go.zoneinfo
+package rego4k.provided.go.zoneinfo
 
 import rego4k.builtins.BuiltinException
+import rego4k.builtins.contexts.ProvidedBuiltinContext
 import rego4k.stdlib.go.zoneinfo.TimeZones
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.zone.ZoneRulesProvider
 import java.util.Locale
 
+/** The zones of Go's time zone database that have a fixed offset and their own abbreviation. Java does not know them. */
+private val fixedZones = mapOf("EST" to ZoneOffset.ofHours(-5), "MST" to ZoneOffset.ofHours(-7), "HST" to ZoneOffset.ofHours(-10))
+
+/** The links of the time zone database that Java does not have, with the zones that Java knows. */
+private val links = mapOf("ROC" to "Asia/Taipei", "GMT+0" to "GMT", "GMT-0" to "GMT")
+
 /**
- * The zones of the time zone data, `Local` (the zone of the JVM) and the zone abbreviations. The rules of the zones
- * come from the JVM, and the abbreviations come from the files of the host (see [ZoneAbbreviations]).
+ * The zones of the time zone data, `Local` (the local zone of the [context]) and the zone abbreviations. The rules of
+ * the zones come from the `ZoneData` of the [context], and the abbreviations come from the files of the host (see
+ * [ZoneAbbreviations]). Thus the query records the version of the data and the local zone that it reads.
  */
-internal object TimeZoneData : TimeZones {
-    /** The zones of Go's time zone database that have a fixed offset and their own abbreviation. Java does not know them. */
-    private val fixedZones = mapOf("EST" to ZoneOffset.ofHours(-5), "MST" to ZoneOffset.ofHours(-7), "HST" to ZoneOffset.ofHours(-10))
-
-    /**
-     * The zones of Java's time zone data that stand for the data in OPA's binary. Java also knows the `SystemV/`
-     * zones, which the time zone database removed. `ZoneId.of` also reads names that are not zones, for example
-     * `+02:00`, `GMT+2` and `Z`. Go does not know them.
-     */
-    private val javaZones = ZoneRulesProvider.getAvailableZoneIds().filterNot { it.startsWith("SystemV/") }.toSet()
-
-    /** The links of the time zone database that Java does not have, with the zones that Java knows. */
-    private val links = mapOf("ROC" to "Asia/Taipei", "GMT+0" to "GMT", "GMT-0" to "GMT")
+internal class TimeZoneData(private val context: ProvidedBuiltinContext) : TimeZones {
 
     /** Go's `time.LoadLocation`. Go rejects a name with `..` or a name that starts with a slash before it opens a file. */
     override fun load(name: String): ZoneId = when {
         name == "" || name == "UTC" -> ZoneOffset.UTC
-        name == "Local" -> ZoneId.systemDefault()
+        name == "Local" -> context.localZone
         ".." in name || name.startsWith('/') || name.startsWith('\\') -> throw BuiltinException("time: invalid location name")
         else -> fixedZones[name] ?: loadLocation(name)
     }
@@ -48,14 +43,22 @@ internal object TimeZoneData : TimeZones {
         }
     }
 
-    private fun javaZone(name: String): ZoneId? = (links[name] ?: name).takeIf { it in javaZones }?.let { ZoneId.of(it) }
+    /**
+     * The zone of Java's time zone data that stands for the data in OPA's binary. Java also knows the `SystemV/` zones,
+     * which the time zone database removed. Go does not know them.
+     */
+    private fun javaZone(name: String): ZoneId? {
+        val id = links[name] ?: name
+        val data = context.zoneData
+        return if (id in data.ids && !id.startsWith("SystemV/")) data.zone(id) else null
+    }
 
     /**
-     * Go's `time.Parse` looks for the abbreviation in the local zone of the host. rego4k uses the zone of the JVM as the
-     * local zone. If the local zone does not have the abbreviation, the offset is 0.
+     * Go's `time.Parse` looks for the abbreviation in the local zone of the host. rego4k uses the local zone of the
+     * [context]. If the local zone does not have the abbreviation, the offset is 0.
      */
     override fun abbreviationOffset(abbreviation: String, second: Long): Int =
-        ZoneAbbreviations.offset(ZoneId.systemDefault(), abbreviation, second) ?: 0
+        ZoneAbbreviations.offset(context.localZone, abbreviation, second) ?: 0
 
     /**
      * The abbreviation in the time zone database of Go. If the system has no file for the zone, Java's name stands for

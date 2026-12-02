@@ -1,7 +1,7 @@
 package rego4k.http4k.send
 
 import org.http4k.core.HttpHandler
-import rego4k.builtins.BuiltinContext
+import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.BuiltinException
 import rego4k.http4k.go.GoError
 import rego4k.http4k.go.GoStrconv

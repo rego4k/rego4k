@@ -43,7 +43,8 @@ minimum, so that it causes few alerts:
   Kotlin standard library. parser4k and tuples4k are small and simple: together about 1070 lines of Kotlin in 24
   files (about 800 lines of code; most of tuples4k is generated tuple types), with no other dependencies. You can read
   all of it in an hour.
-- OPA's standard library (`rego4k-builtins-stdlib-pure` and `rego4k-builtins-stdlib-impure`), bundles, bundle signing
+- OPA's standard library (`rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-provided` and
+  `rego4k-builtins-stdlib-impure`), bundles, bundle signing
   and signed decisions add no external dependency. They use the JDK, for example for the cryptography.
 - Each module that needs an external dependency is a module that you choose:
   - `rego4k-builtins-yaml`: [snakeyaml-engine](https://bitbucket.org/snakeyaml/snakeyaml-engine), a YAML 1.2 parser.
@@ -75,15 +76,16 @@ engine gets only those builtins. See [`rego4k-bundles-core`](packages/bundles/co
 ### A choice of deterministic policies
 
 An application can choose to allow only policies whose results are deterministic and can be reproduced. Each builtin
-is `Builtin.Pure` or `Builtin.Impure`, and a pure `Rego` rejects each impure builtin, for example `http.send` or
-`rand.intn`. The timestamp of a query comes from an `InstantSource`, so a test or an audit can give it again. See
+is `Builtin.Pure`, `Builtin.Provided` or `Builtin.Impure`. A pure `Rego` accepts the pure and the provided builtins,
+records each provided value that a query reads (for example the time and the version of the time zone data), and
+rejects each impure builtin, for example `http.send` or `rand.intn`. See
 [A query result can be reproduced](#a-query-result-can-be-reproduced).
 
 ### Signed decisions
 
 [`rego4k-decisions-signing`](packages/decisions/signing/README.md) signs the output of a query with the hashes of the
 policy, the input and the data, as an in-toto statement that cosign can verify. A verifier can evaluate the query again
-at the same timestamp. [`rego4k-server`](packages/server/README.md) is a server, like OPA's, that signs each decision
+with the same provided values. [`rego4k-server`](packages/server/README.md) is a server, like OPA's, that signs each decision
 for the principal of the caller. Another system verifies it with only the certificate of an authority.
 
 ### `http.send` in memory
@@ -106,8 +108,9 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | Module | Artifact | Contents |
 |---|---|---|
 | [`packages/core`](packages/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
-| [`packages/builtins/stdlib-pure`](packages/builtins/stdlib-pure/README.md) | `rego4k-builtins-stdlib-pure` | OPA's standard library without the impure builtins: `Builtins.stdlib`. No dependencies except core. |
-| [`packages/builtins/stdlib-impure`](packages/builtins/stdlib-impure/README.md) | `rego4k-builtins-stdlib-impure` | The impure builtins of OPA's standard library: `Builtins.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122`, `opa.runtime`, the time zone data and the `ES*` and `PS*` signatures of a JWT. |
+| [`packages/builtins/stdlib-pure`](packages/builtins/stdlib-pure/README.md) | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library: `Builtins.stdlib`. No dependencies except core. |
+| [`packages/builtins/stdlib-provided`](packages/builtins/stdlib-provided/README.md) | `rego4k-builtins-stdlib-provided` | The provided builtins of OPA's standard library: `Builtins.provided`. `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and x509 certificates, and `opa.runtime`. |
+| [`packages/builtins/stdlib-impure`](packages/builtins/stdlib-impure/README.md) | `rego4k-builtins-stdlib-impure` | The impure builtins of OPA's standard library: `Builtins.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122` and the `ES*` and `PS*` signatures of a JWT. |
 | [`packages/builtins/yaml`](packages/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`. |
@@ -133,7 +136,8 @@ and the engine treats all of them in the same way. You give an engine its builti
 
 ```kotlin
 Rego(Builtins.stdlib)                                                    // the pure builtins of OPA's library
-Rego(Builtins.stdlib + Builtins.impure)                                  // and the impure builtins (rego4k-builtins-stdlib-impure)
+Rego(Builtins.stdlib + Builtins.provided)                                // and the provided builtins (rego4k-builtins-stdlib-provided)
+Rego(Builtins.stdlib + Builtins.provided + Builtins.impure)              // and the impure builtins (rego4k-builtins-stdlib-impure)
 Rego(Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })   // and one of your own
 Rego(Builtins.of(Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))   // only your own
 ```
@@ -150,6 +154,86 @@ The standard library is not privileged. `rego4k-builtins-stdlib-pure` uses only 
 write can do everything that a standard builtin can do. To change a standard builtin, add one with the same name:
 the later builtin replaces the earlier one.
 
+### A builtin is pure, provided or impure
+
+Some builtins read more than their arguments. Compare these three rules:
+
+```rego
+expired if time.now_ns() > input.token.exp * 1000000000                  # reads the time of the query
+late if time.clock([time.now_ns(), "America/Mexico_City"])[0] >= 18      # also reads the time zone data
+ticket := uuid.rfc4122("ticket")                                         # reads a random value
+```
+
+A year later, an auditor evaluates `expired` again with the same token, and gets `true`. On the day of the decision,
+the token was valid. But the runtime gave the query its time. If the decision recorded that time, the runtime can give
+the same time again, and the auditor gets the result of that day.
+
+The time zone data is similar. In 2022 Mexico stopped daylight saving time, and the rules of `America/Mexico_City`
+changed in the next release of the data. Thus `late` can give a different result for the same instant. The runtime
+cannot give old data again, but it can record the version that it read, for example `2026e`. An auditor with the same
+version gets the same result. An auditor with a different version learns why the result can differ.
+
+`ticket` is different. The values that come from a random seed depend on the algorithm and on the order of the calls,
+and a new version of rego4k or of the JVM can change both. Thus a recorded seed does not give the same `ticket` again.
+The network is different too. `http.send` asks a server, and the server can give another answer tomorrow. The runtime
+cannot give that answer again.
+
+Thus each builtin has one of three kinds. The kind is a type, so the compiler shows it to a reader:
+- **`Builtin.Pure`** depends only on its arguments. For example `count`, `sprintf`, `regex.match`,
+  `time.parse_rfc3339_ns`, `io.jwt.verify_rs256` and `trace`. `test.sleep` waits, but it does not change a result.
+  `json.verify_schema` and `json.match_schema` are pure too: OPA can fetch a remote schema, but rego4k reads only a
+  `$ref` in the same schema.
+- **`Builtin.Provided`** also reads a value that the runtime provides. The query records each value that it reads, and
+  the runtime can give the value again:
+  - **the time of the query:** `time.now_ns`, and the expiry checks of `io.jwt.decode_verify`,
+    `crypto.x509.parse_and_verify_certificates` and `crypto.x509.parse_and_verify_certificates_with_options`;
+  - **the time zone data and the local zone:** `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`,
+    `time.format`, `time.add_date` and `time.diff` with a named zone, with `"Local"`, or with a zone abbreviation such
+    as `MST`. OPA looks for a zone abbreviation in the local zone;
+  - **the runtime:** `opa.runtime`.
+- **`Builtin.Impure`** depends on something that the runtime cannot give again:
+  - **randomness:** `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of `io.jwt.encode_sign` and
+    `io.jwt.encode_sign_raw`, because these signatures use a random value. The `HS*`, `RS*` and `EdDSA` signatures are
+    the same each time, so they are pure;
+  - **the network:** `http.send` and `net.lookup_ip_addr`.
+
+Each kind is in its own module, so the dependencies of an application show the kinds that it uses:
+
+```kotlin
+Rego(Builtins.stdlib)                                         // time.now_ns() fails: add Builtins.provided
+Rego(Builtins.stdlib + Builtins.provided)                     // the results can be reproduced
+Rego(Builtins.stdlib + Builtins.provided + Builtins.impure)   // OPA's library, without the yaml.* builtins
+Rego(Builtins.stdlib + Builtins.provided, pure = true)        // rejects each impure builtin when the builtins are registered
+```
+
+`Builtins.stdlib` has a pure version of each builtin that reads a provided value only for some arguments. For example,
+`time.date(0)` and `time.parse_ns("RFC3339", "2026-01-15T09:00:00+02:00")` work, because UTC and a fixed offset
+need no time zone data. But `time.date([0, "Europe/Paris"])` fails with the message
+`time zone "Europe/Paris" needs the time zone data: add Builtins.provided`.
+
+`Rego` takes the providers, so that a test can fix each provided value. The time zone data comes from the JVM. A
+`Rego` cannot replace it, because the rules of each zone come from the JVM:
+
+```kotlin
+val rego = Rego(
+    Builtins.stdlib + Builtins.provided,
+    timestamps = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")),   // the time of each query
+    localZone = ZoneId.of("Europe/London"),                                     // the zone of "Local"
+    runtime = Obj.of("env" to Obj.EMPTY),                                       // the value of opa.runtime
+)
+val result = rego.compile(modules).prepare("data.authz.late").result(input)
+result.provided           // ProvidedValues(time = 2026-01-15T09:00:00Z, zoneData = "2026e")
+result.calledImpureBuiltin  // false
+```
+
+The version of the time zone data is the version that the JVM gives (`ZoneRulesProvider.getVersions`), for example
+`2026e`. We chose it because the JVM supplies the rules of each zone, so its version names exactly the rules that the
+query used. The zone abbreviations come from the files of the host, as in Go, and this version does not cover them.
+
+The kinds prevent mistakes, not malice. A pure builtin gets a `PureBuiltinContext`: it has no time, and it can call
+only pure builtins. `Builtins` rejects a pure builtin that declares a call of `time.now_ns` (`Builtin.calls`). But
+nothing can stop a pure builtin that reads the clock of the JVM on purpose.
+
 ### The results are the same as OPA's
 
 A policy must give the same decision in rego4k and in OPA. Teams test policies with `opa test`, and those tests
@@ -159,8 +243,9 @@ must prove something about production. Thus rego4k copies the behaviour of Go an
 - Error messages are OPA's, because builtins show them and the conformance tests examine them.
 
 The conformance suite is the test of this. `./gradlew test` downloads it and runs all of its cases, with the full
-library `Builtins.stdlib + Builtins.impure + Builtins.yaml`. Without `Builtins.impure`, a pure builtin fails where OPA's
-result depends on randomness or on the time zone data (see the next section).
+library `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. Without `Builtins.provided` and
+`Builtins.impure`, a pure builtin fails where OPA's result depends on the time, the time zone data or randomness (see
+[A builtin is pure, provided or impure](#a-builtin-is-pure-provided-or-impure)).
 
 ### A query result can be reproduced
 
@@ -182,95 +267,61 @@ A test has the same problem. A test of `token_valid` passes today and fails next
 has expired. The test did not find a fault. It only ran on a different day. If the same question can give a different
 answer, a failed test tells you nothing, and the auditor cannot learn why Alice got access.
 
-#### Some inputs can be fixed, and some cannot
+#### Some inputs can be given again, and some cannot
 
 The time of a query is an input, like `input` itself. If the application gives the query a fixed time, `time.now_ns`
 gives the same value each time, and `token_valid` above is reproducible. OPA already gives each query one time: all
 calls of `time.now_ns` in a query give the same value.
 
-The other sources cannot be fixed in the same way:
-- A random seed is not a stable input. The values that come from a seed depend on the algorithm and on the order of
-  the calls, and both can change between versions. `uuid.rfc4122` and an `ES256` signature differ each time.
-- The network is not under the control of the application. `http.send` can give a different body tomorrow.
-- The host is different on each machine. `opa.runtime` gives the environment of the process.
-- The time zone data changes. In 2022 Mexico stopped daylight saving time, and the rules of `America/Mexico_City`
-  changed in the next release of the data. `time.clock` with that zone gave a different hour for the same instant.
+`working_hours` reads the time zone data. The runtime cannot give old data again, but the query can record the version
+that it read. The local zone of `"Local"` and the value of `opa.runtime` are inputs like the time: the runtime can
+give them again. These are the provided values (see
+[A builtin is pure, provided or impure](#a-builtin-is-pure-provided-or-impure)).
 
-#### Thus each builtin is pure or impure
+`on_call` is different. The rota server can give a different body tomorrow, and the runtime cannot give the body of
+today again. A random value cannot be given again either: `uuid.rfc4122` gives a different UUID in each query.
 
-The kind is a type, so a builtin cannot be in neither kind, and the compiler shows the kind to a reader:
-- **`Builtin.Pure`** depends only on its arguments and on the time of the query. For example `count`, `sprintf`,
-  `regex.match`, `time.now_ns`, the expiry checks of `io.jwt.decode_verify` and of x509 certificates, and the `time.*`
-  builtins in UTC and with the fixed offset in the text of a timestamp, such as `+02:00`. Also `print`, `trace` and `test.sleep`: they write output
-  or wait, but they do not change a result. `json.verify_schema` and `json.match_schema` are pure too: OPA can fetch a
-  remote schema, but rego4k reads only a `$ref` in the same schema.
-- **`Builtin.Impure`** depends on something more:
-  - **randomness:** `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of `io.jwt.encode_sign` and
-    `io.jwt.encode_sign_raw`, because these signatures use a random value. The `HS*`, `RS*` and `EdDSA` signatures are
-    the same each time, so they are pure;
-  - **the network:** `http.send` and `net.lookup_ip_addr`;
-  - **the host:** `opa.runtime`;
-  - **the time zone data:** `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`, `time.format`,
-    `time.add_date` and `time.diff` with a named zone, with `"Local"`, or with a zone abbreviation such as `MST`. OPA
-    looks for a zone abbreviation in the zone of the host, so its result also depends on `TZ`.
+#### The query records the provided values that it read
 
-#### Pure is the default, and impure is a choice
-
-`Builtins.stdlib` holds only the pure builtins. An application must decide to give up reproducible results, and the
-decision shows in the code and in the dependencies: `Builtins.impure` is in a separate module,
-[`rego4k-builtins-stdlib-impure`](packages/builtins/stdlib-impure/README.md). A pure builtin fails with a clear
-message where it needs something more:
+`Prepared.result` gives the solutions, the provided values that the query read, and whether the query called an
+impure builtin. A value that the query did not read is null:
 
 ```kotlin
-Rego(Builtins.stdlib)                        // time.date([0, "Europe/Paris"]) fails: add Builtins.impure
-Rego(Builtins.stdlib + Builtins.impure)      // OPA's full library, as in OPA
-Rego(Builtins.stdlib, pure = true)           // rejects each impure builtin when the builtins are registered
+val result = policy.prepare("data.authz.token_valid").result(input, data)
+result.provided              // ProvidedValues(time = 2026-01-15T09:00:00Z)
+result.calledImpureBuiltin   // false
+val again = policy.prepare("data.authz.token_valid").result(input, data, timestamp = Instant.parse("2026-01-15T09:00:00Z"))
+// the same solutions, on any day
 ```
 
-`Rego` reads the time one time for each query from an `InstantSource` (`InstantSource.system()` by default). The
-x509 builtins also verify a certificate at that time. A test gives a fixed time, and `token_valid` then passes on any
-day:
-
-```kotlin
-val rego = Rego(Builtins.stdlib, timestamps = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")))
-```
-
-The evaluator records for each query whether it called an impure builtin. `Prepared.result` gives the solutions with
-the time and `calledImpureBuiltin`, and it can evaluate the query again at a given time:
-
-```kotlin
-val result = policy.prepare("data.authz.allow").result(input, data)
-val again = policy.prepare("data.authz.allow").result(input, data, timestamp = result.timestamp)
-// the same solutions, if result.calledImpureBuiltin is false
-```
+A test of `token_valid` gives a `Rego` with a fixed time (`timestamps = InstantSource.fixed(...)`), and passes on any
+day. The x509 builtins also verify a certificate at that time.
 
 #### The conclusion: what to store
 
 To reproduce the result of a query that called no impure builtin, store these items:
 - the version of the policy, for example the hash of its bundle (see `Bundle.hash`);
-- the input, the data that the query got, and the time of the query;
+- the input and the data that the query got;
+- the provided values that the query read: the time, the version of the time zone data, the local zone and the
+  runtime;
 - the version of rego4k and of its builtins, because a fix can change a result.
 
-With these items, the auditor gets the same answer six months later. [Signed decisions](#a-decision-can-be-signed)
-store them for you, and sign them.
-
-The kinds prevent mistakes, not malice. A pure builtin gets a `PureBuiltinContext`, which has the time and can call
-only pure builtins, and `Builtins` rejects a builtin that declares a call of an impure builtin (`Builtin.calls`). But
-nothing can stop a pure builtin that calls the network on purpose. Also, a policy cannot measure time inside one
-query, for example the time of an `http.send`. That is correct: a policy decides, and the application measures.
+With these items, the auditor gets the same answer six months later. If the JVM of the auditor has other time zone
+data, `Decision.reproduce` refuses, and its message names the version that the decision read. [Signed
+decisions](#a-decision-can-be-signed) store these items for you, and sign them.
 
 ### A decision can be signed
 
 A reader must be able to prove which policy gave which output for which input, and when. `rego4k-decisions-signing` signs the
-output of a query. A signed decision holds the output, the timestamp, the hash of the bundle (`Bundle.hash`), the
-SHA-256 of the input and of the data, the query or the entrypoint, the principal that sent the input, the version of
-rego4k, and whether the query called an impure builtin:
+output of a query. A signed decision holds the output, the timestamp, the provided values that the query read, the
+hash of the bundle (`Bundle.hash`), the SHA-256 of the input and of the data, the query or the entrypoint, the
+principal that sent the input, the version of rego4k, and whether the query called an impure builtin:
 
 ```kotlin
 val key = SigningKey("decisions-2026", Key(privateKey, SignatureAlgorithm.ES256), certificateChain)
 val signed = DecisionSigner(bundle, rego, key).sign(Query.Entrypoint("authz/allow"), input, data, Principal(issuer, subject))
 val decision = DecisionVerifier(Trust.Authorities(authorityCertificate, SignatureAlgorithm.ES256)).verify(signed.envelope)
-decision.reproduce(bundle, rego, input, data)      // evaluates the query again at the timestamp of the decision
+decision.reproduce(bundle, rego, input, data)      // evaluates the query again with the provided values of the decision
 ```
 
 The input and the data are hashed in the canonical JSON form that bundle signing hashes for a structured file. A
@@ -282,8 +333,9 @@ decisions with the tools that it uses for its other attestations. For example, c
 its public key, and checks the digest of the input. DSSE has no algorithm field to trust, and it signs the payload with
 its type. The envelope names the key with `keyid`, and each signature holds the certificate chain of its key (`x5c`,
 as in a JWS). Thus a verifier needs only the certificate of an authority that it trusts. It checks the chain at the
-timestamp of the decision. Only the output of a pure query can be reproduced. A
-`DecisionSigner` with `pure = true` does not sign an impure decision, and `Decision.reproduce` refuses one. See the
+timestamp of the decision. Only the output of a query that called no impure builtin can be reproduced. A
+`DecisionSigner` with `pure = true` does not sign an impure decision, and `Decision.reproduce` refuses one.
+`Decision.reproduce` also refuses a decision that read another version of the time zone data. See the
 READMEs of [`rego4k-decisions-signing`](packages/decisions/signing/README.md) and
 [`rego4k-decisions-verification`](packages/decisions/verification/README.md). A system that only receives decisions
 needs only `rego4k-decisions-verification`.

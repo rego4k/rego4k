@@ -19,6 +19,7 @@ import rego4k.stdlib.go.x509.certificates.Certificate
 import rego4k.stdlib.go.x509.certificates.parseCertificates
 import rego4k.stdlib.go.x509.verification.VerifyOptions
 import rego4k.stdlib.keys.Keys
+import rego4k.stdlib.time.ClockBuiltin
 
 /** The `crypto.x509.*` and `crypto.parse_private_keys` builtins. They produce JSON with the Go shape (`x509.Certificate`, `pkix.Name`, JWK). */
 internal object X509 {
@@ -97,6 +98,40 @@ internal object X509 {
         }
     }
 
+    /**
+     * The builtins that verify a certificate chain at the time of the [Clock], unless the options give `CurrentTime`.
+     * See `rego4k.stdlib.time.clockBuiltins`.
+     */
+    fun <B : Builtin> clockBuiltins(builtin: ClockBuiltin<B>): List<B> = listOf(
+        builtin("crypto.x509.parse_and_verify_certificates", Type.function("certs" to ScalarType.STRING, result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))), null)),
+            "Returns one or more certificates from the given string containing PEM\n" +
+                "or base64 encoded DER certificates after verifying the supplied certificates form a complete\n" +
+                "certificate chain back to a trusted root.\n" +
+                "\n" +
+                "The first certificate is treated as the root and the last is treated as the leaf,\n" +
+                "with all others being treated as intermediates.",
+        ) verify@{ clock, args ->
+            val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@verify invalid }
+            val chain = verifyCertificateChain(certs, VerifyOptions("", clock.now(), emptyList())) ?: return@verify invalid
+            Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) })))
+        },
+        builtin("crypto.x509.parse_and_verify_certificates_with_options", Type.function("certs" to ScalarType.STRING, "options" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))), null)),
+            "Returns one or more certificates from the given string containing PEM\n" +
+                "or base64 encoded DER certificates after verifying the supplied certificates form a complete\n" +
+                "certificate chain back to a trusted root. A config option passed as the second argument can\n" +
+                "be used to configure the validation options used.\n" +
+                "\n" +
+                "The first certificate is treated as the root and the last is treated as the leaf,\n" +
+                "with all others being treated as intermediates.",
+        ) verify@{ clock, args ->
+            val options = args.obj(1)
+            val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@verify invalid }
+            // As OPA, this builtin gives the JSON of Go's certificates, without `URIStrings`.
+            val chain = verifyCertificateChain(certs, verifyOptions(options, clock)) ?: return@verify invalid
+            Arr(listOf(Bool.TRUE, Arr(chain.map { it.value })))
+        },
+    )
+
     val all = listOf(
         Builtin.Pure("crypto.x509.parse_certificates", Type.function("certs" to ScalarType.STRING, result = "output" to Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))),
             description = "Returns zero or more certificates from the given encoded string containing\n" +
@@ -105,33 +140,6 @@ internal object X509 {
                 "If the input is empty, the function will return null. The input string should be a list of one or more\n" +
                 "concatenated PEM blocks. The whole input of concatenated PEM blocks can optionally be Base64 encoded.",
         ) { args -> Arr(parseCerts(args.str(0)).map { certToValue(it) }) },
-        Builtin.Pure("crypto.x509.parse_and_verify_certificates", Type.function("certs" to ScalarType.STRING, result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))), null)),
-            description = "Returns one or more certificates from the given string containing PEM\n" +
-                "or base64 encoded DER certificates after verifying the supplied certificates form a complete\n" +
-                "certificate chain back to a trusted root.\n" +
-                "\n" +
-                "The first certificate is treated as the root and the last is treated as the leaf,\n" +
-                "with all others being treated as intermediates.",
-        ) { args ->
-            val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@Pure invalid }
-            val chain = verifyCertificateChain(certs, VerifyOptions("", timestamp, emptyList())) ?: return@Pure invalid
-            Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) })))
-        },
-        Builtin.Pure("crypto.x509.parse_and_verify_certificates_with_options", Type.function("certs" to ScalarType.STRING, "options" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))), null)),
-            description = "Returns one or more certificates from the given string containing PEM\n" +
-                "or base64 encoded DER certificates after verifying the supplied certificates form a complete\n" +
-                "certificate chain back to a trusted root. A config option passed as the second argument can\n" +
-                "be used to configure the validation options used.\n" +
-                "\n" +
-                "The first certificate is treated as the root and the last is treated as the leaf,\n" +
-                "with all others being treated as intermediates.",
-        ) { args ->
-            val options = args.obj(1)
-            val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@Pure invalid }
-            // As OPA, this builtin gives the JSON of Go's certificates, without `URIStrings`.
-            val chain = verifyCertificateChain(certs, verifyOptions(options, timestamp)) ?: return@Pure invalid
-            Arr(listOf(Bool.TRUE, Arr(chain.map { it.value })))
-        },
         Builtin.Pure("crypto.x509.parse_certificate_request", Type.function("csr" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Returns a PKCS #10 certificate signing request from the given PEM-encoded PKCS#10 certificate signing request.") { args ->
             // As OPA, decode the input as base64, unless it starts with the PEM header of a certificate request.
             // The first PEM block in the bytes must be a certificate request. Without a PEM block, the bytes are DER.

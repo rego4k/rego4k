@@ -1,6 +1,6 @@
 package rego4k.evaluator
 
-import rego4k.builtins.BuiltinContext
+import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.Builtins
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
@@ -15,7 +15,6 @@ import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.tracers.Tracer
 import rego4k.evaluator.tracers.Tracing
 import rego4k.values.Value
-import java.time.Instant
 import java.util.IdentityHashMap
 
 /**
@@ -105,15 +104,15 @@ class Evaluator internal constructor(
      * Evaluates [query] and returns one map of bindings for each solution, in the order of the solutions, in a [QueryResult].
      * A map holds only the result vars that the solution binds. As in OPA, two solutions with the same bindings give
      * two maps. As in OPA's `rego` package, the compiler adds the checks of the captured values to the query
-     * (see [rego4k.compiler.QueryCaptures]). Each builtin of the query gets the [timestamp].
+     * (see [rego4k.compiler.QueryCaptures]). Each builtin of the query gets the [context].
      *
      * ```rego
      * x := [1, 2, 2][_]
      * # The solutions are {x: 1}, {x: 2} and {x: 2}. The result is [{x: 1}, {x: 2}, {x: 2}].
      * ```
      */
-    fun query(query: CompiledQuery, input: Value?, timestamp: Instant, strict: Boolean): QueryResult {
-        val state = QueryState(strict, BuiltinContext(builtins, timestamp))
+    fun query(query: CompiledQuery, input: Value?, context: BuiltinContext, strict: Boolean): QueryResult {
+        val state = QueryState(strict, context)
         val ctx = Ctx(
             input = input,
             dataOverrides = emptyList(),
@@ -135,6 +134,6 @@ class Evaluator internal constructor(
             tracing?.error(e)
             throw e
         }
-        return QueryResult(results, timestamp, state.calledImpureBuiltin)
+        return QueryResult(results, context.provided, state.calledImpureBuiltin)
     }
 }

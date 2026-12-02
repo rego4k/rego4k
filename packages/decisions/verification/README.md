@@ -41,11 +41,12 @@ statement is the input. The predicate is the decision:
 {
   "_type": "https://in-toto.io/Statement/v1",
   "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
-  "predicateType": "https://github.com/savagematt/rego4k/decision/v1",
+  "predicateType": "https://github.com/savagematt/rego4k/decision/v2",
   "predicate": {
     "entrypoint": "authz/allow",
     "output": true,
     "timestamp": "2026-12-01T10:00:00.123456789Z",
+    "provided": {"time": "2026-12-01T10:00:00.123456789Z", "zoneData": "2026e"},
     "policy": {"sha256": "9a1c..."},
     "data": {"sha256": "4413..."},
     "principal": {"issuer": "https://login.example.com", "subject": "billing"},
@@ -57,15 +58,26 @@ statement is the input. The predicate is the decision:
 
 - `entrypoint` or `query`: the query. The output of an entrypoint is the value of the rule. An undefined value has no
   key `output`. The output of a query is an array with the bindings of each solution, as in the result of `opa eval`.
-- `timestamp`: the timestamp of the query, from the `InstantSource` of the `Rego`. `time.now_ns` gives it.
+- `timestamp`: the time of the query, from the `InstantSource` of the `Rego`. The verifier checks the certificate
+  chain at this time.
+- `provided`: the provided values that the query read, with a key for each value: `time` (the time of the query, for
+  example for `time.now_ns`), `zoneData` (the version of the time zone data of the JVM), `localZone` (the zone of
+  `"Local"`) and `runtime` (the value of `opa.runtime`). A query that read none has an empty object.
 - `policy`: `Bundle.hash` with the revision of the manifest (`RevisionHashTreatment.INCLUDED`).
 - `input` (the subject) and `data`: the SHA-256 of the canonical JSON form that bundle signing hashes for a structured
   file (`CanonicalJson`). Thus a change to the whitespace or the key order of a JSON document does not change the digest.
 - `principal`: the security principal of the system that sent the input, if the signer names one. See
   [The principal](#the-principal).
 - `rego4kVersion`: the version of rego4k. A fix in rego4k can change an output.
-- `calledImpureBuiltin`: true if the query called an impure builtin (see "A query result can be reproduced" in the
+- `calledImpureBuiltin`: true if the query called an impure builtin (see "A builtin is pure, provided or impure" in the
   [README](../../../README.md)). Nobody can reproduce such an output.
+
+## The version of the predicate
+
+The predicate type ends with the version of the format. Version 2 added `provided`. A verifier of version 2 rejects a
+statement of version 1, and a verifier of version 1 rejects a statement of version 2. In each case, the message is
+`the predicate type is not https://github.com/savagematt/rego4k/decision/v<n>`. rego4k has no release yet, so this
+verifier does not read version 1.
 
 ## The principal
 
@@ -131,7 +143,7 @@ in files (`CosignTest` in `rego4k-decisions-signing`):
 cosign verify-blob-attestation --certificate leaf.pem --certificate-chain intermediate-and-root.pem \
   --certificate-identity https://decisions.example.com --certificate-oidc-issuer-regexp '.*' \
   --insecure-ignore-sct=true --insecure-ignore-tlog=true \
-  --signature decision.json --type https://github.com/savagematt/rego4k/decision/v1 input.json
+  --signature decision.json --type https://github.com/savagematt/rego4k/decision/v2 input.json
 ```
 
 cosign needs a chain that ends with the root. `Trust.Authorities` can also trust an intermediate.
@@ -155,7 +167,7 @@ cosign v2 verifies a signed decision with a key (`CosignTest` in `rego4k-decisio
 
 ```sh
 cosign verify-blob-attestation --key public_key.pem --signature decision.json \
-  --type https://github.com/savagematt/rego4k/decision/v1 --insecure-ignore-tlog=true input.json
+  --type https://github.com/savagematt/rego4k/decision/v2 --insecure-ignore-tlog=true input.json
 ```
 
 `input.json` must hold the canonical JSON form of the input, because cosign compares its SHA-256 with the subject.

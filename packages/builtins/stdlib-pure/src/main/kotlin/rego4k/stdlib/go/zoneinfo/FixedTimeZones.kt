@@ -8,7 +8,7 @@ import java.time.ZonedDateTime
 
 /**
  * UTC, and the fixed offsets that the text of a timestamp gives, for example `+02:00`. These zones need no time zone
- * data. A named zone and a zone abbreviation fail with a message that tells the user to add `Builtins.impure`.
+ * data. A named zone and a zone abbreviation fail with a message that tells the user to add `Builtins.provided`.
  */
 internal object FixedTimeZones : TimeZones {
     override fun load(name: String): ZoneId =
@@ -20,5 +20,5 @@ internal object FixedTimeZones : TimeZones {
     override fun abbreviation(time: ZonedDateTime): String? = null
 
     /** The error for the zone [name], for example `time zone "Europe/Paris"`. */
-    private fun needsData(what: String, name: String) = BuiltinException("$what ${GoStrconv.quote(name)} needs the time zone data: add Builtins.impure")
+    private fun needsData(what: String, name: String) = BuiltinException("$what ${GoStrconv.quote(name)} needs the time zone data: add Builtins.provided")
 }

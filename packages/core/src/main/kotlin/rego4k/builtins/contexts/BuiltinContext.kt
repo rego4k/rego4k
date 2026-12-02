@@ -1,0 +1,26 @@
+package rego4k.builtins.contexts
+
+import rego4k.ast.sources.Location
+import rego4k.builtins.Builtin
+import rego4k.builtins.Builtins
+import rego4k.values.Value
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * The facilities that an impure builtin can use during one query (see [Builtin.Impure]): the provided values, a memo
+ * and the location of the call. The engine makes one context for each query. A pure builtin gets the same context as
+ * a [PureBuiltinContext], and a provided builtin gets it as a [ProvidedBuiltinContext].
+ */
+class BuiltinContext internal constructor(builtins: Builtins, time: Instant, localZone: ZoneId, runtime: Value) :
+    ProvidedBuiltinContext(builtins, time, localZone, runtime) {
+    /** A memo for builtins that must return the same value for the same args in one query, for example `rand.intn`. */
+    val memo: MutableMap<Any, Value> = HashMap()
+
+    /**
+     * The location of the call that the engine evaluates now, or null outside a query. OPA puts it in some results,
+     * for example in the error of `http.send` with `raise_error: false`.
+     */
+    var location: Location? = null
+        internal set
+}

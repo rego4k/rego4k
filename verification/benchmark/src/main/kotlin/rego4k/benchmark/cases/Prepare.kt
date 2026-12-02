@@ -7,6 +7,7 @@ import rego4k.yaml.yaml
 import rego4k.*
 import rego4k.builtins.Builtins
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import java.io.File
 import java.util.concurrent.Executors
@@ -26,7 +27,7 @@ fun main(argv: Array<String>) {
     val args = BenchArgs(argv)
     val opa = File(args.toolsDir, "opa").absolutePath
     val casesDir = File(args.benchDir, "cases").apply { deleteRecursively(); mkdirs() }
-    val engine = Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml)
+    val engine = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)
 
     val suite = loadSuite(args.suiteDir)
     val skipped = HashMap<String, Int>()

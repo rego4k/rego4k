@@ -14,7 +14,8 @@ import rego4k.values.Value
  * Evaluates queries of the policy in [bundle], and signs each decision with [signingKey]. The signed decision is a DSSE
  * envelope that holds an in-toto Statement v1 (see `Decision`). Its signature has the key ID and the certificate chain
  * of the signing key.
- * [rego] compiles the bundle one time, and gives the timestamp of each query from its `InstantSource`.
+ * [rego] compiles the bundle one time, and gives the provided values of each query: the time from its `InstantSource`,
+ * its local zone and its runtime. The decision records the provided values that the query read.
  *
  * If [pure] is true, the signer does not sign a decision whose query called an impure builtin. It throws a
  * [DecisionException]. A `Rego` with `pure = true` has no impure builtins, so its queries never call one.
@@ -31,11 +32,11 @@ class DecisionSigner(bundle: Bundle, private val rego: Rego, private val signing
     private val policy = bundle.policyHash()
 
     /**
-     * Evaluates [query] with [input] and [data] at the timestamp of [rego], and signs the decision. The decision names
+     * Evaluates [query] with [input] and [data] at the time of [rego], and signs the decision. The decision names
      * the [principal] that sent the input, or no principal if it is null.
      */
     fun sign(query: Query, input: Value, data: Value, principal: Principal?): SignedDecision {
-        val decision = compiled.decide(policy, query, input, data, principal, rego.timestamps.instant())
+        val decision = compiled.decide(policy, query, input, data, principal, rego.timestamps.instant(), rego.localZone, rego.runtime)
         if (pure && decision.calledImpureBuiltin) {
             throw DecisionException("the query called an impure builtin, and a pure signer does not sign its decision")
         }

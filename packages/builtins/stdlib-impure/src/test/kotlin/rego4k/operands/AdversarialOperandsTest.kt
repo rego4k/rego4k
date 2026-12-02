@@ -6,6 +6,7 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.errors.RegoException
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.Arr
 import rego4k.values.Value
@@ -22,7 +23,7 @@ import kotlin.random.Random
  * 300 calls have random operands.
  */
 class AdversarialOperandsTest {
-    private val builtins = Builtins.stdlib + Builtins.impure + Builtins.yaml
+    private val builtins = Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml
     private val policy = Rego(builtins).compile(emptyMap())
 
     /**

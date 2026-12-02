@@ -8,8 +8,8 @@ import java.time.ZonedDateTime
  * a zone abbreviation come from the time zone data of the host, and they change when the data changes. UTC and a fixed
  * offset do not change. Thus only the time builtins with [FixedTimeZones] are pure.
  *
- * It is public, because the module `rego4k-builtins-stdlib-impure` has the zones of the time zone data. It gives them to
- * `zonedTimeBuiltins`.
+ * It is public, because the module `rego4k-builtins-stdlib-provided` has the zones of the time zone data. It gives them
+ * to `clockBuiltins` in its `Clock`.
  */
 interface TimeZones {
     /** Go's `time.LoadLocation`: the zone with the [name]. */

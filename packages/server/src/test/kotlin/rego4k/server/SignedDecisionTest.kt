@@ -20,6 +20,8 @@ import rego4k.decisions.Sha256
 import rego4k.decisions.Trust
 import rego4k.decisions.envelopes.Envelope
 import rego4k.decisions.errors.DecisionException
+import rego4k.builtins.contexts.ProvidedValues
+import rego4k.builtins.contexts.ZoneData
 import rego4k.encodings.JsonReader
 import rego4k.signing.algorithms.SignatureAlgorithm
 import rego4k.values.*
@@ -80,14 +82,21 @@ class SignedDecisionTest {
 
     @Test
     fun `the server does not sign an impure decision unless it is configured to`() {
-        val refused = server(signed("bob", "authz/epoch_date"))
+        val refused = server(signed("bob", "authz/loopback"))
         assertEquals(INTERNAL_SERVER_ERROR, refused.status)
         assertEquals(
             "the query called an impure builtin, and a pure signer does not sign its decision",
             ((JsonReader.parse(refused.bodyString()) as Obj)["message"] as Str).value,
         )
-        val impure = TestServers.server(signImpure = true)(signed("bob", "authz/epoch_date"))
+        val impure = TestServers.server(signImpure = true)(signed("bob", "authz/loopback"))
         assertEquals(true, verifier.verify(impure.bodyString()).calledImpureBuiltin)
+    }
+
+    @Test
+    fun `the server signs a decision that read provided values, and records them`() {
+        val decision = verifier.verify(server(signed("bob", "authz/epoch_date")).bodyString())
+        assertEquals(false, decision.calledImpureBuiltin)
+        assertEquals(ProvidedValues(zoneData = ZoneData.version), decision.provided)
     }
 
     @Test

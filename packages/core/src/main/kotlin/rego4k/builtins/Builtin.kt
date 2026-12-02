@@ -1,16 +1,22 @@
 package rego4k.builtins
 
+import rego4k.builtins.contexts.BuiltinContext
+import rego4k.builtins.contexts.ProvidedBuiltinContext
+import rego4k.builtins.contexts.PureBuiltinContext
 import rego4k.values.Value
 import rego4k.types.FunctionType
 import rego4k.types.Type
 
 /**
- * A builtin function. Each builtin is [Pure] or [Impure], so that a reader knows if a query result can be reproduced:
- * - A [Pure] builtin depends only on its arguments and on the timestamp of the query, for example `count` and `time.now_ns`.
- * - An [Impure] builtin depends on something more: randomness, the network, the host, or the time zone data. For
+ * A builtin function. Each builtin is [Pure], [Provided] or [Impure], so that a reader knows if a query result can be
+ * reproduced:
+ * - A [Pure] builtin depends only on its arguments, for example `count`.
+ * - A [Provided] builtin also reads a value that the runtime provides: the time of the query, the time zone data, the
+ *   local zone or the runtime. For example `time.now_ns`. The query records each provided value that it reads.
+ * - An [Impure] builtin depends on something that the runtime cannot give again: randomness or the network. For
  *   example `rand.intn` and `http.send`.
  *
- * A [Pure.invoke] or [Impure.invoke] builtin gives one result or is undefined. A [Pure.generative] builtin gives any number
+ * A [Pure.invoke], [Provided.invoke] or [Impure.invoke] builtin gives one result or is undefined. A [Pure.generative] builtin gives any number
  * of results, for example `walk`.
  *
  * The [type] of a builtin declares the types of its arguments and of its result. The compiler examines each call
@@ -19,6 +25,7 @@ import rego4k.types.Type
  * ```
  * Builtin.Pure("hello", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str("hello ${args.str(0)}") }
  * Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }   // (any, any, any) => any
+ * Builtin.Provided("now", Type.function(result = ScalarType.NUMBER)) { Num(time.epochSecond) }
  * Builtin.Impure("dice", Type.function(result = ScalarType.NUMBER)) { Num(Random.nextInt(1, 7)) }
  * ```
  *
@@ -36,7 +43,8 @@ sealed class Builtin(
     /**
      * The names of the builtins that this builtin calls with [PureBuiltinContext.call], for example `yaml.unmarshal` for
      * `http.send`. Tree shaking of a bundle keeps these builtins with this builtin. A builtin that calls an other builtin
-     * must declare it here. [Builtins] rejects a builtin that calls an impure builtin.
+     * must declare it here. [Builtins] rejects a builtin that calls an impure builtin, and a pure builtin that calls a
+     * provided builtin.
      */
     val calls: Set<String>,
     /** What the builtin does, in Markdown, or null if the builtin has no description. It does not change the evaluation. */
@@ -46,9 +54,8 @@ sealed class Builtin(
     val arity: Int get() = type.args.size
 
     /**
-     * A builtin that depends only on its arguments and on the timestamp of the query. The same arguments and the same
-     * timestamp give the same result each time. It gets a [PureBuiltinContext]: the context has the timestamp, and it
-     * can call only pure builtins.
+     * A builtin that depends only on its arguments. The same arguments give the same result each time. It gets a
+     * [PureBuiltinContext]: the context can call only pure builtins.
      *
      * A pure builtin can write output or wait, for example `trace` and `test.sleep`, because these do not change a result.
      */
@@ -90,9 +97,33 @@ sealed class Builtin(
     }
 
     /**
-     * A builtin that depends on more than its arguments and the timestamp of the query: on randomness, the network, the
-     * host, or the time zone data. A query that calls it cannot be reproduced from its input, its data and its timestamp.
-     * It gets a [BuiltinContext], which has a memo for the query. A pure `Rego` rejects an impure builtin.
+     * A builtin that depends on its arguments and on values that the runtime provides: the time of the query, the time
+     * zone data, the local zone or the runtime. It gets a [ProvidedBuiltinContext], which gives these values and
+     * records each value that the builtin reads. The runtime can give a recorded value again, so a query that calls a
+     * provided builtin can be reproduced. A pure `Rego` accepts a provided builtin.
+     */
+    class Provided private constructor(
+        name: String,
+        type: FunctionType,
+        calls: Set<String>,
+        description: String?,
+        internal val impl: (ProvidedBuiltinContext, List<Value>) -> List<Value>,
+    ) : Builtin(name, type, isGenerative = false, calls, description) {
+        companion object {
+            operator fun invoke(
+                name: String,
+                type: FunctionType,
+                calls: Set<String> = emptySet(),
+                description: String? = null,
+                fn: ProvidedBuiltinContext.(List<Value>) -> Value?,
+            ): Provided = Provided(name, type, calls, description) { context, args -> listOfNotNull(context.fn(args)) }
+        }
+    }
+
+    /**
+     * A builtin that depends on something that the runtime cannot give again: randomness or the network. A query that
+     * calls it cannot be reproduced. It gets a [BuiltinContext], which has a memo for the query. A pure `Rego` rejects
+     * an impure builtin.
      */
     class Impure private constructor(
         name: String,

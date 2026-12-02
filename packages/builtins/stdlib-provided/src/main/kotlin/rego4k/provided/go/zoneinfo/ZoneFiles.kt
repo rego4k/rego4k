@@ -1,4 +1,4 @@
-package rego4k.impure.go.zoneinfo
+package rego4k.provided.go.zoneinfo
 
 import java.io.IOException
 import java.nio.file.FileSystemException

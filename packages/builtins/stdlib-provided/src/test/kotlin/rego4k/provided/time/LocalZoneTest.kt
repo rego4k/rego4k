@@ -1,4 +1,4 @@
-package rego4k.impure.time
+package rego4k.provided.time
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -7,20 +7,19 @@ import org.junit.jupiter.api.TestFactory
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.encodings.JsonReader
-import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.io.File
-import java.util.TimeZone
+import java.time.ZoneId
 
 /**
  * Go's `time.Parse` looks for a zone abbreviation in the zone of the host (`TZ`), and `"Local"` is that zone. rego4k
- * uses the zone of the JVM. The tests compare rego4k with OPA in different zones. They need the opa binary in `OPA_BIN`
+ * uses the local zone of `Rego`. The tests compare rego4k with OPA in different zones. They need the opa binary in `OPA_BIN`
  * or in `.bench-tools/opa`. Without it, these tests do not run.
  */
 class LocalZoneTest {
     private val opa = File(System.getenv("OPA_BIN") ?: "../../../.bench-tools/opa")
-    private val rego = Rego(Builtins.stdlib + Builtins.impure).compile(emptyMap())
 
     /** Abbreviations of the standard time and the summer time of each zone, an abbreviation of no zone, and `LMT`. */
     private val values = listOf(
@@ -42,16 +41,9 @@ class LocalZoneTest {
         return (((output["result"] as Arr).items.single() as Obj)["bindings"] as Obj)["x"]
     }
 
-    /** The value of `x` in rego4k, with the zone [tz] of the JVM. */
-    private fun regoValue(tz: String): Value? {
-        val jvmZone = TimeZone.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone(tz))
-        try {
-            return rego.query(query, strictBuiltinErrors = true).single()["x"]
-        } finally {
-            TimeZone.setDefault(jvmZone)
-        }
-    }
+    /** The value of `x` in rego4k, with the local zone [tz]. */
+    private fun regoValue(tz: String): Value? =
+        Rego(Builtins.stdlib + Builtins.provided, localZone = ZoneId.of(tz)).compile(emptyMap()).query(query, strictBuiltinErrors = true).single()["x"]
 
     @TestFactory
     fun `the zone abbreviations and Local come from the zone of the host`(): List<DynamicTest> {

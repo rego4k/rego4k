@@ -22,7 +22,7 @@ import parser4k.inOrder
 import parser4k.map
 import parser4k.oneOf
 import parser4k.zeroOrMore
-import rego4k.builtins.PureBuiltinContext
+import rego4k.builtins.contexts.PureBuiltinContext
 import rego4k.ast.Import
 import rego4k.ast.annotations.Annotation
 import rego4k.ast.Module

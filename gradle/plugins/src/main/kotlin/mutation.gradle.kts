@@ -2,8 +2,8 @@
 // in README.md. `./gradlew pitest` writes the report to verification/mutation/build/reports/pitest/.
 // `-Pmutate=rego4k.values.*` mutates only the classes that match the pattern. `-Pshard=3/50` mutates one shard (see [shard]).
 //
-// PIT runs these tests against each mutant: the tests of core, stdlib and impure (rego4k-builtins-stdlib-impure has the
-// conformance suite and the cases of rego4k, because only it has the full library), and the fuzz gate (`FuzzGateTest` in this module). PIT runs the tests that cover a mutant from the fastest
+// PIT runs these tests against each mutant: the tests of core, stdlib, provided and impure (rego4k-builtins-stdlib-impure
+// has the conformance suite and the cases of rego4k, because its tests have the full library), and the fuzz gate (`FuzzGateTest` in this module). PIT runs the tests that cover a mutant from the fastest
 // to the slowest, and stops at the first test that fails. Thus the slow fuzz gate runs only for the mutants that
 // the other tests do not kill.
 
@@ -14,7 +14,7 @@ plugins {
 
 val mutated = listOf(":core", ":builtins-stdlib-pure").map { project(it) }
 val impure = project(":builtins-stdlib-impure")
-val tested = mutated + impure
+val tested = mutated + project(":builtins-stdlib-provided") + impure
 tested.forEach { evaluationDependsOn(it.path) }
 fun Project.sourceSet(name: String) = extensions.getByType<SourceSetContainer>()[name]
 

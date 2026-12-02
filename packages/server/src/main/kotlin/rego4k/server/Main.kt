@@ -11,6 +11,7 @@ import rego4k.decisions.Key
 import rego4k.decisions.Principal
 import rego4k.decisions.signing.SigningKey
 import rego4k.impure.impure
+import rego4k.provided.provided
 import rego4k.signing.algorithms.SignatureAlgorithm
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
@@ -23,7 +24,7 @@ import kotlin.system.exitProcess
  * Runs a decision server on this computer, to try it:
  * `rego4k-server <bundle> <port> <private key PEM> <certificate chain PEM> <algorithm>`.
  * - The bundle is a directory or a `.tar.gz` file. The server reads it again each 30 s.
- * - The builtins are OPA's: `Builtins.stdlib + Builtins.impure + Builtins.yaml`. The server does not sign an impure decision.
+ * - The builtins are OPA's: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. The server does not sign an impure decision.
  * - The server authenticates nobody. Each signed decision names the principal [UNAUTHENTICATED].
  *
  * In production, write a `main` that gives [DecisionServer] the authentication filter of the application.
@@ -36,7 +37,7 @@ fun main(args: Array<String>) {
     val (bundle, port, key, chain, algorithm) = args
     val server = DecisionServer(
         { read(File(bundle)) },
-        Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml),
+        Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml),
         SigningKey("rego4k-server", Key(File(key).readText(), SignatureAlgorithm.of(algorithm)), File(chain).readText()),
         Filter { next -> { request -> next(request.with(DecisionServer.principal of UNAUTHENTICATED)) } },
     )

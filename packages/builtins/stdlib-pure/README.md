@@ -1,14 +1,13 @@
 # rego4k-builtins-stdlib-pure
 
-`rego4k-builtins-stdlib-pure` is OPA's standard library of builtins for `rego4k-core`, without the impure builtins and
-without the `yaml.*` builtins.
+`rego4k-builtins-stdlib-pure` is OPA's standard library of builtins for `rego4k-core`, without the provided builtins,
+the impure builtins and the `yaml.*` builtins.
 
 ## Contents
 
 `Builtins.stdlib` holds the pure builtins. Examples are the operators (`==`, `+`, ...), aggregates, strings, regex,
 collections, encoding, time, net, URLs, JWTs, AWS signatures, X.509, JSON Schema and GraphQL. A pure builtin depends
-only on its arguments and on the timestamp of the query (see "A query result can be reproduced" in the
-[README of rego4k](../../../README.md)).
+only on its arguments (see "A builtin is pure, provided or impure" in the [README of rego4k](../../../README.md)).
 
 ```kotlin
 import rego4k.stdlib.stdlib
@@ -19,15 +18,20 @@ val allowed = policy.eval("data.authz.allow", input) == Bool.TRUE
 ```
 
 Some builtins are pure only for some arguments. `Builtins.stdlib` has a pure version of each of them:
+- The builtins that read the clock (`clockBuiltins`) do not know the time of the query. They are `time.now_ns`,
+  `io.jwt.decode_verify` and the verification of x509 certificate chains. Without the time in their arguments (the
+  constraint `time` or the option `CurrentTime`), they fail with the message
+  `the time of the query is a provided value: add Builtins.provided`.
 - `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`, `time.format`, `time.add_date` and `time.diff` know
   only UTC and the fixed offsets of a timestamp text, for example `+02:00`. With a named zone, `"Local"` or a zone
-  abbreviation, they fail with the message `time zone "Europe/Paris" needs the time zone data: add Builtins.impure`.
+  abbreviation, they fail with the message `time zone "Europe/Paris" needs the time zone data: add Builtins.provided`.
 - `io.jwt.encode_sign` and `io.jwt.encode_sign_raw` sign with `HS*`, `RS*` and `EdDSA`. With `ES*` or `PS*`, they
   fail, because these signatures use a random value.
 
-The impure builtins, and the versions of these builtins with the time zone data and the random signatures, are in
-[`rego4k-builtins-stdlib-impure`](../impure/README.md). The full OPA library is
-`Builtins.stdlib + Builtins.impure + Builtins.yaml`. See [`rego4k-builtins-yaml`](../yaml/README.md).
+The versions of these builtins with the time of the query and the time zone data are in
+[`rego4k-builtins-stdlib-provided`](../stdlib-provided/README.md). The impure builtins and the random signatures are in
+[`rego4k-builtins-stdlib-impure`](../stdlib-impure/README.md). The full OPA library is
+`Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. See [`rego4k-builtins-yaml`](../yaml/README.md).
 
 ## The regex engine
 
@@ -40,7 +44,7 @@ It backtracks, so some patterns take exponential time. For OPA's behaviour, add 
 [`rego4k-builtins-re2`](../re2/README.md):
 
 ```kotlin
-val rego = Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml + Builtins.re2)
+val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml + Builtins.re2)
 ```
 
 An engine only compiles a pattern and finds the next match. The builtins supply the rest of Go's `regexp` package
@@ -61,12 +65,12 @@ Thus a builtin that you write can do all that a standard builtin can do.
 
 If an application needs only its own builtins, it does not get the standard library.
 
-The module has only pure builtins. A query that calls only these builtins gives the same result for the same input,
-data and timestamp. `PackageDependenciesTest` fails if the module uses `Builtin.Impure`.
+The module has only pure builtins. A query that calls only these builtins gives the same result for the same input
+and data. `PackageDependenciesTest` fails if the module uses `Builtin.Provided` or `Builtin.Impure`.
 
 ## Public API for other modules
 
-`rego4k-builtins-stdlib-impure`, `rego4k-builtins-re2` and `rego4k-http4k` use a small public API of this module. It is public only so that
+`rego4k-builtins-stdlib-provided`, `rego4k-builtins-stdlib-impure`, `rego4k-builtins-re2` and `rego4k-http4k` use a small public API of this module. It is public only so that
 these modules do not copy code:
 - `regex.RegexEngine`: the engine of the regex builtins.
 - `http.validateHttpRequestOperand`: the check of the request object of `http.send`. `providers.aws.sign_req` also
@@ -75,13 +79,14 @@ these modules do not copy code:
   with the checks of Go's `http.NewRequest`, and the errors of Go's client before a connection. The `http.send` builtins of `rego4k-builtins-stdlib-impure` and
   `rego4k-http4k` use them.
 - `go.net.parseIp` and `go.net.ipString`: Go's IP addresses, for `net.lookup_ip_addr`.
-- `go.zoneinfo.TimeZones` and `time.zonedTimeBuiltins`: the time builtins that read a zone, with the zones that the
-  caller gives.
+- `clockBuiltins`, `time.Clock`, `time.ClockBuiltin` and `go.zoneinfo.TimeZones`: the builtins that read the clock,
+  with the time of the query and the zones that the caller gives.
 - `tokens.jwtSigningBuiltins`: the builtins that sign a JWT, with or without the random signatures.
 
-`zonedTimeBuiltins` and `jwtSigningBuiltins` take a function that makes each builtin. This module makes them with
-`Builtin.Pure`, and `rego4k-builtins-stdlib-impure` makes them with `Builtin.Impure`. Thus the code of these builtins is in
-one place.
+`clockBuiltins` and `jwtSigningBuiltins` take a function that makes each builtin. This module makes them with
+`Builtin.Pure`. `rego4k-builtins-stdlib-provided` makes the builtins that read the clock with `Builtin.Provided`, and
+`rego4k-builtins-stdlib-impure` makes the builtins that sign with `Builtin.Impure`. Thus the code of these builtins is
+in one place.
 
 ## Tests
 
