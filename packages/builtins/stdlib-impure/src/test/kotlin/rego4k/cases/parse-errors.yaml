@@ -398,3 +398,18 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected whitespace token: expected identifier\n\tpackage a.\n\t         ^"
+- note: "parse-errors/after an error of the scanner, a body ends without a note"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if {\\n\\tdata.a.b!c = x\\n}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: illegal ! character\n\tdata.a.b!c = x\n\t        ^"
+- note: "parse-errors/a dollar sign after an expression of a body gives only the error of the scanner"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { x $ }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: illegal $ character\n\tr if { x $ }\n\t         ^"
+- note: "parse-errors/a string without an end after an expression of a body gives only the error of the scanner"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { x `y }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: non-terminated string\n\tr if { x `y }\n\t         ^"

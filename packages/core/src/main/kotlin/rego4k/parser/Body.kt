@@ -39,8 +39,10 @@ internal val Grammar.body: Parser<Body> by parser {
 internal fun Grammar.bodyBefore(end: String): Parser<Body> = Parser { input ->
     body.parse(input)?.also { out ->
         val at = lineSpace.parse(out.nextInput)!!.nextInput.offset
-        // As in OPA, the note is only for the first error of the parse.
-        if (src.getOrNull(at) != '\n' && src.getOrNull(at) != ';' && !src.startsWith(end, at) && !errorKept) note(at, "expected \\n or ; or $end")
+        // As in OPA, the note is only for the first error of the parse. After an error of the scanner, the body ends without an error.
+        if (src.getOrNull(at) != '\n' && src.getOrNull(at) != ';' && !src.startsWith(end, at) && !errorKept) {
+            if (hasScannerError(at)) partEnded(at) else note(at, "expected \\n or ; or $end")
+        }
     }
 }
 

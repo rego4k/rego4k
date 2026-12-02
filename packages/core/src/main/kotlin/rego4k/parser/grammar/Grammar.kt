@@ -49,12 +49,24 @@ internal class Grammar(val file: String, val src: String) {
     private var firstNoteFromPart = false
 
     /**
+     * True if a complete part ends at [furthest], and OPA's parse already has an error there (see [partEnded]).
+     * Then no part failed at [furthest], and OPA adds no error for the part.
+     */
+    private var partEndedAtError = false
+
+    /**
      * True if the parse has an error at [furthest], also if the parse continues. OPA's parser records the error of a part,
      * but the construct that holds the part can continue at the token of the error. Then [furthest] stays, and the
      * constructs that fail at the token add their notes. [keepError] sets this value.
      */
     var errorKept = false
         private set
+
+    /**
+     * True if OPA's scanner gives an error for the token at [offset]. A character that no token starts with is an illegal
+     * token without an error.
+     */
+    fun hasScannerError(offset: Int) = scannerError(src, offset).let { it != null && it != "illegal token" }
 
     /** The number of failures at [furthest]. [noted] uses it to find if a part failed at [furthest]. */
     private var furthestFailures = 0
@@ -149,13 +161,28 @@ internal class Grammar(val file: String, val src: String) {
 
     /** Makes [offset] the [furthest] offset if it is further, and counts a failure there. */
     private fun reach(offset: Int) {
+        advance(offset)
+        if (offset == furthest) furthestFailures++
+    }
+
+    /** Makes [offset] the [furthest] offset if it is further. */
+    private fun advance(offset: Int) {
         if (offset > furthest && !errorKept) {
             furthest = offset
             furthestMessage = null
             furthestExpected = ""
             notes.clear()
+            partEndedAtError = false
         }
-        if (offset == furthest) furthestFailures++
+    }
+
+    /**
+     * Records that a complete part ends before the token at [offset], which has an error of OPA's scanner. OPA's construct
+     * then stops without an error, for example a body: it gives the note `expected \n or ; or }` only for the first error.
+     */
+    fun partEnded(offset: Int) {
+        advance(offset)
+        if (offset == furthest) partEndedAtError = true
     }
 
     /**
@@ -184,7 +211,7 @@ internal class Grammar(val file: String, val src: String) {
      * the [enclosedTerms] that [parse] read, because an output from the cache does not record the failures of its parse again.
      */
     fun <T> speculative(termsFailed: () -> Boolean = { true }, parse: () -> T?): T? {
-        val saved = Failure(furthest, furthestExpected, furthestMessage, notes.toList(), firstNoteFromPart, errorKept)
+        val saved = Failure(furthest, furthestExpected, furthestMessage, notes.toList(), firstNoteFromPart, partEndedAtError, errorKept)
         return parse() ?: null.also {
             if (termsFailed()) enclosedTerms.clear()
             furthest = saved.offset
@@ -193,6 +220,7 @@ internal class Grammar(val file: String, val src: String) {
             notes.clear()
             notes += saved.notes
             firstNoteFromPart = saved.firstNoteFromPart
+            partEndedAtError = saved.partEnded
             errorKept = saved.kept
         }
     }
@@ -204,6 +232,7 @@ internal class Grammar(val file: String, val src: String) {
         val message: String?,
         val notes: List<String>,
         val firstNoteFromPart: Boolean,
+        val partEnded: Boolean,
         val kept: Boolean,
     )
 
@@ -253,7 +282,7 @@ internal class Grammar(val file: String, val src: String) {
             val at = if (errorKept) furthest else maxOf(furthest, out?.nextInput?.offset ?: 0)
             val notes = if (at == furthest) notes.toList() else emptyList()
             // OPA gives an error for the part that failed, unless a note is for it, and an error for each note.
-            val partFailed = notes.isEmpty() || firstNoteFromPart
+            val partFailed = (notes.isEmpty() && !partEndedAtError) || firstNoteFromPart
             scannerError(src, at)?.let { message ->
                 // After an error of OPA's scanner, the token is illegal. Each error of the parser is "illegal token".
                 // A character that no token starts with is an illegal token without an error of the scanner.
