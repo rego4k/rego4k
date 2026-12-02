@@ -99,8 +99,26 @@ internal suspend fun unify2(env: TypeEnv, a: Term, ta: Type?, b: Term, tb: Type?
     return false
 }
 
+/**
+ * Unifies the parts [x] and [y] of two composite terms, as [unify2] with their types does. If the types of both parts
+ * are nil and [x] is an array, [unify2] unifies the items of the arrays, and does not use the types. Then the function
+ * does not compute them. Thus the unification of a deep pattern does not compute the types of the levels below each
+ * level again.
+ */
+private suspend fun unify2Parts(env: TypeEnv, x: Term, y: Term): Boolean =
+    if (x is ArrayTerm && nilType(env, x) && nilType(env, y)) unify2Array(env, x, y) else unify2(env, x, env.type(x), y, env.type(y))
+
+/**
+ * Returns `isNil(env.type(t))`. The type of an array is nil if the type of one of its items is nil. Thus the function
+ * stops at the first item whose type is nil, and does not compute the types of the items after it.
+ */
+private suspend fun nilType(env: TypeEnv, t: Term): Boolean {
+    checkpoint()
+    return if (t is ArrayTerm) t.items.any { nilType(env, it) } else isNil(env.type(t))
+}
+
 private suspend fun unify2Array(env: TypeEnv, a: ArrayTerm, b: Term): Boolean = when (b) {
-    is ArrayTerm -> a.items.size == b.items.size && a.items.zip(b.items).all { (x, y) -> unify2(env, x, env.type(x), y, env.type(y)) }
+    is ArrayTerm -> a.items.size == b.items.size && a.items.zip(b.items).all { (x, y) -> unify2Parts(env, x, y) }
     is Var -> unify1(env, a, Type.ANY, false) && unify1(env, b, env.type(a), false)
     else -> false
 }
@@ -109,7 +127,7 @@ private suspend fun unify2Object(env: TypeEnv, a: ObjectTerm, b: Term): Boolean 
     is ObjectTerm -> {
         val bm = b.entries.toMap()
         val common = a.entries.mapNotNull { (k, v) -> bm[k]?.let { v to it } }
-        a.entries.size == b.entries.size && b.entries.size == common.size && common.all { (x, y) -> unify2(env, x, env.type(x), y, env.type(y)) }
+        a.entries.size == b.entries.size && b.entries.size == common.size && common.all { (x, y) -> unify2Parts(env, x, y) }
     }
     is Var -> unify1(env, a, Type.ANY, false) && unify1(env, b, env.type(a), false)
     else -> false
