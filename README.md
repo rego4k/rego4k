@@ -21,10 +21,18 @@ OPA is the standard engine for Rego, and it is written in Go. A JVM application 
 
 rego4k is a third choice: a library that evaluates Rego in the same process, with the same results as OPA.
 
-**A small attack surface.** The OPA binary includes a large tree of Go modules, and each of them can cause a CVE
-alert in the image of the application. rego4k keeps its dependencies to a minimum, so that it causes few alerts:
+**A small attack surface.** The OPA 1.23.0 binary holds 84 Go modules (`go version -m opa` lists them), for example
+gRPC, Protocol Buffers, about 30 OpenTelemetry modules, ORAS and Prometheus, and the Go standard library. A CVE in any of
+them is a CVE alert in the image of the application. For example,
+[CVE-2022-41717](https://nvd.nist.gov/vuln/detail/CVE-2022-41717) is in `golang.org/x/net`, and OPA
+[v0.47.2](https://github.com/open-policy-agent/opa/releases/tag/v0.47.2) was a release only to update that module. OPA
+has CVEs of its own too, for example [CVE-2025-46569](https://nvd.nist.gov/vuln/detail/CVE-2025-46569) in its server
+and [CVE-2024-8260](https://nvd.nist.gov/vuln/detail/CVE-2024-8260) on Windows. rego4k keeps its dependencies to a
+minimum, so that it causes few alerts:
 - `rego4k-core` depends only on [parser4k](https://github.com/fork-handles/forkhandles) (with its `tuples4k`) and the
-  Kotlin standard library. These have no other dependencies.
+  Kotlin standard library. parser4k and tuples4k are small and simple: together about 1070 lines of Kotlin in 24
+  files (about 800 lines of code; most of tuples4k is generated tuple types), with no other dependencies. You can read
+  all of it in an hour.
 - OPA's standard library (`rego4k-builtins-stdlib-pure` and `rego4k-builtins-stdlib-impure`), bundles, bundle signing
   and signed decisions add no external dependency. They use the JDK, for example for the cryptography.
 - Each module that needs an external dependency is a module that you choose:
