@@ -12,6 +12,31 @@ val input = Jackson.toValue(Jackson.parse(requestBody))        // rego4k-http4k
 val allowed = policy.eval("data.authz.allow", input) == Bool.TRUE
 ```
 
+## What rego4k gives a Kotlin codebase that OPA does not
+
+- **One process.** The policy runs in the JVM of the application, with no server, no network call and no extra
+  deployment. A test of a policy is a plain unit test.
+- **A debugger for policies.** [`rego4k-debugger`](packages/debugger/README.md) steps through the Rego in the browser,
+  shows the part of the input that each step reads, and shows the output document as the rules make it.
+- **The AST in Kotlin.** The parser and the compiler give typed Kotlin data. An application can do its own static
+  analysis of a policy, and [`rego4k-lsp`](packages/lsp/README.md) is a language server that is built on it.
+- **Tree shaking.** `Bundle.shake` keeps only the rules that an entrypoint can reach, and lists the builtins that they
+  call. Then an engine gets only those builtins.
+- **Results that can be reproduced.** Each builtin is `Builtin.Pure` or `Builtin.Impure`. The timestamp of a query
+  comes from an `InstantSource`, and a pure `Rego` rejects each impure builtin. See
+  [A query result can be reproduced](#a-query-result-can-be-reproduced).
+- **Signed decisions.** [`rego4k-decisions`](packages/decisions/README.md) signs the output of a query with the hashes
+  of the policy, the input and the data, as an in-toto statement that cosign can verify. A verifier can evaluate the
+  query again at the same timestamp.
+- **`http.send` in memory.** [`rego4k-http4k`](packages/http4k/README.md) sends each request to an http4k
+  `HttpHandler`. A test gives an in-memory handler, and production gives a client with its own filters.
+- **Deterministic bundles.** A bundle written by rego4k always has the same bytes. `Bundle.hash` can leave out the
+  revision, so that a deployment changes only when the behaviour can change.
+- **Small dependencies.** The core has no YAML, regex engine or HTTP library. An application adds only the modules
+  that it needs, for example `rego4k-builtins-yaml` or `rego4k-builtins-re2`.
+- **No limits from the stack.** A long body, a deep rule chain or a deep document does not overflow the stack, and
+  rego4k has no limit on the depth of JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
+
 ## Why rego4k exists
 
 OPA is the standard engine for Rego, and it is written in Go. A JVM application has these choices to use it:
