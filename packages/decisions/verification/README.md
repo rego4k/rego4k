@@ -76,6 +76,22 @@ statement is the input. The predicate is the decision:
 - `calledImpureBuiltin`: true if the query called an impure builtin (see "A builtin is pure, provided or impure" in the
   [README](../../../README.md)). Nobody can reproduce such an output.
 
+## The signature covers the provided values
+
+The signer sets the provided values, so the caller does not know them before the query. Thus the decision must prove
+them, as it proves the output. `provided` is in the predicate, and the predicate is in the payload. The DSSE signature
+covers all the bytes of the payload and its type (the PAE). Thus a changed `time`, `zoneData`, `localZone` or
+`runtime`, and a removed or an added key, make the verification fail. `DecisionTest` in `rego4k-decisions-signing`
+changes and removes each key, and the verification fails each time.
+
+We do not add a digest of the provided values to the subject or to the predicate. We decided this for these reasons:
+- A digest adds a proof only for a verifier that checks the digest without the payload. No verifier does this. A
+  verifier must read the payload to get the provided values, and the signature already covers the payload.
+- The subject is the artifact that the decision is about: the input. cosign compares the digest of a subject with a
+  file that the caller has. The caller has no file of the provided values. It gets them from the decision.
+- `policy` and `data` are digests because the bundle and the data are large, and can be secret. The provided values
+  are small, and a verifier needs their values, not a digest, to reproduce the decision.
+
 ## The version of the predicate
 
 The predicate type ends with the version of the format. Version 2 added `provided`. A verifier of version 2 rejects a

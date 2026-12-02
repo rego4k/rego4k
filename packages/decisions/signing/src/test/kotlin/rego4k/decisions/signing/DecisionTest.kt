@@ -12,6 +12,7 @@ import rego4k.builtins.contexts.ZoneData
 import rego4k.bundles.Bundle
 import rego4k.decisions.*
 import rego4k.decisions.bundles.BundleName
+import rego4k.decisions.encodings.ProvidedJson
 import rego4k.decisions.envelopes.Envelope
 import rego4k.decisions.errors.DecisionException
 import rego4k.encodings.JsonReader
@@ -41,6 +42,7 @@ class DecisionTest {
                 hour := floor(time.now_ns() / 3600000000000) % 24
                 paris := time.clock([time.now_ns(), "Europe/Paris"])[0]
                 local := [time.clock([0, "Local"])[0], opa.runtime()]
+                now_local := [time.clock([time.now_ns(), "Local"])[0], opa.runtime()]
                 ticket := rand.intn("ticket", 1000)
             """.trimIndent().toByteArray(),
             "data.json" to """{"admins": ["alice"]}""".toByteArray(),
@@ -163,6 +165,29 @@ class DecisionTest {
             Envelope(e.payloadType, statement.toByteArray(), e.signatures).json()
         }
         assertThrows<DecisionException> { verifier.verify(input) }
+    }
+
+    @Test
+    fun `the signature covers each provided value, and the verified decision gives the values that the query read`() {
+        val signed = signer.sign(Query.Entrypoint("authz/now_local"), alice, data, null)
+        val decision = verifier.verify(signed.envelope)
+        assertEquals(ProvidedValues(timestamp, ZoneData.version, tokyo, runtime), decision.provided)
+        decision.reproduce(bundle, rego, alice, data)
+        // The test writes the changed payload with JsonWriter. With no change, the signature still verifies.
+        assertEquals(decision, verifier.verify(changed(signed) { it }))
+        val provided = ProvidedJson.write(decision.provided)
+        val changes = mapOf(
+            "time" to Str("2026-12-01T11:00:00Z"),
+            "zoneData" to Str("2020a"),
+            "localZone" to Str("Europe/Paris"),
+            "runtime" to Obj.of("version" to Str("other")),
+        )
+        for ((name, value) in changes) {
+            for (change in listOf(provided.with(Str(name), value), provided.without(Str(name)))) {
+                val e = assertThrows<DecisionException> { verifier.verify(changed(signed) { it.with(Str("provided"), change) }) }
+                assertEquals("no signature of the envelope verifies: the signature does not verify with the key decisions", e.message, name)
+            }
+        }
     }
 
     @Test
