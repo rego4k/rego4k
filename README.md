@@ -36,10 +36,13 @@ alert in the image of the application. rego4k keeps its dependencies to a minimu
     uses Go's RE2, so re2j gives OPA's regex syntax and results, and a time that grows linearly with the input.
     Without it, `Builtins.stdlib` uses `java.util.regex`, which differs from RE2 (see
     [Regex with `java.util.regex`](#regex-with-javautilregex)).
-  - `rego4k-http4k` and `rego4k-debugger`: [http4k](https://www.http4k.org), an HTTP toolkit. We chose http4k
-    because it has few dependencies and a very good record of CVEs.
-  - `rego4k-lsp`: [lsp4j](https://github.com/eclipse-lsp4j/lsp4j), the Java implementation of the Language Server
-    Protocol.
+  - `rego4k-http4k`, `rego4k-server` and `rego4k-debugger`: [http4k](https://www.http4k.org), an HTTP toolkit for
+    Kotlin. `rego4k-http4k` converts the JSON of http4k to values, and sends `http.send` to an `HttpHandler`. The
+    decision server and the debugger are web servers. We chose http4k because it has few dependencies and a very good
+    record of CVEs.
+  - `rego4k-lsp`: [lsp4j](https://github.com/eclipse-lsp4j/lsp4j), the Eclipse implementation of the Language Server
+    Protocol for Java. It reads and writes the JSON-RPC messages between the editor and the language server, so that
+    rego4k-lsp holds only the Rego part.
 
 But the main reason is a different one. We want to see how a policy makes its decision: to step through the Rego,
 and to see which part of the input each step examines. OPA's evaluator is not built for that. An engine that we
