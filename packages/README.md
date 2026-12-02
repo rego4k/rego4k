@@ -2,18 +2,221 @@
 
 The modules of the rego4k library. Each directory with a `build.gradle.kts` is one module, and it is published as
 `rego4k-<path>`, with `-` between the parts of its path. The modules that check the library (the fuzz gate, the
-benchmark, mutation testing) are in `verification/`, not here.
-
-The bounded contexts:
-- [`core`](core/README.md): the Rego engine. It parses, compiles and evaluates Rego, and it holds the API of values and
-  builtins. It has no builtins of its own and few dependencies.
-- [`builtins`](builtins/README.md): the builtins of OPA's library, divided by kind and by dependency.
-- [`bundles`](bundles/README.md): OPA bundles: read, write, shake, hash, sign and verify.
-- [`signing`](signing/README.md): the cryptography that bundle signing and decision signing share.
-- [`decisions`](decisions/README.md): signed decisions, which a reader can verify and reproduce.
-- [`http4k`](http4k/README.md): rego4k and http4k: JSON at the edge, and `http.send` on an `HttpHandler`.
-- [`lsp`](lsp/README.md): a language server for Rego.
-- [`debugger`](debugger/README.md): a policy debugger in the browser.
+benchmark, mutation testing) are in `verification/`, not here. The directories [`builtins`](builtins/README.md),
+[`bundles`](bundles/README.md) and [`decisions`](decisions/README.md) are groups of modules. Their READMEs tell why
+the modules of the group are separate.
 
 A module depends only on the modules that it needs, so that an application gets only the code and the dependencies
 that it uses.
+
+## The tree of packages
+
+This tree shows each module and the Kotlin packages of its main source set. Each line tells what a package holds. Read
+it in this order:
+1. Read the link above a tree. It names the module and goes to the README of the module.
+2. Read the tree. A name below a parent continues the name of the parent: `ast` below `rego4k` is `rego4k.ast`.
+
+In each tree, a package usually comes before the packages that it uses. Thus the dependencies go from the top of a
+module down. The `PackageDependenciesTest` of each module checks the rules of its dependencies. The README of `core`
+shows the layers of `core` as a graph.
+
+[`core`](core/README.md): the Rego engine. It parses, compiles and evaluates Rego, with no builtins of its own.
+```text
+rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileName` and `MetadataBlocks`
+├── evaluator               `Evaluator` and `QueryResult`: bodies, terms, calls, unification and `with` modifiers
+│   ├── rules               The values of complete rules, partial rules and functions, and the early exit
+│   │   └── indexes         OPA's rule index: a trie that selects the candidate rules for the input
+│   │       └── conditions  The conditions of the rule index: equalities, memberships, globs, `and` and `or`
+│   ├── documents           The base and virtual documents of `data`, the walk of refs and the lazy `with` values
+│   ├── contexts            The context of an evaluation: bindings, caches, `with` overrides and the query state
+│   └── tracers             `Tracer` and `TraceEvent`: each step of an evaluation, as OPA's trace shows it
+├── compiler                `Compiler`, the globals of each package, the metadata of rules and the query rewrite
+│   ├── resolution          The resolution of names: a global becomes its ref, and a local gets a unique name
+│   ├── checks              OPA's compile checks: calls, local vars, recursion, rule conflicts and `with` targets
+│   │   └── safevars        OPA's safety check of vars, with the rewrites before it and the checks of `print`
+│   ├── safety              The order of a body for safety: an expression after the expressions that bind its vars
+│   ├── typecheck           The type checker: the types of rules, refs, calls and unifications
+│   │   └── errors          The type errors, with OPA's messages and OPA's elided types
+│   └── compiled            The output of the compiler: `CompiledPolicy` with its rule tree, and `CompiledQuery`
+├── parser                  The parsers of a module: package, imports, rules, heads, bodies and `with` modifiers
+│   ├── exprkinds           The parsers of the kinds of expressions: `some`, `every`, `and`, `or` and `not`
+│   ├── terms               The parsers of terms: scalars, refs, calls, collections, comprehensions and operators
+│   └── grammar             `RegoParser`, the state of one parse, the lexical rules and the `# METADATA` blocks
+├── builtins                `Builtin` and `Builtins`: the API of builtins, with their contexts and their errors
+├── errors                  `RegoException`: an error with an OPA error code
+├── types                   The types of values, as OPA's type checker sees them
+├── ast                     The nodes of a parsed module: `Module`, `Import`, `Rule`, `Head`, `Expr` and `With`
+│   ├── annotations         `Annotation`: the content of a `# METADATA` block
+│   ├── exprkinds           The kinds of expressions: a term, `not`, `some`, `every`, `and`, `or` and a block
+│   ├── terms               The terms: scalars, vars, refs, calls, collections, comprehensions and templates
+│   ├── sources             The places in the source text: `Location`, `Span` and `Comment`
+│   └── traversals          The walks of the AST: nodes, vars, scopes, equality and the order of terms
+├── encodings               `JsonReader` and `JsonWriter`, with the results of Go's `encoding/json`
+├── values                  The Rego values: `Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj` and `SetV`
+└── trampolines             `Trampoline`: it moves a deep recursion from the stack of the JVM to the heap
+```
+
+[`builtins/stdlib-pure`](builtins/stdlib-pure/README.md): the pure builtins of OPA's library.
+```text
+rego4k.stdlib               `Builtins.stdlib`, and `Builtins.regex` for the builtins with a different regex engine
+├── comparisons             `==`, `!=`, `<`, `<=`, `>` and `>=`, in the order of Rego values
+├── numbers                 Arithmetic, rounding, ranges and OPA's limit on a number from a string
+├── aggregates              `count`, `sum`, `product`, `max`, `min`, `sort` and the `in` operator
+├── arrays                  `array.concat`, `array.slice`, `array.reverse` and `array.flatten`
+├── sets                    `&`, `|`, `intersection` and `union`
+├── objects                 `object.*`, `json.filter`, `json.remove`, `json.patch` and JSON Schema
+├── strings                 `concat`, `split`, `sprintf` and `strings.*`, on bytes or on runes as in Go
+├── regex                   `regex.*`, the `RegexEngine` interface and `java.util.regex` as the default engine
+├── globs                   `glob.match` and `glob.quote_meta`, with the glob patterns of gobwas/glob
+├── bits                    `bits.and`, `bits.or`, `bits.xor`, `bits.negate`, `bits.lsh` and `bits.rsh`
+├── conversions             `to_number`
+├── units                   `units.parse` and `units.parse_bytes`
+├── types                   `type_name`, `is_number`, `is_string` and the other `is_` builtins
+├── encodings               The base64, hex, URL query and JSON builtins, with Go's base64 decoder
+├── tokens                  `io.jwt.*`: they decode, verify and sign JSON Web Tokens
+├── time                    `time.*`, with Go's time layouts and the zones of a `TimeZones`
+├── cryptography            `crypto.*`: hashes, HMACs, X.509 certificates and private keys
+├── graphs                  `walk`, `graph.reachable` and `graph.reachable_paths`
+├── graphql                 `graphql.*`, as gqlparser, the GraphQL library of OPA, gives them
+│   ├── validation          The validator of query documents: the walker, its events and `Rule`
+│   │   └── rules           gqlparser's default rules, which OPA uses
+│   │       ├── arguments   The rules for arguments: known names, unique names and required arguments
+│   │       ├── directives  The rules for directives: known directives, and one directive at each location
+│   │       ├── fields      The rules for fields: fields of the type, leaf fields and the introspection depth
+│   │       ├── fragments   The rules for fragments: known, unique, used and possible fragments, and no cycles
+│   │       ├── operations  The rules for operations: a known root type, unique names and subscriptions
+│   │       ├── overlaps    The rule that fields with the same response name must merge
+│   │       ├── types       The rule that the schema must define each type of a document
+│   │       ├── values      The rules for values: the correct type, and unique names of input fields
+│   │       └── variables   The rules for variables: defined, used, unique and in allowed positions
+│   ├── schema              `Schema` and gqlparser's prelude of built-in types and directives
+│   │   └── validation      The checks that make a `Schema` from a schema document
+│   ├── parser              The lexer and the parser of query documents and schema documents
+│   ├── objects             The AST objects of OPA: the JSON form of the documents, in the two directions
+│   ├── errors              `GraphQLError`: an error with gqlparser's message and positions
+│   └── ast                 The nodes of query and schema documents: definitions, selections, types and values
+├── providers               `providers.aws.sign_req`, with AWS Signature Version 4
+├── net                     The IP address and CIDR builtins, with the semantics of Go's `net` package
+├── uri                     `uri.parse` and `uri.is_valid`
+├── uuid                    `uuid.parse`
+├── semver                  `semver.is_valid` and `semver.compare`
+├── rego                    `rego.parse_module` with OPA's AST JSON, and the fallbacks of `rego.metadata.*`
+├── tracing                 `trace`, which has no effect
+├── http                    The check of the request object of `http.send`, for the modules that send requests
+├── keys                    PEM keys, JWKs as jwx reads them, and the keys of Go, for tokens and X.509
+├── go                      Ports of Go: `big.Float`, `fmt`, `strconv`, `text/template`, `time` and `net/url`
+│   ├── x509                Ports of crypto/x509: names, public keys, algorithms and certificate requests
+│   │   └── certificates    Certificates as crypto/x509 parses them, with their extensions and policies
+│   ├── asn1                A port of Go's `encoding/asn1`: a DER reader, fields, strings and times
+│   ├── net                 IP addresses as Go's `net` package parses them
+│   ├── fastjson            A port of the parser of valyala/fastjson, which the JWT library of OPA uses
+│   ├── globintersection    A port of glob-intersection, for `regex.globs_match`
+│   └── zoneinfo            `TimeZones`, and the zones that need no time zone data: UTC and fixed offsets
+└── codepoints              The code points of a string, to count and index a string as OPA does
+```
+
+[`builtins/stdlib-impure`](builtins/stdlib-impure/README.md): the impure builtins of OPA's library.
+```text
+rego4k.impure               `Builtins.impure`: the impure builtins, in the order of the OPA policy reference
+├── numbers                 `rand.intn`
+├── tokens                  `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`, also with `ES*` and `PS*`
+├── time                    The time builtins that read a zone, with the time zone data of the host
+├── http                    `http.send`, with `java.net.http`
+├── net                     `net.lookup_ip_addr`, with the DNS of the host
+├── uuid                    `uuid.rfc4122`
+├── opa                     `opa.runtime`, which gives an empty object
+└── go.zoneinfo             The time zone data: the zones of the JVM, `Local` and Go's zone abbreviations
+```
+
+[`builtins/yaml`](builtins/yaml/README.md): the `yaml.*` builtins, with snakeyaml.
+```text
+rego4k.yaml                 `Builtins.yaml`: `yaml.unmarshal`, `yaml.marshal` and `yaml.is_valid`
+├── encoding                The YAML text of a value, as go-yaml's encoder writes it
+├── decoding                The Go value of a document, as go-yaml decodes it, and its JSON value as OPA gives it
+├── nodes                   The node tree of a YAML document, with the checks and the errors of libyaml
+├── scalars                 The tags and the values of scalars, and the YAML timestamps
+└── golang                  `GoValue`, and Go's text of floats and of values in Go syntax
+```
+
+[`builtins/re2`](builtins/re2/README.md): the builtins that compile a regex, with RE2.
+```text
+rego4k.re2                  `Builtins.re2`: the regex builtins with re2j, and the limits of Go's regex parser
+```
+
+[`bundles/core`](bundles/core/README.md): OPA bundles: read, write, shake and hash.
+```text
+rego4k.bundles              `Bundle`: the modules, the data files and the manifest of one deployment
+├── shaking                 `Bundle.shake`: a bundle with only the rules and the data that the entrypoints reach
+│   ├── modules             The source text of a module with only the kept rules and their `# METADATA` blocks
+│   └── datafiles           A data file with only the kept data, as JSON or YAML
+├── hashing                 `Bundle.hash`: the SHA-256 hash of the files of a bundle
+├── files                   The files of a bundle: data files, the manifest, the roots and `policy.wasm`
+├── archives                The stored form of a bundle: a `.tar.gz` file or a directory
+├── gojson                  JSON as Go's `encoding/json` reads it into a struct
+└── errors                  `BundleException`
+```
+
+[`bundles/signing`](bundles/signing/README.md): sign and verify a bundle, as OPA does.
+```text
+rego4k.bundles.signing      `SignedBundle.read` and `Bundle.writeSigned`: verify and sign a bundle
+├── jwt                     OPA's default signer and verifier: one JWT in `.signatures.json`
+├── config                  The options of OPA: `SigningConfig`, `VerificationConfig`, keys and plugins
+└── files                   The digest of each file, the hash algorithms and the patterns of `exclude_files`
+```
+
+[`signing`](signing/README.md): the cryptography that bundle signing and decision signing share.
+```text
+rego4k.signing.jws          `Jws`: a JWS in compact form
+rego4k.signing.algorithms   `SignatureAlgorithm`: the 13 JWS algorithms of OPA, and the forms of ECDSA signatures
+rego4k.signing.keys         The PEM keys that OPA reads, and a minimal DER reader and writer
+rego4k.signing.encodings    `CanonicalJson`: the JSON form that the digest of a structured file uses
+rego4k.signing.errors       `SigningException`
+```
+
+[`decisions/verification`](decisions/verification/README.md): verify a signed decision, with no engine.
+```text
+rego4k.decisions            `Decision`, `DecisionVerifier`, `Trust`, `Key`, `Principal` and `Query`
+├── certificates            `CertificateChain`: the certificate of a key, then the certificates of its authorities
+├── envelopes               `Envelope`: a DSSE envelope that signs a payload
+├── statements              `Statement`: an in-toto Statement v1 about subjects with SHA-256 digests
+└── errors                  `DecisionException`
+```
+
+[`decisions/signing`](decisions/signing/README.md): sign a decision, and reproduce it.
+```text
+rego4k.decisions.signing    `DecisionSigner`, `SigningKey`, `SignedDecision` and `Decision.reproduce`
+```
+
+[`server`](server/README.md): a decision server with OPA's REST API and signed decisions.
+```text
+rego4k.server               `DecisionServer`, an http4k server of the policy of a bundle, and `main`
+├── policies                `HostedPolicy`: the compiled policy and the data of the bundle, and the signer
+└── api                     OPA's REST API: the request bodies, the responses and `ApiError`
+```
+
+[`http4k`](http4k/README.md): rego4k and http4k.
+```text
+rego4k.http4k               `Builtins.httpSend` on an `HttpHandler`, and the values of http4k JSON nodes
+├── send                    `http.send` as OPA does it: the request, retries, redirects, the cache and errors
+└── go                      Ports of Go for `http.send`: durations, headers, media types, `fmt` and `strconv`
+```
+
+[`lsp`](lsp/README.md): a language server for Rego.
+```text
+rego4k.lsp                  `RegoLanguageServer`, its services for text documents and the workspace, and `main`
+├── hovers                  The hover text of a name: a local var, a path in `data` or a builtin
+├── outlines                The outline of a file: its package, its rules and its functions
+├── indexes                 `Index`: the definitions and the occurrences of the names of all the modules
+├── resolution              The names of one module: definitions, occurrences, targets and scopes
+├── diagnostics             The errors of the parser and the compiler for each file, and `Debouncer`
+└── workspaces              `Workspace`: the Rego files by URI, with their text and their parse
+```
+
+[`debugger`](debugger/README.md): a policy debugger in the browser.
+```text
+rego4k.debugger             `main`: it starts the debugger with the builtins of OPA
+├── server                  `Debugger`: the HTTP server of the page and of the JSON API
+├── sessions                `Session`: one evaluation that pauses at each step or at a breakpoint
+├── recordings              `Recording` and `Snapshot`: the state of an evaluation, from its trace events
+└── pages                   The page of the debugger: `index.html`, `debugger.css` and `debugger.js`
+```
