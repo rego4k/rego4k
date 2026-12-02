@@ -77,8 +77,15 @@ data class Bundle(
     /**
      * Parses and compiles the modules with [rego]. If the package of a module is not under a root of the manifest,
      * this function throws a [BundleException].
+     *
+     * If [rego] has a cache, this function gives the modules to `Rego.compile`. Thus the key of a bundle is the key of its
+     * modules: the data files, the manifest and the wasm modules do not change the compiled policy. The function parses
+     * the modules each time to check their packages, also on a hit. On a miss, `Rego.compile` parses them again.
      */
-    fun compile(rego: Rego): Rego.Policy = rego.compileModules(parse(rego).values.toList())
+    fun compile(rego: Rego): Rego.Policy {
+        val parsed = parse(rego)
+        return if (rego.cache == null) rego.compileModules(parsed.values.toList()) else rego.compile(modules)
+    }
 
     /** Parses each module, and checks that its package is under a root of the manifest. */
     internal fun parse(rego: Rego): Map<RegoFileName, Module> = modules.mapValues { (name, file) ->

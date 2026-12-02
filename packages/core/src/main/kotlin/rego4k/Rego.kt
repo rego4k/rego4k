@@ -67,7 +67,8 @@ class Rego(
     val localZone: ZoneId = ZoneId.systemDefault(),
     val runtime: Value = Obj.EMPTY,
     pure: Boolean = false,
-    private val cache: RegoCache? = null,
+    /** The cache of compiled policies, or null if each compile is new. */
+    val cache: RegoCache? = null,
 ) {
 
     /**

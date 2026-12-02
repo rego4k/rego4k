@@ -10,12 +10,14 @@ import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import rego4k.Rego
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
+import rego4k.caches.RegoCache
 import rego4k.bundles.archives.BundleArchive
 import rego4k.bundles.errors.BundleException
 import rego4k.bundles.files.DataFileName
@@ -32,6 +34,18 @@ class BundleTest {
     private fun bytes(bundle: Bundle) = ByteArrayOutputStream().also { bundle.write(it) }.toByteArray()
     private fun allowed(bundle: Bundle, user: String) =
         rego.compile(bundle.modules).eval("data.authz.allow", Obj.of("user" to Str(user)), bundle.data(rego))
+
+    @Test
+    fun `a bundle with the modules of a cached policy gets it, and its roots are checked`() {
+        val cache = RegoCache()
+        val cached = Rego(Builtins.stdlib, cache = cache)
+        val module = "p.rego" to "package p\n\nx := 1\n"
+        val first = bundleOf(mapOf(module, ".manifest" to """{"roots": ["p"]}""")).compile(cached)
+        val second = bundleOf(mapOf(module, "data.json" to "{}")).compile(cached)
+        assertSame(first.compiled, second.compiled)
+        assertEquals(1L, cache.statistics.hits)
+        assertThrows<BundleException> { bundleOf(mapOf(module, ".manifest" to """{"roots": ["q"]}""")).compile(cached) }
+    }
 
     @Test
     fun `reads a bundle that opa build wrote`() {
