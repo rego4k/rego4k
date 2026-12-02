@@ -53,7 +53,7 @@ internal suspend fun Evaluator.partialValue(node: RuleNode, prefix: List<Value>,
 /** Evaluates the partial rules of [node] for the [keys] of a ref, and builds their value. See [partialValue]. */
 private suspend fun Evaluator.evalPartialRules(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
     val rules = ruleIndexes.nodeRules(node)
-    val builder = PartialDocBuilder(ruleName(prefix), isSet = rules.all { it.rule.kind == RuleKind.MULTI && it.ref.isEmpty() })
+    val builder = PartialDocBuilder(prefix, isSet = rules.all { it.rule.kind == RuleKind.MULTI && it.ref.isEmpty() })
     val candidates = candidates(node, null, ctx)
     if (tracing != null) traceIndex(tracing, node, prefix, candidates)
     for (r in candidates.map { rules[it.group] }) {

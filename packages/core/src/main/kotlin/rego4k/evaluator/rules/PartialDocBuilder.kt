@@ -14,7 +14,8 @@ import rego4k.values.Value
 private typealias DocTree = Any
 
 /**
- * Builds the value of the partial rules at one node from their solutions. The rule [name] is for error messages.
+ * Builds the value of the partial rules at the data path [prefix] from their solutions. The [prefix] gives the name of
+ * the rule in the error messages (see [ruleName]). Only an error needs the name, so the builder makes it only then.
  * If [isSet] is true, the rules are `contains` rules with no suffix, and the value is a set. If not, the value is an object.
  *
  * ```rego
@@ -24,7 +25,7 @@ private typealias DocTree = Any
  * t[k] contains 1 if k := "x"            # add(["x"], 1). The value is {"x": {1}}
  * ```
  */
-internal class PartialDocBuilder(private val name: String, private val isSet: Boolean) {
+internal class PartialDocBuilder(private val prefix: List<Value>, private val isSet: Boolean) {
     private val root = LinkedHashMap<Value, DocTree>()
     private val setRoot = LinkedHashSet<Value>()
 
@@ -40,13 +41,13 @@ internal class PartialDocBuilder(private val name: String, private val isSet: Bo
             m = when (existing) {
                 null -> LinkedHashMap<Value, DocTree>().also { m[path[i]] = it }
                 is LinkedHashMap<*, *> -> existing as LinkedHashMap<Value, DocTree>
-                else -> throw RegoException.conflict(null, "rule $name produced conflicting values")
+                else -> throw conflict()
             }
         }
         val last = path.last()
         val prev = m[last]
         if (prev == null) m[last] = value
-        else if (prev != value) throw RegoException.conflict(null, if (path.size == 1) "object keys must be unique" else "rule $name produced conflicting values")
+        else if (prev != value) throw RegoException.conflict(null, if (path.size == 1) "object keys must be unique" else conflictMessage())
     }
 
     /**
@@ -59,12 +60,16 @@ internal class PartialDocBuilder(private val name: String, private val isSet: Bo
         var m = root
         for (i in 0 until path.size - 1) {
             m = m.getOrPut(path[i]) { LinkedHashMap<Value, DocTree>() } as? LinkedHashMap<Value, DocTree>
-                ?: throw RegoException.conflict(null, "rule $name produced conflicting values")
+                ?: throw conflict()
         }
         val s = m.getOrPut(path.last()) { LinkedHashSet<Value>() } as? MutableSet<Value>
-            ?: throw RegoException.conflict(null, "rule $name produced conflicting values")
+            ?: throw conflict()
         s += member
     }
+
+    private fun conflictMessage() = "rule ${ruleName(prefix)} produced conflicting values"
+
+    private fun conflict() = RegoException.conflict(null, conflictMessage())
 
     /** The value that the rules made: an empty set or object if they gave no solution. */
     fun value(): Value = if (isSet) SetV(setRoot) else freeze(root)
