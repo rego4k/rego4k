@@ -13,3 +13,35 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "crypto.x509.parse_certificates: illegal base64 data at input byte 2"
+- note: "crypto.x509.parse_rsa_private_key/an empty text is an error"
+  query: "x := crypto.x509.parse_rsa_private_key(input.k)"
+  input: {"k": ""}
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "crypto.x509.parse_rsa_private_key: input PEM data was empty"
+- note: "crypto.x509.parse_rsa_private_key/a text that is not PEM must be base64"
+  query: "x := crypto.x509.parse_rsa_private_key(input.k)"
+  input: {"k": "x"}
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "crypto.x509.parse_rsa_private_key: illegal base64 data at input byte 0"
+- note: "crypto.x509.parse_rsa_private_key/a text without a key gives null"
+  query: "x := crypto.x509.parse_rsa_private_key(input.k)"
+  input: {"k": "YQ=="}
+  strict_error: true
+  want_result: [{"x":null}]
+- note: "crypto.x509.parse_rsa_private_key/the JWK of an EC key has coordinates of the size of the curve"
+  query: "x := crypto.x509.parse_rsa_private_key(input.k)"
+  input: {"k": "-----BEGIN EC PRIVATE KEY-----\nMIHcAgEBBEIAJy5zSI63HMYELaQtNowsnIdKpcWoGpei2K4A+FPf1HmHAxIcs49P\niDCDQqn+h4OHZoKXYtgmsKs0yaWCKdZTp1egBwYFK4EEACOhgYkDgYYABAEx54S+\nLnGvq6R4r2x+Lmml5JHMvjRU/tX7AurE1X9Z32DJ8C36FMlw9nUHl1OXpwMlXmxX\ngtVP+xDAi5alkDKA0wHUE0AIlgW8gW2vJzTuGzLAm/dQlWqdKjZl2svEfK9Im+fb\n7RIBcmsyhUFW2AtpQRv5VA+YtlFbV02Jg5CNimDw2w==\n-----END EC PRIVATE KEY-----\n"}
+  strict_error: true
+  want_result: [{"x":{"crv":"P-521","d":"ACcuc0iOtxzGBC2kLTaMLJyHSqXFqBqXotiuAPhT39R5hwMSHLOPT4gwg0Kp_oeDh2aCl2LYJrCrNMmlginWU6dX","kty":"EC","x":"ATHnhL4uca-rpHivbH4uaaXkkcy-NFT-1fsC6sTVf1nfYMnwLfoUyXD2dQeXU5enAyVebFeC1U_7EMCLlqWQMoDT","y":"AdQTQAiWBbyBba8nNO4bMsCb91CVap0qNmXay8R8r0ib59vtEgFyazKFQVbYC2lBG_lUD5i2UVtXTYmDkI2KYPDb"}}]
+- note: "crypto.x509.parse_rsa_private_key/the JWK of an Ed25519 key"
+  query: "x := crypto.x509.parse_rsa_private_key(input.k)"
+  input: {"k": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIJLpUtJzwMTydAVvLU1iP+XyxafUzlAKQbxT08T+pBMv\n-----END PRIVATE KEY-----\n"}
+  strict_error: true
+  want_result: [{"x":{"crv":"Ed25519","d":"kulS0nPAxPJ0BW8tTWI_5fLFp9TOUApBvFPTxP6kEy8","kty":"OKP","x":"EGXJT2AiaCeGgAgn1p5iiD0wJHH3bvQlsJU_WWREQQ4"}}]
+- note: "crypto.x509.parse_rsa_private_key/OPA decodes base64 two times"
+  query: "x := crypto.x509.parse_rsa_private_key(input.k)"
+  input: {"k": "TFMwdExTMUNSVWRKVGlCRlF5QlFVa2xXUVZSRklFdEZXUzB0TFMwdENrMUpTR05CWjBWQ1FrVkpRVXA1TlhwVFNUWXpTRTFaUlV4aFVYUk9iM2R6Ymtsa1MzQmpWMjlIY0dWcE1rczBRU3RHVUdZeFNHMUlRWGhKWTNNME9WQUthVVJEUkZGeGJpdG9ORTlJV205TFdGbDBaMjF6UzNNd2VXRlhRMHRrV2xSd01XVm5RbmRaUmtzMFJVVkJRMDlvWjFsclJHZFpXVUZDUVVWNE5UUlRLd3BNYmtkMmNUWlNOSEl5ZUN0TWJXMXNOVXBJVFhacVVsVXZkRmczUVhWeVJURllPVm96TWtSS09FTXpOa1pOYkhjNWJsVkliREZQV0hCM1RXeFliWGhZQ21kMFZsQXJlRVJCYVRWaGJHdEVTMEV3ZDBoVlJUQkJTV3huVnpoblZ6SjJTbnBVZFVkNlRFRnRMMlJSYkZkeFpFdHFXbXd5YzNaRlprczVTVzByWm1JS04xSkpRbU50YzNsb1ZVWlhNa0YwY0ZGU2RqVldRU3RaZEd4R1lsWXdNa3BuTlVOT2FXMUVkekozUFQwS0xTMHRMUzFGVGtRZ1JVTWdVRkpKVmtGVVJTQkxSVmt0TFMwdExRbz0="}
+  strict_error: true
+  want_result: [{"x":{"crv":"P-521","d":"ACcuc0iOtxzGBC2kLTaMLJyHSqXFqBqXotiuAPhT39R5hwMSHLOPT4gwg0Kp_oeDh2aCl2LYJrCrNMmlginWU6dX","kty":"EC","x":"ATHnhL4uca-rpHivbH4uaaXkkcy-NFT-1fsC6sTVf1nfYMnwLfoUyXD2dQeXU5enAyVebFeC1U_7EMCLlqWQMoDT","y":"AdQTQAiWBbyBba8nNO4bMsCb91CVap0qNmXay8R8r0ib59vtEgFyazKFQVbYC2lBG_lUD5i2UVtXTYmDkI2KYPDb"}}]

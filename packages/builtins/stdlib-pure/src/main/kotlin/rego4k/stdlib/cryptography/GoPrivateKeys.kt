@@ -29,7 +29,7 @@ internal object GoPrivateKeys {
         )
         // ecdsa.PrivateKey: the fields of ecdsa.PublicKey and D. Go computes the public point from D. A curve has no exported fields.
         is ECPrivateKey -> {
-            val point = multiply(key.params, key.s)
+            val point = publicPoint(key)
             Obj.of("Curve" to Obj.EMPTY, "X" to Num(point.affineX), "Y" to Num(point.affineY), "D" to Num(key.s))
         }
         // ed25519.PrivateKey is a byte slice: the seed and the public key.
@@ -38,7 +38,7 @@ internal object GoPrivateKeys {
     }
 
     /** The 64 bytes of Go's `ed25519.PrivateKey`. The JDK makes the key pair of a seed when the seed is the random input. */
-    private fun ed25519(seed: ByteArray): ByteArray {
+    fun ed25519(seed: ByteArray): ByteArray {
         val generator = KeyPairGenerator.getInstance("Ed25519")
         generator.initialize(NamedParameterSpec.ED25519, object : SecureRandom() {
             override fun nextBytes(bytes: ByteArray) { seed.copyInto(bytes) }
@@ -46,6 +46,9 @@ internal object GoPrivateKeys {
         val encoded = generator.generateKeyPair().public.encoded // The X.509 form ends with the 32 bytes of the key.
         return seed + encoded.copyOfRange(encoded.size - 32, encoded.size)
     }
+
+    /** The public point of [key]: d * G, with affine coordinates. */
+    fun publicPoint(key: ECPrivateKey): ECPoint = multiply(key.params, key.s)
 
     /** The point d * G on the curve of [params], with affine coordinates (Go's `ScalarBaseMult`). */
     private fun multiply(params: ECParameterSpec, d: BigInteger): ECPoint {

@@ -4,6 +4,9 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.types.ArrayType
 import java.math.BigInteger
+import java.security.PrivateKey
+import java.security.interfaces.ECPrivateKey
+import java.security.interfaces.EdECPrivateKey
 import java.security.interfaces.RSAPrivateCrtKey
 import java.util.Base64
 import rego4k.builtins.*
@@ -51,22 +54,47 @@ internal object X509 {
 
     // ------------------------------------------------------------------ keys
 
-    /** The JWK of an RSA private key, as `crypto.x509.parse_rsa_private_key` gives it. */
-    private fun rsaPrivateKeyJwk(k: RSAPrivateCrtKey): Obj = Obj.of(
-        "kty" to Str("RSA"), "n" to Str(b64u(unsigned(k.modulus))), "e" to Str(b64u(unsigned(k.publicExponent))),
-        "d" to Str(b64u(unsigned(k.privateExponent))), "p" to Str(b64u(unsigned(k.primeP))), "q" to Str(b64u(unsigned(k.primeQ))),
-        "dp" to Str(b64u(unsigned(k.primeExponentP))), "dq" to Str(b64u(unsigned(k.primeExponentQ))), "qi" to Str(b64u(unsigned(k.crtCoefficient))),
-    )
+    /**
+     * The JWK of a private key, as `jwk.Import` of OPA's JWT library makes it for `crypto.x509.parse_rsa_private_key`.
+     * The coordinates and the private value of an EC key have the size of the curve.
+     */
+    private fun privateKeyJwk(key: PrivateKey): Obj = when (key) {
+        is RSAPrivateCrtKey -> Obj.of(
+            "kty" to Str("RSA"), "n" to Str(b64u(unsigned(key.modulus))), "e" to Str(b64u(unsigned(key.publicExponent))),
+            "d" to Str(b64u(unsigned(key.privateExponent))), "p" to Str(b64u(unsigned(key.primeP))), "q" to Str(b64u(unsigned(key.primeQ))),
+            "dp" to Str(b64u(unsigned(key.primeExponentP))), "dq" to Str(b64u(unsigned(key.primeExponentQ))), "qi" to Str(b64u(unsigned(key.crtCoefficient))),
+        )
+        is ECPrivateKey -> {
+            val bits = key.params.curve.field.fieldSize
+            val size = (bits + 7) / 8
+            fun coordinate(i: BigInteger) = Str(b64u(unsigned(i).let { ByteArray(size - it.size) + it }))
+            val point = GoPrivateKeys.publicPoint(key)
+            Obj.of("kty" to Str("EC"), "crv" to Str("P-$bits"), "x" to coordinate(point.affineX), "y" to coordinate(point.affineY), "d" to coordinate(key.s))
+        }
+        is EdECPrivateKey -> {
+            val seed = key.bytes.orElseThrow()
+            Obj.of("kty" to Str("OKP"), "crv" to Str("Ed25519"), "x" to Str(b64u(GoPrivateKeys.ed25519(seed).copyOfRange(32, 64))), "d" to Str(b64u(seed)))
+        }
+        else -> throw BuiltinException("unsupported private key ${key.algorithm}")
+    }
 
-    private fun privateKeysFromPem(pem: String): List<java.security.PrivateKey> = Keys.pemBlocks(pem).mapNotNull { b ->
-        try {
-            when (b.type) {
-                "RSA PRIVATE KEY" -> Keys.parsePkcs1(b.bytes)
-                "PRIVATE KEY" -> Keys.parsePrivateKeyPkcs8(b.bytes)
-                "EC PRIVATE KEY" -> Keys.parseSec1(b.bytes)
-                else -> null
-            }
-        } catch (e: Exception) { null }
+    /**
+     * OPA's `getPrivateKeysFromPEMData`: the private keys of the PEM blocks of [pemData], or of the PEM blocks of its
+     * base64 text. OPA gives Go's error for a key block that is not valid. rego4k does not have these texts, so it
+     * skips such a block.
+     */
+    private fun privateKeysFromPem(pemData: String): List<PrivateKey> {
+        val pem = try { String(goStdDecode(pemData), Charsets.ISO_8859_1) } catch (e: BuiltinException) { pemData }
+        return Keys.pemBlocks(pem).mapNotNull { b ->
+            try {
+                when (b.type) {
+                    "RSA PRIVATE KEY" -> Keys.parsePkcs1(b.bytes)
+                    "PRIVATE KEY" -> Keys.parsePrivateKeyPkcs8(b.bytes)
+                    "EC PRIVATE KEY" -> Keys.parseSec1(b.bytes)
+                    else -> null
+                }
+            } catch (e: Exception) { null }
+        }
     }
 
     val all = listOf(
@@ -125,10 +153,11 @@ internal object X509 {
             KeyPairs.parse(cert, (args[1] as? Str)?.value ?: throw typeError(1, args[1], "string"))
         },
         Builtin.Pure("crypto.x509.parse_rsa_private_key", Type.function("pem" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Returns a JWK for signing a JWT from the given PEM-encoded RSA private key.") { args ->
+            // As OPA: a text that is not PEM must be base64. The JWK is of the first key, also if it is not RSA.
             val s = args.str(0)
+            if (s.isEmpty()) throw BuiltinException("input PEM data was empty")
             val pem = if (s.startsWith("-----BEGIN")) s else String(goStdDecode(s), Charsets.ISO_8859_1)
-            val key = privateKeysFromPem(pem).firstOrNull() as? RSAPrivateCrtKey ?: throw BuiltinException("failed to parse PEM block containing the key")
-            rsaPrivateKeyJwk(key)
+            privateKeysFromPem(pem).firstOrNull()?.let { privateKeyJwk(it) } ?: Null
         },
         Builtin.Pure("crypto.parse_private_keys", Type.function("keys" to ScalarType.STRING, result = "output" to Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))),
             description = "Returns zero or more private keys from the given encoded string containing DER certificate data.\n" +
@@ -137,8 +166,7 @@ internal object X509 {
         ) { args ->
             val s = args.str(0)
             if (s.isEmpty()) return@Pure Null
-            val pem = if (s.startsWith("-----BEGIN")) s else try { String(goStdDecode(s), Charsets.ISO_8859_1) } catch (e: BuiltinException) { return@Pure Arr.EMPTY }
-            Arr(privateKeysFromPem(pem).map { GoPrivateKeys.json(it) })
+            Arr(privateKeysFromPem(s).map { GoPrivateKeys.json(it) })
         },
     )
 }
