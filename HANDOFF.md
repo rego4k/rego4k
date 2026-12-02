@@ -462,10 +462,30 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       `expected "," or "]"` after an item of an array, or `expected \n or ; or }` after an expression of a body.
     - `Grammar.noted` adds the note of a construct that fails because a part of it failed, for example
       `expected rule value term (e.g., r := <VALUE> { ... })`. Then OPA's first error is for the part, without a note.
-    - After an error of OPA's scanner (`scannerError`, for example "non-terminated string"), each error of the parser
-      is "illegal token".
+    - `Grammar.noteError` adds an error of OPA without the token, for example "expected path" after the error of the
+      path of an import.
+    - After an error of OPA's scanner (`scannerErrors`, for example "non-terminated string" or "illegal number format"),
+      each error of the parser is "illegal token". A body ends without a note before such a token (`Grammar.partEnded`).
+    - A null character, or a byte-order mark after the start, makes the token that OPA's scanner reads it in an illegal
+      token (`Grammar.illegalToken`). The parsers read a copy of the source text in which no parser reads the first
+      character of that token. The errors give the original text.
+    - If the operand of a binary operator fails, OPA keeps the error, and the term is the first operand. The parse
+      continues at the token of the error (`Grammar.keepError`). After it, no failure goes further.
+    - A template string gives only the first error of its expression (`Grammar.firstError`), as OPA does.
     - `Grammar.speculative` forgets the failures of a form that OPA tries and does not keep, for example braces after
-      `if` that do not hold a set.
+      `if` that do not hold a set, or `, v in xs` after a term.
+  - `ParseModuleMessagesTest` mutates each module of the conformance suite one time, and compares the message of
+    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (81 of 2513 modules). The
+    test needs the opa binary. On 14672 sources (the modules and queries of the suite, and 12000 mutations of them),
+    rego4k gives OPA's message for 14311 (97.5%). The largest groups of differences that remain:
+    - A body statement before a rule without `if`: OPA gives "var cannot be used for rule name" first, and then
+      "`if` keyword is required before rule body". OPA gives the errors of its Rego v1 checks after the errors of the
+      statements. rego4k throws the error of `if` at once.
+    - The notes of sets and calls ("non-terminated set", `expected "," or ")"`) in some places, and the hints of OPA,
+      for example `(hint: import future.keywords.or)`.
+    - A second error after an error that OPA keeps, for example "illegal ref (head cannot be number)" and then the
+      error of the call after it.
+    - An escape that is not valid, for example `"a\q"`: OPA gives its errors at the start of the string.
     A module without `package` is "empty module" or "package expected", but a parse error of its statements comes first.
     As in OPA's `parseModule`, a body or a second `package` can be a statement (`Misplaced` in `Module.kt`). After the
     parse, each such statement is an error, for example "var cannot be used for rule name".
