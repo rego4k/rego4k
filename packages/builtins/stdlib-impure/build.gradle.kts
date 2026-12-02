@@ -9,4 +9,5 @@ dependencies {
     testImplementation(project(":bundles-core"))
     testImplementation(libs.snakeyaml.engine)
     testImplementation(libs.archunit)
+    testImplementation(libs.jol.core)
 }
