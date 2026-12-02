@@ -111,21 +111,32 @@ class Rego(
 
     /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile. See [compile]. */
     private fun cacheKey(modules: Map<RegoFileName, RegoFile>): String = CanonicalForm().run {
-        text(metadataBlocks.name)
-        val types = builtins.types.toSortedMap()
-        val generative = builtins.generative
-        size(types.size)
-        for ((name, type) in types) {
-            text(name)
-            type(type)
-            text(if (name in generative) "generative" else "function")
-        }
+        text(compileOptions)
         size(modules.size)
         for ((name, file) in modules) {
             text(name.value)
             text(file.source)
         }
         sha256()
+    }
+
+    /**
+     * The SHA-256 hash of the options that change a compile: [metadataBlocks], and the name, the type and the kind of each
+     * builtin. The `Rego` computes it one time, at its first [compile] with a cache, so a cache hit does not hash the builtins.
+     */
+    private val compileOptions: String by lazy {
+        CanonicalForm().run {
+            text(metadataBlocks.name)
+            val types = builtins.types.toSortedMap()
+            val generative = builtins.generative
+            size(types.size)
+            for ((name, type) in types) {
+                text(name)
+                type(type)
+                text(if (name in generative) "generative" else "function")
+            }
+            sha256()
+        }
     }
 
     /**
