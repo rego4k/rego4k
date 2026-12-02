@@ -9,6 +9,7 @@ import rego4k.fuzz.engines.Engine
 import rego4k.fuzz.engines.Opa
 import rego4k.fuzz.engines.Rego4kEngine
 import rego4k.fuzz.generation.Generator
+import rego4k.fuzz.generation.indexes.IndexGenerator
 import rego4k.fuzz.generation.builtins.Arguments
 import rego4k.fuzz.generation.builtins.BuiltinSignature
 import rego4k.fuzz.generation.builtins.capabilities
@@ -31,6 +32,7 @@ import kotlin.random.Random
  *
  * Arguments: the opa binary, the directory of the conformance suite, the output directory, and these flags:
  * - `--mode=generate` (default): generated programs and their transformations. `--mode=suite`: the mutated conformance cases.
+ *   `--mode=index`: generated programs for the rule index (see [IndexGenerator]).
  * - `--seed=N` (default 1) and `--count=N` (default 1000): the generated programs, or the first N suite cases.
  * - `--case=N`: only the generated program N, to examine one failure again.
  * - `--workers=N`: the number of threads. Each thread has its own OPA engines.
@@ -50,6 +52,9 @@ fun main(argv: Array<String>) {
             val builtins = capabilities(opa)
             val arguments = Arguments.read(slow = "slow" in flags)
             (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i -> { generated(seed, i, builtins, arguments) } }
+        }
+        "index" -> (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i ->
+            { IndexGenerator(Random(seed * 1_000_003 + i)).program().let { listOf(Item(it.case("i$seed-$i"), it)) } }
         }
         "suite" -> suiteCases(File(argv[1]), Rego(Builtins.stdlib + Builtins.impure + Builtins.yaml)).let { if (count == null) it else it.take(count) }
             .map { c -> { listOf(Item(c, null)) } }

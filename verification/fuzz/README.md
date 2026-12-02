@@ -8,6 +8,7 @@ If the two engines do not agree, the fuzzer records a difference.
 ./gradlew fuzz -Pseed=1 -Pcase=42               # only program 42 of seed 1, to examine a difference again
 ./gradlew fuzz -Pseed=1 -Pcount=1000 -Pslow     # also the regex patterns that take exponential time in a backtracking engine
 ./gradlew fuzz -Pmode=suite                     # the mutated cases of the OPA conformance suite
+./gradlew fuzz -Pmode=index -Pcount=10000       # 10000 generated programs for the rule index
 ```
 
 The fuzzer needs the `opa` binary of the same version as the conformance suite (`opaVersion` in `gradle.properties`).
@@ -162,6 +163,23 @@ OPA evaluates each transformed program too. Thus a transformation can also chang
 - `original`: no change. This mutation examines the harness.
 - `reversed`: the query expressions in the opposite order.
 - `swapped`: `a = b` becomes `b = a` in the query.
+
+### `index`
+
+`generation/indexes/IndexGenerator.kt` makes programs for OPA's rule index. The gate seldom reaches the conditions of
+the index, so this mode examines them apart. A program has one to four definitions of one rule: a complete rule, a
+partial set or a function. Each body has one to three conditions in the forms that OPA's index reads, for example
+`input.a in ["a", 1]`, `some x in {"a", "b"}; input.b == x`, `data.d.g[input.c]`, `startswith(input.a, "/a")` and
+`glob.match("a.*", [], input.b)`. The values of the input and of the base data come from a small pool, so the
+conditions often hold.
+
+Each body starts with `to_number("<id>")`. The program is strict, so the first rule that an engine evaluates stops the
+query with a builtin error that has the id of the rule. Thus the outcome tells which rule the index of each engine
+keeps first. In 10000 programs of seed 7, rego4k and OPA give the same outcome for each program.
+
+The operands of `and` and `or` read only the input and the base data. With an arg of a function that an operand
+compares with a constant, the type checker of rego4k does not agree with OPA's (for example
+`f(x, y) := 1 if { y == true or input.b == "a"; endswith(y, "/b") }`: rego4k gives a `rego_type_error`).
 
 ## Comparison
 
