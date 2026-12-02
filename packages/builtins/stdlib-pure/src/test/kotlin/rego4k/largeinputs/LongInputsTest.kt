@@ -27,6 +27,13 @@ import java.time.Duration
  * The cases with [DEEP] levels examine the trampoline of the evaluator: each level is a nested call. Before the
  * trampoline, a chain of 150 rules from its start, or 150 rule reads in one body, gave a `StackOverflowError` on a stack of 1 MB.
  *
+ * The chains of `and` and `or`, the nested `not { }` bodies and the patterns with vars on both sides also have [DEEP]
+ * levels. The checks of the compiler examine each operand, each `not { }` body and each level of a pattern again with
+ * the levels below it. Before the fix, they walked the levels below again each time, so 10000 levels of `or` took
+ * about 100 s and 3000 levels of the pattern 33 s. Now they keep the vars and the terms of each level. OPA 1.23.0
+ * gives the same results for 10000 levels, but its time grows with the square of the depth: 51 s for 10000 levels of
+ * `or`, 39 s for the `not { }` bodies and 10 s for the pattern.
+ *
  * The nestings examine the parser. Before the fix, the parser read the first item of brackets two times, so the time of
  * the parse doubled with each level: arrays nested 24 levels deep took 24 s. A nesting of 200 levels gave a
  * `StackOverflowError`. The nestings also examine the compiler and the evaluator (see [evaluatedNestings]). Before the
@@ -74,14 +81,6 @@ class LongInputsTest {
         val (expected, outcome) =
             if (case.linear) onSmallStackInLinearTime(case.toString(), case.depth, ::run) else onSmallStack(case.toString()) { run(case.depth) }
         assertEquals(expected, outcome)
-    }
-
-    @ParameterizedTest
-    @MethodSource("quadraticCases")
-    fun `a deep chain of and, or and not, and a deep pattern, compile and evaluate on a small stack`(case: Case) {
-        val sized = case.of(case.size)
-        val x = onSmallStack(case.name) { rego.compile(mapOf(RegoFileName("p.rego") to RegoFile(sized.module!!))).query(sized.query).single()["x"] }
-        assertEquals(sized.expected, x)
     }
 
     /** The value of `data.p.r` for the rule `r := term` in a module with the rule `a := [0]`, or the message of its error. */
@@ -176,24 +175,14 @@ class LongInputsTest {
             Case("chain of comprehensions", DEEP) { n -> Sized(chain(n) { "r$it := [y | some y in r${it + 1}]" } + "r$n := [1]\n", "x := data.p.r0", Arr(listOf(Num(1)))) },
             Case("chain of partial sets", DEEP) { n -> Sized(chain(n) { "r$it contains y if some y in r${it + 1}" } + "r$n contains 1\n", "x := data.p.r0", SetV(listOf(Num(1)))) },
             Case("chain of not", DEEP) { n -> Sized(chain(n) { "r$it if not n$it\nn$it if not r${it + 1}" } + "r$n := true\n", "x := data.p.r0", Bool.TRUE) },
-        )
-
-        /**
-         * Each case is [QUADRATIC] levels deep. Before the fix, 1000 levels of each case overflowed the stack: the
-         * compiler walked the operands of `and` and `or`, the bodies of `not { }` and the items of a pattern with a
-         * recursion. The time of the pattern grew exponentially with the depth. OPA 1.23.0 gives the same results for
-         * 300 levels.
-         */
-        @JvmStatic
-        fun quadraticCases() = listOf(
-            Case("chain of or", QUADRATIC) { n ->
+            Case("chain of or", DEEP) { n ->
                 Sized(logic { (0 until n).joinToString(" or ") { "input.a == $it" } }, "x := data.p.r with input.a as ${n - 1}", Bool.TRUE)
             },
-            Case("chain of and", QUADRATIC) { n -> Sized(logic { (0 until n).joinToString(" and ") { "input.a >= -$it" } }, "x := data.p.r with input.a as 1", Bool.TRUE) },
+            Case("chain of and", DEEP) { n -> Sized(logic { (0 until n).joinToString(" and ") { "input.a >= -$it" } }, "x := data.p.r with input.a as 1", Bool.TRUE) },
             // An even number of `not` gives the value of `input.a`.
-            Case("nested not bodies", QUADRATIC) { n -> Sized(logic { "not { ".repeat(n) + "input.a" + " }".repeat(n) }, "x := data.p.r with input.a as 1", Bool.TRUE) },
+            Case("nested not bodies", DEEP) { n -> Sized(logic { "not { ".repeat(n) + "input.a" + " }".repeat(n) }, "x := data.p.r with input.a as 1", Bool.TRUE) },
             // Each side has an unbound var at each other level, so the compiler and the evaluator unify the arrays item by item.
-            Case("patterns with vars on both sides", QUADRATIC) { n ->
+            Case("patterns with vars on both sides", DEEP) { n ->
                 val left = (0 until n).joinToString("") { if (it % 2 == 0) "[a$it, " else "[1, " } + "0" + "]".repeat(n)
                 val right = (0 until n).joinToString("") { if (it % 2 == 0) "[1, " else "[a$it, " } + "0" + "]".repeat(n)
                 Sized("package p\n\nr := a0 if { $left = $right }\n", "x := data.p.r", Num(1))
@@ -276,13 +265,7 @@ class LongInputsTest {
         private const val EXPONENTIAL = 12
 
         /**
-         * The depth of the cases whose time grows with the square of the depth, and of the collections in
-         * comprehensions in [evaluatedNestings]. Each nested operand of `and` or `or`, each `not { }` body and each
-         * level of a pattern is a body or a term that the checks of the compiler examine again with the levels below
-         * it. Thus 10000 levels of `or` compile in about 100 s, without an overflow of the stack. The test does not
-         * examine the time of these cases.
-         *
-         * For the collections in comprehensions in [evaluatedNestings], the evaluator examines the items of a
+         * The depth of the collections in comprehensions in [evaluatedNestings]. The evaluator examines the items of a
          * collection that is not constant before it evaluates them (see `evalTerms`), and each examination walks the
          * nesting below the item. Thus the time of the evaluation grows with the square of the depth: 1000 levels take
          * about 1.3 s, and 3000 levels about 10 s. The compile of 10000 levels takes less than 1 s. Thus the test does not
