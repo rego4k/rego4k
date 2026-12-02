@@ -17,7 +17,7 @@ import rego4k.values.Value
  * data one time. The signer signs with [signingKey], and names the bundle in each decision. If [pure] is true, it does
  * not sign a decision of a query that called an impure builtin.
  */
-internal class HostedPolicy(bundle: Bundle, rego: Rego, signingKey: SigningKey, pure: Boolean, name: BundleName) {
+internal class HostedPolicy(val bundle: Bundle, rego: Rego, signingKey: SigningKey, pure: Boolean, name: BundleName) {
     private val policy = bundle.compile(rego)
     private val data = bundle.data(rego)
     private val signer = DecisionSigner(bundle, rego, signingKey, pure, name)

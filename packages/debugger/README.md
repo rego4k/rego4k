@@ -38,7 +38,8 @@ the cache makes a compile of the same modules free.
 The page sends each action to a path relative to its own URL, for example `api/edit`. Thus an application can serve
 the debugger below a path, for example `/debugger/`. It removes the path from each request, and gives the rest to
 `Debugger`. The URL of the page must end with `/`. `Debugger.page(Signals.of(modules, query, input, data))` is the
-page with the modules, the query and the documents of the application.
+page with the modules, the query and the documents of the application. [`rego4k-server-debugger`](../server-debugger/README.md)
+does this for the decision server.
 
 ## The screen
 

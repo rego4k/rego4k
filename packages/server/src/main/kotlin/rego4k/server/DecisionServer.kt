@@ -78,9 +78,9 @@ import rego4k.values.Obj
  */
 class DecisionServer(
     bundle: () -> Bundle,
-    rego: Rego,
+    val rego: Rego,
     signingKey: SigningKey,
-    authentication: Filter,
+    val authentication: Filter,
     signImpure: Boolean = false,
     bundles: Map<BundleName, () -> Bundle> = emptyMap(),
 ) : HttpHandler {
@@ -134,6 +134,9 @@ class DecisionServer(
     fun reload(name: BundleName = DEFAULT_BUNDLE) {
         (hosted[name] ?: throw IllegalArgumentException("the server has no bundle $name")).reload()
     }
+
+    /** The bundle with the [name] that the server hosts now, or null if the server has no such bundle. */
+    fun bundle(name: BundleName): Bundle? = hosted[name]?.policy?.bundle
 
     private fun list() = BundleList(hosted.values.map { BundleSummary(it.name.value, it.policy.revision, it.policy.hash) })
 

@@ -12,6 +12,9 @@ caller.
 - `DecisionServer.principal` is the `RequestKey` of the principal of a request. The authentication filter of the
   application sets it.
 - `main` runs a server on this computer, to try it. See [Run it](#run-it).
+- `DecisionServer.rego`, `DecisionServer.authentication` and `DecisionServer.bundle(name)` give the `Rego`, the
+  authentication filter and the current bundle of a name. [`rego4k-server-debugger`](../server-debugger/README.md)
+  uses them to put the policy debugger on the server, below a path. The server does not depend on the debugger.
 
 ## An example
 

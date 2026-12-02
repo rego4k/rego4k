@@ -206,6 +206,11 @@ rego4k.server               `DecisionServer`: the contract of the routes of the 
     └── errors              `ApiError` and its body, with OPA's codes and messages
 ```
 
+[`server-debugger`](server-debugger/README.md): the policy debugger on the decision server, below a path.
+```text
+rego4k.server.debugger      `DecisionServer.withDebugger`: the debugger, with a page for each bundle of the server
+```
+
 [`http4k`](http4k/README.md): rego4k and http4k.
 ```text
 rego4k.http4k               `Builtins.httpSend` on an `HttpHandler`, and the values of http4k JSON nodes

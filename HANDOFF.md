@@ -253,6 +253,12 @@ The modules are:
     has the same API below `/bundles/{name}` (a `BundleName`), so an OPA client with that base URL works. `GET /bundles`
     lists the name, the revision and the hash of each bundle (a Kondor converter). `HostedBundle` reloads each bundle on
     its own (`reload(name)`), and a bundle that fails keeps its policy. A signed decision names its bundle.
+- `packages/server-debugger` (`rego4k-server-debugger`): `DecisionServer.withDebugger(path)` puts the debugger below a
+  path, behind the authentication filter of the server, with the `Rego` of the server. `GET /debugger/?bundle=...&query=...&input=...`
+  starts it with the modules and the data of a bundle. It is a separate module, so that the server does not get the
+  dependencies of the debugger (kotlinx.html, Datastar, values4k). The page sends each action to a relative path
+  (`api/edit`), so the URL of the page must end with `/`. `DatastarWebDriver` does not resolve a relative URL, so
+  `MountedDebuggerTest` resolves it as a browser does.
   - The application gives a function that reads the bundle (`reload()` calls it again), the `Rego`, the `SigningKey`
     and the authentication filter. The filter sets `DecisionServer.principal` (a `RequestKey`). The server does not
     sign an impure decision unless `signImpure` is true. It signs a decision that read only pure and provided builtins.
