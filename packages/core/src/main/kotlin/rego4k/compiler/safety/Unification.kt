@@ -3,8 +3,6 @@ package rego4k.compiler.safety
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.cyclicParts
 import rego4k.ast.traversals.or
-import rego4k.ast.traversals.walk
-import java.util.IdentityHashMap
 
 /**
  * The unification of two terms in the safety order (see [unify]). The vars for which [outer] is true are bound at the
@@ -16,9 +14,6 @@ internal class Unification(private val safety: Safety, outer: (String) -> Boolea
     private val bound = LinkedHashSet<String>()
     private val trail = ArrayList<String>()
     private val isBound = outer.or { it in bound }
-
-    /** For each array, object and set that this unification examined: true if it is a pattern (see [isPattern]). */
-    private val patterns = IdentityHashMap<Term, Boolean>()
 
     /**
      * Unifies [a] and [b], and returns the vars that this binds, or null if it fails. This succeeds if at least one side
@@ -33,14 +28,14 @@ internal class Unification(private val safety: Safety, outer: (String) -> Boolea
      * If a pair fails, the function removes the vars that the pair added to [bound].
      */
     private val pairs: DeepRecursiveFunction<Pair<Term, Term>, Boolean> = DeepRecursiveFunction { (a, b) ->
-        if (evaluable(a, isBound)) {
+        if (safety.evaluable(a, isBound)) {
             val refsOfA = refOutputs(a, isBound)
             val afterA = isBound.or { it in refsOfA }
-            if (evaluable(b, afterA)) return@DeepRecursiveFunction bind(refsOfA + refOutputs(b, afterA))
+            if (safety.evaluable(b, afterA)) return@DeepRecursiveFunction bind(refsOfA + refOutputs(b, afterA))
             val o = mutableSetOf<String>()
             if (safety.unifyOutputs(b, afterA, o) != null) return@DeepRecursiveFunction bind(refsOfA + o)
         }
-        if (evaluable(b, isBound)) {
+        if (safety.evaluable(b, isBound)) {
             val refsOfB = refOutputs(b, isBound)
             val o = mutableSetOf<String>()
             if (safety.unifyOutputs(a, isBound.or { it in refsOfB }, o) != null) return@DeepRecursiveFunction bind(refsOfB + o)
@@ -80,41 +75,5 @@ internal class Unification(private val safety: Safety, outer: (String) -> Boolea
     /** Removes the vars that became bound after the first [mark] vars of [trail]. */
     private fun unbind(mark: Int) {
         while (trail.size > mark) bound.remove(trail.removeLast())
-    }
-
-    /**
-     * Returns true if [t] can be evaluated (see [Safety.evaluable]). A pattern can be evaluated if each of its vars is
-     * bound. The walk stops at the first var that is not bound. Thus the unification of a deep pattern does not walk the
-     * levels below each level again.
-     */
-    private fun evaluable(t: Term, isBound: (String) -> Boolean): Boolean {
-        if (!isPattern(t)) return with(safety) { evaluable(t, isBound) }
-        walk(t) { part ->
-            when (part) {
-                is Var -> if (!isBound(part.name) && part.name != "input" && part.name != "data") return false else emptyList()
-                is ArrayTerm -> part.items
-                is SetTerm -> part.items
-                is ObjectTerm -> part.entries.flatMap { it.toList() }
-                else -> emptyList()
-            }
-        }
-        return true
-    }
-
-    /**
-     * Returns true if [t] has only vars, scalars, arrays, objects and sets. Such a term binds no vars when the
-     * evaluator evaluates it. Thus it can be evaluated if and only if each of its vars is bound. The function keeps the
-     * result for each array, object and set in [patterns], so it examines each term only one time.
-     */
-    private val isPattern: DeepRecursiveFunction<Term, Boolean> = DeepRecursiveFunction { t ->
-        when (t) {
-            is Var, is Scalar -> true
-            is ArrayTerm, is SetTerm, is ObjectTerm -> patterns[t] ?: when (t) {
-                is ArrayTerm -> t.items.all { callRecursive(it) }
-                is SetTerm -> t.items.all { callRecursive(it) }
-                else -> (t as ObjectTerm).entries.all { (k, v) -> callRecursive(k) && callRecursive(v) }
-            }.also { patterns[t] = it }
-            else -> false
-        }
     }
 }

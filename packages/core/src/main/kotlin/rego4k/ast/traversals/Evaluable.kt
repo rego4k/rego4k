@@ -33,13 +33,15 @@ import rego4k.trampolines.checkpoint
  * ```
  *
  * A scalar, a var and a ref whose keys are scalars or vars have no nested terms to walk. The function decides them at
- * once, as [Evaluability.term] does. Only another term needs the [Trampoline]. Thus the evaluator, which asks for each
- * term that it unifies, pays nothing for the trampoline in the usual case.
+ * once, as [Evaluability.term] does. A pattern needs only a walk of its vars (see [varsEvaluable]). Only another term
+ * needs the [Trampoline]. Thus the evaluator, which asks for each term that it unifies, pays nothing for the trampoline
+ * in the usual case.
  */
 internal fun evaluable(t: Term, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean = when {
     t is Scalar -> true
     t is Var -> evaluableVar(t, isBound)
     t is Ref && t.head is Var && t.path.all { it is Scalar || it is Var } -> evaluableVar(t.head, isBound)
+    t.isPattern -> varsEvaluable(t, isBound)
     else -> Trampoline.run { with(Evaluability(closureReady)) { term(t, isBound, isBound) } }
 }
 
@@ -57,6 +59,24 @@ internal fun evaluableAll(items: List<Term>, isBound: (String) -> Boolean, closu
     Trampoline.run { with(Evaluability(closureReady)) { all(items, isBound, isBound) } }
 
 /**
+ * Returns true if each var of the pattern [t] can be evaluated (see [isPattern]). A pattern binds no vars, so its items
+ * need no order. The walk stops at the first var that cannot be evaluated. Thus the unification of a pattern nested
+ * 10000 levels deep, which asks at each level, does not walk the levels below again.
+ */
+private fun varsEvaluable(t: Term, bound: (String) -> Boolean): Boolean {
+    walk(t) { part ->
+        when (part) {
+            is Var -> if (evaluableVar(part, bound)) emptyList() else return false
+            is ArrayTerm -> part.items
+            is SetTerm -> part.items
+            is ObjectTerm -> part.entries.flatMap { it.toList() }
+            else -> emptyList()
+        }
+    }
+    return true
+}
+
+/**
  * The rule of [evaluable]. In each function, [bound] tells the vars that are bound for a term, and [calls] tells the
  * vars that are bound for a nested call: the vars of the earlier expressions, and the vars that other nested calls bind.
  * A [Trampoline] runs the functions, and [term] does a checkpoint. Thus a deep term does not overflow the stack.
@@ -69,9 +89,9 @@ private class Evaluability(val closureReady: (Term) -> Boolean) {
             is Scalar -> true
             is Var -> evaluableVar(t, bound)
             is Ref -> term(t.head, bound, calls) && path(t.path, bound, calls)
-            is ArrayTerm -> all(t.items, bound, calls)
-            is SetTerm -> all(t.items, bound, calls)
-            is ObjectTerm -> all(t.entries.flatMap { listOf(it.first, it.second) }, bound, calls)
+            is ArrayTerm -> if (t.isPattern) varsEvaluable(t, bound) else all(t.items, bound, calls)
+            is SetTerm -> if (t.isPattern) varsEvaluable(t, bound) else all(t.items, bound, calls)
+            is ObjectTerm -> if (t.isPattern) varsEvaluable(t, bound) else all(t.entries.flatMap { listOf(it.first, it.second) }, bound, calls)
             is Call -> all(t.args, calls, calls)
             is ArrayCompr, is SetCompr, is ObjectCompr -> closureReady(t)
             // OPA makes a template string a call, so it is a nested call too.

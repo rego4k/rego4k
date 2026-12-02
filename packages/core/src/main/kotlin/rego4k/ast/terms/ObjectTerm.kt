@@ -15,6 +15,9 @@ import rego4k.ast.traversals.equalNodes
 data class ObjectTerm(val entries: List<Pair<Term, Term>>, override val location: Location? = null) : Term {
     private val hash = entries.hashCode() // The parts computed their hashes when they were made, so this needs no recursion.
 
+    /** See [Term.isPattern]. The parts computed it when they were made, so this needs no recursion. */
+    internal val isPattern = entries.all { (k, v) -> k.isPattern && v.isPattern }
+
     override fun equals(other: Any?) = other is ObjectTerm && equalNodes(this, other)
     override fun hashCode() = hash
 }

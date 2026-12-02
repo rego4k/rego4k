@@ -48,6 +48,20 @@ internal fun Term.at(location: Location?): Term = when (this) {
     is TemplateString -> copy(location = location)
 }
 
+/**
+ * True if the term has only vars, scalars, arrays, sets and objects. Such a term binds no vars when the evaluator
+ * evaluates it, so it can be evaluated if and only if each of its vars is bound (see `ast/traversals/Evaluable.kt`).
+ * An array, a set and an object compute it when they are made.
+ */
+internal val Term.isPattern: Boolean
+    get() = when (this) {
+        is Var, is Scalar -> true
+        is ArrayTerm -> isPattern
+        is SetTerm -> isPattern
+        is ObjectTerm -> isPattern
+        is Ref, is Call, is ArrayCompr, is SetCompr, is ObjectCompr, is TemplateString -> false
+    }
+
 /** OPA's name of the kind of a term (`ast.TypeName`), for error messages. For example `number`, `var` and `arraycomprehension`. */
 internal val Term.typeName: String
     get() = when (this) {
