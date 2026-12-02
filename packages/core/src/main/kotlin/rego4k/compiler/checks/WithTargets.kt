@@ -7,6 +7,7 @@ import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.traversals.exprs
 import rego4k.compiler.isPrintCall
+import rego4k.compiler.metadataCall
 import rego4k.errors.RegoException
 import rego4k.values.Str
 
@@ -28,10 +29,11 @@ internal class WithTargets(
 ) {
     /**
      * The errors of the modifiers of [rule], at each depth. [globals] gives the ref of each name of a rule or an import.
-     * As in OPA, the check ignores the modifiers of a call of `print` (see [isPrintCall]).
+     * As in OPA, the check ignores the modifiers of a call of `print` (see [isPrintCall]), and the modifiers of a call of
+     * `rego.metadata.*` (see [metadataCall]): OPA replaces that expression with one that has no modifiers before its check.
      */
     fun check(rule: Rule, globals: Map<String, Ref>): List<RegoException> =
-        rule.exprs().filter { !it.isPrintCall }.flatMap { e -> e.with.mapNotNull { check(resolve(it.target, globals), e.location) } }.toList()
+        rule.exprs().filter { !it.isPrintCall && it.metadataCall == null }.flatMap { e -> e.with.mapNotNull { check(resolve(it.target, globals), e.location) } }.toList()
 
     /** The errors of the modifiers of a query. As OPA does, the check examines only the expressions at the top level. */
     fun check(query: Body): List<RegoException> =

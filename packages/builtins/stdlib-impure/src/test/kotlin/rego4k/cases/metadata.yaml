@@ -67,6 +67,25 @@ cases:
     s if { rego.metadata.rule(x) with input as 1; x == {} }
   query: "data.p = x"
   want_result: [{"x": {"q": true, "r": [1], "s": true}}]
+- note: "metadata/a call of rego.metadata.* loses a with modifier that replaces rego.metadata.*"
+  modules:
+  - |
+    package p
+
+    q if { not rego.metadata.rule() with rego.metadata.chain as [[], 0] }
+    r if { rego.metadata.rule() with rego.metadata.chain as 1 }
+    s if { not rego.metadata.chain() with rego.metadata.rule as 1 }
+  query: "data.p = x"
+  want_result: [{"x": {"q": true, "r": true, "s": true}}]
+- note: "metadata/another expression cannot replace rego.metadata.*"
+  modules:
+  - |
+    package p
+
+    q if { not 1 with rego.metadata.chain as 1 }
+  query: "data.p = x"
+  want_error_code: rego_compile_error
+  want_error: "with keyword replacing built-in function: replacement of \"rego.metadata.chain\" invalid"
 - note: "metadata/a call in a with value of rego.metadata.* stays"
   modules:
   - |

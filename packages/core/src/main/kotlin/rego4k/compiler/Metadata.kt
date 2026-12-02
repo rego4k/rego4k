@@ -51,11 +51,17 @@ internal class RuleMetadata(private val chain: Value, private val rule: Value) {
      * rego.metadata.rule(x) with input as 1    # x = {}
      * ```
      */
-    fun replace(e: Expr, term: (String, Value) -> Term = { _, value -> Scalar(value) }): Expr? {
-        val call = ((e.kind as? Not)?.expr ?: e).let { (it.kind as? TermExpr)?.term as? Call } ?: return null
-        return replace(call, term)?.let { Expr(TermExpr(it), location = e.location) }
-    }
+    fun replace(e: Expr, term: (String, Value) -> Term = { _, value -> Scalar(value) }): Expr? =
+        e.metadataCall?.let { replace(it, term) }?.let { Expr(TermExpr(it), location = e.location) }
 }
+
+/**
+ * The call of `rego.metadata.chain` or `rego.metadata.rule` that the expression is, also under `not`, or null. In a rule,
+ * the compiler replaces such an expression (see [RuleMetadata.replace]).
+ */
+internal val Expr.metadataCall: Call?
+    get() = ((kind as? Not)?.expr ?: this).let { (it.kind as? TermExpr)?.term as? Call }
+        ?.takeIf { (it.opName == "rego.metadata.chain" || it.opName == "rego.metadata.rule") && it.args.size <= 1 }
 
 /**
  * The `# METADATA` blocks of all modules, as OPA's `AnnotationSet` holds them:
