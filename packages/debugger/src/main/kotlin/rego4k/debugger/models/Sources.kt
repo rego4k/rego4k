@@ -23,9 +23,9 @@ class CodeLine(
 
 /**
  * The editors before a replay: the focused [file] (a module, a data file or an example input) and the [input]. The
- * [examples] are the example inputs of the files.
+ * [examples] are the example inputs of the files. [format] formats the JSON documents of the editors.
  */
-class Editors(val file: EditorText, val input: EditorText, val examples: List<Example>)
+class Editors(val file: EditorText, val input: EditorText, val examples: List<Example>, val format: Action)
 
 /** An example input with its [name]. [select] copies it into the editor of the input. */
 class Example(val name: String, val select: Action)

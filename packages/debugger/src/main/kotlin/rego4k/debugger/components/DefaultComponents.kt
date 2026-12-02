@@ -163,6 +163,7 @@ open class DefaultComponents : DebuggerComponents {
                 id = "examples"
                 span("label") { +"Input (JSON)" }
                 for (example in editors.examples) button { title = "Use this example input"; on(example.select); +example.name }
+                button { id = "format"; title = "Format the JSON of the input and of the file"; on(editors.format); +"Format" }
             }
             textEditor(this@DefaultComponents, editors.input)
         }

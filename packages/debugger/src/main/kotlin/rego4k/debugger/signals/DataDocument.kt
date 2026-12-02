@@ -1,6 +1,7 @@
 package rego4k.debugger.signals
 
 import rego4k.encodings.JsonReader
+import rego4k.encodings.JsonWriter
 import rego4k.values.Obj
 import rego4k.values.Value
 
@@ -23,6 +24,16 @@ fun dataDocument(files: List<SourceFile>): Obj = files.filter { it.isData }.fold
     val placed = file.folder.foldRight(document) { key, v -> Obj.of(key to v) } as? Obj
         ?: throw IllegalArgumentException("${file.name} must hold a JSON object")
     merge(data, placed, file.name) as Obj
+}
+
+/**
+ * The JSON [text] in the pretty form of `JsonWriter`, with an indent of 2 spaces. A number keeps its text. A text that
+ * is not JSON, or that is empty, stays as it is.
+ */
+fun prettyJson(text: String): String = try {
+    if (text.isBlank()) text else JsonWriter.pretty(JsonReader.parse(text), "", "  ")
+} catch (_: JsonReader.JsonError) {
+    text
 }
 
 /** The merge of the documents [a] and [b] of the file [name]: two objects merge their keys. Other values must not meet. */

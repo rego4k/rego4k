@@ -103,7 +103,7 @@ class MountedDebuggerTest {
         driver.findElements(By.cssSelector("#catalog li")).single { it.text.startsWith("billing") }.click()
         assertEquals(listOf("billing", "examples", "small.input.json", "data.json", "policy.rego"), driver.findElements(By.cssSelector("#explorer li")).map { it.text })
         assertEquals("data.billing", driver.findElement(By.id("query")).text)
-        assertEquals("""{"amount": 5}""", driver.findElement(By.id("input")).text)
+        assertEquals("{\n  \"amount\": 5\n}", driver.findElement(By.id("input")).text)
     }
 
     @Test

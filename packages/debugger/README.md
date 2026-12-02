@@ -67,6 +67,11 @@ decision server (see [`rego4k-server-debugger`](../server-debugger/README.md)). 
 above the files: the name, the revision and the hash of each bundle. A click on a bundle opens its files. The query
 becomes the package of the first module, and the input becomes the first example input.
 
+The debugger shows each JSON document in the pretty form of `JsonWriter`, with an indent of 2 spaces: the input,
+the data files and the example inputs. It formats a document when it puts the document in an editor (a new page, a
+bundle, an example input) and when a replay starts. It never formats while the user writes, so the caret does not
+move. The **Format** button formats the input and the file of the editor, if they parse.
+
 The example inputs show as buttons above the editor of the input. A click copies an example into the input. The
 examples come from the files, in this order:
 1. The inputs of the test rules: each `with input as {...}` in a rule whose name starts with `test_`, if its value is a
@@ -215,6 +220,7 @@ not correct gets the status 400.
 | `POST /api/focus/{index}` | Focus a file, or the query (`-1`) |
 | `POST /api/folders/{index}` | Close or open a folder of the explorer |
 | `POST /api/files/add` and `POST /api/files/remove` | Add a module, or remove the file of the editors |
+| `POST /api/format` | Format the JSON documents of the editors, if they parse |
 | `POST /api/steps/{step}` | Show a step of the replay, back or forward |
 | `POST /api/bundles/{name}` | Open a bundle of the catalog |
 | `POST /api/examples/{index}` | Copy an example input of the files into the input |

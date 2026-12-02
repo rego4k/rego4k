@@ -49,7 +49,7 @@ class CatalogTest {
         assertEquals("billing", page.texts("#catalog .opened .name").single())
         assertEquals("data.billing", page.text("query"))
         assertEquals("{\n  \"amount\": 5\n}", page.text("input"))
-        assertEquals(listOf("test_small", "test_large", "huge"), page.texts("#examples button"))
+        assertEquals(listOf("test_small", "test_large", "huge", "Format"), page.texts("#examples button"))
     }
 
     @Test
@@ -58,7 +58,7 @@ class CatalogTest {
         example("test_large")
         assertEquals("{\n  \"amount\": 500\n}", page.text("input"))
         example("huge")
-        assertEquals("""{"amount": 1000000}""", page.text("input"))
+        assertEquals("{\n  \"amount\": 1000000\n}", page.text("input"))
 
         page.type("query", "x := data.billing.allow")
         page.click("start")

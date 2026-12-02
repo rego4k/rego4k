@@ -153,7 +153,7 @@ class DebuggerTest {
         assertEquals(OK, datastar.status)
         assertTrue(datastar.bodyString().startsWith("// Datastar v1.0.5"))
         val openApi = debugger(Request(GET, "/openapi.json")).bodyString()
-        for (path in listOf("/api/commands/{command}", "/api/edit", "/api/texts/{field}", "/api/focus/{index}", "/api/folders/{index}", "/api/files/add", "/api/files/remove", "/api/bundles/{name}", "/api/examples/{index}", "/api/breakpoints/{row}")) {
+        for (path in listOf("/api/commands/{command}", "/api/edit", "/api/texts/{field}", "/api/focus/{index}", "/api/folders/{index}", "/api/files/add", "/api/files/remove", "/api/bundles/{name}", "/api/examples/{index}", "/api/format", "/api/steps/{step}", "/api/breakpoints/{row}")) {
             assertTrue(openApi.contains("\"$path\"")) { "$path is not in $openApi" }
         }
     }

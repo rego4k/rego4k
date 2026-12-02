@@ -47,6 +47,17 @@ data class Signals(
         if (editing && focus in files.indices) copy(files = files.replaced(focus, SourceFile(fileName, editor))) else this
 
     /**
+     * These signals with each JSON document in the pretty form (see [prettyJson]): the input, the data files and the
+     * example inputs, also in the editor. The debugger formats a document when it puts the document in an editor, and
+     * never while the user writes.
+     */
+    fun formatted(): Signals = copy(
+        input = prettyJson(input),
+        files = files.map { if (it.isModule) it else it.copy(text = prettyJson(it.text)) },
+        editor = if (SourceFile(fileName, editor).isModule) editor else prettyJson(editor),
+    )
+
+    /**
      * These signals with the [focus] file shown, and the folders above it open. While the page edits, the editors get
      * the file.
      */
@@ -69,11 +80,13 @@ data class Signals(
 
         /**
          * The signals of a new page with the [files], the [query], and the [input] as JSON text. The page edits the
-         * first file, and all the folders are open. If there is no file, the editors are empty.
+         * first file, and all the folders are open. If there is no file, the editors are empty. The JSON documents are
+         * in the pretty form (see [formatted]).
          */
         fun of(files: List<SourceFile>, query: String, input: String): Signals {
             val file = files.firstOrNull() ?: SourceFile("", "")
             return Signals(files, "", 0, file.text, file.name, query, input, emptySet(), breakpoints = emptySet(), step = 0, recorded = null, views = emptyMap())
+                .formatted()
         }
 
         /** The signals of a new page: a policy with the rules `allow` and `deny`, the data, an input and a query. */

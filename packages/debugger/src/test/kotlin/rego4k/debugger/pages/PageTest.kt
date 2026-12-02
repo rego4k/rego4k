@@ -125,6 +125,25 @@ class PageTest {
     }
 
     @Test
+    fun `the debugger formats the JSON documents when it puts them in an editor, and with the Format button`() {
+        assertTrue(page.text("input").startsWith("{\n  \"items\": [\n    {\n      \"id\": \"a\",")) { page.text("input") }
+        page.type("input", """{"a":[1,2.50]}""")
+        page.focus("data.json")
+        assertEquals("""{"a":[1,2.50]}""", page.text("input"))
+        page.click("format")
+        assertEquals("{\n  \"a\": [\n    1,\n    2.50\n  ]\n}", page.text("input"))
+        assertEquals("{\n  \"admins\": [\n    \"admin\"\n  ]\n}", page.text("editor"))
+
+        page.type("input", """{"user":{"roles":["dev"]}}""")
+        page.click("start")
+        page.click("edit")
+        assertEquals("{\n  \"user\": {\n    \"roles\": [\n      \"dev\"\n    ]\n  }\n}", page.text("input"))
+        page.type("input", "{not json")
+        page.click("format")
+        assertEquals("{not json", page.text("input"))
+    }
+
+    @Test
     fun `edit goes back to the editors with the sources`() {
         page.debug(POLICY, "x := data.app.allow")
         page.click("edit")

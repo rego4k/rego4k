@@ -104,6 +104,7 @@ internal fun editors(signals: Signals, colours: Colours) = Editors(
     colours.file(SourceFile(signals.fileName, signals.editor)),
     colours.json(Field.INPUT, "the input", signals.input, readOnly = false),
     exampleInputs(signals.files).mapIndexed { i, example -> Example(example.name, Action.example(i)) },
+    Action.format,
 )
 
 /** The coloured text of the [file] in the editor: Rego for a module, JSON for a data file and an example input. */

@@ -16,6 +16,7 @@ import rego4k.debugger.replays.Replay
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.signals.dataDocument
+import rego4k.debugger.signals.prettyJson
 import rego4k.encodings.JsonReader
 import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.NodeKind
@@ -32,7 +33,14 @@ import rego4k.values.Value
  */
 internal class Requests(private val rego: Rego, private val catalog: BundleCatalog?) {
     /** Starts a replay ([Command.START]) or continues it with the [command]. While the page edits, only a start has an effect. */
-    fun command(signals: Signals, command: Command): PageState = replay(signals.saved(), command, follow = command != Command.SHOW)
+    fun command(signals: Signals, command: Command): PageState {
+        val saved = signals.saved()
+        // A start formats the JSON documents. Then the editors show them in the pretty form after the replay.
+        return replay(if (command == Command.START) saved.formatted() else saved, command, follow = command != Command.SHOW)
+    }
+
+    /** Formats the JSON documents of the editors and the files, if they parse (see [Signals.formatted]). */
+    fun format(signals: Signals) = PageState(signals.saved().formatted(), null, null)
 
     /** Shows the [step] of the replay, and focuses the file of the step. While the page edits, it has no effect. */
     fun step(signals: Signals, step: Int): PageState {
@@ -89,7 +97,7 @@ internal class Requests(private val rego: Rego, private val catalog: BundleCatal
     fun example(signals: Signals, index: Int): PageState {
         val saved = editing(signals.saved())
         val example = exampleInputs(saved.files).getOrNull(index) ?: throw IllegalArgumentException("no example input $index")
-        return PageState(saved.copy(input = example.text), null, null)
+        return PageState(saved.copy(input = prettyJson(example.text)), null, null)
     }
 
     /** Focuses the file [index], or the query. */
