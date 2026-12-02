@@ -413,3 +413,18 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: non-terminated string\n\tr if { x `y }\n\t         ^"
+- note: "parse-errors/a null character makes the token before it an illegal token"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { x := [1, \\u0000] }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: illegal null character\n\tr if { x := [1, \u0000] }\n\t              ^\na.rego:2: rego_parse_error: illegal token\n\tr if { x := [1, \u0000] }\n\t              ^"
+- note: "parse-errors/a byte-order mark after a dot makes the dot an illegal token"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if {\\n\\tdata.a.\\ufeffb = x\\n}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: illegal byte-order mark\n\tdata.a.\ufeffb = x\n\t      ^"
+- note: "parse-errors/a null character after a newline is an error in the row after the newline"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if {\\n\\tx := 1\\n\\u0000\\n}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:4: rego_parse_error: illegal null character\n\tx := 1\n\t     ^"

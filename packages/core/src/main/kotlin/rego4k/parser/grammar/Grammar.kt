@@ -23,7 +23,29 @@ import rego4k.ast.sources.Location
  * Thus a parser can refer to a parser in a different file, and the order of declarations has no effect.
  * If two parsers refer to each other when they are built, use `ref { }` for one of the references.
  */
-internal class Grammar(val file: String, val src: String) {
+internal class Grammar(val file: String, private val source: String) {
+    /**
+     * The first token of OPA's scanner with a null character or a byte-order mark, and the errors of the scanner for it.
+     * A byte-order mark can start the source text. OPA's parser reads the token as an illegal token, after the errors.
+     */
+    private val illegalToken: Pair<Int, List<String>>? = (0 until source.length)
+        .firstOrNull { source[it] == '\u0000' || (source[it] == '\uFEFF' && it > 0) }
+        ?.let { scannedToken(source, it) }
+        ?.let { token ->
+            // The scanner reads the characters after the first character of a token, and the character after the token.
+            val read = (if (token.first == 0) 0 else token.first + 1)..minOf(token.last + 1, source.length - 1)
+            token.first to read.mapNotNull { i ->
+                when {
+                    source[i] == '\u0000' -> "illegal null character"
+                    source[i] == '\uFEFF' && i > 0 -> "illegal byte-order mark"
+                    else -> null
+                }
+            }
+        }
+
+    /** The source text that the parsers read. No parser reads the first character of the [illegalToken]. */
+    val src: String = illegalToken?.let { (start, _) -> source.replaceRange(start, start + 1, "\u0000") } ?: source
+
     private val parsers = IdentityHashMap<Declaration<*>, Parser<*>>()
 
     /** Each parser of the grammar is one level of this nesting. Thus deeply nested source text does not overflow the stack. */
@@ -63,10 +85,10 @@ internal class Grammar(val file: String, val src: String) {
         private set
 
     /**
-     * True if OPA's scanner gives an error for the token at [offset]. A character that no token starts with is an illegal
-     * token without an error.
+     * True if OPA's scanner gives an error for the token at [offset], also for the [illegalToken]. A character that no
+     * token starts with is an illegal token without an error.
      */
-    fun hasScannerError(offset: Int) = scannerError(src, offset).let { it != null && it != "illegal token" }
+    fun hasScannerError(offset: Int) = offset == illegalToken?.first || scannerError(src, offset).let { it != null && it != "illegal token" }
 
     /** The number of failures at [furthest]. [noted] uses it to find if a part failed at [furthest]. */
     private var furthestFailures = 0
@@ -131,7 +153,7 @@ internal class Grammar(val file: String, val src: String) {
 
     private val lineStarts: IntArray by lazy {
         val starts = mutableListOf(0)
-        src.forEachIndexed { i, c -> if (c == '\n') starts += i + 1 }
+        source.forEachIndexed { i, c -> if (c == '\n') starts += i + 1 }
         starts.toIntArray()
     }
 
@@ -271,23 +293,22 @@ internal class Grammar(val file: String, val src: String) {
 
     /**
      * Parses all of the source text with [parser]. Whitespace and comments can come before and after it.
-     * As in OPA, a byte-order mark can start the text. A null character, or a byte-order mark at a different place, is an error
-     * at the start of the token that OPA's scanner reads it in (see [scannedTokenStart]).
+     * As in OPA, a byte-order mark can start the text. A null character, or a byte-order mark at a different place, makes
+     * the token that OPA's scanner reads it in an illegal token (see [illegalToken]).
      */
     fun <T> parseAll(parser: Parser<T>): T {
-        src.indexOf('\u0000').takeIf { it >= 0 }?.let { throw error(scannedTokenStart(src, it), "illegal null character") }
-        src.indexOf('﻿', 1).takeIf { it >= 0 }?.let { throw error(scannedTokenStart(src, it), "illegal byte-order mark") }
         val out = inOrder(space, parser, space).parse(Input(src, if (src.startsWith('﻿')) 1 else 0))
         if (out == null || out.nextInput.offset < src.length || errorKept) {
             val at = if (errorKept) furthest else maxOf(furthest, out?.nextInput?.offset ?: 0)
             val notes = if (at == furthest) notes.toList() else emptyList()
             // OPA gives an error for the part that failed, unless a note is for it, and an error for each note.
             val partFailed = (notes.isEmpty() && !partEndedAtError) || firstNoteFromPart
-            scannerError(src, at)?.let { message ->
+            val scanner = if (at == illegalToken?.first) illegalToken.second else listOfNotNull(scannerError(src, at))
+            scanner.takeIf { it.isNotEmpty() }?.let { scannerMessages ->
                 // After an error of OPA's scanner, the token is illegal. Each error of the parser is "illegal token".
                 // A character that no token starts with is an illegal token without an error of the scanner.
                 val parserErrors = if (at in statementStarts && !errorKept) 0 else (if (partFailed) 1 else 0) + notes.size
-                val messages = listOf(message).filter { it != "illegal token" } + List(parserErrors) { "illegal token" }
+                val messages = scannerMessages.filter { it != "illegal token" } + List(parserErrors) { "illegal token" }
                 throw errors(at, messages.ifEmpty { listOf("illegal token") })
             }
             furthestMessage?.takeIf { at == furthest }?.let { throw error(at, it) }
@@ -313,9 +334,9 @@ internal class Grammar(val file: String, val src: String) {
      * Its column counts the UTF-8 bytes of the line, without the tabs at the start of the line.
      */
     fun error(offset: Int, message: String): RegoException {
-        val bytes = src.toByteArray(Charsets.UTF_8)
+        val bytes = source.toByteArray(Charsets.UTF_8)
         if (bytes.isEmpty()) return RegoException.parse(location(offset), message)
-        var at = minOf(src.substring(0, minOf(offset, src.length)).toByteArray(Charsets.UTF_8).size, bytes.size - 1)
+        var at = minOf(source.substring(0, minOf(offset, source.length)).toByteArray(Charsets.UTF_8).size, bytes.size - 1)
         while (at > 0 && isGoSpace(bytes[at])) at--
         var begin = at
         while (begin > 0 && !isNewline(bytes[begin])) begin--
@@ -335,7 +356,7 @@ internal class Grammar(val file: String, val src: String) {
      */
     private fun errorLocation(offset: Int): Location = when {
         offset >= src.length -> location(src.length).let { it.copy(col = it.col - 1) }
-        src[offset] == '\n' -> location(offset + 1).copy(col = 0)
+        source[offset] == '\n' -> location(offset + 1).copy(col = 0)
         else -> location(offset)
     }
 

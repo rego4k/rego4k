@@ -58,19 +58,19 @@ internal fun Grammar.tokenAt(offset: Int): String? {
 }
 
 /**
- * The start of the token of OPA's scanner that reads the character at [offset] of [s]. The scanner reads one character
- * after each token. Thus this is the token that holds the character before [offset]. Each whitespace character is a token.
- * OPA gives the error of a character, for example a null character, at the start of this token.
+ * The token of OPA's scanner that reads the character at [offset] of [s], from its start to its end (exclusive).
+ * The scanner reads one character after each token. Thus this is the token that holds the character before [offset].
+ * Each whitespace character is a token. The scanner reads the first character before the first token.
  * A template string is one token here. OPA reads it in more than one token.
  */
-internal fun scannedTokenStart(s: String, offset: Int): Int {
+internal fun scannedToken(s: String, offset: Int): IntRange {
     var start = 0
     while (start < offset) {
         val end = tokenEnd(s, start)
-        if (offset <= end) return start
+        if (offset <= end) return start until end
         start = end
     }
-    return offset
+    return 0 until tokenEnd(s, 0)
 }
 
 /** The end of the token of OPA's scanner that starts at [start] of [s]. */
