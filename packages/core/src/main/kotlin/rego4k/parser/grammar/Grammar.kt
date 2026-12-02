@@ -65,7 +65,10 @@ internal class Grammar(val file: String, private val source: String) {
      * `unexpected q token: expected "," or "]"`. A parser that finds an unexpected token after a complete part adds a
      * note with [note]. A parser that fails because a part of it failed adds a note with [noted].
      */
-    private val notes = LinkedHashSet<String>()
+    private val notes = LinkedHashSet<Note>()
+
+    /** A note of OPA for the error at [furthest]: its [text], after `unexpected <token>: `, or the [whole] message. */
+    private data class Note(val text: String, val whole: Boolean)
 
     /** True if the first of the [notes] comes from [noted]. Then OPA's first error is for the part that failed, without a note. */
     private var firstNoteFromPart = false
@@ -223,8 +226,17 @@ internal class Grammar(val file: String, private val source: String) {
         reach(offset)
         if (offset == furthest) {
             if (notes.isEmpty()) firstNoteFromPart = false
-            notes += note
+            notes += Note(note, whole = false)
         }
+    }
+
+    /**
+     * Records OPA's error [message] at [offset], after the error of a part that failed there. OPA gives the message
+     * without the token, for example "expected path" after the error of the path of an import.
+     */
+    fun noteError(offset: Int, message: String) {
+        reach(offset)
+        if (offset == furthest) notes += Note(message, whole = true)
     }
 
     /**
@@ -252,7 +264,7 @@ internal class Grammar(val file: String, private val source: String) {
         val offset: Int,
         val expected: String,
         val message: String?,
-        val notes: List<String>,
+        val notes: List<Note>,
         val firstNoteFromPart: Boolean,
         val partEnded: Boolean,
         val kept: Boolean,
@@ -273,7 +285,7 @@ internal class Grammar(val file: String, private val source: String) {
         parser.parse(input) ?: null.also {
             if (furthestFailures != failures && furthest >= input.offset) {
                 if (notes.isEmpty()) firstNoteFromPart = true
-                notes += note
+                notes += Note(note, whole = false)
             }
         }
     }
@@ -317,8 +329,9 @@ internal class Grammar(val file: String, private val source: String) {
         scanner.takeIf { it.isNotEmpty() }?.let { scannerMessages ->
             // After an error of OPA's scanner, the token is illegal. Each error of the parser is "illegal token".
             // A character that no token starts with is an illegal token without an error of the scanner.
-            val parserErrors = if (at in statementStarts && !errorKept) 0 else (if (partFailed) 1 else 0) + notes.size
-            val messages = scannerMessages.filter { it != "illegal token" } + List(parserErrors) { "illegal token" }
+            val parserErrors = if (at in statementStarts && !errorKept) emptyList()
+                else listOfNotNull("illegal token".takeIf { partFailed }) + notes.map { if (it.whole) it.text else "illegal token" }
+            val messages = scannerMessages.filter { it != "illegal token" } + parserErrors
             return errors(at, messages.ifEmpty { listOf("illegal token") })
         }
         furthestMessage?.takeIf { at == furthest }?.let { return error(at, it) }
@@ -326,7 +339,7 @@ internal class Grammar(val file: String, private val source: String) {
         val token = if (src.getOrNull(at)?.isWhitespace() == true && src.getOrNull(at - 1) == '.') "whitespace token"
             else if (src.substring(at).isBlank()) "eof token" else tokenAt(at)
             ?: return error(at, "unexpected input near '${src.substring(at).takeWhile { it != '\n' }.take(30)}' (expected $furthestExpected)")
-        return errors(if (token == "eof token") src.length else at, listOfNotNull("unexpected $token".takeIf { partFailed }) + notes.map { "unexpected $token: $it" })
+        return errors(if (token == "eof token") src.length else at, listOfNotNull("unexpected $token".takeIf { partFailed }) + notes.map { if (it.whole) it.text else "unexpected $token: ${it.text}" })
     }
 
     /** The parse errors with the [messages], all at [offset], as one exception. */

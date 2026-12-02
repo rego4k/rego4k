@@ -11,6 +11,7 @@ import rego4k.parser.terms.refTerm
 import rego4k.ast.sources.Span
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.RegoParser
+import rego4k.parser.grammar.anyWord
 import rego4k.parser.grammar.identifier
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
@@ -25,7 +26,9 @@ import rego4k.values.Str
 internal val Grammar.importDecl: Parser<Import> by parser {
     Parser { input ->
         val start = inOrder(keyword("import"), space).parse(input) ?: return@Parser null
-        val path = refTerm.parse(start.nextInput) ?: return@Parser null
+        // As in OPA, a word must start the path. If the path fails, OPA's error "expected path" comes after its error.
+        anyWord.parse(start.nextInput) ?: return@Parser null
+        val path = refTerm.parse(start.nextInput) ?: return@Parser null.also { noteError(furthest, "expected path") }
         val aliasStart = inOrder(space, keyword("as"), space).parse(path.nextInput)?.nextInput
         // As in OPA, a var must come after `as`: `import data.x as contains` is "unexpected contains keyword: expected var".
         val alias = aliasStart?.let { at ->

@@ -453,3 +453,13 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: non-terminated string\n\tp := $\"{oo\"\n\t          ^"
+- note: "parse-errors/after the error of the path of an import comes the error expected path"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nimport data.+\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected plus token: expected identifier\n\timport data.+\n\t            ^\na.rego:2: rego_parse_error: expected path\n\timport data.+\n\t            ^"
+- note: "parse-errors/an import without a path at the end of the source"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nimport\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected eof token\n\timport\n\t     ^"
