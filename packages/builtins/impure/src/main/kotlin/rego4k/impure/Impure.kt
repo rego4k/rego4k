@@ -3,13 +3,19 @@ package rego4k.impure
 import rego4k.builtins.Builtins
 import rego4k.impure.http.Http
 import rego4k.impure.net.Net
+import rego4k.impure.numbers.Numbers
+import rego4k.impure.opa.Opa
+import rego4k.impure.uuid.Uuid
 import rego4k.stdlib.impure as stdlibImpure
 
 /** The impure builtins of each category, in the order of the OPA policy reference. */
 private val impure by lazy {
     Builtins.stdlibImpure + Builtins.of(
-        Http.all +
-            Net.all
+        Numbers.all +
+            Http.all +
+            Net.all +
+            Uuid.all +
+            Opa.all
     )
 }
 

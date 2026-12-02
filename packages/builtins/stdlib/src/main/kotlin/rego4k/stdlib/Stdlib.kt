@@ -15,7 +15,6 @@ import rego4k.stdlib.net.Net
 import rego4k.stdlib.numbers.Numbers
 import rego4k.stdlib.objects.JsonSchema
 import rego4k.stdlib.objects.Objects
-import rego4k.stdlib.opa.Opa
 import rego4k.stdlib.providers.Providers
 import rego4k.stdlib.regex.GlobsMatch
 import rego4k.stdlib.regex.JavaRegexEngine
@@ -69,11 +68,8 @@ private val stdlib by lazy {
 /** The impure builtins of each category, in the order of the OPA policy reference. */
 private val impure by lazy {
     Builtins.of(
-        Numbers.impure +
-            Tokens.impure +
-            Time.impure +
-            Uuid.impure +
-            Opa.impure
+        Tokens.impure +
+            Time.impure
     )
 }
 
@@ -89,8 +85,8 @@ val Builtins.Companion.stdlib
     get() = rego4k.stdlib.stdlib
 
 /**
- * The impure builtins of OPA's standard library (see `Builtin.Impure`) that are not yet in `rego4k-builtins-impure`:
- * `rand.intn`, `uuid.rfc4122` and `opa.runtime`. `Builtins.impure` of `rego4k-builtins-impure` holds them.
+ * The impure builtins of OPA's standard library (see `Builtin.Impure`) that are not yet in `rego4k-builtins-impure`.
+ * `Builtins.impure` of `rego4k-builtins-impure` holds them.
  *
  * They also replace the builtins of [stdlib] that read a zone: `time.parse_ns`, `time.date`, `time.clock`,
  * `time.weekday`, `time.format`, `time.add_date` and `time.diff`. The builtins of [stdlib] know only UTC and the fixed

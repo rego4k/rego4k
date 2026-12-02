@@ -9,7 +9,7 @@ import rego4k.builtins.*
 import rego4k.stdlib.go.GoFloat
 import rego4k.values.*
 
-/** The number builtins: arithmetic, rounding, ranges and `rand.intn`. `minus` also gives the difference of two sets, as in OPA. */
+/** The number builtins: arithmetic, rounding and ranges. `minus` also gives the difference of two sets, as in OPA. */
 internal object Numbers {
     /** The `big.Float` that OPA reads from the text of [n]. The text `-0` or `-0.0` gives a negative zero. */
     private fun float(n: Num): GoFloat.F = GoFloat.of(n.value).copy(neg = n.text.startsWith('-'))
@@ -101,19 +101,6 @@ internal object Numbers {
             if (a <= c) { var i = a; while (i <= c) { out += Num(i); i += s } }
             else { var i = a; while (i >= c) { out += Num(i); i -= s } }
             Arr(out)
-        },
-    )
-
-    /** The impure builtin `rand.intn`: it gives a random number. */
-    val impure = listOf(
-        Builtin.Impure("rand.intn", Type.function("str" to ScalarType.STRING, "n" to ScalarType.NUMBER, result = "y" to ScalarType.NUMBER)) { args ->
-            val key = args.str(0)
-            val n = Math.abs(args.int(1))
-            // The absolute value of the smallest int64 is negative. Go's `rand.Intn` panics for it.
-            if (n < 0) throw BuiltinException("invalid argument to Intn")
-            memo.getOrPut(Triple("rand.intn", key, n)) {
-                Num(if (n == 0L) 0 else java.util.concurrent.ThreadLocalRandom.current().nextLong(n))
-            }
         },
     )
 }
