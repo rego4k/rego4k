@@ -15,6 +15,7 @@ import rego4k.bundles.files.Manifest
 import rego4k.bundles.files.Roots
 import rego4k.bundles.files.WasmModule
 import rego4k.bundles.files.isRootFile
+import rego4k.errors.RegoException
 import rego4k.values.*
 import java.io.InputStream
 import java.io.OutputStream
@@ -78,13 +79,23 @@ data class Bundle(
      * Parses and compiles the modules with [rego]. If the package of a module is not under a root of the manifest,
      * this function throws a [BundleException].
      *
-     * If [rego] has a cache, this function gives the modules to `Rego.compile`. Thus the key of a bundle is the key of its
-     * modules: the data files, the manifest and the wasm modules do not change the compiled policy. The function parses
-     * the modules each time to check their packages, also on a hit. On a miss, `Rego.compile` parses them again.
+     * This function gives the modules to `Rego.compile`. Thus, if [rego] has a cache, the key of a bundle is the key of
+     * its modules: the data files, the manifest and the wasm modules do not change the compiled policy. The function
+     * checks the packages of the compiled policy (`CompiledPolicy.packages`), so a cache hit does not parse the modules.
+     *
+     * The errors are the same as the errors of a parse and a check of each module, in the order of the modules, and
+     * then a compile. If the compile fails, the function parses and checks the modules. If a module is not under a
+     * root, or if it does not parse, the function throws that error. Else it throws the error of the compile.
      */
     fun compile(rego: Rego): Rego.Policy {
-        val parsed = parse(rego)
-        return if (rego.cache == null) rego.compileModules(parsed.values.toList()) else rego.compile(modules)
+        val policy = try {
+            rego.compile(modules)
+        } catch (e: RegoException) {
+            parse(rego)
+            throw e
+        }
+        for ((name, path) in modules.keys.zip(policy.compiled.packages)) roots.checkPackage(name.value, path)
+        return policy
     }
 
     /** Parses each module, and checks that its package is under a root of the manifest. */

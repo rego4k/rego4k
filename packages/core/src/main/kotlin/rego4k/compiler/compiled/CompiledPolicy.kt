@@ -12,6 +12,11 @@ class CompiledPolicy(
     val root: RuleNode,
     /** The types of the rules, by their paths in the data document. The compiler examines the types of a query with them. */
     val ruleTypes: Map<List<Value>, Type>,
+    /**
+     * The package of each module, in the order of the modules. `package a.b` is `["a", "b"]`. A bundle checks them
+     * against the roots of its manifest, so a cached policy does not need a parse for the check.
+     */
+    val packages: List<List<String>>,
 ) {
 
     /**

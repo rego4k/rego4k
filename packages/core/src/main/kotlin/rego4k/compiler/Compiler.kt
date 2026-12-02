@@ -169,7 +169,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         types.check(typed)
         errors.stage(types.errors)
         errors.finish(resolutionErrors)
-        return CompiledPolicy(root, types.types())
+        return CompiledPolicy(root, types.types(), modules.map { packagePath(it.pkg) })
     }
 
     /** See [CompiledRule.isPartialObject]. [rule] is a rule as the parser gives it. */

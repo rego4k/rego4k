@@ -115,6 +115,8 @@ The modules are:
       `OpaPolicySizeTest` (stdlib-impure) compares it with JOL on the conformance suite.
     - `OpaConformanceTest.cached` runs each case two times with a cache of 4 entries.
     - The debugger is the first user: it compiles the same modules on each request.
+    - `Bundle.compile` checks the roots of the manifest against `CompiledPolicy.packages`, so a hit does not parse.
+      If the compile fails, it parses and checks each module, so the errors are in the order of the modules.
 - `packages/builtins/stdlib-pure` (`rego4k-builtins-stdlib-pure`): The pure builtins of the OPA standard library, in `Builtins.stdlib`.
   - `Builtins.stdlib` is an extension property in `Stdlib.kt`. To use it, `import rego4k.stdlib.stdlib`.
   - The builtins that read the clock (`clockBuiltins` in `ClockBuiltins.kt`: `time.now_ns`, the 7 time builtins that

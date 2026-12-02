@@ -60,10 +60,12 @@ The compiler reads only these parts of a builtin. Thus many `Rego`s can share a 
 policy with its own builtins. The parser calls `yaml.unmarshal` for a `# METADATA` block, and the key does not have the
 code of that builtin. Thus do not share a cache between two `Rego`s with different implementations of `yaml.unmarshal`.
 
-If the `Rego` has a cache, `Bundle.compile` (in `rego4k-bundles-core`) checks the roots of the manifest, and then gives
-the modules of the bundle to `Rego.compile`. Thus a bundle has the key of
-its modules. `Bundle.hash` is not the key: the data files, the manifest and the wasm modules do not change the compiled
-policy, and the options of the `Rego` do.
+`Bundle.compile` (in `rego4k-bundles-core`) gives the modules of the bundle to `Rego.compile`. Thus a bundle has the key
+of its modules. `Bundle.hash` is not the key: the data files, the manifest and the wasm modules do not change the
+compiled policy, and the options of the `Rego` do. `Bundle.compile` checks the roots of the manifest against
+`CompiledPolicy.packages`, so a hit does not parse the modules. A bundle of 5 modules with 20 `# METADATA` blocks in
+each module is an example. Its hit took 2200 µs when `Bundle.compile` parsed the modules, and 34 µs without the parse
+(2026-12-02).
 
 ### The time
 

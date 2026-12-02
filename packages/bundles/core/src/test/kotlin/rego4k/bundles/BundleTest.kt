@@ -16,8 +16,10 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import rego4k.Rego
 import rego4k.RegoFileName
+import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
+import rego4k.errors.RegoException
 import rego4k.bundles.archives.BundleArchive
 import rego4k.bundles.errors.BundleException
 import rego4k.bundles.files.DataFileName
@@ -45,6 +47,35 @@ class BundleTest {
         assertSame(first.compiled, second.compiled)
         assertEquals(1L, cache.statistics.hits)
         assertThrows<BundleException> { bundleOf(mapOf(module, ".manifest" to """{"roots": ["q"]}""")).compile(cached) }
+    }
+
+    @Test
+    fun `a bundle with the modules of a cached policy does not parse them`() {
+        var parses = 0
+        val countingYaml = Builtin.Pure("yaml.unmarshal", 1) { args -> parses++; Obj.of("title" to args[0]) }
+        val cached = Rego(Builtins.stdlib + countingYaml, cache = RegoCache())
+        val bundle = bundleOf(mapOf("p.rego" to "# METADATA\n# title: x\npackage p\n", ".manifest" to """{"roots": ["p"]}"""))
+        bundle.compile(cached)
+        assertEquals(1, parses)
+        bundle.compile(cached)
+        assertEquals(1, parses)
+    }
+
+    @Test
+    fun `the errors of a bundle are in the order of its modules, with and without a cache`() {
+        val manifest = ".manifest" to """{"roots": ["p"]}"""
+        val notUnderRoot = "a.rego" to "package q\n"
+        val parseError = "b.rego" to "package p\n\nx := \n"
+        val compileError = "b.rego" to "package p\n\nx := y\n"
+        for (rego in listOf(rego, Rego(Builtins.stdlib, cache = RegoCache()))) {
+            repeat(2) {
+                assertThrows<BundleException> { bundleOf(mapOf(manifest, notUnderRoot, parseError)).compile(rego) }
+                assertThrows<BundleException> { bundleOf(mapOf(manifest, notUnderRoot, compileError)).compile(rego) }
+                assertThrows<BundleException> { bundleOf(mapOf(manifest, notUnderRoot, "b.rego" to "package p\n")).compile(rego) }
+                assertEquals(RegoException.PARSE, assertThrows<RegoException> { bundleOf(mapOf(manifest, parseError, notUnderRoot)).compile(rego) }.code)
+                assertEquals(RegoException.UNSAFE_VAR, assertThrows<RegoException> { bundleOf(mapOf(manifest, compileError)).compile(rego) }.code)
+            }
+        }
     }
 
     @Test
