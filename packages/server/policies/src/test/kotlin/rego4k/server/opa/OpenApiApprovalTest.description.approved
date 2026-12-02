@@ -1,0 +1,972 @@
+{
+  "components": {
+    "schemas": {
+      "object-1822326717": {
+        "properties": {
+          "col": {
+            "example": 1,
+            "type": "integer"
+          },
+          "file": {
+            "example": "authz/policy.rego",
+            "type": "string"
+          },
+          "row": {
+            "example": 7,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "object-1945913032": {
+        "properties": {},
+        "type": "object"
+      },
+      "object-2124470157": {
+        "properties": {
+          "code": {
+            "example": "eval_conflict_error",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/object-1822326717"
+          },
+          "message": {
+            "example": "complete rules must not produce multiple outputs",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object-229696526": {
+        "properties": {
+          "code": {
+            "example": "internal_error",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/object-2124470157"
+            },
+            "type": "array"
+          },
+          "message": {
+            "example": "error(s) occurred while evaluating query",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object-709294299": {
+        "properties": {
+          "code": {
+            "example": "invalid_parameter",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/object462768186"
+            },
+            "type": "array"
+          },
+          "message": {
+            "example": "error(s) occurred while parsing query",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object-730921335": {
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/object2057387506"
+          }
+        },
+        "type": "object"
+      },
+      "object-756161576": {
+        "properties": {
+          "col": {
+            "example": 6,
+            "type": "integer"
+          },
+          "file": {
+            "example": "",
+            "type": "string"
+          },
+          "row": {
+            "example": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "object1290417408": {
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/object2057387506"
+          },
+          "query": {
+            "example": "x := input.user",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object1747528865": {
+        "properties": {
+          "bundles": {
+            "items": {
+              "$ref": "#/components/schemas/object846012730"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "object2026432926": {
+        "properties": {
+          "result": {
+            "example": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "object2031453161": {
+        "properties": {
+          "result": {
+            "items": {
+              "$ref": "#/components/schemas/object2056529507"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "object2056529507": {
+        "properties": {
+          "x": {
+            "example": "alice",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object2057387506": {
+        "properties": {
+          "user": {
+            "example": "alice",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object462768186": {
+        "properties": {
+          "code": {
+            "example": "rego_parse_error",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/object-756161576"
+          },
+          "message": {
+            "example": "unexpected eof token",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object846012730": {
+        "properties": {
+          "name": {
+            "example": "default",
+            "type": "string"
+          },
+          "revision": {
+            "example": "r1",
+            "type": "string"
+          },
+          "sha256": {
+            "example": "9a1c...",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "securitySchemes": {}
+  },
+  "info": {
+    "description": "The routes of the modules policies",
+    "title": "rego4k server",
+    "version": "1"
+  },
+  "jsonSchemaDialect": "https://spec.openapis.org/oas/3.2/dialect/2025-09-17",
+  "openapi": "3.2.0",
+  "paths": {
+    "/bundles": {
+      "get": {
+        "deprecated": false,
+        "description": "The hash is the policy of a signed decision. The default bundle is at the paths of OPA's API, and each bundle is at /bundles/{name}.",
+        "operationId": "getBundles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bundles": [
+                    {
+                      "name": "default",
+                      "revision": "r1",
+                      "sha256": "9a1c..."
+                    },
+                    {
+                      "name": "billing",
+                      "revision": "2026-12-01",
+                      "sha256": "4413..."
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object1747528865"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "summary": "The bundles of the server, with the revision and the hash of each bundle",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/bundles/{name}/v1/data": {
+      "post": {
+        "deprecated": false,
+        "description": "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "postBundles_name_V1Data",
+        "parameters": [
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "input": {
+                  "user": "alice"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/object-730921335"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2026432926"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate the document at the path, with the input",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/bundles/{name}/v1/data/{path}": {
+      "post": {
+        "deprecated": false,
+        "description": "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "postBundles_name_V1Data_path",
+        "parameters": [
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The path of the document in data, with / between its parts, for example authz/allow",
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "input": {
+                  "user": "alice"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/object-730921335"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2026432926"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate the document at the path, with the input",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/bundles/{name}/v1/query": {
+      "post": {
+        "deprecated": false,
+        "description": "As OPA's Query API. The result has the bindings of the vars of each solution, or it is {} if there is none. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "postBundles_name_V1Query",
+        "parameters": [
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "input": {
+                  "user": "alice"
+                },
+                "query": "x := input.user"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/object1290417408"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": [
+                    {
+                      "x": "alice"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2031453161"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate a Rego query, with the input",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "deprecated": false,
+        "operationId": "getHealth",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {},
+                "schema": {
+                  "$ref": "#/components/schemas/object-1945913032"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "summary": "The health of the server: {}",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/v1/data": {
+      "post": {
+        "deprecated": false,
+        "description": "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "postV1Data",
+        "parameters": [
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "input": {
+                  "user": "alice"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/object-730921335"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2026432926"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate the document at the path, with the input",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/v1/data/{path}": {
+      "post": {
+        "deprecated": false,
+        "description": "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "postV1Data_path",
+        "parameters": [
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The path of the document in data, with / between its parts, for example authz/allow",
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "input": {
+                  "user": "alice"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/object-730921335"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2026432926"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate the document at the path, with the input",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/v1/query": {
+      "post": {
+        "deprecated": false,
+        "description": "As OPA's Query API. The result has the bindings of the vars of each solution, or it is {} if there is none. With provided=true, the response also has provided: the provided values that the query read, in the form of a signed decision, for example {\"result\": true, \"provided\": {\"time\": \"2026-12-01T10:00:00Z\", \"zoneData\": \"2026e\"}}.",
+        "operationId": "postV1Query",
+        "parameters": [
+          {
+            "description": "If true, the response also has the provided values that the query read, in the form of a signed decision",
+            "in": "query",
+            "name": "provided",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "input": {
+                  "user": "alice"
+                },
+                "query": "x := input.user"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/object1290417408"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": [
+                    {
+                      "x": "alice"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object2031453161"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 7
+                      },
+                      "message": "complete rules must not produce multiple outputs"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-229696526"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate a Rego query, with the input",
+        "tags": [
+          ""
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "",
+      "url": "/"
+    }
+  ],
+  "tags": []
+}

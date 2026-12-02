@@ -19,6 +19,8 @@ cannot be read or compiled, `reload()` throws the error, and the server keeps th
 
 ## The API
 
+The API: see the approved OpenAPI description, [`OpenApiApprovalTest.description.approved`](src/test/kotlin/rego4k/server/opa/OpenApiApprovalTest.description.approved). `OpenApiApprovalTest` compares the description of a server with this module with it, with okeydoke. If the description changes, the test fails and writes `OpenApiApprovalTest.description.actual` next to it. Examine the difference, then rename the file to approve it.
+
 The module `OpaApi` copies these parts of OPA's REST API (OPA 1.23.0), with the same requests, responses, status codes and
 error codes:
 
@@ -122,4 +124,5 @@ gzip, and decision logs. The JSON of an error is not indented. OPA indents it.
 - [`rego4k-server-core`](../core/README.md) (`api`), for the server, the hosted bundles and the plumbing of the API.
 - http4k-format-kondor-json (`org.http4k:http4k-format-kondor-json`), for the JSON of the list of the bundles.
 - For the tests only: the builtins of OPA (also `rego4k-builtins-yaml`, to read `opa-openapi.yaml`), the OkHttp client of
-  http4k (`org.http4k:http4k-client-okhttp`) for `OpaContractTest`, and ArchUnit.
+  http4k (`org.http4k:http4k-client-okhttp`) for `OpaContractTest`, okeydoke (`com.oneeyedmen:okeydoke`) for the approval
+  test, and ArchUnit.

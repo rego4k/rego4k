@@ -17,6 +17,7 @@ dependencies {
     testImplementation(project(":server-policies"))
     testImplementation(libs.http4k.testing.webdriver.datastar)
     testImplementation(libs.archunit)
+    testImplementation(libs.okeydoke)
     testImplementation(libs.snakeyaml.engine)
     testImplementation(libs.graal.polyglot)
     testImplementation(libs.graal.js)

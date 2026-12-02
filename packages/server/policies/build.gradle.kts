@@ -10,4 +10,5 @@ dependencies {
     testImplementation(project(":builtins-yaml"))
     testImplementation(libs.http4k.client.okhttp)
     testImplementation(libs.archunit)
+    testImplementation(libs.okeydoke)
 }

@@ -9,4 +9,5 @@ dependencies {
     testImplementation(project(":builtins-stdlib-provided"))
     testImplementation(project(":builtins-stdlib-impure"))
     testImplementation(libs.archunit)
+    testImplementation(libs.okeydoke)
 }

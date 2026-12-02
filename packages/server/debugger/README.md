@@ -218,9 +218,15 @@ errors, with OPA's messages. `OpaColoursTest` runs `colours.js` in GraalJS on th
 conformance suite: the browser and the server give the same tokens for each text.
 
 The actions are an http4k contract with typed lenses (`server/Debugger.kt` and `server/Lenses.kt`). `GET /openapi.json`
-describes them. Kondor writes the description. The Datastar client, the script and the stylesheet are next to the
+describes them, and Kondor writes the description. The Datastar client, the script and the stylesheet are next to the
 Kotlin code that reads them. The task `pageFiles` copies them to the classpath, so the debugger works in any working
 directory and in a jar.
+
+The API: see the approved OpenAPI description,
+[`OpenApiApprovalTest.description.approved`](src/test/kotlin/rego4k/debugger/server/OpenApiApprovalTest.description.approved).
+`OpenApiApprovalTest` compares the description of the debugger with it, with okeydoke. If the description changes, the
+test fails and writes `OpenApiApprovalTest.description.actual` next to it. Examine the difference, then rename the file
+to approve it.
 
 ## Limits
 
@@ -253,5 +259,5 @@ directory and in a jar.
   [`rego4k-builtins-stdlib-provided`](../../builtins/stdlib-provided/README.md),
   [`rego4k-builtins-stdlib-impure`](../../builtins/stdlib-impure/README.md) and
   [`rego4k-builtins-yaml`](../../builtins/yaml/README.md).
-- For the tests only: [`rego4k-server-policies`](../policies/README.md), [`rego4k-http4k`](../../http4k/README.md),
+- For the tests only: okeydoke, [`rego4k-server-policies`](../policies/README.md), [`rego4k-http4k`](../../http4k/README.md),
   `http4k-testing-webdriver-datastar`, GraalJS, `snakeyaml-engine`, and JavaFX with Monocle for the headless browser.

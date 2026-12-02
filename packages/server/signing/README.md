@@ -35,6 +35,8 @@ The root can be left out. The leaf certificate must allow signatures: its key us
 
 ## A signed decision
 
+The API: see the approved OpenAPI description, [`OpenApiApprovalTest.description.approved`](src/test/kotlin/rego4k/server/signing/OpenApiApprovalTest.description.approved). `OpenApiApprovalTest` compares the description of a server with only this module with it, with okeydoke. If the description changes, the test fails and writes `OpenApiApprovalTest.description.actual` next to it. Examine the difference, then rename the file to approve it.
+
 To get a signed decision, send the request of the Data API to `/v1/signed/data/{path}`, or to
 `/bundles/{name}/v1/signed/data/{path}` for a named bundle. The response is the JSON text
 of a DSSE envelope with an in-toto Statement, as `rego4k-decisions-signing` makes it. The decision has these facts:
@@ -140,4 +142,4 @@ The tests use the bundle of the tests of `rego4k-server-policies`. The certifica
 
 - [`rego4k-server-policies`](../policies/README.md) (`api`), for the server, the catalog and the plumbing of the contract.
 - [`rego4k-decisions-signing`](../../decisions/signing/README.md) (`api`), for the signer. It uses only the JDK.
-- For the tests only: the builtins of OPA and ArchUnit.
+- For the tests only: the builtins of OPA, okeydoke (`com.oneeyedmen:okeydoke`) for the approval test, and ArchUnit.
