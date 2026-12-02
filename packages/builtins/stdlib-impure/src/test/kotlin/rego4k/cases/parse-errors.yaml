@@ -348,3 +348,8 @@ cases:
   strict_error: true
   want_error_code: eval_type_error
   want_error: "rego.parse_module: operand 1 must be string but got number"
+- note: "parse-errors/the failures of a try to read k, v in xs are not errors"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { x, y z }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected , token: expected \\n or ; or }\n\tr if { x, y z }\n\t        ^"

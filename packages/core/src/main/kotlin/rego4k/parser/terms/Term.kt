@@ -40,14 +40,27 @@ internal val Grammar.infixTerm: Parser<Term> by parser {
     binaryOperators(keyValueMembership, comparison, listOf("in" to "internal.member_2"))
 }
 
-/** `k, v in xs` as one term: `internal.member_3(k, v, xs)`. If no `, v in xs` comes after the first term, only the first term. */
+/**
+ * `k, v in xs` as one term: `internal.member_3(k, v, xs)`. If no `, v in xs` comes after the first term, only the first term.
+ * As in OPA, the parser forgets the failures of its try to read `, v in xs`. If only the `in` is missing, each term of
+ * the try is complete, and the parse keeps the terms in the cache. Thus the try takes linear time in a nesting such as
+ * `[x | [x | 1, 1], 1]`.
+ */
 private val Grammar.keyValueMembership: Parser<Term> by parser {
+    val value = inOrder(space, char(','), space, comparison)
+    val inKeyword = inOrder(space, keyword("in"), space)
     Parser { input ->
         val key = comparison.parse(input) ?: return@Parser null
-        val value = inOrder(space, char(','), space, comparison, space, keyword("in"), space).parse(key.nextInput) ?: return@Parser key
-        val collection = comparison.parse(value.nextInput) ?: return@Parser key
-        val args = listOf(key.payload, value.payload.val4, collection.payload)
-        Output(call("internal.member_3", args, location(input.offset, collection.nextInput.offset)), collection.nextInput)
+        if (!src.startsWith(",", space.parse(key.nextInput)!!.nextInput.offset)) return@Parser key
+        var inMissing = false
+        val more = speculative({ !inMissing }) {
+            value.parse(key.nextInput)?.let { v ->
+                val afterIn = inKeyword.parse(v.nextInput) ?: return@speculative null.also { inMissing = true }
+                comparison.parse(afterIn.nextInput)?.let { xs -> Output(v.payload.val4 to xs.payload, xs.nextInput) }
+            }
+        } ?: return@Parser key
+        val args = listOf(key.payload, more.payload.first, more.payload.second)
+        Output(call("internal.member_3", args, location(input.offset, more.nextInput.offset)), more.nextInput)
     }
 }
 internal val Grammar.comparison: Parser<Term> by parser {

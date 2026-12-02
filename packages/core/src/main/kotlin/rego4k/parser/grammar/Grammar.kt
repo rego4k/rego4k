@@ -161,13 +161,13 @@ internal class Grammar(val file: String, val src: String) {
 
     /**
      * The result of [parse]. If it is null, the parse forgets the failures of [parse], as OPA's parser does after it tries
-     * a form of the source text and the form does not fit. It also forgets the [enclosedTerms] that [parse] read, because
-     * an output from the cache does not record the failures of its parse again.
+     * a form of the source text and the form does not fit. If [termsFailed] is true after [parse], the parse also forgets
+     * the [enclosedTerms] that [parse] read, because an output from the cache does not record the failures of its parse again.
      */
-    fun <T> speculative(parse: () -> T?): T? {
+    fun <T> speculative(termsFailed: () -> Boolean = { true }, parse: () -> T?): T? {
         val saved = Failure(furthest, furthestExpected, furthestMessage, notes.toList(), firstNoteFromPart)
         return parse() ?: null.also {
-            enclosedTerms.clear()
+            if (termsFailed()) enclosedTerms.clear()
             furthest = saved.offset
             furthestExpected = saved.expected
             furthestMessage = saved.message
