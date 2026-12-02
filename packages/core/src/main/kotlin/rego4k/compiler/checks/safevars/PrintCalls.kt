@@ -64,10 +64,14 @@ internal class PrintCalls(private val arity: (String) -> Int?, private val moves
         }
         val bindings = Bindings(isSafe)
         val safe = bindings.isBound
+        // The vars of the expressions before the call of `print`. The check collects them only for a call of `print`, so
+        // that it does not walk the nested bodies of a body without such a call again for each body around it.
         val before = mutableSetOf<String>()
-        for (e in body) {
+        var collected = 0
+        for ((i, e) in body.withIndex()) {
             val call = (e.kind as? TermExpr)?.term as? Call
             if (call?.opName == "print") {
+                while (collected < i) allVars(body[collected++], before)
                 // Each argument is a set comprehension, and its body has the vars of the argument.
                 val errors = call.args.flatMap { arg ->
                     val vars = (arg as SetCompr).body.fold(mutableSetOf<String>()) { s, x -> safetyVars(x, s) }
@@ -77,7 +81,6 @@ internal class PrintCalls(private val arity: (String) -> Int?, private val moves
                 if (errors.isNotEmpty()) return errors
             }
             bindings.add(e)
-            allVars(e, before)
         }
         return emptyList()
     }
