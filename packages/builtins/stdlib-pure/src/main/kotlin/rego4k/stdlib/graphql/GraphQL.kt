@@ -81,15 +81,15 @@ internal object GraphQL {
     private val queryOrSchema = Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY))
 
     val all = listOf(
-        Builtin.Pure("graphql.parse_query", Type.function("query" to ScalarType.STRING, result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args -> parsing { parseQuery(input(args.str(0))).toObject() } },
-        Builtin.Pure("graphql.parse_schema", Type.function("schema" to ScalarType.STRING, result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args -> parsing { parseSchema(input(args.str(0))).toObject() } },
-        Builtin.Pure("graphql.schema_is_valid", Type.function("schema" to queryOrSchema, result = "output" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("graphql.parse_query", Type.function("query" to ScalarType.STRING, result = "output" to Type.objectOf(Type.ANY, Type.ANY)), description = "Returns an AST object for a GraphQL query.") { args -> parsing { parseQuery(input(args.str(0))).toObject() } },
+        Builtin.Pure("graphql.parse_schema", Type.function("schema" to ScalarType.STRING, result = "output" to Type.objectOf(Type.ANY, Type.ANY)), description = "Returns an AST object for a GraphQL schema.") { args -> parsing { parseSchema(input(args.str(0))).toObject() } },
+        Builtin.Pure("graphql.schema_is_valid", Type.function("schema" to queryOrSchema, result = "output" to ScalarType.BOOLEAN), description = "Checks that the input is a valid GraphQL schema. The schema can be either a GraphQL string or an AST object from the other GraphQL builtin functions.") { args ->
             Bool(succeeds { schemaOf(schemaArg(args[0])) })
         },
-        Builtin.Pure("graphql.is_valid", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("graphql.is_valid", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ScalarType.BOOLEAN), description = "Checks that a GraphQL query is valid against a given schema. The query and/or schema can be either GraphQL strings or AST objects from the other GraphQL builtin functions.") { args ->
             Bool(succeeds { val query = queryArg(args[0]); validated(schemaOf(schemaArg(args[1])), query) })
         },
-        Builtin.Pure("graphql.parse_and_verify", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args ->
+        Builtin.Pure("graphql.parse_and_verify", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null)), description = "Returns a boolean indicating success or failure alongside the parsed ASTs for a given GraphQL query and schema after validating the query against the schema. The query and/or schema can be either GraphQL strings or AST objects from the other GraphQL builtin functions.") { args ->
             try {
                 val query = queryArg(args[0])
                 val queryObject = query.toObject()
@@ -98,7 +98,7 @@ internal object GraphQL {
                 Arr(listOf(Bool.TRUE, queryObject, schemaDoc.toObject()))
             } catch (_: BuiltinException) { Arr(listOf(Bool.FALSE, Obj.EMPTY, Obj.EMPTY)) }
         },
-        Builtin.Pure("graphql.parse", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args ->
+        Builtin.Pure("graphql.parse", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null)), description = "Returns AST objects for a given GraphQL query and schema after validating the query against the schema. Returns undefined if errors were encountered during parsing or validation. The query and/or schema can be either GraphQL strings or AST objects from the other GraphQL builtin functions.") { args ->
             val query = queryArg(args[0])
             val schemaDoc = schemaArg(args[1])
             val schema = schemaOf(schemaDoc)

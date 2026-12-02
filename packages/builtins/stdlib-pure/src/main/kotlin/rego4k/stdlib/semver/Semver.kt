@@ -60,8 +60,8 @@ internal object Semver {
     }
 
     val all = listOf(
-        Builtin.Pure("semver.is_valid", Type.function("vsn" to Type.ANY, result = "result" to ScalarType.BOOLEAN)) { args -> Bool((args[0] as? Str)?.value?.let(::parse) != null) },
-        Builtin.Pure("semver.compare", Type.function("a" to ScalarType.STRING, "b" to ScalarType.STRING, result = "result" to ScalarType.NUMBER)) { args ->
+        Builtin.Pure("semver.is_valid", Type.function("vsn" to Type.ANY, result = "result" to ScalarType.BOOLEAN), description = "Validates that the input is a valid SemVer string.") { args -> Bool((args[0] as? Str)?.value?.let(::parse) != null) },
+        Builtin.Pure("semver.compare", Type.function("a" to ScalarType.STRING, "b" to ScalarType.STRING, result = "result" to ScalarType.NUMBER), description = "Compares valid SemVer formatted version strings.") { args ->
             val a = args.strValue(0)
             val b = args.strValue(1)
             val va = parse(a.value) ?: throw BuiltinException("operand 1: string ${RegoText.format(a)} is not a valid SemVer")

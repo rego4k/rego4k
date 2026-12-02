@@ -102,30 +102,30 @@ internal object Strings {
         at + prefix.size <= size && prefix.indices.all { this[at + it] == prefix[it] }
 
     val all = listOf(
-        Builtin.Pure("concat", Type.function("delimiter" to ScalarType.STRING, "collection" to Type.anyOf(Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = "output" to ScalarType.STRING)) { args ->
+        Builtin.Pure("concat", Type.function("delimiter" to ScalarType.STRING, "collection" to Type.anyOf(Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = "output" to ScalarType.STRING), description = "Joins a set or array of strings with a delimiter.") { args ->
             val separator = args.strValue(0)
             Str.join(strColl(args, 1), separator)
         },
-        Builtin.Pure("contains", Type.function("haystack" to ScalarType.STRING, "needle" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("contains", Type.function("haystack" to ScalarType.STRING, "needle" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Returns `true` if the search string is included in the base string") { args ->
             val s = args.strValue(0); val sub = args.strValue(1)
             withBytes(listOf(s, sub)) { Bool(text(s).contains(text(sub))) }
         },
-        Builtin.Pure("startswith", Type.function("search" to ScalarType.STRING, "base" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("startswith", Type.function("search" to ScalarType.STRING, "base" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Returns true if the search string begins with the base string.") { args ->
             val s = args.strValue(0); val prefix = args.strValue(1)
             withBytes(listOf(s, prefix)) { Bool(text(s).startsWith(text(prefix))) }
         },
-        Builtin.Pure("endswith", Type.function("search" to ScalarType.STRING, "base" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("endswith", Type.function("search" to ScalarType.STRING, "base" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Returns true if the search string ends with the base string.") { args ->
             val s = args.strValue(0); val suffix = args.strValue(1)
             withBytes(listOf(s, suffix)) { Bool(text(s).endsWith(text(suffix))) }
         },
-        Builtin.Pure("lower", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str(args.str(0).mapCodePoints(Character::toLowerCase)) },
-        Builtin.Pure("upper", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str(args.str(0).mapCodePoints(Character::toUpperCase)) },
-        Builtin.Pure("indexof", Type.function("haystack" to ScalarType.STRING, "needle" to ScalarType.STRING, result = "output" to ScalarType.NUMBER)) { args ->
+        Builtin.Pure("lower", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING), description = "Returns the input string but with all characters in lower-case.") { args -> Str(args.str(0).mapCodePoints(Character::toLowerCase)) },
+        Builtin.Pure("upper", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING), description = "Returns the input string but with all characters in upper-case.") { args -> Str(args.str(0).mapCodePoints(Character::toUpperCase)) },
+        Builtin.Pure("indexof", Type.function("haystack" to ScalarType.STRING, "needle" to ScalarType.STRING, result = "output" to ScalarType.NUMBER), description = "Returns the index of a substring contained inside a string.") { args ->
             val s = args.str(0); val sub = args.str(1)
             if (sub.isEmpty()) throw BuiltinException("empty search character")
             Num(indexOfCp(s, sub))
         },
-        Builtin.Pure("indexof_n", Type.function("haystack" to ScalarType.STRING, "needle" to ScalarType.STRING, result = "output" to Type.arrayOf(ScalarType.NUMBER))) { args ->
+        Builtin.Pure("indexof_n", Type.function("haystack" to ScalarType.STRING, "needle" to ScalarType.STRING, result = "output" to Type.arrayOf(ScalarType.NUMBER)), description = "Returns a list of all the indexes of a substring contained inside a string.") { args ->
             val s = args.str(0); val sub = args.str(1)
             if (sub.isEmpty()) throw BuiltinException("empty search character")
             val out = ArrayList<Value>()
@@ -133,12 +133,16 @@ internal object Strings {
             while (i >= 0) { out += Num(i); i = indexOfCp(s, sub, i + 1) }
             Arr(out)
         },
-        Builtin.Pure("replace", Type.function("x" to ScalarType.STRING, "old" to ScalarType.STRING, "new" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args ->
+        Builtin.Pure("replace", Type.function("x" to ScalarType.STRING, "old" to ScalarType.STRING, "new" to ScalarType.STRING, result = "y" to ScalarType.STRING), description = "Replace replaces all instances of a sub-string.") { args ->
             val s = args.strValue(0); val old = args.strValue(1); val new = args.strValue(2)
             if (old.value.isEmpty()) goReplace(s, listOf(old to new))
             else withBytes(listOf(s, old, new)) { str(text(s).replace(text(old), text(new))) }
         },
-        Builtin.Pure("strings.replace_n", Type.function("patterns" to Type.objectOf(ScalarType.STRING, ScalarType.STRING), "value" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args ->
+        Builtin.Pure("strings.replace_n", Type.function("patterns" to Type.objectOf(ScalarType.STRING, ScalarType.STRING), "value" to ScalarType.STRING, result = "output" to ScalarType.STRING),
+            description = "Replaces a string from a list of old, new string pairs.\n" +
+                "Replacements are performed in the order they appear in the target string, without overlapping matches.\n" +
+                "The old string comparisons are done in argument order.",
+        ) { args ->
             val patterns = args.obj(0)
             val s = args.strValue(1)
             val pairs = patterns.entries.map { (k, v) ->
@@ -147,10 +151,10 @@ internal object Strings {
             }
             goReplace(s, pairs)
         },
-        Builtin.Pure("split", Type.function("x" to ScalarType.STRING, "delimiter" to ScalarType.STRING, result = "ys" to Type.arrayOf(ScalarType.STRING))) { args ->
+        Builtin.Pure("split", Type.function("x" to ScalarType.STRING, "delimiter" to ScalarType.STRING, result = "ys" to Type.arrayOf(ScalarType.STRING)), description = "Split returns an array containing elements of the input string split on a delimiter.") { args ->
             Arr(split(args.strValue(0), args.strValue(1)))
         },
-        Builtin.Pure("substring", Type.function("value" to ScalarType.STRING, "offset" to ScalarType.NUMBER, "length" to ScalarType.NUMBER, result = "output" to ScalarType.STRING)) { args ->
+        Builtin.Pure("substring", Type.function("value" to ScalarType.STRING, "offset" to ScalarType.NUMBER, "length" to ScalarType.NUMBER, result = "output" to ScalarType.STRING), description = "Returns the  portion of a string for a given `offset` and a `length`.  If `length < 0`, `output` is the remainder of the string.") { args ->
             val str = args.strValue(0)
             val s = str.value.cps()
             val start = args.int(1)
@@ -162,18 +166,18 @@ internal object Strings {
             else if (len < 0) Str(s.str(start.toInt()))
             else Str(s.str(start.toInt(), (start + minOf(len, s.size - start)).toInt()))
         },
-        Builtin.Pure("trim", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args -> trimCut(args.strValue(0), args.strValue(1), left = true, right = true) },
-        Builtin.Pure("trim_left", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args -> trimCut(args.strValue(0), args.strValue(1), left = true, right = false) },
-        Builtin.Pure("trim_right", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args -> trimCut(args.strValue(0), args.strValue(1), left = false, right = true) },
-        Builtin.Pure("trim_prefix", Type.function("value" to ScalarType.STRING, "prefix" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args ->
+        Builtin.Pure("trim", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` with all leading or trailing instances of the `cutset` characters removed.") { args -> trimCut(args.strValue(0), args.strValue(1), left = true, right = true) },
+        Builtin.Pure("trim_left", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` with all leading instances of the `cutset` characters removed.") { args -> trimCut(args.strValue(0), args.strValue(1), left = true, right = false) },
+        Builtin.Pure("trim_right", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` with all trailing instances of the `cutset` characters removed.") { args -> trimCut(args.strValue(0), args.strValue(1), left = false, right = true) },
+        Builtin.Pure("trim_prefix", Type.function("value" to ScalarType.STRING, "prefix" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` without the prefix. If `value` doesn't start with `prefix`, it is returned unchanged.") { args ->
             val s = args.strValue(0); val prefix = args.strValue(1)
             withBytes(listOf(s, prefix)) { str(text(s).removePrefix(text(prefix))) }
         },
-        Builtin.Pure("trim_suffix", Type.function("value" to ScalarType.STRING, "suffix" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args ->
+        Builtin.Pure("trim_suffix", Type.function("value" to ScalarType.STRING, "suffix" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` without the suffix. If `value` doesn't end with `suffix`, it is returned unchanged.") { args ->
             val s = args.strValue(0); val suffix = args.strValue(1)
             withBytes(listOf(s, suffix)) { str(text(s).removeSuffix(text(suffix))) }
         },
-        Builtin.Pure("trim_space", Type.function("value" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args ->
+        Builtin.Pure("trim_space", Type.function("value" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Return the given string with all leading and trailing white space removed.") { args ->
             val s = args.strValue(0)
             val c = s.value.cps()
             var i = 0; var j = c.size
@@ -181,8 +185,8 @@ internal object Strings {
             while (j > i && isGoSpace(c[j - 1])) j--
             s.runeRange(i, j)
         },
-        Builtin.Pure("strings.reverse", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING)) { args -> Str.join(args.strValue(0).runes().reversed()) },
-        Builtin.Pure("strings.count", Type.function("search" to ScalarType.STRING, "substring" to ScalarType.STRING, result = "output" to ScalarType.NUMBER)) { args ->
+        Builtin.Pure("strings.reverse", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING), description = "Reverses a given string.") { args -> Str.join(args.strValue(0).runes().reversed()) },
+        Builtin.Pure("strings.count", Type.function("search" to ScalarType.STRING, "substring" to ScalarType.STRING, result = "output" to ScalarType.NUMBER), description = "Returns the number of non-overlapping instances of a substring in a string.") { args ->
             val s = args.strValue(0); val sub = args.strValue(1)
             if (sub.value.isEmpty()) Num(s.value.codePointCount(0, s.value.length) + 1)
             else withBytes(listOf(s, sub)) {
@@ -190,27 +194,27 @@ internal object Strings {
                 var n = 0; var i = t.indexOf(u); while (i >= 0) { n++; i = t.indexOf(u, i + u.length) }; Num(n)
             }
         },
-        Builtin.Pure("strings.any_prefix_match", Type.function("search" to Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), "base" to Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = "result" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("strings.any_prefix_match", Type.function("search" to Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), "base" to Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = "result" to ScalarType.BOOLEAN), description = "Returns true if any of the search strings begins with any of the base strings.") { args ->
             val ss = strOrColl(args, 0); val ps = strOrColl(args, 1)
             withBytes(ss + ps) { Bool(ss.any { s -> ps.any { text(s).startsWith(text(it)) } }) }
         },
-        Builtin.Pure("strings.any_suffix_match", Type.function("search" to Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), "base" to Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = "result" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("strings.any_suffix_match", Type.function("search" to Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), "base" to Type.anyOf(ScalarType.STRING, Type.arrayOf(ScalarType.STRING), Type.setOf(ScalarType.STRING)), result = "result" to ScalarType.BOOLEAN), description = "Returns true if any of the search strings ends with any of the base strings.") { args ->
             val ss = strOrColl(args, 0); val ps = strOrColl(args, 1)
             withBytes(ss + ps) { Bool(ss.any { s -> ps.any { text(s).endsWith(text(it)) } }) }
         },
-        Builtin.Pure("format_int", Type.function("number" to ScalarType.NUMBER, "base" to ScalarType.NUMBER, result = "output" to ScalarType.STRING)) { args ->
+        Builtin.Pure("format_int", Type.function("number" to ScalarType.NUMBER, "base" to ScalarType.NUMBER, result = "output" to ScalarType.STRING), description = "Returns the string representation of the number in the given base after rounding it down to an integer value.") { args ->
             val n = args.num(0)
             // OPA compares the text of the base, so `2.0` is not a base.
             val base = when (args.num(1).text) { "2" -> 2; "8" -> 8; "10" -> 10; "16" -> 16
                 else -> throw OperandTypeException("operand 2 must be one of {2, 8, 10, 16}") }
             Str(formatInt(n, base))
         },
-        Builtin.Pure("sprintf", Type.function("format" to ScalarType.STRING, "values" to Type.arrayOf(Type.ANY), result = "output" to ScalarType.STRING)) { args ->
+        Builtin.Pure("sprintf", Type.function("format" to ScalarType.STRING, "values" to Type.arrayOf(Type.ANY), result = "output" to ScalarType.STRING), description = "Returns the given string, formatted.") { args ->
             val fmt = args.strValue(0)
             val list = args.arr(1).items
             GoFmt.sprintf(fmt, list.map { GoFmt.arg(it) })
         },
-        Builtin.Pure("strings.split_n", Type.function("x" to ScalarType.STRING, "delimiter" to ScalarType.STRING, "n" to ScalarType.NUMBER, result = "ys" to Type.arrayOf(ScalarType.STRING))) { args ->
+        Builtin.Pure("strings.split_n", Type.function("x" to ScalarType.STRING, "delimiter" to ScalarType.STRING, "n" to ScalarType.NUMBER, result = "ys" to Type.arrayOf(ScalarType.STRING)), description = "Returns an array of at most `n` parts of `x` split on `delimiter`. If `n` is positive, returns the first `n` parts. If `n` is negative, returns the last `abs(n)` parts. If `n` is zero, returns an empty array. If `abs(n)` exceeds the number of parts, all parts are returned.") { args ->
             val parts = split(args.strValue(0), args.strValue(1))
             val n = args.int(2)
             val sel = when {
@@ -220,7 +224,10 @@ internal object Strings {
             }
             Arr(sel)
         },
-        Builtin.Pure("strings.render_template", Type.function("value" to ScalarType.STRING, "vars" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "result" to ScalarType.STRING)) { args ->
+        Builtin.Pure("strings.render_template", Type.function("value" to ScalarType.STRING, "vars" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "result" to ScalarType.STRING),
+            description = "Renders a templated string with given template variables injected. For a given templated string and key/value mapping, values will be injected into the template where they are referenced by key.\n" +
+                "\tFor examples of templating syntax, see https://pkg.go.dev/text/template",
+        ) { args ->
             val template = args.strValue(0)
             // OPA's `ast.As` writes the Rego text of the variables and reads the text as JSON. Thus a set, a key that is
             // not a string, and a string that Rego text writes with `\x`, for example "\u0001", give a JSON error.

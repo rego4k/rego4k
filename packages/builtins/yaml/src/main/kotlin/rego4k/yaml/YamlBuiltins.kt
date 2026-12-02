@@ -12,9 +12,9 @@ import rego4k.yaml.nodes.checkUtf8
 import rego4k.yaml.nodes.firstDocument
 
 private val yamlBuiltins = Builtins.of(
-    Builtin.Pure("yaml.unmarshal", Type.function("x" to ScalarType.STRING, result = "y" to Type.ANY)) { args -> unmarshal(args.strValue(0)) },
-    Builtin.Pure("yaml.marshal", Type.function("x" to Type.ANY, result = "y" to ScalarType.STRING)) { args -> Str(marshal(args[0])) },
-    Builtin.Pure("yaml.is_valid", Type.function("x" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+    Builtin.Pure("yaml.unmarshal", Type.function("x" to ScalarType.STRING, result = "y" to Type.ANY), description = "Deserializes the input string.") { args -> unmarshal(args.strValue(0)) },
+    Builtin.Pure("yaml.marshal", Type.function("x" to Type.ANY, result = "y" to ScalarType.STRING), description = "Serializes the input term to YAML.") { args -> Str(marshal(args[0])) },
+    Builtin.Pure("yaml.is_valid", Type.function("x" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Verifies the input string is a valid YAML document.") { args ->
         val s = args[0] as? Str ?: return@Pure Bool.FALSE
         Bool(try { unmarshal(s); true } catch (_: BuiltinException) { false })
     },

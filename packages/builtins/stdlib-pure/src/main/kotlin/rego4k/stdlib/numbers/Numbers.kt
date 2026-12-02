@@ -30,7 +30,7 @@ internal object Numbers {
     val plus = arith(BigInteger::add, GoFloat::add)
     val times = arith(BigInteger::multiply, GoFloat::mul)
 
-    private fun minus() = Builtin.Pure("minus", Type.function("x" to Type.anyOf(ScalarType.NUMBER, Type.setOf(Type.ANY)), "y" to Type.anyOf(ScalarType.NUMBER, Type.setOf(Type.ANY)), result = "z" to Type.anyOf(ScalarType.NUMBER, Type.setOf(Type.ANY)))) { args ->
+    private fun minus() = Builtin.Pure("minus", Type.function("x" to Type.anyOf(ScalarType.NUMBER, Type.setOf(Type.ANY)), "y" to Type.anyOf(ScalarType.NUMBER, Type.setOf(Type.ANY)), result = "z" to Type.anyOf(ScalarType.NUMBER, Type.setOf(Type.ANY))), description = "Minus subtracts the second number from the first number or computes the difference between two sets.") { args ->
         val x = args[0]
         val y = args[1]
         when {
@@ -48,7 +48,7 @@ internal object Numbers {
         }
     }
 
-    private fun divide() = Builtin.Pure("div", Type.function("x" to ScalarType.NUMBER, "y" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER)) { args ->
+    private fun divide() = Builtin.Pure("div", Type.function("x" to ScalarType.NUMBER, "y" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER), description = "Divides the first number by the second number.") { args ->
         val x = args.num(0)
         val y = args.num(1)
         if (y.value.signum() == 0) throw BuiltinException("divide by zero")
@@ -59,7 +59,7 @@ internal object Numbers {
         else number(GoFloat.quo(float(x), float(y)))
     }
 
-    private fun rem() = Builtin.Pure("rem", Type.function("x" to ScalarType.NUMBER, "y" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER)) { args ->
+    private fun rem() = Builtin.Pure("rem", Type.function("x" to ScalarType.NUMBER, "y" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER), description = "Returns the remainder for of `x` divided by `y`, for `y != 0`.") { args ->
         val x = args.num(0)
         val y = args.num(1)
         val xi = x.toBigIntegerOrNull()
@@ -69,21 +69,21 @@ internal object Numbers {
         Num(xi.rem(yi))
     }
 
-    private fun round(name: String, mode: RoundingMode) = Builtin.Pure(name, Type.function("x" to ScalarType.NUMBER, result = "y" to ScalarType.NUMBER)) { args ->
+    private fun round(name: String, mode: RoundingMode, description: String) = Builtin.Pure(name, Type.function("x" to ScalarType.NUMBER, result = "y" to ScalarType.NUMBER), description = description) { args ->
         Num(args.num(0).value.setScale(0, mode))
     }
 
     val all = listOf(
-        Builtin.Pure("plus", Type.function("x" to ScalarType.NUMBER, "y" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER)) { args -> plus(args.num(0), args.num(1)) },
+        Builtin.Pure("plus", Type.function("x" to ScalarType.NUMBER, "y" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER), description = "Plus adds two numbers together.") { args -> plus(args.num(0), args.num(1)) },
         minus(),
-        Builtin.Pure("mul", Type.function("x" to ScalarType.NUMBER, "y" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER)) { args -> times(args.num(0), args.num(1)) },
+        Builtin.Pure("mul", Type.function("x" to ScalarType.NUMBER, "y" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER), description = "Multiplies two numbers.") { args -> times(args.num(0), args.num(1)) },
         divide(),
         rem(),
-        Builtin.Pure("abs", Type.function("x" to ScalarType.NUMBER, result = "y" to ScalarType.NUMBER)) { args -> Num(args.num(0).value.abs()) },
-        round("round", RoundingMode.HALF_UP),
-        round("ceil", RoundingMode.CEILING),
-        round("floor", RoundingMode.FLOOR),
-        Builtin.Pure("numbers.range", Type.function("a" to ScalarType.NUMBER, "b" to ScalarType.NUMBER, result = "range" to Type.arrayOf(ScalarType.NUMBER))) { args ->
+        Builtin.Pure("abs", Type.function("x" to ScalarType.NUMBER, result = "y" to ScalarType.NUMBER), description = "Returns the number without its sign.") { args -> Num(args.num(0).value.abs()) },
+        round("round", RoundingMode.HALF_UP, "Rounds the number to the nearest integer."),
+        round("ceil", RoundingMode.CEILING, "Rounds the number _up_ to the nearest integer."),
+        round("floor", RoundingMode.FLOOR, "Rounds the number _down_ to the nearest integer."),
+        Builtin.Pure("numbers.range", Type.function("a" to ScalarType.NUMBER, "b" to ScalarType.NUMBER, result = "range" to Type.arrayOf(ScalarType.NUMBER)), description = "Returns an array of numbers in the given (inclusive) range. If `a==b`, then `range == [a]`; if `a > b`, then `range` is in descending order.") { args ->
             val a = args.num(0).toBigIntegerOrNull() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number")
             val c = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
             val step = if (a <= c) BigInteger.ONE else BigInteger.ONE.negate()
@@ -92,7 +92,13 @@ internal object Numbers {
             while (if (step.signum() > 0) i <= c else i >= c) { out += Num(i); i += step }
             Arr(out)
         },
-        Builtin.Pure("numbers.range_step", Type.function("a" to ScalarType.NUMBER, "b" to ScalarType.NUMBER, "step" to ScalarType.NUMBER, result = "range" to Type.arrayOf(ScalarType.NUMBER))) { args ->
+        Builtin.Pure("numbers.range_step", Type.function("a" to ScalarType.NUMBER, "b" to ScalarType.NUMBER, "step" to ScalarType.NUMBER, result = "range" to Type.arrayOf(ScalarType.NUMBER)),
+            description = "Returns an array of numbers in the given (inclusive) range incremented by a positive step.\n" +
+                "\tIf \"a==b\", then \"range == [a]\"; if \"a > b\", then \"range\" is in descending order.\n" +
+                "\tIf the provided \"step\" is less then 1, an error will be thrown.\n" +
+                "\tIf \"b\" is not in the range of the provided \"step\", \"b\" won't be included in the result.\n" +
+                "\t",
+        ) { args ->
             val a = args.num(0).toBigIntegerOrNull() ?: throw OperandTypeException("operand 1 must be integer number but got floating-point number")
             val c = args.num(1).toBigIntegerOrNull() ?: throw OperandTypeException("operand 2 must be integer number but got floating-point number")
             val s = args.num(2).toBigIntegerOrNull() ?: throw OperandTypeException("operand 3 must be integer number but got floating-point number")

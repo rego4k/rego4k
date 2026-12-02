@@ -47,8 +47,8 @@ internal object JsonPatch {
     }
 
     val all = listOf(
-        Builtin.Pure("json.pointer_escape", Type.function("token" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
-        Builtin.Pure("json.patch", Type.function("target" to Type.ANY, "patches" to Type.arrayOf(ObjectType(listOf(Str("op") to ScalarType.STRING, Str("path") to Type.ANY), (Type.ANY to Type.ANY))), result = "output" to Type.ANY)) { args ->
+        Builtin.Pure("json.pointer_escape", Type.function("token" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Escapes a string so it can be used as one reference token of a JSON Pointer, as defined in RFC6901. The characters `~` and `/` are replaced with `~0` and `~1`. For example: `json.pointer_escape(\"a/b~c\")` results in `\"a~1b~0c\"`.") { args -> Str(args.str(0).replace("~", "~0").replace("/", "~1")) },
+        Builtin.Pure("json.patch", Type.function("target" to Type.ANY, "patches" to Type.arrayOf(ObjectType(listOf(Str("op") to ScalarType.STRING, Str("path") to Type.ANY), (Type.ANY to Type.ANY))), result = "output" to Type.ANY), description = "Patches an object according to RFC6902. For example: `json.patch({\"a\": {\"foo\": 1}}, [{\"op\": \"add\", \"path\": \"/a/bar\", \"value\": 2}])` results in `{\"a\": {\"foo\": 1, \"bar\": 2}`. The patches are applied atomically: if any of them fails, the result will be undefined. Additionally works on sets, where a value contained in the set is considered to be its path.") { args ->
             try { apply(args[0], args.arr(1).items) } catch (e: EditTree.EditError) { throw BuiltinException(e.message!!) }
         },
     )

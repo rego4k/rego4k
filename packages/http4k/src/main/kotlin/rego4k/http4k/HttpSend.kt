@@ -39,7 +39,7 @@ import rego4k.types.Type
  * reproduced" in the README of rego4k.
  */
 fun Builtins.Companion.httpSend(handler: HttpHandler): Builtins = Builtins.of(
-    Builtin.Impure("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal")) { args ->
+    Builtin.Impure("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal"), description = "Returns a HTTP response to the given HTTP request.") { args ->
         send(handler, args.obj(0))
     },
 )

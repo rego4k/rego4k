@@ -10,5 +10,5 @@ import rego4k.stdlib.time.zonedTimeBuiltins
  * changes, and because `Local` and the zone abbreviations depend on the host.
  */
 internal object Time {
-    val all = zonedTimeBuiltins(TimeZoneData) { name, type, fn -> Builtin.Impure(name, type) { args -> fn(args) } }
+    val all = zonedTimeBuiltins(TimeZoneData) { name, type, description, fn -> Builtin.Impure(name, type, description = description) { args -> fn(args) } }
 }

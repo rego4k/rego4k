@@ -80,6 +80,9 @@ The modules are:
   - Each builtin is `Builtin.Pure` or `Builtin.Impure` (see "A query result can be reproduced" in `README.md`). A pure
     builtin gets a `PureBuiltinContext`: the timestamp of the query, and `call` for pure builtins. An impure builtin
     gets a `BuiltinContext`, the subtype with the memo and the location of the call.
+  - A builtin can have a `description`. Each builtin of rego4k has the description of OPA, or none if OPA has none.
+    The evaluator does not use it. `BuiltinDescriptionsTest` in `rego4k-builtins-stdlib-impure` compares the descriptions
+    with `opa capabilities --current`.
   - `Rego` reads the timestamp of each query from its `InstantSource` (`timestamps`). `time.now_ns`, the expiry checks of
     `io.jwt.decode_verify` and the x509 verification use it. With `pure = true`, `Rego` rejects each impure builtin.
   - `Builtins` rejects a builtin whose `calls` name an impure builtin, because `call` reaches only pure builtins.

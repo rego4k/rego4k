@@ -190,18 +190,31 @@ internal object Tokens {
     }
 
     /** A builtin that verifies a token with a public key. As OPA does, it decodes the token before it reads the key, operand 2. */
-    private fun verifyBuiltin(name: String, alg: String) = Builtin.Pure(name, Type.function("jwt" to ScalarType.STRING, "certificate" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+    private fun verifyBuiltin(name: String, alg: String, description: String) =
+        Builtin.Pure(name, Type.function("jwt" to ScalarType.STRING, "certificate" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = description) { args ->
         val token = decodeJwt(args.str(0))
         Bool(verifyWithKeys(token, args.strValue(1), alg))
     }
 
     /** The pure builtins. They sign with `HS*`, `RS*` and `EdDSA`, and they fail with `ES*` and `PS*`. */
     val all: List<Builtin> = listOf(
-        Builtin.Pure("io.jwt.decode", Type.function("jwt" to ScalarType.STRING, result = "output" to ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), ScalarType.STRING), null))) { args -> decode(args.str(0)) },
-        Builtin.Pure("io.jwt.decode_verify", Type.function("jwt" to ScalarType.STRING, "constraints" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null))) { args -> decodeVerify(args.str(0), args.obj(1), timestamp) },
-        Builtin.Pure("io.jwt.verify_hs256", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS256")) },
-        Builtin.Pure("io.jwt.verify_hs384", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS384")) },
-        Builtin.Pure("io.jwt.verify_hs512", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS512")) },
-    ) + jwtSigningBuiltins(randomSignatures = false) { name, type, fn -> Builtin.Pure(name, type) { args -> fn(args) } } + listOf("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512").map { verifyBuiltin("io.jwt.verify_${it.lowercase()}", it) } +
-        verifyBuiltin("io.jwt.verify_eddsa", "EdDSA")
+        Builtin.Pure("io.jwt.decode", Type.function("jwt" to ScalarType.STRING, result = "output" to ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY), ScalarType.STRING), null)), description = "Decodes a JSON Web Token and outputs it as an object.") { args -> decode(args.str(0)) },
+        Builtin.Pure("io.jwt.decode_verify", Type.function("jwt" to ScalarType.STRING, "constraints" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null)),
+            description = "Verifies a JWT signature under parameterized constraints and decodes the claims if it is valid.\n" +
+                "Supports the following algorithms: HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, ES512, PS256, PS384, PS512, and EdDSA.",
+        ) { args -> decodeVerify(args.str(0), args.obj(1), timestamp) },
+        Builtin.Pure("io.jwt.verify_hs256", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Verifies if a HS256 (secret) JWT signature is valid.") { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS256")) },
+        Builtin.Pure("io.jwt.verify_hs384", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Verifies if a HS384 (secret) JWT signature is valid.") { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS384")) },
+        Builtin.Pure("io.jwt.verify_hs512", Type.function("jwt" to ScalarType.STRING, "secret" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Verifies if a HS512 (secret) JWT signature is valid.") { args -> Bool(verifyHmac(args.str(0), args.bytes(1), "HS512")) },
+        verifyBuiltin("io.jwt.verify_rs256", "RS256", "Verifies if a RS256 JWT signature is valid."),
+        verifyBuiltin("io.jwt.verify_rs384", "RS384", "Verifies if a RS384 JWT signature is valid."),
+        verifyBuiltin("io.jwt.verify_rs512", "RS512", "Verifies if a RS512 JWT signature is valid."),
+        verifyBuiltin("io.jwt.verify_ps256", "PS256", "Verifies if a PS256 JWT signature is valid."),
+        verifyBuiltin("io.jwt.verify_ps384", "PS384", "Verifies if a PS384 JWT signature is valid."),
+        verifyBuiltin("io.jwt.verify_ps512", "PS512", "Verifies if a PS512 JWT signature is valid."),
+        verifyBuiltin("io.jwt.verify_es256", "ES256", "Verifies if a ES256 JWT signature is valid."),
+        verifyBuiltin("io.jwt.verify_es384", "ES384", "Verifies if a ES384 JWT signature is valid."),
+        verifyBuiltin("io.jwt.verify_es512", "ES512", "Verifies if a ES512 JWT signature is valid."),
+        verifyBuiltin("io.jwt.verify_eddsa", "EdDSA", "Verifies if an EdDSA JWT signature is valid."),
+    ) + jwtSigningBuiltins(randomSignatures = false) { name, type, description, fn -> Builtin.Pure(name, type, description = description) { args -> fn(args) } }
 }

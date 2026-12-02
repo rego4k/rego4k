@@ -26,7 +26,7 @@ internal object Conversions {
     }
 
     val all = listOf(
-        Builtin.Pure("to_number", Type.function("value" to Type.anyOf(ScalarType.NULL, ScalarType.BOOLEAN, ScalarType.NUMBER, ScalarType.STRING), result = "num" to ScalarType.NUMBER)) { args ->
+        Builtin.Pure("to_number", Type.function("value" to Type.anyOf(ScalarType.NULL, ScalarType.BOOLEAN, ScalarType.NUMBER, ScalarType.STRING), result = "num" to ScalarType.NUMBER), description = "Converts value of type string, null or boolean to number. Numeric strings converts to the corresponding number when possible. Null and boolean `false` converts to 0 and boolean `true` to 1. Numbers are returned without conversion.") { args ->
             when (val v = args[0]) {
                 is Null -> Num.ZERO
                 is Bool -> if (v.value) Num.ONE else Num.ZERO

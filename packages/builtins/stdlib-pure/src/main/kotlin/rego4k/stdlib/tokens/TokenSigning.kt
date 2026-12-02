@@ -17,17 +17,17 @@ import java.util.Base64
 
 /**
  * The builtins that sign a token: `io.jwt.encode_sign_raw` and `io.jwt.encode_sign`. [randomSignatures] tells if they
- * sign with the algorithms of [randomAlgorithms]. [builtin] makes a builtin of the kind that [randomSignatures] gives.
+ * sign with the algorithms of [randomAlgorithms]. [builtin] makes a builtin of the kind that [randomSignatures] gives, with its description.
  *
  * `Builtins.stdlib` has these builtins without the random signatures, as pure builtins. This function is public,
  * because the module `rego4k-builtins-stdlib-impure` makes them with the random signatures, as impure builtins.
  */
-fun <B : Builtin> jwtSigningBuiltins(randomSignatures: Boolean, builtin: (String, FunctionType, (List<Value>) -> Value) -> B): List<B> = listOf(
-    builtin("io.jwt.encode_sign_raw", Type.function("headers" to ScalarType.STRING, "payload" to ScalarType.STRING, "key" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args ->
+fun <B : Builtin> jwtSigningBuiltins(randomSignatures: Boolean, builtin: (String, FunctionType, String, (List<Value>) -> Value) -> B): List<B> = listOf(
+    builtin("io.jwt.encode_sign_raw", Type.function("headers" to ScalarType.STRING, "payload" to ScalarType.STRING, "key" to ScalarType.STRING, result = "output" to ScalarType.STRING), "Encodes and optionally signs a JSON Web Token.") { args ->
         Str(encodeSign(args.strValue(0), args.strValue(1), args.strValue(2), randomSignatures))
     },
     // As in OPA, an operand of any type becomes JSON. Only the type checker wants objects.
-    builtin("io.jwt.encode_sign", Type.function("headers" to Type.objectOf(ScalarType.STRING, Type.ANY), "payload" to Type.objectOf(ScalarType.STRING, Type.ANY), "key" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ScalarType.STRING)) { args ->
+    builtin("io.jwt.encode_sign", Type.function("headers" to Type.objectOf(ScalarType.STRING, Type.ANY), "payload" to Type.objectOf(ScalarType.STRING, Type.ANY), "key" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ScalarType.STRING), "Encodes and optionally signs a JSON Web Token. Inputs are taken as objects, not encoded strings (see `io.jwt.encode_sign_raw`).") { args ->
         Str(encodeSign(Str(JsonWriter.write(args[0]).toString()), Str(JsonWriter.write(args[1]).toString()), Str(JsonWriter.write(args[2]).toString()), randomSignatures))
     },
 )

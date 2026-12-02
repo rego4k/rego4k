@@ -177,17 +177,17 @@ internal object Net {
     }
 
     val all = listOf(
-        Builtin.Pure("net.cidr_contains", Type.function("cidr" to ScalarType.STRING, "cidr_or_ip" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(cidrContains(args[0], args[1])) },
-        Builtin.Pure("net.cidr_intersects", Type.function("cidr1" to ScalarType.STRING, "cidr2" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("net.cidr_contains", Type.function("cidr" to ScalarType.STRING, "cidr_or_ip" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Checks if a CIDR or IP is contained within another CIDR. `output` is `true` if `cidr_or_ip` (e.g. `127.0.0.64/26` or `127.0.0.1`) is contained within `cidr` (e.g. `127.0.0.1/24`) and `false` otherwise. Supports both IPv4 and IPv6 notations.") { args -> Bool(cidrContains(args[0], args[1])) },
+        Builtin.Pure("net.cidr_intersects", Type.function("cidr1" to ScalarType.STRING, "cidr2" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Checks if a CIDR intersects with another CIDR (e.g. `192.168.0.0/16` overlaps with `192.168.1.0/24`). Supports both IPv4 and IPv6 notations.") { args ->
             val a = netOperand(args[0])
             val b = netOperand(args[1])
             Bool(contains(a, b.ip) || contains(b, a.ip))
         },
-        Builtin.Pure("net.cidr_is_valid", Type.function("cidr" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("net.cidr_is_valid", Type.function("cidr" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Parses an IPv4/IPv6 CIDR and returns a boolean indicating if the provided CIDR is valid.") { args ->
             val s = (args[0] as? Str)?.value ?: return@Pure Bool.FALSE
             Bool(parseCidr(s) != null)
         },
-        Builtin.Pure("net.cidr_expand", Type.function("cidr" to ScalarType.STRING, result = "hosts" to Type.setOf(ScalarType.STRING))) { args ->
+        Builtin.Pure("net.cidr_expand", Type.function("cidr" to ScalarType.STRING, result = "hosts" to Type.setOf(ScalarType.STRING)), description = "Expands CIDR to set of hosts  (e.g., `net.cidr_expand(\"192.168.0.0/30\")` generates 4 hosts: `{\"192.168.0.0\", \"192.168.0.1\", \"192.168.0.2\", \"192.168.0.3\"}`).") { args ->
             val n = cidrOrFail(args.str(0))
             val out = ArrayList<Value>()
             var x = BigInteger(1, n.ip)
@@ -198,14 +198,17 @@ internal object Net {
             }
             SetV(out)
         },
-        Builtin.Pure("net.cidr_contains_matches", Type.function("cidrs" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY)))), "cidrs_or_ips" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY)))), result = "output" to Type.setOf(ArrayType(listOf(Type.ANY, Type.ANY), null)))) { args ->
+        Builtin.Pure("net.cidr_contains_matches", Type.function("cidrs" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY)))), "cidrs_or_ips" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.objectOf(ScalarType.STRING, Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY)))), result = "output" to Type.setOf(ArrayType(listOf(Type.ANY, Type.ANY), null))), description = "Checks if collections of cidrs or ips are contained within another collection of cidrs and returns matches. This function is similar to `net.cidr_contains` except it allows callers to pass collections of CIDRs or IPs as arguments and returns the matches (as opposed to a boolean result indicating a match between two CIDRs/IPs).") { args ->
             val out = ArrayList<Value>()
             for ((cidr1, key1) in cidrMatchTerms(args[0], 1)) for ((cidr2, key2) in cidrMatchTerms(args[1], 2)) {
                 if (cidrContains(cidr1, cidr2)) out.add(Arr(listOf(key1, key2)))
             }
             SetV(out)
         },
-        Builtin.Pure("net.cidr_merge", Type.function("addrs" to Type.anyOf(Type.arrayOf(Type.anyOf(ScalarType.STRING)), Type.setOf(ScalarType.STRING)), result = "output" to Type.setOf(ScalarType.STRING))) { args ->
+        Builtin.Pure("net.cidr_merge", Type.function("addrs" to Type.anyOf(Type.arrayOf(Type.anyOf(ScalarType.STRING)), Type.setOf(ScalarType.STRING)), result = "output" to Type.setOf(ScalarType.STRING)),
+            description = "Merges IP addresses and subnets into the smallest possible list of CIDRs (e.g., `net.cidr_merge([\"192.0.128.0/24\", \"192.0.129.0/24\"])` generates `{\"192.0.128.0/23\"}`.This function merges adjacent subnets where possible, those contained within others and also removes any duplicates.\n" +
+                "Supports both IPv4 and IPv6 notations. IPv6 inputs need a prefix length (e.g. \"/128\").",
+        ) { args ->
             val items: List<Value> = when (val v = args[0]) {
                 is Arr -> v.items
                 is SetV -> v.toList()

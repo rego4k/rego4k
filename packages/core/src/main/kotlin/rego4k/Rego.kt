@@ -56,8 +56,13 @@ class Rego(
      * Thus these two builtins run only in a query, where they give an error, as in OPA.
      */
     val builtins = builtins + Builtins.of(
-        Builtin.Pure("rego.metadata.chain", Type.function(result = "chain" to Type.arrayOf(Type.ANY))) { outsideRule("rego.metadata.chain") },
-        Builtin.Pure("rego.metadata.rule", Type.function(result = "output" to Type.ANY)) { outsideRule("rego.metadata.rule") },
+        Builtin.Pure("rego.metadata.chain", Type.function(result = "chain" to Type.arrayOf(Type.ANY)),
+            description = "Returns the chain of metadata for the active rule.\n" +
+                "Ordered starting at the active rule, going outward to the most distant node in its package ancestry.\n" +
+                "A chain entry is a JSON document with two members: \"path\", an array representing the path of the node; and \"annotations\", a JSON document containing the annotations declared for the node.\n" +
+                "The first entry in the chain always points to the active rule, even if it has no declared annotations (in which case the \"annotations\" member is not present).",
+        ) { outsideRule("rego.metadata.chain") },
+        Builtin.Pure("rego.metadata.rule", Type.function(result = "output" to Type.ANY), description = "Returns annotations declared for the active rule and using the _rule_ scope.") { outsideRule("rego.metadata.rule") },
     )
 
     init {

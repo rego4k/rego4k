@@ -5,7 +5,9 @@ import org.http4k.server.asServer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
+import rego4k.builtins.Builtins
 import rego4k.encodings.JsonReader
 import rego4k.values.*
 import java.io.File
@@ -14,7 +16,7 @@ import java.nio.file.Files
 /**
  * OPA gives the results of the cases of `http-send.yaml`, with the [testApp] on a server on localhost. The test needs the
  * opa binary in `OPA_BIN` or in `.bench-tools/opa`. Without it, the test does not run. If a result is not OPA's, the
- * message of the failure has OPA's result in the format of the YAML file.
+ * message of the failure has OPA's result in the format of the YAML file. The builtin also has the description of OPA.
  */
 class HttpSendOpaTest {
     private val opa = File(System.getenv("OPA_BIN") ?: "../../.bench-tools/opa")
@@ -23,6 +25,16 @@ class HttpSendOpaTest {
     fun `OPA gives the results of the cases`(): List<DynamicTest> {
         assumeTrue(opa.canExecute(), "no opa binary")
         return HttpSendCase.all.map { case -> DynamicTest.dynamicTest(case.note) { assertEquals(case.wanted, outcome(case)) } }
+    }
+
+    @Test
+    fun `the builtin has the description of OPA`() {
+        assumeTrue(opa.canExecute(), "no opa binary")
+        val process = ProcessBuilder(opa.absolutePath, "capabilities", "--current").redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        val capabilities = JsonReader.parse(process.inputStream.readAllBytes().toString(Charsets.UTF_8)) as Obj
+        process.waitFor()
+        val opaBuiltin = (capabilities["builtins"] as Arr).items.map { it as Obj }.single { it["name"] == Str("http.send") }
+        assertEquals((opaBuiltin["description"] as Str).value, Builtins.httpSend(testApp())["http.send"]!!.description)
     }
 
     private fun outcome(case: HttpSendCase): HttpSendOutcome {

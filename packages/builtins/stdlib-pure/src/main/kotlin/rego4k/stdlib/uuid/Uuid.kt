@@ -67,7 +67,7 @@ internal object Uuid {
     }
 
     val all = listOf(
-        Builtin.Pure("uuid.parse", Type.function("uuid" to ScalarType.STRING, result = "result" to Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
+        Builtin.Pure("uuid.parse", Type.function("uuid" to ScalarType.STRING, result = "result" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Parses the string value as an UUID and returns an object with the well-defined fields of the UUID if valid.") { args ->
             val s = args[0] as? Str ?: throw typeError(1, args[0], "string")
             parseUuid(s.value)?.let { uuidProperties(it) } // As in OPA, a string that is not a UUID gives no result, also with strict errors.
         },

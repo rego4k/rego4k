@@ -35,7 +35,7 @@ internal object Objects {
     }
 
     val all = listOf(
-        Builtin.Pure("object.get", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "key" to Type.ANY, "default" to Type.ANY, result = "value" to Type.ANY)) { args ->
+        Builtin.Pure("object.get", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "key" to Type.ANY, "default" to Type.ANY, result = "value" to Type.ANY), description = "Returns value of an object's key if present, otherwise a default. If the supplied `key` is an `array`, then `object.get` will search through a nested object or array using each key in turn. For example: `object.get({\"a\": [{ \"b\": true }]}, [\"a\", 0, \"b\"], false)` results in `true`.") { args ->
             val o = args.obj(0)
             val key = args[1]
             if (key is Arr) {
@@ -44,8 +44,8 @@ internal object Objects {
                 cur ?: args[2]
             } else o[key] ?: args[2]
         },
-        Builtin.Pure("object.keys", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), result = "value" to Type.setOf(Type.ANY))) { args -> SetV(args.obj(0).keys) },
-        Builtin.Pure("object.remove", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "keys" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin.Pure("object.keys", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), result = "value" to Type.setOf(Type.ANY)), description = "Returns a set of an object's keys. For example: `object.keys({\"a\": 1, \"b\": true, \"c\": \"d\")` results in `{\"a\", \"b\", \"c\"}`.") { args -> SetV(args.obj(0).keys) },
+        Builtin.Pure("object.remove", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "keys" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "output" to Type.objectOf(Type.ANY, Type.ANY)), description = "Removes specified keys from an object.") { args ->
             val o = args.obj(0)
             val keys: Collection<Value> = when (val k = args[1]) {
                 is Arr -> k.items
@@ -55,7 +55,7 @@ internal object Objects {
             }
             Obj(o.entries.filter { it.key !in keys }.map { it.key to it.value })
         },
-        Builtin.Pure("object.filter", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "keys" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "filtered" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin.Pure("object.filter", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "keys" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "filtered" to Type.objectOf(Type.ANY, Type.ANY)), description = "Filters the object by keeping only specified keys. For example: `object.filter({\"a\": {\"b\": \"x\", \"c\": \"y\"}, \"d\": \"z\"}, [\"a\"])` will result in `{\"a\": {\"b\": \"x\", \"c\": \"y\"}}`).") { args ->
             val o = args.obj(0)
             val keys: Collection<Value> = when (val k = args[1]) {
                 is Arr -> k.items
@@ -65,12 +65,12 @@ internal object Objects {
             }
             Obj(o.entries.filter { it.key in keys }.map { it.key to it.value })
         },
-        Builtin.Pure("object.union", Type.function("a" to Type.objectOf(Type.ANY, Type.ANY), "b" to Type.objectOf(Type.ANY, Type.ANY), result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args -> unionObjects(args.obj(0), args.obj(1)) },
-        Builtin.Pure("object.union_n", Type.function("objects" to Type.arrayOf(Type.objectOf(Type.ANY, Type.ANY)), result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin.Pure("object.union", Type.function("a" to Type.objectOf(Type.ANY, Type.ANY), "b" to Type.objectOf(Type.ANY, Type.ANY), result = "output" to Type.objectOf(Type.ANY, Type.ANY)), description = "Creates a new object of the asymmetric union of two objects. For example: `object.union({\"a\": 1, \"b\": 2, \"c\": {\"d\": 3}}, {\"a\": 7, \"c\": {\"d\": 4, \"e\": 5}})` will result in `{\"a\": 7, \"b\": 2, \"c\": {\"d\": 4, \"e\": 5}}`.") { args -> unionObjects(args.obj(0), args.obj(1)) },
+        Builtin.Pure("object.union_n", Type.function("objects" to Type.arrayOf(Type.objectOf(Type.ANY, Type.ANY)), result = "output" to Type.objectOf(Type.ANY, Type.ANY)), description = "Creates a new object that is the asymmetric union of all objects merged from left to right. For example: `object.union_n([{\"a\": 1}, {\"b\": 2}, {\"a\": 3}])` will result in `{\"b\": 2, \"a\": 3}`.") { args ->
             val list = args.arr(0).items.map { it as? Obj ?: throw elementError(1, args[0], it, "object") }
             list.fold(Obj.EMPTY) { acc, o -> unionObjects(acc, o) }
         },
-        Builtin.Pure("object.subset", Type.function("super" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), "sub" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "result" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("object.subset", Type.function("super" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), "sub" to Type.anyOf(Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "result" to ScalarType.BOOLEAN), description = "Determines if an object `sub` is a subset of another object `super`.Object `sub` is a subset of object `super` if and only if every key in `sub` is also in `super`, **and** for all keys which `sub` and `super` share, they have the same value. This function works with objects, sets, arrays and a set of array and set.If both arguments are objects, then the operation is recursive, e.g. `{\"c\": {\"x\": {10, 15, 20}}` is a subset of `{\"a\": \"b\", \"c\": {\"x\": {10, 15, 20, 25}, \"y\": \"z\"}`. If both arguments are sets, then this function checks if every element of `sub` is a member of `super`, but does not attempt to recurse. If both arguments are arrays, then this function checks if `sub` appears contiguously in order within `super`, and also does not attempt to recurse. If `super` is array and `sub` is set, then this function checks if `super` contains every element of `sub` with no consideration of ordering, and also does not attempt to recurse.") { args ->
             val sup = args[0]; val sub = args[1]
             val sameKind = (sup is Obj && sub is Obj) || (sup is SetV && sub is SetV) || (sup is Arr && (sub is Arr || sub is SetV))
             if (!sameKind) throw OperandTypeException("both arguments object.subset must be of the same type or array and set")

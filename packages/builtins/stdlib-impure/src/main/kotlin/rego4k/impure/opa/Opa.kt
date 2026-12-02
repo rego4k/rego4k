@@ -9,6 +9,6 @@ import rego4k.values.*
  * It is impure, because OPA gives the environment and the configuration of the host. */
 internal object Opa {
     val all = listOf(
-        Builtin.Impure("opa.runtime", Type.function(result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY))) { Obj.EMPTY },
+        Builtin.Impure("opa.runtime", Type.function(result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Returns an object that describes the runtime environment where OPA is deployed.") { Obj.EMPTY },
     )
 }

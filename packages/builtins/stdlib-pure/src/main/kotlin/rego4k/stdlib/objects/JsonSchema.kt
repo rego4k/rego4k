@@ -121,10 +121,10 @@ internal class JsonSchema(private val regexes: RegexCache) {
     }
 
     val all = listOf(
-        Builtin.Pure("json.verify_schema", Type.function("schema" to Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.anyOf(ScalarType.NULL, ScalarType.STRING)), null))) { args ->
+        Builtin.Pure("json.verify_schema", Type.function("schema" to Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.anyOf(ScalarType.NULL, ScalarType.STRING)), null)), description = "Checks that the input is a valid JSON schema object. The schema can be either a JSON string or an JSON object. The `pattern` keyword, if present, is compiled using Go's RE2 regex dialect; schemas relying on ECMA-262 features that RE2 does not support (e.g. negative lookahead) will be rejected.") { args ->
             try { checkRoot(asValue(args[0])); Arr(listOf(Bool.TRUE, Null)) } catch (e: SchemaError) { Arr(listOf(Bool.FALSE, Str("jsonschema: ${e.message}"))) }
         },
-        Builtin.Pure("json.match_schema", Type.function("document" to Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), "schema" to Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(ObjectType(listOf(Str("desc") to ScalarType.STRING, Str("error") to ScalarType.STRING, Str("field") to ScalarType.STRING, Str("type") to ScalarType.STRING), null))), null))) { args ->
+        Builtin.Pure("json.match_schema", Type.function("document" to Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), "schema" to Type.anyOf(ScalarType.STRING, Type.objectOf(Type.ANY, Type.ANY)), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(ObjectType(listOf(Str("desc") to ScalarType.STRING, Str("error") to ScalarType.STRING, Str("field") to ScalarType.STRING, Str("type") to ScalarType.STRING), null))), null)), description = "Checks that the document matches the JSON schema. The `pattern` keyword is enforced using Go's RE2 regex dialect; schemas relying on ECMA-262 features that RE2 does not support (e.g. negative lookahead) will be rejected.") { args ->
             val errs = try {
                 val doc = asValue(args[0])
                 val schema = asValue(args[1])

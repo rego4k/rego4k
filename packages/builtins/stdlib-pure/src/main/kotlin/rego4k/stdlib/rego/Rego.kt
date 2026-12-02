@@ -10,7 +10,7 @@ import rego4k.parser.grammar.RegoParser
 /** `rego.parse_module` returns the parsed module as OPA AST JSON. This object also has the query-level fallbacks for `rego.metadata.*`. */
 internal object Rego {
     val all = listOf(
-        Builtin.Pure("rego.parse_module", Type.function("filename" to ScalarType.STRING, "rego" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY))) { args ->
+        Builtin.Pure("rego.parse_module", Type.function("filename" to ScalarType.STRING, "rego" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Parses the input Rego string and returns an object representation of the AST.") { args ->
             val m = try {
                 RegoParser.parseModuleWithoutAnnotations(args.str(1), args.str(0))
             } catch (e: RegoException) {
@@ -20,7 +20,12 @@ internal object Rego {
             AstJson(m.imports.any { it.enablesNotBodies }).module(m)
         },
         // In rules, the compiler replaces these calls with constants at compile time. Queries have no metadata.
-        Builtin.Pure("rego.metadata.chain", Type.function(result = "chain" to Type.arrayOf(Type.ANY))) { Arr.EMPTY },
-        Builtin.Pure("rego.metadata.rule", Type.function(result = "output" to Type.ANY)) { Obj.EMPTY },
+        Builtin.Pure("rego.metadata.chain", Type.function(result = "chain" to Type.arrayOf(Type.ANY)),
+            description = "Returns the chain of metadata for the active rule.\n" +
+                "Ordered starting at the active rule, going outward to the most distant node in its package ancestry.\n" +
+                "A chain entry is a JSON document with two members: \"path\", an array representing the path of the node; and \"annotations\", a JSON document containing the annotations declared for the node.\n" +
+                "The first entry in the chain always points to the active rule, even if it has no declared annotations (in which case the \"annotations\" member is not present).",
+        ) { Arr.EMPTY },
+        Builtin.Pure("rego.metadata.rule", Type.function(result = "output" to Type.ANY), description = "Returns annotations declared for the active rule and using the _rule_ scope.") { Obj.EMPTY },
     )
 }

@@ -42,7 +42,7 @@ internal object Aggregates {
     }
 
     val all = listOf(
-        Builtin.Pure("count", Type.function("collection" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "n" to ScalarType.NUMBER)) { args ->
+        Builtin.Pure("count", Type.function("collection" to Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY), Type.objectOf(Type.ANY, Type.ANY), Type.setOf(Type.ANY)), result = "n" to ScalarType.NUMBER), description = "Count takes a collection or string and returns the number of elements (or characters) in it.") { args ->
             when (val c = args[0]) {
                 is Arr -> Num(c.size)
                 is Obj -> Num(c.size)
@@ -51,11 +51,11 @@ internal object Aggregates {
                 else -> throw typeError(1, c, "array", "object", "set", "string")
             }
         },
-        Builtin.Pure("sum", Type.function("collection" to Type.anyOf(Type.arrayOf(ScalarType.NUMBER), Type.setOf(ScalarType.NUMBER)), result = "n" to ScalarType.NUMBER)) { args -> sumOf(numbers(args)) },
-        Builtin.Pure("product", Type.function("collection" to Type.anyOf(Type.arrayOf(ScalarType.NUMBER), Type.setOf(ScalarType.NUMBER)), result = "n" to ScalarType.NUMBER)) { args -> productOf(numbers(args)) },
-        Builtin.Pure("max", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.ANY)) { args -> collection(args, 0).maxOrNull() },
-        Builtin.Pure("min", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.ANY)) { args -> collection(args, 0).minOrNull() },
-        Builtin.Pure("sort", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.arrayOf(Type.ANY))) { args -> Arr(collection(args, 0).sorted()) },
+        Builtin.Pure("sum", Type.function("collection" to Type.anyOf(Type.arrayOf(ScalarType.NUMBER), Type.setOf(ScalarType.NUMBER)), result = "n" to ScalarType.NUMBER), description = "Sums elements of an array or set of numbers.") { args -> sumOf(numbers(args)) },
+        Builtin.Pure("product", Type.function("collection" to Type.anyOf(Type.arrayOf(ScalarType.NUMBER), Type.setOf(ScalarType.NUMBER)), result = "n" to ScalarType.NUMBER), description = "Multiplies elements of an array or set of numbers") { args -> productOf(numbers(args)) },
+        Builtin.Pure("max", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.ANY), description = "Returns the maximum value in a collection.") { args -> collection(args, 0).maxOrNull() },
+        Builtin.Pure("min", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.ANY), description = "Returns the minimum value in a collection.") { args -> collection(args, 0).minOrNull() },
+        Builtin.Pure("sort", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.arrayOf(Type.ANY)), description = "Returns a sorted array.") { args -> Arr(collection(args, 0).sorted()) },
         Builtin.Pure("internal.member_2", Type.function(Type.ANY, Type.ANY, result = ScalarType.BOOLEAN)) { args -> Bool(memberOf(args[0], args[1])) },
         Builtin.Pure("internal.member_3", Type.function(Type.ANY, Type.ANY, Type.ANY, result = ScalarType.BOOLEAN)) { args ->
             val coll = args[2]

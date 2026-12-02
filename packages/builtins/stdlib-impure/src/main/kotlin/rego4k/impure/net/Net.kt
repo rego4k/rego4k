@@ -13,7 +13,7 @@ import rego4k.values.Str
 /** `net.lookup_ip_addr`. It is impure, because it asks the DNS of the host. As in OPA, an IP address needs no lookup. */
 internal object Net {
     val all = listOf(
-        Builtin.Impure("net.lookup_ip_addr", Type.function("name" to ScalarType.STRING, result = "addrs" to Type.setOf(ScalarType.STRING))) { args ->
+        Builtin.Impure("net.lookup_ip_addr", Type.function("name" to ScalarType.STRING, result = "addrs" to Type.setOf(ScalarType.STRING)), description = "Returns the set of IP addresses (both v4 and v6) that the passed-in `name` resolves to using the standard name resolution mechanisms available.") { args ->
             val s = args.str(0)
             parseIp(s)?.let { return@Impure SetV.of(Str(ipString(it))) }
             val addrs = try { java.net.InetAddress.getAllByName(s) } catch (e: Exception) { throw BuiltinException("lookup $s: no such host") }

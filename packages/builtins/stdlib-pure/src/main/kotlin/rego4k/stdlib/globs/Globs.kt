@@ -21,12 +21,12 @@ internal object Globs {
     }
 
     val all = listOf(
-        Builtin.Pure("glob.match", Type.function("pattern" to ScalarType.STRING, "delimiters" to Type.anyOf(ScalarType.NULL, Type.arrayOf(ScalarType.STRING)), "match" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN)) { args ->
+        Builtin.Pure("glob.match", Type.function("pattern" to ScalarType.STRING, "delimiters" to Type.anyOf(ScalarType.NULL, Type.arrayOf(ScalarType.STRING)), "match" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Parses and matches strings against the glob notation. Not to be confused with `regex.globs_match`.") { args ->
             val pattern = args.strValue(0)
             val delimiters = delimiters(args[1])
             Bool(cache.getOrPut(pattern to delimiters) { GlobPattern(pattern, delimiters) }.matches(args.strValue(2)))
         },
-        Builtin.Pure("glob.quote_meta", Type.function("pattern" to ScalarType.STRING, result = "output" to ScalarType.STRING)) { args ->
+        Builtin.Pure("glob.quote_meta", Type.function("pattern" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns a string which represents a version of the pattern where all asterisks have been escaped.") { args ->
             // Go's `glob.QuoteMeta` escapes bytes, so it keeps a byte that is not UTF-8.
             val s = args.strValue(0)
             withBytes(listOf(s)) {

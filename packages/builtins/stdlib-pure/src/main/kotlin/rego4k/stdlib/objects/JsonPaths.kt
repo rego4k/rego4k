@@ -77,10 +77,10 @@ internal object JsonPaths {
     private val pathsType = Type.anyOf(Type.arrayOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))), Type.setOf(Type.anyOf(ScalarType.STRING, Type.arrayOf(Type.ANY))))
 
     val all = listOf(
-        Builtin.Pure("json.filter", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "paths" to pathsType, result = "filtered" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin.Pure("json.filter", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "paths" to pathsType, result = "filtered" to Type.objectOf(Type.ANY, Type.ANY)), description = "Filters the object. For example: `json.filter({\"a\": {\"b\": \"x\", \"c\": \"y\"}}, [\"a/b\"])` will result in `{\"a\": {\"b\": \"x\"}}`). Paths are not filtered in-order and are deduplicated before being evaluated.") { args ->
             filter(args.obj(0), PathTree.of(parsePaths(args[1])))
         },
-        Builtin.Pure("json.remove", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "paths" to pathsType, result = "output" to Type.objectOf(Type.ANY, Type.ANY))) { args ->
+        Builtin.Pure("json.remove", Type.function("object" to Type.objectOf(Type.ANY, Type.ANY), "paths" to pathsType, result = "output" to Type.objectOf(Type.ANY, Type.ANY)), description = "Removes paths from an object. For example: `json.remove({\"a\": {\"b\": \"x\", \"c\": \"y\"}}, [\"a/b\"])` will result in `{\"a\": {\"c\": \"y\"}}`. Paths are not removed in-order and are deduplicated before being evaluated.") { args ->
             remove(args.obj(0), PathTree.of(parsePaths(args[1])))
         },
     )

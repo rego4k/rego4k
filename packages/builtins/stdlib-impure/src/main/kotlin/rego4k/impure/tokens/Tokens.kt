@@ -9,5 +9,5 @@ import rego4k.stdlib.tokens.jwtSigningBuiltins
  * random value: two signatures of the same token differ.
  */
 internal object Tokens {
-    val all = jwtSigningBuiltins(randomSignatures = true) { name, type, fn -> Builtin.Impure(name, type) { args -> fn(args) } }
+    val all = jwtSigningBuiltins(randomSignatures = true) { name, type, description, fn -> Builtin.Impure(name, type, description = description) { args -> fn(args) } }
 }

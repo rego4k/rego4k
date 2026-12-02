@@ -15,20 +15,20 @@ internal object Bits {
     }
 
     /** A builtin of two integers. [second] is OPA's name of the second argument. */
-    private fun bitsOp(name: String, second: String, f: (BigInteger, BigInteger) -> BigInteger) =
-        Builtin.Pure(name, Type.function("x" to ScalarType.NUMBER, second to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER)) { args ->
+    private fun bitsOp(name: String, second: String, description: String, f: (BigInteger, BigInteger) -> BigInteger) =
+        Builtin.Pure(name, Type.function("x" to ScalarType.NUMBER, second to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER), description = description) { args ->
         val x = integer(args, 0)
         val y = integer(args, 1)
         Num(f(x, y))
     }
 
     val all = listOf(
-        bitsOp("bits.and", "y", BigInteger::and),
-        bitsOp("bits.or", "y", BigInteger::or),
-        bitsOp("bits.xor", "y", BigInteger::xor),
-        bitsOp("bits.lsh", "s") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftLeft(y.toInt()) },
-        bitsOp("bits.rsh", "s") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftRight(y.toInt()) },
-        Builtin.Pure("bits.negate", Type.function("x" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER)) { args ->
+        bitsOp("bits.and", "y", "Returns the bitwise \"AND\" of two integers.", BigInteger::and),
+        bitsOp("bits.or", "y", "Returns the bitwise \"OR\" of two integers.", BigInteger::or),
+        bitsOp("bits.xor", "y", "Returns the bitwise \"XOR\" (exclusive-or) of two integers.", BigInteger::xor),
+        bitsOp("bits.lsh", "s", "Returns a new integer with its bits shifted `s` bits to the left.") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftLeft(y.toInt()) },
+        bitsOp("bits.rsh", "s", "Returns a new integer with its bits shifted `s` bits to the right.") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftRight(y.toInt()) },
+        Builtin.Pure("bits.negate", Type.function("x" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER), description = "Returns the bitwise negation (flip) of an integer.") { args ->
             Num(integer(args, 0).not())
         },
     )
