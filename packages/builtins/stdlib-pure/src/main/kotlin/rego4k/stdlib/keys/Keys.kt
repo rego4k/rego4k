@@ -1,14 +1,19 @@
 package rego4k.stdlib.keys
 
+import rego4k.stdlib.go.x509.X509Error
+import rego4k.stdlib.go.x509.certificates.parseCertificate
 import rego4k.values.Str
 import java.math.BigInteger
+import java.security.spec.ECPoint
+import java.security.spec.ECPublicKeySpec
+import java.security.spec.RSAPublicKeySpec
+import rego4k.stdlib.go.x509.PublicKey as X509PublicKey
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.Signature
 import java.security.GeneralSecurityException
-import java.security.cert.CertificateFactory
 import java.security.spec.EdECPrivateKeySpec
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.NamedParameterSpec
@@ -78,8 +83,18 @@ internal object Keys {
         return KeyFactory.getInstance("RSA").generatePrivate(RSAPrivateCrtKeySpec(ints[1], ints[2], ints[3], ints[4], ints[5], ints[6], ints[7], ints[8]))
     }
 
-    fun parseCertificate(der: ByteArray): java.security.cert.X509Certificate =
-        CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as java.security.cert.X509Certificate
+    /**
+     * The Go key of the public key of a certificate. A key that a JWT cannot use keeps the name of its Go type. Go has
+     * no key (nil) for an algorithm that it does not know.
+     */
+    private fun certificateKey(key: X509PublicKey?): GoKey = when (key) {
+        is X509PublicKey.Rsa -> GoKey.RsaPublicKey(RSAPublicKeySpec(key.n, BigInteger.valueOf(key.e)))
+        is X509PublicKey.Ecdsa -> GoKey.EcdsaPublicKey(ECPublicKeySpec(ECPoint(key.x, key.y), key.curve.parameters))
+        is X509PublicKey.Ed25519 -> GoKey.Ed25519PublicKey(key.key)
+        is X509PublicKey.Dsa -> GoKey.Unusable("*dsa.PublicKey")
+        is X509PublicKey.MlDsa -> GoKey.Unusable("*mldsa.PublicKey")
+        null -> GoKey.Unusable("<nil>")
+    }
 
     /**
      * OPA's `parseKeysFromCertOrJWK`. jwx exports each key of a JWK set into a Go key of any type, so a key that Go
@@ -90,11 +105,13 @@ internal object Keys {
         if (block != null) {
             if (block.rest.isNotBlank()) throw KeyError("extra data after a PEM certificate block")
             val key = when (block.type) {
-                "CERTIFICATE" -> try { parseCertificate(block.bytes).publicKey } catch (e: Exception) { throw KeyError("failed to parse a PEM certificate: ${e.message}") }
-                "PUBLIC KEY" -> try { parsePublicKeyDer(block.bytes) } catch (e: KeyError) { throw KeyError("failed to parse a PEM public key: ${e.message}") }
+                "CERTIFICATE" -> certificateKey(
+                    try { parseCertificate(block.bytes).publicKey } catch (e: X509Error) { throw KeyError("failed to parse a PEM certificate: ${e.message}") },
+                )
+                "PUBLIC KEY" -> GoKey.of(try { parsePublicKeyDer(block.bytes) } catch (e: KeyError) { throw KeyError("failed to parse a PEM public key: ${e.message}") })
                 else -> throw KeyError("failed to extract a Key from the PEM certificate")
             }
-            return listOf(VerificationKey(null, null, GoKey.of(key)))
+            return listOf(VerificationKey(null, null, key))
         }
         val keys = try { Jwk.parse(s) } catch (e: KeyError) { throw KeyError("failed to parse a JWK key (set): jwk.ParseString: failed to parse string: ${e.message}") }
         return keys.mapNotNull { jwk ->

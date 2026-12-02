@@ -58,6 +58,13 @@ internal fun parseCertificates(der: ByteArray): List<Certificate> {
     return certificates
 }
 
+/** crypto/x509's `ParseCertificate`: the one certificate of [der]. It throws an [X509Error] with the message of Go. */
+internal fun parseCertificate(der: ByteArray): Certificate {
+    val certificate = parseFirstCertificate(der)
+    if (certificate.raw.size != der.size) throw X509Error("x509: trailing data")
+    return certificate
+}
+
 /** crypto/x509's `parseCertificate`: the first certificate of [der]. The data after it has no effect. */
 private fun parseFirstCertificate(der: ByteArray): Certificate {
     fun fail(message: String): Nothing = throw X509Error("x509: $message")
