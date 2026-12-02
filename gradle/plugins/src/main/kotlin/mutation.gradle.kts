@@ -2,8 +2,8 @@
 // in README.md. `./gradlew pitest` writes the report to verification/mutation/build/reports/pitest/.
 // `-Pmutate=rego4k.values.*` mutates only the classes that match the pattern. `-Pshard=3/50` mutates one shard (see [shard]).
 //
-// PIT runs these tests against each mutant: the tests of core and stdlib (with the conformance suite and the cases of
-// rego4k), and the fuzz gate (`FuzzGateTest` in this module). PIT runs the tests that cover a mutant from the fastest
+// PIT runs these tests against each mutant: the tests of core, stdlib and impure (rego4k-builtins-impure has the
+// conformance suite and the cases of rego4k, because only it has the full library), and the fuzz gate (`FuzzGateTest` in this module). PIT runs the tests that cover a mutant from the fastest
 // to the slowest, and stops at the first test that fails. Thus the slow fuzz gate runs only for the mutants that
 // the other tests do not kill.
 
@@ -13,19 +13,20 @@ plugins {
 }
 
 val mutated = listOf(":core", ":builtins-stdlib").map { project(it) }
-mutated.forEach { evaluationDependsOn(it.path) }
+val impure = project(":builtins-impure")
+val tested = mutated + impure
+tested.forEach { evaluationDependsOn(it.path) }
 fun Project.sourceSet(name: String) = extensions.getByType<SourceSetContainer>()[name]
 
-// The tests of the mutated modules go on the test classpath of this module. PIT finds the tests in each directory of the classpath.
+// The tests of the tested modules go on the test classpath of this module. PIT finds the tests in each directory of the classpath.
 dependencies {
-    mutated.forEach { testRuntimeOnly(it.sourceSet("test").output + it.sourceSet("test").runtimeClasspath) }
+    tested.forEach { testRuntimeOnly(it.sourceSet("test").output + it.sourceSet("test").runtimeClasspath) }
 }
 
 // The tests of this module run the fuzz gate, which needs the opa binary. `check` must not need it. Thus only `pitest` runs them.
 tasks.test { enabled = false }
 
 val libs = versionCatalogs.named("libs")
-val stdlib = project(":builtins-stdlib")
 val opaVersion = providers.gradleProperty("opaVersion").get()
 pitest {
     pitestVersion.set(libs.findVersion("pitest").get().requiredVersion)
@@ -41,7 +42,7 @@ pitest {
     timestampedReports.set(false)
     jvmArgs.set(listOf(
         "-Xmx2g",
-        "-Dopa.tests.dir=${stdlib.layout.buildDirectory.dir("opa-tests/$opaVersion").get().asFile}",
+        "-Dopa.tests.dir=${impure.layout.buildDirectory.dir("opa-tests/$opaVersion").get().asFile}",
         "-Dopa.report=${layout.buildDirectory.file("opa-report.tsv").get().asFile}",
         "-Dfuzz.opa=${System.getenv("OPA_BIN") ?: rootProject.file(".bench-tools/opa").absolutePath}",
         "-Dfuzz.gate=${project(":fuzz").file("known-differences.txt").absolutePath}",
@@ -51,10 +52,10 @@ pitest {
 tasks.pitest {
     // A provider, because the classes of a shard exist only after the compile.
     targetClasses.set(provider { (findProperty("shard") as String?)?.let(::shard) ?: listOf((findProperty("mutate") as String?) ?: "rego4k.*") })
-    // The tests of stdlib read the cases of rego4k from a path in the stdlib module.
-    workingDir = stdlib.projectDir
-    dependsOn(stdlib.tasks.named("fetchOpaTests"))
-    mutated.forEach { dependsOn(it.tasks.named("testClasses")) }
+    // The tests of impure read the cases of rego4k from a path in the impure module.
+    workingDir = impure.projectDir
+    dependsOn(impure.tasks.named("fetchOpaTests"))
+    tested.forEach { dependsOn(it.tasks.named("testClasses")) }
 }
 
 /**

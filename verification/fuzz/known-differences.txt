@@ -2,7 +2,7 @@
 # Each line is `<case name><tab><kind><tab><digest>`. The digest is a hash of the outcomes of both engines.
 # The gate fails for a difference that is not here (a regression), for a difference with another kind or digest, and
 # for a line here that is no longer a difference. After a fix, add a regression case to
-# packages/builtins/stdlib/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
+# packages/builtins/impure/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
 # See verification/fuzz/README.md.
 g1-1210/strict	ERROR_CODES	8719f9b1c8aa
 g1-1362/in-rule	VALUES	e283ff74d623

@@ -38,7 +38,7 @@ error. Thus the gate also sees a known difference whose values or error change.
 - A new difference fails the gate. It is a regression.
 - A known difference with a different kind or digest fails the gate. Examine it: the change can be a regression.
 - A known difference that is gone also fails the gate. If a fix removed it, do these steps:
-  1. Add a regression case to `packages/builtins/stdlib/src/test/kotlin/rego4k/cases/`, with the result of OPA.
+  1. Add a regression case to `packages/builtins/impure/src/test/kotlin/rego4k/cases/`, with the result of OPA.
   2. Run `./gradlew fuzzGate -Pupdate` to write `known-differences.txt` again.
   3. Commit the fix, the case and the new list together. The list must only get shorter.
 - If a change to the generator or to the comparison changes the cases, run `./gradlew fuzzGate -Pupdate`, and examine the new list.
