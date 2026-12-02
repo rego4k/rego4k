@@ -599,6 +599,23 @@ evaluation fails with `eval_internal_error`. rego4k gives "var _ is unsafe", as 
 OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. For
 example, OPA accepts `q contains x if { x = 1; {"a" | x} > unbound }`, and its evaluation fails with
 `eval_internal_error`. rego4k gives "var unbound is unsafe".
+
+### Faults in OPA that rego4k copies
+
+rego4k copies a fault of OPA when the fault is deterministic and simple to copy, so that a policy gives the same
+result in both engines.
+
+#### `not` and `with` on a call of `rego.metadata.*`
+
+Before it evaluates a body, OPA replaces each call of `rego.metadata.rule()` and `rego.metadata.chain()` with its
+value. It then drops the `not` and the `with` modifiers of that expression. Thus `not rego.metadata.rule()` is true,
+although `rego.metadata.rule()` always has a value, and `rego.metadata.rule() with rego.metadata.chain as 1` ignores
+the `with`. rego4k gives the same results.
+
+A policy has no reason to write `not rego.metadata.rule()`. To find a rule with no `# METADATA` block, write
+`rego.metadata.rule() == {}`: with no block, the value is `{}`, not undefined. In both engines,
+`not rego.metadata.rule()` is true also for a rule that has a block.
+
 ## Ideas to specify
 
 These ideas are not designed yet. They are not part of the current work. The next step for each is a specification.
