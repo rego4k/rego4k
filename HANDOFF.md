@@ -136,6 +136,10 @@ The modules are:
     `ShakenBuiltinsConformanceTest` and the tests of the kinds (package `rego4k.kinds`), because only this module
     has the full library. `BuiltinKindsTest` checks the impure builtins against the list in `README.md`.
     `PureTimeTest` compares the pure time builtins with OPA in 5 time zones of the host (`TZ`).
+  - `AdversarialOperandsTest` calls each builtin with the operands of `operands/operands.txt`, also of the wrong
+    type. A builtin must give a value, be undefined, or give a builtin error. An exception that escapes it fails the
+    test. `numbers.range`, `numbers.range_step` and `net.cidr_expand` are not in the test: as in OPA, a large operand
+    uses all the memory.
 - `packages/http4k` (`rego4k-http4k`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
   documents of an application that uses an http4k `Json`. It holds the Jackson, Gson and Moshi round-trip tests.
   - `Builtins.httpSend(handler)` (`HttpSend.kt`) is an `http.send` that sends each request to an http4k `HttpHandler`.
