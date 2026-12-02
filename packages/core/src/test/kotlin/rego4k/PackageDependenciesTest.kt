@@ -10,6 +10,7 @@ import java.io.File
 /**
  * The packages of core are layers. From the bottom up, the layers are these:
  * - `values`: the Rego values.
+ * - `trampolines`: `Trampoline`, which runs a deep recursion of suspend functions with a small stack.
  * - `encodings`: Values as JSON text.
  * - `ast`: the syntax tree. A literal in the tree holds a Value.
  * - `errors`: `RegoException`. It holds the location of the error in the source.
@@ -40,6 +41,7 @@ class PackageDependenciesTest {
         "ast" to arrayOf("rego4k.ast.."),
         "encodings" to arrayOf("rego4k.encodings.."),
         "values" to arrayOf("rego4k.values.."),
+        "trampolines" to arrayOf("rego4k.trampolines.."),
     )
 
     private val uses = mapOf(
@@ -51,9 +53,10 @@ class PackageDependenciesTest {
         "builtins" to listOf("errors", "types"),
         "types" to listOf("values"),
         "errors" to listOf("ast"),
-        "ast" to listOf("values"),
+        "ast" to listOf("values", "trampolines"),
         "encodings" to listOf("values"),
         "values" to listOf(),
+        "trampolines" to listOf(),
     )
 
     /** The layers that [layer] can reach through [uses]. */

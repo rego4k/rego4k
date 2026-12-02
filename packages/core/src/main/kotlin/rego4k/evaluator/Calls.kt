@@ -8,7 +8,7 @@ import rego4k.errors.RegoException
 import rego4k.values.*
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
-import rego4k.evaluator.trampolines.checkpoint
+import rego4k.trampolines.checkpoint
 import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.rules.evaluateOnce

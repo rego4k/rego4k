@@ -1,4 +1,4 @@
-package rego4k.evaluator.trampolines
+package rego4k.trampolines
 
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.Continuation
@@ -11,7 +11,8 @@ import kotlin.coroutines.startCoroutine
 
 /**
  * Runs a suspend function so that the depth of its nested calls has no limit. When the JVM stack gets deep, the
- * frames of the calls move to the heap.
+ * frames of the calls move to the heap. The evaluator uses it, and the steps of the compiler that walk the nesting of
+ * terms through more than one function, for example through the bodies of comprehensions.
  *
  * The evaluator is a set of suspend functions. For each suspend function that does more work after a call, the Kotlin
  * compiler makes a frame object on the heap (a [Continuation]). The frame object holds the local variables and the

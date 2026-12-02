@@ -49,6 +49,7 @@ graph TD
     types --> values
     errors --> ast
     ast --> values
+    ast --> trampolines
     encodings --> values
 ```
 

@@ -6,7 +6,7 @@ import rego4k.ast.exprkinds.*
 import rego4k.values.*
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
-import rego4k.evaluator.trampolines.checkpoint
+import rego4k.trampolines.checkpoint
 import rego4k.evaluator.documents.forEachKeyValue
 import rego4k.ast.sources.Location
 import rego4k.evaluator.tracers.NodeKind

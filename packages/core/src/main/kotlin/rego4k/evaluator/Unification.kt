@@ -9,7 +9,7 @@ import rego4k.ast.traversals.evaluable
 import rego4k.ast.traversals.terms
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
-import rego4k.evaluator.trampolines.checkpoint
+import rego4k.trampolines.checkpoint
 
 // Unification of terms with terms and with values: `=`, `:=`, function args, and patterns in refs and `some ... in`.
 

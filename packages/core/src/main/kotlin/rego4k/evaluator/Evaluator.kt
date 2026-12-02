@@ -10,7 +10,7 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.QueryState
 import rego4k.evaluator.rules.NodeRule
-import rego4k.evaluator.trampolines.Trampoline
+import rego4k.trampolines.Trampoline
 import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.tracers.Tracer
 import rego4k.evaluator.tracers.Tracing
@@ -67,7 +67,7 @@ internal fun interface ValueContinuation<in V> {
  * with the depth of the rules that a query reads. The evaluation functions are suspend functions, and
  * [Trampoline.run] runs them: when the JVM stack gets deep, the trampoline moves the frames to the heap. Thus the depth
  * of an input has no limit, as in OPA, where Go's stacks grow. [evalBody], [unifyItems],
- * [evalList], and the first value of a complete rule or a function each do a [rego4k.evaluator.trampolines.checkpoint].
+ * [evalList], and the first value of a complete rule or a function each do a [rego4k.trampolines.checkpoint].
  * Each cycle of nested calls goes through one of them.
  *
  * ```rego

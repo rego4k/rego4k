@@ -9,7 +9,7 @@ import rego4k.evaluator.Evaluator
 import rego4k.evaluator.ValueContinuation
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
-import rego4k.evaluator.trampolines.checkpoint
+import rego4k.trampolines.checkpoint
 import rego4k.evaluator.contexts.RuleEvaluation
 import rego4k.evaluator.evalBodyNode
 import rego4k.evaluator.tracers.NodeKind

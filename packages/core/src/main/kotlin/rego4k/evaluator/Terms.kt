@@ -11,7 +11,7 @@ import rego4k.ast.traversals.refPathVars
 import rego4k.ast.traversals.terms
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
-import rego4k.evaluator.trampolines.checkpoint
+import rego4k.trampolines.checkpoint
 import rego4k.evaluator.documents.evalRef
 import rego4k.evaluator.documents.evalRootRef
 import rego4k.ast.sources.Location
