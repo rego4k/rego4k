@@ -1,0 +1,85 @@
+package rego4k.debugger.components
+
+import kotlinx.html.FlowContent
+import kotlinx.html.HEAD
+import rego4k.debugger.models.Bindings
+import rego4k.debugger.models.CodeView
+import rego4k.debugger.models.InputPanel
+import rego4k.debugger.models.JsonTree
+import rego4k.debugger.models.Messages
+import rego4k.debugger.models.StepPanel
+import rego4k.debugger.models.Tabs
+import rego4k.debugger.models.Toolbar
+import rego4k.debugger.models.Trace
+
+/**
+ * The HTML of each part of the page of the debugger, as kotlinx.html builders. Each part gets a typed model of its
+ * part. [DefaultComponents] is the look of the debugger, with its stylesheet. A client can give its own components,
+ * for example a subclass of [DefaultComponents] that overrides some parts, to give the debugger its own look.
+ *
+ * The contract between the components and the server:
+ * - The server makes the `html`, the `head` with the Datastar client, and the `body` with the signals. It puts the
+ *   [layout] in an element with the id `debugger`. Each response replaces that element. Thus the components cannot
+ *   change the ids that the responses patch.
+ * - The [layout] places the [Parts]. Each part calls the function of its component with its model.
+ * - An element starts an action only with [on], and a text field gets its value only with [bind]. The models give
+ *   the actions ([rego4k.debugger.models.Action]) and the fields ([rego4k.debugger.models.Field]). A component cannot
+ *   make an action of its own, so each action has a route of the server.
+ * - The page has no state of its own: each request sends all the signals, and the server renders all the page again.
+ *   Thus a component shows only its model.
+ *
+ * ```
+ * class Plain : DefaultComponents() {
+ *     override fun FlowContent.toolbar(toolbar: Toolbar) {
+ *         for (button in toolbar.buttons) button(classes = "plain") { id = button.id; on(button.action); +button.label }
+ *     }
+ * }
+ * Debugger(rego, Plain())
+ * ```
+ */
+interface DebuggerComponents {
+    /** The styles of the page in the `head`, after the title and the Datastar client, for example a `style` element. */
+    fun HEAD.styles()
+
+    /**
+     * Places the [parts] of the page: each function of [Parts] renders its part with these components. The server
+     * puts the layout in the element with the id `debugger`.
+     */
+    fun FlowContent.layout(parts: Parts)
+
+    /** The query field and the command buttons. */
+    fun FlowContent.toolbar(toolbar: Toolbar)
+
+    /** The status line and the notes. */
+    fun FlowContent.messages(messages: Messages)
+
+    /** The tabs of the modules and, in a replay, of the query. */
+    fun FlowContent.tabs(tabs: Tabs)
+
+    /** The editors of a module, of the input and of the data, before a replay. Bind them to their fields. */
+    fun FlowContent.editors()
+
+    /** The source of the active tab in a replay, with the line numbers, the breakpoints and the current step. */
+    fun FlowContent.code(code: CodeView)
+
+    /** The event of the current step. */
+    fun FlowContent.step(step: StepPanel)
+
+    /** The bindings of the current step. */
+    fun FlowContent.bindings(bindings: Bindings)
+
+    /** The input document, with the part that the last read examined. */
+    fun FlowContent.input(input: InputPanel)
+
+    /** The output document, with the last value that the rules gave. */
+    fun FlowContent.output(output: JsonTree)
+
+    /** The base data, with the part that the last read examined. */
+    fun FlowContent.data(data: JsonTree)
+
+    /** The result of the query, at the end of the evaluation. */
+    fun FlowContent.result(result: JsonTree)
+
+    /** The last lines of the trace. */
+    fun FlowContent.trace(trace: Trace)
+}

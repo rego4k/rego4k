@@ -16,6 +16,11 @@ http4k-format-core = { module = "org.http4k:http4k-format-core", version.ref = "
 http4k-format-jackson = { module = "org.http4k:http4k-format-jackson", version.ref = "http4k" }
 http4k-format-gson = { module = "org.http4k:http4k-format-gson", version.ref = "http4k" }
 http4k-format-moshi = { module = "org.http4k:http4k-format-moshi", version.ref = "http4k" }
+http4k-format-argo = { module = "org.http4k:http4k-format-argo", version.ref = "http4k" }
+http4k-api-openapi = { module = "org.http4k:http4k-api-openapi", version.ref = "http4k" }
+http4k-web-datastar = { module = "org.http4k:http4k-web-datastar", version.ref = "http4k" }
+http4k-testing-webdriver-datastar = { module = "org.http4k:http4k-testing-webdriver-datastar", version.ref = "http4k" }
+kotlinx-html = { module = "org.jetbrains.kotlinx:kotlinx-html-jvm", version = "0.12.0" }
 parser4k = { module = "dev.forkhandles:parser4k", version = "3.2.1.2" }
 snakeyaml-engine = { module = "org.snakeyaml:snakeyaml-engine", version = "3.0.1" }
 re2j = { module = "com.google.re2j:re2j", version = "1.8" }

@@ -3,10 +3,16 @@ plugins { id("debugger") }
 dependencies {
     api(project(":core"))
     api(libs.http4k.core)
+    api(libs.kotlinx.html)
+    implementation(libs.http4k.web.datastar)
+    implementation(libs.http4k.api.openapi)
+    implementation(libs.http4k.format.argo)
     implementation(project(":builtins-stdlib-pure"))
     implementation(project(":builtins-stdlib-provided"))
     implementation(project(":builtins-stdlib-impure"))
     implementation(project(":builtins-yaml"))
 
+    testImplementation(project(":http4k"))
+    testImplementation(libs.http4k.testing.webdriver.datastar)
     testImplementation(libs.archunit)
 }

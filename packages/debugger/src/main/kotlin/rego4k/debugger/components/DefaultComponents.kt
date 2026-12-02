@@ -1,0 +1,220 @@
+package rego4k.debugger.components
+
+import kotlinx.html.FlowContent
+import kotlinx.html.HEAD
+import kotlinx.html.button
+import kotlinx.html.div
+import kotlinx.html.h1
+import kotlinx.html.h2
+import kotlinx.html.header
+import kotlinx.html.id
+import kotlinx.html.input
+import kotlinx.html.label
+import kotlinx.html.main
+import kotlinx.html.pre
+import kotlinx.html.section
+import kotlinx.html.span
+import kotlinx.html.spellCheck
+import kotlinx.html.style
+import kotlinx.html.table
+import kotlinx.html.td
+import kotlinx.html.textArea
+import kotlinx.html.title
+import kotlinx.html.tr
+import kotlinx.html.unsafe
+import rego4k.debugger.models.Bindings
+import rego4k.debugger.models.CodeView
+import rego4k.debugger.models.Field
+import rego4k.debugger.models.InputPanel
+import rego4k.debugger.models.JsonTree
+import rego4k.debugger.models.Messages
+import rego4k.debugger.models.StepPanel
+import rego4k.debugger.models.Tabs
+import rego4k.debugger.models.Toolbar
+import rego4k.debugger.models.Trace
+import java.io.File
+
+/**
+ * The look of the debugger: a header with the query and the buttons, the sources on the left, and the panels on the
+ * right. The stylesheet `debugger.css` is next to this file. It has a light and a dark theme. Each method is open, so
+ * that a subclass can change one part.
+ *
+ * The elements have fixed ids, for example `status`, `code`, `bindings` and `input-tree`, so that a test can find them.
+ */
+open class DefaultComponents : DebuggerComponents {
+    /** The stylesheet, in a `style` element. The server reads it at each load of the page. */
+    override fun HEAD.styles() {
+        style { unsafe { +File(STYLESHEET).readText() } }
+    }
+
+    override fun FlowContent.layout(parts: Parts) = with(parts) {
+        header {
+            h1 { +"rego4k debugger" }
+            toolbar()
+        }
+        messages()
+        main {
+            section("sources") {
+                tabs()
+                source()
+            }
+            section("panels") {
+                panel("Step") { step() }
+                panel("Bindings") { bindings() }
+                div("panel") { input() }
+                panel("Output document") { output() }
+                panel("Data") { data() }
+                panel("Result") { result() }
+                div("panel wide") {
+                    h2 { +"Trace" }
+                    trace()
+                }
+            }
+        }
+    }
+
+    override fun FlowContent.toolbar(toolbar: Toolbar) {
+        label("query") {
+            +"Query "
+            input {
+                id = "query"
+                spellCheck = false
+                readonly = toolbar.queryReadOnly
+                bind(Field.QUERY)
+            }
+        }
+        div("controls") {
+            for (command in toolbar.buttons) {
+                button(classes = command.id) {
+                    id = command.id
+                    title = command.title
+                    disabled = !command.enabled
+                    on(command.action)
+                    +command.label
+                }
+            }
+        }
+    }
+
+    override fun FlowContent.messages(messages: Messages) {
+        div(if (messages.error) "status error" else "status") {
+            id = "status"
+            +messages.status
+        }
+        for (note in messages.notes) div("status note") { +note }
+    }
+
+    override fun FlowContent.tabs(tabs: Tabs) {
+        div("tabs") {
+            id = "tabs"
+            for (tab in tabs.tabs) {
+                button(classes = if (tab.active) "active" else null) {
+                    on(tab.select)
+                    +tab.name
+                }
+            }
+            tabs.add?.let { add -> button { id = "add-module"; title = "Add a module"; on(add); +"+" } }
+            tabs.remove?.let { remove -> button { id = "remove-module"; title = "Remove this module"; on(remove); +"−" } }
+        }
+    }
+
+    override fun FlowContent.editors() {
+        label("name") {
+            +"Module "
+            input { id = "module-name"; spellCheck = false; bind(Field.MODULE_NAME) }
+        }
+        textArea { id = "editor"; spellCheck = false; bind(Field.EDITOR) }
+        div("documents") {
+            label { +"Input (JSON) "; textArea { id = "input"; spellCheck = false; bind(Field.INPUT) } }
+            label { +"Data (JSON) "; textArea { id = "data"; spellCheck = false; bind(Field.DATA) } }
+        }
+    }
+
+    override fun FlowContent.code(code: CodeView) {
+        div("code") {
+            id = "code"
+            for (line in code.lines) {
+                val classes = listOfNotNull("line", "current".takeIf { line.current }, "breakpoint".takeIf { line.breakpoint }, "skipped".takeIf { line.skipped })
+                div(classes.joinToString(" ")) {
+                    if (line.current) scrollIntoView()
+                    if (line.skipped) title = "The rule index skips this rule: its conditions cannot hold."
+                    span("number") {
+                        title = "Toggle a breakpoint"
+                        on(line.toggle)
+                        +line.row.toString()
+                    }
+                    span("text") {
+                        +line.before
+                        line.marked?.let { span("mark") { +it } }
+                        +line.after
+                        if (line.before.isEmpty() && line.marked == null) +" "
+                    }
+                    if (line.skipped) span("note") { +"skipped by the rule index" }
+                }
+            }
+        }
+    }
+
+    override fun FlowContent.step(step: StepPanel) {
+        div("step") { id = "step"; +step.text }
+    }
+
+    override fun FlowContent.bindings(bindings: Bindings) {
+        table {
+            id = "bindings"
+            for (binding in bindings.bindings) tr { td { +binding.name }; td { +binding.value } }
+        }
+    }
+
+    override fun FlowContent.input(input: InputPanel) {
+        h2 {
+            +"Input "
+            span("read") { id = "read"; +input.read }
+        }
+        tree("input-tree", input.tree)
+    }
+
+    override fun FlowContent.output(output: JsonTree) = tree("output-tree", output)
+
+    override fun FlowContent.data(data: JsonTree) = tree("data-tree", data)
+
+    override fun FlowContent.result(result: JsonTree) = tree("result", result)
+
+    override fun FlowContent.trace(trace: Trace) {
+        pre("trace") {
+            id = "trace"
+            scrollToEnd()
+            trace.lines.forEachIndexed { i, line ->
+                div(if (trace.current && i == trace.lines.lastIndex) "last" else null) { +line }
+            }
+        }
+    }
+
+    /** A panel with a [title] and its [content]. */
+    protected fun FlowContent.panel(title: String, content: FlowContent.() -> Unit) {
+        div("panel") {
+            h2 { +title }
+            content()
+        }
+    }
+
+    /** The JSON [tree] in a box with the [id]. The rows that the last read examined, or that the rules changed, have a color. */
+    protected fun FlowContent.tree(id: String, tree: JsonTree) {
+        div("tree") {
+            this.id = id
+            var scrolled = false
+            for (row in tree.rows) {
+                val classes = listOfNotNull("row", "hit".takeIf { row.hit }, "changed".takeIf { row.changed })
+                div(classes.joinToString(" ")) {
+                    if ((row.hit || row.changed) && !scrolled) scrollIntoView().also { scrolled = true }
+                    +"  ".repeat(row.depth)
+                    row.key?.let { span("key") { +it }; +": " }
+                    +row.text
+                }
+            }
+        }
+    }
+}
+
+/** The stylesheet of [DefaultComponents]. Gradle runs the tests and the `run` task in the directory of the module. */
+private const val STYLESHEET = "src/main/kotlin/rego4k/debugger/components/debugger.css"

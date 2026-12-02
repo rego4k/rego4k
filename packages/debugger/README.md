@@ -16,12 +16,22 @@ output document as the rules make it.
 
 To start the example from an IDE, run `main` in `src/testFixtures/kotlin/rego4k/debugger/examples/ExampleDebugger.kt`,
 with the directory of the module as the working directory. The page opens with a policy, an input and the data. Press
-F11 to step into the first expression.
+Ctrl+Enter to start, then F11 to step into the first expression.
 
-Then open the page in a browser. The server has the builtins of OPA: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
+The server has the builtins of OPA: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
 
-The server reads its page from `src/main/kotlin/rego4k/debugger/pages`. Thus start it in the directory of the module.
-The `run` task does this.
+The server reads the Datastar client and the stylesheet from `src/main/kotlin/rego4k/debugger`. Thus start it in the
+directory of the module. The `run` task does this.
+
+To put the debugger in an application, give it a `Rego` with a `RegoCache`:
+
+```kotlin
+val rego = Rego(Builtins.stdlib + Builtins.provided, cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 256))
+Debugger(rego).asServer(SunHttp(8181)).start()
+```
+
+Make one `Rego` when the application starts, and use it for all the requests. Each step compiles the modules again, and
+the cache makes a compile of the same modules free.
 
 ## The screen
 
@@ -29,12 +39,13 @@ The header has the query and the buttons. Below it, a status line shows the curr
 `Paused at step 23: Enter expr policy.rego:7 role in data.admins`.
 
 The left half shows the modules:
-- Before a session, each module is a text editor with a tab. The `+` tab adds a module, and a double click on a tab
-  changes the name of its module. Below the modules are two editors for the input and the data, as JSON text.
-- In a session, the module of the current step shows as code with line numbers. The line of the step has a yellow
+- Before a replay, the module of the tab is a text editor, with a field for its file name. The `+` tab adds a module,
+  and the `−` tab removes the module of the editor. Below the module are two editors for the input and the data, as
+  JSON text.
+- In a replay, the module of the current step shows as code with line numbers. The line of the step has a yellow
   background, and a box marks the source text of the step. A click on a line number sets or removes a breakpoint,
   which shows as a red dot.
-- In a session, the `Query` tab shows the query as code. The steps of the query show there, as the steps of a rule
+- In a replay, the `Query` tab shows the query as code. The steps of the query show there, as the steps of a rule
   show in its module. A breakpoint can be on a line of the query too.
 - At an `Index` step, the lines of the rules that the rule index skips are gray and struck through, with the note
   "skipped by the rule index".
@@ -53,7 +64,7 @@ The right half has these panels:
 - **Trace**: the last 500 steps, with a `| ` for each level of depth, as OPA's `--explain full` writes them.
 
 The keys are the keys of the debuggers of IDEs: F11 steps into, F10 steps over, Shift+F11 steps out, and F8
-continues. Ctrl+Enter starts a session. The browser keeps the modules, the query and the documents in its local storage.
+continues. Ctrl+Enter starts a replay. Each key has a button with the same action.
 
 ## Steps
 
@@ -70,69 +81,134 @@ A step is one event of the tracer of core (`rego4k.evaluator.tracers`):
 - `Error`: the error that stops the evaluation.
 
 The commands:
+- **Debug** starts a replay, and pauses at the first step.
+- **Step back** pauses at the step before the current step.
 - **Step into** pauses at the next step.
 - **Step over** pauses at the next step that is not inside the current node. On the `Enter` of an expression, it pauses
   at the `Exit` or the `Fail` of the expression.
 - **Step out** pauses at the next step outside the node that holds the current step.
-- **Continue** pauses only at a breakpoint. A breakpoint pauses at the `Enter` of a node on its line.
-- **Stop** stops the evaluation.
+- **Continue** pauses at the next breakpoint. A breakpoint pauses at the `Enter` of a node on its line.
 
-Each command also pauses at a breakpoint. The **Edit** button stops the session and goes back to the editors.
+Step over, step out and continue also pause at a breakpoint, and after 100000 steps, so that one request cannot run for
+a long time. The **Edit** button ends the replay and goes back to the editors.
 
 ## Design
 
-### The evaluation really pauses
+### No state in the server
 
-The server runs the evaluation of a session on a thread of its own (`sessions/Session.kt`). The tracer of the
-evaluation decides at each step if the evaluation pauses. To pause, the tracer gives a snapshot of the state to the HTTP
-request that waits for it, and then waits for the next command. The evaluator waits in the call of the tracer, with all
-its state. There is no replay of a recorded trace.
+The server keeps no state between two requests. All the state of the page is in the Datastar signals of the page: the
+modules, the query, the input, the data, the breakpoints, the current step, and the recorded values of the replay
+(`signals/Signals.kt`). Each action sends all the signals, and its response patches them. Thus any instance of the
+server can answer any request, and a load balancer can send each request to another instance. The server scales
+horizontally, with no sessions and no sticky routing.
 
-A recorded trace is not simpler. The tracer must make the same events, and the session must record them in the same
-way. Only the pause is different: a blocking queue in place of a list. But a recording must run the whole
-evaluation before the first step shows, and it must keep all the events. An evaluation with many steps, or one that
-does not end, needs a limit. The real pause has no such limit, and a breakpoint or a stop works at once.
+### The replay
 
-### Request and response
+Rego is fast to evaluate, so each request evaluates the query again from the start (`replays/Replay.kt`). A tracer
+counts the steps. It stops the evaluation at the step where the command pauses: the next step for step into, the step
+before for step back, a step at a lower depth for step over and step out, and the next breakpoint after the current
+step for continue. The evaluation does not run to its end. Then the server renders that step.
 
-The API is plain request and response (`server/Debugger.kt`): each command returns the snapshot at the next pause.
-A stream (server-sent events or a WebSocket) is not necessary, because the evaluation runs only between a command and
-the next pause, and the response of the command shows the result. The output document grows at each step, so each
-snapshot holds it.
+A replay to step N costs the evaluation of N steps. On a machine with a load of 3 (2026-12-02), one round trip
+(compile, replay, render and the response) took these times. The example policy has an input with 800 items, and the
+`jsonpatch` policy is the largest module set of the OPA conformance suite (3 modules, 784 lines):
 
-| Request | Body | Response |
-|---|---|---|
-| `POST /api/sessions` | `{"modules": {"policy.rego": "..."}, "query": "...", "input": "<JSON>", "data": "<JSON>", "breakpoints": [{"file": "policy.rego", "row": 7}]}` | The snapshot at the first step, with the `session` id, the `input` and the `data` |
-| `POST /api/sessions/{id}/commands` | `{"command": "step_into"}`: also `step_over`, `step_out`, `continue` and `stop` | The snapshot at the next pause or at the end |
-| `PUT /api/sessions/{id}/breakpoints` | `[{"file": "policy.rego", "row": 7}]` | 204 |
+| Step | Example, with the cache | Example, no cache | `jsonpatch`, with the cache | `jsonpatch`, no cache |
+|---|---|---|---|---|
+| 10 | 7.9 ms | 7.2 ms | 1.4 ms | 9.8 ms |
+| 100 | 8.9 ms | 7.5 ms | 2.9 ms | 11.4 ms |
+| 1000 | 7.6 ms | 7.9 ms | 8.2 ms | 15.3 ms |
+| 10000 | 17.8 ms | 19.0 ms | 14.4 ms | 21.6 ms |
 
-A snapshot holds the `status` (`paused`, `done`, `failed` or `stopped`), the number of `steps`, the `event` with its
-text, depth and location, the `bindings`, the last `read` (its root and path), the `output` document, the path of the
-last value that `changed`, the last lines of the `trace`, and the `results` or the `error`. See
-`server/Responses.kt`. A request with an error, for example a module that does not parse, gets the status 400 and
-`{"error": "..."}` with OPA's message.
+The `RegoCache` removes the compile: approximately 8 ms for `jsonpatch`. For the example, the render of the input (800
+items, about 200 KB of HTML) costs more than the compile and the replay.
 
-A request for a session that the server does not hold gets the status 404.
+### Deterministic replays
 
-### Sessions
+Each replay must give the same steps. The start records the values that can change between two evaluations, and puts
+them in the signal `recorded` (`replays/Recorded.kt`):
+- The provided values: the time of the query, the local zone and the runtime of `Rego`. Each replay gives them to
+  `Prepared.result` again. The start records the version of the time zone data too. The JVM gives the rules of the
+  zones, so a replay cannot give them again. If another instance of the server has another version, the page shows a
+  note: a step that reads a named zone can differ.
+- The results of the impure builtins: `http.send`, `rand.intn`, `uuid.rfc4122`, `net.lookup_ip_addr`, and the
+  `ES*` and `PS*` signatures of `io.jwt.encode_sign`. The start evaluates the query to its end one time, with no
+  tracer. Core gives each impure call to an `ImpureCalls` of the query. The start records the result or the builtin
+  error of each call, in the order of the calls. Each replay gives the recorded results again, and does not call the
+  builtins. Thus `http.send` sends each request only one time, and two calls of `rand.intn` with the same args give the
+  same number, as in one query of OPA.
 
-Each tab of a browser has its own session (`sessions/Sessions.kt`). The server holds a maximum of 16 sessions. At the
-limit, a new session stops the session that had no request for the longest time. The server also stops a session that
-had no request for 30 minutes. A tab that closes stops its session. A stopped session ends its thread. The debugger
-is a tool for one user on a local machine, so the sessions have no owner.
+The start records all three provided values, not only the ones that the query reads. This is simpler, and a value that
+the query does not read has no effect.
 
-### The page
+### Datastar
 
-The page is plain HTML, CSS and JavaScript (`pages/`), with no framework and no build step. It has three views of
-documents (a code view, JSON trees and a table), and each snapshot renders them again from the start. A framework or a
-build tool does not make this simpler. The server reads the files at each request, so a change shows when the browser
-loads the page again.
+The page uses [Datastar](https://data-star.dev) 1.0.5, and has no JavaScript of its own. The server renders all the
+HTML. Each button and each line number has a `data-on:click` attribute with a `@post` action, and each editor has a
+`data-bind` attribute. Each response is a stream of two Datastar events: `datastar-patch-signals` with all the signals,
+and `datastar-patch-elements` with the element `debugger`, which holds all the page. The keys are `data-on:keydown`
+attributes on the window.
+
+The server serves `datastar.js` (`server/datastar.js`, with its licence in `server/datastar-LICENSE.md`) from the module.
+Thus the debugger works with no network, and the version of the client does not change. `DebuggerTest` examines the
+SHA-256 of the file.
+
+### The API
+
+The routes of the actions are an http4k contract (`server/Debugger.kt`), with typed lenses for the signals, the path
+parameters and the Datastar events (`server/Lenses.kt`). `GET /openapi.json` is the OpenAPI description. A body that is
+not correct gets the status 400.
+
+| Request | Action |
+|---|---|
+| `GET /` | The page, with the example in the signals |
+| `POST /api/commands/{command}` | `start`, `step_into`, `step_over`, `step_out`, `step_back`, `continue` or `show` |
+| `POST /api/edit` | End the replay, and show the editors |
+| `POST /api/tabs/{index}` | Show the source of a tab: a module, or `-1` for the query |
+| `POST /api/modules/add` and `POST /api/modules/remove` | Add a module, or remove the module of the editors |
+| `POST /api/breakpoints/{row}` | Set or remove a breakpoint on a line of the source of the tab |
+
+The body of each action is all the signals, as JSON. A module that does not compile, or an input that is not JSON, gives
+a response with the error in the status line. The page then edits again.
+
+The OpenAPI renderer needs an http4k JSON format. The debugger uses `http4k-format-argo`: Argo is one jar with no
+dependencies. Jackson, the usual format, has many modules and a long record of CVEs.
 
 ### The output document
 
 The output document is the part of the data document that the rules made until the current step. The evaluator
 evaluates a rule only when a ref reads it, so the document grows in the order of the evaluation. A value that a rule
 gives inside a `with` modifier is not in it, because it comes from other documents.
+
+## Components: your own look
+
+The page is HTML from kotlinx.html components (`components/`). `DebuggerComponents` has one function for each part of
+the page, and each part gets a typed model (`models/`). `DefaultComponents` is the look of the screenshot, with its
+stylesheet. It is the default, so the debugger needs no configuration.
+
+To give the debugger another look, give it other components. A subclass of `DefaultComponents` can change one part:
+
+```kotlin
+class PlainButtons : DefaultComponents() {
+    override fun FlowContent.toolbar(toolbar: Toolbar) {
+        input { id = "query"; bind(Field.QUERY) }
+        for (command in toolbar.buttons) {
+            button(classes = "my-button") { id = command.id; disabled = !command.enabled; on(command.action); +command.label }
+        }
+    }
+}
+
+Debugger(rego, PlainButtons())
+```
+
+The components cannot break the protocol by mistake:
+- The server makes the frame: the `head` with the Datastar client, the `body` with the signals, and the element with
+  the id `debugger`, which each response replaces. The layout of the components is in that element.
+- An element starts an action only with `on(action)`, and a field gets its value only with `bind(field)`. The models
+  give the actions and the fields, and only the server makes an action. Thus each action has a route.
+- The layout places the parts (`Parts`). Each part calls the function of its component with its model.
+
+`ComponentsTest` steps through a policy with other components.
 
 ## Values that the policy makes
 
@@ -165,27 +241,44 @@ The title of the Input panel tells which case it is:
 - The compiler moves some terms into expressions of their own, for example a nested call or the head of a
   comprehension. Such an expression has the location of its term, so the code view marks the term. A step of a rule or a
   function marks the first character of its line.
+- The start records the results and the builtin errors of the impure calls. A call that stops the evaluation with
+  another error, for example a bug in a builtin, has no record. A replay calls that builtin again.
+- A recorded value goes through JSON. An impure builtin gives JSON values, so this changes no value.
+- Each response renders all the page. For a large input, the render costs more than the replay (see the table above).
+  A response that patches only the panels that change would be smaller.
 
 ## Tests
 
-`DebuggerTest` tests the API with the server in memory: the first step, step into, step over, step out, continue to a
-breakpoint, a change of the breakpoints, the bindings, the read paths into the input and the data, the reads of values
-that the policy made, the `Index` steps, the output document while it grows, two sessions, stop, and a module with an
-error. `SessionsTest` tests the limit of the sessions and the stop of an idle session.
+`DebuggerTest` tests the HTTP API with the server in memory: a request with the signals gives a response, the same
+signals give the same response, also from a second instance of the server, each command replays to its step, the
+editors, a module with an error, a body that is not correct, the OpenAPI description, and the SHA-256 of `datastar.js`.
 
-`PageTest` loads the page from the real server in a headless browser, and clicks the buttons and the line numbers. It
-examines the current line, the mark of the source text, the bindings, the highlighted path in the input, the output
-document and the result. It also examines the `Query` tab, the rules that the rule index skips, a value that the
-policy made, and two tabs with a session each. `screenshot.png` is the screenshot of `PageTest`. It also writes a screenshot to `build/screenshots/debugger.png`.
+`PageTest`, `ReplayTest` and `ComponentsTest` test the page in `DatastarWebDriver` (`http4k-testing-webdriver-datastar`):
+a browser in memory that runs the Datastar attributes of the page and sends each action to the server in the same
+process. They click the buttons and the line numbers, and examine the current line, the mark of the source text, the
+bindings, the highlighted path in the input and the data, the output document, the result, the `Query` tab, the rules
+that the rule index skips, a value that the policy made, and two modules. `ReplayTest` steps through a policy with
+`rand.intn` and an in-memory `http.send` (`rego4k-http4k`) to its end, back to the start, and to the end again. The
+steps and the result are the same, and the handler of `http.send` gets one request.
 
-The headless browser (`Browser`, in the tests) is the WebKit engine of JavaFX (`WebView`) on Monocle, the headless
-platform of JavaFX. It needs no display and no browser on the machine. Gradle gets the jars of JavaFX for the platform of
-the machine from Maven Central.
+The driver does not run JavaScript, so it cannot test the keys. `BrowserTest` loads the page from the real server in
+a headless browser (`Browser`): the WebKit engine of JavaFX (`WebView`) on Monocle, the headless platform of JavaFX. It
+examines only what the driver cannot: WebKit loads the Datastar client as an ES module, Datastar reads the streamed
+responses of `fetch`, and the keys start the commands. It also writes `build/screenshots/debugger.png`, the source of
+`screenshot.png`. Gradle gets the jars of JavaFX for the platform of the machine from Maven Central.
 
 ## Dependencies
 
 - [`rego4k-core`](../core/README.md) (`api`).
 - http4k-core (`org.http4k:http4k-core`, `api`), for the server (`SunHttp`, from the JDK) and the routes.
-- [`rego4k-builtins-stdlib-pure`](../builtins/stdlib-pure/README.md), [`rego4k-builtins-stdlib-impure`](../builtins/stdlib-impure/README.md) and [`rego4k-builtins-yaml`](../builtins/yaml/README.md), for the builtins of the `main` function.
-- For the tests only: JavaFX (`org.openjfx:javafx-web` and its modules, for the platform of the machine) and Monocle
-  (`org.testfx:openjfx-monocle`), for the headless browser.
+- kotlinx.html (`org.jetbrains.kotlinx:kotlinx-html-jvm`, `api`), for the components. It depends only on the Kotlin
+  standard library.
+- http4k-web-datastar (`org.http4k:http4k-web-datastar`), for the Datastar events. It brings `http4k-realtime-core`
+  and `values4k`.
+- http4k-api-openapi (`org.http4k:http4k-api-openapi`), for the contract and the OpenAPI description. It brings
+  `http4k-api-jsonschema`, `http4k-format-core` and `http4k-security-core`.
+- http4k-format-argo (`org.http4k:http4k-format-argo`), the JSON of the OpenAPI description. Argo has no dependencies.
+- [`rego4k-builtins-stdlib-pure`](../builtins/stdlib-pure/README.md), [`rego4k-builtins-stdlib-provided`](../builtins/stdlib-provided/README.md), [`rego4k-builtins-stdlib-impure`](../builtins/stdlib-impure/README.md) and [`rego4k-builtins-yaml`](../builtins/yaml/README.md), for the builtins of the `main` function.
+- For the tests only: `http4k-testing-webdriver-datastar` (it brings Selenium's API, jsoup and Moshi),
+  [`rego4k-http4k`](../http4k/README.md) for an in-memory `http.send`, and JavaFX (`org.openjfx:javafx-web` and its
+  modules, for the platform of the machine) with Monocle (`org.testfx:openjfx-monocle`), for the headless browser.

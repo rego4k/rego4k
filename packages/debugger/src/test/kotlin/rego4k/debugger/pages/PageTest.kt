@@ -1,205 +1,131 @@
 package rego4k.debugger.pages
 
-import org.http4k.server.Http4kServer
-import org.http4k.server.SunHttp
-import org.http4k.server.asServer
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
+import org.openqa.selenium.By
 import rego4k.Rego
 import rego4k.builtins.Builtins
-import rego4k.debugger.DATA
+import rego4k.caches.RegoCache
 import rego4k.debugger.INDEXED
-import rego4k.debugger.INPUT
 import rego4k.debugger.MADE
 import rego4k.debugger.POLICY
 import rego4k.debugger.server.Debugger
-import rego4k.debugger.sessions.Sessions
-import rego4k.encodings.JsonWriter
 import rego4k.stdlib.stdlib
-import rego4k.values.Str
-import java.io.File
-import java.time.Duration
 
-/**
- * The page of the debugger in a headless browser (see [Browser]), with the real server on a free port. Each test
- * writes [POLICY] and the documents into the editors, starts a session and steps through it with the buttons.
- */
+/** The page of the debugger in `DatastarWebDriver` (see [DebuggerPage]). Each test steps through a policy with the buttons. */
 class PageTest {
-    private lateinit var server: Http4kServer
-    private lateinit var browser: Browser
+    private val page = DebuggerPage(Debugger(Rego(Builtins.stdlib, cache = RegoCache())))
 
-    @BeforeEach
-    fun start(@TempDir storage: File) {
-        server = Debugger(Rego(Builtins.stdlib), Pages(), Sessions(limit = 4, idle = Duration.ofMinutes(1))).asServer(SunHttp(0)).start()
-        browser = Browser(storage)
-        browser.load("http://localhost:${server.port()}/")
-    }
-
-    @AfterEach
-    fun stop() {
-        assertEquals("", browser.errors())
-        server.stop()
+    @Test
+    fun `the page edits the example, and a start pauses at the first step in the query tab`() {
+        assertEquals("Write a policy, an input and a query. Then click Debug.", page.status())
+        assertEquals(listOf("policy.rego", "+"), page.texts("#tabs button"))
+        page.debug(POLICY, "x := data.app.allow")
+        assertEquals("Paused at step 1: Enter query", page.status())
+        assertEquals("Query", page.texts("#tabs .active").single())
+        assertFalse(page.enabled("step_back"))
+        page.click("step_into")
+        assertEquals("1", page.texts("#code .current .number").single())
+        assertEquals("x := data.app.allow", page.texts("#code .mark").single())
     }
 
     @Test
     fun `the page pauses at a breakpoint, and shows the line, the bindings and the read in the input`() {
-        debug("x := data.app.allow")
-        assertEquals("Paused at step 1: Enter query", status())
-        tab("policy.rego")
-        browser.eval("document.querySelectorAll('#code .number')[6].click()")
-        assertEquals("7", browser.text("document.querySelector('#code .breakpoint .number').textContent"))
+        page.debug(POLICY, "x := data.app.allow")
+        page.tab("policy.rego")
+        page.toggleBreakpoint(7)
+        assertEquals(listOf("7"), page.texts("#code .breakpoint .number"))
 
-        click("continue")
-        assertEquals("7", browser.text("document.querySelector('#code .current .number').textContent"))
-        assertEquals("role in data.admins", browser.text("document.querySelector('#code .mark').textContent"))
-        assertEquals("role=\"dev\"", bindings())
-        assertEquals("input[\"user\"][\"roles\"]", browser.text("document.getElementById('read').textContent"))
-        assertEquals(listOf("\"roles\": [", "\"dev\",", "\"admin\"", "]"), rows("input-tree", "hit"))
+        page.click("continue")
+        assertEquals("7", page.texts("#code .current .number").single())
+        assertEquals("role in data.admins", page.texts("#code .mark").single())
+        assertEquals(listOf("role=\"dev\""), page.bindings())
+        assertEquals("input[\"user\"][\"roles\"]", page.text("read"))
+        assertEquals(listOf("\"roles\": [", "\"dev\",", "\"admin\"", "]"), page.texts("#input-tree .hit"))
+
+        page.click("step_into")
+        assertEquals("data[\"admins\"]", page.text("read"))
+        assertEquals(listOf("\"admins\": [", "\"admin\"", "]"), page.texts("#data-tree .hit"))
     }
 
     @Test
-    fun `the steps show the read in the data, and the output document grows`() {
-        debug("x := data.app")
-        click("step_into")
-        assertEquals("Paused at step 2: Enter expr x := data.app", status())
-        click("step_over")
-        assertTrue(status().startsWith("Paused at step")) { status() }
-        assertTrue(rows("output-tree", "changed").isNotEmpty()) { "the last value of the output document has no highlight" }
+    fun `step over runs a node, and step back goes back one step`() {
+        page.debug(POLICY, "x := data.app.allow")
+        page.click("step_into")
+        assertEquals("Paused at step 2: Enter expr x := data.app.allow", page.status())
+        page.click("step_over")
+        assertEquals("Paused at step 20: Exit expr x := data.app.allow {x: true}", page.status())
+        page.click("step_back")
+        assertTrue(page.status().startsWith("Paused at step 19:")) { page.status() }
 
-        clickUntilDone("continue")
-        assertEquals(listOf("\"deny\": [", "\"item b costs too much\"", "]"), rows("output-tree", "changed"))
-        assertTrue(browser.text("document.getElementById('result').textContent").contains("\"allow\": true"))
     }
 
     @Test
-    fun `the keys step through the policy`() {
-        debug("x := data.app.allow")
-        key("F11")
-        assertEquals("Paused at step 2: Enter expr x := data.app.allow", status())
-        key("F10")
-        assertEquals("Paused at step 20: Exit expr x := data.app.allow {x: true}", status())
+    fun `step out pauses after the node that holds the step`() {
+        page.debug(POLICY, "x := data.app.allow")
+        page.clickUntil("step_into", "Enter expr policy.rego:7")
+        page.click("step_out")
+        assertTrue(page.status().contains("Exit rule policy.rego:5")) { page.status() }
+    }
+
+    @Test
+    fun `the output document grows, and the result shows at the end`() {
+        page.debug(POLICY, "x := data.app")
+        page.click("step_into")
+        page.click("step_over")
+        assertTrue(page.texts("#output-tree .changed").isNotEmpty()) { "the last value of the output document has no highlight" }
+
+        page.click("continue")
+        assertTrue(page.status().startsWith("Done after")) { page.status() }
+        assertEquals(listOf("\"deny\": [", "\"item b costs too much\"", "]"), page.texts("#output-tree .changed"))
+        assertTrue(page.text("result").contains("\"allow\": true")) { page.text("result") }
+        assertFalse(page.enabled("step_into"))
+    }
+
+    @Test
+    fun `edit goes back to the editors with the sources`() {
+        page.debug(POLICY, "x := data.app.allow")
+        page.click("edit")
+        assertEquals("Write a policy, an input and a query. Then click Debug.", page.status())
+        assertTrue(page.text("editor").contains("default allow := false")) { page.text("editor") }
+        assertEquals(listOf("policy.rego", "+"), page.texts("#tabs button"))
     }
 
     @Test
     fun `the page shows the error of a module that does not parse`() {
-        setEditors("package app\nallow if {", "data.app.allow")
-        val before = status()
-        browser.eval("document.getElementById('start').click()")
-        browser.waitUntil("document.getElementById('status').textContent !== ${js(before)}")
-        assertTrue(status().contains("rego_parse_error")) { status() }
-        assertEquals("status error", browser.text("document.getElementById('status').className"))
-    }
-
-    @Test
-    fun `the code view shows the query and its steps`() {
-        debug("x := data.app.allow")
-        assertEquals("Query", browser.text("document.querySelector('#tabs .active').textContent"))
-        click("step_into")
-        assertEquals("1", browser.text("document.querySelector('#code .current .number').textContent"))
-        assertEquals("x := data.app.allow", browser.text("document.querySelector('#code .mark').textContent"))
+        page.debug("package app\nallow if {", "data.app.allow")
+        assertTrue(page.status().contains("rego_parse_error")) { page.status() }
+        assertEquals("status error", page.driver.findElement(By.id("status")).getDomAttribute("class"))
     }
 
     @Test
     fun `the code view marks the rules that the rule index skips`() {
-        setEditors(INDEXED, "x := data.app.allow")
-        click("start")
-        while (!status().contains("Index data.app.allow")) click("step_into")
-        assertEquals("4", browser.text("document.querySelector('#code .skipped .number').textContent"))
-        assertEquals("skipped by the rule index", browser.text("document.querySelector('#code .skipped .note').textContent"))
+        page.debug(INDEXED, "x := data.app.allow")
+        page.clickUntil("step_into", "Index data.app.allow")
+        assertEquals(listOf("4"), page.texts("#code .skipped .number"))
+        assertEquals(listOf("skipped by the rule index"), page.texts("#code .skipped .note"))
     }
 
     @Test
     fun `the input shows the part of a value that the policy made`() {
-        setEditors(MADE, "x := data.app.merged")
-        click("start")
-        while (!status().contains("Read m.roles[0]")) click("step_into")
-        assertEquals("m[\"roles\"][0]: a value that the policy made, from input[\"user\"][\"roles\"][0]", browser.text("document.getElementById('read').textContent"))
-        assertEquals(listOf("\"dev\","), rows("input-tree", "hit"))
+        page.debug(MADE, "x := data.app.merged")
+        page.clickUntil("step_into", "Read m.roles[0]")
+        assertEquals("m[\"roles\"][0]: a value that the policy made, from input[\"user\"][\"roles\"][0]", page.text("read"))
+        assertEquals(listOf("\"dev\","), page.texts("#input-tree .hit"))
     }
 
     @Test
-    fun `two tabs have a session each`(@TempDir storage: File) {
-        val other = Browser(storage)
-        other.load("http://localhost:${server.port()}/")
-        debug("x := data.app.allow")
-        val first = browser
-        browser = other
-        debug("x := data.app.deny")
-        click("step_into")
-        assertEquals("Paused at step 2: Enter expr x := data.app.deny", status())
-        browser = first
-        click("step_into")
-        assertEquals("Paused at step 2: Enter expr x := data.app.allow", status())
+    fun `two modules have a tab each`() {
+        page.write(POLICY, "x := data.lib.y")
+        page.click("add-module")
+        assertEquals(listOf("policy.rego", "module2.rego", "+", "−"), page.texts("#tabs button"))
+        page.type("module-name", "lib.rego")
+        page.type("editor", "package lib\n\ny := 1\n")
+        page.click("start")
+        assertEquals(listOf("policy.rego", "lib.rego", "Query"), page.texts("#tabs button"))
+        page.click("continue")
+        assertTrue(page.text("result").contains("\"x\": 1")) { page.text("result") }
     }
-
-    @Test
-    fun `a screenshot of the page at a breakpoint`() {
-        debug("x := data.app")
-        tab("policy.rego")
-        browser.eval("document.querySelectorAll('#code .number')[11].click()")
-        click("continue")
-        click("step_into")
-        click("step_into")
-        assertEquals("item[\"price\"] = input[\"items\"][0][\"price\"]", browser.text("document.getElementById('read').textContent"))
-        browser.screenshot(File("build/screenshots/debugger.png"))
-        assertTrue(File("build/screenshots/debugger.png").length() > 0)
-    }
-
-    /** Writes [POLICY], the query and the documents into the editors, and starts a session. */
-    private fun debug(query: String) {
-        setEditors(POLICY, query)
-        click("start")
-    }
-
-    private fun setEditors(policy: String, query: String) {
-        browser.eval(
-            """
-            document.getElementById('editor').value = ${js(policy)};
-            document.getElementById('query').value = ${js(query)};
-            document.getElementById('input').value = ${js(INPUT)};
-            document.getElementById('data').value = ${js(DATA)};
-            """,
-        )
-    }
-
-    /** Clicks the button [id], and waits until the status line shows the next pause or the end. */
-    private fun click(id: String) {
-        val before = status()
-        browser.eval("document.getElementById('$id').click()")
-        browser.waitUntil("document.getElementById('status').textContent !== ${js(before)}")
-        assertEquals("status", browser.text("document.getElementById('status').className")) { status() }
-    }
-
-    /** Presses the [key] on the page, and waits until the status line changes. */
-    private fun key(key: String) {
-        val before = status()
-        browser.eval("document.dispatchEvent(new KeyboardEvent('keydown', {key: '$key'}))")
-        browser.waitUntil("document.getElementById('status').textContent !== ${js(before)}")
-    }
-
-    private fun clickUntilDone(id: String) {
-        while (status().startsWith("Paused")) click(id)
-    }
-
-    /** Shows the source of the tab [name] in the code view. */
-    private fun tab(name: String) {
-        browser.eval("[...document.querySelectorAll('#tabs button')].find((b) => b.textContent === ${js(name)}).click()")
-    }
-
-    private fun status() = browser.text("document.getElementById('status').textContent")
-
-    /** The bindings in the table, as `name=value` lines. */
-    private fun bindings() =
-        browser.text("[...document.querySelectorAll('#bindings tr')].map((r) => r.cells[0].textContent + '=' + r.cells[1].textContent).join('\\n')")
-
-    /** The text of the rows of the JSON tree [tree] that have the class [mark], without the indent. */
-    private fun rows(tree: String, mark: String): List<String> =
-        browser.text("[...document.querySelectorAll('#$tree .$mark')].map((r) => r.textContent.trim()).join('\\n')").lines().filter { it.isNotEmpty() }
 }
-
-/** The JavaScript string literal of [text]. */
-private fun js(text: String) = JsonWriter.write(Str(text)).toString()

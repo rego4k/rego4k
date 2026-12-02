@@ -233,9 +233,12 @@ rego4k.lsp                  `RegoLanguageServer`, its services for text document
 
 [`debugger`](debugger/README.md): a policy debugger in the browser.
 ```text
-rego4k.debugger             `main`: it starts the debugger with the builtins of OPA
-├── server                  `Debugger`: the HTTP server of the page and of the JSON API
-├── sessions                `Session`: one evaluation that pauses at each step or at a breakpoint
-├── recordings              `Recording` and `Snapshot`: the state of an evaluation, from its trace events
-└── pages                   The page of the debugger: `index.html`, `debugger.css` and `debugger.js`
+rego4k.debugger             `main`: it starts the debugger with the builtins of OPA and a `RegoCache`
+├── server                  `Debugger`: the actions of the page, with typed lenses, OpenAPI and the Datastar client
+├── pages                   `Pages`: the page from the signals and a replay, as models of its parts
+├── components              `DebuggerComponents`: the HTML of each part, and `DefaultComponents` with its stylesheet
+├── models                  The typed models of the parts of the page, with their actions and fields
+├── signals                 `Signals`: all the state of the page, as Datastar signals, and their JSON
+├── replays                 `Replay`: an evaluation to a step, with the recorded provided values and impure calls
+└── recordings              `Recording` and `Snapshot`: the state of an evaluation, from its trace events
 ```

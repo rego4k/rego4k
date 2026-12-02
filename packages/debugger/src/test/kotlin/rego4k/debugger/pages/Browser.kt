@@ -22,7 +22,7 @@ import javax.imageio.ImageIO
  * ```
  * val browser = Browser(storage)
  * browser.load("http://localhost:8181/")
- * browser.eval("document.getElementById('start').click()")
+ * browser.eval("document.getElementById('start').click()")   // Datastar posts the start
  * browser.waitUntil("document.getElementById('status').textContent.startsWith('Paused')")
  * ```
  */

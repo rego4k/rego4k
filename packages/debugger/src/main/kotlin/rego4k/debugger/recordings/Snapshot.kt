@@ -1,5 +1,6 @@
 package rego4k.debugger.recordings
 
+import rego4k.ast.sources.Location
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.values.Value
 
@@ -10,6 +11,8 @@ data class Snapshot(
     val steps: Int,
     /** The step where the evaluation pauses, or null at the end. */
     val event: TraceEvent?,
+    /** The location of the last step that has a location, or null if no step has one yet. */
+    val location: Location?,
     /** The bindings of the last step that shows bindings: a port of a node or a unification. */
     val bindings: Map<String, Value>,
     /** The last read, or null if there is none yet. */

@@ -7,10 +7,11 @@ import java.net.URI
 
 /**
  * Starts the debugger on a free port and opens its page in the default browser. The page shows its example: a policy
- * with the rules `allow` and `deny`, an input and the data. Press F11 to step into the first expression.
+ * with the rules `allow` and `deny`, an input and the data. Press Ctrl+Enter to start, then F11 to step into the first
+ * expression.
  *
  * Run it from an IDE, or with `./gradlew :debugger:runExample`. The working directory must be the directory of the
- * module, because the server reads its pages from there. If the machine has no desktop, for example in a container,
+ * module, because the server reads its files from there. If the machine has no desktop, for example in a container,
  * open the address that this function prints.
  */
 fun main() {

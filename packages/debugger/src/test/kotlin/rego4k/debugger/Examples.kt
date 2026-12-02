@@ -1,26 +1,12 @@
 package rego4k.debugger
 
-// The policy and the documents of the tests of the debugger. The page has the same example.
+import rego4k.debugger.signals.Signals
 
-internal val POLICY = """
-    package app
+// The policies and the documents of the tests of the debugger. The first policy is the example of the page.
 
-    default allow := false
-
-    allow if {
-    	some role in input.user.roles
-    	role in data.admins
-    }
-
-    deny contains msg if {
-    	some item in input.items
-    	item.price > 100
-    	msg := sprintf("item %s costs too much", [item.id])
-    }
-""".trimIndent()
-
-internal const val INPUT = """{"user": {"roles": ["dev", "admin"]}, "items": [{"id": "a", "price": 5}, {"id": "b", "price": 500}]}"""
-internal const val DATA = """{"admins": ["admin"]}"""
+internal val POLICY = Signals.EXAMPLE.modules.single().text
+internal val INPUT = Signals.EXAMPLE.input
+internal val DATA = Signals.EXAMPLE.data
 
 /** Two rules that the rule index can tell apart by `input.user.roles[0]`. */
 internal val INDEXED = """
@@ -40,4 +26,12 @@ internal val MADE = """
     }
     replaced if data.app.first == "x" with input as {"user": {"roles": ["x"]}}
     first := input.user.roles[0]
+""".trimIndent()
+
+/** Calls of impure builtins: `rand.intn` and `http.send`. A replay must give the same values again. */
+internal val IMPURE = """
+    package app
+
+    numbers := [rand.intn("a", 1000000), rand.intn("b", 1000000), rand.intn("a", 1000000)]
+    response := http.send({"method": "GET", "url": "http://example.com/count"}).body
 """.trimIndent()

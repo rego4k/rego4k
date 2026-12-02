@@ -1,0 +1,65 @@
+package rego4k.debugger.replays
+
+import rego4k.Rego
+import rego4k.builtins.BuiltinException
+import rego4k.builtins.contexts.ImpureCalls
+import rego4k.builtins.contexts.ZoneData
+import rego4k.errors.RegoException
+import rego4k.values.Value
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * The values that make each replay of a query give the same steps:
+ * - The provided values: the [time] of the query, the [localZone] and the [runtime] of `Rego`, and the version of the
+ *   time zone data ([zoneData]). A replay gives the first three again. The time zone data comes from the JVM, so a
+ *   replay on a JVM with another version can differ (see [ZoneData]).
+ * - The [calls] of the impure builtins, in the order of the calls. A replay gives their results again, and does not
+ *   call the builtins (see [impureCalls]).
+ *
+ * [record] evaluates the query one time to the end, with no tracer, and records the calls. Thus each call has the
+ * memo and the cache of one query, as in OPA: two calls of `rand.intn("a", 10)` give the same number.
+ */
+data class Recorded(
+    val time: Instant,
+    val localZone: ZoneId,
+    val runtime: Value,
+    val zoneData: String,
+    val calls: List<RecordedCall>,
+) {
+    /**
+     * The impure calls of a replay: the [calls] again, in their order. A call after the last recorded call is a live
+     * call. This occurs only after a call that stopped the evaluation with an error that is not a builtin error, for
+     * example a bug in the builtin, because [record] records only the results and the builtin errors.
+     */
+    fun impureCalls(): ImpureCalls {
+        val recorded = calls.iterator()
+        return ImpureCalls { builtin, _, call ->
+            if (!recorded.hasNext()) return@ImpureCalls call()
+            val next = recorded.next()
+            require(next.builtin == builtin.name) { "the replay calls ${builtin.name}, but the record has a call of ${next.builtin}" }
+            next.replay()
+        }
+    }
+
+    companion object {
+        /** Evaluates the [query] with the [input] and the [data] one time, and records its values. */
+        fun record(rego: Rego, query: Rego.Policy.Prepared, input: Value?, data: Value): Recorded {
+            val calls = ArrayList<RecordedCall>()
+            val record = ImpureCalls { builtin, _, call -> call(builtin.name, call).also(calls::add).replay() }
+            val time = rego.timestamps.instant()
+            try {
+                query.result(input, data, timestamp = time, localZone = rego.localZone, runtime = rego.runtime, impureCalls = record)
+            } catch (_: RegoException) {
+                // The replay gives the error again, at its step.
+            }
+            return Recorded(time, rego.localZone, rego.runtime, ZoneData.version, calls)
+        }
+
+        private fun call(builtin: String, call: () -> List<Value>): RecordedCall = try {
+            RecordedCall.Result(builtin, call().firstOrNull())
+        } catch (e: BuiltinException) {
+            RecordedCall.Error(builtin, e.message ?: "", e.isTypeError)
+        }
+    }
+}

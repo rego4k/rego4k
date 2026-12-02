@@ -1,31 +1,50 @@
 package rego4k.debugger.pages
 
-import org.http4k.core.Response
-import org.http4k.core.Status.Companion.OK
-import java.io.File
+import kotlinx.html.body
+import kotlinx.html.div
+import kotlinx.html.head
+import kotlinx.html.html
+import kotlinx.html.id
+import kotlinx.html.lang
+import kotlinx.html.meta
+import kotlinx.html.script
+import kotlinx.html.stream.createHTML
+import kotlinx.html.title
+import kotlinx.html.unsafe
+import rego4k.debugger.components.DebuggerComponents
+import rego4k.debugger.components.Parts
+import rego4k.debugger.signals.writeSignals
 
 /**
- * The files of the page of the debugger: `index.html`, `debugger.css` and `debugger.js`. They are in [directory],
- * next to this Kotlin file. The server reads a file at each request, so a change of a file shows when the browser loads
- * the page again.
+ * The HTML of the page of the debugger, with the [components]. The server makes the frame: the `head` with the Datastar
+ * client, the `body` with the signals, and the element with the id [ID] that holds the layout of the components.
+ * Each response of an action replaces that element (see [element]).
  */
-class Pages {
-    private val directory = File(DIRECTORY)
-
-    init {
-        require(directory.resolve("index.html").isFile) { "the pages are not in $directory: start the debugger in the directory of its module" }
+class Pages(private val components: DebuggerComponents) {
+    /** The whole page in the [state]. */
+    fun document(state: PageState): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
+        lang = "en"
+        head {
+            meta(charset = "utf-8")
+            meta(name = "viewport", content = "width=device-width, initial-scale=1")
+            title("rego4k debugger")
+            script(type = "module", src = "datastar.js") {}
+            with(components) { styles() }
+        }
+        body {
+            attributes["data-signals"] = writeSignals(state.signals)
+            unsafe { +element(state) }
+        }
     }
 
-    /** The response with the file [name] of the page. */
-    fun response(name: String): Response =
-        Response(OK).header("Content-Type", contentType(name)).body(directory.resolve(name).readText())
-}
+    /** The element with the id [ID] in the [state]. */
+    fun element(state: PageState): String = createHTML(prettyPrint = false).div {
+        id = ID
+        with(components) { layout(Parts(components, pageModel(state))) }
+    }
 
-private fun contentType(name: String) = when (name.substringAfterLast('.')) {
-    "html" -> "text/html; charset=utf-8"
-    "css" -> "text/css; charset=utf-8"
-    else -> "text/javascript; charset=utf-8"
+    companion object {
+        /** The id of the element that holds the layout. */
+        const val ID = "debugger"
+    }
 }
-
-/** The directory of the pages. Gradle runs the tests and the `run` task in the directory of the module. */
-private const val DIRECTORY = "src/main/kotlin/rego4k/debugger/pages"

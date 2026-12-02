@@ -1,86 +1,111 @@
 package rego4k.debugger.server
 
+import org.http4k.contract.bindContract
+import org.http4k.contract.RouteMetaDsl
+import org.http4k.contract.contract
+import org.http4k.contract.div
+import org.http4k.contract.meta
+import org.http4k.contract.openapi.ApiInfo
+import org.http4k.contract.openapi.v3.OpenApi3
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
-import org.http4k.core.Method.PUT
 import org.http4k.core.Request
 import org.http4k.core.Response
-import org.http4k.core.Status
-import org.http4k.core.Status.Companion.BAD_REQUEST
-import org.http4k.core.Status.Companion.NOT_FOUND
-import org.http4k.core.Status.Companion.NO_CONTENT
 import org.http4k.core.Status.Companion.OK
+import org.http4k.core.with
+import org.http4k.datastar.DatastarEvent.PatchElements
+import org.http4k.datastar.DatastarEvent.PatchSignals
+import org.http4k.datastar.Element
+import org.http4k.datastar.Signal
+import org.http4k.format.Argo
 import org.http4k.routing.bind
-import org.http4k.routing.path
 import org.http4k.routing.routes
 import rego4k.Rego
+import rego4k.debugger.components.DebuggerComponents
+import rego4k.debugger.components.DefaultComponents
+import rego4k.debugger.models.Action
+import rego4k.debugger.pages.PageState
 import rego4k.debugger.pages.Pages
-import rego4k.debugger.sessions.Session
-import rego4k.debugger.sessions.Sessions
-import rego4k.encodings.JsonWriter
-import rego4k.errors.RegoException
-import rego4k.values.Null
-import rego4k.values.Obj
-import rego4k.values.Str
+import rego4k.debugger.replays.Breakpoint
+import rego4k.debugger.signals.Signals
+import rego4k.debugger.signals.writeSignals
+import java.io.File
 
 /**
- * The HTTP server of the debugger: the page (see [Pages]) and the API. The API holds the [sessions], one for each tab
- * of a browser. Each request and each response has a JSON body.
+ * The HTTP server of the debugger: the page, the Datastar client, and the actions of the page. The server keeps no
+ * state. Each action gets all the signals of the page (see [Signals]), and its response patches the signals and the
+ * page. Thus any instance of the server can answer any request, and the server can scale horizontally.
  *
- * - `POST /api/sessions` compiles the modules, and starts a session of the query (see [StartRequest]). The response is
- *   the snapshot at the first step (see [snapshotJson]), with the `session` id and the `input` and `data` documents.
- * - `POST /api/sessions/{id}/commands` with `{"command": "step_over"}` sends a command to the session. The response is
- *   the snapshot at the next pause or at the end. The commands are `step_into`, `step_over`, `step_out`, `continue`
- *   and `stop`.
- * - `PUT /api/sessions/{id}/breakpoints` with `[{"file": "policy.rego", "row": 7}]` sets the breakpoints of the session.
+ * - `GET /` is the page with the example. `GET /datastar.js` is the Datastar client 1.0.5.
+ * - `POST /api/commands/{command}`: start a replay, or continue it (see [rego4k.debugger.replays.Command]).
+ * - `POST /api/edit`, `POST /api/tabs/{index}`, `POST /api/modules/add`, `POST /api/modules/remove` and
+ *   `POST /api/breakpoints/{row}`: the other actions of the page (see [Action]).
+ * - `GET /openapi.json`: the OpenAPI description of the actions.
  *
- * A request that is not correct, for example a module with a parse error, gets the status 400 and `{"error": "..."}`.
- * A request for a session that the server does not hold gets the status 404.
+ * The [rego] compiles the modules at each action. Give it a `RegoCache`, so that it compiles the same modules only one
+ * time. The [components] render the page (see [DebuggerComponents]).
  */
-class Debugger(private val rego: Rego, private val pages: Pages, private val sessions: Sessions) : HttpHandler {
+class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents()) : HttpHandler {
+    private val requests = Requests(rego)
+    private val pages = Pages(components)
+
+    private val actions = contract {
+        renderer = OpenApi3(ApiInfo("rego4k debugger", "1", "The actions of the page of the debugger, with Datastar signals and events"), Argo)
+        descriptionPath = "/openapi.json"
+        routes += Action.COMMANDS / command meta {
+            summary = "Start a replay, or continue it to the next step of the command"
+            example()
+        } bindContract POST to { command -> { request -> respond(requests.command(signals(request), command)) } }
+        routes += Action.EDIT meta {
+            summary = "End the replay, and show the editors"
+            example()
+        } bindContract POST to { request -> respond(requests.edit(signals(request))) }
+        routes += Action.TABS / tab meta {
+            summary = "Show the source of a tab"
+            example()
+        } bindContract POST to { index -> { request -> respond(requests.tab(signals(request), index)) } }
+        routes += Action.ADD_MODULE meta {
+            summary = "Add a module"
+            example()
+        } bindContract POST to { request -> respond(requests.addModule(signals(request))) }
+        routes += Action.REMOVE_MODULE meta {
+            summary = "Remove the module of the editors"
+            example()
+        } bindContract POST to { request -> respond(requests.removeModule(signals(request))) }
+        routes += Action.BREAKPOINTS / row meta {
+            summary = "Set or remove a breakpoint on a line of the source of the tab"
+            example()
+        } bindContract POST to { row -> { request -> respond(requests.breakpoint(signals(request), row)) } }
+    }
+
     private val routes = routes(
-        "/" bind GET to { pages.response("index.html") },
-        "/debugger.js" bind GET to { pages.response("debugger.js") },
-        "/debugger.css" bind GET to { pages.response("debugger.css") },
-        "/api/sessions" bind POST to { request -> answer { start(StartRequest.read(request.bodyString())) } },
-        "/api/sessions/{id}/commands" bind POST to { request ->
-            answer { session(request) { json(snapshotJson(it.send(readCommand(request.bodyString())))) } }
-        },
-        "/api/sessions/{id}/breakpoints" bind PUT to { request ->
-            answer { session(request) { it.breakpoints = readBreakpoints(request.bodyString()); Response(NO_CONTENT) } }
-        },
+        "/" bind GET to { Response(OK).header("Content-Type", "text/html; charset=utf-8").body(pages.document(PageState(Signals.EXAMPLE, null, null))) },
+        "/datastar.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(File(DATASTAR).readText()) },
+        actions,
     )
 
     override fun invoke(request: Request) = routes(request)
 
-    private fun start(start: StartRequest): Response {
-        val prepared = rego.compile(start.modules).prepare(start.query)
-        val session = Session(prepared, start.input, start.data, start.breakpoints)
-        val id = sessions.add(session)
-        val snapshot = snapshotJson(session.start())
-            .with(Str("session"), Str(id))
-            .with(Str("input"), start.input ?: Null)
-            .with(Str("data"), start.data)
-        return json(snapshot)
-    }
+    /** The response of an action: the signals and the element of the layout in the [state]. */
+    private fun respond(state: PageState): Response = Response(OK).with(
+        events of listOf(
+            PatchSignals(Signal.of(writeSignals(state.signals))),
+            // An event of server-sent events ends a line at a CR, so the HTML has no CR.
+            PatchElements(Element.of(pages.element(state).replace("\r", "&#13;"))),
+        ),
+    )
 
-    /** The response of [f] with the session of the [request], or the status 404 if the server does not hold it. */
-    private fun session(request: Request, f: (Session) -> Response): Response {
-        val session = request.path("id")?.let { sessions[it] } ?: return error(NOT_FOUND, "no such session: start a session again")
-        return f(session)
+    /**
+     * The example of the body and of the response of each action, for the OpenAPI description. The example has a
+     * breakpoint, because the description cannot make the schema of an empty array.
+     */
+    private fun RouteMetaDsl.example() {
+        val example = Signals.EXAMPLE.copy(breakpoints = setOf(Breakpoint("policy.rego", 7)))
+        receiving(signals to example)
+        returning(OK, events to listOf(PatchSignals(Signal.of(writeSignals(example))), PatchElements(Element.of("""<div id="debugger">...</div>"""))))
     }
 }
 
-/** The response of [f], or the status 400 if the request is not correct: [f] throws a [RegoException] or an [IllegalArgumentException]. */
-private fun answer(f: () -> Response): Response = try {
-    f()
-} catch (e: RegoException) {
-    error(BAD_REQUEST, e.report)
-} catch (e: IllegalArgumentException) {
-    error(BAD_REQUEST, e.message ?: e.toString())
-}
-
-private fun json(v: Obj) = Response(OK).header("Content-Type", "application/json").body(JsonWriter.write(v, escapeHtml = false).toString())
-
-private fun error(status: Status, message: String) = json(Obj.of("error" to Str(message))).status(status)
+/** The Datastar client, next to this file. Gradle runs the tests and the `run` task in the directory of the module. */
+private const val DATASTAR = "src/main/kotlin/rego4k/debugger/server/datastar.js"

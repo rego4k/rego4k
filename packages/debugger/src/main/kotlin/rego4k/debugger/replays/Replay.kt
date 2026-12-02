@@ -1,0 +1,88 @@
+package rego4k.debugger.replays
+
+import rego4k.Rego
+import rego4k.debugger.recordings.Recording
+import rego4k.debugger.recordings.Snapshot
+import rego4k.debugger.recordings.Status
+import rego4k.errors.RegoException
+import rego4k.evaluator.tracers.Op
+import rego4k.evaluator.tracers.TraceEvent
+import rego4k.values.Value
+
+/**
+ * The replay of a [query] with the [input], the [data] and the [recorded] values. Each replay evaluates the query
+ * again from the start, with a tracer that counts the steps. It stops the evaluation at the step where it pauses. The
+ * [recorded] values make each replay give the same steps. Thus a debugger needs no state between two requests.
+ *
+ * ```
+ * val replay = Replay(query, input, data, Recorded.record(rego, query, input, data), setOf(Breakpoint("policy.rego", 7)))
+ * replay.pause(current = 0, Command.START)       // the snapshot at step 1: Enter query
+ * replay.pause(current = 1, Command.CONTINUE)    // at the first expression on line 7 of policy.rego
+ * ```
+ */
+class Replay(
+    private val query: Rego.Policy.Prepared,
+    private val input: Value?,
+    private val data: Value,
+    private val recorded: Recorded,
+    private val breakpoints: Set<Breakpoint>,
+) {
+    /**
+     * Evaluates the query until the step where [command] pauses after the [current] step, and gives the snapshot
+     * there. If the evaluation ends before that step, it gives the snapshot at the end.
+     *
+     * [Command.STEP_OVER], [Command.STEP_OUT] and [Command.CONTINUE] also pause at a breakpoint, and after [STEP_LIMIT]
+     * steps, so that one request cannot run for a very long time.
+     */
+    fun pause(current: Int, command: Command): Snapshot {
+        val recording = Recording(input, data)
+        var step = 0
+        var from = 0
+        val tracer = { event: TraceEvent ->
+            step++
+            recording.record(event)
+            if (step == current) from = event.depth
+            if (pausesAt(event, step, current, from, command)) throw Paused(event)
+        }
+        return try {
+            val result = query.result(
+                input, data, timestamp = recorded.time, localZone = recorded.localZone, runtime = recorded.runtime,
+                tracer = tracer, impureCalls = recorded.impureCalls(),
+            )
+            recording.snapshot(Status.DONE, null, result.solutions, null)
+        } catch (paused: Paused) {
+            recording.snapshot(Status.PAUSED, paused.event, emptyList(), null)
+        } catch (e: RegoException) {
+            recording.snapshot(Status.FAILED, null, emptyList(), e.fullMessage)
+        }
+    }
+
+    /** True if the replay pauses at the [event] of the [step], after the [current] step at the depth [from]. */
+    private fun pausesAt(event: TraceEvent, step: Int, current: Int, from: Int, command: Command): Boolean {
+        val after = step > current
+        val limit = step >= current + STEP_LIMIT
+        return when (command) {
+            Command.START -> step == 1
+            Command.STEP_INTO -> step == current + 1
+            Command.STEP_BACK -> step == maxOf(current - 1, 1)
+            Command.SHOW -> step == current
+            Command.STEP_OVER -> after && (event.depth <= from || atBreakpoint(event) || limit)
+            Command.STEP_OUT -> after && (event.depth < from || atBreakpoint(event) || limit)
+            Command.CONTINUE -> after && (atBreakpoint(event) || limit)
+        }
+    }
+
+    /** True if a node starts at [event] on the line of a breakpoint. */
+    private fun atBreakpoint(event: TraceEvent): Boolean {
+        val location = event.location ?: return false
+        return event is TraceEvent.Port && event.op == Op.ENTER && Breakpoint(location.file, location.row) in breakpoints
+    }
+
+    companion object {
+        /** The maximum number of steps of one command. */
+        const val STEP_LIMIT = 100_000
+    }
+}
+
+/** Stops the evaluation at the step where a [Replay] pauses. It is not a [RegoException], so no part of the evaluator catches it. */
+private class Paused(val event: TraceEvent) : RuntimeException("paused by the debugger", null, false, false)
