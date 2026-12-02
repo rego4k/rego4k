@@ -148,8 +148,8 @@ working_hours if time.clock([time.now_ns(), "Europe/London"])[0] < 18   # the ti
 ```
 
 A test has the same problem. A test of `token_valid` passes today and fails next month, when the token in the test
-has expired. A policy decides, a test must prove that it decides correctly, and an audit must show why it decided.
-Each needs the same result each time.
+has expired. The test did not find a fault. It only ran on a different day. If the same question can give a different
+answer, a failed test tells you nothing, and the auditor cannot learn why Alice got access.
 
 #### Some inputs can be fixed, and some cannot
 
