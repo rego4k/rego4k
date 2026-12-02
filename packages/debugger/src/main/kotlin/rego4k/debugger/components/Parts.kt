@@ -1,6 +1,8 @@
 package rego4k.debugger.components
 
 import kotlinx.html.FlowContent
+import kotlinx.html.div
+import kotlinx.html.id
 import rego4k.debugger.models.PageModel
 
 /**
@@ -13,6 +15,10 @@ import rego4k.debugger.models.PageModel
  *     div("main") { source(); trace() }
  * }
  * ```
+ *
+ * Each part is in an element with the id `part-<name>`, for example `part-step`, with the class `part`. In a replay,
+ * the response of a command patches only the parts that the command can change (see [Part]). Thus a layout places each
+ * part one time.
  */
 class Parts internal constructor(private val components: DebuggerComponents, private val page: PageModel) {
     /**
@@ -21,32 +27,56 @@ class Parts internal constructor(private val components: DebuggerComponents, pri
      */
     val replaying: Boolean get() = page.code != null
 
-    fun FlowContent.toolbar() = with(components) { toolbar(page.toolbar) }
+    fun FlowContent.toolbar() = part(Part.TOOLBAR) { with(components) { toolbar(page.toolbar) } }
 
-    fun FlowContent.messages() = with(components) { messages(page.messages) }
+    fun FlowContent.messages() = part(Part.MESSAGES) { with(components) { messages(page.messages) } }
 
     /** The bundles of the catalog, if the debugger has a catalog. */
-    fun FlowContent.catalog() = with(components) { page.catalog?.let { catalog(it) } }
+    fun FlowContent.catalog() = part(Part.CATALOG) { with(components) { page.catalog?.let { catalog(it) } } }
 
-    fun FlowContent.explorer() = with(components) { explorer(page.explorer) }
+    fun FlowContent.explorer() = part(Part.EXPLORER) { with(components) { explorer(page.explorer) } }
 
     /** The code view in a replay, or the editors while the page edits. */
-    fun FlowContent.source() = with(components) {
-        page.code?.let { code(it) }
-        page.editors?.let { editors(it) }
+    fun FlowContent.source() = part(Part.SOURCE) {
+        with(components) {
+            page.code?.let { code(it) }
+            page.editors?.let { editors(it) }
+        }
     }
 
-    fun FlowContent.step() = with(components) { step(page.step) }
+    fun FlowContent.step() = part(Part.STEP) { with(components) { step(page.step) } }
 
-    fun FlowContent.bindings() = with(components) { bindings(page.bindings) }
+    fun FlowContent.bindings() = part(Part.BINDINGS) { with(components) { bindings(page.bindings) } }
 
-    fun FlowContent.input() = with(components) { input(page.input) }
+    fun FlowContent.input() = part(Part.INPUT) { with(components) { input(page.input) } }
 
-    fun FlowContent.output() = with(components) { output(page.output) }
+    fun FlowContent.output() = part(Part.OUTPUT) { with(components) { output(page.output) } }
 
-    fun FlowContent.data() = with(components) { data(page.data) }
+    fun FlowContent.data() = part(Part.DATA) { with(components) { data(page.data) } }
 
-    fun FlowContent.result() = with(components) { result(page.result) }
+    fun FlowContent.result() = part(Part.RESULT) { with(components) { result(page.result) } }
 
-    fun FlowContent.trace() = with(components) { trace(page.trace) }
+    fun FlowContent.trace() = part(Part.TRACE) { with(components) { trace(page.trace) } }
+
+    /** Renders the [part] alone, for a patch of its element. */
+    internal fun FlowContent.render(part: Part) = when (part) {
+        Part.TOOLBAR -> toolbar()
+        Part.MESSAGES -> messages()
+        Part.CATALOG -> catalog()
+        Part.EXPLORER -> explorer()
+        Part.SOURCE -> source()
+        Part.STEP -> step()
+        Part.BINDINGS -> bindings()
+        Part.INPUT -> input()
+        Part.OUTPUT -> output()
+        Part.DATA -> data()
+        Part.RESULT -> result()
+        Part.TRACE -> trace()
+    }
+
+    /** The element of the [part], with its [content]. */
+    private fun FlowContent.part(part: Part, content: FlowContent.() -> Unit) = div("part") {
+        id = part.id
+        content()
+    }
 }

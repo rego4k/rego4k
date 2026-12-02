@@ -234,11 +234,11 @@ open class DefaultComponents : DebuggerComponents {
     override fun FlowContent.trace(trace: Trace) {
         pre("trace") {
             id = "trace"
+            title = "A click on a line shows its step"
             scrollToEnd(trace.lines.map { it.text }.hashCode())
             for (line in trace.lines) {
                 div(if (line.current) "current" else null) {
                     if (line.current) scrollIntoView()
-                    title = "Show step ${line.step}"
                     on(line.select)
                     +line.text
                 }

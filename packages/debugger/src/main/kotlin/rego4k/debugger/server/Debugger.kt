@@ -26,11 +26,13 @@ import org.http4k.routing.routes
 import rego4k.Rego
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.DebuggerComponents
+import rego4k.debugger.components.Part
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.components.DefaultComponents
 import rego4k.debugger.models.Action
 import rego4k.debugger.pages.PageState
 import rego4k.debugger.pages.Pages
+import rego4k.debugger.pages.views
 import rego4k.debugger.replays.Breakpoint
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.writeSignals
@@ -76,27 +78,27 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents(),
         routes += Action.COMMANDS / command meta {
             summary = "Start a replay, or continue it to the next step of the command"
             example()
-        } bindContract POST to { command -> { request -> respond(requests.command(signals(request), command)) } }
+        } bindContract POST to { command -> { request -> act(request) { requests.command(it, command) } } }
         routes += Action.EDIT meta {
             summary = "End the replay, and show the editors"
             example()
-        } bindContract POST to { request -> respond(requests.edit(signals(request))) }
+        } bindContract POST to { request -> act(request) { requests.edit(it) } }
         routes += Action.FOCUS / file meta {
             summary = "Focus a file, or the query"
             example()
-        } bindContract POST to { index -> { request -> respond(requests.focus(signals(request), index)) } }
+        } bindContract POST to { index -> { request -> act(request) { requests.focus(it, index) } } }
         routes += Action.FOLDERS / folder meta {
             summary = "Open or close a folder of the explorer"
             example()
-        } bindContract POST to { index -> { request -> respond(requests.folder(signals(request), index)) } }
+        } bindContract POST to { index -> { request -> act(request) { requests.folder(it, index) } } }
         routes += Action.ADD_MODULE meta {
             summary = "Add a module"
             example()
-        } bindContract POST to { request -> respond(requests.addModule(signals(request))) }
+        } bindContract POST to { request -> act(request) { requests.addModule(it) } }
         routes += Action.REMOVE_FILE meta {
             summary = "Remove the file of the editors"
             example()
-        } bindContract POST to { request -> respond(requests.removeFile(signals(request))) }
+        } bindContract POST to { request -> act(request) { requests.removeFile(it) } }
         routes += Action.TEXTS / text meta {
             summary = "Mark the parse errors of the text of an editor. The response patches only the errors"
             example()
@@ -104,19 +106,19 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents(),
         routes += Action.STEPS / step meta {
             summary = "Show a step of the replay, for example the step of a line of the trace"
             example()
-        } bindContract POST to { step -> { request -> respond(requests.step(signals(request), step)) } }
+        } bindContract POST to { step -> { request -> act(request) { requests.step(it, step) } } }
         routes += Action.BUNDLES / bundle meta {
             summary = "Open a bundle of the catalog: its files, the package of its first module as the query, and its first example input"
             example()
-        } bindContract POST to { name -> { request -> respond(requests.open(signals(request), name)) } }
+        } bindContract POST to { name -> { request -> act(request) { requests.open(it, name) } } }
         routes += Action.EXAMPLES / example meta {
             summary = "Copy an example input of the files into the input"
             example()
-        } bindContract POST to { index -> { request -> respond(requests.example(signals(request), index)) } }
+        } bindContract POST to { index -> { request -> act(request) { requests.example(it, index) } } }
         routes += Action.BREAKPOINTS / row meta {
             summary = "Set or remove a breakpoint on a line of the source of the tab"
             example()
-        } bindContract POST to { row -> { request -> respond(requests.breakpoint(signals(request), row)) } }
+        } bindContract POST to { row -> { request -> act(request) { requests.breakpoint(it, row) } } }
     }
 
     private val routes = routes(
@@ -141,14 +143,31 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents(),
     fun page(signals: Signals): Response =
         Response(OK).header("Content-Type", "text/html; charset=utf-8").body(pages.document(PageState(signals, null, null)))
 
-    /** The response of an action: the signals and the element of the layout in the [state]. */
-    private fun respond(state: PageState): Response = Response(OK).with(
-        events of listOf(
-            PatchSignals(Signal.of(writeSignals(state.signals))),
-            // An event of server-sent events ends a line at a CR, so the HTML has no CR.
-            PatchElements(Element.of(pages.element(state).replace("\r", "&#13;"))),
-        ),
-    )
+    /** The response of the action [act] on the signals of the [request]. */
+    private fun act(request: Request, act: (Signals) -> PageState): Response {
+        val before = signals(request)
+        return respond(act(before), before)
+    }
+
+    /**
+     * The response of an action: the signals and the HTML of the [state]. The [before] signals are the signals of the
+     * request. If the page edits, or a replay starts or ends, the response replaces the element of the layout. In a
+     * replay, it patches only the parts that can change: each small part, and each large part whose key in the signal
+     * `views` changes (see [views]). Thus a step does not send the input and the data again.
+     */
+    private fun respond(state: PageState, before: Signals): Response {
+        val views = views(state)
+        val signals = state.signals.copy(views = views.map { (part, key) -> part.name.lowercase() to key }.toMap())
+        val html = if (before.editing || state.replayed == null) pages.element(state)
+        else pages.parts(state, Part.entries.filter { part -> views[part] == null || before.views[part.name.lowercase()] != views[part] })
+        return Response(OK).with(
+            events of listOf(
+                PatchSignals(Signal.of(writeSignals(signals))),
+                // An event of server-sent events ends a line at a CR, so the HTML has no CR.
+                PatchElements(Element.of(html.replace("\r", "&#13;"))),
+            ),
+        )
+    }
 
     /**
      * The example of the body and of the response of each action, for the OpenAPI description. The example has a

@@ -13,6 +13,7 @@ import kotlinx.html.title
 import kotlinx.html.unsafe
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.DebuggerComponents
+import rego4k.debugger.components.Part
 import rego4k.debugger.components.Parts
 import rego4k.debugger.components.errors
 import rego4k.debugger.colours.Colours
@@ -48,6 +49,15 @@ internal class Pages(private val components: DebuggerComponents, private val col
     fun element(state: PageState): String = createHTML(prettyPrint = false).div {
         id = ID
         with(components) { layout(Parts(components, pageModel(state, colours, catalog))) }
+    }
+
+    /**
+     * The [parts] in the [state], each in its element with its id, for a patch of these elements. The parts that a
+     * layout does not place have no element in the page, and the client ignores their patch.
+     */
+    fun parts(state: PageState, parts: Collection<Part>): String {
+        val all = Parts(components, pageModel(state, colours, catalog))
+        return parts.joinToString("") { part -> createHTML(prettyPrint = false).div { with(all) { render(part) } }.removePrefix("<div>").removeSuffix("</div>") }
     }
 
     /** The errors of the editor of the [field] in the [signals]: the element that a change of the text patches (see `textEditor`). */

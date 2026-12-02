@@ -15,6 +15,8 @@ import rego4k.debugger.replays.Recorded
  * - The [breakpoints], and the current [step]: 0 while the page edits, then the number of the step where the replay
  *   pauses. After the last step, [step] is the number of the last step + 1.
  * - The [recorded] values that make each replay give the same steps, or null while the page edits.
+ * - The [views]: for each large part of the page in a replay, a key of the content that the page shows, for example
+ *   the location of the step in the code view. The response of a command patches only the parts whose key changes.
  */
 data class Signals(
     val files: List<SourceFile>,
@@ -28,6 +30,7 @@ data class Signals(
     val breakpoints: Set<Breakpoint>,
     val step: Int,
     val recorded: Recorded?,
+    val views: Map<String, String>,
 ) {
     /** True while the page edits the sources, before a start and after `Edit`. */
     val editing: Boolean get() = step == 0
@@ -70,7 +73,7 @@ data class Signals(
          */
         fun of(files: List<SourceFile>, query: String, input: String): Signals {
             val file = files.firstOrNull() ?: SourceFile("", "")
-            return Signals(files, "", 0, file.text, file.name, query, input, emptySet(), breakpoints = emptySet(), step = 0, recorded = null)
+            return Signals(files, "", 0, file.text, file.name, query, input, emptySet(), breakpoints = emptySet(), step = 0, recorded = null, views = emptyMap())
         }
 
         /** The signals of a new page: a policy with the rules `allow` and `deny`, the data, an input and a query. */

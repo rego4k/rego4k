@@ -21,7 +21,7 @@ class InputPanel(val read: String, val tree: JsonTree)
 class Trace(val lines: List<TraceLine>)
 
 /**
- * A line of the [Trace]: the [text] of the event of the [step]. The line of the [current] step is the step that the
- * page shows. [select] shows the step of the line: the replay goes back or forward to it.
+ * A line of the [Trace]: the [text] of the event of a step. The line of the [current] step is the step that the page
+ * shows. [select] shows the step of the line: the replay goes back or forward to it.
  */
-class TraceLine(val text: String, val step: Int, val current: Boolean, val select: Action)
+class TraceLine(val text: String, val current: Boolean, val select: Action)

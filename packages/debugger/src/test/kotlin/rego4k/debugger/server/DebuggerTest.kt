@@ -54,6 +54,18 @@ class DebuggerTest {
     }
 
     @Test
+    fun `in a replay, a step patches only the parts that change, and a start or an edit replaces the layout`() {
+        val (started, layout) = post("/api/commands/start", Signals.EXAMPLE)
+        assertTrue(layout.startsWith("""<div id="debugger">""")) { layout }
+        assertEquals(setOf("source", "input", "data", "output", "result", "catalog"), started.views.keys)
+        // Step 2 reads no document, so the input, the data, the output and the result stay.
+        val (stepped, parts) = post("/api/commands/step_into", started)
+        assertEquals(listOf("toolbar", "messages", "explorer", "source", "step", "bindings", "trace"), Regex("id=\"part-([a-z]+)\"").findAll(parts).map { it.groupValues[1] }.toList())
+        assertEquals(started.views - "source", stepped.views - "source")
+        assertTrue(post("/api/edit", stepped).second.startsWith("""<div id="debugger">"""))
+    }
+
+    @Test
     fun `each command replays the query to its step`() {
         var signals = post("/api/commands/start", Signals.EXAMPLE).first
         signals = post("/api/commands/step_into", signals).first

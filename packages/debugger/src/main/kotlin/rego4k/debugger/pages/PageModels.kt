@@ -71,7 +71,7 @@ internal fun pageModel(state: PageState, colours: Colours, catalog: BundleCatalo
         trace = Trace(
             snapshot?.trace.orEmpty().mapIndexed { i, text ->
                 val step = snapshot!!.steps - snapshot.trace.size + 1 + i
-                TraceLine(text, step, current = snapshot.status == Status.PAUSED && step == snapshot.steps, Action.step(step))
+                TraceLine(text, current = snapshot.status == Status.PAUSED && step == snapshot.steps, Action.step(step))
             },
         ),
     )

@@ -20,8 +20,9 @@ fun dataDocument(files: List<SourceFile>): Obj = files.filter { it.isData }.fold
     } catch (e: JsonReader.JsonError) {
         throw IllegalArgumentException("${file.name} is not JSON: ${e.message}")
     }
-    merge(data, file.folder.foldRight(document) { key, v -> Obj.of(key to v) }, file.name) as? Obj
+    val placed = file.folder.foldRight(document) { key, v -> Obj.of(key to v) } as? Obj
         ?: throw IllegalArgumentException("${file.name} must hold a JSON object")
+    merge(data, placed, file.name) as Obj
 }
 
 /** The merge of the documents [a] and [b] of the file [name]: two objects merge their keys. Other values must not meet. */

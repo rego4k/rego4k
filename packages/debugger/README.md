@@ -182,8 +182,19 @@ the query does not read has no effect.
 The page uses [Datastar](https://data-star.dev) 1.0.5, and has no JavaScript of its own. The server renders all the
 HTML. Each button and each line number has a `data-on:click` attribute with a `@post` action, and each editor has a
 `data-bind` attribute. Each response is a stream of two Datastar events: `datastar-patch-signals` with all the signals,
-and `datastar-patch-elements` with the element `debugger`, which holds all the page. The keys are `data-on:keydown`
-attributes on the window.
+and `datastar-patch-elements` with HTML. The keys are `data-on:keydown` attributes on the window.
+
+If the page edits, or a replay starts or ends, the HTML is the element `debugger`, which holds all the page. In a
+replay, a command patches only the parts of the page that it can change. Each part is in an element with the id
+`part-<name>` (`Parts`). Each response patches the small parts: the toolbar, the status, the explorer, the step, the
+bindings and the trace. The large parts (the code view, the input, the data, the output document, the result and the
+catalog) have a key of their content in the signal `views` (`pages/Views.kt`). The response patches a large part only
+if its key changes. The server compares nothing with an earlier response: the page sends the keys of what it shows.
+
+For a step into from step 999 to step 1000 of the `jsonpatch` case of the conformance suite (3 modules, 784 lines,
+2026-12-02, load 5 to 15), the response was 397 KB and took 15.2 ms (the median of 30) when it rendered all the page.
+With the patches, it is 183 KB and takes 10.5 ms. The trace (500 lines, 136 KB) is now the largest part: each step
+sends it again.
 
 The server serves `datastar.js` (`server/datastar.js`, with its licence in `server/datastar-LICENSE.md`) from the module.
 Thus the debugger works with no network, and the version of the client does not change. `DebuggerTest` examines the
@@ -323,8 +334,7 @@ The title of the Input panel tells which case it is:
 - The start records the results and the builtin errors of the impure calls. A call that stops the evaluation with
   another error, for example a bug in a builtin, has no record. A replay calls that builtin again.
 - A recorded value goes through JSON. An impure builtin gives JSON values, so this changes no value.
-- Each response renders all the page. For a large input, the render costs more than the replay (see the table above).
-  A response that patches only the panels that change would be smaller.
+- Each step of a replay sends the trace again: 500 lines. A patch that appends the new lines would be smaller.
 
 ## Tests
 

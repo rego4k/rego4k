@@ -123,6 +123,7 @@ input, textarea { background: var(--panel); color: var(--text); border: 1px soli
 .explorer { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 0; align-self: start; font-size: 13px; }
 .tree-actions { display: flex; gap: 4px; padding: 0 6px 6px; }
 .tree-actions:empty { display: none; }
+.part { display: contents; }
 .explorer h2 { margin: 4px 8px; }
 .bundles { list-style: none; margin: 0 0 8px; padding: 0; }
 .bundles li { padding: 3px 8px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
