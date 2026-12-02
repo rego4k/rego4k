@@ -11,6 +11,7 @@ input and the data, and the principal that sent the input. It does not evaluate 
 - `Decision` holds the facts of a decision. `Principal` is the security principal of the system that sent the input.
   `Query.Entrypoint` (the value of a rule, for example `authz/allow`) and
   `Query.Text` (a Rego query) are the queries.
+- `bundles/`: `BundleName`, the name of a bundle in a server that hosts more than one bundle.
 - `Key` is a key that signs or verifies decisions. `Sha256` is a digest.
 - `envelopes/`: the DSSE envelope. `statements/`: the in-toto Statement. `certificates/`: `CertificateChain`, the
   certificate chain of a key and its check. `errors/`: `DecisionException`.
@@ -47,7 +48,7 @@ statement is the input. The predicate is the decision:
     "output": true,
     "timestamp": "2026-12-01T10:00:00.123456789Z",
     "provided": {"time": "2026-12-01T10:00:00.123456789Z", "zoneData": "2026e"},
-    "policy": {"sha256": "9a1c..."},
+    "policy": {"sha256": "9a1c...", "bundle": "billing"},
     "data": {"sha256": "4413..."},
     "principal": {"issuer": "https://login.example.com", "subject": "billing"},
     "rego4kVersion": "0.1.0-SNAPSHOT",
@@ -63,7 +64,8 @@ statement is the input. The predicate is the decision:
 - `provided`: the provided values that the query read, with a key for each value: `time` (the time of the query, for
   example for `time.now_ns`), `zoneData` (the version of the time zone data of the JVM), `localZone` (the zone of
   `"Local"`) and `runtime` (the value of `opa.runtime`). A query that read none has an empty object.
-- `policy`: `Bundle.hash` with the revision of the manifest (`RevisionHashTreatment.INCLUDED`).
+- `policy`: `Bundle.hash` with the revision of the manifest (`RevisionHashTreatment.INCLUDED`), and `bundle`, the
+  name of the bundle, if the signer names one (`Decision.bundle`). A server that hosts more than one bundle names it.
 - `input` (the subject) and `data`: the SHA-256 of the canonical JSON form that bundle signing hashes for a structured
   file (`CanonicalJson`). Thus a change to the whitespace or the key order of a JSON document does not change the digest.
 - `principal`: the security principal of the system that sent the input, if the signer names one. See
@@ -78,6 +80,9 @@ The predicate type ends with the version of the format. Version 2 added `provide
 statement of version 1, and a verifier of version 1 rejects a statement of version 2. In each case, the message is
 `the predicate type is not https://github.com/savagematt/rego4k/decision/v<n>`. rego4k has no release yet, so this
 verifier does not read version 1.
+
+The name of the bundle in `policy` came after version 2, with no new version. It is optional, and a verifier that does
+not know it ignores it. The signature covers it, as it covers all the statement.
 
 ## The principal
 

@@ -38,6 +38,10 @@ If the first certificate does not have the public key of the key, `SigningKey` t
 The last argument of `sign` is the security principal of the system that sent the input, or `null`. The application
 authenticates the caller. The signer names the principal in the decision, and does not examine it.
 
+A signer can also name its bundle: `DecisionSigner(bundle, rego, key, bundleName = BundleName("billing"))`. Then each
+decision has the name of the bundle with its hash. A server that hosts more than one bundle does this, so that a
+verifier knows which policy decided.
+
 The format of a signed decision is in the [README of `rego4k-decisions-verification`](../verification/README.md).
 
 ## Provided values and impure queries

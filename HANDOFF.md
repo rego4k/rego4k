@@ -244,6 +244,8 @@ The modules are:
   - cosign v2.5.3 verifies a decision with `--certificate` and `--certificate-chain`, and ignores `x5c`.
   - A decision can name the `Principal` (an issuer and a subject) that sent the input. It is in the predicate as
     `principal`. The signer gets it from the application, and does not examine it.
+  - A decision can name its bundle (`BundleName`, in `rego4k.decisions.bundles`): `"policy": {"sha256": ..., "bundle":
+    "billing"}`. `DecisionSigner(..., bundleName = ...)` sets it. The key is optional, so the predicate stays version 2.
   - Not done: the Sigstore bundle format of cosign v3, and a timestamp from a third party.
 - `packages/server` (`rego4k-server`): `DecisionServer`, an http4k `HttpHandler` that hosts a bundle. It serves
   `GET /health`, `POST /v1/data/{path}`, `POST /v1/query` and `POST /v1/signed/data/{path}` (the DSSE envelope).

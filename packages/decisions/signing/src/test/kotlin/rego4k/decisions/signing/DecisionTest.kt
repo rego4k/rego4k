@@ -11,6 +11,7 @@ import rego4k.builtins.contexts.ProvidedValues
 import rego4k.builtins.contexts.ZoneData
 import rego4k.bundles.Bundle
 import rego4k.decisions.*
+import rego4k.decisions.bundles.BundleName
 import rego4k.decisions.envelopes.Envelope
 import rego4k.decisions.errors.DecisionException
 import rego4k.encodings.JsonReader
@@ -90,6 +91,21 @@ class DecisionTest {
         }
         val e = assertThrows<DecisionException> { verifier.verify(changed(signed) { it.with(Str("principal"), Str("billing")) }) }
         assertEquals("the principal of the predicate has no string issuer and subject", e.message)
+    }
+
+    @Test
+    fun `a decision can name its bundle, and a changed name fails the verification`() {
+        val billing = BundleName("billing")
+        val signed = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null), bundleName = billing).sign(Query.Entrypoint("authz/allow"), alice, data, null)
+        val decision = verifier.verify(signed.envelope)
+        assertEquals(billing, decision.bundle)
+        decision.reproduce(bundle, rego, alice, data)
+        assertEquals(null, verifier.verify(signer.sign(Query.Entrypoint("authz/allow"), alice, data, null).envelope).bundle)
+        val policy = (JsonReader.parse(String(Envelope.parse(signed.envelope).payload)) as Obj)["predicate"].let { (it as Obj)["policy"] as Obj }
+        val e = assertThrows<DecisionException> { verifier.verify(changed(signed) { it.with(Str("policy"), policy.with(Str("bundle"), Str("payroll"))) }) }
+        assertEquals("no signature of the envelope verifies: the signature does not verify with the key decisions", e.message)
+        val invalid = assertThrows<DecisionException> { verifier.verify(changed(signed) { it.with(Str("policy"), policy.with(Str("bundle"), Str("a/b"))) }) }
+        assertEquals("the bundle of the policy of the predicate is not a bundle name", invalid.message)
     }
 
     @Test

@@ -33,7 +33,7 @@ fun Decision.reproduce(bundle: Bundle, rego: Rego, input: Value, data: Value) {
     if (Sha256.of(input) != this.input) throw DecisionException("the input is not the input of the decision")
     if (Sha256.of(data) != this.data) throw DecisionException("the data is not the data of the decision")
     val again = bundle.compile(rego).decide(
-        policy, query, input, data, principal, provided.time ?: timestamp, provided.localZone ?: rego.localZone, provided.runtime ?: rego.runtime,
+        policy, this.bundle, query, input, data, principal, provided.time ?: timestamp, provided.localZone ?: rego.localZone, provided.runtime ?: rego.runtime,
     )
     if (again.calledImpureBuiltin) throw DecisionException("the query called an impure builtin when it was evaluated again")
     if (again.provided != provided) throw DecisionException("the query read other provided values when it was evaluated again")

@@ -4,6 +4,7 @@ import rego4k.Rego
 import rego4k.bundles.Bundle
 import rego4k.decisions.Principal
 import rego4k.decisions.Query
+import rego4k.decisions.bundles.BundleName
 import rego4k.decisions.envelopes.Envelope
 import rego4k.decisions.errors.DecisionException
 import rego4k.decisions.statements.Statement
@@ -19,6 +20,7 @@ import rego4k.values.Value
  *
  * If [pure] is true, the signer does not sign a decision whose query called an impure builtin. It throws a
  * [DecisionException]. A `Rego` with `pure = true` has no impure builtins, so its queries never call one.
+ * If [bundleName] is not null, each decision names the bundle, for example in a server that hosts more than one bundle.
  *
  * ```
  * val key = SigningKey("decisions-2026", Key(File("private_key.pem").readText(), SignatureAlgorithm.ES256), File("chain.pem").readText())
@@ -27,7 +29,13 @@ import rego4k.values.Value
  * if (signed.decision.output == Bool.TRUE) audit.write(signed.envelope)
  * ```
  */
-class DecisionSigner(bundle: Bundle, private val rego: Rego, private val signingKey: SigningKey, private val pure: Boolean = false) {
+class DecisionSigner(
+    bundle: Bundle,
+    private val rego: Rego,
+    private val signingKey: SigningKey,
+    private val pure: Boolean = false,
+    private val bundleName: BundleName? = null,
+) {
     private val compiled = bundle.compile(rego)
     private val policy = bundle.policyHash()
 
@@ -36,7 +44,7 @@ class DecisionSigner(bundle: Bundle, private val rego: Rego, private val signing
      * the [principal] that sent the input, or no principal if it is null.
      */
     fun sign(query: Query, input: Value, data: Value, principal: Principal?): SignedDecision {
-        val decision = compiled.decide(policy, query, input, data, principal, rego.timestamps.instant(), rego.localZone, rego.runtime)
+        val decision = compiled.decide(policy, bundleName, query, input, data, principal, rego.timestamps.instant(), rego.localZone, rego.runtime)
         if (pure && decision.calledImpureBuiltin) {
             throw DecisionException("the query called an impure builtin, and a pure signer does not sign its decision")
         }

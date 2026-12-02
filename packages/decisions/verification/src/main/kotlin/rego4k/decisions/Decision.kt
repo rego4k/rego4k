@@ -1,6 +1,7 @@
 package rego4k.decisions
 
 import rego4k.builtins.contexts.ProvidedValues
+import rego4k.decisions.bundles.BundleName
 import rego4k.decisions.errors.DecisionException
 import rego4k.decisions.statements.Statement
 import rego4k.values.*
@@ -15,6 +16,7 @@ import java.time.ZoneId
  * - [provided]: the provided values that the query read (see `Builtin.Provided`), for example the time for
  *   `time.now_ns` and the version of the time zone data for `time.clock([ns, "Europe/Paris"])`.
  * - [policy]: the hash of the bundle (see `Bundle.hash`), with the revision of its manifest.
+ * - [bundle]: the name of the bundle in a server that hosts more than one bundle, or null if the signer did not name one.
  * - [input] and [data]: the SHA-256 of the canonical JSON form of the input and of the data that the query got.
  * - [principal]: the security principal of the system that sent the input, or null if the signer did not name one.
  * - [rego4kVersion]: the version of rego4k that evaluated the query. A fix in rego4k can change an output.
@@ -29,12 +31,13 @@ import java.time.ZoneId
  *  "predicateType": "https://github.com/savagematt/rego4k/decision/v2",
  *  "predicate": {"entrypoint": "authz/allow", "output": true, "timestamp": "2026-12-01T10:00:00Z",
  *                "provided": {"time": "2026-12-01T10:00:00Z", "zoneData": "2026e"},
- *                "policy": {"sha256": "9a1c..."}, "data": {"sha256": "44136..."},
+ *                "policy": {"sha256": "9a1c...", "bundle": "billing"}, "data": {"sha256": "44136..."},
  *                "principal": {"issuer": "https://login.example.com", "subject": "billing"},
  *                "rego4kVersion": "0.1.0", "calledImpureBuiltin": false}}
  * ```
  * A [Query.Text] has the key `query` in place of `entrypoint`. An undefined output has no key `output`. A decision
- * with no principal has no key `principal`. The object `provided` has a key only for each value that the query read.
+ * with no principal has no key `principal`, and a decision with no bundle name has no key `bundle` in `policy`. The
+ * object `provided` has a key only for each value that the query read.
  *
  * Version 1 of the predicate had no `provided`. This verifier rejects a statement of version 1, because its predicate
  * type is not [PREDICATE_TYPE]. A verifier of version 1 rejects a statement of version 2 for the same reason.
@@ -45,6 +48,7 @@ data class Decision(
     val timestamp: Instant,
     val provided: ProvidedValues,
     val policy: Sha256,
+    val bundle: BundleName?,
     val input: Sha256,
     val data: Sha256,
     val principal: Principal?,
@@ -61,7 +65,7 @@ data class Decision(
             output?.let { "output" to it },
             "timestamp" to Str(timestamp.toString()),
             "provided" to provided(),
-            "policy" to Obj.of("sha256" to Str(policy.hex)),
+            "policy" to Obj.of("sha256" to Str(policy.hex), *listOfNotNull(bundle?.let { "bundle" to Str(it.value) }).toTypedArray()),
             "data" to Obj.of("sha256" to Str(data.hex)),
             principal?.let { "principal" to Obj.of("issuer" to Str(it.issuer), "subject" to Str(it.subject)) },
             "rego4kVersion" to Str(rego4kVersion),
@@ -98,7 +102,7 @@ data class Decision(
             val timestamp = instant(string(p, "timestamp"), "the timestamp")
             val calledImpureBuiltin = p["calledImpureBuiltin"] as? Bool ?: throw DecisionException("the predicate has no boolean calledImpureBuiltin")
             return Decision(
-                query, p["output"], timestamp, provided(p), Sha256(sha256(p, "policy")), Sha256(input.sha256), Sha256(sha256(p, "data")), principal(p),
+                query, p["output"], timestamp, provided(p), Sha256(sha256(p, "policy")), bundle(p), Sha256(input.sha256), Sha256(sha256(p, "data")), principal(p),
                 string(p, "rego4kVersion"), calledImpureBuiltin.value,
             )
         }
@@ -116,6 +120,15 @@ data class Decision(
                 try { ZoneId.of(it) } catch (e: DateTimeException) { throw DecisionException("the provided localZone is not a zone", e) }
             }
             return ProvidedValues(string("time")?.let { instant(it, "the provided time") }, string("zoneData"), localZone, provided["runtime"])
+        }
+
+        private fun bundle(predicate: Obj): BundleName? {
+            val name = (predicate["policy"] as? Obj)?.get("bundle") ?: return null
+            return try {
+                BundleName((name as? Str)?.value ?: throw DecisionException("the bundle of the policy of the predicate is not a string"))
+            } catch (e: IllegalArgumentException) {
+                throw DecisionException("the bundle of the policy of the predicate is not a bundle name", e)
+            }
         }
 
         private fun principal(predicate: Obj): Principal? {
