@@ -17,7 +17,7 @@ import rego4k.fuzz.generation.Program
 import rego4k.fuzz.generation.shrink
 import rego4k.fuzz.generation.transformations
 import rego4k.fuzz.suite.suiteCases
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import java.io.File

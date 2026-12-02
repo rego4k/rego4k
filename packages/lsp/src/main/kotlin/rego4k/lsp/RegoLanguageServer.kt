@@ -26,7 +26,7 @@ import rego4k.lsp.diagnostics.diagnostics
 import rego4k.lsp.indexes.Index
 import rego4k.lsp.workspaces.ParsedFile
 import rego4k.lsp.workspaces.Workspace
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import java.net.URI
 import java.nio.file.Path

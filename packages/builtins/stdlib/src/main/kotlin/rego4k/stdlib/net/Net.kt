@@ -214,14 +214,4 @@ internal object Net {
             SetV(merge(items.map(::mergeNetwork)).map(::Str))
         },
     )
-
-    /** The impure builtin `net.lookup_ip_addr`: it asks the DNS of the host. */
-    val impure = listOf(
-        Builtin.Impure("net.lookup_ip_addr", Type.function("name" to ScalarType.STRING, result = "addrs" to Type.setOf(ScalarType.STRING))) { args ->
-            val s = args.str(0)
-            parseIp(s)?.let { return@Impure SetV.of(Str(ipString(it))) }
-            val addrs = try { java.net.InetAddress.getAllByName(s) } catch (e: Exception) { throw BuiltinException("lookup $s: no such host") }
-            SetV(addrs.map { Str(ipString(it.address)) })
-        },
-    )
 }

@@ -2,7 +2,7 @@ package rego4k
 
 import rego4k.builtins.Builtins
 import rego4k.errors.RegoException
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 

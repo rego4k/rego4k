@@ -6,7 +6,7 @@ import rego4k.MetadataBlocks
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.bundleOf
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
@@ -41,7 +41,7 @@ class ShakenBuiltinsTest {
     @Test
     fun `lists the builtins that a listed builtin calls`() {
         val authz = "package authz\n\nallow if http.send({\"method\": \"get\", \"url\": input.url}).status_code == 200\n"
-        assertEquals(setOf("equal", "http.send", "yaml.unmarshal"), builtins("authz/policy.rego" to authz))
+        assertEquals(setOf("equal", "http.send", "time.parse_duration_ns", "yaml.unmarshal"), builtins("authz/policy.rego" to authz))
     }
 
     @Test

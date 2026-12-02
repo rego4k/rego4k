@@ -13,7 +13,7 @@ import rego4k.decisions.errors.DecisionException
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.signing.algorithms.SignatureAlgorithm
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.time.Instant

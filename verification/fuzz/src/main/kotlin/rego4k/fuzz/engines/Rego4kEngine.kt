@@ -10,7 +10,7 @@ import rego4k.errors.RegoException
 import rego4k.fuzz.FuzzCase
 import rego4k.fuzz.comparison.Json
 import rego4k.fuzz.comparison.Outcome
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import rego4k.values.Obj
 import rego4k.values.Str

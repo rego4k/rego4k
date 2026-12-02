@@ -2,7 +2,7 @@ package rego4k.lsp
 
 import org.eclipse.lsp4j.launch.LSPLauncher
 import rego4k.builtins.Builtins
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import kotlin.system.exitProcess

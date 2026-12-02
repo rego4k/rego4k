@@ -12,8 +12,8 @@ internal fun to4(ip: ByteArray): ByteArray? = when {
     else -> null
 }
 
-/** Go's `IP.String`. */
-internal fun ipString(ip: ByteArray): String {
+/** Go's `IP.String`. It is public, because `net.lookup_ip_addr` in `rego4k-builtins-impure` uses it. */
+fun ipString(ip: ByteArray): String {
     to4(ip)?.let { b -> return b.joinToString(".") { (it.toInt() and 0xff).toString() } }
     val groups = IntArray(8) { ((ip[2 * it].toInt() and 0xff) shl 8) or (ip[2 * it + 1].toInt() and 0xff) }
     // The longest run of zero groups, with a length of 2 or more, becomes "::". The first run wins a tie.
@@ -93,5 +93,8 @@ internal fun parseAddr(s: String): ByteArray? = when {
     else -> parseV4(s)
 }
 
-/** Go's `net.ParseIP`: the address with 16 bytes, or null. */
-internal fun parseIp(s: String): ByteArray? = parseAddr(s)?.let { if (it.size == 4) v4InV6Prefix + it else it }
+/**
+ * Go's `net.ParseIP`: the address with 16 bytes, or null. It is public, because `net.lookup_ip_addr` in
+ * `rego4k-builtins-impure` uses it.
+ */
+fun parseIp(s: String): ByteArray? = parseAddr(s)?.let { if (it.size == 4) v4InV6Prefix + it else it }

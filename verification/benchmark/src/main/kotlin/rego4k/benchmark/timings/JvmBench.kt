@@ -6,7 +6,7 @@ import rego4k.values.*
 import rego4k.yaml.yaml
 import rego4k.*
 import rego4k.builtins.Builtins
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import java.io.File
 import kotlin.random.Random

@@ -29,7 +29,7 @@ import org.eclipse.lsp4j.WorkspaceFolder
 import org.eclipse.lsp4j.launch.LSPLauncher
 import rego4k.builtins.Builtins
 import rego4k.lsp.RegoLanguageServer
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import org.eclipse.lsp4j.services.LanguageClient

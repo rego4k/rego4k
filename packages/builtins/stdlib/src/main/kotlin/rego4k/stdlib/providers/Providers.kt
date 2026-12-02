@@ -12,7 +12,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import rego4k.values.*
 import rego4k.stdlib.go.GoUrl
-import rego4k.stdlib.http.Http
+import rego4k.stdlib.http.validateHttpRequestOperand
 
 /** `providers.aws.sign_req`. It signs a request with AWS Signature Version 4, as `internal/providers/aws` in OPA does. */
 internal object Providers {
@@ -37,7 +37,7 @@ internal object Providers {
             val ts = args[2] as? Num ?: throw typeError(1, args[2], "number")
             // OPA reads the text of the number as an int64 (`Number.Int64`), so "-1e9" is not a timestamp.
             val nanos = ts.toInt64OrNull() ?: throw OperandTypeException("operand 3 could not convert time_ns value into a unix timestamp")
-            Http.validateRequestOperand(req)
+            validateHttpRequestOperand(req)
             req["headers"]?.let { if (it !is Obj) throw typeError(0, it, "object") }
             val badReq = listOf("url", "method").filter { req[it] !is Str }
             if (badReq.isNotEmpty()) throw OperandTypeException("operand 1 invalid values for required request parameters(s): ${stringSet(badReq)}")

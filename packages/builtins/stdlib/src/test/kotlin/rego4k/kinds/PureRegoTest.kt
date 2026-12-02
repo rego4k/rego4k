@@ -8,7 +8,7 @@ import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.assertThrows
 import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import rego4k.types.ScalarType
 import rego4k.types.Type

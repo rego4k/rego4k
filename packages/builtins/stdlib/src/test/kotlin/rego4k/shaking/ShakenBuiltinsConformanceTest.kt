@@ -9,7 +9,7 @@ import rego4k.bundles.Bundle
 import rego4k.bundles.shaking.shake
 import rego4k.encodings.JsonWriter
 import rego4k.errors.RegoException
-import rego4k.stdlib.impure
+import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
