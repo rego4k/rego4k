@@ -23,7 +23,7 @@ The functions work with each http4k `Json`, for example `Jackson`, `Gson` and `M
 ## `http.send` on an `HttpHandler`
 
 `Builtins.httpSend(handler)` gives an `http.send` builtin that sends each request of a policy to `handler`. It replaces
-the `http.send` of `Builtins.impure`, which uses `java.net.http`. Add it after `Builtins.impure`, because a later builtin
+the `http.send` of `Builtins.impure` ([`rego4k-builtins-impure`](../builtins/impure/README.md)), which uses `java.net.http`. Add it after `Builtins.impure`, because a later builtin
 replaces an earlier builtin with the same name.
 
 In a test, give an in-memory handler. Then a policy that calls `http.send` runs in the same process, with no network:

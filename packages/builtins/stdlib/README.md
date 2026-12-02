@@ -1,6 +1,7 @@
 # rego4k-builtins-stdlib
 
-`rego4k-builtins-stdlib` is OPA's standard library of builtins for `rego4k-core`, without the `yaml.*` builtins.
+`rego4k-builtins-stdlib` is OPA's standard library of builtins for `rego4k-core`, without the impure builtins and
+without the `yaml.*` builtins.
 
 ## Contents
 
@@ -17,23 +18,16 @@ val policy = rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(source)))
 val allowed = policy.eval("data.authz.allow", input) == Bool.TRUE
 ```
 
-`Builtins.impure` holds the impure builtins: `rand.intn`, `uuid.rfc4122`, `http.send`, `net.lookup_ip_addr` and
-`opa.runtime`. Add it after `Builtins.stdlib`, because it also replaces some pure builtins:
-- `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`, `time.format`, `time.add_date` and `time.diff`. The pure
-  builtins know only UTC and the fixed offsets of a timestamp text, for example `+02:00`. With a named zone, `"Local"`
-  or a zone abbreviation, they fail with the message `time zone "Europe/Paris" needs the time zone data: add
-  Builtins.impure`. The impure builtins know the time zone data.
-- `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`. The pure builtins sign with `HS*`, `RS*` and `EdDSA`. With `ES*`
-  or `PS*`, they fail, because these signatures use a random value. The impure builtins also sign with `ES*` and `PS*`.
+Some builtins are pure only for some arguments. `Builtins.stdlib` has a pure version of each of them:
+- `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`, `time.format`, `time.add_date` and `time.diff` know
+  only UTC and the fixed offsets of a timestamp text, for example `+02:00`. With a named zone, `"Local"` or a zone
+  abbreviation, they fail with the message `time zone "Europe/Paris" needs the time zone data: add Builtins.impure`.
+- `io.jwt.encode_sign` and `io.jwt.encode_sign_raw` sign with `HS*`, `RS*` and `EdDSA`. With `ES*` or `PS*`, they
+  fail, because these signatures use a random value.
 
-```kotlin
-import rego4k.stdlib.impure
-
-val rego = Rego(Builtins.stdlib + Builtins.impure)
-```
-
-The full OPA library is `Builtins.stdlib + Builtins.impure + Builtins.yaml`. See [`rego4k-builtins-yaml`](../yaml/README.md).
-The OPA conformance suite runs with it.
+The impure builtins, and the versions of these builtins with the time zone data and the random signatures, are in
+[`rego4k-builtins-impure`](../impure/README.md). The full OPA library is
+`Builtins.stdlib + Builtins.impure + Builtins.yaml`. See [`rego4k-builtins-yaml`](../yaml/README.md).
 
 ## The regex engine
 
@@ -59,6 +53,30 @@ The standard library is not privileged. It uses only the public API of [`rego4k-
 Thus a builtin that you write can do all that a standard builtin can do.
 
 If an application needs only its own builtins, it does not get the standard library.
+
+The module has only pure builtins. A query that calls only these builtins gives the same result for the same input,
+data and timestamp. `PackageDependenciesTest` fails if the module uses `Builtin.Impure`.
+
+## Public API for other modules
+
+`rego4k-builtins-impure` and `rego4k-builtins-re2` use a small public API of this module. It is public only so that
+these modules do not copy code:
+- `regex.RegexEngine`: the engine of the regex builtins.
+- `http.validateHttpRequestOperand`: the check of the request object of `http.send`. `providers.aws.sign_req` also
+  uses it.
+- `go.net.parseIp` and `go.net.ipString`: Go's IP addresses, for `net.lookup_ip_addr`.
+- `go.zoneinfo.TimeZones` and `time.zonedTimeBuiltins`: the time builtins that read a zone, with the zones that the
+  caller gives.
+- `tokens.jwtSigningBuiltins`: the builtins that sign a JWT, with or without the random signatures.
+
+`zonedTimeBuiltins` and `jwtSigningBuiltins` take a function that makes each builtin. This module makes them with
+`Builtin.Pure`, and `rego4k-builtins-impure` makes them with `Builtin.Impure`. Thus the code of these builtins is in
+one place.
+
+## Tests
+
+The tests of this module need only the pure builtins. The OPA conformance suite and the cases of rego4k need the
+full library, so they are in the tests of `rego4k-builtins-impure`.
 
 ## Dependencies
 

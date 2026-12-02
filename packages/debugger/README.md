@@ -133,4 +133,4 @@ loads the page in a browser.
 
 - [`rego4k-core`](../core/README.md) (`api`).
 - http4k-core (`org.http4k:http4k-core`, `api`), for the server (`SunHttp`, from the JDK) and the routes.
-- [`rego4k-builtins-stdlib`](../builtins/stdlib/README.md) and [`rego4k-builtins-yaml`](../builtins/yaml/README.md), for the builtins of the `main` function.
+- [`rego4k-builtins-stdlib`](../builtins/stdlib/README.md), [`rego4k-builtins-impure`](../builtins/impure/README.md) and [`rego4k-builtins-yaml`](../builtins/yaml/README.md), for the builtins of the `main` function.

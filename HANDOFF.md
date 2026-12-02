@@ -41,7 +41,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - `OpaConformanceTest` runs all the cases two times: with `Builtins.stdlib + Builtins.impure + Builtins.yaml`, and with
     `Builtins.re2` added. The cases in `cases/re2/` run only with RE2. The report puts `re2:` before the id of a case of the second run.
   - `RegoApiTest` passes. It has round trips with Jackson, Gson and Moshi, and a custom builtin.
-  - Each run writes `packages/builtins/stdlib/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
+  - Each run writes `packages/builtins/impure/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
 - Debug helpers:
   - `./gradlew -q opaCase -Pnote='<regex on note>'` shows the compiled rules and the failure for each case whose note matches the regex.
   - `./gradlew -q regoEval -Pq='<query>'` evaluates a query with strict errors.
@@ -89,18 +89,38 @@ The modules are:
   - The evaluator itself handles only `=`, `:=` and `print`.
   - `Rego` adds the builtins `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces their calls
     with the metadata of the rule. In a query, a call gives an error of the builtin, as in OPA.
-- `packages/builtins/stdlib` (`rego4k-builtins-stdlib`): The OPA standard library: the pure builtins in `Builtins.stdlib`,
-  and the impure builtins in `Builtins.impure`.
-  - `Builtins.stdlib` and `Builtins.impure` are extension properties in `Stdlib.kt`. To use them, `import rego4k.stdlib.stdlib`
-    and `import rego4k.stdlib.impure`.
-  - `Builtins.impure` holds `rand.intn`, `uuid.rfc4122`, `http.send`, `net.lookup_ip_addr` and `opa.runtime`. It also
-    replaces 7 time builtins and the 2 builtins that sign a JWT. The pure time builtins know only UTC and the fixed
-    offsets of a timestamp text (`go/TimeZones.kt`, `FIXED`). The pure JWT builtins do not sign with `ES*` and `PS*`.
-    `PureTimeTest` compares the pure time builtins with OPA in 5 time zones of the host (`TZ`).
-  - The tests of the kinds are in the package `rego4k.kinds`. `BuiltinKindsTest` checks the impure builtins against
-    the list in `README.md`.
+- `packages/builtins/stdlib` (`rego4k-builtins-stdlib`): The pure builtins of the OPA standard library, in `Builtins.stdlib`.
+  - `Builtins.stdlib` is an extension property in `Stdlib.kt`. To use it, `import rego4k.stdlib.stdlib`.
+  - The pure time builtins know only UTC and the fixed offsets of a timestamp text (`go/zoneinfo/FixedTimeZones.kt`).
+    The pure JWT builtins do not sign with `ES*` and `PS*`.
+  - `PackageDependenciesTest` fails if the module uses `Builtin.Impure`.
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
-  - This module holds the conformance tests, because these tests need both modules.
+  - Its public API outside `Stdlib.kt` is small. `rego4k-builtins-impure` and `rego4k-builtins-re2` use it:
+    - `regex.RegexEngine`: the engine of the regex builtins (re2).
+    - `http.validateHttpRequestOperand`: the check of the request object, which `providers.aws.sign_req` also uses.
+    - `go.net.parseIp` and `go.net.ipString`: Go's IP addresses, for `net.lookup_ip_addr`.
+    - `go.zoneinfo.TimeZones` and `time.zonedTimeBuiltins`: the 7 time builtins that read a zone, with the zones that
+      the caller gives. `Builtins.stdlib` makes them with `FixedTimeZones`, as pure builtins.
+    - `tokens.jwtSigningBuiltins`: the 2 builtins that sign a JWT. `Builtins.stdlib` makes them without the `ES*` and
+      `PS*` signatures, as pure builtins.
+    - The time builtins and the JWT builtins take a function that makes the builtin (`Builtin.Pure` or
+      `Builtin.Impure`). Thus the code of these builtins is in one place, and stdlib has no impure builtin.
+    - `http.send` reads a text `timeout` with the builtin `time.parse_duration_ns` (`PureBuiltinContext.call`), so
+      `GoTime` stays internal.
+- `packages/builtins/impure` (`rego4k-builtins-impure`): The impure builtins of the OPA standard library, in `Builtins.impure`.
+  It depends on `rego4k-builtins-stdlib` (`api`).
+  - `Builtins.impure` is an extension property in `Impure.kt`. To use it, `import rego4k.impure.impure`.
+  - `Builtins.impure` holds `rand.intn`, `uuid.rfc4122`, `http.send` (with `java.net.http`), `net.lookup_ip_addr`
+    and `opa.runtime`. It also replaces 7 time builtins and the 2 builtins that sign a JWT.
+  - The packages have the names of the categories, as in stdlib. `go/zoneinfo/` holds the time zone data:
+    `TimeZoneData.kt` (Go's `time.LoadLocation`) and `ZoneAbbreviations.kt`. `ZoneAbbreviations` reads the zone
+    abbreviations from the TZif files of the system, as Go does. Java's names are not Go's names, for example `BRT`
+    and `-03` for `America/Sao_Paulo`.
+  - `PackageDependenciesTest` fails if the module uses `Builtin.Pure`, and it lists the packages of stdlib that the module uses.
+  - This module holds the conformance tests (`OpaConformanceTest`, `cases/`), the tracer tests, the parser mutations,
+    `ShakenBuiltinsConformanceTest` and the tests of the kinds (package `rego4k.kinds`), because only this module
+    has the full library. `BuiltinKindsTest` checks the impure builtins against the list in `README.md`.
+    `PureTimeTest` compares the pure time builtins with OPA in 5 time zones of the host (`TZ`).
 - `packages/http4k` (`rego4k-http4k`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
   documents of an application that uses an http4k `Json`. It holds the Jackson, Gson and Moshi round-trip tests.
   - `Builtins.httpSend(handler)` (`HttpSend.kt`) is an `http.send` that sends each request to an http4k `HttpHandler`.
@@ -165,8 +185,8 @@ The modules are:
     - A module with no rules at or below a reachable path keeps its `package` declaration, because its package is an empty object.
     - `ShakenBuiltins.kt` lists the builtins that the resolved terms of the kept rules name, `yaml.unmarshal` for `# METADATA` blocks
       and YAML data files, and the builtins that these builtins call. A builtin declares the builtins that it calls in `Builtin.calls`.
-      Today only `http.send` calls an other builtin (`yaml.unmarshal`). `rego.parse_module` does not, because it does not read annotations.
-    - `ShakenBuiltinsConformanceTest` (in `rego4k-builtins-stdlib`, which has the suite) shakes each OPA case, with a rule whose body
+      Today only `http.send` calls other builtins (`yaml.unmarshal` and `time.parse_duration_ns`). `rego.parse_module` does not, because it does not read annotations.
+    - `ShakenBuiltinsConformanceTest` (in `rego4k-builtins-impure`, which has the suite) shakes each OPA case, with a rule whose body
       is the query as the entrypoint. The query must give the same result with only the listed builtins.
     - `Reachability.kt` walks the rule tree from the entrypoint. It follows the resolved `data` refs of each rule.
       The walk uses a stack of iterators, not a recursion, so a long chain of rules does not overflow the stack.
@@ -216,15 +236,15 @@ The modules are:
   - `./gradlew fuzz -Pmode=index` generates programs for the rule index. The gate seldom reaches its conditions.
     `./gradlew check` does not run these two tasks, because they need the opa binary.
   - The pre-commit hook (`.githooks`, set with `git config core.hooksPath .githooks`) runs `./gradlew check fuzzGate`.
-    A fixed difference needs a case in `packages/builtins/stdlib/src/test/kotlin/rego4k/cases/`.
+    A fixed difference needs a case in `packages/builtins/impure/src/test/kotlin/rego4k/cases/`.
 - `verification/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
 - `verification/mutation`: The mutation testing with PIT (`./gradlew pitest`, plugin `mutation`). See "Mutation testing"
   in `README.md`.
-  - PIT mutates the main classes of core and stdlib. It runs the tests of these modules (without the ArchUnit tests)
-    and `FuzzGateTest`, the fuzz gate as a JUnit test. The tests of stdlib read files by a relative path, so the
-    `pitest` task runs in the directory of stdlib.
+  - PIT mutates the main classes of core and stdlib. It runs the tests of core, stdlib and impure (without the ArchUnit
+    tests) and `FuzzGateTest`, the fuzz gate as a JUnit test. The tests of impure read files by a relative path, so the
+    `pitest` task runs in the directory of impure.
   - `check` does not run `FuzzGateTest` (`tasks.test` is disabled in this module), because it needs the opa binary.
   - `-Pmutate=rego4k.values.*` mutates one package. `targetTests` stays `rego4k.*`: else PIT runs only the tests in
     the mutated packages.
@@ -493,9 +513,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - A set term and an object term evaluate their items in OPA's order of terms, not in the order of the source.
   - If base data and rules have the same path, the base data wins. OPA rejects such a policy.
   - Packages and the parents of functions exist as `{}`.
-- `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib` and `Builtins.impure` from the builtins of the categories.
+- `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib` from the builtins of the categories.
   - Each category of builtins in the OPA policy reference has a package, for example `strings/`, `numbers/` and `tokens/`.
-  - Each category package has an object with the name of the category, for example `Strings`. Its `all` property holds the pure builtins. If the category has impure builtins, its `impure` property holds them.
+  - Each category package has an object with the name of the category, for example `Strings`. Its `all` property holds
+    the pure builtins. The impure builtins are in `rego4k-builtins-impure`, in packages with the same names.
   - `go/` holds the ports of Go:
     - `GoFloat` emulates `big.Float` for arithmetic.
     - `GoFmt` implements `sprintf`.
@@ -506,8 +527,8 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       header and finds the `keys` of a JWK set with it. Its error messages are in the messages of `io.jwt.*`.
     - `globintersection/` is a port of glob-intersection v0.2.0, which `regex.globs_match` uses. Its algorithm is not
       a correct intersection: for example, `a.*` and `a` do not intersect. The port keeps this behaviour of OPA.
-    - `zoneinfo/ZoneAbbreviations.kt` reads the zone abbreviations from the TZif files of the system, as Go does.
-      Java's names are not Go's names, for example `BRT` and `-03` for `America/Sao_Paulo`.
+    - `zoneinfo/` has `TimeZones`, the zones that the time builtins know, and `FixedTimeZones`, UTC and the fixed
+      offsets. The time zone data is in `rego4k-builtins-impure`.
     - `asn1/` reads DER as Go's `encoding/asn1` (`Fields.kt`, with Go's errors) and as cryptobyte (`DerReader.kt`).
     - `x509/` is a port of `x509.ParseCertificateRequest` of Go 1.27.4, with which OPA 1.23.0 is built. It gives the JSON
       of all the fields of `x509.CertificateRequest`.

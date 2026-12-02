@@ -54,7 +54,8 @@ The same control gives a Kotlin codebase these things that OPA does not:
 | Module | Artifact | Contents |
 |---|---|---|
 | [`packages/core`](packages/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
-| [`packages/builtins/stdlib`](packages/builtins/stdlib/README.md) | `rego4k-builtins-stdlib` | OPA's standard library: the pure builtins in `Builtins.stdlib`, and the impure builtins in `Builtins.impure`. |
+| [`packages/builtins/stdlib`](packages/builtins/stdlib/README.md) | `rego4k-builtins-stdlib` | OPA's standard library without the impure builtins: `Builtins.stdlib`. No dependencies except core. |
+| [`packages/builtins/impure`](packages/builtins/impure/README.md) | `rego4k-builtins-impure` | The impure builtins of OPA's standard library: `Builtins.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122`, `opa.runtime`, the time zone data and the `ES*` and `PS*` signatures of a JWT. |
 | [`packages/builtins/yaml`](packages/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
 | [`packages/http4k`](packages/http4k/README.md) | `rego4k-http4k` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`. |
@@ -77,7 +78,7 @@ and the engine treats all of them in the same way. You give an engine its builti
 
 ```kotlin
 Rego(Builtins.stdlib)                                                    // the pure builtins of OPA's library
-Rego(Builtins.stdlib + Builtins.impure)                                  // and the impure builtins of OPA's library
+Rego(Builtins.stdlib + Builtins.impure)                                  // and the impure builtins (rego4k-builtins-impure)
 Rego(Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })   // and one of your own
 Rego(Builtins.of(Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))   // only your own
 ```
@@ -127,8 +128,10 @@ same result each time. Thus each builtin is pure or impure, and the kind is a ty
     zone abbreviation in the zone of the host, so its result also depends on `TZ`.
 
 `Builtins.stdlib` holds only the pure builtins. It is the default, because an application must decide to give up
-reproducible results. `Builtins.impure` holds the impure builtins. It also replaces the pure builtins that sign a JWT
-or read a zone. The pure ones fail with a clear message where they need randomness or the time zone data:
+reproducible results. `Builtins.impure` holds the impure builtins. It is in a separate module,
+[`rego4k-builtins-impure`](packages/builtins/impure/README.md). Thus a pure application does not get the code of the
+impure builtins, and the dependencies of an application show if it can be impure. `Builtins.impure` also replaces
+the pure builtins that sign a JWT or read a zone. The pure ones fail with a clear message where they need randomness or the time zone data:
 
 ```kotlin
 Rego(Builtins.stdlib)                        // time.date([0, "Europe/Paris"]) fails: add Builtins.impure
@@ -380,7 +383,8 @@ mutants survived, and 8 had no test that reached them. Most survivors are remove
 or a `hashCode` that returns 0: that change makes rego4k slower, but not wrong.
 
 PIT runs these layers against each mutant:
-- the tests of core and stdlib, with the conformance suite and the cases of rego4k,
+- the tests of core, stdlib and impure. The tests of `rego4k-builtins-impure` have the conformance suite and the cases
+  of rego4k, because only that module has the full library,
 - the fuzz gate, as the JUnit test `FuzzGateTest` in `verification/mutation`.
 
 PIT runs the tests that cover a mutant from the fastest to the slowest, and it stops at the first test that fails.
@@ -504,11 +508,3 @@ In these cases, rego4k gives a different result from OPA, on purpose:
   - OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. For
     example, OPA accepts `q contains x if { x = 1; {"a" | x} > unbound }`, and its evaluation fails with
     `eval_internal_error`. rego4k gives "var unbound is unsafe".
-
-## Next
-
-1. **Two modules for the standard library.** Divide `rego4k-builtins-stdlib` into a module for the pure builtins and a
-   module for the impure builtins, for example `rego4k-builtins-impure`. Move `http.send`, `net.lookup_ip_addr`,
-   `rand.intn`, `uuid.rfc4122`, `opa.runtime`, the time zone data and the `ES*` and `PS*` signatures to the impure
-   module. Then a pure application does not get the code or the dependencies of the impure builtins, and the
-   dependencies of the modules show the kind of each builtin.
