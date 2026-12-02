@@ -85,17 +85,18 @@ internal class TypeChecker(
     }
 
     /**
-     * [e] and the expressions in its `not`, its blocks and its operands of `and` and `or`. As in OPA (`WalkExprs` that
-     * stops at each expression), the list does not have the expressions of a comprehension or of the body of `every`.
-     * [closures] examines a comprehension in an environment of its own, so its vars do not get a type here.
+     * [e] and the expressions in its `not` and its blocks. As in OPA (`WalkExprs` that stops at each expression), the list
+     * does not have the expressions of a comprehension or of the body of `every`. [closures] examines a comprehension in
+     * an environment of its own, so its vars do not get a type here. OPA does not examine the calls and the unifications
+     * of an operand of `and` or `or`, so the list does not have them either: `y == true or ...` does not give `y` a type.
+     * But [RefChecker] and [closures] examine the refs and the comprehensions of the operands.
      * In OPA, `not x with ...` is one negated expression with the modifiers. Thus the inner expression of `not` gets the
      * modifiers of [e], and the checker examines it in their environment.
      */
     private fun exprs(e: Expr): List<Expr> = listOf(e) + when (val k = e.kind) {
         is Not -> exprs(if (k.expr.kind is Block) k.expr else k.expr.copy(with = e.with + k.expr.with))
         is Block -> k.body.flatMap(::exprs)
-        is Logic -> exprs(k.left) + exprs(k.right)
-        is TermExpr, is Every, is SomeIn, is SomeDecl -> emptyList()
+        is TermExpr, is Every, is SomeIn, is SomeDecl, is Logic -> emptyList()
     }
 
     /**

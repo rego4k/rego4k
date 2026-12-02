@@ -1,5 +1,36 @@
 # The expressions with `and` and `or` (`import rego.v2`). The expected results come from OPA 1.23.0.
 cases:
+- note: "logic/an operand of or does not give a type to a var"
+  modules:
+  - |
+    package p
+    import rego.v2
+    f(x, y) := 1 if {
+      y == true or input.b == "a"
+      endswith(y, "/b")
+    }
+    r := f(1, "a/b")
+  input: {"b": "a"}
+  query: "x := data.p.r"
+  want_result: [{"x":1}]
+- note: "logic/the type checker does not examine the calls of an operand"
+  modules:
+  - |
+    package p
+    import rego.v2
+    r if { count(1) == 1 or true }
+    s if { { count(1) == 1 } or true }
+  query: "x := [data.p.r, data.p.s]"
+  want_result: [{"x":[true,true]}]
+- note: "logic/the type checker examines the refs of an operand"
+  modules:
+  - |
+    package p
+    import rego.v2
+    r if { x := 1; x[0] == 1 or true }
+  query: "x := data.p.r"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: x[0]"
 - note: "logic/some cannot be the first operand of or"
   modules:
   - |
