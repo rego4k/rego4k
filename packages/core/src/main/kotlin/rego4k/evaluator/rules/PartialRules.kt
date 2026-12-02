@@ -22,7 +22,7 @@ import rego4k.values.Value
 /**
  * The value of the partial rules of [node] at the data path [prefix], for a ref whose keys after the node are [keys].
  * The value is cached in [ctx]. As in OPA (`evalVirtualPartial`), the evaluator first unifies the [keys] with the
- * head ref of each rule (see [nodeRules]). Then it evaluates the body of the rules that match and that OPA's rule
+ * head ref of each rule (see [collectNodeRules]). Then it evaluates the body of the rules that match and that OPA's rule
  * index keeps (see [candidates]). Thus a ref evaluates
  * only the rules that can give its keys. A null key, or no keys, matches all rules. If the value of all keys is cached
  * already, the evaluator uses it.
@@ -52,7 +52,7 @@ internal suspend fun Evaluator.partialValue(node: RuleNode, prefix: List<Value>,
 
 /** Evaluates the partial rules of [node] for the [keys] of a ref, and builds their value. See [partialValue]. */
 private suspend fun Evaluator.evalPartialRules(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
-    val rules = nodeRules(node)
+    val rules = ruleIndexes.nodeRules(node)
     val builder = PartialDocBuilder(ruleName(prefix), isSet = rules.all { it.rule.kind == RuleKind.MULTI && it.ref.isEmpty() })
     val candidates = candidates(node, null, ctx)
     if (tracing != null) traceIndex(tracing, node, prefix, candidates)

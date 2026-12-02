@@ -14,7 +14,6 @@ import rego4k.evaluator.unifyValue
 import rego4k.evaluator.rules.evalCompleteRules
 import rego4k.evaluator.rules.hasCompleteRules
 import rego4k.evaluator.rules.hasValueRules
-import rego4k.evaluator.rules.nodeRules
 import rego4k.evaluator.rules.partialValue
 import rego4k.ast.RuleKind
 import rego4k.ast.sources.Location
@@ -253,7 +252,7 @@ private suspend fun Evaluator.evalRules(path: List<Term>, node: RuleNode, prefix
     if (node.hasCompleteRules) return evalCompleteRules(node, prefix, ctx) { walkPath(it, path, i, ctx, env, k, false) }
     val p = path.getOrNull(i)
     if (p == null || isPattern(p, env)) return walkPath(partialValue(node, prefix, emptyList(), ctx), path, i, ctx, env, k, false)
-    val length = nodeRules(node).maxOf { it.ref.size + if (it.rule.kind == RuleKind.MULTI) 1 else 0 }
+    val length = ruleIndexes.nodeRules(node).maxOf { it.ref.size + if (it.rule.kind == RuleKind.MULTI) 1 else 0 }
     return evalTerm(p, ctx, env) { key ->
         val keys = (listOf(key) + path.subList(i + 1, path.size).map { knownValue(it, env) }).take(length).dropLastWhile { it == null }
         partialValue(node, prefix, keys, ctx).index(key)?.let { walkPath(it, path, i + 1, ctx, env, k, false) } ?: true

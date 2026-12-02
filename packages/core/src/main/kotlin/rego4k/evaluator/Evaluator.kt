@@ -9,13 +9,12 @@ import rego4k.errors.RegoException
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.QueryState
-import rego4k.evaluator.rules.NodeRule
+import rego4k.evaluator.rules.RuleIndexes
 import rego4k.trampolines.Trampoline
 import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.tracers.Tracer
 import rego4k.evaluator.tracers.Tracing
 import rego4k.values.Value
-import rego4k.evaluator.rules.indexes.RuleIndex
 import java.time.Instant
 import java.util.IdentityHashMap
 
@@ -90,6 +89,8 @@ class Evaluator internal constructor(
     internal val policy: CompiledPolicy,
     internal val builtins: Builtins,
     internal val baseData: Value,
+    /** The rule indexes of the [policy]. All the evaluators of a policy share them. */
+    internal val ruleIndexes: RuleIndexes,
     tracer: Tracer?,
 ) {
     /** The trace of the evaluation, or null if it has no [Tracer]. See [Tracing]. */
@@ -99,12 +100,6 @@ class Evaluator internal constructor(
 
     /** The memo for [rego4k.evaluator.documents.appearsInData]. It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
     internal val appearsInDataMemo = IdentityHashMap<RuleNode, Boolean>()
-
-    /** The memo for [rego4k.evaluator.rules.nodeRules]. It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
-    internal val nodeRulesMemo = IdentityHashMap<RuleNode, List<NodeRule>>()
-
-    /** The memo of the rule index of each node (see [rego4k.evaluator.rules.candidates]). It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
-    internal val ruleIndexMemo = IdentityHashMap<RuleNode, RuleIndex>()
 
     /**
      * Evaluates [query] and returns one map of bindings for each solution, in the order of the solutions, in a [QueryResult].

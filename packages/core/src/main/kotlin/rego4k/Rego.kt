@@ -7,6 +7,7 @@ import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.Compiler
 import rego4k.evaluator.Evaluator
 import rego4k.evaluator.QueryResult
+import rego4k.evaluator.rules.RuleIndexes
 import rego4k.evaluator.tracers.Tracer
 import rego4k.values.*
 import rego4k.parser.grammar.RegoParser
@@ -94,6 +95,9 @@ class Rego(
 
     /** Compiled modules. Run queries against them with [query], [eval] or [prepare]. */
     inner class Policy internal constructor(val compiled: CompiledPolicy) {
+        /** The rule indexes of the policy. All its queries share them (see [RuleIndexes]). */
+        private val ruleIndexes = RuleIndexes(compiled.root)
+
         /**
          * Runs [query]. Returns one map of variable bindings for each solution.
          * If [strictBuiltinErrors] is true, an error in a builtin stops the query. If it is false, the call is undefined.
@@ -130,7 +134,7 @@ class Rego(
                 strictBuiltinErrors: Boolean = false,
                 timestamp: Instant = timestamps.instant(),
                 tracer: Tracer? = null,
-            ): QueryResult = Evaluator(compiled, builtins, data, tracer).query(query, input, timestamp, strictBuiltinErrors)
+            ): QueryResult = Evaluator(compiled, builtins, data, ruleIndexes, tracer).query(query, input, timestamp, strictBuiltinErrors)
         }
     }
 }

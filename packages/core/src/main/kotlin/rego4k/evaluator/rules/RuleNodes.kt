@@ -6,7 +6,6 @@ import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.compiler.compiled.CompiledRule
 import rego4k.compiler.compiled.RuleNode
-import rego4k.evaluator.Evaluator
 import rego4k.values.Str
 import rego4k.values.Value
 
@@ -55,10 +54,12 @@ internal class NodeRule(val keys: List<Value>, val rule: CompiledRule) {
  * default a.c := 3
  * # The rules of node a are a[k] and a.b. data.example.a is {"x": 1, "b": 2}: the default rule a.c does not apply.
  * ```
+ *
+ * [RuleIndexes] collects them one time for each node with partial rules.
  */
-internal fun Evaluator.nodeRules(node: RuleNode): List<NodeRule> = nodeRulesMemo.getOrPut(node) {
+internal fun collectNodeRules(node: RuleNode): List<NodeRule> {
     val own = node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }
-    if (own.all { it.suffix.isEmpty() }) own.map { NodeRule(emptyList(), it) }
+    return if (own.all { it.suffix.isEmpty() }) own.map { NodeRule(emptyList(), it) }
     else buildList { addRulesBelow(node, emptyList()) }
 }
 
