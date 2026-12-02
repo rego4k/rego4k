@@ -20,15 +20,24 @@ fun Rule.terms(): Sequence<Term> = nodes().filterIsInstance<Term>()
  */
 fun Rule.exprs(): Sequence<Expr> = nodes().filterIsInstance<Expr>()
 
+/**
+ * [this] and each expression in it, at each depth: the expressions of the bodies of comprehensions, `every` and blocks,
+ * of `not` and of template strings. An expression comes before the expressions in it.
+ */
+fun Expr.exprs(): Sequence<Expr> = nodes(listOf(this)).filterIsInstance<Expr>()
+
 /** Each term and each expression of the rule and its `else` branches, in the order of the source. A node comes before its parts. */
-private fun Rule.nodes(): Sequence<Any> = sequence {
+private fun Rule.nodes(): Sequence<Any> = nodes(generateSequence(this) { (it as? Rule.Defined)?.elseRule }.flatMap { rule ->
+    val head = rule.head
+    listOf(head.ref) + head.args.orEmpty() + listOfNotNull(head.key, head.value) + ((rule as? Rule.Defined)?.body ?: emptyList())
+}.toList())
+
+/** Each node of [roots] and each node in them, in the order of the source. A node comes before its parts. */
+private fun nodes(roots: List<Any>): Sequence<Any> = sequence {
     // The nodes that the walk must visit. The next node is at the end.
     val pending = ArrayDeque<Any>()
     fun visitNext(parts: List<Any>) = parts.asReversed().forEach(pending::addLast)
-    visitNext(generateSequence(this@nodes) { (it as? Rule.Defined)?.elseRule }.flatMap { rule ->
-        val head = rule.head
-        listOf(head.ref) + head.args.orEmpty() + listOfNotNull(head.key, head.value) + ((rule as? Rule.Defined)?.body ?: emptyList())
-    }.toList())
+    visitNext(roots)
     while (pending.isNotEmpty()) {
         val node = pending.removeLast()
         yield(node)

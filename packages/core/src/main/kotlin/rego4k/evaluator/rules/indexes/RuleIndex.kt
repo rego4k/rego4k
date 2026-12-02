@@ -1,8 +1,13 @@
 package rego4k.evaluator.rules.indexes
 
+import rego4k.ast.Expr
 import rego4k.ast.Rule
+import rego4k.ast.exprkinds.Every
+import rego4k.ast.exprkinds.Logic
+import rego4k.ast.exprkinds.Not
+import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
-import rego4k.ast.traversals.terms
+import rego4k.ast.traversals.exprs
 import rego4k.evaluator.rules.indexes.conditions.*
 import rego4k.values.Obj
 import rego4k.values.SetV
@@ -155,5 +160,12 @@ private fun holdsKey(collection: Term, key: Term): Boolean = when (collection) {
     else -> true
 }
 
-/** Returns true if OPA does not index [branch]: it has a `print` call. OPA must not lose the output of `print`. */
-private fun skipsIndexing(branch: Rule.Defined): Boolean = branch.terms().any { it is Call && it.opName == "print" }
+/**
+ * Returns true if OPA does not index [branch] (`bodySkipsIndexing`): it has a `print` call, at the top of its body or in
+ * the body of `every`, `not`, `and` or `or`. OPA must not lose the output of `print`.
+ */
+private fun skipsIndexing(branch: Rule.Defined): Boolean = branch.body.any { e ->
+    isPrint(e) || (e.kind is Every || e.kind is Not || e.kind is Logic) && e.exprs().any(::isPrint)
+}
+
+private fun isPrint(e: Expr) = ((e.kind as? TermExpr)?.term as? Call)?.opName == "print"

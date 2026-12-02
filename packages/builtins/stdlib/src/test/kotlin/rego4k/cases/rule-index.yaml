@@ -1553,3 +1553,47 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "div: divide by zero"
+- note: "rule-index/print/a print call in a comprehension does not stop the index"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	x := [1 | print("a")]
+    	input.a == 1
+    }
+  input: {"a": 2}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: []
+- note: "rule-index/print/a print call in not stops the index"
+  modules:
+  - |
+    package p
+
+    r if {
+    	1 / 0 == 1
+    	not print("a")
+    	input.a == 1
+    }
+  input: {"a": 2}
+  query: "x := data.p.r"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "div: divide by zero"
+- note: "rule-index/print/a print call in an else branch does not stop the index of the rule"
+  modules:
+  - |
+    package p
+
+    r := 1 if {
+    	1 / 0 == 1
+    	input.a == 1
+    } else := 2 if {
+    	print("a")
+    }
+  input: {"a": 2}
+  query: "x := data.p.r"
+  strict_error: true
+  want_result: [{"x": 2}]
