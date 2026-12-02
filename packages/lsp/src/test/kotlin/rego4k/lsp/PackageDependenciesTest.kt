@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test
  * - `Rego` parses and compiles the modules. The errors of the parser and the compiler give the diagnostics.
  * - The resolution of names reads the AST and its source locations, and the builtins and their types for the hovers.
  * - `rego4k` is the package of `Rego`, and `values` holds the strings of the AST and of the `# METADATA` blocks.
+ * - `formats` uses the formatter of `rego4k-formatter`.
  * - The `main` function uses the builtins of `rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-impure` and `rego4k-builtins-yaml`.
  *
  * Inside the module, the packages are layers, from the bottom up: `workspaces` (the files and their parses), `resolution`
@@ -30,7 +31,7 @@ class PackageDependenciesTest {
         classes().that().resideInAPackage("rego4k.lsp..")
             .should().onlyDependOnClassesThat(
                 resideOutsideOfPackage("rego4k..").or(
-                    resideInAnyPackage("rego4k", "rego4k.lsp..", "rego4k.ast..", "rego4k.builtins..", "rego4k.errors..", "rego4k.values..", "rego4k.types..", "rego4k.stdlib", "rego4k.impure", "rego4k.yaml"),
+                    resideInAnyPackage("rego4k", "rego4k.lsp..", "rego4k.ast..", "rego4k.builtins..", "rego4k.errors..", "rego4k.values..", "rego4k.types..", "rego4k.formatter", "rego4k.stdlib", "rego4k.impure", "rego4k.yaml"),
                 ),
             )
             .check(module)
@@ -44,5 +45,6 @@ class PackageDependenciesTest {
         layer("diagnostics", "workspaces")
         layer("hovers", "indexes", "resolution", "workspaces")
         layer("outlines", "resolution", "workspaces")
+        layer("formats", "workspaces")
     }
 }

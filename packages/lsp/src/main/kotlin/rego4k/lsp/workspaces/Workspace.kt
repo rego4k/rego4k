@@ -62,6 +62,9 @@ class Workspace(private val rego: Rego) {
         if (key in onDisk) readFile(key) else files = null
     }
 
+    /** The text of the file at [uri], or null if the workspace does not have the file. */
+    fun file(uri: String): SourceFile? = files().firstOrNull { it.source.uri == normalizedUri(uri) }?.source
+
     /**
      * Each file of the workspace, parsed. The list is the same object until a file changes. A file keeps its parse
      * while its text does not change.

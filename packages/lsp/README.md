@@ -37,6 +37,10 @@ an LSP client can use it. It uses the parser and the compiler of rego4k, so its 
     Thus Regal also does not give a body an entry next to the rules. An entry for each body next to the rules would
     have a range inside the range of the first entry.
 
+- **Formatting** of a whole document (`textDocument/formatting`), with the formatter of `rego4k-formatter`. The text
+  is the text of `opa fmt`, byte for byte. The options of the editor, for example the size of a tab, do not change it.
+  A document that does not parse, or that is already formatted, gets no edit.
+
 The server reads the `.rego` files of the workspace folders when it starts. If the client can watch files, the server
 asks it for the changes to `.rego` files on the disk. The text of an open document replaces the text of the file.
 
@@ -117,12 +121,13 @@ The packages are layers, from the bottom up:
 - `indexes`: `Index` holds the names of all the modules, and answers the requests for definitions and references.
 - `diagnostics`: the errors of the parser and the compiler as LSP diagnostics, and the `Debouncer`.
 - `hovers` and `outlines`: the hovers and the document symbols.
+- `formats`: the edit that formats a document.
 - `rego4k.lsp`: the server (`RegoLanguageServer`), its services, and `main`.
 
 ## Tests
 
 The tests start the server and an lsp4j client in the same process, connected by pipes (`sessions/LspSession.kt`).
-- `DiagnosticsTest`, `NavigationTest`, `HoversTest` and `OutlineTest` examine each feature on small workspaces.
+- `DiagnosticsTest`, `NavigationTest`, `HoversTest`, `OutlineTest` and `FormattingTest` examine each feature on small workspaces.
 - `OpaModulesTest` opens the modules of each case of OPA's conformance suite as a workspace. Each case must have no
   diagnostics, because each module compiles in OPA. The test sends a definition, a references and a hover request at
   the start of each word, and asks for the outline of each module. No request may fail.
@@ -133,6 +138,6 @@ The tests start the server and an lsp4j client in the same process, connected by
 
 ## Limits
 
-- The server does not complete code, format code or rename names.
+- The server does not complete code or rename names.
 - The server does not resolve the names in `input`, and it does not know the base data documents.
 - A file that is not in a workspace folder becomes a part of the workspace when the editor opens it.

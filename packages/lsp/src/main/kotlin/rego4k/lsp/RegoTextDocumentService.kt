@@ -5,6 +5,7 @@ import org.eclipse.lsp4j.DidChangeTextDocumentParams
 import org.eclipse.lsp4j.DidCloseTextDocumentParams
 import org.eclipse.lsp4j.DidOpenTextDocumentParams
 import org.eclipse.lsp4j.DidSaveTextDocumentParams
+import org.eclipse.lsp4j.DocumentFormattingParams
 import org.eclipse.lsp4j.DocumentSymbol
 import org.eclipse.lsp4j.DocumentSymbolParams
 import org.eclipse.lsp4j.Hover
@@ -13,8 +14,10 @@ import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.LocationLink
 import org.eclipse.lsp4j.ReferenceParams
 import org.eclipse.lsp4j.SymbolInformation
+import org.eclipse.lsp4j.TextEdit
 import org.eclipse.lsp4j.jsonrpc.messages.Either
 import org.eclipse.lsp4j.services.TextDocumentService
+import rego4k.lsp.formats.formatEdits
 import rego4k.lsp.hovers.hover
 import rego4k.lsp.outlines.outline
 import java.util.concurrent.CompletableFuture
@@ -62,4 +65,8 @@ internal class RegoTextDocumentService(private val server: RegoLanguageServer) :
 
     override fun documentSymbol(params: DocumentSymbolParams): CompletableFuture<List<Either<SymbolInformation, DocumentSymbol>>> =
         completedFuture(outline(server.index().definitionsIn(params.textDocument.uri)).map { Either.forRight(it) })
+
+    /** Formats the whole document as `opa fmt` does. The options of the editor do not change the text of OPA. */
+    override fun formatting(params: DocumentFormattingParams): CompletableFuture<List<TextEdit>> =
+        completedFuture(server.workspace.file(params.textDocument.uri)?.let(::formatEdits).orEmpty())
 }

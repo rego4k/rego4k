@@ -6,7 +6,9 @@ import org.eclipse.lsp4j.Diagnostic
 import org.eclipse.lsp4j.DidChangeTextDocumentParams
 import org.eclipse.lsp4j.DidCloseTextDocumentParams
 import org.eclipse.lsp4j.DidOpenTextDocumentParams
+import org.eclipse.lsp4j.DocumentFormattingParams
 import org.eclipse.lsp4j.DocumentSymbol
+import org.eclipse.lsp4j.FormattingOptions
 import org.eclipse.lsp4j.DocumentSymbolParams
 import org.eclipse.lsp4j.Hover
 import org.eclipse.lsp4j.HoverParams
@@ -22,6 +24,7 @@ import org.eclipse.lsp4j.ReferenceContext
 import org.eclipse.lsp4j.ReferenceParams
 import org.eclipse.lsp4j.ShowMessageRequestParams
 import org.eclipse.lsp4j.TextDocumentContentChangeEvent
+import org.eclipse.lsp4j.TextEdit
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.TextDocumentItem
 import org.eclipse.lsp4j.VersionedTextDocumentIdentifier
@@ -144,6 +147,9 @@ class LspSession(folder: Path? = null, debounce: Duration = 10.milliseconds) : A
 
     fun outline(uri: String): List<DocumentSymbol> =
         server.textDocumentService.documentSymbol(DocumentSymbolParams(TextDocumentIdentifier(uri))).get(10, TimeUnit.SECONDS).map { it.right }
+
+    fun formatting(uri: String): List<TextEdit> =
+        server.textDocumentService.formatting(DocumentFormattingParams(TextDocumentIdentifier(uri), FormattingOptions(4, true))).get(10, TimeUnit.SECONDS)
 
     override fun close() {
         server.shutdown().get(10, TimeUnit.SECONDS)

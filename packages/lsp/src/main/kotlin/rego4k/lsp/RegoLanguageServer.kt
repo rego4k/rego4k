@@ -78,6 +78,7 @@ class RegoLanguageServer(
             setReferencesProvider(true)
             setHoverProvider(true)
             setDocumentSymbolProvider(true)
+            setDocumentFormattingProvider(true)
         }
         diagnose()
         return CompletableFuture.completedFuture(InitializeResult(capabilities, ServerInfo("rego4k")))
