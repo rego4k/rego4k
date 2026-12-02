@@ -124,7 +124,8 @@ private fun Resolver.printArgsInClosures(e: Expr): Expr {
     val call = (e.kind as TermExpr).term as Call
     val args = call.args.map { arg ->
         val v = newVar()
-        SetCompr(v, listOf(Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, arg), call.location)), location = e.location)))
+        val at = arg.location ?: e.location
+        SetCompr(v, listOf(Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, arg), call.location)), location = at)), at)
     }
     return Expr(TermExpr(call.copy(args = args)), location = e.location)
 }

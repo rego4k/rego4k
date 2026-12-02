@@ -119,8 +119,9 @@ gives inside a `with` modifier is not in it, because it comes from other documen
   `u.admin` has the path `input.users[1].admin`. A value that a policy makes, for example with `object.union` or
   with `with input as`, is not a part of the input. Then the Input panel keeps the last read that it can show.
 - The query has no source file. Its steps show in the status line and in the trace, not in the code view.
-- An expression that the compiler made, for example the part of a comprehension that the compiler moved into an
-  expression of its own, has the location of its rule or no location. The code view then marks the line of the rule.
+- The compiler moves some terms into expressions of their own, for example a nested call or the head of a
+  comprehension. Such an expression has the location of its term, so the code view marks the term. A step of a rule or a
+  function marks the first character of its line.
 
 ## Tests
 

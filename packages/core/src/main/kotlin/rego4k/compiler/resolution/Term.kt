@@ -32,18 +32,18 @@ internal suspend fun Resolver.resolveTerm(t: Term, scope: Scope): Term {
         is ArrayTerm -> ArrayTerm(t.items.map { resolveTerm(it, scope) })
         is SetTerm -> SetTerm(t.items.map { resolveTerm(it, scope) })
         is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries) { resolveTerm(it, scope) }.map { (k, v) -> resolveTerm(k, scope) to resolveTerm(v, scope) })
-        is ArrayCompr -> MovedTerms(names, null).let { moved ->
+        is ArrayCompr -> MovedTerms(names, t.location).let { moved ->
             val head = moved.moveIfEvaluated(t.head)
-            comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ArrayCompr(resolveTerm(head, s), b) }
+            comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ArrayCompr(resolveTerm(head, s), b, t.location) }
         }
-        is SetCompr -> MovedTerms(names, null).let { moved ->
+        is SetCompr -> MovedTerms(names, t.location).let { moved ->
             val head = moved.moveIfEvaluated(t.head)
-            comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); SetCompr(resolveTerm(head, s), b) }
+            comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); SetCompr(resolveTerm(head, s), b, t.location) }
         }
-        is ObjectCompr -> MovedTerms(names, null).let { moved ->
+        is ObjectCompr -> MovedTerms(names, t.location).let { moved ->
             val key = moved.moveIfEvaluated(t.key)
             val value = moved.moveIfEvaluated(t.value)
-            comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ObjectCompr(resolveTerm(key, s), resolveTerm(value, s), b) }
+            comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ObjectCompr(resolveTerm(key, s), resolveTerm(value, s), b, t.location) }
         }
         is Call -> metadata?.replace(t)?.let { resolveTerm(it, scope) }
             ?: Call(resolveOperator(t.op, t), t.args.map { resolveTerm(it, scope) }, t.location)
@@ -83,7 +83,7 @@ private suspend fun Resolver.placeholder(t: Term, with: List<With>, scope: Scope
     }
     if (resolved is Var && resolved.name != "input" && resolved.name != "data") return t
     if (resolved is Ref && resolved.headVar?.name == "data" && definedRules(dataPath(resolved))) return SetTerm(listOf(t))
-    return newVar().let { v -> SetCompr(v, listOf(Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), null)), with))) }
+    return newVar().let { v -> SetCompr(v, listOf(Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), t.location)), with, t.location)), t.location) }
 }
 
 /** The path in the data document of the ref [ref] with only strings in its path, or an empty path if it has other terms. */

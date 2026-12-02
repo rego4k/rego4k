@@ -752,7 +752,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     can catch it (a lazy `with` value). The key of a read that is a ref (`data.roles[input.user]`) is evaluated again,
     with no events, only if it is a ref into `input` or `data` with known keys.
   - The parser gives each expression the source text of its location (`Expr.kt`). An expression that the compiler made
-    has the location of its rule, with no text. Then the trace shows the Rego text of its term (`withText`).
+    has the location of the term that it comes from (`MovedTerms`, `moveNestedCalls`, the placeholders of template
+    strings and the arguments of `print`), and a comprehension keeps its location. Then the trace and the debugger show
+    the source text of the term. An expression without a term location has the location of its rule or its expression.
+    If that location has no text, the trace shows the Rego text of the term (`withText`).
 - **Deep values:** `JsonReader`, `JsonWriter`, `RegoText` and `Value.compareTo` use loops with a stack, not recursion.
   `Arr`, `Obj` and `SetV` compute their hash when they are made. The YAML module uses `DeepRecursiveFunction`.
   Thus the stack does not grow with the depth of nesting. `DeepNestingTest` runs a depth of 10000 (OPA's limit) on a

@@ -26,9 +26,13 @@ internal class MovedTerms(private val names: UniqueNames, private val location: 
     /** The expressions that bind the new vars. */
     val body = mutableListOf<Expr>()
 
-    /** Moves [t] into an expression of its own, and returns its new var. */
+    /**
+     * Moves [t] into an expression of its own, and returns its new var. The expression has the location of [t], or the
+     * [location] of the rule or the expression if [t] has none. Thus a trace shows the source text of [t].
+     */
     fun move(t: Term): Var = Var("\$term${names.next()}").also { v ->
-        body += Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), location)), location = location)
+        val at = t.location ?: location
+        body += Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), at)), location = at)
     }
 
     /** Moves [t] if it has a ref, a call, a comprehension or a template string. Returns the term to use in its place. */
@@ -94,14 +98,14 @@ internal class MovedTerms(private val names: UniqueNames, private val location: 
 internal fun Resolver.moveNestedCalls(e: Expr): Body {
     val term = (e.kind as? TermExpr)?.term ?: return listOf(e)
     val before = mutableListOf<Expr>()
-    fun moveCall(call: Call) { before += Expr(TermExpr(call), e.with, e.location) }
+    fun moveCall(call: Call) { before += Expr(TermExpr(call), e.with, call.location ?: e.location) }
     val move = DeepRecursiveFunction<Term, Term> { t ->
         when (t) {
             is Call -> {
                 val args = t.args.map { callRecursive(it) }
                 newVar().also { v -> moveCall(Call(t.op, args + v, t.location)) }
             }
-            is TemplateString -> newVar().also { v -> moveCall(Call(Ref(Var("eq"), emptyList()), listOf(v, t), e.location)) }
+            is TemplateString -> newVar().also { v -> moveCall(Call(Ref(Var("eq"), emptyList()), listOf(v, t), t.location ?: e.location)) }
             is Ref -> Ref(callRecursive(t.head), t.path.map { callRecursive(it) })
             is ArrayTerm -> ArrayTerm(t.items.map { callRecursive(it) })
             is SetTerm -> SetTerm(t.items.sortedWith(::compareTerms).map { callRecursive(it) })
