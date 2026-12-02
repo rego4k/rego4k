@@ -180,12 +180,12 @@ query, for example the time of an `http.send`. That is correct: a policy decides
 
 A reader must be able to prove which policy gave which output for which input, and when. `rego4k-decisions-signing` signs the
 output of a query. A signed decision holds the output, the timestamp, the hash of the bundle (`Bundle.hash`), the
-SHA-256 of the input and of the data, the query or the entrypoint, the version of rego4k, and whether the query called
-an impure builtin:
+SHA-256 of the input and of the data, the query or the entrypoint, the principal that sent the input, the version of
+rego4k, and whether the query called an impure builtin:
 
 ```kotlin
 val key = SigningKey("decisions-2026", Key(privateKey, SignatureAlgorithm.ES256), certificateChain)
-val signed = DecisionSigner(bundle, rego, key).sign(Query.Entrypoint("authz/allow"), input, data)
+val signed = DecisionSigner(bundle, rego, key).sign(Query.Entrypoint("authz/allow"), input, data, Principal(issuer, subject))
 val decision = DecisionVerifier(Trust.Authorities(authorityCertificate, SignatureAlgorithm.ES256)).verify(signed.envelope)
 decision.reproduce(bundle, rego, input, data)      // evaluates the query again at the timestamp of the decision
 ```

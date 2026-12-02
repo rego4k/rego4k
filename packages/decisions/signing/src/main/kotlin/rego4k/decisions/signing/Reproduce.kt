@@ -22,7 +22,7 @@ fun Decision.reproduce(bundle: Bundle, rego: Rego, input: Value, data: Value) {
     if (bundle.policyHash() != policy) throw DecisionException("the bundle is not the policy of the decision")
     if (Sha256.of(input) != this.input) throw DecisionException("the input is not the input of the decision")
     if (Sha256.of(data) != this.data) throw DecisionException("the data is not the data of the decision")
-    val again = bundle.compile(rego).decide(policy, query, input, data, timestamp)
+    val again = bundle.compile(rego).decide(policy, query, input, data, principal, timestamp)
     if (again.calledImpureBuiltin) throw DecisionException("the query called an impure builtin when it was evaluated again")
     if (again.output != output) throw DecisionException("the output of the query is not the output of the decision")
 }

@@ -12,6 +12,7 @@ import java.time.format.DateTimeParseException
  * - [timestamp]: the timestamp of the query, for example for `time.now_ns`.
  * - [policy]: the hash of the bundle (see `Bundle.hash`), with the revision of its manifest.
  * - [input] and [data]: the SHA-256 of the canonical JSON form of the input and of the data that the query got.
+ * - [principal]: the security principal of the system that sent the input, or null if the signer did not name one.
  * - [rego4kVersion]: the version of rego4k that evaluated the query. A fix in rego4k can change an output.
  * - [calledImpureBuiltin]: true if the query called an impure builtin (see `Builtin.Impure`). Then nobody can
  *   reproduce the output from the policy, the input, the data and the timestamp.
@@ -24,9 +25,11 @@ import java.time.format.DateTimeParseException
  *  "predicateType": "https://github.com/savagematt/rego4k/decision/v1",
  *  "predicate": {"entrypoint": "authz/allow", "output": true, "timestamp": "2026-12-01T10:00:00Z",
  *                "policy": {"sha256": "9a1c..."}, "data": {"sha256": "44136..."},
+ *                "principal": {"issuer": "https://login.example.com", "subject": "billing"},
  *                "rego4kVersion": "0.1.0", "calledImpureBuiltin": false}}
  * ```
- * A [Query.Text] has the key `query` in place of `entrypoint`. An undefined output has no key `output`.
+ * A [Query.Text] has the key `query` in place of `entrypoint`. An undefined output has no key `output`. A decision
+ * with no principal has no key `principal`.
  */
 data class Decision(
     val query: Query,
@@ -35,6 +38,7 @@ data class Decision(
     val policy: Sha256,
     val input: Sha256,
     val data: Sha256,
+    val principal: Principal?,
     val rego4kVersion: String,
     val calledImpureBuiltin: Boolean,
 ) {
@@ -49,6 +53,7 @@ data class Decision(
             "timestamp" to Str(timestamp.toString()),
             "policy" to Obj.of("sha256" to Str(policy.hex)),
             "data" to Obj.of("sha256" to Str(data.hex)),
+            principal?.let { "principal" to Obj.of("issuer" to Str(it.issuer), "subject" to Str(it.subject)) },
             "rego4kVersion" to Str(rego4kVersion),
             "calledImpureBuiltin" to Bool(calledImpureBuiltin),
         )
@@ -77,9 +82,17 @@ data class Decision(
             }
             val calledImpureBuiltin = p["calledImpureBuiltin"] as? Bool ?: throw DecisionException("the predicate has no boolean calledImpureBuiltin")
             return Decision(
-                query, p["output"], timestamp, Sha256(sha256(p, "policy")), Sha256(input.sha256), Sha256(sha256(p, "data")),
+                query, p["output"], timestamp, Sha256(sha256(p, "policy")), Sha256(input.sha256), Sha256(sha256(p, "data")), principal(p),
                 string(p, "rego4kVersion"), calledImpureBuiltin.value,
             )
+        }
+
+        private fun principal(predicate: Obj): Principal? {
+            val principal = predicate["principal"] ?: return null
+            val issuer = ((principal as? Obj)?.get("issuer") as? Str)?.value
+            val subject = ((principal as? Obj)?.get("subject") as? Str)?.value
+            if (issuer == null || subject == null) throw DecisionException("the principal of the predicate has no string issuer and subject")
+            return Principal(issuer, subject)
         }
 
         private fun string(predicate: Obj, name: String): String =

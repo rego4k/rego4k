@@ -1,14 +1,15 @@
 # rego4k-decisions-verification
 
 `rego4k-decisions-verification` is for a system that receives signed decisions. It verifies the signature of a signed
-decision and gives the `Decision`: the output, the query, the timestamp, the hash of the policy and the digests of the
-input and the data. It does not evaluate Rego. [`rego4k-decisions-signing`](../signing/README.md) signs decisions.
+decision and gives the `Decision`: the output, the query, the timestamp, the hash of the policy, the digests of the
+input and the data, and the principal that sent the input. It does not evaluate Rego. [`rego4k-decisions-signing`](../signing/README.md) signs decisions.
 
 ## Contents
 
 - `DecisionVerifier` checks the signature of a signed decision, and gives the `Decision`.
 - `Trust` is what a verifier trusts: `Trust.Authorities` (the certificates of authorities) or `Trust.Keys` (keys by key ID).
-- `Decision` holds the facts of a decision. `Query.Entrypoint` (the value of a rule, for example `authz/allow`) and
+- `Decision` holds the facts of a decision. `Principal` is the security principal of the system that sent the input.
+  `Query.Entrypoint` (the value of a rule, for example `authz/allow`) and
   `Query.Text` (a Rego query) are the queries.
 - `Key` is a key that signs or verifies decisions. `Sha256` is a digest.
 - `envelopes/`: the DSSE envelope. `statements/`: the in-toto Statement. `certificates/`: `CertificateChain`, the
@@ -47,6 +48,7 @@ statement is the input. The predicate is the decision:
     "timestamp": "2026-12-01T10:00:00.123456789Z",
     "policy": {"sha256": "9a1c..."},
     "data": {"sha256": "4413..."},
+    "principal": {"issuer": "https://login.example.com", "subject": "billing"},
     "rego4kVersion": "0.1.0-SNAPSHOT",
     "calledImpureBuiltin": false
   }
@@ -59,9 +61,27 @@ statement is the input. The predicate is the decision:
 - `policy`: `Bundle.hash` with the revision of the manifest (`RevisionHashTreatment.INCLUDED`).
 - `input` (the subject) and `data`: the SHA-256 of the canonical JSON form that bundle signing hashes for a structured
   file (`CanonicalJson`). Thus a change to the whitespace or the key order of a JSON document does not change the digest.
+- `principal`: the security principal of the system that sent the input, if the signer names one. See
+  [The principal](#the-principal).
 - `rego4kVersion`: the version of rego4k. A fix in rego4k can change an output.
 - `calledImpureBuiltin`: true if the query called an impure builtin (see "A query result can be reproduced" in the
   [README](../../../README.md)). Nobody can reproduce such an output.
+
+## The principal
+
+A decision can name the security principal of the system that sent the input: `{"issuer": ..., "subject": ...}`. The
+signer gets it from the authentication of the request. The signer does not authenticate the caller itself. Thus a
+verifier trusts the signer for the principal, as it trusts the signer for the output.
+
+The principal is an issuer and a subject, not one string. A subject has a meaning only for the issuer that
+authenticated it. Two identity providers can each have a user `alice`, and a verifier must not take one for the other.
+Each common form of authentication has the two parts:
+- a JWT or an OIDC token: the claims `iss` and `sub`;
+- a TLS client certificate: the issuer and the subject of the certificate;
+- SPIFFE: the trust domain and the SPIFFE ID.
+
+A verifier compares both parts, for example `decision.principal == Principal("https://login.example.com", "billing")`.
+A changed principal changes the signed bytes, so the signature does not verify.
 
 ## The trust of a verifier
 

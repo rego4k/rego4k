@@ -182,6 +182,8 @@ The modules are:
   - The test certificates are next to `CertificateChainTest`, with `make-certificates.sh` (openssl 3.5). They have
     fixed dates: the leaf is valid from 2026 to 2036. The tests use fixed timestamps.
   - cosign v2.5.3 verifies a decision with `--certificate` and `--certificate-chain`, and ignores `x5c`.
+  - A decision can name the `Principal` (an issuer and a subject) that sent the input. It is in the predicate as
+    `principal`. The signer gets it from the application, and does not examine it.
   - Not done: the Sigstore bundle format of cosign v3, and a timestamp from a third party.
 - `packages/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
   the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.

@@ -47,7 +47,7 @@ class DecisionTest {
     @EnumSource(SignatureAlgorithm::class)
     fun `signs and verifies a decision with each algorithm of bundle signing`(algorithm: SignatureAlgorithm) {
         val keys = TestKeys.of(algorithm)
-        val signed = DecisionSigner(bundle, rego, SigningKey("k", keys.signing, null)).sign(Query.Entrypoint("authz/allow"), alice, data)
+        val signed = DecisionSigner(bundle, rego, SigningKey("k", keys.signing, null)).sign(Query.Entrypoint("authz/allow"), alice, data, null)
         val decision = DecisionVerifier(Trust.Keys(mapOf("k" to keys.verification))).verify(signed.envelope)
         assertEquals(signed.decision, decision)
         assertEquals(Bool.TRUE, decision.output)
@@ -56,7 +56,7 @@ class DecisionTest {
 
     @Test
     fun `a decision has the facts that a reader needs to reproduce it`() {
-        val decision = signer.sign(Query.Entrypoint("authz/allow"), alice, data).decision
+        val decision = signer.sign(Query.Entrypoint("authz/allow"), alice, data, null).decision
         assertEquals(Query.Entrypoint("authz/allow"), decision.query)
         assertEquals(timestamp, decision.timestamp)
         assertEquals(Sha256.of(JsonReader.parse("""{"user":"alice"}""")), decision.input)
@@ -65,22 +65,41 @@ class DecisionTest {
     }
 
     @Test
+    fun `a decision names the principal that sent the input, and a changed principal fails the verification`() {
+        val billing = Principal("https://login.example.com", "billing")
+        val signed = signer.sign(Query.Entrypoint("authz/allow"), alice, data, billing)
+        assertEquals(billing, verifier.verify(signed.envelope).principal)
+        verifier.verify(signed.envelope).reproduce(bundle, rego, alice, data)
+        assertEquals(null, verifier.verify(signer.sign(Query.Entrypoint("authz/allow"), alice, data, null).envelope).principal)
+        val changes = listOf<(Obj) -> Obj>(
+            { it.with(Str("principal"), Obj.of("issuer" to Str("https://login.example.com"), "subject" to Str("payroll"))) },
+            { it.with(Str("principal"), Obj.of("issuer" to Str("https://other.example.com"), "subject" to Str("billing"))) },
+        )
+        for (change in changes) {
+            val e = assertThrows<DecisionException> { verifier.verify(changed(signed, change)) }
+            assertEquals("no signature of the envelope verifies: the signature does not verify with the key decisions", e.message)
+        }
+        val e = assertThrows<DecisionException> { verifier.verify(changed(signed) { it.with(Str("principal"), Str("billing")) }) }
+        assertEquals("the principal of the predicate has no string issuer and subject", e.message)
+    }
+
+    @Test
     fun `the output of a query text is an array with the bindings of each solution`() {
-        val decision = signer.sign(Query.Text("some admin in data.admins; x := admin"), alice, data).decision
+        val decision = signer.sign(Query.Text("some admin in data.admins; x := admin"), alice, data, null).decision
         assertEquals(JsonReader.parse("""[{"admin": "alice", "x": "alice"}]"""), decision.output)
-        assertEquals(decision, verifier.verify(signer.sign(Query.Text("some admin in data.admins; x := admin"), alice, data).envelope))
+        assertEquals(decision, verifier.verify(signer.sign(Query.Text("some admin in data.admins; x := admin"), alice, data, null).envelope))
     }
 
     @Test
     fun `an undefined output has no output in the decision`() {
-        val signed = signer.sign(Query.Entrypoint("authz/missing"), alice, data)
+        val signed = signer.sign(Query.Entrypoint("authz/missing"), alice, data, null)
         assertEquals(null, signed.decision.output)
         verifier.verify(signed.envelope).reproduce(bundle, rego, alice, data)
     }
 
     @Test
     fun `a decision with an other key or an unknown key ID fails the verification`() {
-        val signed = signer.sign(Query.Entrypoint("authz/allow"), alice, data)
+        val signed = signer.sign(Query.Entrypoint("authz/allow"), alice, data, null)
         val other = TestKeys.of(SignatureAlgorithm.ES256).verification
         val cases = mapOf(
             mapOf("decisions" to other) to "no signature of the envelope verifies: the signature does not verify with the key decisions",
@@ -101,7 +120,7 @@ class DecisionTest {
 
     @Test
     fun `a changed output, input, policy, data or timestamp fails the verification`() {
-        val signed = signer.sign(Query.Entrypoint("authz/allow"), alice, data)
+        val signed = signer.sign(Query.Entrypoint("authz/allow"), alice, data, null)
         val changes = listOf<(Obj) -> Obj>(
             { it.with(Str("output"), Bool.FALSE) },
             { it.with(Str("timestamp"), Str("2026-12-01T11:00:00Z")) },
@@ -122,7 +141,7 @@ class DecisionTest {
 
     @Test
     fun `a decision is not reproduced with an other input, policy or data`() {
-        val decision = verifier.verify(signer.sign(Query.Entrypoint("authz/allow"), alice, data).envelope)
+        val decision = verifier.verify(signer.sign(Query.Entrypoint("authz/allow"), alice, data, null).envelope)
         val other = Bundle.of(bundle.files().map { (path, content) -> path to String(content).replace("\"alice\"", "\"bob\"").toByteArray() })
         val cases = mapOf(
             "the input is not the input of the decision" to { decision.reproduce(bundle, rego, Obj.of("user" to Str("bob")), data) },
@@ -134,7 +153,7 @@ class DecisionTest {
 
     @Test
     fun `a decision is reproduced at its timestamp, and a different output fails`() {
-        val decision = signer.sign(Query.Entrypoint("authz/hour"), alice, data).decision
+        val decision = signer.sign(Query.Entrypoint("authz/hour"), alice, data, null).decision
         assertEquals(Num(10), decision.output)
         val later = Rego(Builtins.stdlib + Builtins.impure, timestamps = InstantSource.fixed(timestamp.plusSeconds(3600)))
         decision.reproduce(bundle, later, alice, data)
@@ -144,13 +163,13 @@ class DecisionTest {
 
     @Test
     fun `an impure query is marked, a pure signer does not sign it, and it cannot be reproduced`() {
-        val decision = verifier.verify(signer.sign(Query.Entrypoint("authz/ticket"), alice, data).envelope)
+        val decision = verifier.verify(signer.sign(Query.Entrypoint("authz/ticket"), alice, data, null).envelope)
         assertEquals(true, decision.calledImpureBuiltin)
         val e = assertThrows<DecisionException> { decision.reproduce(bundle, rego, alice, data) }
         assertEquals("the query called an impure builtin, so its output cannot be reproduced", e.message)
         val pure = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null), pure = true)
-        val refused = assertThrows<DecisionException> { pure.sign(Query.Entrypoint("authz/ticket"), alice, data) }
+        val refused = assertThrows<DecisionException> { pure.sign(Query.Entrypoint("authz/ticket"), alice, data, null) }
         assertEquals("the query called an impure builtin, and a pure signer does not sign its decision", refused.message)
-        assertEquals(false, pure.sign(Query.Entrypoint("authz/allow"), alice, data).decision.calledImpureBuiltin)
+        assertEquals(false, pure.sign(Query.Entrypoint("authz/allow"), alice, data, null).decision.calledImpureBuiltin)
     }
 }

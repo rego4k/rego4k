@@ -2,6 +2,7 @@ package rego4k.decisions.signing
 
 import rego4k.Rego
 import rego4k.bundles.Bundle
+import rego4k.decisions.Principal
 import rego4k.decisions.Query
 import rego4k.decisions.envelopes.Envelope
 import rego4k.decisions.errors.DecisionException
@@ -21,7 +22,7 @@ import rego4k.values.Value
  * ```
  * val key = SigningKey("decisions-2026", Key(File("private_key.pem").readText(), SignatureAlgorithm.ES256), File("chain.pem").readText())
  * val signer = DecisionSigner(bundle, Rego(Builtins.stdlib), key)
- * val signed = signer.sign(Query.Entrypoint("authz/allow"), input, bundle.data(rego))
+ * val signed = signer.sign(Query.Entrypoint("authz/allow"), input, bundle.data(rego), Principal("https://login.example.com", "billing"))
  * if (signed.decision.output == Bool.TRUE) audit.write(signed.envelope)
  * ```
  */
@@ -29,9 +30,12 @@ class DecisionSigner(bundle: Bundle, private val rego: Rego, private val signing
     private val compiled = bundle.compile(rego)
     private val policy = bundle.policyHash()
 
-    /** Evaluates [query] with [input] and [data] at the timestamp of [rego], and signs the decision. */
-    fun sign(query: Query, input: Value, data: Value): SignedDecision {
-        val decision = compiled.decide(policy, query, input, data, rego.timestamps.instant())
+    /**
+     * Evaluates [query] with [input] and [data] at the timestamp of [rego], and signs the decision. The decision names
+     * the [principal] that sent the input, or no principal if it is null.
+     */
+    fun sign(query: Query, input: Value, data: Value, principal: Principal?): SignedDecision {
+        val decision = compiled.decide(policy, query, input, data, principal, rego.timestamps.instant())
         if (pure && decision.calledImpureBuiltin) {
             throw DecisionException("the query called an impure builtin, and a pure signer does not sign its decision")
         }

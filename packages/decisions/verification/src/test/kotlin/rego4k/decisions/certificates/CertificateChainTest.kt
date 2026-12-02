@@ -8,8 +8,10 @@ import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.decisions.DecisionVerifier
 import rego4k.decisions.Key
+import rego4k.decisions.Principal
 import rego4k.decisions.Query
 import rego4k.decisions.Trust
+import rego4k.decisions.envelopes.Envelope
 import rego4k.decisions.errors.DecisionException
 import rego4k.decisions.signing.DecisionSigner
 import rego4k.decisions.signing.SigningKey
@@ -36,7 +38,7 @@ class CertificateChainTest {
     private fun signed(leaf: String, timestamp: Instant = Instant.parse("2026-12-01T10:00:00Z")): String {
         val key = SigningKey("decisions", Key(file("$leaf.key"), SignatureAlgorithm.ES256), file("$leaf.pem") + file("intermediate.pem"))
         val rego = Rego(Builtins.stdlib, timestamps = InstantSource.fixed(timestamp))
-        return DecisionSigner(bundle, rego, key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY).envelope
+        return DecisionSigner(bundle, rego, key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, null).envelope
     }
 
     private fun verifier(authority: String) = DecisionVerifier(Trust.Authorities(file(authority), SignatureAlgorithm.ES256))
@@ -48,6 +50,18 @@ class CertificateChainTest {
         val envelope = signed("leaf")
         assertEquals(Bool.TRUE, verifier("root.pem").verify(envelope).output)
         assertEquals(Bool.TRUE, verifier("intermediate.pem").verify(envelope).output)
+    }
+
+    @Test
+    fun `a decision with a changed principal does not verify`() {
+        val key = SigningKey("decisions", Key(file("leaf.key"), SignatureAlgorithm.ES256), file("leaf.pem") + file("intermediate.pem"))
+        val envelope = Envelope.parse(DecisionSigner(bundle, Rego(Builtins.stdlib), key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, Principal("https://login.example.com", "billing")).envelope)
+        assertEquals(Principal("https://login.example.com", "billing"), verifier("root.pem").verify(envelope.json()).principal)
+        val changed = String(envelope.payload).replace("\"billing\"", "\"payroll\"").toByteArray()
+        assertEquals(
+            "no signature of the envelope verifies: the signature does not verify with the key of the certificate CN=leaf",
+            failure("root.pem", Envelope(envelope.payloadType, changed, envelope.signatures).json()),
+        )
     }
 
     @Test
@@ -79,7 +93,7 @@ class CertificateChainTest {
     @Test
     fun `a signature with no chain, or a chain of an other key, does not verify`() {
         val keyOnly = SigningKey("decisions", Key(file("leaf.key"), SignatureAlgorithm.ES256), null)
-        val envelope = DecisionSigner(bundle, Rego(Builtins.stdlib), keyOnly).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY).envelope
+        val envelope = DecisionSigner(bundle, Rego(Builtins.stdlib), keyOnly).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, null).envelope
         assertEquals("no signature of the envelope verifies: the signature has no certificate chain", failure("root.pem", envelope))
         val e = assertThrows<DecisionException> { SigningKey("decisions", Key(file("leaf.key"), SignatureAlgorithm.ES256), file("tls-leaf.pem")) }
         assertEquals("the certificate chain does not start with the certificate of the key", e.message)

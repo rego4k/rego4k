@@ -5,6 +5,7 @@ import rego4k.bundles.Bundle
 import rego4k.bundles.hashing.RevisionHashTreatment
 import rego4k.bundles.hashing.hash
 import rego4k.decisions.Decision
+import rego4k.decisions.Principal
 import rego4k.decisions.Query
 import rego4k.decisions.Sha256
 import rego4k.encodings.JsonReader
@@ -13,13 +14,13 @@ import rego4k.values.Value
 import java.time.Instant
 
 /**
- * Evaluates [query] with [input] and [data] at [timestamp], and gives the decision. [policy] is the hash of the bundle
- * of this policy. The output is the JSON form of the value, so a set becomes an array, as in the signed statement.
+ * Evaluates [query] with [input] and [data] at [timestamp], and gives the decision for [principal]. [policy] is the
+ * hash of the bundle of this policy. The principal has no effect on the evaluation. The output is the JSON form of the value, so a set becomes an array, as in the signed statement.
  */
-internal fun Rego.Policy.decide(policy: Sha256, query: Query, input: Value, data: Value, timestamp: Instant): Decision {
+internal fun Rego.Policy.decide(policy: Sha256, query: Query, input: Value, data: Value, principal: Principal?, timestamp: Instant): Decision {
     val result = prepare(query.source).result(input, data, timestamp = timestamp)
     val output = query.output(result.solutions)?.let { JsonReader.parse(CanonicalJson.write(it)) }
-    return Decision(query, output, timestamp, policy, Sha256.of(input), Sha256.of(data), REGO4K_VERSION, result.calledImpureBuiltin)
+    return Decision(query, output, timestamp, policy, Sha256.of(input), Sha256.of(data), principal, REGO4K_VERSION, result.calledImpureBuiltin)
 }
 
 /** The hash of this bundle as the policy of a decision: `Bundle.hash` with the revision of the manifest. */

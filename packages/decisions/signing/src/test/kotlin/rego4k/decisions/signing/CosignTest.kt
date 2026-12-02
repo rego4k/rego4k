@@ -60,7 +60,7 @@ class CosignTest {
     /** Signs a decision with [key], and checks that cosign verifies it with the [options], and rejects an other input. */
     private fun assertVerifies(dir: Path, key: SigningKey, options: List<String>) {
         assumeTrue(cosign != null, "COSIGN_BIN is not set")
-        val signed = DecisionSigner(bundle, Rego(Builtins.stdlib), key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY)
+        val signed = DecisionSigner(bundle, Rego(Builtins.stdlib), key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, null)
         dir.resolve("decision.json").writeText(signed.envelope)
         dir.resolve("input.json").writeText(CanonicalJson.write(input))
         dir.resolve("other-input.json").writeText(CanonicalJson.write(Obj.of("user" to Str("bob"))))

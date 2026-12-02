@@ -20,7 +20,7 @@ val data = bundle.data(rego)
 // The service that decides
 val key = SigningKey("decisions-2026", Key(File("leaf.key").readText(), SignatureAlgorithm.ES256), File("chain.pem").readText())
 val signer = DecisionSigner(bundle, rego, key)
-val signed = signer.sign(Query.Entrypoint("authz/allow"), input, data)
+val signed = signer.sign(Query.Entrypoint("authz/allow"), input, data, Principal("https://login.example.com", "billing"))
 if (signed.decision.output == Bool.TRUE) allow()
 auditLog.write(signed.envelope)
 
@@ -34,6 +34,9 @@ decision.reproduce(bundle, rego, input, data)     // the output, if the auditor 
 can be left out. Each signature holds the chain (`x5c`), so that a verifier needs only the certificate of an authority.
 If the first certificate does not have the public key of the key, `SigningKey` throws a `DecisionException`. Give
 `null` for no chain. Then a verifier needs the public key (`Trust.Keys`).
+
+The last argument of `sign` is the security principal of the system that sent the input, or `null`. The application
+authenticates the caller. The signer names the principal in the decision, and does not examine it.
 
 The format of a signed decision is in the [README of `rego4k-decisions-verification`](../verification/README.md).
 
