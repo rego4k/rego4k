@@ -29,11 +29,17 @@ alert in the image of the application. rego4k keeps its dependencies to a minimu
 - OPA's standard library (`rego4k-builtins-stdlib-pure` and `rego4k-builtins-stdlib-impure`), bundles, bundle signing
   and signed decisions add no external dependency. They use the JDK, for example for the cryptography.
 - Each module that needs an external dependency is a module that you choose:
-  - `rego4k-builtins-yaml`: snakeyaml-engine.
-  - `rego4k-builtins-re2`: re2j.
-  - `rego4k-http4k` and `rego4k-debugger`: http4k. We chose http4k because it has few dependencies and a very good
-    record of CVEs.
-  - `rego4k-lsp`: lsp4j.
+  - `rego4k-builtins-yaml`: [snakeyaml-engine](https://bitbucket.org/snakeyaml/snakeyaml-engine), a YAML 1.2 parser.
+    OPA's `yaml.*` builtins, YAML data files in bundles and `# METADATA` blocks need it, and the JDK has no YAML
+    parser.
+  - `rego4k-builtins-re2`: [re2j](https://github.com/google/re2j), Google's port of the RE2 regex engine to Java. OPA
+    uses Go's RE2, so re2j gives OPA's regex syntax and results, and a time that grows linearly with the input.
+    Without it, `Builtins.stdlib` uses `java.util.regex`, which differs from RE2 (see
+    [Regex with `java.util.regex`](#regex-with-javautilregex)).
+  - `rego4k-http4k` and `rego4k-debugger`: [http4k](https://www.http4k.org), an HTTP toolkit. We chose http4k
+    because it has few dependencies and a very good record of CVEs.
+  - `rego4k-lsp`: [lsp4j](https://github.com/eclipse-lsp4j/lsp4j), the Java implementation of the Language Server
+    Protocol.
 
 But the main reason is a different one. We want to see how a policy makes its decision: to step through the Rego,
 and to see which part of the input each step examines. OPA's evaluator is not built for that. An engine that we
