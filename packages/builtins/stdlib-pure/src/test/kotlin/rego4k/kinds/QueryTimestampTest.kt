@@ -50,7 +50,8 @@ class QueryTimestampTest {
     fun `the verification of a certificate uses the timestamp of the query`() {
         fun verified(timestamp: Instant, query: String) =
             ((rego(timestamp).eval(query, input = Obj.of("cert" to Str(root))) as Arr)[0])
-        val plain = "crypto.x509.parse_and_verify_certificates(input.cert)"
+        // As in OPA, the builtins need at least two certificates. The root is also the leaf.
+        val plain = "crypto.x509.parse_and_verify_certificates(concat(\"\\n\", [input.cert, input.cert]))"
         val withOptions = "crypto.x509.parse_and_verify_certificates_with_options(concat(\"\\n\", [input.cert, input.cert]), {})"
         assertEquals(Bool.TRUE, verified(Instant.parse("2026-01-01T00:00:00Z"), plain))
         assertEquals(Bool.FALSE, verified(Instant.parse("2032-01-01T00:00:00Z"), plain))

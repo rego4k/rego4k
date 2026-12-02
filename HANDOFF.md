@@ -62,7 +62,8 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - x509 output: `crypto.x509.parse_certificate_request` and the certificate builtins give all the fields of Go. Some
     errors for DER that is not valid are not Go's errors: Go's text of the field `RawAttributes` has an address, and
     cryptobyte and encoding/asn1 have different rules for rare encodings, for example tags with a high tag number.
-    Java verifies the certificate chains, not a port of Go.
+    The verification of a certificate chain is a port of Go (`go/x509/verification/`). It does not verify an ML-DSA
+    signature, because Java 21 has no ML-DSA.
 - These tasks are not done:
   - The parser4k upstream branches. See the list at the end of this file.
   - The README and the docs.
@@ -599,6 +600,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       of all the fields of `x509.CertificateRequest`.
     - `x509/certificates/` is a port of `x509.ParseCertificates` of Go 1.27.4. It gives the JSON of all the fields of
       `x509.Certificate`: `Extensions.kt` has `processExtensions`, `NameConstraints.kt` and `Policies.kt` have their parts.
+      The `Certificate` also has the fields that the verification reads.
+    - `x509/verification/` is a port of `Certificate.Verify` of Go 1.27.4: `CertPool.kt` (`findPotentialParents`),
+      `Chains.kt` (`buildChains`, `isValid`), `Signatures.kt` (`CheckSignatureFrom`), `Ecdsa.kt` (the JDK has no
+      P-224), `Hostnames.kt` (`VerifyHostname`), `Policies.kt` (`policiesValid`) and `constraints/` (`constraints.go`).
     - `net/` has the IP addresses of Go's `net` package: `net.ParseIP` and `IP.String`.
   - `keys/` holds PEM, JWK, DER and signatures. The `tokens/` and `cryptography/` packages use them.
     `Jwk.kt` has the checks of jwx's `jwk.Parse` and their messages: the members, the values of `alg` and `crv`,

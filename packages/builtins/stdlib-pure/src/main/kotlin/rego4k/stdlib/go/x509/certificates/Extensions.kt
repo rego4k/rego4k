@@ -13,9 +13,10 @@ import rego4k.stdlib.go.asn1.parseOid
 import rego4k.stdlib.go.x509.SubjectAltNames
 import rego4k.stdlib.go.x509.X509Error
 import rego4k.stdlib.go.x509.bytesValue
+import rego4k.stdlib.go.x509.list
 import rego4k.stdlib.go.x509.oidValue
 import rego4k.stdlib.go.x509.parseSubjectAltNames
-import rego4k.stdlib.go.x509.uriValue
+import rego4k.stdlib.go.x509.subjectAltNameFields
 import rego4k.values.Arr
 import rego4k.values.Bool
 import rego4k.values.Null
@@ -23,9 +24,6 @@ import rego4k.values.Num
 import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
-
-/** A list as JSON: null if it is empty, as Go's encoding/json writes a nil slice. */
-internal fun list(values: List<Value>): Value = if (values.isEmpty()) Null else Arr(values)
 
 private fun texts(values: List<String>): Value = list(values.map { Str(it) })
 
@@ -49,28 +47,50 @@ private val extKeyUsages = listOf(
  */
 internal class Extensions {
     private val extensions = ArrayList<Extension>()
-    private var keyUsage = 0
-    private val unhandledCriticalExtensions = ArrayList<Value>()
-    private val extKeyUsage = ArrayList<Value>()
-    private val unknownExtKeyUsage = ArrayList<Value>()
-    private var basicConstraintsValid = false
-    private var isCA = false
-    private var subjectKeyId: Value = Null
-    private var authorityKeyId: Value = Null
+    var keyUsage = 0
+        private set
+    val unhandledCriticalExtensions = ArrayList<List<Int>>()
+
+    /** The known extended key usages, as Go's `ExtKeyUsage` values. */
+    val extKeyUsage = ArrayList<Int>()
+    val unknownExtKeyUsage = ArrayList<List<Int>>()
+    var basicConstraintsValid = false
+        private set
+    var isCA = false
+        private set
+    var subjectKeyId: ByteArray? = null
+        private set
+    var authorityKeyId: ByteArray? = null
+        private set
     private val ocspServer = ArrayList<String>()
     private val issuingCertificateUrl = ArrayList<String>()
-    private var subjectAltNames: SubjectAltNames? = null
-    private var nameConstraints: NameConstraints? = null
+
+    /** The names of the subject alternative name extension, or null if the certificate does not have the extension. */
+    var subjectAltNames: SubjectAltNames? = null
+        private set
+
+    /** The name constraints extension, or null if the certificate does not have it. */
+    var nameConstraints: NameConstraints? = null
+        private set
     private val crlDistributionPoints = ArrayList<String>()
-    private var policyIdentifiers: Value = Null
-    private var policies: Value = Null
+
+    /** The DER of the OID of each certificate policy, or null if the certificate does not have the extension. */
+    var policies: List<ByteArray>? = null
+        private set
 
     // The value of each field with a flag `...Zero`, or null if the certificate does not set it.
-    private var maxPathLen: Long? = null
-    private var inhibitAnyPolicy: Long? = null
-    private var inhibitPolicyMapping: Long? = null
-    private var requireExplicitPolicy: Long? = null
-    private val policyMappings = ArrayList<Value>()
+    // Go has -1 for a path length that the basic constraints do not give.
+    var maxPathLen: Long? = null
+        private set
+    var inhibitAnyPolicy: Long? = null
+        private set
+    var inhibitPolicyMapping: Long? = null
+        private set
+    var requireExplicitPolicy: Long? = null
+        private set
+
+    /** The DER of the OIDs of each policy mapping: the issuer domain policy, then the subject domain policy. */
+    val policyMappings = ArrayList<Pair<ByteArray, ByteArray>>()
 
     /** The URLs of the URIs of the subject alternative names. */
     val uris: List<GoUrl.Url> get() = subjectAltNames?.uris.orEmpty()
@@ -91,7 +111,7 @@ internal class Extensions {
         }
         for (extension in extensions) {
             val unhandled = process(extension)
-            if (extension.critical && unhandled) unhandledCriticalExtensions += oidValue(extension.id)
+            if (extension.critical && unhandled) unhandledCriticalExtensions += extension.id
         }
     }
 
@@ -120,7 +140,7 @@ internal class Extensions {
             35 -> {
                 if (extension.critical) throw X509Error("x509: authority key identifier incorrectly marked critical")
                 val akid = DerReader(DerReader(value).read(Tags.SEQUENCE) ?: throw X509Error("x509: invalid authority key identifier"))
-                if (akid.peek(0x80)) authorityKeyId = bytesValue(akid.read(0x80) ?: throw X509Error("x509: invalid authority key identifier"))
+                if (akid.peek(0x80)) authorityKeyId = akid.read(0x80) ?: throw X509Error("x509: invalid authority key identifier")
             }
             36 -> readPolicyConstraints(value)
             37 -> {
@@ -128,18 +148,14 @@ internal class Extensions {
                 while (!usages.isEmpty) {
                     val oid = usages.read(Tags.OBJECT_IDENTIFIER)?.let { orNull { parseOid(it) } } ?: throw X509Error("x509: invalid extended key usages")
                     val usage = extKeyUsages.indexOf(oid)
-                    if (usage >= 0) extKeyUsage += Num(usage) else unknownExtKeyUsage += oidValue(oid)
+                    if (usage >= 0) extKeyUsage += usage else unknownExtKeyUsage += oid
                 }
             }
             14 -> {
                 if (extension.critical) throw X509Error("x509: subject key identifier incorrectly marked critical")
-                subjectKeyId = bytesValue(DerReader(value).read(Tags.OCTET_STRING) ?: throw X509Error("x509: invalid subject key identifier"))
+                subjectKeyId = DerReader(value).read(Tags.OCTET_STRING) ?: throw X509Error("x509: invalid subject key identifier")
             }
-            32 -> {
-                val oids = parseCertificatePolicies(value)
-                policies = list(oids.map { Str(oidText(it)) })
-                policyIdentifiers = Arr(oids.mapNotNull { der -> orNull { parseOid(der) }?.let { oidValue(it) } })
-            }
+            32 -> policies = parseCertificatePolicies(value)
             33 -> {
                 val mappings = DerReader(DerReader(value).read(Tags.SEQUENCE) ?: throw X509Error("x509: invalid policy mappings extension"))
                 while (!mappings.isEmpty) {
@@ -147,7 +163,7 @@ internal class Extensions {
                     val issuer = mapping?.read(Tags.OBJECT_IDENTIFIER)
                     val subject = mapping?.read(Tags.OBJECT_IDENTIFIER)
                     if (issuer == null || subject == null) throw X509Error("x509: invalid policy mappings extension")
-                    policyMappings += Obj.of("IssuerDomainPolicy" to Str(oidText(issuer)), "SubjectDomainPolicy" to Str(oidText(subject)))
+                    policyMappings += issuer to subject
                 }
             }
             54 -> inhibitAnyPolicy = DerReader(value).read(Tags.INTEGER)?.let { orNull { parseInt64(it) } } ?: throw X509Error("x509: invalid inhibit any policy extension")
@@ -209,34 +225,35 @@ internal class Extensions {
 
     /** The JSON of the fields of Go's `x509.Certificate` that the extensions set. */
     fun fields(): List<Pair<String, Value>> {
-        val names = subjectAltNames
         val constraints = nameConstraints
         return listOf(
             "KeyUsage" to Num(keyUsage),
             "Extensions" to list(extensions.map { Obj.of("Id" to oidValue(it.id), "Critical" to Bool(it.critical), "Value" to bytesValue(it.value)) }),
-            "ExtraExtensions" to Null, "UnhandledCriticalExtensions" to list(unhandledCriticalExtensions),
-            "ExtKeyUsage" to list(extKeyUsage), "UnknownExtKeyUsage" to list(unknownExtKeyUsage),
+            "ExtraExtensions" to Null, "UnhandledCriticalExtensions" to list(unhandledCriticalExtensions.map(::oidValue)),
+            "ExtKeyUsage" to list(extKeyUsage.map(::Num)), "UnknownExtKeyUsage" to list(unknownExtKeyUsage.map(::oidValue)),
             "BasicConstraintsValid" to Bool(basicConstraintsValid), "IsCA" to Bool(isCA),
             "MaxPathLen" to Num(maxPathLen ?: 0), "MaxPathLenZero" to Bool(maxPathLen == 0L),
-            "SubjectKeyId" to subjectKeyId, "AuthorityKeyId" to authorityKeyId,
+            "SubjectKeyId" to (subjectKeyId?.let(::bytesValue) ?: Null), "AuthorityKeyId" to (authorityKeyId?.let(::bytesValue) ?: Null),
             "OCSPServer" to texts(ocspServer), "IssuingCertificateURL" to texts(issuingCertificateUrl),
-            "DNSNames" to list(names?.dnsNames.orEmpty()), "EmailAddresses" to list(names?.emailAddresses.orEmpty()),
-            "IPAddresses" to list(names?.ipAddresses.orEmpty()), "URIs" to list(uris.map(::uriValue)),
+            *subjectAltNameFields(subjectAltNames).toTypedArray(),
             "PermittedDNSDomainsCritical" to Bool(constraints?.critical ?: false),
             "PermittedDNSDomains" to texts(constraints?.permitted?.dnsDomains.orEmpty()),
             "ExcludedDNSDomains" to texts(constraints?.excluded?.dnsDomains.orEmpty()),
-            "PermittedIPRanges" to list(constraints?.permitted?.ipRanges.orEmpty()),
-            "ExcludedIPRanges" to list(constraints?.excluded?.ipRanges.orEmpty()),
+            "PermittedIPRanges" to list(constraints?.permitted?.ipRanges.orEmpty().map { it.value }),
+            "ExcludedIPRanges" to list(constraints?.excluded?.ipRanges.orEmpty().map { it.value }),
             "PermittedEmailAddresses" to texts(constraints?.permitted?.emailAddresses.orEmpty()),
             "ExcludedEmailAddresses" to texts(constraints?.excluded?.emailAddresses.orEmpty()),
             "PermittedURIDomains" to texts(constraints?.permitted?.uriDomains.orEmpty()),
             "ExcludedURIDomains" to texts(constraints?.excluded?.uriDomains.orEmpty()),
             "CRLDistributionPoints" to texts(crlDistributionPoints),
-            "PolicyIdentifiers" to policyIdentifiers, "Policies" to policies,
+            "PolicyIdentifiers" to (policies?.let { oids -> Arr(oids.mapNotNull { der -> orNull { parseOid(der) }?.let(::oidValue) }) } ?: Null),
+            "Policies" to list(policies.orEmpty().map { Str(oidText(it)) }),
             "InhibitAnyPolicy" to Num(inhibitAnyPolicy ?: 0), "InhibitAnyPolicyZero" to Bool(inhibitAnyPolicy == 0L),
             "InhibitPolicyMapping" to Num(inhibitPolicyMapping ?: 0), "InhibitPolicyMappingZero" to Bool(inhibitPolicyMapping == 0L),
             "RequireExplicitPolicy" to Num(requireExplicitPolicy ?: 0), "RequireExplicitPolicyZero" to Bool(requireExplicitPolicy == 0L),
-            "PolicyMappings" to list(policyMappings),
+            "PolicyMappings" to list(policyMappings.map { (issuer, subject) ->
+                Obj.of("IssuerDomainPolicy" to Str(oidText(issuer)), "SubjectDomainPolicy" to Str(oidText(subject)))
+            }),
         )
     }
 }

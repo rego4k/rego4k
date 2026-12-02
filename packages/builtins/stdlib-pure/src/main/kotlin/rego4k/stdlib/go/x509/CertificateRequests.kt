@@ -25,9 +25,6 @@ private val subjectAltName = listOf(2, 5, 29, 17)
 private const val ATTRIBUTES_PARAMS = "{optional:false explicit:false application:false private:false defaultValue:<nil> tag:<address> " +
     "stringType:0 timeType:0 set:false omitEmpty:false}"
 
-/** A list as JSON: null if it is empty, as Go's encoding/json writes a nil slice. */
-private fun list(values: List<Value>): Value = if (values.isEmpty()) Null else Arr(values)
-
 /**
  * The JSON of Go's `x509.CertificateRequest` of a DER certificate request, as crypto/x509's `ParseCertificateRequest` and
  * encoding/json make it. It throws an [Asn1Error] or an [X509Error], with the message of Go.
@@ -51,7 +48,7 @@ internal fun parseCertificateRequest(der: ByteArray): Value {
 
     val attributes = rawAttributes.mapNotNull { attributeValue(it) }
     val algorithm = publicKeyAlgorithm(publicKeyAlgorithm.first)
-    val key = if (algorithm == 0) Null else publicKeyValue(publicKeyAlgorithm.first, publicKeyAlgorithm.second, publicKey.rightAlign())
+    val key = if (algorithm == 0) Null else parsePublicKey(publicKeyAlgorithm.first, publicKeyAlgorithm.second, publicKey.rightAlign()).value
     val subjectValue = nameValue(subject.bytes)
     val extensions = requestedExtensions(rawAttributes)
     val sans = extensions.firstOrNull { it.id == subjectAltName }?.let { parseSubjectAltNames(it.value) }
@@ -62,8 +59,7 @@ internal fun parseCertificateRequest(der: ByteArray): Value {
         "Signature" to bytesValue(signature.rightAlign()), "SignatureAlgorithm" to Num(signatureAlgorithm(signatureAlgorithm.first, signatureAlgorithm.second)),
         "PublicKeyAlgorithm" to Num(algorithm), "PublicKey" to key, "Subject" to subjectValue, "Attributes" to list(attributes),
         "Extensions" to list(extensions.map { it.toValue() }), "ExtraExtensions" to Null,
-        "DNSNames" to list(sans?.dnsNames.orEmpty()), "EmailAddresses" to list(sans?.emailAddresses.orEmpty()),
-        "IPAddresses" to list(sans?.ipAddresses.orEmpty()), "URIs" to list(sans?.uris.orEmpty().map(::uriValue)),
+        *subjectAltNameFields(sans).toTypedArray(),
     )
 }
 

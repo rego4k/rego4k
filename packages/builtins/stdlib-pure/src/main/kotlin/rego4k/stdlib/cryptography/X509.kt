@@ -5,10 +5,7 @@ import rego4k.types.Type
 import rego4k.types.ArrayType
 import java.math.BigInteger
 import java.security.interfaces.RSAPrivateCrtKey
-import java.security.cert.X509Certificate
-import java.time.Instant
 import java.util.Base64
-import java.util.Date
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.encodings.Base64 as GoBase64
@@ -18,7 +15,7 @@ import rego4k.stdlib.go.x509.X509Error
 import rego4k.stdlib.go.x509.parseCertificateRequest
 import rego4k.stdlib.go.x509.certificates.Certificate
 import rego4k.stdlib.go.x509.certificates.parseCertificates
-import java.security.cert.CertificateException
+import rego4k.stdlib.go.x509.verification.VerifyOptions
 import rego4k.stdlib.keys.Der
 import rego4k.stdlib.keys.Keys
 
@@ -51,25 +48,9 @@ internal object X509 {
 
     /** OPA's `extendedCert`: the JSON of Go's `x509.Certificate`, with the text of each URI in `URIStrings`. */
     private fun certToValue(c: Certificate): Value =
-        c.value.with(Str("URIStrings"), if (c.uris.isEmpty()) Null else Arr(c.uris.map { it.string() }))
+        c.value.with(Str("URIStrings"), if (c.extensions.uris.isEmpty()) Null else Arr(c.extensions.uris.map { it.string() }))
 
-    /** The Java certificates of the chain, for the verification. A certificate that Java cannot read fails the verification. */
-    private fun javaCerts(certs: List<Certificate>): List<X509Certificate>? =
-        try { certs.map { Keys.parseCertificate(it.raw) } } catch (e: CertificateException) { null }
-
-    /** The chain [certs] with the leaf first is valid at the [timestamp] of the query, and each certificate is signed by the next. */
-    private fun verifyChain(certs: List<X509Certificate>, timestamp: Instant): Boolean {
-        if (certs.isEmpty()) return false
-        return try {
-            for (i in certs.indices) {
-                val c = certs[i]
-                c.checkValidity(Date.from(timestamp))
-                val issuer = if (i + 1 < certs.size) certs[i + 1] else c
-                c.verify(issuer.publicKey)
-            }
-            true
-        } catch (e: Exception) { false }
-    }
+    private val invalid = Arr(listOf(Bool.FALSE, Arr.EMPTY))
 
     // ------------------------------------------------------------------ keys
 
@@ -115,10 +96,9 @@ internal object X509 {
                 "The first certificate is treated as the root and the last is treated as the leaf,\n" +
                 "with all others being treated as intermediates.",
         ) { args ->
-            val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@Pure Arr(listOf(Bool.FALSE, Arr.EMPTY)) }
-            // The input has the root first and the leaf last. The builtin reports the verified chain with the leaf first, as Go's `Verify` does.
-            val chain = certs.reversed()
-            if (javaCerts(chain)?.let { verifyChain(it, timestamp) } == true) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) }))) else Arr(listOf(Bool.FALSE, Arr.EMPTY))
+            val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@Pure invalid }
+            val chain = verifyCertificateChain(certs, VerifyOptions("", timestamp, emptyList())) ?: return@Pure invalid
+            Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) })))
         },
         Builtin.Pure("crypto.x509.parse_and_verify_certificates_with_options", Type.function("certs" to ScalarType.STRING, "options" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))), null)),
             description = "Returns one or more certificates from the given string containing PEM\n" +
@@ -129,14 +109,11 @@ internal object X509 {
                 "The first certificate is treated as the root and the last is treated as the leaf,\n" +
                 "with all others being treated as intermediates.",
         ) { args ->
-            val input = args.str(0)
             val options = args.obj(1)
-            val certs = try { parseCerts(input) } catch (e: BuiltinException) { return@Pure Arr(listOf(Bool.FALSE, Arr.EMPTY)) }
-            val verifyOptions = VerifyOptions.of(options)
-            // The input has the root first and the leaf last, and at least 2 certificates.
-            val chain = certs.reversed()
-            if (certs.size >= 2 && javaCerts(chain)?.let { VerifyOptions.verify(it, verifyOptions, timestamp) } == true) Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) })))
-            else Arr(listOf(Bool.FALSE, Arr.EMPTY))
+            val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@Pure invalid }
+            // As OPA, this builtin gives the JSON of Go's certificates, without `URIStrings`.
+            val chain = verifyCertificateChain(certs, verifyOptions(options, timestamp)) ?: return@Pure invalid
+            Arr(listOf(Bool.TRUE, Arr(chain.map { it.value })))
         },
         Builtin.Pure("crypto.x509.parse_certificate_request", Type.function("csr" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Returns a PKCS #10 certificate signing request from the given PEM-encoded PKCS#10 certificate signing request.") { args ->
             // As OPA, decode the input as base64, unless it starts with the PEM header of a certificate request.

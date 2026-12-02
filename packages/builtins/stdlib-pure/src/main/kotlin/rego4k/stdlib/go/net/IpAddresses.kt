@@ -46,7 +46,16 @@ internal fun parseAddrWithoutZone(s: String): ByteArray? =
     if (s.contains('%')) null else try { parseAddr(s) } catch (e: ParseAddrError) { null }
 
 /**
+ * Go's `netip.ParseAddr`, or null. Only an IPv6 address can have a zone, for example `fe80::1%eth0`. The result does
+ * not have the zone.
+ */
+internal fun parseAddrWithZone(s: String): ByteArray? = try { parseAddr(s) } catch (e: ParseAddrError) { null }
+
+/** Go's `IP.To16`: the 16 bytes of an address of 4 or 16 bytes. */
+internal fun to16(ip: ByteArray): ByteArray = if (ip.size == 4) v4InV6Prefix + ip else ip
+
+/**
  * Go's `net.ParseIP`: the address with 16 bytes, or null. It is public, because `net.lookup_ip_addr` in
  * `rego4k-builtins-stdlib-impure` uses it.
  */
-fun parseIp(s: String): ByteArray? = parseAddrWithoutZone(s)?.let { if (it.size == 4) v4InV6Prefix + it else it }
+fun parseIp(s: String): ByteArray? = parseAddrWithoutZone(s)?.let(::to16)

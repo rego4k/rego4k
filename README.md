@@ -515,6 +515,12 @@ behaviour, do not give base data and rules at the same path.
 OPA gives an error for JSON or YAML with more than 10000 levels of nesting (`exceeded max depth`). rego4k has no limit
 on the depth. It reads, compares and writes values without recursion, so a deep value does not overflow the stack.
 
+### ML-DSA signatures in a certificate chain
+
+`crypto.x509.parse_and_verify_certificates` and `crypto.x509.parse_and_verify_certificates_with_options` use a port
+of Go's `Certificate.Verify`. The JDK does the RSA and Ed25519 signature math. Java 21 has no ML-DSA, so rego4k does not
+accept a certificate that an ML-DSA key signed. OPA accepts it.
+
 ### The order of a set term
 
 When OPA first reads a set that a set term with non-constant items makes, it iterates the items in the order of the

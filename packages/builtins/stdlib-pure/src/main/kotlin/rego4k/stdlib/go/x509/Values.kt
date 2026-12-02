@@ -32,6 +32,9 @@ internal class X509Error(message: String) : Exception(message)
 // The JSON of Go's encoding/json for the values of crypto/x509: a []byte is base64, an OID is a list of numbers,
 // a time is RFC 3339 text, a BitString and a RawValue are objects.
 
+/** A list as JSON: null if it is empty, as Go's encoding/json writes a nil slice. */
+internal fun list(values: List<Value>): Value = if (values.isEmpty()) Null else Arr(values)
+
 internal fun bytesValue(b: ByteArray): Value = Str(Base64.getEncoder().encodeToString(b))
 
 internal fun oidValue(oid: List<Int>): Value = Arr(oid.map { Num(it) })

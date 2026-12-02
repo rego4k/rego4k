@@ -12,14 +12,22 @@ import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 
-/** The names of a subject alternative name extension. The names and the IP addresses are JSON, as text. */
-internal class SubjectAltNames(val dnsNames: List<Value>, val emailAddresses: List<Value>, val ipAddresses: List<Value>, val uris: List<GoUrl.Url>)
+/** The names of a subject alternative name extension, with the [raw] value of the extension. An IP address has 4 or 16 bytes. */
+internal class SubjectAltNames(
+    val raw: ByteArray, val dnsNames: List<String>, val emailAddresses: List<String>, val ipAddresses: List<ByteArray>, val uris: List<GoUrl.Url>,
+)
+
+/** The JSON of the fields `DNSNames`, `EmailAddresses`, `IPAddresses` and `URIs` of Go for the [names], or for no names. */
+internal fun subjectAltNameFields(names: SubjectAltNames?): List<Pair<String, Value>> = listOf(
+    "DNSNames" to list(names?.dnsNames.orEmpty().map(::Str)), "EmailAddresses" to list(names?.emailAddresses.orEmpty().map(::Str)),
+    "IPAddresses" to list(names?.ipAddresses.orEmpty().map { Str(ipString(it)) }), "URIs" to list(names?.uris.orEmpty().map(::uriValue)),
+)
 
 /** crypto/x509's `parseSANExtension`. It ignores the other kinds of names. It throws an [X509Error] with the message of Go. */
 internal fun parseSubjectAltNames(der: ByteArray): SubjectAltNames {
-    val dnsNames = ArrayList<Value>()
-    val emailAddresses = ArrayList<Value>()
-    val ipAddresses = ArrayList<Value>()
+    val dnsNames = ArrayList<String>()
+    val emailAddresses = ArrayList<String>()
+    val ipAddresses = ArrayList<ByteArray>()
     val uris = ArrayList<GoUrl.Url>()
     val sans = DerReader(DerReader(der).read(Tags.SEQUENCE) ?: throw X509Error("x509: invalid subject alternative names"))
     while (!sans.isEmpty) {
@@ -27,17 +35,17 @@ internal fun parseSubjectAltNames(der: ByteArray): SubjectAltNames {
         val data = san.content
         // A name has a context-specific tag: [1] email, [2] DNS, [6] URI, [7] IP.
         when (san.tag xor 0x80) {
-            1 -> emailAddresses += Str(ia5(data) ?: throw X509Error("x509: SAN rfc822Name is malformed"))
-            2 -> dnsNames += Str(ia5(data) ?: throw X509Error("x509: SAN dNSName is malformed"))
+            1 -> emailAddresses += ia5(data) ?: throw X509Error("x509: SAN rfc822Name is malformed")
+            2 -> dnsNames += ia5(data) ?: throw X509Error("x509: SAN dNSName is malformed")
             6 -> uris += parseUri(ia5(data) ?: throw X509Error("x509: SAN uniformResourceIdentifier is malformed"))
-            7 -> ipAddresses += Str(when {
+            7 -> ipAddresses += when {
                 data.size == 16 && to4(data) != null -> throw X509Error("x509: SAN iPAddress contains IPv4-mapped IPv6 address")
-                data.size == 16 || data.size == 4 -> ipString(data)
+                data.size == 16 || data.size == 4 -> data
                 else -> throw X509Error("x509: cannot parse IP address of length ${data.size}")
-            })
+            }
         }
     }
-    return SubjectAltNames(dnsNames, emailAddresses, ipAddresses, uris)
+    return SubjectAltNames(der, dnsNames, emailAddresses, ipAddresses, uris)
 }
 
 /** The text of an IA5String: ASCII only. */
