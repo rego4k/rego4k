@@ -21,8 +21,8 @@ import java.io.File
 /**
  * The page in a real browser engine (see [Browser]), with the real server on a free port. `DatastarWebDriver` tests
  * the page itself (see [PageTest]). This test examines only what that driver cannot: the browser loads the Datastar
- * client of the server as an ES module, Datastar reads the streamed responses of `fetch`, and the keys start the
- * commands. It also makes the screenshot of the README.
+ * client of the server as an ES module, Datastar reads the streamed responses of `fetch`, the keys start the
+ * commands, and a change of a text patches its colours after the debounce. It also makes the screenshot of the README.
  */
 class BrowserTest {
     private lateinit var server: Http4kServer
@@ -53,6 +53,19 @@ class BrowserTest {
         key("F11", shift = true)
         key("F8")
         assertTrue(status().startsWith("Done after")) { status() }
+    }
+
+    @Test
+    fun `a change of the text in an editor patches its colours after the debounce`() {
+        browser.eval(
+            """
+            const editor = document.getElementById('editor');
+            editor.value = editor.value + '\n# a new comment\n';
+            editor.dispatchEvent(new Event('input', {bubbles: true}));
+            """,
+        )
+        browser.waitUntil("[...document.querySelectorAll('#colours-editor .tok-comment')].some((c) => c.textContent === '# a new comment')")
+        assertTrue(browser.text("document.getElementById('editor').value").endsWith("# a new comment\n"))
     }
 
     @Test

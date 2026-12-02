@@ -29,3 +29,32 @@ class CodeLine(
     val skipped: Boolean,
     val toggle: Action,
 )
+
+/** The editors before a replay: the [module] of the tab, the [input] and the [data]. */
+class Editors(val module: EditorText, val input: EditorText, val data: EditorText)
+
+/**
+ * The text of an editor of the [field], in [spans] with the classes of their tokens, and the [errors] of the text, for
+ * example the parse errors of a module with OPA's messages. A span holds an error if the error is at its position.
+ * If [readOnly], the editor does not change the text, for example the query in a replay.
+ */
+class EditorText(val field: Field, val spans: List<Span>, val errors: List<String>, val readOnly: Boolean)
+
+/** A part of a text: a token of the class [token], or the text between two tokens if [token] is null. */
+class Span(val text: String, val token: TokenClass?, val error: String?)
+
+/** The class of a token of Rego or JSON. A component gives each class a color, for example with its [cssClass]. */
+enum class TokenClass {
+    KEYWORD,
+    STRING,
+    NUMBER,
+    COMMENT,
+    VAR,
+    OPERATOR,
+    PUNCTUATION,
+    ILLEGAL,
+    ;
+
+    /** The CSS class of the token, for example `tok-keyword`. */
+    val cssClass: String get() = "tok-${name.lowercase()}"
+}

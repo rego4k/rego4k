@@ -23,6 +23,7 @@ import org.http4k.routing.bind
 import org.http4k.routing.routes
 import rego4k.Rego
 import rego4k.debugger.components.DebuggerComponents
+import rego4k.debugger.colours.Colours
 import rego4k.debugger.components.DefaultComponents
 import rego4k.debugger.models.Action
 import rego4k.debugger.pages.PageState
@@ -41,6 +42,8 @@ import java.io.File
  * - `POST /api/commands/{command}`: start a replay, or continue it (see [rego4k.debugger.replays.Command]).
  * - `POST /api/edit`, `POST /api/tabs/{index}`, `POST /api/modules/add`, `POST /api/modules/remove` and
  *   `POST /api/breakpoints/{row}`: the other actions of the page (see [Action]).
+ * - `POST /api/texts/{field}`: the colours and the parse errors of the text of an editor, after a change of the text.
+ *   The response patches only these elements, and not the signals, so that it cannot change the text of the editor.
  * - `GET /openapi.json`: the OpenAPI description of the actions.
  *
  * The [rego] compiles the modules at each action. Give it a `RegoCache`, so that it compiles the same modules only one
@@ -48,7 +51,7 @@ import java.io.File
  */
 class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents()) : HttpHandler {
     private val requests = Requests(rego)
-    private val pages = Pages(components)
+    private val pages = Pages(components, Colours(rego))
 
     private val actions = contract {
         renderer = OpenApi3(ApiInfo("rego4k debugger", "1", "The actions of the page of the debugger, with Datastar signals and events"), Argo)
@@ -73,6 +76,10 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
             summary = "Remove the module of the editors"
             example()
         } bindContract POST to { request -> respond(requests.removeModule(signals(request))) }
+        routes += Action.TEXTS / text meta {
+            summary = "Colour the text of an editor, and mark its parse errors. The response patches only those elements"
+            example()
+        } bindContract POST to { field -> { request -> Response(OK).with(events of listOf(PatchElements(Element.of(pages.text(signals(request), field))))) } }
         routes += Action.BREAKPOINTS / row meta {
             summary = "Set or remove a breakpoint on a line of the source of the tab"
             example()

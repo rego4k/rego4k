@@ -13,6 +13,11 @@ import kotlinx.html.title
 import kotlinx.html.unsafe
 import rego4k.debugger.components.DebuggerComponents
 import rego4k.debugger.components.Parts
+import rego4k.debugger.components.colours
+import rego4k.debugger.components.errors
+import rego4k.debugger.colours.Colours
+import rego4k.debugger.models.Field
+import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.writeSignals
 
 /**
@@ -20,7 +25,7 @@ import rego4k.debugger.signals.writeSignals
  * client, the `body` with the signals, and the element with the id [ID] that holds the layout of the components.
  * Each response of an action replaces that element (see [element]).
  */
-class Pages(private val components: DebuggerComponents) {
+internal class Pages(private val components: DebuggerComponents, private val colours: Colours) {
     /** The whole page in the [state]. */
     fun document(state: PageState): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
         lang = "en"
@@ -40,7 +45,25 @@ class Pages(private val components: DebuggerComponents) {
     /** The element with the id [ID] in the [state]. */
     fun element(state: PageState): String = createHTML(prettyPrint = false).div {
         id = ID
-        with(components) { layout(Parts(components, pageModel(state))) }
+        with(components) { layout(Parts(components, pageModel(state, colours))) }
+    }
+
+    /**
+     * The coloured text and the errors of the editor of the [field] in the [signals]: the two elements that a change of
+     * the text patches (see `textEditor`).
+     */
+    fun text(signals: Signals, field: Field): String {
+        val text = when (field) {
+            Field.QUERY -> colours.query(signals.query, readOnly = !signals.editing)
+            Field.EDITOR -> colours.module(signals.moduleName, signals.editor, readOnly = false)
+            Field.INPUT, Field.DATA -> colours.json(field, if (field == Field.INPUT) signals.input else signals.data, readOnly = false)
+            Field.MODULE_NAME -> throw IllegalArgumentException("the module name has no colours")
+        }
+        // The two elements, without the div that holds them.
+        return createHTML(prettyPrint = false).div {
+            colours(components, text)
+            errors(components, text)
+        }.removePrefix("<div>").removeSuffix("</div>")
     }
 
     companion object {

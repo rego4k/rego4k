@@ -22,7 +22,10 @@ class Parts internal constructor(private val components: DebuggerComponents, pri
     fun FlowContent.tabs() = with(components) { tabs(page.tabs) }
 
     /** The code view in a replay, or the editors while the page edits. */
-    fun FlowContent.source() = with(components) { page.code?.let { code(it) } ?: editors() }
+    fun FlowContent.source() = with(components) {
+        page.code?.let { code(it) }
+        page.editors?.let { editors(it) }
+    }
 
     fun FlowContent.step() = with(components) { step(page.step) }
 

@@ -237,6 +237,7 @@ rego4k.debugger             `main`: it starts the debugger with the builtins of 
 ├── server                  `Debugger`: the actions of the page, with typed lenses, OpenAPI and the Datastar client
 ├── pages                   `Pages`: the page from the signals and a replay, as models of its parts
 ├── components              `DebuggerComponents`: the HTML of each part, and `DefaultComponents` with its stylesheet
+├── colours                 `Colours`: the tokens and the parse errors of the Rego and the JSON in the editors
 ├── models                  The typed models of the parts of the page, with their actions and fields
 ├── signals                 `Signals`: all the state of the page, as Datastar signals, and their JSON
 ├── replays                 `Replay`: an evaluation to a step, with the recorded provided values and impure calls

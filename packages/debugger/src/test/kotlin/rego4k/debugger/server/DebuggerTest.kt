@@ -94,6 +94,19 @@ class DebuggerTest {
     }
 
     @Test
+    fun `a change of a text patches only its colours and its errors, not the signals`() {
+        val response = debugger(Request(POST, "/api/texts/editor").body(writeSignals(Signals.EXAMPLE.copy(editor = "package app\nallow if {"))))
+        assertEquals(OK, response.status)
+        val events = response.datastarEvents()
+        assertEquals(emptyList<PatchSignals>(), events.filterIsInstance<PatchSignals>())
+        val html = events.filterIsInstance<PatchElements>().single().elements.single().value
+        assertTrue(html.startsWith("""<div class="colours" id="colours-editor"""")) { html }
+        assertTrue(html.contains("""<span class="tok-keyword">package</span>""")) { html }
+        assertTrue(html.contains("""id="errors-editor"""") && html.contains("rego_parse_error")) { html }
+        assertEquals(NOT_FOUND, debugger(Request(POST, "/api/texts/moduleName").body(writeSignals(Signals.EXAMPLE))).status)
+    }
+
+    @Test
     fun `signals that are not correct are a bad request`() {
         assertEquals(BAD_REQUEST, debugger(Request(POST, "/api/commands/start").body("{}")).status)
         assertEquals(NOT_FOUND, debugger(Request(POST, "/api/commands/jump").body(writeSignals(Signals.EXAMPLE))).status)
@@ -109,7 +122,7 @@ class DebuggerTest {
         assertEquals(OK, datastar.status)
         assertTrue(datastar.bodyString().startsWith("// Datastar v1.0.5"))
         val openApi = debugger(Request(GET, "/openapi.json")).bodyString()
-        for (path in listOf("/api/commands/{command}", "/api/edit", "/api/tabs/{index}", "/api/modules/add", "/api/modules/remove", "/api/breakpoints/{row}")) {
+        for (path in listOf("/api/commands/{command}", "/api/edit", "/api/texts/{field}", "/api/tabs/{index}", "/api/modules/add", "/api/modules/remove", "/api/breakpoints/{row}")) {
             assertTrue(openApi.contains("\"$path\"")) { "$path is not in $openApi" }
         }
     }

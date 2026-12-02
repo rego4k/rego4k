@@ -1,7 +1,7 @@
 package rego4k.debugger.models
 
-/** The top of the page: the query field ([Field.QUERY]), read-only in a replay ([queryReadOnly]), and the [buttons]. */
-class Toolbar(val queryReadOnly: Boolean, val buttons: List<CommandButton>)
+/** The top of the page: the editor of the [query], read-only in a replay, and the command [buttons]. */
+class Toolbar(val query: EditorText, val buttons: List<CommandButton>)
 
 /**
  * A button that starts its [action]. The [id] is fixed for each command, for example `step_into`. The [title] tells

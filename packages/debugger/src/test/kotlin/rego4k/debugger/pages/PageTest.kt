@@ -117,6 +117,32 @@ class PageTest {
     }
 
     @Test
+    fun `the editors colour the module, the query and the documents, and mark a parse error`() {
+        page.write("package app\n\n# a rule\nallow if input.n > 1\n", "data.app.allow")
+        page.tab("policy.rego")
+        assertEquals(listOf("package", "if"), page.texts("#colours-editor .tok-keyword"))
+        assertEquals(listOf("# a rule"), page.texts("#colours-editor .tok-comment"))
+        assertEquals(listOf("1"), page.texts("#colours-editor .tok-number"))
+        assertEquals(listOf("data", "app", "allow"), page.texts("#colours-query .tok-var"))
+        assertTrue(page.texts("#colours-input .tok-string").contains("\"user\"")) { page.texts("#colours-input .tok-string").toString() }
+        assertEquals(emptyList<String>(), page.texts("#errors-editor .text-error"))
+
+        page.type("editor", "package app\n\nallow if {\n")
+        page.tab("policy.rego")
+        assertEquals(1, page.texts("#colours-editor .tok-error").size)
+        assertTrue(page.text("errors-editor").contains("rego_parse_error")) { page.text("errors-editor") }
+    }
+
+    @Test
+    fun `the page steps through a policy that the editor changed`() {
+        page.write(POLICY.replace("role in data.admins", "role == \"dev\""), "x := data.app.allow")
+        page.tab("policy.rego")
+        page.click("start")
+        page.clickUntil("step_into", "Enter expr policy.rego:7")
+        assertEquals("role == \"dev\"", page.texts("#code .mark").single())
+    }
+
+    @Test
     fun `two modules have a tab each`() {
         page.write(POLICY, "x := data.lib.y")
         page.click("add-module")

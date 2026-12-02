@@ -321,6 +321,10 @@ The modules are:
     for each part, with a typed model of the part. `DefaultComponents` is the default look, with `debugger.css`. The
     server puts the layout in the element `debugger`, and each response replaces it. `on(action)` and `bind(field)`
     write the Datastar attributes, so a custom component cannot break the protocol.
+  - `colours/` and `components/Editors.kt`: each editor is a `textarea` with transparent text over a `pre` with the
+    coloured text. The server colours Rego with `RegoTokens` of core, and JSON with `jsonTokens`, and marks the parse
+    errors. `POST /api/texts/{field}` (200 ms after the last key) patches only the `pre` and the errors, not the
+    signals, so that it cannot change the text while the user writes.
   - `server/`: an http4k contract with typed lenses (`Lenses.kt`) and `/openapi.json` (OpenAPI 3 with Argo, which has
     no dependencies). Each response is a stream of `datastar-patch-signals` and `datastar-patch-elements`. The server
     serves the Datastar client 1.0.5 (`server/datastar.js`, MIT licence, SHA-256 in `DebuggerTest`).
@@ -456,7 +460,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     The location does not take part in `equals` and `hashCode`, so the compiler can compare terms. `copy` keeps it.
   - An error of an evaluation in a query gives the text of the term, for example `x / 0: eval_builtin_error: ...`.
     A parse error and a compile error give `row:col` in a query (`Location.position`), as in OPA.
-- `parser/`: The parser4k grammar. `grammar/` has `RegoParser` (the entry points), `Grammar`, `Lexical.kt` and `Annotations.kt`.
+- `parser/`: The parser4k grammar. `grammar/` has `RegoParser` (the entry points), `RegoTokens` (the tokens of any text, for editors), `Grammar`, `Lexical.kt` and `Annotations.kt`.
   - `parser/`, `parser/terms/` and `parser/exprkinds/` have the same structure as the AST packages. The parser for an
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
     because each of them reads more than one AST class that starts in the same way.

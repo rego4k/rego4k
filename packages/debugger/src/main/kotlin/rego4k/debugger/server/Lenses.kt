@@ -6,6 +6,7 @@ import org.http4k.lens.Path
 import org.http4k.lens.datastarEvents
 import org.http4k.lens.int
 import org.http4k.lens.string
+import rego4k.debugger.models.Field
 import rego4k.debugger.models.pathName
 import rego4k.debugger.replays.Command
 import rego4k.debugger.signals.Signals
@@ -29,6 +30,15 @@ internal val command = Path.map(
 
 /** The index of a tab in the path: a module, or -1 for the query. */
 internal val tab = Path.int().of("index", "The index of a module, or ${Signals.QUERY_TAB} for the query")
+
+/** The fields with colours. */
+private val COLOURED = listOf(Field.QUERY, Field.EDITOR, Field.INPUT, Field.DATA)
+
+/** A field with colours in the path, for example `editor`: the query, the module of the editor, the input or the data. */
+internal val text = Path.map(
+    { name -> COLOURED.firstOrNull { it.signal == name } ?: throw IllegalArgumentException("no field $name with colours") },
+    Field::signal,
+).of("field", "The field: ${COLOURED.joinToString(", ") { it.signal }}")
 
 /** The row of a line of the code view in the path, from 1. */
 internal val row = Path.int().of("row", "The line in the source of the tab, from 1")

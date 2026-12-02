@@ -41,7 +41,8 @@ The header has the query and the buttons. Below it, a status line shows the curr
 The left half shows the modules:
 - Before a replay, the module of the tab is a text editor, with a field for its file name. The `+` tab adds a module,
   and the `−` tab removes the module of the editor. Below the module are two editors for the input and the data, as
-  JSON text.
+  JSON text. The editors and the query show the Rego and the JSON in colours, and mark the parse errors with a red
+  wavy line. The messages of the errors are below the editor (see "The editors" below).
 - In a replay, the module of the current step shows as code with line numbers. The line of the step has a yellow
   background, and a box marks the source text of the step. A click on a line number sets or removes a breakpoint,
   which shows as a red dot.
@@ -167,12 +168,33 @@ not correct gets the status 400.
 | `POST /api/tabs/{index}` | Show the source of a tab: a module, or `-1` for the query |
 | `POST /api/modules/add` and `POST /api/modules/remove` | Add a module, or remove the module of the editors |
 | `POST /api/breakpoints/{row}` | Set or remove a breakpoint on a line of the source of the tab |
+| `POST /api/texts/{field}` | Colour the text of an editor (`query`, `editor`, `input` or `data`), and mark its parse errors |
 
 The body of each action is all the signals, as JSON. A module that does not compile, or an input that is not JSON, gives
 a response with the error in the status line. The page then edits again.
 
 The OpenAPI renderer needs an http4k JSON format. The debugger uses `http4k-format-argo`: Argo is one jar with no
 dependencies. Jackson, the usual format, has many modules and a long record of CVEs.
+
+### The editors
+
+The editors of the modules, the query, the input and the data colour their text, with no JavaScript library. Each
+editor is a plain `textarea` over a `pre` with the coloured text (`components/Editors.kt`):
+- The `textarea` and the `pre` have the same font, size, padding and line height. The text of the `textarea` is
+  transparent, and its caret shows. Thus the browser does the editing, the selection, the undo and the paste, and the
+  user sees the coloured text below. A `data-on:scroll` attribute scrolls the `pre` with the `textarea`.
+- The server colours the text (`colours/Colours.kt`). The tokens of Rego come from the scanner of rego4k
+  (`RegoTokens` in core): keywords, strings (also raw strings and the parts of template strings), numbers, comments,
+  vars, operators and punctuation. A small scanner reads the tokens of JSON. Each token is a `span` with a class, for
+  example `tok-keyword`, and `debugger.css` gives the colours, light and dark.
+- The parser of rego4k gives the parse errors, with OPA's messages and positions. The span at the position of an error
+  has the class `tok-error` and the message as its title. An error at the end of a line marks a space after the line.
+- 200 ms after the last change of a text, `data-on:input__debounce.200ms` posts the signals to `POST /api/texts/{field}`.
+  The response patches only the `pre` and the errors of that editor, not the signals. Thus a response cannot change
+  the text while the user writes. The server keeps no state for this either.
+
+For a module of 198 lines (2026-12-02, load 0.8), one round trip of `POST /api/texts/editor` took 1.9 ms (the median of
+100), with a response of 47 KB. The browser posts it 200 ms after the last key.
 
 ### The output document
 
@@ -191,7 +213,7 @@ To give the debugger another look, give it other components. A subclass of `Defa
 ```kotlin
 class PlainButtons : DefaultComponents() {
     override fun FlowContent.toolbar(toolbar: Toolbar) {
-        input { id = "query"; bind(Field.QUERY) }
+        textEditor(this@PlainButtons, toolbar.query)
         for (command in toolbar.buttons) {
             button(classes = "my-button") { id = command.id; disabled = !command.enabled; on(command.action); +command.label }
         }
@@ -207,6 +229,9 @@ The components cannot break the protocol by mistake:
 - An element starts an action only with `on(action)`, and a field gets its value only with `bind(field)`. The models
   give the actions and the fields, and only the server makes an action. Thus each action has a route.
 - The layout places the parts (`Parts`). Each part calls the function of its component with its model.
+- An editor of Rego or JSON is a `textEditor(components, text)`. It makes the `textarea` and the elements that a
+  change of the text patches. The components give only the coloured text (`colouredText`) and the errors
+  (`textErrors`).
 
 `ComponentsTest` steps through a policy with other components.
 
@@ -253,18 +278,23 @@ The title of the Input panel tells which case it is:
 signals give the same response, also from a second instance of the server, each command replays to its step, the
 editors, a module with an error, a body that is not correct, the OpenAPI description, and the SHA-256 of `datastar.js`.
 
+`ColoursTest` tests the colours of Rego and JSON: template strings with nested expressions and strings, raw strings,
+comments, `#` in strings, numbers with exponents, strings with no end, and the marks of the errors.
+
 `PageTest`, `ReplayTest` and `ComponentsTest` test the page in `DatastarWebDriver` (`http4k-testing-webdriver-datastar`):
 a browser in memory that runs the Datastar attributes of the page and sends each action to the server in the same
 process. They click the buttons and the line numbers, and examine the current line, the mark of the source text, the
 bindings, the highlighted path in the input and the data, the output document, the result, the `Query` tab, the rules
-that the rule index skips, a value that the policy made, and two modules. `ReplayTest` steps through a policy with
+that the rule index skips, a value that the policy made, two modules, the colours of the editors, a parse error, and
+a replay of a module that the editor changed. The driver runs `data-on:input` but not `data-on:input__debounce.200ms`,
+so a test of the page sees the new colours after the next action, and `DebuggerTest` posts to `/api/texts/{field}`. `ReplayTest` steps through a policy with
 `rand.intn` and an in-memory `http.send` (`rego4k-http4k`) to its end, back to the start, and to the end again. The
 steps and the result are the same, and the handler of `http.send` gets one request.
 
 The driver does not run JavaScript, so it cannot test the keys. `BrowserTest` loads the page from the real server in
 a headless browser (`Browser`): the WebKit engine of JavaFX (`WebView`) on Monocle, the headless platform of JavaFX. It
 examines only what the driver cannot: WebKit loads the Datastar client as an ES module, Datastar reads the streamed
-responses of `fetch`, and the keys start the commands. It also writes `build/screenshots/debugger.png`, the source of
+responses of `fetch`, the keys start the commands, and a change of a text patches its colours after the debounce. It also writes `build/screenshots/debugger.png`, the source of
 `screenshot.png`. Gradle gets the jars of JavaFX for the platform of the machine from Maven Central.
 
 ## Dependencies

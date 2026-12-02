@@ -7,7 +7,7 @@ import rego4k.debugger.replays.Command
  * signals and the page. A [key] of the keyboard can also start the action.
  *
  * Only the server makes actions, so that each action has a route. A component gives an action to an element with
- * `on` (see `rego4k.debugger.components`).
+ * `on`, and `textEditor` gives [text] to an editor (see `rego4k.debugger.components`).
  */
 class Action private constructor(val path: String, val key: Key? = null) {
     companion object {
@@ -18,6 +18,7 @@ class Action private constructor(val path: String, val key: Key? = null) {
         const val ADD_MODULE = "/api/modules/add"
         const val REMOVE_MODULE = "/api/modules/remove"
         const val BREAKPOINTS = "/api/breakpoints"
+        const val TEXTS = "/api/texts"
 
         /** The [command], for example `/api/commands/step_into`. */
         fun command(command: Command) = Action("$COMMANDS/${command.pathName}", keys[command])
@@ -33,6 +34,9 @@ class Action private constructor(val path: String, val key: Key? = null) {
 
         /** Removes the module of the editors. */
         val removeModule = Action(REMOVE_MODULE)
+
+        /** Colours the new text of the [field], and marks its errors. */
+        fun text(field: Field) = Action("$TEXTS/${field.signal}")
 
         /** Sets or removes the breakpoint on the line [row] of the source that the code view shows. */
         fun breakpoint(row: Int) = Action("$BREAKPOINTS/$row")

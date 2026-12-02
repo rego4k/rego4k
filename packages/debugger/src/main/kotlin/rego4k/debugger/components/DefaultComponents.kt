@@ -18,12 +18,13 @@ import kotlinx.html.spellCheck
 import kotlinx.html.style
 import kotlinx.html.table
 import kotlinx.html.td
-import kotlinx.html.textArea
 import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.unsafe
 import rego4k.debugger.models.Bindings
 import rego4k.debugger.models.CodeView
+import rego4k.debugger.models.EditorText
+import rego4k.debugger.models.Editors
 import rego4k.debugger.models.Field
 import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
@@ -74,14 +75,9 @@ open class DefaultComponents : DebuggerComponents {
     }
 
     override fun FlowContent.toolbar(toolbar: Toolbar) {
-        label("query") {
-            +"Query "
-            input {
-                id = "query"
-                spellCheck = false
-                readonly = toolbar.queryReadOnly
-                bind(Field.QUERY)
-            }
+        div("query") {
+            span("label") { +"Query" }
+            textEditor(this@DefaultComponents, toolbar.query)
         }
         div("controls") {
             for (command in toolbar.buttons) {
@@ -118,16 +114,36 @@ open class DefaultComponents : DebuggerComponents {
         }
     }
 
-    override fun FlowContent.editors() {
+    override fun FlowContent.editors(editors: Editors) {
         label("name") {
             +"Module "
             input { id = "module-name"; spellCheck = false; bind(Field.MODULE_NAME) }
         }
-        textArea { id = "editor"; spellCheck = false; bind(Field.EDITOR) }
+        div("module") { textEditor(this@DefaultComponents, editors.module) }
         div("documents") {
-            label { +"Input (JSON) "; textArea { id = "input"; spellCheck = false; bind(Field.INPUT) } }
-            label { +"Data (JSON) "; textArea { id = "data"; spellCheck = false; bind(Field.DATA) } }
+            div { span("label") { +"Input (JSON)" }; textEditor(this@DefaultComponents, editors.input) }
+            div { span("label") { +"Data (JSON)" }; textEditor(this@DefaultComponents, editors.data) }
         }
+    }
+
+    /** The spans in a `pre`. A span with an error has the class `tok-error` and the error as its title. */
+    override fun FlowContent.colouredText(text: EditorText) {
+        pre {
+            for (span in text.spans) {
+                val classes = listOfNotNull(span.token?.cssClass, "tok-error".takeIf { span.error != null })
+                if (classes.isEmpty()) +span.text
+                else span(classes.joinToString(" ")) {
+                    span.error?.let { title = it }
+                    +span.text
+                }
+            }
+            // A text that ends with a newline has one more line, so the coloured text keeps the height of the text.
+            +"\n"
+        }
+    }
+
+    override fun FlowContent.textErrors(text: EditorText) {
+        for (error in text.errors) div("text-error") { +error }
     }
 
     override fun FlowContent.code(code: CodeView) {

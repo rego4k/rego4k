@@ -1,12 +1,15 @@
 package rego4k.debugger.pages
 
 import rego4k.builtins.contexts.ZoneData
+import rego4k.debugger.colours.Colours
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Binding
 import rego4k.debugger.models.Bindings
 import rego4k.debugger.models.CodeLine
 import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.CommandButton
+import rego4k.debugger.models.Editors
+import rego4k.debugger.models.Field
 import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
 import rego4k.debugger.models.Messages
@@ -29,16 +32,17 @@ import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 
-/** The models of the parts of the page in the [state]. */
-internal fun pageModel(state: PageState): PageModel {
+/** The models of the parts of the page in the [state], with the [colours] of the editors. */
+internal fun pageModel(state: PageState, colours: Colours): PageModel {
     val replayed = state.replayed
     val snapshot = replayed?.snapshot
     val read = snapshot?.read
     val examined = read?.examined
     return PageModel(
-        toolbar = toolbar(state),
+        toolbar = toolbar(state, colours),
         messages = messages(state),
         tabs = tabs(state.signals),
+        editors = state.signals.takeIf { replayed == null }?.let { editors(it, colours) },
         code = replayed?.let { codeView(state) },
         step = StepPanel(snapshot?.event?.let(::stepText) ?: ""),
         bindings = Bindings(snapshot?.bindings.orEmpty().map { (name, value) -> Binding(name, json(value)) }),
@@ -50,7 +54,7 @@ internal fun pageModel(state: PageState): PageModel {
     )
 }
 
-private fun toolbar(state: PageState): Toolbar {
+private fun toolbar(state: PageState, colours: Colours): Toolbar {
     val replaying = state.replayed != null
     val paused = state.replayed?.snapshot?.status == Status.PAUSED
     fun button(command: Command, label: String, enabled: Boolean): CommandButton {
@@ -59,7 +63,7 @@ private fun toolbar(state: PageState): Toolbar {
         return CommandButton(command.pathName, label, title, action, enabled)
     }
     return Toolbar(
-        queryReadOnly = replaying,
+        query = colours.query(state.signals.query, readOnly = replaying),
         buttons = listOf(
             button(Command.START, "Debug", enabled = true),
             button(Command.STEP_BACK, "Step back", enabled = replaying && state.signals.step > 1),
@@ -71,6 +75,13 @@ private fun toolbar(state: PageState): Toolbar {
         ),
     )
 }
+
+/** The editors of the module of the tab, the input and the data. */
+internal fun editors(signals: Signals, colours: Colours) = Editors(
+    colours.module(signals.moduleName, signals.editor, readOnly = false),
+    colours.json(Field.INPUT, signals.input, readOnly = false),
+    colours.json(Field.DATA, signals.data, readOnly = false),
+)
 
 private fun messages(state: PageState): Messages {
     val snapshot = state.replayed?.snapshot

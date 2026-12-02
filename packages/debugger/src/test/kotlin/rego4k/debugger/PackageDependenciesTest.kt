@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test
  * The module uses only the public API of core:
  * - `Rego` compiles the modules with a `RegoCache` (`caches`), and evaluates the query to a `QueryResult` (`evaluator`).
  *   A tracer (`evaluator.tracers`) gets the steps of the evaluation. `builtins.contexts` gives the impure calls.
+ * - `parser.grammar` gives the tokens of Rego (`RegoTokens`) and parses a query, for the colours of the editors.
  * - The events of the trace hold `values` and source locations (`ast.sources`). `encodings` reads and writes the JSON
  *   of the signals. `errors` holds the errors of the parser, the compiler and the evaluator.
  * - The `main` function uses the builtins of `rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-provided`,
@@ -18,7 +19,8 @@ import org.junit.jupiter.api.Test
  *
  * Inside the module, the packages are layers, from the bottom up: `recordings` (the state of an evaluation from its
  * trace), `replays` (the replay of a query to a step), `signals` (the state of the page), `models` (the typed models of
- * the parts of the page), `components` (the HTML of the parts), `pages` (the page from the signals and a replay),
+ * the parts of the page), `colours` (the tokens and the errors of the editors), `components` (the HTML of the parts),
+ * `pages` (the page from the signals and a replay),
  * `server` (the actions), and the `main` function.
  */
 class PackageDependenciesTest {
@@ -37,7 +39,7 @@ class PackageDependenciesTest {
             .should().onlyDependOnClassesThat(
                 resideOutsideOfPackage("rego4k..").or(
                     resideInAnyPackage(
-                        "rego4k", "rego4k.debugger..", "rego4k.evaluator", "rego4k.evaluator.tracers", "rego4k.values..", "rego4k.ast.sources", "rego4k.caches",
+                        "rego4k", "rego4k.debugger..", "rego4k.evaluator", "rego4k.evaluator.tracers", "rego4k.values..", "rego4k.ast.sources", "rego4k.caches", "rego4k.parser.grammar",
                         "rego4k.encodings..", "rego4k.errors..", "rego4k.builtins..", "rego4k.stdlib", "rego4k.provided", "rego4k.impure", "rego4k.yaml",
                     ),
                 ),
@@ -51,8 +53,9 @@ class PackageDependenciesTest {
         layer("replays", "recordings")
         layer("signals", "replays")
         layer("models", "replays")
+        layer("colours", "models")
         layer("components", "models")
-        layer("pages", "recordings", "replays", "signals", "models", "components")
-        layer("server", "recordings", "replays", "signals", "models", "components", "pages")
+        layer("pages", "recordings", "replays", "signals", "models", "colours", "components")
+        layer("server", "recordings", "replays", "signals", "models", "colours", "components", "pages")
     }
 }

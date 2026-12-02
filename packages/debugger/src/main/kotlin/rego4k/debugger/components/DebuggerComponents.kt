@@ -4,6 +4,8 @@ import kotlinx.html.FlowContent
 import kotlinx.html.HEAD
 import rego4k.debugger.models.Bindings
 import rego4k.debugger.models.CodeView
+import rego4k.debugger.models.EditorText
+import rego4k.debugger.models.Editors
 import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
 import rego4k.debugger.models.Messages
@@ -25,12 +27,14 @@ import rego4k.debugger.models.Trace
  * - An element starts an action only with [on], and a text field gets its value only with [bind]. The models give
  *   the actions ([rego4k.debugger.models.Action]) and the fields ([rego4k.debugger.models.Field]). A component cannot
  *   make an action of its own, so each action has a route of the server.
+ * - An editor of Rego or JSON is a [textEditor]. It has the ids that the response to a change of the text patches.
  * - The page has no state of its own: each request sends all the signals, and the server renders all the page again.
  *   Thus a component shows only its model.
  *
  * ```
  * class Plain : DefaultComponents() {
  *     override fun FlowContent.toolbar(toolbar: Toolbar) {
+ *         textEditor(this@Plain, toolbar.query)
  *         for (button in toolbar.buttons) button(classes = "plain") { id = button.id; on(button.action); +button.label }
  *     }
  * }
@@ -47,7 +51,7 @@ interface DebuggerComponents {
      */
     fun FlowContent.layout(parts: Parts)
 
-    /** The query field and the command buttons. */
+    /** The editor of the query (see [textEditor]) and the command buttons. */
     fun FlowContent.toolbar(toolbar: Toolbar)
 
     /** The status line and the notes. */
@@ -56,8 +60,14 @@ interface DebuggerComponents {
     /** The tabs of the modules and, in a replay, of the query. */
     fun FlowContent.tabs(tabs: Tabs)
 
-    /** The editors of a module, of the input and of the data, before a replay. Bind them to their fields. */
-    fun FlowContent.editors()
+    /** The editors of a module, of the input and of the data, before a replay. Make each one with [textEditor]. */
+    fun FlowContent.editors(editors: Editors)
+
+    /** The coloured spans of the [text] of an editor, in a `pre`, with the marks of the errors. See [textEditor]. */
+    fun FlowContent.colouredText(text: EditorText)
+
+    /** The errors of the [text] of an editor, below the editor. */
+    fun FlowContent.textErrors(text: EditorText)
 
     /** The source of the active tab in a replay, with the line numbers, the breakpoints and the current step. */
     fun FlowContent.code(code: CodeView)
