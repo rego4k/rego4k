@@ -38,7 +38,9 @@ import rego4k.debugger.signals.writeSignals
  * state. Each action gets all the signals of the page (see [Signals]), and its response patches the signals and the
  * page. Thus any instance of the server can answer any request, and the server can scale horizontally.
  *
- * - `GET /` is the page with the example. `GET /datastar.js` is the Datastar client 1.0.5.
+ * - `GET /` is the page with the example (see [page]). `GET /datastar.js` is the Datastar client 1.0.5.
+ * - The page sends each action to a path relative to its own. Thus an application can serve the debugger below a path,
+ *   for example `/debugger/`, if it removes the path from each request.
  * - `POST /api/commands/{command}`: start a replay, or continue it (see [rego4k.debugger.replays.Command]).
  * - `POST /api/edit`, `POST /api/tabs/{index}`, `POST /api/modules/add`, `POST /api/modules/remove` and
  *   `POST /api/breakpoints/{row}`: the other actions of the page (see [Action]).
@@ -92,12 +94,19 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
     }
 
     private val routes = routes(
-        "/" bind GET to { Response(OK).header("Content-Type", "text/html; charset=utf-8").body(pages.document(PageState(Signals.EXAMPLE, null, null))) },
+        "/" bind GET to { page(Signals.EXAMPLE) },
         "/datastar.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(DATASTAR) },
         actions,
     )
 
     override fun invoke(request: Request) = routes(request)
+
+    /**
+     * The page with the [signals], for example from [Signals.of]. An application gives it at the path of the debugger,
+     * to start the debugger with its own modules, query and documents.
+     */
+    fun page(signals: Signals): Response =
+        Response(OK).header("Content-Type", "text/html; charset=utf-8").body(pages.document(PageState(signals, null, null)))
 
     /** The response of an action: the signals and the element of the layout in the [state]. */
     private fun respond(state: PageState): Response = Response(OK).with(

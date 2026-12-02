@@ -35,6 +35,11 @@ Debugger(rego).asServer(SunHttp(8181)).start()
 Make one `Rego` when the application starts, and use it for all the requests. Each step compiles the modules again, and
 the cache makes a compile of the same modules free.
 
+The page sends each action to a path relative to its own URL, for example `api/edit`. Thus an application can serve
+the debugger below a path, for example `/debugger/`. It removes the path from each request, and gives the rest to
+`Debugger`. The URL of the page must end with `/`. `Debugger.page(Signals.of(modules, query, input, data))` is the
+page with the modules, the query and the documents of the application.
+
 ## The screen
 
 The header has the query and the buttons. Below it, a status line shows the current step, for example

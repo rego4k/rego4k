@@ -50,14 +50,21 @@ data class Signals(
         /** The [tab] of the query. Only a replay shows it. */
         const val QUERY_TAB = -1
 
-        /** The signals of a new page: a policy with the rules `allow` and `deny`, an input, the data and a query. */
-        val EXAMPLE: Signals = ModuleSource("policy.rego", EXAMPLE_POLICY).let { module ->
-            Signals(
-                modules = listOf(module), tab = 0, editor = module.text, moduleName = module.name, query = "data.app",
-                input = """{"user": {"roles": ["dev", "admin"]}, "items": [{"id": "a", "price": 5}, {"id": "b", "price": 500}]}""",
-                data = """{"admins": ["admin"]}""", breakpoints = emptySet(), step = 0, recorded = null,
-            )
+        /**
+         * The signals of a new page with the [modules], the [query], and the [input] and the [data] as JSON text. The
+         * page edits the first module. If there is no module, the editors are empty.
+         */
+        fun of(modules: List<ModuleSource>, query: String, input: String, data: String): Signals {
+            val module = modules.firstOrNull() ?: ModuleSource("", "")
+            return Signals(modules, 0, module.text, module.name, query, input, data, breakpoints = emptySet(), step = 0, recorded = null)
         }
+
+        /** The signals of a new page: a policy with the rules `allow` and `deny`, an input, the data and a query. */
+        val EXAMPLE: Signals = of(
+            listOf(ModuleSource("policy.rego", EXAMPLE_POLICY)), "data.app",
+            """{"user": {"roles": ["dev", "admin"]}, "items": [{"id": "a", "price": 5}, {"id": "b", "price": 500}]}""",
+            """{"admins": ["admin"]}""",
+        )
     }
 }
 

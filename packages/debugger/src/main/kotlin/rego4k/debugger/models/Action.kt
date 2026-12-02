@@ -4,23 +4,24 @@ import rego4k.debugger.replays.Command
 
 /**
  * A request of the page to the server: a Datastar `@post` to [path], with all the signals. The response patches the
- * signals and the page. A [key] of the keyboard can also start the action.
+ * signals and the page. A [key] of the keyboard can also start the action. The [path] is relative to the page, for
+ * example `api/edit`. Thus the debugger works below any path of an application, for example `/debugger/`.
  *
  * Only the server makes actions, so that each action has a route. A component gives an action to an element with
  * `on`, and `textEditor` gives [text] to an editor (see `rego4k.debugger.components`).
  */
 class Action private constructor(val path: String, val key: Key? = null) {
     companion object {
-        /** The paths of the routes of the actions. */
-        const val COMMANDS = "/api/commands"
-        const val EDIT = "/api/edit"
-        const val TABS = "/api/tabs"
-        const val ADD_MODULE = "/api/modules/add"
-        const val REMOVE_MODULE = "/api/modules/remove"
-        const val BREAKPOINTS = "/api/breakpoints"
-        const val TEXTS = "/api/texts"
+        /** The paths of the routes of the actions, relative to the page. */
+        const val COMMANDS = "api/commands"
+        const val EDIT = "api/edit"
+        const val TABS = "api/tabs"
+        const val ADD_MODULE = "api/modules/add"
+        const val REMOVE_MODULE = "api/modules/remove"
+        const val BREAKPOINTS = "api/breakpoints"
+        const val TEXTS = "api/texts"
 
-        /** The [command], for example `/api/commands/step_into`. */
+        /** The [command], for example `api/commands/step_into`. */
         fun command(command: Command) = Action("$COMMANDS/${command.pathName}", keys[command])
 
         /** Goes back to the editors. */
