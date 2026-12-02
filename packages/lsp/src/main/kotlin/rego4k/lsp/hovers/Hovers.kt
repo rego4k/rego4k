@@ -34,10 +34,8 @@ fun hover(occurrence: Occurrence, index: Index, builtins: Builtins): Hover? {
 private fun builtinText(builtin: Builtin): String {
     val type = builtin.type
     val names = type.names
-    val args = type.args.indices.map { names.getOrNull(it) ?: type.args[it].toString() }
     val result = names.getOrNull(type.args.size)
-    val call = "${builtin.name}(${args.joinToString(", ")})"
-    val lines = listOf("```rego", if (result != null) "$result := $call" else call, "```") +
+    val lines = listOf("```rego", signature(builtin), "```") +
         listOfNotNull(builtin.description?.let { "\n$it\n" }) +
         type.args.indices.mapNotNull { i -> names.getOrNull(i)?.let { "- `$it`: `${type.args[i]}`" } } +
         listOfNotNull(type.result?.let { "\nReturns ${result?.let { "`$it`: " }.orEmpty()}`$it`" })

@@ -23,6 +23,9 @@ class Workspace(private val rego: Rego) {
     private val onDisk = HashMap<String, String>()
     private val open = HashMap<String, String>()
     private val parsed = HashMap<String, ParsedFile>()
+
+    /** The last parse of each file that gave a module, by URI. */
+    private val lastParsed = HashMap<String, ParsedFile>()
     private var files: List<ParsedFile>? = null
 
     /** Reads each `.rego` file below [folder]. It does not read the directories whose names start with `.`, for example `.git`. */
@@ -62,18 +65,31 @@ class Workspace(private val rego: Rego) {
         if (key in onDisk) readFile(key) else files = null
     }
 
-    /** The text of the file at [uri], or null if the workspace does not have the file. */
-    fun file(uri: String): SourceFile? = files().firstOrNull { it.source.uri == normalizedUri(uri) }?.source
-
     /**
      * Each file of the workspace, parsed. The list is the same object until a file changes. A file keeps its parse
      * while its text does not change.
      */
     @Synchronized
     fun files(): List<ParsedFile> = files ?: (onDisk + open).map { (uri, text) ->
-        parsed[uri]?.takeIf { it.source.text == text } ?: ParsedFile.parse(SourceFile(uri, text), rego).also { parsed[uri] = it }
+        parsed[uri]?.takeIf { it.source.text == text } ?: ParsedFile.parse(SourceFile(uri, text), rego).also {
+            parsed[uri] = it
+            if (it.module != null) lastParsed[uri] = it
+        }
     }.also { list ->
-        parsed.keys.retainAll(list.map { it.source.uri }.toSet())
+        val uris = list.map { it.source.uri }.toSet()
+        parsed.keys.retainAll(uris)
+        lastParsed.keys.retainAll(uris)
         files = list
     }
+
+    /**
+     * Each file of the workspace, as [files] gives it, but with the last parse that gave a module for a file that does not
+     * parse now. A file that never parsed has its parse error. While the editor changes a file, the file often does not parse.
+     */
+    @Synchronized
+    fun lastParsedFiles(): List<ParsedFile> = files().map { lastParsed[it.source.uri] ?: it }
+
+    /** The file at [uri], or null if the workspace does not have it. */
+    @Synchronized
+    fun file(uri: String): ParsedFile? = files().firstOrNull { it.source.uri == normalizedUri(uri) }
 }

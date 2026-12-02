@@ -1,5 +1,6 @@
 package rego4k.lsp
 
+import org.eclipse.lsp4j.CompletionOptions
 import org.eclipse.lsp4j.DidChangeWatchedFilesRegistrationOptions
 import org.eclipse.lsp4j.FileSystemWatcher
 import org.eclipse.lsp4j.InitializeParams
@@ -36,7 +37,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A language server for Rego v1 files. It gives the diagnostics of the parser and the compiler, the definitions and the
- * references of names, hovers, and the outline of a file.
+ * references of names, hovers, the outline of a file, and completions.
  *
  * The server knows the [builtins] of the engine, for the compile and for the hovers. After a change, it waits for the
  * time [debounce] without changes before it compiles the workspace and publishes the diagnostics. [onExit] runs when the
@@ -79,6 +80,7 @@ class RegoLanguageServer(
             setHoverProvider(true)
             setDocumentSymbolProvider(true)
             setDocumentFormattingProvider(true)
+            completionProvider = CompletionOptions(false, listOf("."))
         }
         diagnose()
         return CompletableFuture.completedFuture(InitializeResult(capabilities, ServerInfo("rego4k")))
@@ -103,10 +105,16 @@ class RegoLanguageServer(
     override fun getWorkspaceService(): WorkspaceService = workspaceService
 
     /** The index of the files of the workspace now. The server makes it again only after a file changes. */
+    internal fun index(): Index = indexOf(workspace.files())
+
+    /** The index of the last parse of each file that gave a module, for the completions (see `Workspace.lastParsedFiles`). */
+    internal fun lastParsedIndex(): Index = indexOf(workspace.lastParsedFiles())
+
+    /** The index of [files]. If all the files parse, [index] and [lastParsedIndex] have the same files, so they share the index. */
     @Synchronized
-    internal fun index(): Index {
-        val files = workspace.files()
-        indexed?.let { (indexedFiles, index) -> if (indexedFiles === files) return index }
+    private fun indexOf(files: List<ParsedFile>): Index {
+        // Two lists are equal if they have the same ParsedFile objects in the same order.
+        indexed?.let { (indexedFiles, index) -> if (indexedFiles == files) return index }
         return Index(files, builtins).also { indexed = files to it }
     }
 

@@ -11,9 +11,9 @@ import rego4k.values.Str
  * The names that the rules of one module can use without a declaration, as in OPA: `data`, `input`, the [imports], and
  * the first name of the head of each rule of the package, in each module of the package ([ruleNames]).
  */
-internal class Globals(val packagePath: List<String>, private val ruleNames: Set<String>, imports: List<Import>, val builtins: Builtins) {
+internal class Globals(val packagePath: List<String>, val ruleNames: Set<String>, imports: List<Import>, val builtins: Builtins) {
     /** The imports of `data` and `input`. The imports of `future` and `rego` do not give names. */
-    private val imports = imports.filter { (it.path.head as? Var)?.name in setOf("data", "input") }
+    val imports = imports.filter { (it.path.head as? Var)?.name in setOf("data", "input") }
 
     /** The data path that the global [name] refers to, or null if the name is not a global with a data path. */
     fun dataPath(name: String): List<String>? {

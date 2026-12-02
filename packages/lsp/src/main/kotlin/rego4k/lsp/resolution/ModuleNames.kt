@@ -12,7 +12,8 @@ import rego4k.lsp.workspaces.SourceFile
 import rego4k.values.Str
 
 /**
- * The names of one [module]: the [definitions] of its package and its rules, and the [occurrences] of all its names.
+ * The names of one [module]: the [definitions] of its package and its rules, the [occurrences] of all its names, and the
+ * [scopes] of its local vars.
  *
  * ```rego
  * package app.authz               # app: data.app, authz: data.app.authz (a declaration)
@@ -22,9 +23,12 @@ import rego4k.values.Str
  * }
  * ```
  */
-internal class ModuleNames(private val file: SourceFile, module: Module, globals: Globals) {
+internal class ModuleNames(val file: SourceFile, module: Module, val globals: Globals) {
     val definitions = mutableListOf<Definition>()
     val occurrences = mutableListOf<Occurrence>()
+
+    /** The scopes of the local vars of each rule. */
+    val scopes = mutableListOf<Scope>()
 
     init {
         val pkg = path(module.pkg, listOf("data"), declaration = true)
@@ -50,7 +54,9 @@ internal class ModuleNames(private val file: SourceFile, module: Module, globals
             val head = path(rule.head.ref, globals.packagePath, declaration = true)
             occurrences += head
             head.lastOrNull()?.let { definitions += Definition.Rule(file, rule, rulePath, it.range) }
-            occurrences += RuleOccurrences(file, globals, rule, moreBodies, rulePath).occurrences
+            val ruleOccurrences = RuleOccurrences(file, globals, rule, moreBodies, rulePath)
+            occurrences += ruleOccurrences.occurrences
+            scopes += ruleOccurrences.scopes
         }
     }
 

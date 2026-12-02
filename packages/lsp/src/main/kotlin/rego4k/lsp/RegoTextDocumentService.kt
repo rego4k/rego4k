@@ -1,5 +1,8 @@
 package rego4k.lsp
 
+import org.eclipse.lsp4j.CompletionItem
+import org.eclipse.lsp4j.CompletionList
+import org.eclipse.lsp4j.CompletionParams
 import org.eclipse.lsp4j.DefinitionParams
 import org.eclipse.lsp4j.DidChangeTextDocumentParams
 import org.eclipse.lsp4j.DidCloseTextDocumentParams
@@ -18,6 +21,7 @@ import org.eclipse.lsp4j.TextEdit
 import org.eclipse.lsp4j.jsonrpc.messages.Either
 import org.eclipse.lsp4j.services.TextDocumentService
 import rego4k.lsp.formats.formatEdits
+import rego4k.lsp.completions.completions
 import rego4k.lsp.hovers.hover
 import rego4k.lsp.outlines.outline
 import java.util.concurrent.CompletableFuture
@@ -63,10 +67,15 @@ internal class RegoTextDocumentService(private val server: RegoLanguageServer) :
         return completedFuture(index.at(params.textDocument.uri, params.position)?.let { hover(it, index, server.builtins) })
     }
 
+    override fun completion(params: CompletionParams): CompletableFuture<Either<List<CompletionItem>, CompletionList>> {
+        val source = server.workspace.file(params.textDocument.uri)?.source
+        return completedFuture(Either.forLeft(source?.let { completions(it, params.position, server.lastParsedIndex(), server.builtins) }.orEmpty()))
+    }
+
     override fun documentSymbol(params: DocumentSymbolParams): CompletableFuture<List<Either<SymbolInformation, DocumentSymbol>>> =
         completedFuture(outline(server.index().definitionsIn(params.textDocument.uri)).map { Either.forRight(it) })
 
     /** Formats the whole document as `opa fmt` does. The options of the editor do not change the text of OPA. */
     override fun formatting(params: DocumentFormattingParams): CompletableFuture<List<TextEdit>> =
-        completedFuture(server.workspace.file(params.textDocument.uri)?.let(::formatEdits).orEmpty())
+        completedFuture(server.workspace.file(params.textDocument.uri)?.source?.let(::formatEdits).orEmpty())
 }

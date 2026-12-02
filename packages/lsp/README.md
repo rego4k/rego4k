@@ -36,6 +36,24 @@ an LSP client can use it. It uses the parser and the compiler of rego4k, so its 
     all the bodies. Regal groups the rules by name: it gives one entry to `p`, with a child entry for each rule of `p`.
     Thus Regal also does not give a body an entry next to the rules. An entry for each body next to the rules would
     have a range inside the range of the first entry.
+- **Completion.** The items depend on the ref before the cursor. The character `.` starts a completion.
+  - A name gets the keywords of Rego v1, `data` and `input`, the local vars at the cursor, the rules of the package in
+    each module of the package, the imports, and the builtins. The names of OPA's internal builtins start with `internal.`,
+    and the server does not give them. A builtin has its signature as its detail, and its description as its documentation.
+  - A ref through `data.` or through an import gets the rules, the packages and the paths above rules below its path.
+    For example, `data.lib.` gives the rules and the packages below `data.lib`, and `r.` gives the rules of `data.lib.roles`
+    with `import data.lib.roles as r`. The server also completes `import data.` in this way.
+  - The name of a builtin namespace with a dot gets the builtins of the namespace, for example `time.` gives `now_ns`.
+  - A ref after a local var, a number, a call or `input` gets no items, because the server does not know the value.
+  - The kinds of the items: `Keyword` for a keyword, `Module` for `data`, `input`, a package, an import and a path above
+    rules, `Field` for a rule, `Function` for a function and a builtin, and `Variable` for a local var.
+  - The detail of a builtin is its signature, with OPA's names of the args, as the hover shows it. The detail of a rule
+    is its kind and its data path, for example `multi-value rule data.lib.admins`.
+  - The local vars at the cursor are the vars of the rule statement and of each comprehension and `every` that hold
+    the cursor. The vars of all the bodies and the `else` branches of a rule are in the scope of the rule statement.
+  - While the editor changes a document, the document often does not parse. Thus the server reads the ref before the
+    cursor from the text now, and it takes the package, the imports and the local vars from the last parse of the
+    document that succeeded. The other files also have their last parse that succeeded.
 
 - **Formatting** of a whole document (`textDocument/formatting`), with the formatter of `rego4k-formatter`. The text
   is the text of `opa fmt`, byte for byte. The options of the editor, for example the size of a tab, do not change it.
@@ -120,17 +138,20 @@ The packages are layers, from the bottom up:
   `RuleOccurrences` finds each name in a rule and resolves it to a `Target`: a data path, a local var of a `Scope`, or a builtin.
 - `indexes`: `Index` holds the names of all the modules, and answers the requests for definitions and references.
 - `diagnostics`: the errors of the parser and the compiler as LSP diagnostics, and the `Debouncer`.
-- `hovers` and `outlines`: the hovers and the document symbols.
+- `keywords`: the keywords of Rego v1.
+- `hovers` and `outlines`: the hovers and the document symbols. `signature` gives the signature of a builtin.
+- `completions`: the completion items at a position. They use the signatures of the hovers.
 - `formats`: the edit that formats a document.
 - `rego4k.lsp`: the server (`RegoLanguageServer`), its services, and `main`.
 
 ## Tests
 
 The tests start the server and an lsp4j client in the same process, connected by pipes (`sessions/LspSession.kt`).
-- `DiagnosticsTest`, `NavigationTest`, `HoversTest`, `OutlineTest` and `FormattingTest` examine each feature on small workspaces.
+- `DiagnosticsTest`, `NavigationTest`, `HoversTest`, `OutlineTest`, `CompletionsTest` and `FormattingTest` examine each
+  feature on small workspaces.
 - `OpaModulesTest` opens the modules of each case of OPA's conformance suite as a workspace. Each case must have no
-  diagnostics, because each module compiles in OPA. The test sends a definition, a references and a hover request at
-  the start of each word, and asks for the outline of each module. No request may fail.
+  diagnostics, because each module compiles in OPA. The test sends a definition, a references, a hover and a completion
+  request at the start of each word, and asks for the outline of each module. No request may fail.
 - `FileUrisTest` opens a file of the workspace folder with a different form of its URI. The workspace must have the file one time.
 - `LongInputsTest` runs the steps of the requests on a module with chains of 20000 operators, on a stack of 512 KB and
   in a time limit of 5 s. The walk over the names of a rule (`RuleOccurrences`) is deep-recursive, so a deep term does
@@ -138,6 +159,8 @@ The tests start the server and an lsp4j client in the same process, connected by
 
 ## Limits
 
-- The server does not complete code or rename names.
+- The server does not rename names.
+- The server does not complete the keys of `input` or of a local var. It does not know when the cursor is in a comment or
+  in a string, so it also completes there.
 - The server does not resolve the names in `input`, and it does not know the base data documents.
 - A file that is not in a workspace folder becomes a part of the workspace when the editor opens it.

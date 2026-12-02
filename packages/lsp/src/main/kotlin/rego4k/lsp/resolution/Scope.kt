@@ -1,5 +1,7 @@
 package rego4k.lsp.resolution
 
+import org.eclipse.lsp4j.Range
+
 /**
  * A scope of local vars: the args of a rule, the head of a rule, a rule body, the body of a comprehension or the body
  * of `every`. The [parent] is the scope around it. Two scopes are equal only if they are the same object.
@@ -13,8 +15,11 @@ package rego4k.lsp.resolution
  * The vars of the head of a rule are vars of each body of the rule, for example `x` in `p contains x if { x := 1 } { x := 2 }`.
  * Thus a body ([isRuleBody]) declares a var of the head in the head scope, its [parent]. A var that only the body has
  * stays in the body.
+ *
+ * The [range] is the source of the scope: the rule statement for the args, the head and the bodies of a rule, or the
+ * comprehension or the `every` expression for a nested scope.
  */
-internal class Scope(private val parent: Scope?, private val isRuleBody: Boolean = false) {
+internal class Scope(private val parent: Scope?, val range: Range, private val isRuleBody: Boolean = false) {
     /** The names that the scope declares: with `:=`, with `some`, as args, or as the key and the value of `every`. */
     private val declared = HashSet<String>()
 
@@ -22,6 +27,9 @@ internal class Scope(private val parent: Scope?, private val isRuleBody: Boolean
     val occurring = HashSet<String>()
 
     private val localVars = HashMap<String, Target.LocalVar>()
+
+    /** The names of the local vars of this scope, not of a nested scope. */
+    val localVarNames: Set<String> get() = localVars.keys
 
     /** Declares the var [name] in this scope, or in the head scope if this scope is a rule body and the head has the var. */
     fun declare(name: String) {

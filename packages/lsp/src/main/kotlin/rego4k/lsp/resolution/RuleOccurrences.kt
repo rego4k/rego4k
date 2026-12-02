@@ -1,5 +1,6 @@
 package rego4k.lsp.resolution
 
+import org.eclipse.lsp4j.Range
 import rego4k.ast.Body
 import rego4k.ast.Expr
 import rego4k.ast.Rule
@@ -10,6 +11,7 @@ import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.sources.Location
 import rego4k.ast.terms.ArrayCompr
 import rego4k.ast.terms.ArrayTerm
 import rego4k.ast.terms.Call
@@ -54,6 +56,9 @@ internal class RuleOccurrences(
     private val declarations: MutableSet<Var> = Collections.newSetFromMap(IdentityHashMap())
     private val found = mutableListOf<Occurrence>()
 
+    /** Each scope of the rule. */
+    val scopes = mutableListOf<Scope>()
+
     /**
      * The walk of an expression in its scope. The walks of the expressions and of the terms are deep-recursive, so a deep
      * term, for example a chain of 20000 operators, does not overflow the stack. The two walks come before `init`,
@@ -73,7 +78,7 @@ internal class RuleOccurrences(
             }
             is Every -> {
                 walkTerm.callRecursive(kind.domain to scope)
-                val inner = Scope(scope)
+                val inner = nested(scope, e.location)
                 listOfNotNull(kind.key, kind.value).forEach { declare(it, inner); walkTerm.callRecursive(it to inner) }
                 kind.body.forEach { callRecursive(it to inner) }
             }
@@ -108,9 +113,9 @@ internal class RuleOccurrences(
             is ArrayTerm -> t.items.forEach { callRecursive(it to scope) }
             is SetTerm -> t.items.forEach { callRecursive(it to scope) }
             is ObjectTerm -> t.entries.forEach { (k, v) -> callRecursive(k to scope); callRecursive(v to scope) }
-            is ArrayCompr -> Scope(scope).let { inner -> callRecursive(t.head to inner); t.body.forEach { walkExpr.callRecursive(it to inner) } }
-            is SetCompr -> Scope(scope).let { inner -> callRecursive(t.head to inner); t.body.forEach { walkExpr.callRecursive(it to inner) } }
-            is ObjectCompr -> Scope(scope).let { inner ->
+            is ArrayCompr -> nested(scope, t.location).let { inner -> callRecursive(t.head to inner); t.body.forEach { walkExpr.callRecursive(it to inner) } }
+            is SetCompr -> nested(scope, t.location).let { inner -> callRecursive(t.head to inner); t.body.forEach { walkExpr.callRecursive(it to inner) } }
+            is ObjectCompr -> nested(scope, t.location).let { inner ->
                 callRecursive(t.key to inner)
                 callRecursive(t.value to inner)
                 t.body.forEach { walkExpr.callRecursive(it to inner) }
@@ -124,15 +129,16 @@ internal class RuleOccurrences(
     val occurrences: List<Occurrence>
 
     init {
-        val args = Scope(null)
+        val ruleRange = file.range(rule.span!!)
+        val args = scope(null, ruleRange)
         rule.head.args?.forEach { declare(it, args); term(it, args) }
-        val headScope = Scope(args)
+        val headScope = scope(args, ruleRange)
         rule.head.ref.path.forEach { term(it, headScope) }
         listOfNotNull(rule.head.key, rule.head.value).forEach { term(it, headScope) }
         if (rule is Rule.Defined) {
-            (listOf(rule.body) + moreBodies).forEach { body(it, Scope(headScope, isRuleBody = true)) }
+            (listOf(rule.body) + moreBodies).forEach { body(it, scope(headScope, ruleRange, isRuleBody = true)) }
             generateSequence(rule.elseRule) { it.elseRule }.forEach { branch ->
-                val branchScope = Scope(args)
+                val branchScope = scope(args, ruleRange)
                 branch.location?.let { found += Occurrence(file.uri, file.range(it), Target.DataPath(path), declaration = false) }
                 branch.head.value?.let { term(it, branchScope) }
                 body(branch.body, branchScope)
@@ -146,6 +152,11 @@ internal class RuleOccurrences(
             .toSet()
         occurrences = found.map { if (it in firsts) it.copy(declaration = true) else it }
     }
+
+    private fun scope(parent: Scope?, range: Range, isRuleBody: Boolean = false) = Scope(parent, range, isRuleBody).also { scopes += it }
+
+    /** The scope of a comprehension or of `every` at [location] in [parent]. */
+    private fun nested(parent: Scope, location: Location?) = scope(parent, location?.let(file::range) ?: parent.range)
 
     private fun body(body: Body, scope: Scope) = body.forEach { walkExpr(it to scope) }
 

@@ -27,6 +27,9 @@ class Index(files: List<ParsedFile>, builtins: Builtins) {
     /** The definitions of the package and of the rules of each file, by URI, in the order of the source. */
     private val byUri: Map<String, List<Definition>>
 
+    /** The names of each file, by URI. */
+    private val namesByUri: Map<String, ModuleNames>
+
     init {
         val modules = files.mapNotNull { file -> file.module?.let { file.source to it } }
         val packagePaths = modules.associate { (source, module) -> source.uri to listOf("data") + staticPath(module.pkg)!! }
@@ -40,7 +43,18 @@ class Index(files: List<ParsedFile>, builtins: Builtins) {
         byPath = names.flatMap { it.definitions }.groupBy { it.path }
         byUri = names.flatMap { it.definitions }.groupBy { it.file.uri }
         occurrences = names.flatMap { it.occurrences }.groupBy { it.uri }
+        namesByUri = names.associateBy { it.file.uri }
     }
+
+    /** The globals of the file at [uri], or null if the file does not parse. */
+    internal fun globals(uri: String): Globals? = namesByUri[normalizedUri(uri)]?.globals
+
+    /**
+     * The names of the local vars in the scopes that hold [position] in the file at [uri]. The scope of the args, of the
+     * head and of the bodies of a rule is the rule statement. Thus a var of one body is also a var at a position in another body.
+     */
+    fun localVarsAt(uri: String, position: Position): Set<String> =
+        namesByUri[normalizedUri(uri)]?.scopes.orEmpty().filter { it.range.contains(position) }.flatMap { it.localVarNames }.toSet()
 
     /** The definitions of the package and of the rules of the file at [uri], in the order of the source. */
     fun definitionsIn(uri: String): List<Definition> = byUri[normalizedUri(uri)].orEmpty()
@@ -57,7 +71,7 @@ class Index(files: List<ParsedFile>, builtins: Builtins) {
      * - for a builtin, none.
      */
     fun definitions(target: Target): List<Location> = when (target) {
-        is Target.LocalVar -> occurrences.values.flatten().filter { it.target == target && it.declaration }.map { Location(it.uri, it.range) }
+        is Target.LocalVar -> occurrencesOf(target).filter { it.declaration }.map { Location(it.uri, it.range) }
         is Target.BuiltinFunction -> emptyList()
         is Target.DataPath -> dataDefinitions(target.keys).map { Location(it.file.uri, it.nameRange) }.distinct()
     }
@@ -66,11 +80,18 @@ class Index(files: List<ParsedFile>, builtins: Builtins) {
     fun dataDefinitions(keys: List<String>): List<Definition> =
         byPath[keys]
             ?: keys.indices.reversed().firstNotNullOfOrNull { size -> byPath[keys.take(size)]?.filterIsInstance<Definition.Rule>()?.ifEmpty { null } }
-            ?: byPath.filterKeys { it.size > keys.size && it.take(keys.size) == keys }.values.flatten()
+            ?: definitionsUnder(keys)
+
+    /** The definitions of the rules and the packages whose data paths start with [keys], also those with the path [keys]. */
+    fun definitionsUnder(keys: List<String>): List<Definition> =
+        byPath.filterKeys { it.size >= keys.size && it.subList(0, keys.size) == keys }.values.flatten()
 
     /** Each occurrence of [target] in the workspace. If [includeDeclarations] is false, only the occurrences that do not declare it. */
     fun references(target: Target, includeDeclarations: Boolean): List<Location> =
-        occurrences.values.flatten().filter { it.target == target && (includeDeclarations || !it.declaration) }.map { Location(it.uri, it.range) }.distinct()
+        occurrencesOf(target).filter { includeDeclarations || !it.declaration }.map { Location(it.uri, it.range) }.distinct()
+
+    /** Each occurrence of [target] in the workspace, with its declarations. */
+    fun occurrencesOf(target: Target): List<Occurrence> = occurrences.values.flatten().filter { it.target == target }
 
     private fun Range.contains(p: Position) = !p.before(start) && !end.before(p)
 

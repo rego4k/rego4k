@@ -25,6 +25,13 @@ class SourceFile(val uri: String, val text: String) {
         return Position(line, offset - lineStarts[line])
     }
 
+    /** The offset in [text] of [position]. A position after the end of its line is the end of the line. */
+    fun offset(position: Position): Int {
+        val lineStart = lineStarts.getOrElse(position.line) { return text.length }
+        val lineEnd = lineStarts.getOrNull(position.line + 1)?.minus(1) ?: text.length
+        return minOf(lineStart + position.character, lineEnd)
+    }
+
     /** The range of the text of [span]. */
     fun range(span: Span): Range = Range(position(span.start), position(span.end))
 

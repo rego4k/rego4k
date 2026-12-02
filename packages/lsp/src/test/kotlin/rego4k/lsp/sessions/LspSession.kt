@@ -1,6 +1,8 @@
 package rego4k.lsp.sessions
 
 import org.eclipse.lsp4j.ClientCapabilities
+import org.eclipse.lsp4j.CompletionItem
+import org.eclipse.lsp4j.CompletionParams
 import org.eclipse.lsp4j.DefinitionParams
 import org.eclipse.lsp4j.Diagnostic
 import org.eclipse.lsp4j.DidChangeTextDocumentParams
@@ -150,6 +152,8 @@ class LspSession(folder: Path? = null, debounce: Duration = 10.milliseconds) : A
 
     fun formatting(uri: String): List<TextEdit> =
         server.textDocumentService.formatting(DocumentFormattingParams(TextDocumentIdentifier(uri), FormattingOptions(4, true))).get(10, TimeUnit.SECONDS)
+    fun completion(uri: String, position: Position): List<CompletionItem> =
+        server.textDocumentService.completion(CompletionParams(TextDocumentIdentifier(uri), position)).get(10, TimeUnit.SECONDS).left
 
     override fun close() {
         server.shutdown().get(10, TimeUnit.SECONDS)
