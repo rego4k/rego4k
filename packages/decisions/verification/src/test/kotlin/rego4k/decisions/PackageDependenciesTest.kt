@@ -11,8 +11,9 @@ class PackageDependenciesTest {
     /**
      * The packages of the module are layers. From the bottom up, the layers are these:
      * - `errors`: `DecisionException`.
-     * - `envelopes` and `statements`: the DSSE envelope, and the in-toto Statement. They do not know decisions.
-     * - `decisions`: the decision, the signer and the verifier.
+     * - `envelopes`, `statements` and `certificates`: the DSSE envelope, the in-toto Statement, and the certificate
+     *   chain of a key. They do not know decisions.
+     * - `decisions`: the decision, the trust and the verifier.
      */
     @Test
     fun `the packages of the module are layers`() {
@@ -20,10 +21,12 @@ class PackageDependenciesTest {
             .layer("decisions").definedBy("rego4k.decisions")
             .layer("envelopes").definedBy("rego4k.decisions.envelopes..")
             .layer("statements").definedBy("rego4k.decisions.statements..")
+            .layer("certificates").definedBy("rego4k.decisions.certificates..")
             .layer("errors").definedBy("rego4k.decisions.errors..")
             .whereLayer("decisions").mayNotBeAccessedByAnyLayer()
             .whereLayer("envelopes").mayOnlyAccessLayers("errors")
             .whereLayer("statements").mayOnlyAccessLayers("errors")
+            .whereLayer("certificates").mayOnlyAccessLayers("errors")
             .whereLayer("errors").mayNotAccessAnyLayer()
             .check(module)
     }

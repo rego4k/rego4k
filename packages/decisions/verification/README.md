@@ -7,15 +7,24 @@ input and the data. It does not evaluate Rego. [`rego4k-decisions-signing`](../s
 ## Contents
 
 - `DecisionVerifier` checks the signature of a signed decision, and gives the `Decision`.
+- `Trust` is what a verifier trusts: `Trust.Authorities` (the certificates of authorities) or `Trust.Keys` (keys by key ID).
 - `Decision` holds the facts of a decision. `Query.Entrypoint` (the value of a rule, for example `authz/allow`) and
   `Query.Text` (a Rego query) are the queries.
 - `Key` is a key that signs or verifies decisions. `Sha256` is a digest.
-- `envelopes/`: the DSSE envelope. `statements/`: the in-toto Statement. `errors/`: `DecisionException`.
+- `envelopes/`: the DSSE envelope. `statements/`: the in-toto Statement. `certificates/`: `CertificateChain`, the
+  certificate chain of a key and its check. `errors/`: `DecisionException`.
 
 ```kotlin
-val verifier = DecisionVerifier(mapOf("decisions-2026" to Key(File("public_key.pem").readText(), SignatureAlgorithm.ES256)))
-val decision = verifier.verify(envelope)          // the signature
+val verifier = DecisionVerifier(Trust.Authorities(File("authority.pem").readText(), SignatureAlgorithm.ES256))
+val decision = verifier.verify(envelope)          // the chain and the signature
 if (decision.output == Bool.TRUE) accept()
+```
+
+The same in Java:
+
+```java
+DecisionVerifier verifier = new DecisionVerifier(new Trust.Authorities(Files.readString(Path.of("authority.pem")), SignatureAlgorithm.ES256));
+Decision decision = verifier.verify(envelope);    // throws a DecisionException if the decision does not verify
 ```
 
 To evaluate the query again, use `Decision.reproduce` of `rego4k-decisions-signing`. It needs the bundle, the input and
@@ -54,8 +63,58 @@ statement is the input. The predicate is the decision:
 - `calledImpureBuiltin`: true if the query called an impure builtin (see "A query result can be reproduced" in the
   [README](../../../README.md)). Nobody can reproduce such an output.
 
-The envelope names the key with its `keyid`. The verifier finds the key by this ID. The key can be a PEM public key, a
-certificate or a private key, or the secret of an `HS*` algorithm.
+## The trust of a verifier
+
+A verifier trusts the certificates of authorities, or keys by key ID.
+
+**`Trust.Authorities`**: the PEM certificates of one or more authorities, roots or intermediates, and the algorithm of
+the signatures. The verifier needs only the certificate of the authority, not the key of each signer. Each signature
+of the envelope holds the certificate chain of its key in the field `x5c`. The verifier does these steps:
+1. It examines the leaf certificate (the first of the chain). Its key usage, if it has one, must have
+   `digitalSignature`. Its extended key usage, if it has one, must have `codeSigning`, as cosign requires. Thus a
+   certificate of a TLS server cannot sign a decision.
+2. The JDK builds a certification path (PKIX, RFC 5280) from the leaf to a trusted authority, with the certificates of
+   the chain. The time of validity is the timestamp of the decision: each certificate of the path must be valid at
+   that time. Each authority in the path must be a CA that can sign certificates. The verifier does not examine
+   revocation.
+3. The public key of the leaf, with the algorithm, verifies the signature.
+
+The timestamp is a fact that the signer signs. Thus a verifier trusts the signer for the time. A leaf that expired
+still verifies a decision with an earlier timestamp. A key that leaked can sign a decision with an earlier timestamp.
+To prove the time, a third party must record it, for example a timestamp authority or the Rekor log of Sigstore.
+rego4k does not do this.
+
+An `HS*` algorithm cannot be the algorithm of an authority, because a certificate holds a public key, not a secret.
+
+**`Trust.Keys`**: the keys by key ID. The envelope names the key with its `keyid`. The verifier finds the key by this
+ID. The key can be a PEM public key, a certificate or a private key, or the secret of an `HS*` algorithm. The verifier
+does not examine a certificate chain.
+
+## The certificate chain in the envelope
+
+DSSE has no field for a certificate, and the in-toto Statement is about the subject, not about the signer. We compared
+these places for the chain:
+- **A field of the signature.** The JWS header `x5c` (RFC 7515) holds the chain of the key that signed: the DER form of
+  each certificate in standard base64, the certificate of the key first. A DSSE signature with the same field `x5c`
+  keeps the chain next to the signature that it is for. DSSE tools ignore a field that they do not know.
+- **A Sigstore bundle.** It holds the DSSE envelope and the certificate (`verificationMaterial`). It is a different
+  file format, and cosign v2 reads it only with `--new-bundle-format`. It also expects a Sigstore log entry or a
+  timestamp.
+- **The statement.** The chain would then be part of the signed bytes. The chain does not need a signature: a verifier
+  checks it against the authority.
+
+We chose the field `x5c` of the signature. The envelope stays a plain DSSE envelope, with the same name and the same
+form as in a JWS. cosign v2.5.3 ignores the field. It verifies a signed decision with the certificate and the chain
+in files (`CosignTest` in `rego4k-decisions-signing`):
+
+```sh
+cosign verify-blob-attestation --certificate leaf.pem --certificate-chain intermediate-and-root.pem \
+  --certificate-identity https://decisions.example.com --certificate-oidc-issuer-regexp '.*' \
+  --insecure-ignore-sct=true --insecure-ignore-tlog=true \
+  --signature decision.json --type https://github.com/savagematt/rego4k/decision/v1 input.json
+```
+
+cosign needs a chain that ends with the root. `Trust.Authorities` can also trust an intermediate.
 
 ## Why DSSE and in-toto, not a JWS
 
@@ -72,7 +131,7 @@ We compared three formats:
 We chose the in-toto Statement in a DSSE envelope. A team can verify and store decisions with the tools that it uses
 for its other attestations. The format is as simple as a JWS. It uses the same keys and the same 13 algorithms as bundle
 signing (`rego4k-signing`). One difference: an ECDSA signature has the DER form of DSSE tools, not the JWS form.
-cosign v2 verifies a signed decision (`CosignTest` in `rego4k-decisions-signing`, with `COSIGN_BIN`):
+cosign v2 verifies a signed decision with a key (`CosignTest` in `rego4k-decisions-signing`, with `COSIGN_BIN`):
 
 ```sh
 cosign verify-blob-attestation --key public_key.pem --signature decision.json \

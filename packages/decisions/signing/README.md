@@ -7,7 +7,8 @@ evaluate the query again and compare the output.
 
 ## Contents
 
-- `DecisionSigner` evaluates a query of the policy in a bundle, and signs the decision with a `Key`.
+- `DecisionSigner` evaluates a query of the policy in a bundle, and signs the decision with a `SigningKey`.
+- `SigningKey` is the private `Key`, its key ID, and the certificate chain of its public key.
 - `Decision.reproduce` evaluates the query again at the timestamp of the decision, and compares the output.
 - `SignedDecision` holds a decision and the DSSE envelope that signs it.
 
@@ -17,16 +18,22 @@ val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
 val data = bundle.data(rego)
 
 // The service that decides
-val signer = DecisionSigner(bundle, rego, "decisions-2026", Key(File("private_key.pem").readText(), SignatureAlgorithm.ES256))
+val key = SigningKey("decisions-2026", Key(File("leaf.key").readText(), SignatureAlgorithm.ES256), File("chain.pem").readText())
+val signer = DecisionSigner(bundle, rego, key)
 val signed = signer.sign(Query.Entrypoint("authz/allow"), input, data)
 if (signed.decision.output == Bool.TRUE) allow()
 auditLog.write(signed.envelope)
 
 // The auditor
-val verifier = DecisionVerifier(mapOf("decisions-2026" to Key(File("public_key.pem").readText(), SignatureAlgorithm.ES256)))
-val decision = verifier.verify(envelope)          // the signature
+val verifier = DecisionVerifier(Trust.Authorities(File("root.pem").readText(), SignatureAlgorithm.ES256))
+val decision = verifier.verify(envelope)          // the certificate chain and the signature
 decision.reproduce(bundle, rego, input, data)     // the output, if the auditor has the bundle, the input and the data
 ```
+
+`chain.pem` holds the certificate of the key first, then the certificates of the intermediate authorities. The root
+can be left out. Each signature holds the chain (`x5c`), so that a verifier needs only the certificate of an authority.
+If the first certificate does not have the public key of the key, `SigningKey` throws a `DecisionException`. Give
+`null` for no chain. Then a verifier needs the public key (`Trust.Keys`).
 
 The format of a signed decision is in the [README of `rego4k-decisions-verification`](../verification/README.md).
 

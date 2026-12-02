@@ -40,15 +40,15 @@ class DecisionTest {
     private val data = bundle.data(rego)
     private val alice = Obj.of("user" to Str("alice"))
     private val keys = TestKeys.of(SignatureAlgorithm.ES256)
-    private val signer = DecisionSigner(bundle, rego, "decisions", keys.signing)
-    private val verifier = DecisionVerifier(mapOf("decisions" to keys.verification))
+    private val signer = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null))
+    private val verifier = DecisionVerifier(Trust.Keys(mapOf("decisions" to keys.verification)))
 
     @ParameterizedTest
     @EnumSource(SignatureAlgorithm::class)
     fun `signs and verifies a decision with each algorithm of bundle signing`(algorithm: SignatureAlgorithm) {
         val keys = TestKeys.of(algorithm)
-        val signed = DecisionSigner(bundle, rego, "k", keys.signing).sign(Query.Entrypoint("authz/allow"), alice, data)
-        val decision = DecisionVerifier(mapOf("k" to keys.verification)).verify(signed.envelope)
+        val signed = DecisionSigner(bundle, rego, SigningKey("k", keys.signing, null)).sign(Query.Entrypoint("authz/allow"), alice, data)
+        val decision = DecisionVerifier(Trust.Keys(mapOf("k" to keys.verification))).verify(signed.envelope)
         assertEquals(signed.decision, decision)
         assertEquals(Bool.TRUE, decision.output)
         decision.reproduce(bundle, rego, alice, data)
@@ -82,9 +82,12 @@ class DecisionTest {
     fun `a decision with an other key or an unknown key ID fails the verification`() {
         val signed = signer.sign(Query.Entrypoint("authz/allow"), alice, data)
         val other = TestKeys.of(SignatureAlgorithm.ES256).verification
-        for (keys in listOf(mapOf("decisions" to other), mapOf("other" to keys.verification))) {
-            val e = assertThrows<DecisionException> { DecisionVerifier(keys).verify(signed.envelope) }
-            assertEquals("no signature of the envelope verifies with a key of the verifier", e.message)
+        val cases = mapOf(
+            mapOf("decisions" to other) to "no signature of the envelope verifies: the signature does not verify with the key decisions",
+            mapOf("other" to keys.verification) to "no signature of the envelope verifies: the verifier has no key with the key ID decisions",
+        )
+        for ((keys, message) in cases) {
+            assertEquals(message, assertThrows<DecisionException> { DecisionVerifier(Trust.Keys(keys)).verify(signed.envelope) }.message)
         }
     }
 
@@ -108,7 +111,7 @@ class DecisionTest {
         )
         for (change in changes) {
             val e = assertThrows<DecisionException> { verifier.verify(changed(signed, change)) }
-            assertEquals("no signature of the envelope verifies with a key of the verifier", e.message)
+            assertEquals("no signature of the envelope verifies: the signature does not verify with the key decisions", e.message)
         }
         val input = Envelope.parse(signed.envelope).let { e ->
             val statement = String(e.payload).replace(signed.decision.input.hex, Sha256.of(Obj.of("user" to Str("bob"))).hex)
@@ -145,7 +148,7 @@ class DecisionTest {
         assertEquals(true, decision.calledImpureBuiltin)
         val e = assertThrows<DecisionException> { decision.reproduce(bundle, rego, alice, data) }
         assertEquals("the query called an impure builtin, so its output cannot be reproduced", e.message)
-        val pure = DecisionSigner(bundle, rego, "decisions", keys.signing, pure = true)
+        val pure = DecisionSigner(bundle, rego, SigningKey("decisions", keys.signing, null), pure = true)
         val refused = assertThrows<DecisionException> { pure.sign(Query.Entrypoint("authz/ticket"), alice, data) }
         assertEquals("the query called an impure builtin, and a pure signer does not sign its decision", refused.message)
         assertEquals(false, pure.sign(Query.Entrypoint("authz/allow"), alice, data).decision.calledImpureBuiltin)

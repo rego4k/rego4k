@@ -184,8 +184,9 @@ SHA-256 of the input and of the data, the query or the entrypoint, the version o
 an impure builtin:
 
 ```kotlin
-val signed = DecisionSigner(bundle, rego, "decisions-2026", Key(privateKey, SignatureAlgorithm.ES256)).sign(Query.Entrypoint("authz/allow"), input, data)
-val decision = DecisionVerifier(mapOf("decisions-2026" to Key(publicKey, SignatureAlgorithm.ES256))).verify(signed.envelope)
+val key = SigningKey("decisions-2026", Key(privateKey, SignatureAlgorithm.ES256), certificateChain)
+val signed = DecisionSigner(bundle, rego, key).sign(Query.Entrypoint("authz/allow"), input, data)
+val decision = DecisionVerifier(Trust.Authorities(authorityCertificate, SignatureAlgorithm.ES256)).verify(signed.envelope)
 decision.reproduce(bundle, rego, input, data)      // evaluates the query again at the timestamp of the decision
 ```
 
@@ -196,7 +197,9 @@ We compared a JWS (as in bundle signing), a DSSE envelope, and an in-toto Statem
 in-toto Statement in a DSSE envelope. It is the format of software attestations, so a team can verify and store
 decisions with the tools that it uses for its other attestations. For example, cosign verifies a signed decision with
 its public key, and checks the digest of the input. DSSE has no algorithm field to trust, and it signs the payload with
-its type. The envelope names the key with `keyid`. Only the output of a pure query can be reproduced. A
+its type. The envelope names the key with `keyid`, and each signature holds the certificate chain of its key (`x5c`,
+as in a JWS). Thus a verifier needs only the certificate of an authority that it trusts. It checks the chain at the
+timestamp of the decision. Only the output of a pure query can be reproduced. A
 `DecisionSigner` with `pure = true` does not sign an impure decision, and `Decision.reproduce` refuses one. See the
 READMEs of [`rego4k-decisions-signing`](packages/decisions/signing/README.md) and
 [`rego4k-decisions-verification`](packages/decisions/verification/README.md). A system that only receives decisions

@@ -5,30 +5,37 @@ import rego4k.decisions.errors.DecisionException
 import rego4k.decisions.statements.Statement
 
 /**
- * Verifies signed decisions with the [keys], by key ID. To verify a decision:
+ * Verifies signed decisions with what it [trust]s: keys by key ID, or the certificates of authorities. To verify a decision:
  * 1. [verify] checks the signature of the envelope, and gives the decision.
- * 2. If the verifier has the policy, the input and the data, `Decision.reproduce` (`rego4k-decisions-signing`) evaluates the query again at the
- *    timestamp of the decision, and compares the output.
+ * 2. If the verifier has the policy, the input and the data, `Decision.reproduce` (`rego4k-decisions-signing`)
+ *    evaluates the query again at the timestamp of the decision, and compares the output.
  *
  * ```
- * val verifier = DecisionVerifier(mapOf("decisions-2026" to Key(File("public_key.pem").readText(), SignatureAlgorithm.ES256)))
+ * val verifier = DecisionVerifier(Trust.Authorities(File("authority.pem").readText(), SignatureAlgorithm.ES256))
  * val decision = verifier.verify(envelope)
- * decision.reproduce(bundle, Rego(Builtins.stdlib), input, bundle.data(rego))
+ * if (decision.output == Bool.TRUE && decision.principal == expected) accept()
  * ```
  */
-class DecisionVerifier(private val keys: Map<String, Key>) {
+class DecisionVerifier(private val trust: Trust) {
     /**
      * The decision in the DSSE [envelope]. The envelope must have the payload type of an in-toto Statement, and a
-     * signature that one of the [keys] verifies. The key ID of the signature selects the key. If not, this function
-     * throws a [DecisionException].
+     * signature that the [trust] verifies at the timestamp of the decision. If not, this function throws a
+     * [DecisionException] with the reason for each signature.
      */
     fun verify(envelope: String): Decision {
         val parsed = Envelope.parse(envelope)
         if (parsed.payloadType != Statement.PAYLOAD_TYPE) throw DecisionException("the payload type is not ${Statement.PAYLOAD_TYPE}")
+        if (parsed.signatures.isEmpty()) throw DecisionException("the envelope has no signature")
+        val decision = Decision.of(Statement.parse(String(parsed.payload)))
         val signed = parsed.pae()
-        if (parsed.signatures.none { keys[it.keyId]?.verifies(signed, it.sig) == true }) {
-            throw DecisionException("no signature of the envelope verifies with a key of the verifier")
+        val reasons = parsed.signatures.map { signature ->
+            try {
+                trust.verify(signature, signed, decision.timestamp)
+                return decision
+            } catch (e: DecisionException) {
+                e.message
+            }
         }
-        return Decision.of(Statement.parse(String(parsed.payload)))
+        throw DecisionException("no signature of the envelope verifies: ${reasons.joinToString("; ")}")
     }
 }

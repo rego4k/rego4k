@@ -175,7 +175,14 @@ The modules are:
   - The convention plugin `decisions` writes the version of the build into `REGO4K_VERSION` (a generated source file).
   - `CosignTest` runs only if `COSIGN_BIN` names a cosign v2 binary. cosign v3 reads only Sigstore bundles. cosign
     v2.5.3 verified the RS256, ES256 and EdDSA decisions, and rejected an other input.
-  - Not done: the certificate chain (`x5c`) or a thumbprint in the envelope, and the Sigstore bundle format of cosign v3.
+  - Each signature of the envelope holds the certificate chain of its key in the field `x5c` (the form of the JWS
+    header). `Trust.Authorities` checks the chain with the PKIX `CertPathBuilder` of the JDK at the timestamp of the
+    decision, and the key usage of the leaf (`digitalSignature`, and `codeSigning` if it has an extended key usage).
+    `Trust.Keys` finds a key by `keyid`. `SigningKey` holds the key, the key ID and the chain.
+  - The test certificates are next to `CertificateChainTest`, with `make-certificates.sh` (openssl 3.5). They have
+    fixed dates: the leaf is valid from 2026 to 2036. The tests use fixed timestamps.
+  - cosign v2.5.3 verifies a decision with `--certificate` and `--certificate-chain`, and ignores `x5c`.
+  - Not done: the Sigstore bundle format of cosign v3, and a timestamp from a third party.
 - `packages/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
   the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.
   - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing`. They throw a `SigningException`.
