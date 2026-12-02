@@ -584,11 +584,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       continues at the token of the error (`Grammar.keepError`). After it, no failure goes further.
     - A template string gives only the first error of its expression (`Grammar.firstError`), as OPA does.
     - `Grammar.speculative` forgets the failures of a form that OPA tries and does not keep, for example braces after
-      `if` that do not hold a set, or `, v in xs` after a term.
+      `if` that do not hold a set, `, v in xs` after a term, or a block `{ ... }` without `and` or `or` after it.
+      As in OPA, the next `_` then gets the name that it had before the try.
   - `ParseModuleMessagesTest` mutates each module of the conformance suite one time, and compares the message of
-    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (51 of 2513 modules). The
+    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (46 of 2513 modules). The
     test needs the opa binary. On 14520 sources (the modules and queries of the suite, and 12000 mutations of them),
-    rego4k gives OPA's message for 14266 (98.3%). The largest groups of differences that remain:
+    rego4k gives OPA's message for 14296 (98.5%). The largest groups of differences that remain:
     - The notes of sets and calls ("non-terminated set", `expected "," or ")"`) in some places.
     - After a recorded error, OPA stops at the next statement that is not a rule, and gives no error for it.
       rego4k continues, and can give one more error.

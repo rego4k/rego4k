@@ -89,9 +89,12 @@ private val Grammar.negatedOperand: Parser<Expr> by parser { Parser { input -> g
 private fun Grammar.groupOrTermExpr(blockOnly: Boolean, groups: Boolean): Parser<Expr> = Parser { input ->
     val c = input.value.getOrNull(input.offset)
     if (groups && c == '{') {
-        inOrder(char('{'), space, body, space, token("}")).parse(input)?.let { block ->
-            val (_, _, body, _, _) = block.payload
-            if (blockOnly || followedByLogicOperator(block.nextInput)) return@Parser Output(Expr(Block(body), location = location(input.offset, block.nextInput.offset)), block.nextInput)
+        val braces = inOrder(char('{'), space, body, space, token("}"))
+        // As in OPA, if no `and` or `or` comes after the first operand, the parse forgets the failures of the try of a block.
+        val block = if (blockOnly) braces.parse(input) else speculative { braces.parse(input)?.takeIf { followedByLogicOperator(it.nextInput) } }
+        block?.let {
+            val (_, _, body, _, _) = it.payload
+            return@Parser Output(Expr(Block(body), location = location(input.offset, it.nextInput.offset)), it.nextInput)
         }
     }
     termExpr.parse(input)?.let { return@Parser Output(Expr(TermExpr(it.payload), location = location(input.offset, it.nextInput.offset)), it.nextInput) }
