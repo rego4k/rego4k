@@ -44,6 +44,38 @@ server.asServer(SunHttp(8181)).start()
 val application = hostFilter.then(routes("/home" bind GET to home, Mount("/tools/policies/opa", server).route))
 ```
 
+## In a host application
+
+The modules can run inside a larger application that does more than Rego. The application supplies the bundles, the
+`Rego`, the authentication and the layout of its pages, and chooses the paths. This application serves OPA's API
+below `/admin/policies/opa`, and the debugger below `/admin/policies/debug` inside its own admin layout:
+
+```kotlin
+val bundles = HostedBundles(rego, { Bundle.read(Path.of("bundle")) })
+val opa = DecisionServer(Filter.NoOp, listOf(OpaApi.module(bundles)))
+val debugger = Debugger(rego, catalog = myCatalog, frame = DebuggerFrame { debugger ->
+    head { title("Admin: policies"); link(rel = "stylesheet", href = "/assets/admin.css"); debugger.head(this) }
+    body {
+        nav { a("/admin") { +"Admin" } }
+        ol("breadcrumbs") { li { a("/admin") { +"Admin" } }; li { +"Debug" } }
+        main { debugger.content(this) }
+    }
+})
+val application = adminLogin.then(
+    routes(
+        "/admin" bind GET to adminHome,
+        Mount("/admin/policies/opa", opa).route,
+        Mount("/admin/policies/debug", debugger).route,
+    ),
+)
+```
+
+- `myCatalog` is a `BundleCatalog` of the application: its bundles, with their modules, data files and example inputs.
+  `ServerCatalog` of `rego4k-server-debugger` is the catalog of a `HostedBundles`.
+- `DebuggerFrame` writes the page around the debugger. Each action of the debugger patches only its own elements, so
+  the navigation and the breadcrumbs stay. See the [README of the debugger](debugger/README.md#put-it-in-your-application).
+- `Mount` removes the prefix from each request. The modules and the debugger use no absolute URLs and no global state.
+
 ## Choose the modules
 
 Choose the modules with the dependencies of the application:

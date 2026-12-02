@@ -26,6 +26,7 @@ import org.http4k.routing.routes
 import rego4k.Rego
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.DebuggerComponents
+import rego4k.debugger.components.DebuggerFrame
 import rego4k.debugger.components.Part
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.components.DefaultComponents
@@ -51,8 +52,9 @@ import rego4k.debugger.signals.writeSignals
  * - `POST /api/steps/{step}`: show a step of the replay, for example the step of a line of the trace.
  * - `POST /api/bundles/{name}`: open a bundle of the catalog. `POST /api/examples/{index}`: copy an example input into
  *   the input.
- * - The page sends each action to a path relative to its own. Thus an application can serve the debugger below a path,
- *   for example `/debugger/`, if it removes the path from each request.
+ * - The page sends each action, its scripts and its description to paths relative to its own. Thus a host application
+ *   can serve the debugger below any path, for example `/admin/policies/debug/`, if it removes the path from each
+ *   request (see `Mount` of `rego4k-server-core`).
  * - `POST /api/commands/{command}`: start a replay, or continue it (see [rego4k.debugger.replays.Command]).
  * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/files/add`,
  *   `POST /api/files/remove` and `POST /api/breakpoints/{row}`: the other actions of the page (see [Action]).
@@ -64,10 +66,17 @@ import rego4k.debugger.signals.writeSignals
  * The [rego] compiles the modules at each action. Give it a `RegoCache`, so that it compiles the same modules only one
  * time. The [components] render the page (see [DebuggerComponents]). The [catalog] gives the bundles of the application
  * that the page can open, for example the bundles of a decision server. Without a catalog, the page shows no bundles.
+ * The [frame] writes the document around the debugger, for example the navigation of a host application (see
+ * [DebuggerFrame]).
  */
-class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents(), catalog: BundleCatalog? = null) : HttpHandler {
+class Debugger(
+    rego: Rego,
+    components: DebuggerComponents = DefaultComponents(),
+    catalog: BundleCatalog? = null,
+    frame: DebuggerFrame = DebuggerFrame.DEFAULT,
+) : HttpHandler {
     private val requests = Requests(rego, catalog)
-    private val pages = Pages(components, Colours(rego), catalog)
+    private val pages = Pages(components, Colours(rego), catalog, frame)
 
     private val actions = contract {
         renderer = OpenApi3(
