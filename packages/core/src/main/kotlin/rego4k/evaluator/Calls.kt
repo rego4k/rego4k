@@ -116,7 +116,8 @@ private suspend fun Evaluator.callBuiltin(name: String, args: List<Value>, call:
             is Builtin.Provided -> builtin.impl(ctx.query.builtinContext, args)
             is Builtin.Impure -> {
                 ctx.query.calledImpureBuiltin = true
-                builtin.impl(ctx.query.builtinContext, args)
+                val context = ctx.query.builtinContext
+                context.impureCalls.call(builtin, args) { builtin.impl(context, args) }
             }
         }
     } catch (e: BuiltinHalt) {

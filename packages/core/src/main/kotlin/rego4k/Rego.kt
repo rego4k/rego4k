@@ -3,6 +3,7 @@ package rego4k
 import rego4k.ast.Module
 import rego4k.builtins.*
 import rego4k.builtins.contexts.BuiltinContext
+import rego4k.builtins.contexts.ImpureCalls
 import rego4k.caches.CachedPolicy
 import rego4k.caches.CanonicalForm
 import rego4k.caches.RegoCache
@@ -200,7 +201,8 @@ class Rego(
              * Evaluates the query at [timestamp], with the [localZone] and the [runtime], and returns the solutions with
              * the facts that a reader needs to reproduce them: the provided values that the query read, and whether the
              * query called an impure builtin. To reproduce a result, evaluate the query again with the same input, data
-             * and provided values. The [tracer] gets each step of the evaluation.
+             * and provided values. The [tracer] gets each step of the evaluation. [impureCalls] makes each call of an
+             * impure builtin (see [ImpureCalls]), for example from a record of the calls of an earlier evaluation.
              */
             fun result(
                 input: Value? = null,
@@ -210,9 +212,10 @@ class Rego(
                 localZone: ZoneId = this@Rego.localZone,
                 runtime: Value = this@Rego.runtime,
                 tracer: Tracer? = null,
+                impureCalls: ImpureCalls = ImpureCalls.LIVE,
             ): QueryResult {
                 cached?.used()
-                val context = BuiltinContext(builtins, timestamp, localZone, runtime)
+                val context = BuiltinContext(builtins, timestamp, localZone, runtime, impureCalls)
                 return Evaluator(compiled, builtins, data, ruleIndexes, tracer).query(query, input, context, strictBuiltinErrors)
             }
         }

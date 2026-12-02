@@ -12,8 +12,14 @@ import java.time.ZoneId
  * and the location of the call. The engine makes one context for each query. A pure builtin gets the same context as
  * a [PureBuiltinContext], and a provided builtin gets it as a [ProvidedBuiltinContext].
  */
-class BuiltinContext internal constructor(builtins: Builtins, time: Instant, localZone: ZoneId, runtime: Value) :
-    ProvidedBuiltinContext(builtins, time, localZone, runtime) {
+class BuiltinContext internal constructor(
+    builtins: Builtins,
+    time: Instant,
+    localZone: ZoneId,
+    runtime: Value,
+    /** Makes each call of an impure builtin in the query. */
+    internal val impureCalls: ImpureCalls,
+) : ProvidedBuiltinContext(builtins, time, localZone, runtime) {
     /** A memo for builtins that must return the same value for the same args in one query, for example `rand.intn`. */
     val memo: MutableMap<Any, Value> = HashMap()
 

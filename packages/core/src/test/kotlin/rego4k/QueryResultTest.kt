@@ -100,4 +100,17 @@ class QueryResultTest {
         assertEquals(ProvidedValues(earlier, ZoneData.version, ZoneId.of("Asia/Tokyo"), Obj.EMPTY), again.provided)
         assertEquals(listOf(mapOf("x" to Arr(listOf(Num(earlier.epochSecond), Str("Asia/Tokyo"), Obj.EMPTY)))), again.solutions)
     }
+
+    @Test
+    fun `the impure calls of a query can come from a record, with no call of the builtin`() {
+        val prepared = policy.prepare("x := [dice(), dice()]")
+        val record = ArrayList<List<Value>>()
+        val live = prepared.result(impureCalls = { builtin, _, call -> call().also { record += it; assertEquals("dice", builtin.name) } })
+        assertEquals(listOf(listOf(Num(4)), listOf(Num(4))), record)
+        val replayed = listOf(listOf(Num(1)), listOf(Num(6))).iterator()
+        val replay = prepared.result(impureCalls = { _, _, _ -> replayed.next() })
+        assertEquals(listOf(mapOf("x" to Arr(listOf(Num(4), Num(4))))), live.solutions)
+        assertEquals(listOf(mapOf("x" to Arr(listOf(Num(1), Num(6))))), replay.solutions)
+        assertEquals(true, replay.calledImpureBuiltin)
+    }
 }
