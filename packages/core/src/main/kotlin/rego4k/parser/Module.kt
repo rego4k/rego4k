@@ -47,6 +47,8 @@ import rego4k.parser.grammar.token
  */
 internal fun Grammar.parseModule(context: PureBuiltinContext?): Module {
     val start = space.parse(Input(src, if (src.startsWith('\uFEFF')) 1 else 0))!!.nextInput
+    // As in OPA, the first statement is a statement too, so a keyword at its start cannot be the name of a rule: `package := 1`.
+    checkKeywordRuleName(start.offset, default = false)
     if (keyword("package").parse(start) == null) missingPackage(start.offset)
     var packageSpan: Span? = null
     val pkg = Parser { input ->

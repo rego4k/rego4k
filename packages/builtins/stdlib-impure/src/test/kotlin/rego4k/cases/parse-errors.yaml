@@ -599,3 +599,8 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected identifier token: expected \\n or ; or ] (hint: `import future.keywords.and` for `x and y` expressions)\n\tr := [x | x := 1 and 2]\n\t                 ^\na.rego:2: rego_parse_error: unexpected identifier token: expected rule value term (e.g., r := <VALUE> { ... })\n\tr := [x | x := 1 and 2]\n\t                 ^"
+- note: "parse-errors/package before a rule operator at the start of the module cannot be the name of a rule"
+  query: "x := rego.parse_module(\"a.rego\", \"package= test\\np := 1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: package keyword cannot be used for rule name\n\tpackage= test\n\t^"
