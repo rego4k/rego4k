@@ -18,9 +18,10 @@ import rego4k.parser.body
  * Orders the expressions of a body for safety: an expression comes after the expressions that bind its vars.
  * The evaluator then evaluates the body in order, and each var is bound before an expression reads it.
  *
- * The parts are in this package: `Outputs.kt` (the vars that an expression binds) and `Evaluable.kt`
- * (whether a term can be evaluated with the vars that are bound). [arity] gives the arity of each function,
- * which shows the output argument of a call such as `count(xs, n)`.
+ * The parts are in this package: `Outputs.kt` (the vars that an expression binds), `Unification.kt` (the vars that
+ * a unification binds) and `Evaluable.kt`
+ * (whether a term can be evaluated with the vars that are bound). [arity] gives the arity of each function, which
+ * shows the output argument of a call such as `count(xs, n)`.
  */
 internal class Safety(val arity: (String) -> Int?) {
 
