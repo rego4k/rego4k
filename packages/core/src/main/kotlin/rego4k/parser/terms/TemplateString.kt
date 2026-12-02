@@ -45,6 +45,8 @@ internal val Grammar.templateString: Parser<Term> by parser {
             when {
                 c == close -> { endPart(i); i++; break }
                 c == '\\' && i + 1 < s.length && s[i + 1] == '{' -> { text.append('{'); i += 2 }
+                // A backslash at the end of the source starts no escape sequence: the template string has no end.
+                c == '\\' && !raw && i + 1 == s.length -> throw error(partToken, "non-terminated string")
                 c == '\\' && !raw -> { escapes = true; i = readEscape(s, i + 1, text) }
                 c == '\n' && !raw -> throw error(partToken, "non-terminated string")
                 c == '{' -> {

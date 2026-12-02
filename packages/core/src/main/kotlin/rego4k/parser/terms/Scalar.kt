@@ -91,7 +91,8 @@ private val Grammar.doubleQuoted: Parser<String> by parser {
         var controls = false
         while (i < s.length && s[i] != '"') {
             when (s[i]) {
-                '\\' -> { escapes = true; i = readEscape(s, i + 1, sb) }
+                // A backslash at the end of the source starts no escape sequence: the string has no end.
+                '\\' -> if (i + 1 == s.length) return@Parser fail(input, "string") else { escapes = true; i = readEscape(s, i + 1, sb) }
                 '\n' -> return@Parser fail(input, "string")
                 else -> { if (s[i] < ' ') controls = true; sb.append(s[i++]) }
             }
