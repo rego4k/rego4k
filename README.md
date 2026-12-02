@@ -294,7 +294,62 @@ of the time. The results do not show the performance of large policies. See [ver
 
 ## Verification
 
-rego4k must give the same results as OPA, and it must not get much slower without a decision. These layers examine it:
+Coding agents wrote most of the engine code of rego4k. If you doubt code that an agent wrote, we agree: do not trust
+it because it passes its own tests. Trust it only as far as independent evidence shows. The oracle for each layer
+below is the OPA 1.23.0 binary, or a published specification, not a test that the same agent wrote.
+
+### The layers
+
+1. **OPA's conformance suite.** All 2538 cases of OPA's v1 suite pass, with OPA's expected results and error codes.
+   `check` runs the suite again with a tracer on each evaluation, and again with each case shaken to only its
+   reachable rules and builtins. The results must not change.
+2. **Cases from the OPA binary.** About 2400 more cases in 72 YAML files, in the format of OPA's suite. Each expected
+   result or error comes from a run of the OPA binary, not from rego4k. They cover each fault that the other layers
+   found. `check` also runs them with the RE2 engine.
+3. **Differential fuzzing against the OPA binary.** The fuzzer generates programs from the types of the builtins, with
+   adversarial values, and runs each program in rego4k and in OPA. It also runs each program after transformations
+   that must not change its result: the same program with different line breaks, with the `with` modifiers in the
+   opposite order, in the body of a rule, and with strict builtin errors. It compares the raw JSON, the solutions as
+   a multiset, the error codes and the messages.
+   - The fuzz gate (4500 programs, about 25000 cases) runs before each commit. It fails for a new difference, and also
+     when a known difference disappears. Each of the 32 known differences has a reason: the documented regex engine of
+     `Builtins.stdlib`, the exact arithmetic of rego4k, or a fault in OPA (see [Divergences from OPA](#divergences-from-opa)).
+   - Each night, a run of 50000 programs uses a new seed.
+   - A separate mode (`-Pmode=index`) shows which rules each engine evaluates, to compare the rule index with OPA's.
+4. **Ports compared on many inputs.** When rego4k copies a Go library (for example gqlparser, jwx, `crypto/x509`,
+   `encoding/json` or gojsonschema), the port is compared with the OPA binary on many inputs. For example, about 4000
+   GraphQL schemas, and 193 JSON texts for `json.unmarshal`.
+5. **Old against new.** A large refactor of the parser, the compiler or the evaluator must give the same results as
+   the code before it, on tens of thousands of inputs, including inputs that fail. For example, the trampolined
+   evaluator ran about 68000 fuzz cases on both versions, and the parser changes ran up to 192000 inputs.
+6. **External tools.** OPA loads, runs and verifies the bundles that rego4k writes and signs. cosign verifies the
+   decisions that `rego4k-decisions` signs.
+7. **Long and large inputs.** Tests run bodies of 20000 expressions, chains of 10000 rules, 10000 nested brackets and
+   collections of 100000 elements on a 512 KB stack. A test fails if the time of size n is more than 30 times the time
+   of size n / 10, so a quadratic or exponential step fails it on any machine.
+8. **Mutation testing.** PIT changes the code on purpose and checks that a test finds each change. The survivors show
+   the gaps in the tests.
+9. **Benchmark thresholds.** rego4k must not get much slower than native OPA, measured in the same run.
+10. **Static checks.** `check` fails for a warning of the compiler, a declaration that nothing uses, an unused
+    import, a package with more than 7 files, and a dependency between packages that the layers do not allow
+    (ArchUnit). These keep the code small enough for a person to read.
+
+Each divergence from OPA that is on purpose is in [Divergences from OPA](#divergences-from-opa), with its reason.
+
+### Humans design the API
+
+Agents built the engine: the parser, the compiler, the evaluator and the ports of the builtins. Their correctness
+comes from the layers above. A person designs the API that a user calls, because only a person can judge if an API is
+easy for a person to use. Examples of these decisions:
+- A document is a `Value`, and JSON is only at the edge.
+- A module has the types `RegoFileName` and `RegoFile`, not two strings that a caller can exchange by mistake.
+- Each builtin is `Builtin.Pure` or `Builtin.Impure`, and an application adds sets of builtins with `+`.
+- `RevisionHashTreatment` and `MetadataBlocks` are enums, so each call shows its choice.
+- Package names are plural, and the file system shows the concepts of the domain.
+
+### When the layers run
+
+rego4k must give the same results as OPA, and it must not get much slower without a decision. These layers run:
 
 | Layer | Command | When |
 |---|---|---|
