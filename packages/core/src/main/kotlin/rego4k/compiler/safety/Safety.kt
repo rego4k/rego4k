@@ -13,6 +13,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Term
 import rego4k.ast.traversals.collectVars
 import rego4k.parser.body
+import java.util.IdentityHashMap
 
 /**
  * Orders the expressions of a body for safety: an expression comes after the expressions that bind its vars.
@@ -48,7 +49,7 @@ internal class Safety(val arity: (String) -> Int?) {
         val out = mutableListOf<Expr>()
         // If more than one expression refers to a var, the var needs an order. Other vars are local to their expression.
         val usage = HashMap<String, Int>()
-        body.forEach { e -> mutableSetOf<String>().also { allVars(e, it) }.forEach { usage.merge(it, 1, Int::plus) } }
+        body.forEach { e -> allVars(e).forEach { usage.merge(it, 1, Int::plus) } }
         while (remaining.isNotEmpty()) {
             // As in OPA, a pass adds each expression that is safe, in the order of the body. Then the next pass starts.
             val before = out.size
@@ -64,7 +65,7 @@ internal class Safety(val arity: (String) -> Int?) {
             val next = withClosuresAsLocal { firstSafe(remaining, bound, usage) }
             if (next == null) {
                 val unsafe = mutableSetOf<String>()
-                remaining.forEach { allVars(it, unsafe) }
+                remaining.forEach { unsafe += allVars(it) }
                 unsafe.removeAll(bound)
                 val name = unsafe.filter { !it.startsWith("$") }.minOrNull() ?: unsafe.minOrNull() ?: "?"
                 throw RegoException(RegoException.UNSAFE_VAR, "var ${name.substringBefore('$')} is unsafe", remaining.first().location)
@@ -104,9 +105,7 @@ internal class Safety(val arity: (String) -> Int?) {
         return when (val k = e.kind) {
             is Not, is Block, is Logic -> {
                 // Each var must be bound, or local: no other expression uses it, or it is local to a closure.
-                val vs = mutableSetOf<String>()
-                allVars(e, vs)
-                if (vs.all { isBound(it) || (usage[it] ?: 0) <= 1 || it !in bodyLocals }) emptySet() else null
+                if (allVars(e).all { isBound(it) || (usage[it] ?: 0) <= 1 || it !in bodyLocals }) emptySet() else null
             }
             is SomeDecl -> emptySet()
             is SomeIn -> {
@@ -120,15 +119,37 @@ internal class Safety(val arity: (String) -> Int?) {
             }
             is Every -> {
                 if (!evaluable(k.domain, isBound)) return null
-                val free = mutableSetOf<String>()
-                k.body.forEach { allVars(it, free) }
-                if (free.any { !isBound(it) && (usage[it] ?: 0) > 1 }) return null
+                if (k.body.any { b -> allVars(b).any { !isBound(it) && (usage[it] ?: 0) > 1 } }) return null
                 refOutputs(k.domain, isBound)
             }
             is TermExpr -> termOutputs(k.term, isBound)
         }
     }
 
-    /** All the vars of [e], in closures and nested bodies too, except the vars that [e] declares. */
-    private fun allVars(e: Expr, out: MutableSet<String>) = collectVars(e, out, deep = true, declarations = false)
+    /**
+     * All the vars of each expression that [allVars] examined. The resolution orders a nested body (an operand of `and`
+     * or `or`, a `not { }` body, a block) before the body around it, and the expression around it holds the same
+     * expressions. Thus the order walks each nested body only one time, and not again for each body around it.
+     */
+    private val exprVars = IdentityHashMap<Expr, Set<String>>()
+
+    /**
+     * All the vars of [e], in closures and nested bodies too, except the vars that [e] declares. It is deep-recursive, so
+     * 10000 levels of `or` do not overflow the stack.
+     */
+    private val allVars: DeepRecursiveFunction<Expr, Set<String>> = DeepRecursiveFunction { e ->
+        exprVars[e] ?: mutableSetOf<String>().also { out ->
+            val nested = when (val k = e.kind) {
+                is Logic -> listOf(k.left, k.right)
+                is Not -> listOf(k.expr)
+                is Block -> k.body
+                is TermExpr, is SomeDecl, is SomeIn, is Every -> null
+            }
+            if (nested == null) collectVars(e, out, deep = true, declarations = false) else {
+                nested.forEach { out += callRecursive(it) }
+                e.with.forEach { collectVars(it.value, out, includeClosures = true) }
+            }
+            exprVars[e] = out
+        }
+    }
 }
