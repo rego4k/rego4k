@@ -31,11 +31,26 @@ class Editors(val file: EditorText, val input: EditorText, val examples: List<Ex
 class Example(val name: String, val select: Action)
 
 /**
- * The text of an editor of the [field], in [spans] with the classes of their tokens, and the [errors] of the text, for
- * example the parse errors of a module with OPA's messages. A span holds an error if the error is at its position.
- * If [readOnly], the editor does not change the text, for example the query in a replay.
+ * The [text] of an editor of the [field] in the [language], in [spans] with the classes of their tokens, and the
+ * [errors] of the text, for example the parse errors of a module with OPA's messages. Each of the [marks] is the
+ * offset of an error in the text, with its message. The span at the offset holds the error. If [readOnly], the editor
+ * does not change the text, for example the query in a replay.
  */
-class EditorText(val field: Field, val spans: List<Span>, val errors: List<String>, val readOnly: Boolean)
+class EditorText(
+    val field: Field,
+    val language: Language,
+    val text: String,
+    val spans: List<Span>,
+    val errors: List<String>,
+    val marks: Map<Int, String>,
+    val readOnly: Boolean,
+)
+
+/** The language of the text of an editor. The browser colours the text in this language at each key. */
+enum class Language {
+    REGO,
+    JSON,
+}
 
 /** A part of a text: a token of the class [token], or the text between two tokens if [token] is null. */
 class Span(val text: String, val token: TokenClass?, val error: String?)

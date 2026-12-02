@@ -195,7 +195,7 @@ not correct gets the status 400.
 | `POST /api/bundles/{name}` | Open a bundle of the catalog |
 | `POST /api/examples/{index}` | Copy an example input of the files into the input |
 | `POST /api/breakpoints/{row}` | Set or remove a breakpoint on a line of the focused file |
-| `POST /api/texts/{field}` | Colour the text of an editor (`query`, `editor` or `input`), and mark its parse errors |
+| `POST /api/texts/{field}` | The parse errors of the text of an editor (`query`, `editor` or `input`), with their marks |
 
 The body of each action is all the signals, as JSON. A module that does not compile, or an input or a data file that is not JSON, gives
 a response with the error in the status line. The page then edits again.
@@ -207,23 +207,35 @@ JSON of its example.
 
 ### The editors
 
-The editors of the files, the query and the input colour their text, with no JavaScript library. Each
+The editors of the files, the query and the input colour their text at each key, with no JavaScript library. Each
 editor is a plain `textarea` over a `pre` with the coloured text (`components/Editors.kt`):
 - The `textarea` and the `pre` have the same font, size, padding and line height. The text of the `textarea` is
-  transparent, and its caret shows. Thus the browser does the editing, the selection, the undo and the paste, and the
-  user sees the coloured text below. A `data-on:scroll` attribute scrolls the `pre` with the `textarea`.
-- The server colours the text (`colours/Colours.kt`). The tokens of Rego come from the scanner of rego4k
-  (`RegoTokens` in core): keywords, strings (also raw strings and the parts of template strings), numbers, comments,
-  vars, operators and punctuation. A small scanner reads the tokens of JSON. Each token is a `span` with a class, for
-  example `tok-keyword`, and `debugger.css` gives the colours, light and dark.
+  transparent, and its caret shows. Thus the browser does the editing, the selection, the undo, the paste and the
+  input methods, and the user sees the coloured text below. A `data-on:scroll` attribute scrolls the `pre` with the
+  `textarea`.
+- The tokens of Rego come from the scanner of rego4k (`RegoTokens` in core): keywords, strings (also raw strings and
+  the parts of template strings), numbers, comments, vars, operators and punctuation. A small scanner reads the tokens
+  of JSON (`colours/JsonTokens.kt`). Each token is a `span` with a class, for example `tok-keyword`, and `debugger.css`
+  gives the colours, light and dark.
+- The server colours the text of the first page and of the code view of a replay (`colours/Colours.kt`).
+- At each key, the browser colours the text. `components/colours.js` (about 200 lines of plain JavaScript, no build
+  step) is a port of the two scanners. On each `input` event of an editor, it writes the `pre` again, at once. The
+  `textarea` has the language of its text in `data-language`. The server serves the script next to `datastar.js`.
 - The parser of rego4k gives the parse errors, with OPA's messages and positions. The span at the position of an error
   has the class `tok-error` and the message as its title. An error at the end of a line marks a space after the line.
-- 200 ms after the last change of a text, `data-on:input__debounce.200ms` posts the signals to `POST /api/texts/{field}`.
-  The response patches only the `pre` and the errors of that editor, not the signals. Thus a response cannot change
-  the text while the user writes. The server keeps no state for this either.
+- The browser cannot parse Rego with OPA's messages, so the server gives the errors. 200 ms after the last change of
+  a text, `data-on:input__debounce.200ms` posts the signals to `POST /api/texts/{field}`. The response patches only
+  the errors of that editor, not the colours and not the signals. Thus a response cannot change the text while the
+  user writes. The errors element has the marks (`data-marks`) and the hash of the text that has them (`data-hash`, as
+  Java's `String.hashCode`). The script shows the marks only on that text. The server keeps no state for this either.
 
-For a module of 198 lines (2026-12-02, load 0.8), one round trip of `POST /api/texts/editor` took 1.9 ms (the median of
-100), with a response of 47 KB. The browser posts it 200 ms after the last key.
+In the WebKit of `BrowserTest` (JavaFX, the software renderer, 2026-12-02), a key in a module of 200 lines gave the
+new colours after 11 ms to 12 ms (the median of 20 keys, the maximum 22 ms to 25 ms in two runs). Before, the colours came 200 ms after the last
+key, plus the round trip.
+
+`OpaColoursTest` runs `colours.js` in GraalJS, in the JVM of the test, on the 2672 distinct modules and queries of the
+conformance suite and on the tricky texts of `ColoursTest`. Each text goes through both tokenizers. The tokens of the
+browser are the tokens of the server: the same kinds and the same ranges, with no exception.
 
 ### The output document
 
@@ -319,8 +331,9 @@ bindings, the highlighted path in the input and the data, the output document, t
 that the rule index skips, a value that the policy made, the explorer with two packages and a data file in a folder,
 a catalog of bundles with the example inputs (`CatalogTest`),
 the colours of the editors and of the code view, a parse error, and
-a replay of a module that the editor changed. The driver runs `data-on:input` but not `data-on:input__debounce.200ms`,
-so a test of the page sees the new colours after the next action, and `DebuggerTest` posts to `/api/texts/{field}`. `ReplayTest` steps through a policy with
+a replay of a module that the editor changed. The driver runs no JavaScript, so a test of the page sees the new
+colours after the next action. `DebuggerTest` posts to `/api/texts/{field}`, and `BrowserTest` examines the colours
+at each key. `ReplayTest` steps through a policy with
 `rand.intn` and an in-memory `http.send` (`rego4k-http4k`) to its end, back to the start, and to the end again. The
 steps and the result are the same, and the handler of `http.send` gets one request.
 
@@ -343,6 +356,7 @@ responses of `fetch`, the keys start the commands, and a change of a text patche
 - http4k-format-kondor-json (`org.http4k:http4k-format-kondor-json`), the JSON of the OpenAPI description. It brings
   `kondor-core` and `kondor-outcome`, which depend only on the Kotlin standard library.
 - [`rego4k-builtins-stdlib-pure`](../builtins/stdlib-pure/README.md), [`rego4k-builtins-stdlib-provided`](../builtins/stdlib-provided/README.md), [`rego4k-builtins-stdlib-impure`](../builtins/stdlib-impure/README.md) and [`rego4k-builtins-yaml`](../builtins/yaml/README.md), for the builtins of the `main` function.
-- For the tests only: `http4k-testing-webdriver-datastar` (it brings Selenium's API, jsoup and Moshi),
+- For the tests only: GraalJS (`org.graalvm.polyglot:polyglot` and `js-community`) for `OpaColoursTest`,
+  `snakeyaml-engine` to read the conformance suite, `http4k-testing-webdriver-datastar` (it brings Selenium's API, jsoup and Moshi),
   [`rego4k-http4k`](../http4k/README.md) for an in-memory `http.send`, and JavaFX (`org.openjfx:javafx-web` and its
   modules, for the platform of the machine) with Monocle (`org.testfx:openjfx-monocle`), for the headless browser.

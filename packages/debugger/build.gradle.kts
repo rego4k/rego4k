@@ -15,4 +15,7 @@ dependencies {
     testImplementation(project(":http4k"))
     testImplementation(libs.http4k.testing.webdriver.datastar)
     testImplementation(libs.archunit)
+    testImplementation(libs.snakeyaml.engine)
+    testImplementation(libs.graal.polyglot)
+    testImplementation(libs.graal.js)
 }

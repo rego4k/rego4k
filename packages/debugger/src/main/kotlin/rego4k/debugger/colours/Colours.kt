@@ -6,6 +6,7 @@ import rego4k.RegoFileName
 import rego4k.ast.sources.Location
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Field
+import rego4k.debugger.models.Language
 import rego4k.debugger.models.Span
 import rego4k.debugger.models.TokenClass
 import rego4k.encodings.JsonReader
@@ -16,7 +17,8 @@ import rego4k.parser.grammar.RegoTokens
 
 /**
  * The coloured texts of the editors. The tokens come from the scanner of rego4k (`RegoTokens`) for Rego, and from
- * [jsonTokens] for JSON. The parse errors come from the parser of [rego], with OPA's messages, and mark the token at
+ * [jsonTokens] for JSON. The server colours the text of the first page and of a replay. At each key, the browser colours
+ * the text with a port of the same scanners (`components/colours.js`). The parse errors come from the parser of [rego], with OPA's messages, and mark the token at
  * their position.
  */
 internal class Colours(private val rego: Rego) {
@@ -37,14 +39,14 @@ internal class Colours(private val rego: Rego) {
             "$name is not JSON: ${e.message}"
         }
         val spans = spans(text, jsonTokens(text), emptyMap())
-        return EditorText(field, spans, listOfNotNull(error), readOnly)
+        return EditorText(field, Language.JSON, text, spans, listOfNotNull(error), emptyMap(), readOnly)
     }
 
     private fun rego(field: Field, text: String, readOnly: Boolean, errors: List<RegoException>): EditorText {
         val tokens = regoTokens(text)
         // The first error at an offset marks it.
         val marks = errors.mapNotNull { e -> e.location?.let { offset(text, it) to e.fullMessage } }.distinctBy { it.first }.toMap()
-        return EditorText(field, spans(text, tokens, marks), errors.map { it.fullMessage }, readOnly)
+        return EditorText(field, Language.REGO, text, spans(text, tokens, marks), errors.map { it.fullMessage }, marks, readOnly)
     }
 }
 

@@ -14,7 +14,6 @@ import kotlinx.html.unsafe
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.DebuggerComponents
 import rego4k.debugger.components.Parts
-import rego4k.debugger.components.colours
 import rego4k.debugger.components.errors
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.models.Field
@@ -36,6 +35,7 @@ internal class Pages(private val components: DebuggerComponents, private val col
             meta(name = "viewport", content = "width=device-width, initial-scale=1")
             title("rego4k debugger")
             script(type = "module", src = "datastar.js") {}
+            script(type = "module", src = "colours.js") {}
             with(components) { styles() }
         }
         body {
@@ -50,10 +50,7 @@ internal class Pages(private val components: DebuggerComponents, private val col
         with(components) { layout(Parts(components, pageModel(state, colours, catalog))) }
     }
 
-    /**
-     * The coloured text and the errors of the editor of the [field] in the [signals]: the two elements that a change of
-     * the text patches (see `textEditor`).
-     */
+    /** The errors of the editor of the [field] in the [signals]: the element that a change of the text patches (see `textEditor`). */
     fun text(signals: Signals, field: Field): String {
         val text = when (field) {
             Field.QUERY -> colours.query(signals.query, readOnly = !signals.editing)
@@ -61,11 +58,7 @@ internal class Pages(private val components: DebuggerComponents, private val col
             Field.INPUT -> colours.json(field, "the input", signals.input, readOnly = false)
             Field.FILE_NAME -> throw IllegalArgumentException("the file name has no colours")
         }
-        // The two elements, without the div that holds them.
-        return createHTML(prettyPrint = false).div {
-            colours(components, text)
-            errors(components, text)
-        }.removePrefix("<div>").removeSuffix("</div>")
+        return createHTML(prettyPrint = false).div { errors(components, text) }.removePrefix("<div>").removeSuffix("</div>")
     }
 
     companion object {

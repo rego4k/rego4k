@@ -51,8 +51,9 @@ import rego4k.debugger.signals.writeSignals
  * - `POST /api/commands/{command}`: start a replay, or continue it (see [rego4k.debugger.replays.Command]).
  * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/files/add`,
  *   `POST /api/files/remove` and `POST /api/breakpoints/{row}`: the other actions of the page (see [Action]).
- * - `POST /api/texts/{field}`: the colours and the parse errors of the text of an editor, after a change of the text.
- *   The response patches only these elements, and not the signals, so that it cannot change the text of the editor.
+ * - `GET /colours.js`: the colours of the editors in the browser, at each key.
+ * - `POST /api/texts/{field}`: the parse errors of the text of an editor, after a change of the text. The response
+ *   patches only the errors, and not the signals, so that it cannot change the text of the editor.
  * - `GET /openapi.json`: the OpenAPI description of the actions.
  *
  * The [rego] compiles the modules at each action. Give it a `RegoCache`, so that it compiles the same modules only one
@@ -96,7 +97,7 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents(),
             example()
         } bindContract POST to { request -> respond(requests.removeFile(signals(request))) }
         routes += Action.TEXTS / text meta {
-            summary = "Colour the text of an editor, and mark its parse errors. The response patches only those elements"
+            summary = "Mark the parse errors of the text of an editor. The response patches only the errors"
             example()
         } bindContract POST to { field -> { request -> Response(OK).with(events of listOf(PatchElements(Element.of(pages.text(signals(request), field))))) } }
         routes += Action.BUNDLES / bundle meta {
@@ -122,6 +123,7 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents(),
             }
         },
         "/datastar.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(DATASTAR) },
+        "/colours.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(COLOURS) },
         actions,
     )
 
@@ -162,3 +164,6 @@ private val KONDOR = KondorJson()
  * so that the debugger works in any working directory, also in the jar of an application.
  */
 private val DATASTAR = Debugger::class.java.getResource("datastar.js")!!.readText()
+
+/** The colours of the editors in the browser: `components/colours.js`, from the classes as [DATASTAR]. */
+private val COLOURS = DefaultComponents::class.java.getResource("colours.js")!!.readText()

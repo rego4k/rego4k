@@ -56,16 +56,34 @@ class BrowserTest {
     }
 
     @Test
-    fun `a change of the text in an editor patches its colours after the debounce`() {
-        browser.eval(
-            """
-            const editor = document.getElementById('editor');
-            editor.value = editor.value + '\n# a new comment\n';
-            editor.dispatchEvent(new Event('input', {bubbles: true}));
-            """,
-        )
-        browser.waitUntil("[...document.querySelectorAll('#colours-editor .tok-comment')].some((c) => c.textContent === '# a new comment')")
-        assertTrue(browser.text("document.getElementById('editor').value").endsWith("# a new comment\n"))
+    fun `a key colours the text in the browser at once, and the marks of the parse errors come after the debounce`() {
+        // A module of 200 lines. The browser colours it again at each key.
+        val module = "package app\n\n" + (1..66).joinToString("") { i -> "# rule $i\nallow if input.user.roles[_] == \"r$i\"\n\n" }
+        browser.eval("const editor = document.getElementById('editor'); editor.value = ${js(module)}; editor.dispatchEvent(new Event('input', {bubbles: true}));")
+        val times = (1..20).map {
+            browser.eval(
+                """
+                (() => {
+                    const editor = document.getElementById('editor');
+                    const start = performance.now();
+                    editor.value = editor.value + 'x';
+                    editor.dispatchEvent(new Event('input', {bubbles: true}));
+                    return performance.now() - start;
+                })()
+                """,
+            ).toString().toDouble()
+        }.sorted()
+        println("A key to the new colours of a module of 200 lines: the median of 20 keys is ${times[10]} ms, the maximum ${times.last()} ms")
+        // 200 lines, and the empty text after the last newline.
+        assertEquals(201, browser.text("document.getElementById('editor').value.split('\\n').length").toInt())
+        assertTrue(browser.text("document.querySelector('#colours-editor pre').textContent").endsWith("xxxxxxxxxxxxxxxxxxxx\n"))
+        assertEquals("66", browser.text("document.querySelectorAll('#colours-editor .tok-comment').length"))
+
+        // The module does not parse. The server gives the error, and its mark shows after the debounce.
+        browser.eval("const e = document.getElementById('editor'); e.value = 'package app\\nallow if {'; e.dispatchEvent(new Event('input', {bubbles: true}));")
+        assertEquals("0", browser.text("document.querySelectorAll('#colours-editor .tok-error').length"))
+        browser.waitUntil("document.querySelectorAll('#colours-editor .tok-error').length === 1")
+        assertTrue(browser.text("document.getElementById('errors-editor').textContent").contains("rego_parse_error"))
     }
 
     @Test

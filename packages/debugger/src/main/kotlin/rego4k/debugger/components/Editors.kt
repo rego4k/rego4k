@@ -7,13 +7,20 @@ import kotlinx.html.spellCheck
 import kotlinx.html.textArea
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.EditorText
+import rego4k.encodings.JsonWriter
+import rego4k.values.Arr
+import rego4k.values.Num
+import rego4k.values.Str
 
 /**
  * The editor of the [text]: a `textarea` over the coloured text of the [components]. The browser edits the text in the
  * `textarea`, which has transparent text and a visible caret. The coloured text below it shows the same text, with the
- * same font. A change of the text posts it to the server after 200 ms without a change. The response patches only the
- * coloured text and the errors (see [colours] and [errors]), not the signals, so that it does not change the text
- * while the user writes.
+ * same font. At each key, the script `colours.js` writes the coloured text again in the browser, from the tokens of
+ * the [Language] of the text. It writes the spans of `DefaultComponents.colouredText`.
+ *
+ * The server gives the parse errors: 200 ms after the last change, the page posts the text. The response patches only
+ * the errors (see [errors]), not the signals, so that it does not change the text while the user writes. The errors
+ * element has the marks of the errors, and the script shows them on the text that the server examined.
  *
  * The `textarea` has the id of the signal of its field, for example `editor`. The CSS of the components must give the
  * `textarea` and the coloured text the same font, size, padding and line height (see `debugger.css`).
@@ -27,6 +34,7 @@ fun FlowContent.textEditor(components: DebuggerComponents, text: EditorText) {
             spellCheck = false
             readonly = text.readOnly
             bind(text.field)
+            attributes["data-language"] = text.language.name.lowercase()
             attributes["data-on:input__debounce.200ms"] = "@post('${Action.text(text.field).path}')"
             // The coloured text scrolls with the text.
             attributes["data-on:scroll"] =
@@ -45,10 +53,16 @@ internal fun FlowContent.colours(components: DebuggerComponents, text: EditorTex
     }
 }
 
-/** The errors of the [text], in the element with the id `errors-<signal>` that a change of the text patches. */
+/**
+ * The errors of the [text], in the element with the id `errors-<signal>` that a change of the text patches. The element
+ * has the marks of the errors (`data-marks`, `[[offset, message], ...]`), and the hash of the text that has them
+ * (`data-hash`, Java's `String.hashCode`). Thus `colours.js` shows the marks only on that text.
+ */
 internal fun FlowContent.errors(components: DebuggerComponents, text: EditorText) {
     div("text-errors") {
         id = "errors-${text.field.signal}"
+        attributes["data-hash"] = text.text.hashCode().toString()
+        attributes["data-marks"] = JsonWriter.write(Arr(text.marks.map { (offset, message) -> Arr(Num(offset), Str(message)) }), escapeHtml = false).toString()
         with(components) { textErrors(text) }
     }
 }

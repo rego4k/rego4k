@@ -103,15 +103,15 @@ class DebuggerTest {
     }
 
     @Test
-    fun `a change of a text patches only its colours and its errors, not the signals`() {
+    fun `a change of a text patches only its errors with their marks, not the colours and not the signals`() {
         val response = debugger(Request(POST, "/api/texts/editor").body(writeSignals(Signals.EXAMPLE.copy(editor = "package app\nallow if {"))))
         assertEquals(OK, response.status)
         val events = response.datastarEvents()
         assertEquals(emptyList<PatchSignals>(), events.filterIsInstance<PatchSignals>())
         val html = events.filterIsInstance<PatchElements>().single().elements.single().value
-        assertTrue(html.startsWith("""<div class="colours" id="colours-editor"""")) { html }
-        assertTrue(html.contains("""<span class="tok-keyword">package</span>""")) { html }
-        assertTrue(html.contains("""id="errors-editor"""") && html.contains("rego_parse_error")) { html }
+        val hash = "package app\nallow if {".hashCode()
+        assertTrue(html.startsWith("""<div class="text-errors" id="errors-editor" data-hash="$hash" data-marks="[[21,""")) { html }
+        assertTrue(html.contains("rego_parse_error")) { html }
         assertEquals(NOT_FOUND, debugger(Request(POST, "/api/texts/fileName").body(writeSignals(Signals.EXAMPLE))).status)
     }
 
@@ -134,6 +134,15 @@ class DebuggerTest {
         for (path in listOf("/api/commands/{command}", "/api/edit", "/api/texts/{field}", "/api/focus/{index}", "/api/folders/{index}", "/api/files/add", "/api/files/remove", "/api/bundles/{name}", "/api/examples/{index}", "/api/breakpoints/{row}")) {
             assertTrue(openApi.contains("\"$path\"")) { "$path is not in $openApi" }
         }
+    }
+
+    @Test
+    fun `the server serves the colours of the editors from the file next to the components`() {
+        val served = debugger(Request(GET, "/colours.js"))
+        assertEquals(OK, served.status)
+        val sha256 = { bytes: ByteArray -> MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } }
+        assertEquals(sha256(File("src/main/kotlin/rego4k/debugger/components/colours.js").readBytes()), sha256(served.body.payload.array()))
+        assertTrue(debugger(Request(GET, "/")).bodyString().contains("""<script type="module" src="colours.js"></script>"""))
     }
 
     @Test
