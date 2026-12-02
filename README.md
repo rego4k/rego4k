@@ -1,8 +1,8 @@
 # rego4k
 
 rego4k is an implementation of [Rego](https://www.openpolicyagent.org/docs/latest/policy-language/), the policy
-language of the Open Policy Agent (OPA), in Kotlin. It runs Rego (v1 syntax) in the JVM, with no Go binary, no
-sidecar process and no WebAssembly runtime. It passes all 2538 cases of OPA's v1 conformance suite (OPA v1.23.0).
+language of the Open Policy Agent (OPA), in Kotlin. It runs Rego (v1 syntax) in the JVM, without a Go binary,
+sidecar process or WebAssembly runtime. It passes all 2538 cases of OPA's v1 conformance suite (OPA v1.23.0).
 
 ```kotlin
 val rego = Rego(Builtins.stdlib + Builtins.yaml)                // the pure builtins of OPA's library
@@ -19,8 +19,7 @@ OPA is the standard engine for Rego, and it is written in Go. A JVM application 
 - Run OPA's WebAssembly build in a WebAssembly runtime. This needs a runtime, and the WebAssembly build does not
   include all builtins. The application must supply many of them itself.
 
-rego4k is a third choice: a library that evaluates Rego in the same process, with the same results as OPA. A test of
-a policy is then a plain unit test.
+rego4k is a third choice: a library that evaluates Rego in the same process, with the same results as OPA.
 
 **A small attack surface.** The OPA binary includes a large tree of Go modules, and each of them can cause a CVE
 alert in the image of the application. rego4k keeps its dependencies to a minimum, so that it causes few alerts:
