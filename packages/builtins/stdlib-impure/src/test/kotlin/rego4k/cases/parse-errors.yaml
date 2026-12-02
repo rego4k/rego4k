@@ -428,3 +428,28 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:4: rego_parse_error: illegal null character\n\tx := 1\n\t     ^"
+- note: "parse-errors/a template string gives only the first error of its expression"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := $\\\"{input.|}\\\"\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected or token: expected identifier\n\tp := $\"{input.|}\"\n\t              ^"
+- note: "parse-errors/an expression of a template string must end with a closing brace"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := $\\\"{x y}\\\"\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: expected } to end template string expression\n\tp := $\"{x y}\"\n\t          ^"
+- note: "parse-errors/an assignment in a template string is an error"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := $\\\"{x := 1}\\\"\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected assignment (':=') in template-string expression\n\tp := $\"{x := 1}\"\n\t        ^"
+- note: "parse-errors/an empty expression in a template string is an error"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := $\\\"{ }\\\"\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: empty template-string expression\n\tp := $\"{ }\"\n\t         ^"
+- note: "parse-errors/a string without an end in a template string gives the error of the scanner"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := $\\\"{oo\\\"\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: non-terminated string\n\tp := $\"{oo\"\n\t          ^"

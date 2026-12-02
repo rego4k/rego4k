@@ -3,19 +3,21 @@ package rego4k.parser.terms
 import parser4k.Input
 import parser4k.Output
 import parser4k.Parser
-import parser4k.inOrder
-import parser4k.zeroOrMore
 import rego4k.ast.Expr
+import rego4k.ast.exprkinds.Every
+import rego4k.ast.exprkinds.Not
+import rego4k.ast.exprkinds.SomeDecl
+import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.Call
+import rego4k.parser.expr
+import rego4k.parser.grammar.scannerError
 import rego4k.ast.terms.TemplateString
 import rego4k.ast.terms.Term
-import rego4k.parser.withClause
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.readEscape
 import rego4k.parser.grammar.space
-import rego4k.parser.grammar.token
-import rego4k.parser.withs
 
 /** `$"...{expr}..."`, or a raw template `` $`...{expr}...` ``. `\{` is a literal brace. */
 internal val Grammar.templateString: Parser<Term> by parser {
@@ -52,10 +54,10 @@ internal val Grammar.templateString: Parser<Term> by parser {
                 c == '{' -> {
                     endPart(i)
                     if (text.isNotEmpty()) { parts += text.toString(); text.clear() }
-                    val inner = inOrder(space, infixTerm, zeroOrMore(withClause), space, token("}")).parse(Input(s, i + 1))
-                        ?: throw error(furthest, "invalid template expression")
-                    val (_, t, withs, _, _) = inner.payload
-                    parts += if (withs.isEmpty()) t else Expr(TermExpr(t), with = withs, location = location(i))
+                    val inner = templateExpression(Input(s, i + 1))
+                    val e = inner.payload
+                    val term = (e.kind as? TermExpr)?.term?.takeIf { e.with.isEmpty() }
+                    parts += term ?: e.copy(location = location(i))
                     i = inner.nextInput.offset
                     partStart = i - 1
                     partToken = i - 1
@@ -68,4 +70,29 @@ internal val Grammar.templateString: Parser<Term> by parser {
         if (text.isNotEmpty()) parts += text.toString()
         Output(TemplateString(parts), input.copy(offset = i))
     }
+}
+
+/**
+ * The expression of a template string after a `{`, and the input after the `}` that ends it. As in OPA
+ * (`parseTemplateStringParts`), the expression is an expression of a body, but not `not`, `=`, `:=`, `every` or `some`.
+ * If the expression fails, OPA gives only its first error, and no error of the constructs around the template string.
+ */
+private fun Grammar.templateExpression(input: Input): Output<Expr> {
+    val start = space.parse(input)!!.nextInput
+    if (src.startsWith("}", start.offset)) throw error(start.offset, "empty template-string expression")
+    val e = expr.parse(start)?.takeUnless { errorKept } ?: throw firstError()
+    val kind = e.payload.kind
+    val unexpected = when {
+        kind is Not -> "negation ('not')"
+        kind is Every -> "'every'"
+        kind is SomeDecl || kind is SomeIn -> "'some'"
+        kind is TermExpr && (kind.term as? Call)?.opName == "eq" -> "unification ('=')"
+        kind is TermExpr && (kind.term as? Call)?.opName == "assign" -> "assignment (':=')"
+        else -> null
+    }
+    unexpected?.let { throw error(start.offset, "unexpected $it in template-string expression") }
+    val end = space.parse(e.nextInput)!!.nextInput
+    scannerError(src, end.offset)?.takeIf { it != "illegal token" }?.let { throw error(end.offset, it) }
+    if (!src.startsWith("}", end.offset)) throw error(end.offset, "expected } to end template string expression")
+    return Output(e.payload, end.copy(offset = end.offset + 1))
 }

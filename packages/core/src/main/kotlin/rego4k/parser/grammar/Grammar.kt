@@ -299,27 +299,34 @@ internal class Grammar(val file: String, private val source: String) {
     fun <T> parseAll(parser: Parser<T>): T {
         val out = inOrder(space, parser, space).parse(Input(src, if (src.startsWith('﻿')) 1 else 0))
         if (out == null || out.nextInput.offset < src.length || errorKept) {
-            val at = if (errorKept) furthest else maxOf(furthest, out?.nextInput?.offset ?: 0)
-            val notes = if (at == furthest) notes.toList() else emptyList()
-            // OPA gives an error for the part that failed, unless a note is for it, and an error for each note.
-            val partFailed = (notes.isEmpty() && !partEndedAtError) || firstNoteFromPart
-            val scanner = if (at == illegalToken?.first) illegalToken.second else listOfNotNull(scannerError(src, at))
-            scanner.takeIf { it.isNotEmpty() }?.let { scannerMessages ->
-                // After an error of OPA's scanner, the token is illegal. Each error of the parser is "illegal token".
-                // A character that no token starts with is an illegal token without an error of the scanner.
-                val parserErrors = if (at in statementStarts && !errorKept) 0 else (if (partFailed) 1 else 0) + notes.size
-                val messages = scannerMessages.filter { it != "illegal token" } + List(parserErrors) { "illegal token" }
-                throw errors(at, messages.ifEmpty { listOf("illegal token") })
-            }
-            furthestMessage?.takeIf { at == furthest }?.let { throw error(at, it) }
-            // After a `.`, OPA's scanner reads whitespace as a token.
-            val token = if (src.getOrNull(at)?.isWhitespace() == true && src.getOrNull(at - 1) == '.') "whitespace token"
-                else if (src.substring(at).isBlank()) "eof token" else tokenAt(at)
-                ?: throw error(at, "unexpected input near '${src.substring(at).takeWhile { it != '\n' }.take(30)}' (expected $furthestExpected)")
-            throw errors(if (token == "eof token") src.length else at, listOfNotNull("unexpected $token".takeIf { partFailed }) + notes.map { "unexpected $token: $it" })
+            throw failure(if (errorKept) furthest else maxOf(furthest, out?.nextInput?.offset ?: 0))
         }
         val (_, result, _) = out.payload
         return result
+    }
+
+    /** OPA's first error of a part that failed: the first error of [failure] at [furthest]. */
+    fun firstError(): RegoException = failure(furthest).with(emptyList())
+
+    /** OPA's errors for a parse that fails at [at], as one exception. */
+    private fun failure(at: Int): RegoException {
+        val notes = if (at == furthest) notes.toList() else emptyList()
+        // OPA gives an error for the part that failed, unless a note is for it, and an error for each note.
+        val partFailed = (notes.isEmpty() && !partEndedAtError) || firstNoteFromPart
+        val scanner = if (at == illegalToken?.first) illegalToken.second else listOfNotNull(scannerError(src, at))
+        scanner.takeIf { it.isNotEmpty() }?.let { scannerMessages ->
+            // After an error of OPA's scanner, the token is illegal. Each error of the parser is "illegal token".
+            // A character that no token starts with is an illegal token without an error of the scanner.
+            val parserErrors = if (at in statementStarts && !errorKept) 0 else (if (partFailed) 1 else 0) + notes.size
+            val messages = scannerMessages.filter { it != "illegal token" } + List(parserErrors) { "illegal token" }
+            return errors(at, messages.ifEmpty { listOf("illegal token") })
+        }
+        furthestMessage?.takeIf { at == furthest }?.let { return error(at, it) }
+        // After a `.`, OPA's scanner reads whitespace as a token.
+        val token = if (src.getOrNull(at)?.isWhitespace() == true && src.getOrNull(at - 1) == '.') "whitespace token"
+            else if (src.substring(at).isBlank()) "eof token" else tokenAt(at)
+            ?: return error(at, "unexpected input near '${src.substring(at).takeWhile { it != '\n' }.take(30)}' (expected $furthestExpected)")
+        return errors(if (token == "eof token") src.length else at, listOfNotNull("unexpected $token".takeIf { partFailed }) + notes.map { "unexpected $token: $it" })
     }
 
     /** The parse errors with the [messages], all at [offset], as one exception. */
