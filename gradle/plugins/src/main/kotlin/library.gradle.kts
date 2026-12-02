@@ -122,6 +122,28 @@ val packageSize by tasks.registering {
 }
 tasks.check { dependsOn(packageSize) }
 
+// --- READMEs ---------------------------------------------------------------------------------------
+// A reader must find the bounded context of a module before they read its code. This check fails if the directory of
+// the module, or a directory between it and the root, has no README.md. Below the directory of the module, the
+// packages and the KDoc explain the code.
+val readmes by tasks.registering {
+    group = "verification"
+    description = "Fails if the directory of the module, or a directory above it, has no README.md"
+    val dirs = generateSequence(projectDir) { it.parentFile }.takeWhile { it != rootDir }.toList()
+    inputs.files(dirs.map { it.resolve("README.md") }.filter { it.isFile })
+    doLast {
+        val missing = dirs.filter { !it.resolve("README.md").isFile }.map { it.relativeTo(rootDir).invariantSeparatorsPath }
+        if (missing.isNotEmpty()) throw GradleException(
+            missing.joinToString("\n") { "$it has no README.md." } + """
+
+            Add a README.md that explains the bounded context of the directory: the problem that it solves, the concepts
+            that it holds, and why it is separate from the directories next to it.
+            """.trimIndent(),
+        )
+    }
+}
+tasks.check { dependsOn(readmes) }
+
 // --- Unused imports -------------------------------------------------------------------------------
 // An unused import is not in the bytecode, so the unused-code check cannot see it. It can hide a dependency that the
 // package rules forbid, because ArchUnit also reads bytecode. This check reads the source: an import is used if its

@@ -1,0 +1,11 @@
+# verification
+
+The modules that check the library in `packages`. They are not part of the library, and no application uses them.
+Coding agents wrote most of the engine code, so these modules give the evidence that it is correct, with the OPA
+binary as the oracle. See "Verification" in the [README](../README.md) of the root.
+- [`fuzz`](fuzz/README.md): differential testing against native OPA, with generated programs and their transformations.
+  `./gradlew fuzzGate` runs before each commit.
+- [`benchmark`](benchmark/README.md): the benchmark against native OPA and OPA's WebAssembly build, and the thresholds
+  that fail the build when rego4k gets much slower.
+- [`mutation`](mutation/README.md): mutation testing with PIT, to find the gaps in the tests.
+- [`unused-code`](unused-code/README.md): the check that fails the build if a declaration has no use.
