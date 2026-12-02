@@ -425,3 +425,11 @@ In these cases, rego4k gives a different result from OPA, on purpose:
   - OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. For
     example, OPA accepts `q contains x if { x = 1; {"a" | x} > unbound }`, and its evaluation fails with
     `eval_internal_error`. rego4k gives "var unbound is unsafe".
+
+## Next
+
+1. **Two modules for the standard library.** Divide `rego4k-builtins-stdlib` into a module for the pure builtins and a
+   module for the impure builtins, for example `rego4k-builtins-impure`. Move `http.send`, `net.lookup_ip_addr`,
+   `rand.intn`, `uuid.rfc4122`, `opa.runtime`, the time zone data and the `ES*` and `PS*` signatures to the impure
+   module. Then a pure application does not get the code or the dependencies of the impure builtins, and the
+   dependencies of the modules show the kind of each builtin.
