@@ -8,7 +8,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * The JSON form of the provided values that a query read. A signed decision has it in `provided`, and `rego4k-server`
+ * The JSON form of the provided values that a query read. A signed decision has it in `provided`, and `rego4k-server-policies`
  * gives it in a response with `provided=true`. The object has a key only for each value that the query read:
  * ```
  * {"time": "2026-12-01T10:00:00Z", "zoneData": "2026e", "localZone": "Asia/Tokyo", "runtime": {"version": "1.0"}}

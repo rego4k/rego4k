@@ -3,8 +3,8 @@
 The modules of the rego4k library. Each directory with a `build.gradle.kts` is one module, and it is published as
 `rego4k-<path>`, with `-` between the parts of its path. The modules that check the library (the fuzz gate, the
 benchmark, mutation testing) are in `verification/`, not here. The directories [`builtins`](builtins/README.md),
-[`bundles`](bundles/README.md) and [`decisions`](decisions/README.md) are groups of modules. Their READMEs tell why
-the modules of the group are separate.
+[`bundles`](bundles/README.md), [`decisions`](decisions/README.md) and [`server`](server/README.md) are groups of
+modules. Their READMEs tell why the modules of the group are separate.
 
 A module depends only on the modules that it needs, so that an application gets only the code and the dependencies
 that it uses.
@@ -199,7 +199,7 @@ rego4k.decisions            `Decision`, `DecisionVerifier`, `Trust`, `Key`, `Pri
 rego4k.decisions.signing    `DecisionSigner`, `SigningKey`, `SignedDecision` and `Decision.reproduce`
 ```
 
-[`server`](server/README.md): a decision server with OPA's REST API and signed decisions.
+[`server/policies`](server/policies/README.md): a decision server with OPA's REST API and signed decisions.
 ```text
 rego4k.server               `DecisionServer`: the contract of the routes of the bundles, with OpenAPI, and `main`
 ├── policies                `HostedBundle` and `HostedPolicy`: a named bundle, its compiled policy, its data and the signer
@@ -207,9 +207,28 @@ rego4k.server               `DecisionServer`: the contract of the routes of the 
     └── errors              `ApiError` and its body, with OPA's codes and messages
 ```
 
-[`server-debugger`](server-debugger/README.md): the policy debugger on the decision server, below a path.
+[`server/signing`](server/signing/README.md): the signed decisions of the decision server. Now it holds no code.
 ```text
-rego4k.server.debugger      `DecisionServer.withDebugger`: the debugger, with a page for each bundle of the server
+```
+
+[`server/debugger`](server/debugger/README.md): a policy debugger in the browser, alone or on the decision server.
+```text
+rego4k.debugger             `main`: it starts the debugger with the builtins of OPA and a `RegoCache`
+├── server                  `Debugger`: the actions of the page, with typed lenses, OpenAPI and the Datastar client
+├── pages                   `Pages`: the page from the signals and a replay, as models of its parts
+├── components              `DebuggerComponents`: the HTML of each part, and `DefaultComponents` with its stylesheet
+├── colours                 `Colours`: the tokens and the parse errors of the Rego and the JSON in the editors
+├── models                  The typed models of the parts of the page, with their actions and fields
+├── inputs                  `exampleInputs`: the example inputs of the files, from the test rules and the example files
+├── catalogs                `BundleCatalog`: the bundles of the application that the page can open
+├── signals                 `Signals`: all the state of the page, as Datastar signals, and their files and JSON
+├── replays                 `Replay`: an evaluation to a step, with the recorded provided values and impure calls
+└── recordings              `Recording` and `Snapshot`: the state of an evaluation, from its trace events
+rego4k.server.debugger      `DecisionServer.withDebugger`: the debugger, with the bundles of the server as its catalog
+```
+
+[`server/all`](server/all/README.md): the default decision server, with all the modules. Now it holds no code.
+```text
 ```
 
 [`http4k`](http4k/README.md): rego4k and http4k.
@@ -237,19 +256,4 @@ rego4k.lsp                  `RegoLanguageServer`, its services for text document
 ├── diagnostics             The errors of the parser and the compiler for each file, and `Debouncer`
 ├── keywords                The keywords of Rego v1
 └── workspaces              `Workspace`: the Rego files by URI, with their text and their parse
-```
-
-[`debugger`](debugger/README.md): a policy debugger in the browser.
-```text
-rego4k.debugger             `main`: it starts the debugger with the builtins of OPA and a `RegoCache`
-├── server                  `Debugger`: the actions of the page, with typed lenses, OpenAPI and the Datastar client
-├── pages                   `Pages`: the page from the signals and a replay, as models of its parts
-├── components              `DebuggerComponents`: the HTML of each part, and `DefaultComponents` with its stylesheet
-├── colours                 `Colours`: the tokens and the parse errors of the Rego and the JSON in the editors
-├── models                  The typed models of the parts of the page, with their actions and fields
-├── inputs                  `exampleInputs`: the example inputs of the files, from the test rules and the example files
-├── catalogs                `BundleCatalog`: the bundles of the application that the page can open
-├── signals                 `Signals`: all the state of the page, as Datastar signals, and their files and JSON
-├── replays                 `Replay`: an evaluation to a step, with the recorded provided values and impure calls
-└── recordings              `Recording` and `Snapshot`: the state of an evaluation, from its trace events
 ```

@@ -1,5 +1,5 @@
-// The policy debugger module (`packages/debugger`). It is a library, and also an application: a web server.
-// `./gradlew :debugger:run` starts it on http://localhost:8181. `-Pport=<port>` chooses another port.
+// The policy debugger module (`packages/server/debugger`). It is a library, and also an application: a web server.
+// `./gradlew :server-debugger:run` starts it on http://localhost:8181. `-Pport=<port>` chooses another port.
 
 plugins {
     id("library")
@@ -46,7 +46,7 @@ dependencies {
 }
 
 // `src/testFixtures/kotlin` holds `ExampleDebugger.kt`: a `main` that starts the debugger on a free port and opens the
-// page with its example in a browser. Run it from an IDE, or with `./gradlew :debugger:runExample`.
+// page with its example in a browser. Run it from an IDE, or with `./gradlew :server-debugger:runExample`.
 tasks.register<JavaExec>("runExample") {
     group = "application"
     description = "Starts the debugger with its example and opens it in a browser"

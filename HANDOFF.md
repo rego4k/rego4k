@@ -252,14 +252,16 @@ The modules are:
   - A decision can name its bundle (`BundleName`, in `rego4k.decisions.bundles`): `"policy": {"sha256": ..., "bundle":
     "billing"}`. `DecisionSigner(..., bundleName = ...)` sets it. The key is optional, so the predicate stays version 2.
   - Not done: the Sigstore bundle format of cosign v3, and a timestamp from a third party.
-- `packages/server` (`rego4k-server`): `DecisionServer`, an http4k `HttpHandler` that hosts bundles. It serves
+- `packages/server` is a group of modules: the decision server. `policies`, `signing`, `debugger` and `all`.
+  `signing` and `all` hold no code yet.
+- `packages/server/policies` (`rego4k-server-policies`): `DecisionServer`, an http4k `HttpHandler` that hosts bundles. It serves
   `GET /health`, `POST /v1/data/{path}`, `POST /v1/query` and `POST /v1/signed/data/{path}` (the DSSE envelope).
   - More than one bundle: the default bundle (`DecisionServer.DEFAULT_BUNDLE`, `default`) has OPA's paths. Each bundle
     has the same API below `/bundles/{name}` (a `BundleName`), so an OPA client with that base URL works. `GET /bundles`
     lists the name, the revision and the hash of each bundle (a Kondor converter). `HostedBundle` reloads each bundle on
     its own (`reload(name)`), and a bundle that fails keeps its policy. A signed decision names its bundle.
-- `packages/server-debugger` (`rego4k-server-debugger`): `DecisionServer.withDebugger(path)` puts the debugger below a
-  path, behind the authentication filter of the server, with the `Rego` of the server. `GET /debugger/?bundle=...&query=...&input=...`
+- `packages/server/debugger` (`rego4k-server-debugger`) also holds `DecisionServer.withDebugger(path)`. It puts the
+  debugger below a path, behind the authentication filter of the server, with the `Rego` of the server. `GET /debugger/?bundle=...&query=...&input=...`
   starts it with the modules and the data of a bundle. It is a separate module, so that the server does not get the
   dependencies of the debugger (kotlinx.html, Datastar, values4k). The page sends each action to a relative path
   (`api/edit`), so the URL of the page must end with `/`. `DatastarWebDriver` does not resolve a relative URL, so
@@ -329,8 +331,9 @@ The modules are:
     alias for an import without one). The server rejects a builtin, `input`, `data`, a keyword and a package.
   - `OpaModulesTest` opens the modules of each OPA case. Each case must have no diagnostics, and no request may fail. A
     module whose tests have a name that starts with `Opa` (`Opa*Test.kt`) downloads the suite (`fetchOpaTests`).
-- `packages/debugger` (`rego4k-debugger`): A policy debugger in the browser. See its README. `./gradlew :debugger:run`
-  starts it on http://localhost:8181 (convention plugin `debugger`). `./gradlew :debugger:runExample` opens the example.
+- `packages/server/debugger` (`rego4k-server-debugger`): A policy debugger in the browser. See its README.
+  `./gradlew :server-debugger:run` starts it on http://localhost:8181 (convention plugin `debugger`).
+  `./gradlew :server-debugger:runExample` opens the example.
   - **No state in the server (user decision, 2026-12-02):** sessions do not work with a server that scales
     horizontally. All the state is in the Datastar signals of the page (`signals/Signals.kt`): the files (the modules and
     the data files, as in a bundle), the query, the input, the focused file, the closed folders of the explorer, the

@@ -69,7 +69,7 @@ decision.provided                                 // the same values, proved by 
 decision.reproduce(bundle, rego, input, data)     // evaluates the query again at 2026-12-01T10:00:00Z
 ```
 
-[`rego4k-server`](../../server/README.md) gives the same values in each signed decision. Its plain Data API and
+[`rego4k-server-policies`](../../server/policies/README.md) gives the same values in each signed decision. Its plain Data API and
 Query API give them with `provided=true`, with no signature.
 
 Only the output of a query that called no impure builtin can be reproduced. The decision records
