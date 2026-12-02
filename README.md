@@ -99,9 +99,15 @@ engine gets only those builtins. See [`rego4k-bundles-core`](packages/bundles/co
 ### A choice of deterministic policies
 
 An application can choose to allow only policies whose results are deterministic and can be reproduced. Each builtin
-is `Builtin.Pure`, `Builtin.Provided` or `Builtin.Impure`. A pure `Rego` accepts the pure and the provided builtins,
-records each provided value that a query reads (for example the time and the version of the time zone data), and
-rejects each impure builtin, for example `http.send` or `rand.intn`. See
+has one of three kinds:
+
+| Kind | Its result depends on | Examples | Can a query give the same result again? |
+|---|---|---|---|
+| `Builtin.Pure` | its arguments only | `count`, `sprintf`, `regex.match` | Yes, always. |
+| `Builtin.Provided` | its arguments, and a value that the runtime gives to the query | `time.now_ns`, `time.date` with a zone, `opa.runtime` | Yes, if the query gets the same value again. rego4k records each provided value that the query reads, for example the time and the version of the time zone data, so that it can give it again. |
+| `Builtin.Impure` | something that nobody can give again | `rand.intn`, `http.send`, `uuid.rfc4122` | No. A random value comes from the algorithm of this version, and a server can answer differently tomorrow. |
+
+A pure `Rego` accepts pure and provided builtins, and rejects each impure builtin. See
 [A query result can be reproduced](#a-query-result-can-be-reproduced).
 
 ### Signed decisions
