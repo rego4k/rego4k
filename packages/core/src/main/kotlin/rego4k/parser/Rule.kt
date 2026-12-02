@@ -63,11 +63,12 @@ internal val Grammar.defaultRule: Parser<Rule> by parser {
 /**
  * Throws OPA's error if a keyword at [offset] is the name of a rule: `if := 1` or `default if := 1`.
  * As in OPA, a keyword is the name of a rule only if a token of [ruleNameFollowers] comes after it.
- * After `default` ([default] is true), each of these keywords is an error. A keyword before a `.` starts a ref: `if.q := 1`.
+ * After `default` ([default] is true), each of these keywords is an error. A keyword before a `.` or a `[` starts a ref:
+ * `if.q := 1`.
  */
 internal fun Grammar.checkKeywordRuleName(offset: Int, default: Boolean) {
     val word = anyWord.parse(Input(src, offset)) ?: return
-    if (!isReserved(word.payload) || src.startsWith(".", word.nextInput.offset)) return
+    if (!isReserved(word.payload) || src.getOrNull(word.nextInput.offset)?.let { it in ".[" } == true) return
     val followers = ruleNameFollowers[word.payload] ?: return
     val next = space.parse(word.nextInput)!!.nextInput
     // The parse forgets the failures of the look-ahead. They are not errors of OPA.
@@ -133,7 +134,7 @@ internal val Grammar.definedRules: Parser<List<Rule>> by parser {
         val head = Head(ref.payload, args, key = contains, value = value?.second, assign = value?.first ?: false)
         val kind = if (args != null) "function" else "rule"
 
-        val body = ruleBody(kind, loc).parse(cur)?.also { cur = it.nextInput }?.payload
+        val body = ruleBody(kind, loc, afterTerm = value != null || contains != null).parse(cur)?.also { cur = it.nextInput }?.payload
         if (body == null) {
             if (contains == null && value == null) {
                 if (parens == null) return@Parser fail(cur, "rule")
@@ -179,11 +180,12 @@ private fun hasVars(t: Term): Boolean = HashSet<String>().also { collectVars(t, 
 
 /**
  * `if { ... }` or `if expression`. A body in braces without `if` is the error of OPA, at [location].
- * [kind] is `rule` or `function`, for the message.
+ * [kind] is `rule` or `function`, for the message. As in OPA, after a term ([afterTerm] is true: the value or the key of
+ * the rule), `if` before a `.` or a `[` is the head of a ref: `p := 1` and `if["a"] := 2` are two rules.
  */
-private fun Grammar.ruleBody(kind: String, location: Location): Parser<Body> = Parser { input ->
+private fun Grammar.ruleBody(kind: String, location: Location, afterTerm: Boolean): Parser<Body> = Parser { input ->
     val at = space.parse(input)!!.nextInput
-    keyword("if").parse(at)?.let { kw -> return@Parser inOrder(space, ifBody).map { (_, body) -> body }.parse(kw.nextInput) }
+    (if (afterTerm) atKeywordRefStart(keyword("if"), at) else keyword("if").parse(at))?.let { kw -> return@Parser inOrder(space, ifBody).map { (_, body) -> body }.parse(kw.nextInput) }
     braceBody.parse(at)?.let { throw RegoException.parse(location, "`if` keyword is required before $kind body") }
     null
 }
@@ -211,7 +213,7 @@ private fun Grammar.elseClause(kind: String): Parser<Else> = Parser { input ->
     val value = headValue { null }.parse(cur)?.also { cur = it.nextInput }
     // As in OPA, if the value after `:=` or `=` is not a term, the error is the error of the term.
     if (value == null && inOrder(space, assignOperator).parse(cur) != null) return@Parser null
-    val body = ruleBody(kind, loc).parse(cur)?.also { cur = it.nextInput }
+    val body = ruleBody(kind, loc, afterTerm = value != null).parse(cur)?.also { cur = it.nextInput }
     if (value == null && body == null) {
         val at = space.parse(cur)!!.nextInput
         val found = if (at.offset >= src.length) "eof" else src.substring(at.offset).takeWhile { !it.isWhitespace() }

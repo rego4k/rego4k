@@ -493,3 +493,9 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected number token: expected ident\n\tr if { x with 1 as 2 }\n\t              ^"
+- note: "parse-errors/a keyword before a bracket is the head of a ref in a rule head"
+  modules:
+  - "package p\n\nas[\"foo\"] := 1\n\nif[\"bar\"] := 2\n"
+  query: "x := data.p"
+  want_result:
+  - x: {"as": {"foo": 1}, "if": {"bar": 2}}

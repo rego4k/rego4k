@@ -141,19 +141,19 @@ internal fun Grammar.token(s: String): Parser<String> {
 
 /**
  * The keyword [word], with no identifier character after it.
- * At the start of an expression or a rule head, a word before `.identifier` is not a keyword, but the head of a ref
- * (`not.foo`, see [identifier]).
+ * At the start of an expression or a rule head, a word before `.identifier` or `[` is not a keyword, but the head of a
+ * ref (`not.foo` and `not["foo"]`, see [identifier]).
  */
 internal fun Grammar.keyword(word: String): Parser<String> = Parser { input ->
     val s = input.value
     val end = input.offset + word.length
-    if (s.startsWith(word, input.offset) && (end >= s.length || !isIdentPart(s[end])) && !(dotIdentAt(s, end) && isKeywordRefStart(input.offset)))
+    if (s.startsWith(word, input.offset) && (end >= s.length || !isIdentPart(s[end])) && !(refSuffixAt(s, end) && isKeywordRefStart(input.offset)))
         Output(word, input.copy(offset = end))
     else fail(input, "'$word'")
 }
 
-/** True if `.identifier` starts at [i]. */
-private fun dotIdentAt(s: String, i: Int) = i + 1 < s.length && s[i] == '.' && isIdentStart(s[i + 1])
+/** True if a suffix that makes a keyword the head of a ref starts at [i]: `.identifier` or `[`. */
+private fun refSuffixAt(s: String, i: Int) = (i + 1 < s.length && s[i] == '.' && isIdentStart(s[i + 1])) || s.getOrNull(i) == '['
 
 internal fun Grammar.isReserved(name: String) = name in RegoParser.KEYWORDS || (logicOps && (name == "and" || name == "or"))
 
@@ -179,7 +179,7 @@ internal val Grammar.keyEnd: Parser<String> by parser {
 /**
  * A name that is not a reserved word. As in OPA:
  * - `contains` is a keyword only in a rule head. Thus it is a name here. The rule parsers reject a rule with the name `contains`.
- * - A keyword can start a ref at the start of an expression or a rule head (`not.foo`), but not in other places.
+ * - A keyword can start a ref at the start of an expression or a rule head (`not.foo`, `if["a"]`), but not in other places.
  * - `and(` and `or(` are calls of the builtins `and` and `or`, also if the module enables the keywords `and` and `or`.
  */
 internal val Grammar.identifier: Parser<String> by parser {
@@ -187,7 +187,7 @@ internal val Grammar.identifier: Parser<String> by parser {
         val s = input.value
         val end = wordEnd(s, input.offset) ?: return@Parser fail(input, "identifier")
         val name = s.substring(input.offset, end)
-        val keywordRef = dotIdentAt(s, end) && isKeywordRefStart(input.offset)
+        val keywordRef = refSuffixAt(s, end) && isKeywordRefStart(input.offset)
         val logicCall = (name == "and" || name == "or") && s.getOrNull(end) == '('
         if (isReserved(name) && name != "contains" && !keywordRef && !logicCall) fail(input, "identifier")
         else Output(name, input.copy(offset = end))
