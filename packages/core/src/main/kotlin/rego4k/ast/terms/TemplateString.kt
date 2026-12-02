@@ -1,6 +1,7 @@
 package rego4k.ast.terms
 
 import rego4k.ast.sources.Location
+import rego4k.ast.traversals.equalNodes
 
 import rego4k.ast.Expr
 
@@ -18,6 +19,8 @@ import rego4k.ast.Expr
  * An [rego4k.ast.Expr] item is a placeholder with `with` modifiers.
  */
 data class TemplateString(val parts: List<Any /* String | Term | Expr */>, override val location: Location? = null) : Term {
-    override fun equals(other: Any?) = other is TemplateString && other.parts == parts
-    override fun hashCode() = parts.hashCode()
+    private val hash = parts.hashCode() // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is TemplateString && equalNodes(this, other)
+    override fun hashCode() = hash
 }

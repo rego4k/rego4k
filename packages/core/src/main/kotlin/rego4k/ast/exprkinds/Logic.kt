@@ -1,5 +1,7 @@
 package rego4k.ast.exprkinds
 
+import rego4k.ast.traversals.equalNodes
+import java.util.Objects
 import rego4k.ast.*
 
 /**
@@ -33,11 +35,21 @@ sealed interface Logic : ExprKind {
     val right: Expr
 
     /** `left and right`: it succeeds one time if both operands have a solution. */
-    data class And(override val left: Expr, override val right: Expr) : Logic
+    data class And(override val left: Expr, override val right: Expr) : Logic {
+        private val hash = Objects.hash(left, right) // The parts computed their hashes when they were made, so this needs no recursion.
+
+        override fun equals(other: Any?) = other is And && equalNodes(this, other)
+        override fun hashCode() = hash
+    }
 
     /**
      * `left or right`: it succeeds one time if one or both operands have a solution.
      * If the left operand has a solution, the evaluator does not try the right operand.
      */
-    data class Or(override val left: Expr, override val right: Expr) : Logic
+    data class Or(override val left: Expr, override val right: Expr) : Logic {
+        private val hash = Objects.hash(left, right) // The parts computed their hashes when they were made, so this needs no recursion.
+
+        override fun equals(other: Any?) = other is Or && equalNodes(this, other)
+        override fun hashCode() = hash
+    }
 }

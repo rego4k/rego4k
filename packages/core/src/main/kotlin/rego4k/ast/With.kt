@@ -1,5 +1,7 @@
 package rego4k.ast
 
+import rego4k.ast.traversals.equalNodes
+import java.util.Objects
 import rego4k.ast.terms.*
 
 /**
@@ -13,4 +15,9 @@ import rego4k.ast.terms.*
  * allow with http.send as mock_send               # With(http.send, mock_send): ... or by another function
  * ```
  */
-data class With(val target: Ref, val value: Term)
+data class With(val target: Ref, val value: Term) {
+    private val hash = Objects.hash(target, value) // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is With && equalNodes(this, other)
+    override fun hashCode() = hash
+}

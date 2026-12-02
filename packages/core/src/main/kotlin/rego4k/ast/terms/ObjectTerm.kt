@@ -1,6 +1,7 @@
 package rego4k.ast.terms
 
 import rego4k.ast.sources.Location
+import rego4k.ast.traversals.equalNodes
 
 /**
  * An object literal. Its keys can be any terms, not only strings.
@@ -12,6 +13,8 @@ import rego4k.ast.sources.Location
  * ```
  */
 data class ObjectTerm(val entries: List<Pair<Term, Term>>, override val location: Location? = null) : Term {
-    override fun equals(other: Any?) = other is ObjectTerm && other.entries == entries
-    override fun hashCode() = entries.hashCode()
+    private val hash = entries.hashCode() // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is ObjectTerm && equalNodes(this, other)
+    override fun hashCode() = hash
 }

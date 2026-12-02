@@ -1,5 +1,6 @@
 package rego4k.ast.exprkinds
 
+import rego4k.ast.traversals.equalNodes
 import rego4k.ast.*
 import rego4k.parser.body
 
@@ -24,4 +25,9 @@ import rego4k.parser.body
  * # Logic.Or(Expr(Block([TermExpr(a), TermExpr(b)])), Expr(TermExpr(c)))
  * ```
  */
-data class Block(val body: Body) : ExprKind
+data class Block(val body: Body) : ExprKind {
+    private val hash = body.hashCode() // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is Block && equalNodes(this, other)
+    override fun hashCode() = hash
+}

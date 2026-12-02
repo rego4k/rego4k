@@ -1,6 +1,7 @@
 package rego4k.ast.terms
 
 import rego4k.ast.sources.Location
+import rego4k.ast.traversals.equalNodes
 import java.util.Objects
 
 /**
@@ -16,8 +17,10 @@ import java.util.Objects
  * Call operators are also refs, for example `count` and `data.lib.check`.
  */
 data class Ref(val head: Term, val path: List<Term>, override val location: Location? = null) : Term {
-    override fun equals(other: Any?) = other is Ref && other.head == head && other.path == path
-    override fun hashCode() = Objects.hash(head, path)
+    private val hash = Objects.hash(head, path) // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is Ref && equalNodes(this, other)
+    override fun hashCode() = hash
 
     /** Returns this ref with one more key. For example, `input.user` + `"name"` gives `input.user.name`. */
     fun append(t: Term) = copy(path = path + t)

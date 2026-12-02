@@ -1,5 +1,7 @@
 package rego4k.ast
 
+import rego4k.ast.traversals.equalNodes
+import java.util.Objects
 import rego4k.ast.exprkinds.*
 import rego4k.ast.sources.Location
 
@@ -20,4 +22,11 @@ data class Expr(
     /** The `with target as value` modifiers. The evaluator applies them in order. */
     val with: List<With> = emptyList(),
     val location: Location? = null,
-)
+) {
+    // The parts computed their hashes when they were made, so this needs no recursion. The hash leaves out the location:
+    // the hash of its text takes time in proportion to the length of the text, and equal expressions still have equal hashes.
+    private val hash = Objects.hash(kind, with)
+
+    override fun equals(other: Any?) = other is Expr && equalNodes(this, other)
+    override fun hashCode() = hash
+}

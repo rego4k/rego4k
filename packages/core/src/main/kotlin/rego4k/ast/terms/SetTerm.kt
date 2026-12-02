@@ -1,6 +1,7 @@
 package rego4k.ast.terms
 
 import rego4k.ast.sources.Location
+import rego4k.ast.traversals.equalNodes
 
 /**
  * A set literal. It has no order. When the evaluator evaluates it, the evaluator removes duplicates.
@@ -11,6 +12,8 @@ import rego4k.ast.sources.Location
  * ```
  */
 data class SetTerm(val items: List<Term>, override val location: Location? = null) : Term {
-    override fun equals(other: Any?) = other is SetTerm && other.items == items
-    override fun hashCode() = items.hashCode()
+    private val hash = items.hashCode() // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is SetTerm && equalNodes(this, other)
+    override fun hashCode() = hash
 }

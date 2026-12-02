@@ -1,5 +1,7 @@
 package rego4k.ast.exprkinds
 
+import rego4k.ast.traversals.equalNodes
+import java.util.Objects
 import rego4k.ast.terms.*
 
 /**
@@ -13,4 +15,9 @@ import rego4k.ast.terms.*
  * some [name, age] in people           # SomeIn(key = null, value = ArrayTerm([name, age]), collection = people): a pattern
  * ```
  */
-data class SomeIn(val key: Term?, val value: Term, val collection: Term) : ExprKind
+data class SomeIn(val key: Term?, val value: Term, val collection: Term) : ExprKind {
+    private val hash = Objects.hash(key, value, collection) // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is SomeIn && equalNodes(this, other)
+    override fun hashCode() = hash
+}

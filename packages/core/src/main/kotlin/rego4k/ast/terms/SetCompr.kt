@@ -1,6 +1,7 @@
 package rego4k.ast.terms
 
 import rego4k.ast.sources.Location
+import rego4k.ast.traversals.equalNodes
 import java.util.Objects
 
 import rego4k.ast.*
@@ -16,6 +17,8 @@ import rego4k.parser.body
  * ```
  */
 data class SetCompr(val head: Term, val body: Body, override val location: Location? = null) : Term {
-    override fun equals(other: Any?) = other is SetCompr && other.head == head && other.body == body
-    override fun hashCode() = Objects.hash(head, body)
+    private val hash = Objects.hash(head, body) // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is SetCompr && equalNodes(this, other)
+    override fun hashCode() = hash
 }

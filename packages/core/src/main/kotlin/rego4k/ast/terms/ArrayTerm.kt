@@ -1,6 +1,7 @@
 package rego4k.ast.terms
 
 import rego4k.ast.sources.Location
+import rego4k.ast.traversals.equalNodes
 
 /**
  * An array literal. Its items can be any terms.
@@ -12,6 +13,8 @@ import rego4k.ast.sources.Location
  * ```
  */
 data class ArrayTerm(val items: List<Term>, override val location: Location? = null) : Term {
-    override fun equals(other: Any?) = other is ArrayTerm && other.items == items
-    override fun hashCode() = items.hashCode()
+    private val hash = items.hashCode() // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is ArrayTerm && equalNodes(this, other)
+    override fun hashCode() = hash
 }

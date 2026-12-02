@@ -2,6 +2,7 @@ package rego4k.ast.terms
 
 import rego4k.ast.*
 import rego4k.ast.sources.Location
+import rego4k.ast.traversals.equalNodes
 import java.util.Objects
 
 /**
@@ -22,8 +23,10 @@ import java.util.Objects
  * As in OPA, the [location] of a call is the start of its term: the operator of `count(xs)`, and the left operand of `a + b`.
  */
 data class Call(val op: Ref, val args: List<Term>, override val location: Location? = null) : Term {
-    override fun equals(other: Any?) = other is Call && other.op == op && other.args == args
-    override fun hashCode() = Objects.hash(op, args)
+    private val hash = Objects.hash(op, args) // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is Call && equalNodes(this, other)
+    override fun hashCode() = hash
 
     /** The dotted name of the operator, for example `"count"`, `"plus"` or `"data.lib.check"`. */
     val opName: String get() = refToName(op)

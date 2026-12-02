@@ -1,5 +1,6 @@
 package rego4k.ast.exprkinds
 
+import rego4k.ast.traversals.equalNodes
 import rego4k.ast.terms.*
 
 /**
@@ -14,4 +15,9 @@ import rego4k.ast.terms.*
  * check(input.user)           # TermExpr(check(input.user)): a function call used for its truth
  * ```
  */
-data class TermExpr(val term: Term) : ExprKind
+data class TermExpr(val term: Term) : ExprKind {
+    private val hash = term.hashCode() // The parts computed their hashes when they were made, so this needs no recursion.
+
+    override fun equals(other: Any?) = other is TermExpr && equalNodes(this, other)
+    override fun hashCode() = hash
+}
