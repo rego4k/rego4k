@@ -9,7 +9,8 @@ import java.util.concurrent.FutureTask
 /**
  * A cache of compiled policies. Give it to a `Rego`. Then `Rego.compile` compiles a set of modules only if the cache
  * does not have it. The key is a SHA-256 hash of the modules and of the options of the `Rego` that change the compiled
- * policy (see `Rego.compile`). Many `Rego`s can share a cache. Each `Rego` evaluates a cached policy with its own builtins.
+ * policy, and the builtins that the parser calls (see `Rego.compile` and [PolicyKey]). Many `Rego`s can share a cache.
+ * Each `Rego` evaluates a cached policy with its own builtins.
  *
  * The cache has these limits:
  * - [maxBytes]: the maximum estimated size of all its policies. The estimate counts the nodes of the compiled rules
@@ -33,8 +34,8 @@ class RegoCache(
     private val clock: InstantSource = InstantSource.system(),
 ) {
     // The lock of this object guards all the fields below.
-    private val compiled = HashMap<String, CachedPolicy>()
-    private val compiling = HashMap<String, FutureTask<CachedPolicy>>()
+    private val compiled = HashMap<PolicyKey, CachedPolicy>()
+    private val compiling = HashMap<PolicyKey, FutureTask<CachedPolicy>>()
     private var bytes = 0L
     private var hits = 0L
     private var misses = 0L
@@ -45,10 +46,9 @@ class RegoCache(
         get() = synchronized(this) { CacheStatistics(hits, misses, evictions, compiled.size, bytes) }
 
     /**
-     * The policy of [key], the SHA-256 hash of the inputs of the compile (see [CanonicalForm]). If the cache does not
-     * have it, this function calls [compile] one time for all the threads.
+     * The policy of [key]. If the cache does not have it, this function calls [compile] one time for all the threads.
      */
-    internal fun policy(key: String, compile: () -> CompiledPolicy): CachedPolicy {
+    internal fun policy(key: PolicyKey, compile: () -> CompiledPolicy): CachedPolicy {
         val task: FutureTask<CachedPolicy>
         val isNew: Boolean
         synchronized(this) {
@@ -75,7 +75,7 @@ class RegoCache(
         }
     }
 
-    private fun add(key: String, policy: CachedPolicy) {
+    private fun add(key: PolicyKey, policy: CachedPolicy) {
         compiled[key] = policy
         bytes += policy.bytes
         while (compiled.size > maxEntries || bytes > maxBytes) {

@@ -6,6 +6,7 @@ import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.contexts.ImpureCalls
 import rego4k.caches.CachedPolicy
 import rego4k.caches.CanonicalForm
+import rego4k.caches.PolicyKey
 import rego4k.caches.RegoCache
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
@@ -103,23 +104,39 @@ class Rego(
      * - [metadataBlocks];
      * - the name, the type and the kind (generative or not) of each builtin. The compiler reads only these parts of a builtin.
      *
-     * The parser also calls `yaml.unmarshal` for a `# METADATA` block. The key has the name and the type of that builtin,
-     * not its code. Thus two `Rego`s with different implementations of `yaml.unmarshal` must not share a cache.
+     * The key also holds the [parserBuiltins] objects, because the parser runs their code. Thus two `Rego`s with different
+     * implementations of `yaml.unmarshal` do not share a policy.
      */
     fun compile(modules: Map<RegoFileName, RegoFile>): Policy {
         val parse = { modules.map { (name, file) -> parse(name, file) } }
         return if (cache == null) compileModules(parse()) else Policy(cache.policy(cacheKey(modules)) { compiler.compile(parse()) })
     }
 
-    /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile. See [compile]. */
-    private fun cacheKey(modules: Map<RegoFileName, RegoFile>): String = CanonicalForm().run {
+    /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile, and the [parserBuiltins]. See [compile]. */
+    private fun cacheKey(modules: Map<RegoFileName, RegoFile>): PolicyKey = CanonicalForm().run {
         text(compileOptions)
         size(modules.size)
         for ((name, file) in modules) {
             text(name.value)
             text(file.source)
         }
-        sha256()
+        PolicyKey(sha256(), parserBuiltins)
+    }
+
+    /**
+     * The builtins that the parser calls: `yaml.unmarshal` for a `# METADATA` block, and each builtin that it calls (see
+     * [Builtin.calls]). With [MetadataBlocks.COMMENTS], the parser calls no builtin.
+     */
+    private val parserBuiltins: Set<Builtin> by lazy {
+        val called = mutableSetOf<Builtin>()
+        if (metadataBlocks == MetadataBlocks.ANNOTATIONS) {
+            val pending = ArrayDeque(listOf("yaml.unmarshal"))
+            while (pending.isNotEmpty()) {
+                val builtin = builtins[pending.removeFirst()] ?: continue
+                if (called.add(builtin)) pending += builtin.calls
+            }
+        }
+        called
     }
 
     /**

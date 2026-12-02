@@ -15,6 +15,7 @@ import rego4k.builtins.str
 import rego4k.errors.RegoException
 import rego4k.types.ScalarType
 import rego4k.types.Type
+import rego4k.values.Obj
 import rego4k.values.Str
 import java.time.Instant
 import java.time.InstantSource
@@ -69,6 +70,31 @@ class RegoCacheTest {
         Rego(hello, cache = cache).compile(policy)
         assertEquals(Str("HELLO bob"), Rego(shout, cache = cache).compile(policy).eval("data.p.greeting"))
         assertEquals(1L, cache.statistics.hits)
+    }
+
+    @Test
+    fun `two Regos share a policy only if the parser calls the same builtins`() {
+        val cache = RegoCache()
+        val annotated = modules("# METADATA\n# title: p\npackage p\n")
+        val yaml = Builtin.Pure("yaml.unmarshal", 1) { Obj.of("title" to Str("first")) }
+        val otherYaml = Builtin.Pure("yaml.unmarshal", 1) { Obj.of("title" to Str("second")) }
+        val first = Rego(Builtins.of(yaml), cache = cache).compile(annotated).compiled
+        assertSame(first, Rego(Builtins.of(yaml), cache = cache).compile(annotated).compiled)
+        assertNotSame(first, Rego(Builtins.of(otherYaml), cache = cache).compile(annotated).compiled)
+
+        val comments = Rego(Builtins.of(yaml), MetadataBlocks.COMMENTS, cache = cache).compile(annotated).compiled
+        assertSame(comments, Rego(Builtins.of(otherYaml), MetadataBlocks.COMMENTS, cache = cache).compile(annotated).compiled)
+    }
+
+    @Test
+    fun `the key holds the builtins that yaml unmarshal calls`() {
+        val cache = RegoCache()
+        val annotated = modules("# METADATA\n# title: p\npackage p\n")
+        val yaml = Builtin.Pure("yaml.unmarshal", Type.anyFunction(1), calls = setOf("title")) { args -> Obj.of("title" to call("title", args[0])!!) }
+        val title = Builtin.Pure("title", 1) { Str("first") }
+        val otherTitle = Builtin.Pure("title", 1) { Str("second") }
+        val first = Rego(Builtins.of(yaml, title), cache = cache).compile(annotated).compiled
+        assertNotSame(first, Rego(Builtins.of(yaml, otherTitle), cache = cache).compile(annotated).compiled)
     }
 
     @Test
