@@ -624,3 +624,13 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: illegal ref (head cannot be number)\n\tx := 100[_]\n\t     ^"
+- note: "parse-errors/a rule without a body before a semicolon is a body with more expressions"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := 1; q := 2\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: multiple expressions cannot be used for rule head"
+- note: "parse-errors/a query as a module is a body before package"
+  query: "x := rego.parse_module(\"a.rego\", \"x = 42; y = 1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: package expected"

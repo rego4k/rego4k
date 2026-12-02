@@ -588,12 +588,14 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `ParseModuleMessagesTest` mutates each module of the conformance suite one time, and compares the message of
     `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (52 of 2513 modules). The
     test needs the opa binary. On 14520 sources (the modules and queries of the suite, and 12000 mutations of them),
-    rego4k gives OPA's message for 14230 (98.0%). The largest groups of differences that remain:
+    rego4k gives OPA's message for 14258 (98.2%). The largest groups of differences that remain:
     - The notes of sets and calls ("non-terminated set", `expected "," or ")"`) in some places.
     - After a recorded error, OPA stops at the next statement that is not a rule, and gives no error for it.
       rego4k continues, and can give one more error.
     A module without `package` is "empty module" or "package expected", but a parse error of its statements comes first.
     As in OPA, a `-` after a package or an import is "unexpected minus token" (`endedBeforeMinus`), also on a later line.
+    As in OPA, a rule without `contains` and without a body is a body statement. Thus `p := 1; q := 2` is one body
+    with two expressions ("multiple expressions cannot be used for rule head").
     As in OPA's `parseModule`, a body or a second `package` can be a statement (`Misplaced` in `Module.kt`). After the
     parse, each such statement is an error, for example "var cannot be used for rule name".
     OPA makes a rule of some bodies, for example `p.q`. Such a rule fails OPA's checks of Rego v1.

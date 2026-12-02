@@ -5,6 +5,7 @@ import rego4k.ast.sources.Location
 import parser4k.Input
 import parser4k.Output
 import parser4k.Parser
+import parser4k.char
 import parser4k.inOrder
 import parser4k.map
 import rego4k.values.Bool
@@ -31,6 +32,7 @@ import rego4k.parser.grammar.anyWord
 import rego4k.parser.grammar.isReserved
 import rego4k.parser.grammar.token
 import rego4k.parser.grammar.keyword
+import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 
@@ -142,6 +144,8 @@ internal val Grammar.definedRules: Parser<List<RuleStatement>> by parser {
 
         val body = ruleBody(afterTerm = value != null || contains != null).parse(cur)?.also { cur = it.nextInput }?.payload
         if (body == null) {
+            // As in OPA, a rule without `contains` and without a body is a body statement. A `;` after it adds an expression to the body.
+            if (contains == null && inOrder(lineSpace, char(';')).parse(cur) != null) return@Parser fail(cur, "rule")
             if (contains == null && value == null) {
                 if (parens == null) return@Parser fail(cur, "rule")
                 // As in OPA, a call without a value and a body is a body statement. It is a function only if the call is
