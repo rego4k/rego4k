@@ -279,3 +279,7 @@ cases:
   query: 'x := [hex.encode("a\ud800"), hex.encode("\udc00a"), hex.encode("\ud800\udc00"), hex.encode("\udc00\ud800"), hex.encode("\ud800\ud800\udc00")]'
   want_result:
   - x: ["61efbfbd", "efbfbd61", "f0908080", "efbfbdefbfbd", "efbfbdf0908080"]
+- note: "bytes/the Rego text of a string escapes each code point that Go cannot print, by the size of the code point"
+  query: 'x := sprintf("%v", [["\u007f", "\u0080", "\u009f", "\u00a0", "\ufffe", "\ud83f\udffe", hex.decode("ff")]])'
+  want_result:
+  - x: "[\"\\x7f\", \"\\u0080\", \"\\u009f\", \"\\u00a0\", \"\\ufffe\", \"\\U0001fffe\", \"\\xff\"]"
