@@ -33,7 +33,9 @@ internal val Grammar.braces: Parser<Term> by parser {
         val open = inOrder(char('{'), space).parse(input) ?: return@Parser fail(input, "'{'")
         char('}').parse(open.nextInput)?.let { return@Parser Output(ObjectTerm(emptyList()), it.nextInput) }
         val bar = inOrder(space, char('|'), space)
-        val colon = inOrder(space, char(':'), space)
+        // As in OPA's scanner, `:=` is one token, so its `:` does not separate a key and a value.
+        val colonToken = Parser { at -> char(':').parse(at)?.takeIf { src.getOrNull(it.nextInput.offset) != '=' } }
+        val colon = inOrder(space, colonToken, space)
         val bodyToEnd = inOrder(bodyBefore("}"), space, token("}")).map { (body, _, _) -> body }
         // As in OPA, a comma can come after the `{`. Then the braces hold a set or an object: `{, 1}` is `{1}`.
         val comma = inOrder(char(','), space).parse(open.nextInput)

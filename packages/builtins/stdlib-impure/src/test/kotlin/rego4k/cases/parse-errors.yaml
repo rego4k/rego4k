@@ -634,3 +634,8 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: package expected"
+- note: "parse-errors/the colon of an assignment in braces does not separate a key and a value"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np if {\\n\\tx := { a := 1 }\\n}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: unexpected assign token: non-terminated set\n\tx := { a := 1 }\n\t         ^"
