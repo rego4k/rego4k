@@ -159,13 +159,13 @@ internal object Keys {
     private fun ed25519PublicKey(x: ByteArray): PublicKey = KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(ed25519Prefix + x))
 
     /**
-     * Signs [data] with [alg] and the [key] that [JwkKey.signingKey] gave. As Go does, it computes the CRT values of an
-     * RSA key that does not have them. Go also checks that the values of an RSA key agree, but this function does not.
+     * Signs [data] with [alg] and the [key] that [JwkKey.signingKey] gave. As Go does, it checks an RSA key before it
+     * signs ([RsaSigningKeys]).
      */
     fun sign(alg: String, key: GoKey, data: ByteArray): ByteArray = try {
         val private = when (key) {
             is GoKey.Bytes -> return hmac(alg, key.bytes, data)
-            is GoKey.RsaPrivateKey -> rsaPrivateKey(key)
+            is GoKey.RsaPrivateKey -> rsaPrivateKey(alg, key)
             is GoKey.EcdsaPrivateKey -> KeyFactory.getInstance("EC").generatePrivate(key.spec)
             is GoKey.Ed25519PrivateKey -> KeyFactory.getInstance("Ed25519").generatePrivate(EdECPrivateKeySpec(NamedParameterSpec.ED25519, key.seed))
             else -> throw KeyError("${key.goType} cannot sign")
@@ -179,12 +179,14 @@ internal object Keys {
         throw KeyError(e.message ?: "invalid key")
     }
 
-    private fun rsaPrivateKey(key: GoKey.RsaPrivateKey): PrivateKey {
-        val (dp, dq, qi) = key.crt ?: try {
-            listOf(key.d.mod(key.p - BigInteger.ONE), key.d.mod(key.q - BigInteger.ONE), key.q.modInverse(key.p))
-        } catch (e: ArithmeticException) {
-            throw KeyError("crypto/rsa: invalid prime")
-        }
-        return KeyFactory.getInstance("RSA").generatePrivate(RSAPrivateCrtKeySpec(key.n, key.e, key.d, key.p, key.q, dp, dq, qi))
+    /**
+     * The Java key of an RSA [key]. For `PS*`, Go's `emsaPSSEncode` needs space for the hash, a salt of the size of the
+     * hash, and 2 bytes.
+     */
+    private fun rsaPrivateKey(alg: String, key: GoKey.RsaPrivateKey): PrivateKey {
+        val spec = RsaSigningKeys.spec(key)
+        val hashSize = alg.substring(2).toInt() / 8
+        if (alg.startsWith("PS") && (key.n.bitLength() + 6) / 8 < 2 * hashSize + 2) throw KeyError("crypto/rsa: message too long for RSA key size")
+        return KeyFactory.getInstance("RSA").generatePrivate(spec)
     }
 }

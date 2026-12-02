@@ -599,8 +599,10 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `Jwk.kt` has the checks of jwx's `jwk.Parse` and their messages: the members, the values of `alg` and `crv`,
     and the key validation. Its result is a `JwkKey`. As in jwx, `JwkKey.export` makes the Go key (`GoKey`) only when
     a builtin signs or verifies, with the errors of jwx for a key of the wrong type for the algorithm.
-    `Keys` makes the Java key from the `GoKey` when it signs or verifies. Go also checks that the values of an RSA
-    private key agree when it signs (for example `crypto/rsa: p * q != n`). rego4k does not do these checks.
+    `Keys` makes the Java key from the `GoKey` when it signs or verifies. Before it signs with an RSA key,
+    `RsaSigningKeys` copies Go's checks: a key of less than 1024 bits is insecure, and the values must agree (for
+    example `crypto/rsa: p * q != n`). It ports `PrivateKey.precompute` and `checkPrivateKey` of
+    `crypto/internal/fips140/rsa`, with the errors of `bigmod` ("input overflows the modulus").
   - `codepoints/` holds the functions for the code points of a string.
   - `regex/` holds the regex builtins. They compile a pattern with a `RegexEngine` (`RegexEngine.kt`).
     `Builtins.regex(engine)` in `Stdlib.kt` gives the builtins that compile a regex, the JSON Schema builtins too.
