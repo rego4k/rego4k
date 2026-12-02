@@ -28,6 +28,9 @@ data class Call(val op: Ref, val args: List<Term>, override val location: Locati
     override fun equals(other: Any?) = other is Call && equalNodes(this, other)
     override fun hashCode() = hash
 
-    /** The dotted name of the operator, for example `"count"`, `"plus"` or `"data.lib.check"`. */
-    val opName: String get() = refToName(op)
+    /**
+     * The dotted name of the operator, for example `"count"`, `"plus"` or `"data.lib.check"`. The call computes it one
+     * time, because the evaluator reads it at each evaluation of the call.
+     */
+    val opName: String = refToName(op)
 }
