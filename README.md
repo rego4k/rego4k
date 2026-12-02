@@ -516,3 +516,6 @@ In these cases, rego4k gives a different result from OPA, on purpose:
    authority, with no call back to the server. The server uses `rego4k-decisions`. The signed decision must carry the
    certificate chain of the signing key (`x5c`), or a reference that a verifier can resolve, so that a verifier needs
    only the certificate of the authority.
+   - The signed decision also names the security principal of the system that sent the input. The application
+     authenticates each request with its own http4k filter, which the server trusts, and the filter gives the
+     principal to the server. The server does not authenticate requests itself.
