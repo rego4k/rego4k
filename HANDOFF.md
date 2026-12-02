@@ -66,7 +66,9 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
     errors for DER that is not valid are not Go's errors: Go's text of the field `RawAttributes` has an address, and
     cryptobyte and encoding/asn1 have different rules for rare encodings, for example tags with a high tag number.
     The verification of a certificate chain is a port of Go (`go/x509/verification/`). It does not verify an ML-DSA
-    signature, because Java 21 has no ML-DSA.
+    signature, because Java 21 has no ML-DSA. `crypto.x509.parse_keypair` (`cryptography/KeyPairs.kt`) ports Go's
+    `tls.X509KeyPair` with its errors. If a key is in no form, Go adds the error of PKCS #8. rego4k has that text
+    only for DER that is not a `pkcs8` struct and for an unknown algorithm.
 - These tasks are not done:
   - The parser4k upstream branches. See the list at the end of this file.
   - The README and the docs.

@@ -8,7 +8,12 @@ import java.security.spec.ECPoint
 import java.security.spec.ECPublicKeySpec
 import java.security.spec.RSAPublicKeySpec
 import rego4k.stdlib.go.x509.PublicKey as X509PublicKey
+import java.security.AlgorithmParameters
 import java.security.KeyFactory
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
+import java.security.spec.ECPrivateKeySpec
+import rego4k.stdlib.go.asn1.parseOid
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.PublicKey
@@ -73,6 +78,16 @@ internal object Keys {
             try { return KeyFactory.getInstance(alg).generatePrivate(PKCS8EncodedKeySpec(der)) } catch (e: Exception) { }
         }
         throw KeyError("failed to parse private key")
+    }
+
+    /** A SEC1 EC private key: the scalar and the object identifier of the curve. */
+    fun parseSec1(der: ByteArray): PrivateKey {
+        val seq = Der.parse(der).children
+        val d = BigInteger(1, seq[1].content)
+        val curveOid = parseOid(seq.first { it.tag == 0xa0 }.children[0].content).joinToString(".")
+        val crv = when (curveOid) { "1.2.840.10045.3.1.7" -> "secp256r1"; "1.3.132.0.34" -> "secp384r1"; else -> "secp521r1" }
+        val p = AlgorithmParameters.getInstance("EC").apply { init(ECGenParameterSpec(crv)) }
+        return KeyFactory.getInstance("EC").generatePrivate(ECPrivateKeySpec(d, p.getParameterSpec(ECParameterSpec::class.java)))
     }
 
     /** PKCS#1 RSAPrivateKey DER -> key. */

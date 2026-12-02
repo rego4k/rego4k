@@ -10,23 +10,20 @@ import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.encodings.Base64 as GoBase64
 import rego4k.stdlib.go.asn1.Asn1Error
-import rego4k.stdlib.go.asn1.parseOid
 import rego4k.stdlib.go.x509.X509Error
 import rego4k.stdlib.go.x509.parseCertificateRequest
 import rego4k.stdlib.go.x509.certificates.Certificate
 import rego4k.stdlib.go.x509.certificates.parseCertificates
 import rego4k.stdlib.go.x509.verification.VerifyOptions
-import rego4k.stdlib.keys.Der
 import rego4k.stdlib.keys.Keys
 
 /** The `crypto.x509.*` and `crypto.parse_private_keys` builtins. They produce JSON with the Go shape (`x509.Certificate`, `pkix.Name`, JWK). */
 internal object X509 {
-    private val b64 = Base64.getEncoder()
     private fun b64u(b: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
     private fun unsigned(i: BigInteger): ByteArray = i.toByteArray().let { if (it.size > 1 && it[0].toInt() == 0) it.copyOfRange(1, it.size) else it }
 
     /** Go's `base64.StdEncoding.DecodeString`. */
-    private fun goStdDecode(s: String): ByteArray =
+    fun goStdDecode(s: String): ByteArray =
         try { GoBase64.std.decode(s.toByteArray()) } catch (e: GoBase64.CorruptInputException) { throw BuiltinException(e.message ?: "illegal base64 data") }
 
     /**
@@ -66,15 +63,7 @@ internal object X509 {
             when (b.type) {
                 "RSA PRIVATE KEY" -> Keys.parsePkcs1(b.bytes)
                 "PRIVATE KEY" -> Keys.parsePrivateKeyPkcs8(b.bytes)
-                "EC PRIVATE KEY" -> {
-                    // SEC1: to wrap it as PKCS#8 is complex. Thus parse the scalar and the curve OID.
-                    val seq = Der.parse(b.bytes).children
-                    val d = BigInteger(1, seq[1].content)
-                    val curveOid = parseOid(seq.first { it.tag == 0xa0 }.children[0].content).joinToString(".")
-                    val crv = when (curveOid) { "1.2.840.10045.3.1.7" -> "secp256r1"; "1.3.132.0.34" -> "secp384r1"; else -> "secp521r1" }
-                    val p = java.security.AlgorithmParameters.getInstance("EC").apply { init(java.security.spec.ECGenParameterSpec(crv)) }
-                    java.security.KeyFactory.getInstance("EC").generatePrivate(java.security.spec.ECPrivateKeySpec(d, p.getParameterSpec(java.security.spec.ECParameterSpec::class.java)))
-                }
+                "EC PRIVATE KEY" -> Keys.parseSec1(b.bytes)
                 else -> null
             }
         } catch (e: Exception) { null }
@@ -131,17 +120,7 @@ internal object X509 {
             }
         },
         Builtin.Pure("crypto.x509.parse_keypair", Type.function("cert" to ScalarType.STRING, "pem" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Returns a valid key pair") { args ->
-            fun pemText(s: String) = if (s.startsWith("-----BEGIN")) s else String(goStdDecode(s), Charsets.ISO_8859_1)
-            val certBlocks = Keys.pemBlocks(pemText(args.str(0))).filter { it.type == "CERTIFICATE" }
-            if (certBlocks.isEmpty()) throw BuiltinException("tls: failed to find any PEM data in certificate input")
-            val keys = privateKeysFromPem(pemText(args.str(1)))
-            if (keys.isEmpty()) throw BuiltinException("tls: failed to find any PEM data in key input")
-            // Go's `tls.Certificate`. Its leaf is an `x509.Certificate`, without the `URIStrings` of OPA.
-            val leaf = try { parseCertificates(certBlocks[0].bytes).first() } catch (e: X509Error) { throw BuiltinException(e.message!!) }
-            Obj.of(
-                "Certificate" to Arr(certBlocks.map { Str(b64.encodeToString(it.bytes)) }), "PrivateKey" to GoPrivateKeys.json(keys[0]),
-                "OCSPStaple" to Null, "SignedCertificateTimestamps" to Null, "SupportedSignatureAlgorithms" to Null, "Leaf" to leaf.value,
-            )
+            KeyPairs.parse(args.str(0), args.str(1))
         },
         Builtin.Pure("crypto.x509.parse_rsa_private_key", Type.function("pem" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Returns a JWK for signing a JWT from the given PEM-encoded RSA private key.") { args ->
             val s = args.str(0)
