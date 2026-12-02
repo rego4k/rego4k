@@ -55,7 +55,10 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
     The positions of the prelude are in the errors, so `schema/Prelude.kt` holds the exact text of `prelude.graphql`.
     If an AST object has no type, for example a field without `Type`, gqlparser panics and the OPA process stops.
     rego4k does not copy this. It uses a type with an empty name.
-  - json.match_schema: It implements the common keywords.
+  - json.match_schema: It implements the common keywords. gojsonschema reads the entries of `definitions`,
+    `properties`, `patternProperties` and `dependencies` in the order of a Go map, and that order is random. Thus if
+    two entries are not valid, OPA's error can change from run to run. rego4k examines the entries in the order of
+    their keys. This difference stays (`JsonSchemaParser`).
   - strings.render_template: It implements a subset of text/template.
   - http.send: It has no TLS options and no caching options. `rego4k-http4k` has a replacement that copies OPA (see below).
   - rego.parse_module: It gives AST JSON for the common node types.

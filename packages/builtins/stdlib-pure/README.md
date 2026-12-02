@@ -47,6 +47,13 @@ An engine only compiles a pattern and finds the next match. The builtins supply 
 for all engines: the empty matches of `FindAll`, `Split` and `ReplaceAll`, the expansion of `$1` and `${name}`, and
 OPA's templates for `regex.template_match`.
 
+## JSON Schema
+
+`json.verify_schema` and `json.match_schema` copy gojsonschema, the library of OPA. gojsonschema reads the entries
+of `definitions`, `properties`, `patternProperties` and `dependencies` in the order of a Go map, and that order is
+random. Thus if two entries of a schema are not valid, OPA can give a different error in each run. rego4k examines
+the entries in the order of their keys, so it always gives the same error. It can be a different error from OPA's.
+
 ## Why it is a separate module
 
 The standard library is not privileged. It uses only the public API of [`rego4k-core`](../../core/README.md).
