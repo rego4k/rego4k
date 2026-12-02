@@ -18,6 +18,7 @@ import kotlin.math.ln
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.readEscape
+import rego4k.parser.grammar.space
 
 /** A number, a string, `true`, `false` or `null`. */
 internal val Grammar.scalar: Parser<Term> by parser {
@@ -41,7 +42,11 @@ internal val Grammar.number: Parser<Term> by parser {
         var i = start
         fun isDecimal(k: Int) = k < s.length && s[k] in '0'..'9'
         fun digits(): Boolean = isDecimal(i).also { while (isDecimal(i)) i++ }
-        if (!isDecimal(i) && !(i < s.length && s[i] == '.' && isDecimal(i + 1))) return@Parser fail(input, "number")
+        if (!isDecimal(i) && !(i < s.length && s[i] == '.' && isDecimal(i + 1))) {
+            // As in OPA, a `.` starts a number. If no number comes after it, OPA's note is `expected number`.
+            if (i < s.length && s[i] == '.') note(space.parse(input.copy(offset = i + 1))!!.nextInput.offset, "expected number")
+            return@Parser fail(input, "number")
+        }
         digits()
         if (i < s.length && s[i] == '.') {
             i++

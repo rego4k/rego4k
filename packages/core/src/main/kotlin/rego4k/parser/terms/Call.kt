@@ -82,7 +82,10 @@ internal val Grammar.unary: Parser<Term> by parser {
                 val n = (out.payload as Scalar).value as Num
                 return@Parser Output(Scalar(Num(n.value.negate(), "-${n.text}"), location(input.offset, out.nextInput.offset)), out.nextInput)
             }
-            if (variable.parse(minus.nextInput) == null) return@Parser fail(minus.nextInput, "number")
+            if (variable.parse(minus.nextInput) == null) {
+                note(minus.nextInput.offset, "expected number")
+                return@Parser fail(minus.nextInput, "number")
+            }
             postfixTerm.parse(minus.nextInput)?.let { out ->
                 Output(call("minus", listOf(Scalar(Num.ZERO), out.payload), location(input.offset, out.nextInput.offset)), out.nextInput)
             }

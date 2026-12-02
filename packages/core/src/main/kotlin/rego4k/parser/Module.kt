@@ -165,6 +165,8 @@ private val Grammar.packageDecl: Parser<Ref> by parser {
     val path = Parser { input ->
         val head = located(anyWord.map { Var(it) }).parse(input) ?: return@Parser null
         val keys = zeroOrMore(packageKey).parse(head.nextInput) ?: return@Parser null
+        // As in OPA, a `.` or a `[` after the path starts a key, and the package fails if the key fails.
+        if (src.getOrNull(keys.nextInput.offset)?.let { it in ".[" } == true) return@Parser null
         Output(Ref(head.payload, keys.payload, location(input.offset, keys.nextInput.offset)), keys.nextInput)
     }
     inOrder(keyword("package"), space, path).map { (_, _, ref) -> ref }

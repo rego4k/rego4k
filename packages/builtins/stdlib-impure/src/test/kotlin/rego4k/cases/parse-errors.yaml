@@ -383,3 +383,18 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected in keyword: expected \\n or ; or }\n\tr if { some x in[1] }\n\t              ^"
+- note: "parse-errors/a dot without a number after it expects a number"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { x + .y }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected identifier token: expected number\n\tr if { x + .y }\n\t            ^"
+- note: "parse-errors/a minus without a number or a var after it expects a number"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := 1 if-{\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected { token: expected number\n\tp := 1 if-{\n\t          ^"
+- note: "parse-errors/a dot after the path of a package starts a key"
+  query: "x := rego.parse_module(\"a.rego\", \"package a.\\np := 1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected whitespace token: expected identifier\n\tpackage a.\n\t         ^"
