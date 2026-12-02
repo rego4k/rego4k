@@ -274,8 +274,13 @@ The modules are:
   - `Mount(prefix, handler)` serves a handler below a path of a host application (`route` for the host's `routes`).
 - `packages/server/policies` (`rego4k-server-policies`): `OpaApi.module(bundles)` (module `policies`) serves
   `GET /health`, `GET /bundles`, `POST /v1/data/{path}` and `POST /v1/query`.
-  - `DataApiOpaTest` compares 33 requests with `opa run --server` on the same bundle: the status, the body, and for an
-    error the code, the message and the codes of the errors of Rego. It needs `OPA_BIN` in a worktree.
+  - The contract tests (`contracts/`): each case of `DataApiContract` and `QueryApiContract` states OPA's response to a
+    request on the bundle of the tests (the status, the body, and for an error the code, the message and the distinct
+    codes of the errors of Rego). `Rego4kContractTest` runs them against rego4k in the process, and `OpaContractTest`
+    against `opa run --server -b default` through OkHttp. It runs only with `OPA_BIN`.
+  - `OpenApiCompatibilityTest` (`openapi/`) compares `/openapi.json` with OPA's community OpenAPI description
+    (`opa-openapi.yaml`, OPA 0.28.0): the operations, the parameters and the response codes. `OpaDifferences.kt` lists
+    each difference with its reason.
   - A request with an other method on a route gets 404, as from any contract.
   - Not done: the `GET` forms of the Data API and the Query API, the Policy API, the parameters of OPA (`pretty`,
     `explain`, `metrics`, `provenance`), YAML bodies, decision logs, and signed decisions of the Query API.

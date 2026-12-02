@@ -103,9 +103,15 @@ gzip, and decision logs. The JSON of an error is not indented. OPA indents it.
 
 ## Tests
 
-- `DataApiOpaTest` sends the same requests to `opa run --server` and to the server, with the same bundle, and compares
-  the responses. Some requests have a parameter that OPA does not know, or `provided` with a value that is not true.
-  It needs the opa binary in `OPA_BIN` or in `.bench-tools/opa`.
+- The contract tests in `contracts/` state OPA's REST API as cases: a request on the bundle of the tests, and the
+  status, the body, or the code, the message and the codes of the errors of Rego that OPA 1.23.0 gives.
+  `Rego4kContractTest` runs each case against rego4k in the process. `OpaContractTest` runs the same cases against
+  `opa run --server`, through an OkHttp client. The bundle is a `.tar.gz` file with the name `default`, so OPA names
+  it as rego4k names its default bundle. It runs only if `OPA_BIN` names the opa binary.
+- `OpenApiCompatibilityTest` compares `GET /openapi.json` with the community OpenAPI description of OPA
+  (`openapi/opa-openapi.yaml`, for OPA 0.28.0, with its source and date): the operations that both have, their
+  parameters and their response codes. `OpaDifferences.kt` lists each difference with its reason. Where OPA 1.23.0
+  differs from that file, the contract cases win.
 - `ReloadTest` changes the bundle and reloads it.
 - `OpenApiTest` examines the OpenAPI description, the parameter `provided`, and the two forms of the path of a document.
 - `ProvidedParameterTest` asks for the provided values with `provided=true`.
@@ -115,4 +121,5 @@ gzip, and decision logs. The JSON of an error is not indented. OPA indents it.
 
 - [`rego4k-server-core`](../core/README.md) (`api`), for the server, the hosted bundles and the plumbing of the API.
 - http4k-format-kondor-json (`org.http4k:http4k-format-kondor-json`), for the JSON of the list of the bundles.
-- For the tests only: the builtins of OPA and ArchUnit.
+- For the tests only: the builtins of OPA (also `rego4k-builtins-yaml`, to read `opa-openapi.yaml`), the OkHttp client of
+  http4k (`org.http4k:http4k-client-okhttp`) for `OpaContractTest`, and ArchUnit.

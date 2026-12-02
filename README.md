@@ -631,7 +631,7 @@ runs each day at 04:00 UTC, and when you start it. It does not change the pinned
    1. `fetchOpa -PopaVersion=<tag>` downloads the opa binary of the release, and examines its published checksum.
       `OPA_BIN` is this binary in all the later steps.
    2. `tests`: `./gradlew test -PopaVersion=<tag>` runs the conformance suite of the release, and all the other tests.
-      These tests also compare rego4k with the new binary, for example `DataApiOpaTest` (`opa run --server`),
+      These tests also compare rego4k with the new binary, for example `OpaContractTest` (`opa run --server`),
       `OpaFormatTest` (`opa fmt`), `ParseModuleMessagesTest`, `BuiltinDescriptionsTest` (`opa capabilities`) and
       `HttpSendOpaTest`.
    3. `fuzz-gate`: the fuzz gate with the new binary. It compares the differences with `known-differences.txt` of
