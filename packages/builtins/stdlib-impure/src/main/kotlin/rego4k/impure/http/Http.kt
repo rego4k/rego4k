@@ -13,14 +13,17 @@ import java.time.Duration
 import rego4k.values.*
 import rego4k.stdlib.http.InvalidRequestException
 import rego4k.stdlib.http.RequestUrl
+import rego4k.stdlib.http.requestMethod
 import rego4k.stdlib.http.validateHttpRequestOperand
 
 /**
  * `http.send`, with `java.net.http`. It supports the common request options. It accepts the caching options but ignores them.
  * It is impure, because it uses the network.
  *
- * It reads the URL as Go's `url.Parse` does, and it gives the errors of Go's client before a connection with OPA's codes
- * and messages (see [RequestUrl]).
+ * It checks the method and reads the URL as Go's `http.NewRequest` does, and it gives the errors of Go's client before a
+ * connection with OPA's codes and messages (see [requestMethod] and [RequestUrl]). `java.net.http` sends each method
+ * that is a token, for example `PROPFIND`, except `CONNECT`. For `CONNECT`, the builtin gives a network error with the
+ * message of Java.
  */
 internal object Http {
     val all = listOf(
@@ -30,9 +33,11 @@ internal object Http {
             validateHttpRequestOperand(req)
             val raiseError = (req["raise_error"] as? Bool)?.value ?: true
             try {
-                val method = ((req["method"] as? Str)?.value ?: throw OperandTypeException("method must be a string")).uppercase()
-                val url = try {
-                    RequestUrl.parse((req["url"] as? Str)?.value ?: throw OperandTypeException("url must be a string"))
+                val methodText = (req["method"] as? Str)?.value ?: throw OperandTypeException("method must be a string")
+                val urlText = (req["url"] as? Str)?.value ?: throw OperandTypeException("url must be a string")
+                // Go's `http.NewRequest` checks the method before the URL.
+                val (method, url) = try {
+                    requestMethod(methodText) to RequestUrl.parse(urlText)
                 } catch (e: InvalidRequestException) {
                     // OPA gives an error of `http.NewRequest` as an error of the builtin, at the location of the call.
                     if (raiseError) throw BuiltinException(e.message)

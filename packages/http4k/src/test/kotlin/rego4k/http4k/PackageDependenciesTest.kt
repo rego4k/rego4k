@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test
  * - The `http.send` builtin also uses the API of builtins, their types, and the errors and locations of an evaluation.
  *   Its ports of Go (`rego4k.http4k.go`) use only the values and JSON.
  * - The `http.send` builtin uses `stdlib.http`, the request check that the `http.send` of `rego4k-builtins-stdlib-impure`
- *   also uses: Go's `url.Parse` of the URL, and the checks of the transport.
+ *   also uses: the check of the method, Go's `url.Parse` of the URL, and the checks of the transport.
  */
 class PackageDependenciesTest {
     private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.http4k")

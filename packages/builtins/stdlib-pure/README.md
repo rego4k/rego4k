@@ -64,8 +64,8 @@ these modules do not copy code:
 - `regex.RegexEngine`: the engine of the regex builtins.
 - `http.validateHttpRequestOperand`: the check of the request object of `http.send`. `providers.aws.sign_req` also
   uses it.
-- `http.RequestUrl` and `http.InvalidRequestException`: the URL of `http.send`, with Go's `url.Parse`, and the
-  errors of Go's client before a connection. The `http.send` builtins of `rego4k-builtins-stdlib-impure` and
+- `http.requestMethod`, `http.RequestUrl` and `http.InvalidRequestException`: the method and the URL of `http.send`,
+  with the checks of Go's `http.NewRequest`, and the errors of Go's client before a connection. The `http.send` builtins of `rego4k-builtins-stdlib-impure` and
   `rego4k-http4k` use them.
 - `go.net.parseIp` and `go.net.ipString`: Go's IP addresses, for `net.lookup_ip_addr`.
 - `go.zoneinfo.TimeZones` and `time.zonedTimeBuiltins`: the time builtins that read a zone, with the zones that the

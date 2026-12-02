@@ -94,7 +94,14 @@ Some fields of the request object configure a network client. The handler is the
 
 ### Differences from OPA
 
-- An http4k `Method` is an enum. Thus a method that is not in it, for example `PROPFIND`, is an error.
+- **A method that http4k does not have.** OPA changes the method to upper case, and Go sends each method that is an
+  HTTP token, for example `PROPFIND`, `MKCOL` or `M-SEARCH`. An http4k `Method` is an enum, and a `Request` has only a
+  `Method`. No header or other field of a `Request` can give a different method to the handler. Thus the builtin
+  cannot send such a method. It gives a network error, for example `Propfind "http://h/x": http4k has no method
+  "PROPFIND"`, at the place where Go sends the request: after all the checks of OPA and of Go. The builtin does not
+  send a different method, for example in an `X-HTTP-Method-Override` header, because the server would then get a
+  request that OPA does not send. The methods of http4k are `GET`, `POST`, `PUT`, `DELETE`, `OPTIONS`, `TRACE`,
+  `PATCH`, `PURGE`, `HEAD` and `QUERY`. A method that is not a token is an error of the builtin, with Go's message.
 - A `unix://` URL (a Unix socket in OPA) is a network error, as other schemes that are not `http` or `https` are.
 - The handler gets the host of a URL without Go's changes: Go sends a host that is not ASCII in punycode, and it sends
   a port with leading zeros, for example `0080`, as `80` to the dialer, but as `0080` in the `Host` header.

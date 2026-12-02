@@ -1,4 +1,5 @@
-# The http.send builtin of Builtins.impure: the errors of Go's url.Parse and of Go's client before a connection.
+# The http.send builtin of Builtins.impure: the errors of Go's http.NewRequest (the method and url.Parse) and of Go's
+# client before a connection.
 # These cases need no server. The expected results come from OPA 1.23.0.
 cases:
 - note: "http.send: a URL with an escape that is not valid"
@@ -28,3 +29,14 @@ cases:
 - note: "http.send: a port that is larger than 65535"
   query: "x := http.send({\"method\": \"get\", \"url\": \"http://a:70000/\", \"raise_error\": false})"
   want_result: [{"x": {"error": {"code": "eval_http_send_network_error", "message": "Get \"http://a:70000/\": dial tcp: address 70000: invalid port"}, "status_code": 0}}]
+- note: "http.send: a method that is not a token"
+  query: "x := http.send({\"method\": \"a b\", \"url\": \"http://a b/\"})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "http.send: net/http: invalid method \"A B\""
+- note: "http.send: OPA changes each letter of the method to one upper-case letter"
+  query: "x := http.send({\"method\": \"straße\", \"url\": \"http://a/\", \"raise_error\": false})"
+  want_result: [{"x": {"error": {"code": "eval_http_send_internal_error", "message": "http.send({\"method\": \"straße\", \"url\": \"http://a/\", \"raise_error\": false}): eval_builtin_error: http.send: net/http: invalid method \"STRAßE\""}, "status_code": 0}}]
+- note: "http.send: a method that is a token, with a scheme that is not HTTP"
+  query: "x := http.send({\"method\": \"m-search\", \"url\": \"ftp://a/\", \"raise_error\": false})"
+  want_result: [{"x": {"error": {"code": "eval_http_send_network_error", "message": "M-search \"ftp://a/\": unsupported protocol scheme \"ftp\""}, "status_code": 0}}]

@@ -24,6 +24,15 @@
 - note: a HEAD request
   query: 'x := http.send({"method": "head", "url": "http://{{host}}/echo"}).status_code'
   want: '200'
+- note: OPA changes each letter of the method to one upper-case letter
+  query: 'x := http.send({"method": "straße", "url": "http://{{host}}/echo", "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_internal_error","message":"http.send({\"method\": \"straße\", \"url\": \"http://{{host}}/echo\", \"raise_error\": false}): eval_builtin_error: http.send: net/http: invalid method \"STRAßE\""},"status_code":0}'
+- note: the error of the URL comes before the method that http4k does not have
+  query: 'x := http.send({"method": "propfind", "url": "http://{{host}}/a%zz"})'
+  want_error: 'eval_builtin_error: http.send: parse "http://{{host}}/a%zz": invalid URL escape "%zz"'
+- note: the error of the scheme comes before the method that http4k does not have
+  query: 'x := http.send({"method": "m-search", "url": "ftp://{{host}}/echo", "raise_error": false})'
+  want: '{"error":{"code":"eval_http_send_network_error","message":"M-search \"ftp://{{host}}/echo\": unsupported protocol scheme \"ftp\""},"status_code":0}'
 - note: an empty method is GET
   query: 'x := http.send({"method": "", "url": "http://{{host}}/echo"}).body.method'
   want: '"GET"'

@@ -102,8 +102,9 @@ The modules are:
   - Its public API outside `Stdlib.kt` is small. `rego4k-builtins-stdlib-impure`, `rego4k-builtins-re2` and `rego4k-http4k` use it:
     - `regex.RegexEngine`: the engine of the regex builtins (re2).
     - `http.validateHttpRequestOperand`: the check of the request object, which `providers.aws.sign_req` also uses.
-    - `http.RequestUrl` and `http.InvalidRequestException`: the URL of `http.send` (`GoUrl`), the URL that Go's client
-      sends, and the errors of Go's client before a connection. Both `http.send` builtins use them.
+    - `http.requestMethod`, `http.RequestUrl` and `http.InvalidRequestException`: the method of `http.send` (OPA's upper
+      case and Go's check of a token), the URL (`GoUrl`), the URL that Go's client sends, and the errors of Go's client
+      before a connection. Both `http.send` builtins use them.
     - `go.net.parseIp` and `go.net.ipString`: Go's IP addresses, for `net.lookup_ip_addr`.
     - `go.zoneinfo.TimeZones` and `time.zonedTimeBuiltins`: the 7 time builtins that read a zone, with the zones that
       the caller gives. `Builtins.stdlib` makes them with `FixedTimeZones`, as pure builtins.
@@ -145,6 +146,10 @@ The modules are:
     `mime.ParseMediaType`, the canonical header names and `%q`).
   - The module depends on `rego4k-builtins-stdlib-pure` for `http.RequestUrl`, the port of Go's `url.Parse`. The handler gets
     the URL that Go sends, without the user and the fragment. An IPv6 address is in brackets.
+  - An http4k `Method` is an enum, and a `Request` cannot carry another method. Thus a method that Go sends but http4k
+    does not have, for example `PROPFIND`, is a network error (`http4k has no method "PROPFIND"`). The error comes where
+    Go sends the request, after all the checks of OPA and Go. The `java.net.http` version of `Builtins.impure` sends
+    each token except `CONNECT`.
   - OPA puts the location of the call in some errors with `raise_error: false`. `BuiltinContext.location` gives it.
   - `http-send.yaml` holds the cases with OPA's results. `HttpSendOpaTest` compares them with OPA on a local server (it
     needs `OPA_BIN` or `.bench-tools/opa`). `HttpSendTest` compares them with rego4k and an in-memory handler.

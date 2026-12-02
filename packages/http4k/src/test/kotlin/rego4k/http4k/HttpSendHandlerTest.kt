@@ -26,7 +26,8 @@ import java.time.Duration
 
 /**
  * The behaviour of `http.send` that the cases of `http-send.yaml` cannot show, because OPA's server cannot fail on
- * purpose: the failures of the handler, the retries, and the cache of a failure.
+ * purpose: the failures of the handler, the retries, and the cache of a failure. It also shows a difference from OPA:
+ * a method that http4k does not have.
  */
 class HttpSendHandlerTest {
     private fun query(handler: HttpHandler, query: String, strict: Boolean = true) =
@@ -76,6 +77,15 @@ class HttpSendHandlerTest {
         val e = assertThrows<RegoException> { query(slow, """x := http.send({"method": "get", "url": "http://h/x"})""") }
         assertEquals("http.send: Get http://h/x: request timed out", e.message)
         assertEquals(null, query(slow, """x := http.send({"method": "get", "url": "http://h/x"})""", strict = false))
+    }
+
+    /** OPA sends each method that is a token. An http4k `Method` is an enum, so the builtin cannot send another method. */
+    @Test
+    fun `a method that http4k does not have is a network error`() {
+        assertEquals(
+            json("""{"status_code": 0, "error": {"code": "eval_http_send_network_error", "message": "Propfind \"http://u:***@h/x#f\": http4k has no method \"PROPFIND\""}}"""),
+            query(testApp(), """x := http.send({"method": "propfind", "url": "http://u:p@h/x#f", "raise_error": false})"""),
+        )
     }
 
     @Test

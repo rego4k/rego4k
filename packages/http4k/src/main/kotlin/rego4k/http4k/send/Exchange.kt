@@ -55,14 +55,14 @@ private fun retryDelayMillis(failures: Long): Long {
 
 /** The response to [outgoing], after the redirects if `enable_redirect` is true. This is Go's `Client.Do`. */
 private fun HttpHandler.follow(outgoing: OutgoingRequest): Response {
-    val first = outgoing.request
-    val op = first.method.name.let { it.take(1) + it.drop(1).lowercase() }
+    val first = outgoing.request()
+    val op = outgoing.op
     var request = first
     var url = outgoing.url
     var stripSensitiveHeaders = false
     var redirects = 0
     while (true) {
-        val response = send(request, url, op)
+        val response = send(request, url.text, op)
         if (!outgoing.enableRedirect) return response
         val (method, includeBody) = redirectBehaviour(request.method, response.status) ?: return response
         val location = response.header("Location")?.takeIf { it.isNotEmpty() } ?: return response
@@ -77,6 +77,7 @@ private fun HttpHandler.follow(outgoing: OutgoingRequest): Response {
         } catch (e: InvalidRequestException) {
             throw SendError.network(op, url.text, "failed to parse Location header ${GoStrconv.quote(location)}: ${e.message}")
         }
+        target.sendError?.let { throw SendError.network(op, target.text, it) }
         if (!isDomainOrSubdomain(target.hostname, outgoing.url.hostname)) stripSensitiveHeaders = true
         request = redirect(first, url, target, method, includeBody, stripSensitiveHeaders, isRelative = !reference.isAbsolute)
         url = target
@@ -132,19 +133,15 @@ private fun redirect(
     return if (referer == null) request else request.header("Referer", referer)
 }
 
-/**
- * The response of the handler to [request] for [url], or a [SendError.network] if the handler fails. As in Go, the
- * request fails before the handler if Go's client cannot send it (see [RequestUrl.sendError]).
- */
-private fun HttpHandler.send(request: Request, url: RequestUrl, op: String): Response {
-    url.sendError?.let { throw SendError.network(op, url.text, it) }
+/** The response of the handler to [request], or a [SendError.network] with the [url] if the handler fails. */
+private fun HttpHandler.send(request: Request, url: String, op: String): Response {
     val response = try {
         this(request)
     } catch (e: Exception) {
-        throw SendError.network(op, url.text, e.message ?: e.javaClass.name)
+        throw SendError.network(op, url, e.message ?: e.javaClass.name)
     }
     if (response.status.clientGenerated) {
-        throw SendError.network(op, url.text, response.status.description, isTimeout = response.status.code == Status.CLIENT_TIMEOUT.code)
+        throw SendError.network(op, url, response.status.description, isTimeout = response.status.code == Status.CLIENT_TIMEOUT.code)
     }
     return response
 }
