@@ -15,5 +15,8 @@ internal inline fun <N> walk(first: N, visit: (N) -> List<N>) {
     // The nodes that the walk must visit. The next node is at the end.
     val pending = ArrayDeque<N>()
     pending.addLast(first)
-    while (pending.isNotEmpty()) visit(pending.removeLast()).asReversed().forEach(pending::addLast)
+    while (pending.isNotEmpty()) {
+        val parts = visit(pending.removeLast())
+        for (i in parts.lastIndex downTo 0) pending.addLast(parts[i])
+    }
 }
