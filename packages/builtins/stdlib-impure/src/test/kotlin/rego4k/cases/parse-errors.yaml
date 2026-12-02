@@ -368,3 +368,18 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 2 errors occurred:\na.rego:2: rego_parse_error: unexpected ] token: non-terminated object\n\tp := {x: 1 | y ]}\n\t               ^\na.rego:2: rego_parse_error: unexpected ] token: expected rule value term (e.g., p := <VALUE> { ... })\n\tp := {x: 1 | y ]}\n\t               ^"
+- note: "parse-errors/if the operand of an operator fails, the error of the operand stays without notes"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\np := [] < \")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected eof token\n\tp := [] < \n\t        ^"
+- note: "parse-errors/after the error of an operand, the body adds no note"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if {\\n\\tx := 1\\n&\\n\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:5: rego_parse_error: unexpected eof token\n\t&\n\t^"
+- note: "parse-errors/a keyword before a bracket is the head of a ref, not an operator"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nr if { some x in[1] }\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected in keyword: expected \\n or ; or }\n\tr if { some x in[1] }\n\t              ^"

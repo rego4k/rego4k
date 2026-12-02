@@ -48,6 +48,14 @@ internal class Grammar(val file: String, val src: String) {
     /** True if the first of the [notes] comes from [noted]. Then OPA's first error is for the part that failed, without a note. */
     private var firstNoteFromPart = false
 
+    /**
+     * True if the parse has an error at [furthest], also if the parse continues. OPA's parser records the error of a part,
+     * but the construct that holds the part can continue at the token of the error. Then [furthest] stays, and the
+     * constructs that fail at the token add their notes. [keepError] sets this value.
+     */
+    var errorKept = false
+        private set
+
     /** The number of failures at [furthest]. [noted] uses it to find if a part failed at [furthest]. */
     private var furthestFailures = 0
 
@@ -141,13 +149,24 @@ internal class Grammar(val file: String, val src: String) {
 
     /** Makes [offset] the [furthest] offset if it is further, and counts a failure there. */
     private fun reach(offset: Int) {
-        if (offset > furthest) {
+        if (offset > furthest && !errorKept) {
             furthest = offset
             furthestMessage = null
             furthestExpected = ""
             notes.clear()
         }
         if (offset == furthest) furthestFailures++
+    }
+
+    /**
+     * Keeps the error at [furthest] (see [errorKept]), if a part that starts at [start] failed there. Returns the input at
+     * the error, where the parse continues, or null if the part did not fail at [furthest].
+     * For example, OPA reads `x + ]` as `x`, with the error of the operand at `]`, and continues at `]`.
+     */
+    fun keepError(start: Int): Input? {
+        if (furthest < start) return null
+        errorKept = true
+        return Input(src, furthest)
     }
 
     /** Records OPA's [note] for an unexpected token at [offset], which comes after a complete part. */
@@ -165,7 +184,7 @@ internal class Grammar(val file: String, val src: String) {
      * the [enclosedTerms] that [parse] read, because an output from the cache does not record the failures of its parse again.
      */
     fun <T> speculative(termsFailed: () -> Boolean = { true }, parse: () -> T?): T? {
-        val saved = Failure(furthest, furthestExpected, furthestMessage, notes.toList(), firstNoteFromPart)
+        val saved = Failure(furthest, furthestExpected, furthestMessage, notes.toList(), firstNoteFromPart, errorKept)
         return parse() ?: null.also {
             if (termsFailed()) enclosedTerms.clear()
             furthest = saved.offset
@@ -174,11 +193,19 @@ internal class Grammar(val file: String, val src: String) {
             notes.clear()
             notes += saved.notes
             firstNoteFromPart = saved.firstNoteFromPart
+            errorKept = saved.kept
         }
     }
 
     /** The record of the furthest failure, which [speculative] restores. */
-    private class Failure(val offset: Int, val expected: String, val message: String?, val notes: List<String>, val firstNoteFromPart: Boolean)
+    private class Failure(
+        val offset: Int,
+        val expected: String,
+        val message: String?,
+        val notes: List<String>,
+        val firstNoteFromPart: Boolean,
+        val kept: Boolean,
+    )
 
     /**
      * The result of [parse], and the offset of its furthest failure if it is the [furthest] failure of the parse, or else null.
@@ -222,15 +249,15 @@ internal class Grammar(val file: String, val src: String) {
         src.indexOf('\u0000').takeIf { it >= 0 }?.let { throw error(scannedTokenStart(src, it), "illegal null character") }
         src.indexOf('﻿', 1).takeIf { it >= 0 }?.let { throw error(scannedTokenStart(src, it), "illegal byte-order mark") }
         val out = inOrder(space, parser, space).parse(Input(src, if (src.startsWith('﻿')) 1 else 0))
-        if (out == null || out.nextInput.offset < src.length) {
-            val at = maxOf(furthest, out?.nextInput?.offset ?: 0)
+        if (out == null || out.nextInput.offset < src.length || errorKept) {
+            val at = if (errorKept) furthest else maxOf(furthest, out?.nextInput?.offset ?: 0)
             val notes = if (at == furthest) notes.toList() else emptyList()
             // OPA gives an error for the part that failed, unless a note is for it, and an error for each note.
             val partFailed = notes.isEmpty() || firstNoteFromPart
             scannerError(src, at)?.let { message ->
                 // After an error of OPA's scanner, the token is illegal. Each error of the parser is "illegal token".
                 // A character that no token starts with is an illegal token without an error of the scanner.
-                val parserErrors = if (at in statementStarts) 0 else (if (partFailed) 1 else 0) + notes.size
+                val parserErrors = if (at in statementStarts && !errorKept) 0 else (if (partFailed) 1 else 0) + notes.size
                 val messages = listOf(message).filter { it != "illegal token" } + List(parserErrors) { "illegal token" }
                 throw errors(at, messages.ifEmpty { listOf("illegal token") })
             }

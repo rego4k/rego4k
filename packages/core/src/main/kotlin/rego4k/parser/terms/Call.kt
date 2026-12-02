@@ -45,9 +45,17 @@ internal fun Grammar.binaryOperators(
         val at = space.parse(cur)!!.nextInput
         for ((symbol, name) in operators) {
             val op = (if (symbol.first().isLetter()) keyword(symbol) else str(symbol)).parse(at) ?: continue
+            // As in OPA, a keyword before a `.` or a `[` is the head of a ref: `x\nin.foo` is not `x in .foo`.
+            if (symbol.first().isLetter() && src.getOrNull(op.nextInput.offset)?.let { it in ".[" } == true) continue
             val afterOp = op.nextInput
             if (symbol == "|" && afterOp.offset < afterOp.value.length && afterOp.value[afterOp.offset] == '|') continue // `||` is not `|`
-            val right = inOrder(space, operand).parse(afterOp) ?: continue
+            // As in OPA, if the operand fails, the term is the first operand. The error of the operand stays, and the
+            // parse continues at the token of the error.
+            val right = inOrder(space, operand).parse(afterOp)
+            if (right == null) {
+                keepError(afterOp.offset)?.let { cur = it }
+                break@next
+            }
             cur = right.nextInput
             left = call(name, listOf(left, right.payload.second), location(input.offset, cur.offset))
             continue@next
