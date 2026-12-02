@@ -46,7 +46,7 @@ internal val Grammar.postfixTerm: Parser<Term> by parser {
                     // As in OPA, any term with a path can be an operator (`input[0](1)`), but args cannot come after a call.
                     if (t is Call) break
                     val op = t as? Ref ?: Ref(t, emptyList())
-                    if (op == Ref(Var("set"), emptyList()) && sx.args.isEmpty()) SetTerm(emptyList())
+                    if (op == Ref(Var("set"), emptyList()) && sx.args.isEmpty()) SetTerm(emptyList(), location(input.offset, s.nextInput.offset))
                     else Call(op, sx.args, location(input.offset, s.nextInput.offset))
                 }
             }

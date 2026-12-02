@@ -32,11 +32,11 @@ import rego4k.parser.grammar.token
 internal val Grammar.logicExpr: Parser<Expr> by parser {
     val quantifier = oneOf(some, every)
     Parser { input ->
-        val e = quantifier.parse(input)?.let { Output(Expr(it.payload, location = location(input.offset)), it.nextInput) }
+        val e = quantifier.parse(input)?.let { Output(Expr(it.payload, location = location(input.offset, it.nextInput.offset)), it.nextInput) }
             ?: orExpr.parse(input) ?: return@Parser null
         // As in OPA, `some x` without `in` cannot have `with` modifiers.
         val w = if (e.payload.kind is SomeDecl) Output(emptyList(), e.nextInput) else withs.parse(e.nextInput)!!
-        Output(withWiths(e.payload, w.payload), w.nextInput)
+        Output(withWiths(e.payload, w.payload).copy(location = location(input.offset, w.nextInput.offset)), w.nextInput)
     }
 }
 
@@ -60,7 +60,7 @@ private fun Grammar.logicChain(first: Parser<Expr>, operand: Parser<Expr>, word:
         while (true) {
             val op = inOrder(space, keyword(word), space).parse(cur) ?: break
             val right = operand.parse(op.nextInput) ?: return@Parser fail(op.nextInput, "expression")
-            left = Expr(logic(left, right.payload), location = location(input.offset))
+            left = Expr(logic(left, right.payload), location = location(input.offset, right.nextInput.offset))
             cur = right.nextInput
         }
         Output(left, cur)
@@ -71,10 +71,9 @@ private fun Grammar.logicChain(first: Parser<Expr>, operand: Parser<Expr>, word:
  * If [blockOnly] is false, a `{` starts a block only if `and` or `or` comes after it. Otherwise it is a set or an object.
  */
 private fun Grammar.operand(blockOnly: Boolean): Parser<Expr> = Parser { input ->
-    val loc = location(input.offset)
     inOrder(keyword("not"), space).parse(input)?.let { not ->
         val inner = negatedOperand.parse(not.nextInput) ?: return@Parser fail(not.nextInput, "expression")
-        return@Parser Output(Expr(Not(inner.payload), location = loc), inner.nextInput)
+        return@Parser Output(Expr(Not(inner.payload), location = location(input.offset, inner.nextInput.offset)), inner.nextInput)
     }
     groupOrTermExpr(blockOnly, groups = true).parse(input)
 }
@@ -88,15 +87,14 @@ private val Grammar.negatedOperand: Parser<Expr> by parser { Parser { input -> g
 
 /** A block `{ ... }` or a group `( expression )` if [groups] is true, or a term expression. For [blockOnly], see [operand]. */
 private fun Grammar.groupOrTermExpr(blockOnly: Boolean, groups: Boolean): Parser<Expr> = Parser { input ->
-    val loc = location(input.offset)
     val c = input.value.getOrNull(input.offset)
     if (groups && c == '{') {
         inOrder(char('{'), space, body, space, token("}")).parse(input)?.let { block ->
             val (_, _, body, _, _) = block.payload
-            if (blockOnly || followedByLogicOperator(block.nextInput)) return@Parser Output(Expr(Block(body), location = loc), block.nextInput)
+            if (blockOnly || followedByLogicOperator(block.nextInput)) return@Parser Output(Expr(Block(body), location = location(input.offset, block.nextInput.offset)), block.nextInput)
         }
     }
-    termExpr.parse(input)?.let { return@Parser Output(Expr(TermExpr(it.payload), location = loc), it.nextInput) }
+    termExpr.parse(input)?.let { return@Parser Output(Expr(TermExpr(it.payload), location = location(input.offset, it.nextInput.offset)), it.nextInput) }
     if (groups && c == '(') {
         inOrder(char('('), space, orExpr, withs, space, token(")")).parse(input)?.let { group ->
             val (_, _, e, with, _, _) = group.payload
