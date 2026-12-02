@@ -24,12 +24,85 @@
   exact path, each value of the output document, and the error. Give it to `query` or to `Prepared.eval`. The
   string form of an event is a line of a trace. [`rego4k-debugger`](../debugger/README.md) uses it.
 - `encodings/`: `JsonReader` and `JsonWriter`, for the JSON text that builtins read and write.
+- `caches/`: `RegoCache`, a cache of compiled policies by a hash of their inputs. See
+  [The cache of compiled policies](#the-cache-of-compiled-policies).
 
 ```kotlin
 val rego = Rego(Builtins.of(Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }))
 val policy = rego.compile(mapOf(RegoFileName("example.rego") to RegoFile(source)))
 val greeting = policy.eval("data.example.greeting", input = Obj.of("user" to Str("bob")))
 ```
+
+## The cache of compiled policies
+
+By default, each `Rego.compile` parses and compiles its modules again. Give a `Rego` a `RegoCache`, and it compiles
+the same modules only one time:
+
+```kotlin
+val cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100)
+val rego = Rego(Builtins.stdlib, cache = cache)
+val policy = rego.compile(modules)       // a miss: rego4k compiles the modules
+val again = rego.compile(modules)        // a hit: the same compiled policy
+println(cache.statistics)                // hits, misses, evictions, entries and bytes
+```
+
+rego4k has no global state. `RegoCache.global` is one cache for the whole JVM, with a limit of 256 MiB. No `Rego` uses
+it unless you give it.
+
+### The key
+
+The key is a SHA-256 hash of a canonical form of all the inputs of the compile:
+- the name and the text of each module, in the order of the map;
+- `MetadataBlocks`;
+- the name, the type (with the names of the args) and the kind (generative or not) of each builtin.
+
+The compiler reads only these parts of a builtin. Thus many `Rego`s can share a cache. Each `Rego` evaluates a cached
+policy with its own builtins. The parser calls `yaml.unmarshal` for a `# METADATA` block, and the key does not have the
+code of that builtin. Thus do not share a cache between two `Rego`s with different implementations of `yaml.unmarshal`.
+
+If the `Rego` has a cache, `Bundle.compile` (in `rego4k-bundles-core`) checks the roots of the manifest, and then gives
+the modules of the bundle to `Rego.compile`. Thus a bundle has the key of
+its modules. `Bundle.hash` is not the key: the data files, the manifest and the wasm modules do not change the compiled
+policy, and the options of the `Rego` do.
+
+### The time
+
+With the builtins of OPA and a policy of 20 lines, a compile takes 230 µs, and a hit takes 0.5 µs. A `Rego` hashes its
+builtins one time, at its first compile with a cache. This takes about 110 µs, and a new `Rego` takes 37 µs more.
+Thus keep one `Rego` for all the requests of an application. Do not make a `Rego` for each request.
+
+### The size
+
+The cache estimates the retained size of each compiled policy: 1000 bytes, and 230 bytes for each node (a term or an
+expression) of each compiled rule. `OpaPolicySizeTest` measures the real retained size of the policy and of its rule
+indexes with JOL (Java Object Layout), on the 2342 distinct sets of modules of OPA's conformance suite. The policies
+have 1.1 KB to 680 KB.
+
+| Estimate | Correlation with the real size | Estimate / real size |
+|---|---|---|
+| Nodes of the compiled rules | 0.990 | 0.32 to 2.13 |
+| Characters of the source | 0.818 | 0.38 to 6.26 |
+
+The count of nodes is the estimate. It needs one walk of the compiled rules. A long string literal makes it too small,
+because the literal is one node. JOL is a test dependency only: core depends only on parser4k.
+
+### Eviction
+
+A `RegoCache` has two limits: `maxBytes`, the estimated size of all its policies, and `maxEntries`. If a limit is
+exceeded, the cache evicts the policy with the earliest last use first. These calls are uses:
+- an evaluation: `Policy.eval`, `Policy.query`, `Prepared.eval` and `Prepared.result`;
+- a compile that gives the policy, also the compile that adds it.
+
+`Policy.prepare` is not a use, because it does not evaluate the policy. A compile is a use, so that the cache does not
+evict a policy that a caller just got. The `clock` of the cache (an `InstantSource`) gives the time of each use. An
+evicted policy continues to work. The next compile of its modules compiles them again.
+
+### Threads
+
+Many threads can use a `Rego` with a cache. If two threads compile the same modules at the same time, one thread
+compiles them and the other thread waits for the result. One lock guards the maps and the counts of the cache. No thread
+holds it while it compiles, so the compile of other modules does not wait. If a compile fails, the cache does not keep
+the error. Each waiting thread gets the exception, and the next compile tries again.
 
 ## Package dependencies
 

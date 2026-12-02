@@ -9,6 +9,8 @@
 - `Bundle.shake` does tree shaking. It makes a bundle with only the rules and the data that an entrypoint can reach.
   It also lists the builtins that the shaken bundle needs. See [Tree shaking](#tree-shaking).
 - `Bundle.hash` gives the SHA-256 hash of the contents of a bundle, with or without the `revision` of the manifest.
+- If the `Rego` has a `RegoCache`, `Bundle.compile` compiles the same modules only one time. The key of a bundle is the
+  key of its modules, not `Bundle.hash`. See the [core README](../../core/README.md#the-key).
 
 A bundle gives the modules for `Rego.compile` and the data document for the evaluation.
 To read a signed bundle, verify it with [`rego4k-bundles-signing`](../signing/README.md). `Bundle.read` rejects it, because it cannot verify it.

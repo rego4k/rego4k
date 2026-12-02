@@ -17,7 +17,7 @@ private const val BYTES_OF_NODE = 230L
  * `OpaPolicySizeTest` (in `rego4k-builtins-stdlib-impure`) measures the real retained size of each set of modules of
  * OPA's conformance suite with JOL. The constants are a least-squares fit to these measurements. These are the results
  * for 2342 policies of 1.1 KB to 680 KB:
- * - The number of nodes has a correlation of 0.990 with the real size. The estimate is 0.32 to 2.14 times the real size.
+ * - The number of nodes has a correlation of 0.990 with the real size. The estimate is 0.32 to 2.13 times the real size.
  * - The number of characters of the source has a correlation of 0.818. That estimate is 0.38 to 6.26 times the real size.
  *
  * A long string literal makes the estimate too small, because it is one node.

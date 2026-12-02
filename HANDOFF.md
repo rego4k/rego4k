@@ -105,6 +105,16 @@ The modules are:
   - The evaluator itself handles only `=`, `:=` and `print`.
   - `Rego` adds the builtins `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces their calls
     with the metadata of the rule. In a query, a call gives an error of the builtin, as in OPA.
+  - `Rego(..., cache = RegoCache(maxBytes, maxEntries, clock))` keeps compiled policies (`caches/`). By default, a `Rego`
+    has no cache. `RegoCache.global` is an opt-in cache for the JVM. The key is a SHA-256 hash of the modules,
+    `MetadataBlocks` and the name, type and kind of each builtin (`CanonicalForm`). The cache keeps a `CachedPolicy`:
+    the `CompiledPolicy`, its `RuleIndexes`, its estimated size and its last use. Each `Rego` wraps it in its own `Policy`,
+    so it evaluates with its own builtins. If a limit is exceeded, the cache evicts the policy with the earliest last
+    use. `Prepared.result` and a compile that gives the policy are uses.
+    - The size estimate is 1000 bytes and 230 bytes for each node of the compiled rules (`PolicySizes.kt`).
+      `OpaPolicySizeTest` (stdlib-impure) compares it with JOL on the conformance suite.
+    - `OpaConformanceTest.cached` runs each case two times with a cache of 4 entries.
+    - The debugger is the first user: it compiles the same modules on each request.
 - `packages/builtins/stdlib-pure` (`rego4k-builtins-stdlib-pure`): The pure builtins of the OPA standard library, in `Builtins.stdlib`.
   - `Builtins.stdlib` is an extension property in `Stdlib.kt`. To use it, `import rego4k.stdlib.stdlib`.
   - The builtins that read the clock (`clockBuiltins` in `ClockBuiltins.kt`: `time.now_ns`, the 7 time builtins that
