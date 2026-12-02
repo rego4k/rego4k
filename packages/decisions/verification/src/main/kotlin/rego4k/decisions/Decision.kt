@@ -2,12 +2,12 @@ package rego4k.decisions
 
 import rego4k.builtins.contexts.ProvidedValues
 import rego4k.decisions.bundles.BundleName
+import rego4k.decisions.encodings.ProvidedJson
 import rego4k.decisions.errors.DecisionException
 import rego4k.decisions.statements.Statement
 import rego4k.values.*
 import java.time.DateTimeException
 import java.time.Instant
-import java.time.ZoneId
 
 /**
  * A decision: the [output] of a [query] of a policy for one input, with the facts that a reader needs to reproduce it.
@@ -64,7 +64,7 @@ data class Decision(
             },
             output?.let { "output" to it },
             "timestamp" to Str(timestamp.toString()),
-            "provided" to provided(),
+            "provided" to ProvidedJson.write(provided),
             "policy" to Obj.of("sha256" to Str(policy.hex), *listOfNotNull(bundle?.let { "bundle" to Str(it.value) }).toTypedArray()),
             "data" to Obj.of("sha256" to Str(data.hex)),
             principal?.let { "principal" to Obj.of("issuer" to Str(it.issuer), "subject" to Str(it.subject)) },
@@ -73,16 +73,6 @@ data class Decision(
         )
         return Statement(listOf(Statement.Subject(INPUT, input.hex)), PREDICATE_TYPE, Obj.of(*predicate.toTypedArray()))
     }
-
-    /** The JSON object of the [provided] values, with a key for each value that the query read. */
-    private fun provided(): Obj = Obj.of(
-        *listOfNotNull(
-            provided.time?.let { "time" to Str(it.toString()) },
-            provided.zoneData?.let { "zoneData" to Str(it) },
-            provided.localZone?.let { "localZone" to Str(it.id) },
-            provided.runtime?.let { "runtime" to it },
-        ).toTypedArray(),
-    )
 
     companion object {
         /** The type of the predicate of a decision in an in-toto Statement. */
@@ -99,7 +89,7 @@ data class Decision(
             val query = (p["entrypoint"] as? Str)?.let { Query.Entrypoint(it.value) }
                 ?: (p["query"] as? Str)?.let { Query.Text(it.value) }
                 ?: throw DecisionException("the predicate has no string entrypoint or query")
-            val timestamp = instant(string(p, "timestamp"), "the timestamp")
+            val timestamp = timestamp(string(p, "timestamp"))
             val calledImpureBuiltin = p["calledImpureBuiltin"] as? Bool ?: throw DecisionException("the predicate has no boolean calledImpureBuiltin")
             return Decision(
                 query, p["output"], timestamp, provided(p), Sha256(sha256(p, "policy")), bundle(p), Sha256(input.sha256), Sha256(sha256(p, "data")), principal(p),
@@ -107,20 +97,14 @@ data class Decision(
             )
         }
 
-        private fun instant(text: String, name: String): Instant = try {
+        private fun timestamp(text: String): Instant = try {
             Instant.parse(text)
         } catch (e: DateTimeException) {
-            throw DecisionException("$name of the predicate is not an RFC 3339 timestamp", e)
+            throw DecisionException("the timestamp of the predicate is not an RFC 3339 timestamp", e)
         }
 
-        private fun provided(predicate: Obj): ProvidedValues {
-            val provided = predicate["provided"] as? Obj ?: throw DecisionException("the predicate has no object provided")
-            fun string(name: String): String? = provided[name]?.let { (it as? Str)?.value ?: throw DecisionException("the provided $name is not a string") }
-            val localZone = string("localZone")?.let {
-                try { ZoneId.of(it) } catch (e: DateTimeException) { throw DecisionException("the provided localZone is not a zone", e) }
-            }
-            return ProvidedValues(string("time")?.let { instant(it, "the provided time") }, string("zoneData"), localZone, provided["runtime"])
-        }
+        private fun provided(predicate: Obj): ProvidedValues =
+            ProvidedJson.read(predicate["provided"] as? Obj ?: throw DecisionException("the predicate has no object provided"))
 
         private fun bundle(predicate: Obj): BundleName? {
             val name = (predicate["policy"] as? Obj)?.get("bundle") ?: return null

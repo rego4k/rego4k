@@ -15,6 +15,8 @@ input and the data, and the principal that sent the input. It does not evaluate 
 - `Key` is a key that signs or verifies decisions. `Sha256` is a digest.
 - `envelopes/`: the DSSE envelope. `statements/`: the in-toto Statement. `certificates/`: `CertificateChain`, the
   certificate chain of a key and its check. `errors/`: `DecisionException`.
+- `encodings/`: `ProvidedJson`, the JSON form of the provided values that a query read. A signed decision and a
+  response of [`rego4k-server`](../../server/README.md) with `provided=true` use the same form.
 
 ```kotlin
 val verifier = DecisionVerifier(Trust.Authorities(File("authority.pem").readText(), SignatureAlgorithm.ES256))

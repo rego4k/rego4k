@@ -62,6 +62,10 @@ error codes:
 | `POST /v1/query`, with the body `{"query": "...", "input": ...}` | `{"result": [...]}` with the bindings of each solution, or `{}` if there is none. |
 | `POST /v1/signed/data/{path}` and `POST /v1/signed/data`, with the body `{"input": ...}` | The signed decision: a DSSE envelope. See [A signed decision](#a-signed-decision). |
 
+The Data API and the Query API also accept the query parameter `provided`, which OPA does not have. With
+`provided=true`, the response also has `provided`: the provided values that the query read. See
+[The provided values of a decision](#the-provided-values-of-a-decision). With no parameter, the response is OPA's.
+
 These routes serve the default bundle. See [More than one bundle](#more-than-one-bundle) for the other bundles.
 
 The errors have OPA's form: `{"code": ..., "message": ..., "errors": [...]}`.
@@ -123,6 +127,9 @@ The server keeps the behaviour of OPA where a contract is stricter or looser:
   The description has `/v1/data/{path}`. A client that follows it encodes the `/` as `%2F`, and the server accepts
   both forms.
 - A request with an other method on a route, for example `GET /v1/data`, gets 404 with no body.
+- OPA ignores a query parameter that it does not know. The server ignores it too. The server reads `provided` as OPA
+  reads its boolean parameters, for example `metrics`. The value `true` in any case, or `?provided` with no value, is
+  true. Each other value is false, with no error. If the parameter has more than one value, one `true` is enough.
 
 Kondor writes the description and the error body (a `JAny` converter). The JSON of an error has the same values as
 OPA's JSON, but Kondor does not escape `<`, `>` and `&` as Go does.
@@ -157,6 +164,25 @@ If the authentication filter gives a request no principal, the server gives 500.
 - **The server trusts the filter.** It does not examine a token or a certificate. The filter is the only place that
   decides who the caller is.
 - **Each request goes through the filter**, also `/health`. The filter can let a health check through.
+
+## The provided values of a decision
+
+A query can read provided values: the time, the version of the time zone data, the local zone and the runtime (see
+"A builtin is pure, provided or impure" in the [README](../../README.md)). The server sets them, so a caller does not
+know them before the query. To reproduce the output, a caller needs them.
+
+With `provided=true`, a response of the Data API or the Query API also has `provided`. It has a key only for each
+value that the query read, in the form of a signed decision (`ProvidedJson` of `rego4k-decisions-verification`):
+
+```sh
+curl -X POST 'localhost:8181/v1/data/authz/allow?provided=true' -d '{"input": {"user": "alice"}}'
+```
+
+```json
+{"result": true, "provided": {"time": "2026-12-01T10:00:00.123456789Z", "zoneData": "2026e"}}
+```
+
+A query that read no provided value has `"provided": {}`.
 
 ## How another system verifies a decision
 
@@ -198,11 +224,13 @@ curl -X POST localhost:8181/v1/signed/data/authz/allow -d '{"input": {"user": "a
 ## Tests
 
 - `DataApiOpaTest` sends the same requests to `opa run --server` and to the server, with the same bundle, and compares
-  the responses. It needs the opa binary in `OPA_BIN` or in `.bench-tools/opa`.
+  the responses. Some requests have a parameter that OPA does not know, or `provided` with a value that is not true. It needs the opa binary in `OPA_BIN` or in `.bench-tools/opa`.
 - `SignedDecisionTest` verifies the signed decisions with the certificate of the root only. A decision does not verify
   with an other authority, with a leaf that expired before the decision, or with a changed principal.
 - `ReloadTest` changes the bundle and reloads it.
-- `OpenApiTest` examines the OpenAPI description, and the two forms of the path of a document.
+- `OpenApiTest` examines the OpenAPI description, the parameter `provided`, and the two forms of the path of a document.
+- `ProvidedParameterTest` asks for the provided values with `provided=true`, and compares them with the provided
+  values of the signed decision.
 - `BundlesTest` hosts two bundles: the API of each bundle, the list, the name in a signed decision, and the reload of
   each bundle on its own.
 

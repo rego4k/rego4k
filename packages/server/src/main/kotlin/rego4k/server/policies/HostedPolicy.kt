@@ -10,6 +10,7 @@ import rego4k.decisions.Query
 import rego4k.decisions.signing.DecisionSigner
 import rego4k.decisions.signing.SignedDecision
 import rego4k.decisions.signing.SigningKey
+import rego4k.evaluator.QueryResult
 import rego4k.values.Value
 
 /**
@@ -28,11 +29,11 @@ internal class HostedPolicy(val bundle: Bundle, rego: Rego, signingKey: SigningK
     /** The hash of the bundle, with the revision, in hexadecimal: the policy of a signed decision (see `Bundle.hash`). */
     val hash: String = bundle.hash(RevisionHashTreatment.INCLUDED).hex
 
-    /** The solutions of the Rego [query] with [input]. A null input is undefined, as in OPA for a request with no input. */
-    fun solutions(query: String, input: Value?): List<Map<String, Value>> = policy.prepare(query).eval(input, data)
-
-    /** The output of [query] with [input] (see [Query.output]). Null if the output is undefined. */
-    fun output(query: Query, input: Value?): Value? = query.output(solutions(query.source, input))
+    /**
+     * The result of the Rego [query] with [input]: the solutions, and the provided values that the query read. A null
+     * input is undefined, as in OPA for a request with no input.
+     */
+    fun result(query: String, input: Value?): QueryResult = policy.prepare(query).result(input, data)
 
     /** The signed decision of [query] with [input] for [principal]. */
     fun sign(query: Query, input: Value, principal: Principal): SignedDecision = signer.sign(query, input, data, principal)

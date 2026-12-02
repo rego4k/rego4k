@@ -28,6 +28,7 @@ import rego4k.decisions.Query
 import rego4k.decisions.bundles.BundleName
 import rego4k.decisions.errors.DecisionException
 import rego4k.decisions.signing.SigningKey
+import rego4k.evaluator.QueryResult
 import rego4k.server.api.ApiResponses
 import rego4k.server.api.BundleList
 import rego4k.server.api.BundleSummary
@@ -45,6 +46,7 @@ import rego4k.server.api.documentPath
 import rego4k.server.api.envelope
 import rego4k.server.api.errors.ApiError
 import rego4k.server.api.errors.ApiErrors
+import rego4k.server.api.providedRequested
 import rego4k.server.api.queryRequest
 import rego4k.server.policies.HostedBundle
 import rego4k.values.Obj
@@ -58,6 +60,8 @@ import rego4k.values.Obj
  * - `POST /v1/data/{path}` (and `POST /v1/data`) with the body `{"input": ...}`: `{"result": ...}`, or `{}` if the
  *   document is undefined.
  * - `POST /v1/query` with the body `{"query": "...", "input": ...}`: `{"result": [...]}` with the bindings of each solution.
+ * - With the query parameter `provided=true`, a response of the Data API or the Query API also has `provided`: the
+ *   provided values that the query read, in the form of a signed decision. OPA has no such parameter, and ignores it.
  * - `POST /v1/signed/data/{path}` (and `POST /v1/signed/data`) takes the body of the Data API, and gives a signed
  *   decision: a DSSE envelope with an in-toto Statement (see `Decision`). The decision names the [principal] of the
  *   request and the bundle.
@@ -146,13 +150,19 @@ class DecisionServer(
 
     private fun data(name: BundleName, request: Request, path: String): Response {
         val input = dataRequest(request).input
-        return Response(OK).with(document of ApiResponses.data(policy(name).output(Query.Entrypoint(path), input), inputMissing = input == null))
+        val query = Query.Entrypoint(path)
+        val result = policy(name).result(query.source, input)
+        return Response(OK).with(document of ApiResponses.data(query.output(result.solutions), inputMissing = input == null, provided(request, result)))
     }
 
     private fun query(name: BundleName, request: Request): Response {
         val body = queryRequest(request)
-        return Response(OK).with(document of ApiResponses.query(policy(name).solutions(body.query, body.input)))
+        val result = policy(name).result(body.query, body.input)
+        return Response(OK).with(document of ApiResponses.query(result.solutions, provided(request, result)))
     }
+
+    /** The provided values that the query of [result] read, if the [request] asks for them, or else null. */
+    private fun provided(request: Request, result: QueryResult) = result.provided.takeIf { providedRequested(request) }
 
     private fun signed(name: BundleName, request: Request, path: String): Response {
         val input = dataRequest(request).input

@@ -29,7 +29,8 @@ internal fun RouteMetaDsl.describeBundles() {
 /** The Data API. */
 internal fun RouteMetaDsl.describeData() {
     summary = "Evaluate the document at the path, with the input"
-    description = "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning."
+    description = "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. $PROVIDED"
+    queries += providedParameter
     receiving(dataRequest to EXAMPLE_INPUT)
     returning(OK, document to Obj.of("result" to Bool.TRUE))
     describeErrors()
@@ -38,7 +39,8 @@ internal fun RouteMetaDsl.describeData() {
 /** The Query API. */
 internal fun RouteMetaDsl.describeQuery() {
     summary = "Evaluate a Rego query, with the input"
-    description = "As OPA's Query API. The result has the bindings of the vars of each solution, or it is {} if there is none."
+    description = "As OPA's Query API. The result has the bindings of the vars of each solution, or it is {} if there is none. $PROVIDED"
+    queries += providedParameter
     receiving(queryRequest to QueryRequest("x := input.user", EXAMPLE_INPUT.input))
     returning(OK, document to Obj.of("result" to Arr(listOf(Obj.of("x" to Str("alice"))))))
     describeErrors()
@@ -62,6 +64,10 @@ private fun RouteMetaDsl.describeErrors() {
         errorBody to ErrorBody.of(ApiError.of(RegoException(RegoException.CONFLICT, "complete rules must not produce multiple outputs", Location("authz/policy.rego", 7, 1)))),
     )
 }
+
+/** The description of the query parameter `provided`. */
+private const val PROVIDED = "With provided=true, the response also has provided: the provided values that the query read, " +
+    """in the form of a signed decision, for example {"result": true, "provided": {"time": "2026-12-01T10:00:00Z", "zoneData": "2026e"}}."""
 
 private val EXAMPLE_INPUT = DataRequest(Obj.of("user" to Str("alice")))
 

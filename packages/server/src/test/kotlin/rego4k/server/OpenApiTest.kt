@@ -39,6 +39,19 @@ class OpenApiTest {
     }
 
     @Test
+    fun `the Data API and the Query API have the boolean parameter provided`() {
+        val paths = (JsonReader.parse(server(authenticated(Request(GET, "/openapi.json"))).bodyString()) as Obj)["paths"] as Obj
+        for (path in listOf("/v1/data/{path}", "/v1/query", "/bundles/{name}/v1/query")) {
+            val parameters = ((paths[path] as Obj)["post"] as Obj)["parameters"] as Arr
+            val provided = parameters.items.single { (it as Obj)["name"] == Str("provided") } as Obj
+            assertEquals(Str("query"), provided["in"])
+            assertEquals(Bool.FALSE, provided["required"])
+            // OPA reads each value of a repeated parameter, so the parameter is an array.
+            assertEquals(Obj.of("type" to Str("array"), "items" to Obj.of("type" to Str("boolean"))), provided["schema"])
+        }
+    }
+
+    @Test
     fun `the authentication filter also wraps the description`() {
         assertEquals(UNAUTHORIZED, server(Request(GET, "/openapi.json")).status)
     }

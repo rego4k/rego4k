@@ -2,7 +2,10 @@ package rego4k.server.api
 
 import org.http4k.core.Body
 import org.http4k.core.ContentType.Companion.APPLICATION_JSON
+import org.http4k.core.Request
+import org.http4k.lens.ParamMeta.BooleanParam
 import org.http4k.lens.Path
+import org.http4k.lens.Query
 import org.http4k.lens.string
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
@@ -16,6 +19,22 @@ internal val documentPath = Path.of("path", "The path of the document in data, w
 
 /** The name of a bundle in the path, for example `billing`. A path with a name that is not valid matches no route. */
 internal val bundleName = Path.map(::BundleName, BundleName::value).of("name", "The name of a bundle, for example billing")
+
+/**
+ * The query parameter `provided` of the Data API and the Query API: a boolean, as OPA's parameters `metrics` and
+ * `provenance`. The lens gives each value of the parameter. [providedRequested] reads them.
+ */
+internal val providedParameter = Query.mapWithNewMeta({ it }, { it }, BooleanParam).multi
+    .optional("provided", "If true, the response also has the provided values that the query read, in the form of a signed decision")
+
+/**
+ * True if the [request] asks for the provided values, as OPA's `getBoolParam` reads a boolean parameter. A value is
+ * `true` in any case, or the parameter has one empty value (`?provided`). Each other value is false, with no error.
+ */
+internal fun providedRequested(request: Request): Boolean {
+    val values = providedParameter(request) ?: return false
+    return values == listOf("") || values.any { it.lowercase() == "true" }
+}
 
 /** The body of a request of the Data API, read as OPA reads it (see [RequestBodies.data]). */
 internal val dataRequest = Body.string(APPLICATION_JSON, "The input document: {\"input\": ...}")

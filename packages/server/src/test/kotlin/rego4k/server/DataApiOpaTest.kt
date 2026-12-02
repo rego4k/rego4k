@@ -24,6 +24,9 @@ import java.net.Socket
  * Query API and the health check. The test runs `opa run --server` with the bundle of the tests. It needs the opa
  * binary in `OPA_BIN` or in `.bench-tools/opa`. Without it, the test does not run.
  *
+ * OPA ignores a query parameter that it does not know, and so does the server. The server reads `provided` as OPA
+ * reads a boolean parameter. Thus `provided=false` and `provided=yes` give OPA's response.
+ *
  * For an error, the test compares the status, the code, the message and the codes of the errors of Rego. The messages
  * and the locations of the errors of Rego can differ, for example in the name of the file.
  */
@@ -56,6 +59,9 @@ class DataApiOpaTest {
         Request(POST, "/v1/data/authz/allow").body("\"s\""),
         Request(POST, "/v1/data/authz/allow").body("1"),
         Request(POST, "/v1/data/authz/allow").body("true"),
+        Request(POST, "/v1/data/authz/allow?unknown=x").body("""{"input": {"user": "alice"}}"""),
+        Request(POST, "/v1/data/authz/allow?provided=false").body("""{"input": {"user": "alice"}}"""),
+        Request(POST, "/v1/data/authz/allow?provided=yes").body("""{"input": {"user": "alice"}}"""),
         Request(POST, "/v1/query").body("""{"query": "x := data.admins[_]"}"""),
         Request(POST, "/v1/query").body("""{"query": "x := input.a", "input": {"a": 1}}"""),
         Request(POST, "/v1/query").body("""{"query": "_ = 1; x = {1, 2}"}"""),
@@ -68,6 +74,7 @@ class DataApiOpaTest {
         Request(POST, "/v1/query").body("{}"),
         Request(POST, "/v1/query").body("[1]"),
         Request(POST, "/v1/query"),
+        Request(POST, "/v1/query?unknown=x&provided=false").body("""{"query": "x := data.admins[_]"}"""),
     )
 
     @BeforeAll
