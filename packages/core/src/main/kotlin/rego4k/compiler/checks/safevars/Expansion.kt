@@ -23,8 +23,6 @@ import rego4k.compiler.uniqueKeys
 import rego4k.compiler.isPrintCall
 import rego4k.values.Str
 import rego4k.values.Value
-import java.util.Collections
-import java.util.IdentityHashMap
 
 /**
  * The rewrites that OPA does before its safety check, on a rule or a query as the parser gives it. The safety check
@@ -48,20 +46,18 @@ import java.util.IdentityHashMap
  * The new vars start with `$`, so that no error shows them. For `not expr`, the new expressions come before the negated expression,
  * as in OPA. An operand of `and` or `or` without braces that expands to more than one expression becomes a block.
  */
-internal class Expansion(private val globals: Map<String, Ref>, private val names: UniqueNames, private val arity: (String) -> Int?) {
+internal class Expansion(
+    private val globals: Map<String, Ref>,
+    private val names: UniqueNames,
+    private val arity: (String) -> Int?,
+    private val moves: Moves,
+) {
 
     /** For each enclosing body, its local vars and their unique names. A body adds each declaration when it comes to it. */
     private val scopes = ArrayDeque<MutableMap<String, String>>()
 
     /** For each new var, the term that it stands for. An error shows the term in place of the var. */
     val subjects = HashMap<String, Term>()
-
-    /**
-     * The expressions that compute a term of the head of a rule or the domain of `every`. OPA's check of `print`
-     * ([PrintCalls]) examines their closures apart from the body around them. The set holds the expressions themselves,
-     * not equal copies.
-     */
-    val detached: MutableSet<Expr> = Collections.newSetFromMap(IdentityHashMap())
 
     private fun fresh(subject: Term) = Var("\$e${names.next()}").also { subjects[it.name] = subject }
 
@@ -97,7 +93,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val path = head.ref.path.map { t -> term(t, location, headExprs).let { if (it is Var || it is Scalar) it else hoist(it, location, headExprs) } }
         val expanded = head.copy(ref = Ref(head.ref.head, path), args = head.args?.map { term(it, location, headExprs) }, key = head.key?.let { evaluated(it) }, value = head.value?.let { evaluated(it) })
         scopes.removeLast()
-        detached += headExprs
+        moves.detached += headExprs
         val metadataExprs = listOf("rego.metadata.chain", "rego.metadata.rule").mapNotNull { metadataVars[it] }
             .map { (v, value) -> eq(v, Scalar(value), location) }
         rule.copy(head = expanded, body = metadataExprs + body + headExprs, elseRule = null)
@@ -173,7 +169,12 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         val e = if (source.isPrintCall) source.copy(with = emptyList()) else source
         val support = mutableListOf<Expr>()
         // OPA replaces the expression after it moves the calls of the `with` values into expressions of their own.
-        metadata?.replace(e, ::metadataVar)?.let { replaced -> e.with.forEach { term(it.value, e.location, support) }; return support + expr(replaced) }
+        metadata?.replace(e, ::metadataVar)?.let { replaced ->
+            e.with.forEach { term(it.value, e.location, support) }
+            hold(support)
+            moves.moved += support
+            return support + expr(replaced)
+        }
         // As in OPA, the calls of all the `with` values move first (`expandExpr`), then the values (`rewriteWithModifiers`).
         val values = e.with.map { term(it.value, e.location, support) }
         val withs = e.with.zip(values) { w, value ->
@@ -185,6 +186,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
                 else -> value
             })
         }
+        hold(support)
         val extras = mutableListOf<Expr>()
         val domainExprs = mutableListOf<Expr>()
         val kind = when (val k = e.kind) {
@@ -196,12 +198,12 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
                 // As in OPA, a name of a rule in the pattern of `some` is not its ref.
                 val value = inPattern { term(k.value, e.location, extras) }
                 val key = k.key?.let { inPattern { term(it, e.location, extras) } } ?: Var("\$e${names.next()}")
-                TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(value, ref(term(k.collection, e.location, extras), listOf(key), e.location, extras)), e.location))
+                TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(value, ref(refHead(k.collection, e.location, extras), listOf(key), e.location, extras)), e.location))
             }
             is Every -> {
                 val domain = fresh(k.domain)
                 domainExprs += expr(eq(domain, k.domain, e.location).copy(with = withs)).map { it.copy(with = withs) }
-                detached += domainExprs
+                moves.detached += domainExprs
                 val keyValue = mutableSetOf<String>().also { s -> listOfNotNull(k.key, k.value).forEach { patternVars(it, s) } }
                 scopes.addLast(keyValue.associateWithTo(mutableMapOf()) { unique(it) })
                 Every(k.key?.let { term(it, e.location, extras) }, term(k.value, e.location, extras), domain, exprs(k.body))
@@ -222,8 +224,13 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
             }
             is SomeDecl -> k
         }
-        return support + domainExprs + extras.map { it.copy(with = withs) } + e.copy(kind = kind, with = withs)
+        val moved = support + domainExprs + extras.map { it.copy(with = withs) }
+        moves.moved += moved
+        return moved + e.copy(kind = kind, with = withs)
     }
+
+    /** Adds the new vars of the expressions [moved] to [Moves.held]. Each new var starts with `$`. */
+    private fun hold(moved: List<Expr>) = moved.forEach { e -> safetyVars(e).filterTo(moves.held) { it.startsWith('$') } }
 
     /** An argument of `print` in a set comprehension, as OPA does (`rewritePrintCalls`): `x` becomes `{$e0 | $e0 = x}`. */
     private fun printArg(arg: Term, location: Location?): Term = fresh(arg).let { SetCompr(it, listOf(eq(it, arg, location)), arg.location) }
@@ -262,7 +269,7 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
                     out
                 }
             }
-            is Ref -> ref(term(t.head, location, support), t.path.map { term(it, location, support) }, location, support)
+            is Ref -> ref(refHead(t.head, location, support), t.path.map { term(it, location, support) }, location, support)
             is ArrayTerm -> ArrayTerm(t.items.map { term(it, location, support) })
             is SetTerm -> SetTerm(t.items.map { term(it, location, support) })
             is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries) { renamed(it) }.map { (k, v) -> term(k, location, support) to term(v, location, support) })
@@ -324,11 +331,18 @@ internal class Expansion(private val globals: Map<String, Ref>, private val name
         }
     }
 
-    /** The ref of [path] in [head]. A composite or a closure as the head becomes a var. */
+    /** The ref of [path] in [head]. A composite or a closure as the head becomes a var, which [Moves.held] holds. */
     private fun ref(head: Term, path: List<Term>, location: Location?, support: MutableList<Expr>): Ref = when (head) {
         is Ref -> Ref(head.head, head.path + path)
-        is ArrayTerm, is ObjectTerm, is SetTerm, is ArrayCompr, is SetCompr, is ObjectCompr -> Ref(hoist(head, location, support), path)
+        is ArrayTerm, is ObjectTerm, is SetTerm, is ArrayCompr, is SetCompr, is ObjectCompr ->
+            Ref(hoist(head, location, support).also { moves.held += it.name }, path)
         else -> Ref(head, path)
+    }
+
+    /** The term [head] of a ref without nested calls (see [term]). The new vars of its calls go to [Moves.held]. */
+    private suspend fun refHead(head: Term, location: Location?, support: MutableList<Expr>): Term {
+        val start = support.size
+        return term(head, location, support).also { hold(support.subList(start, support.size)) }
     }
 
     private suspend fun comprehension(head: List<Term>, body: Body, location: Location?, make: (List<Term>, Body) -> Term): Term {

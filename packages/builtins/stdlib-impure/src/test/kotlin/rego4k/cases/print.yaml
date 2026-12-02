@@ -222,3 +222,62 @@ cases:
   query: "every m in [1 | print(input.x, 0)] { m }"
   input: {"x": 1}
   want_result: [{}]
+# OPA checks print before it moves the nested calls, the with values and the heads of refs into expressions of their own.
+# A call or a composite at the head of a ref binds no vars while one of its vars is unsafe: `some t in f(x)` is `t = f(x)[k]`.
+- note: "print/a ref with a call as its head binds no vars while the call has an unsafe var"
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "some t in object.keys(data.d[s]); print(s)"
+  want_error_code: rego_compile_error
+  want_error: "var s is undeclared"
+- note: "print/a ref with a call as its head binds the vars of its path if the call has no unsafe var"
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "y = object.keys(data.d.b)[z]; print(z)"
+  want_result: [{"y": "k", "z": "k"}]
+- note: "print/a ref with a call with an unsafe var as its head does not bind the vars of its path"
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "y = object.keys(data.d[x])[z]; print(z)"
+  want_error_code: rego_compile_error
+  want_error: "var z is undeclared"
+- note: "print/a ref with a call as its head, in a rule"
+  modules:
+  - |
+    package p
+
+    r contains t if { some t in object.keys(data.d[s]); print(s) }
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "x := data.p.r"
+  want_error_code: rego_compile_error
+  want_error: "var s is undeclared"
+- note: "print/a ref with a composite as its head binds no vars while the composite has an unsafe var"
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "y := [data.d[x]][0]; print(x)"
+  want_error_code: rego_compile_error
+  want_error: "var x is undeclared"
+- note: "print/a nested call binds its vars for a later expression"
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "y := count(data.d[x]); print(x, y)"
+  want_result: [{"x": "a", "y": 2}, {"x": "b", "y": 1}]
+- note: "print/a nested call binds no vars for a closure of its own expression"
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "count(data.d[x]) == count([z | print(x); z := 1])"
+  want_error_code: rego_compile_error
+  want_error: "var x is undeclared"
+- note: "print/a nested call of not binds no vars"
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "not count(data.d[x]) == 5; print(x)"
+  want_error_code: rego_compile_error
+  want_error: "var x is undeclared"
+- note: "print/a call in a with value binds no vars while it has an unsafe var"
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "y := 1 with input as count(data.d[x]); print(x)"
+  want_error_code: rego_compile_error
+  want_error: "var x is undeclared"
+- note: "print/a ref in a with value binds no vars while it has an unsafe var"
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "y := 1 with input as data.d[x]; print(x)"
+  want_error_code: rego_compile_error
+  want_error: "var x is undeclared"
+- note: "print/an expression with a call in a with value binds its vars if the call has no unsafe var"
+  data: {"d": {"a": ["x", "y"], "b": {"k": 1}}}
+  query: "x := \"b\"; y := 1 with input as count(data.d[x]); print(y)"
+  want_result: [{"x": "b", "y": 1}]
