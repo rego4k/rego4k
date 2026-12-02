@@ -18,14 +18,14 @@ class PackageDependenciesTest {
      * - `stdlib.http`: the check of the request object of `http.send`, which `providers.aws.sign_req` also uses.
      * - `stdlib.go.net`: Go's IP addresses, which the `net.*` builtins of the standard library also use.
      * - `stdlib.time` and `stdlib.go.zoneinfo`: the time builtins that read a zone, with the zones that this module gives.
-     * - `stdlib`: the impure builtins that are not yet in this module.
+     * - `stdlib.tokens`: the builtins that sign a token, with the random signatures.
      */
     @Test
     fun `the module uses only these packages of core and the standard library`() {
         classes().that().resideInAPackage("rego4k.impure..")
             .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage(
                 "rego4k.impure..", "rego4k.builtins..", "rego4k.types..", "rego4k.values..", "rego4k.encodings..",
-                "rego4k.stdlib", "rego4k.stdlib.http", "rego4k.stdlib.go.net", "rego4k.stdlib.time", "rego4k.stdlib.go.zoneinfo",
+                "rego4k.stdlib.http", "rego4k.stdlib.go.net", "rego4k.stdlib.time", "rego4k.stdlib.go.zoneinfo", "rego4k.stdlib.tokens",
             )))
             .check(module)
     }

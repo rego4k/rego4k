@@ -65,37 +65,16 @@ private val stdlib by lazy {
     ) + Builtins.regex(JavaRegexEngine)
 }
 
-/** The impure builtins of each category, in the order of the OPA policy reference. */
-private val impure by lazy {
-    Builtins.of(
-        Tokens.impure
-    )
-}
-
 /**
  * The pure builtins of OPA's standard library (see `Builtin.Pure`), without the `yaml.*` builtins. A query that calls
  * only these builtins gives the same result for the same input, data and timestamp. For the impure builtins of OPA,
- * add [impure]: `Builtins.stdlib + Builtins.impure`.
+ * add `Builtins.impure` of the module `rego4k-builtins-impure`: `Builtins.stdlib + Builtins.impure`.
  *
  * The builtins that compile a regex use `java.util.regex`, which is not RE2. For OPA's regex semantics, add the
  * builtins of `rego4k-builtins-re2`: `Builtins.stdlib + Builtins.re2`.
  */
 val Builtins.Companion.stdlib
     get() = rego4k.stdlib.stdlib
-
-/**
- * The impure builtins of OPA's standard library (see `Builtin.Impure`) that are not yet in `rego4k-builtins-impure`.
- * `Builtins.impure` of `rego4k-builtins-impure` holds them.
- *
- * They also replace the builtins of [stdlib] that read a zone: `time.parse_ns`, `time.date`, `time.clock`,
- * `time.weekday`, `time.format`, `time.add_date` and `time.diff`. The builtins of [stdlib] know only UTC and the fixed
- * offsets of a timestamp text. The builtins of [impure] also know the named zones, `Local` and the zone abbreviations.
- *
- * They also replace `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`. The builtins of [stdlib] sign with `HS*`, `RS*`
- * and `EdDSA`. The builtins of [impure] also sign with `ES*` and `PS*`, whose signatures use a random value.
- */
-val Builtins.Companion.impure
-    get() = rego4k.stdlib.impure
 
 /**
  * The builtins that compile a regex, with [engine]: the `regex.*` builtins except `regex.globs_match`, and

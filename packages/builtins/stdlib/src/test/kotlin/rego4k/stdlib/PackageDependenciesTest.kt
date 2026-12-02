@@ -7,8 +7,10 @@ import com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPack
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.Architectures.layeredArchitecture
 import org.junit.jupiter.api.Test
+import rego4k.builtins.Builtin
 
 class PackageDependenciesTest {
     private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.stdlib")
@@ -50,6 +52,16 @@ class PackageDependenciesTest {
             .whereLayer("keys").mayOnlyAccessLayers("go")
             .whereLayer("go").mayOnlyAccessLayers("codepoints")
             .whereLayer("codepoints").mayNotAccessAnyLayer()
+            .check(module)
+    }
+
+    /**
+     * The module holds only pure builtins, so a query that calls only `Builtins.stdlib` can be reproduced. An impure
+     * builtin belongs in `rego4k-builtins-impure`.
+     */
+    @Test
+    fun `the module makes no impure builtin`() {
+        noClasses().should().dependOnClassesThat().belongToAnyOf(Builtin.Impure::class.java, Builtin.Impure.Companion::class.java)
             .check(module)
     }
 }
