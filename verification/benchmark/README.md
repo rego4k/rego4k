@@ -56,37 +56,43 @@ crypto and the others. A slower builtin changes the ratio of its group much more
 
 ### The noise and the margin
 
-The thresholds come from 4 runs of `benchGate` on one commit, on a shared machine with 12 cores (Linux aarch64).
-The load average of the machine was 11, 40, 50 and 45. Run 5 is a later run in a new clone, after `fetchBenchTools`
-and `benchPrepare`, at a load of 21. The table gives the ratio of each run:
+The thresholds come from 3 runs of `benchGate` on one commit (2026-12-02), after the fixes that made rego4k 3 times
+faster. The machine was shared, with 12 cores (Linux aarch64). The mean load average of the runs was 15.6, 12.1 and
+14.1. The machine had at least 3.6 GB of free memory in each run. The table gives the ratio of each run:
 
-| group | run 1 | run 2 | run 3 | run 4 | run 5 | maximum in `thresholds.txt` |
-|---|---|---|---|---|---|---|
-| all | 0.693 | 0.723 | 0.792 | 0.873 | 0.512 | 1.15 |
-| language | 0.655 | 0.700 | 0.737 | 0.793 | 0.469 | 1.05 |
-| collections | 0.685 | 0.697 | 0.749 | 0.847 | 0.461 | 1.10 |
-| strings | 0.671 | 0.668 | 0.795 | 0.872 | 0.519 | 1.15 |
-| encodings | 0.561 | 0.614 | 0.584 | 1.012 | 0.512 | 1.35 |
-| graphql | 1.005 | 1.011 | 1.140 | 1.499 | 0.774 | 1.95 |
-| crypto | 1.172 | 1.195 | 1.470 | 1.231 | 0.905 | 1.95 |
-| other | 0.587 | 0.656 | 0.749 | 0.705 | 0.465 | 1.00 |
+| group | run 1 | run 2 | run 3 | maximum in `thresholds.txt` |
+|---|---|---|---|---|
+| all | 0.231 | 0.254 | 0.235 | 0.35 |
+| language | 0.217 | 0.216 | 0.206 | 0.30 |
+| collections | 0.184 | 0.223 | 0.197 | 0.30 |
+| strings | 0.235 | 0.261 | 0.241 | 0.35 |
+| encodings | 0.170 | 0.235 | 0.204 | 0.35 |
+| graphql | 0.371 | 0.434 | 0.339 | 0.60 |
+| crypto | 0.683 | 0.733 | 0.786 | 1.05 |
+| other | 0.181 | 0.222 | 0.219 | 0.30 |
 
-The ratio changes less than the times, but it is not constant:
-- In run 2, both engines took approximately 1.9 times as long as in run 1. The ratio of all the cases changed by 4%.
-- In run 4, native OPA took 1.8 times as long as in run 1, and rego4k 2.2 times. The ratio changed by 26%. A very high
-  load makes rego4k slower than native OPA, because the JIT compiler and the garbage collector of the JVM must wait
-  for the processor.
-- In run 5, rego4k took 8.4 µs (the geometric mean), as in run 1 (7.8 µs). Native OPA took 16.5 µs, and 11.3 µs in
-  run 1. Native OPA uses all the cores (`GOMAXPROCS`), so the load of other processes changes its time too.
+In these runs, native OPA took 13.6 µs to 15.7 µs (the geometric mean), and rego4k 3.4 µs to 3.6 µs.
+
+The ratio changes less than the times, but it is not constant. The first thresholds (2026-12-01) came from 4 runs
+at a load of 11, 40, 50 and 45:
+- In one run, both engines took approximately 1.9 times as long as in the first run. The ratio of all the cases
+  changed by 4%.
+- In another run, native OPA took 1.8 times as long as in the first run, and rego4k 2.2 times. The ratio changed by
+  26%. A very high load makes rego4k slower than native OPA, because the JIT compiler and the garbage collector of
+  the JVM must wait for the processor.
+- Native OPA uses all the cores (`GOMAXPROCS`), so the load of other processes changes its time too.
+- A machine without free memory uses its swap, and a measurement is then not valid. Examine the free memory
+  (`free -g`) before a run.
 
 A small group, for example `encodings` with 13 cases, changes more than a large group.
 
-Each maximum is the largest ratio of runs 1 to 4, multiplied by 1.3 and rounded up to 0.05. Thus `benchGate` fails if
-rego4k becomes 1.3 to 2.2 times slower: the factor depends on the load of the machine. Most runs need approximately
-1.6 times slower. The runners of GitHub Actions have 4 cores and x86-64 processors. If the ratios there are different,
-measure them again on the runners and change `thresholds.txt`.
+Each maximum is the largest ratio of the 3 runs, multiplied by 1.3 and rounded up to 0.05. Thus `benchGate` fails if
+rego4k becomes approximately 1.3 to 1.6 times slower, and at a very high load a smaller slowdown can fail it. The
+runners of GitHub Actions have 4 cores and x86-64 processors. If the ratios there are different, measure them again on
+the runners and change `thresholds.txt`.
 
-Two deliberate slowdowns examined the thresholds. A temporary change made them, and the change was not committed:
+Two deliberate slowdowns examined the first thresholds (the maximum of `all` was 1.15, and of `crypto` 1.95). A
+temporary change made them, and the change was not committed:
 - A wait of 8 µs in each evaluation of rego4k (the median evaluation takes about 8 µs). `benchGate` failed: the ratio
   of all the cases was 1.356, and 5 of the 7 groups were above their maximum.
 - A wait of 30 µs in each call of an `io.jwt.*` builtin. `benchGate` passed: the ratio of `crypto` was 1.831, below

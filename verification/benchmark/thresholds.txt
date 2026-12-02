@@ -6,16 +6,16 @@
 # A line that starts with a space adds prefixes to the group above it. The group `all` has no prefixes: it holds all the cases.
 #
 # group      maximum  prefixes of the categories
-all          1.15
-language     1.05     assignments baseandvirtualdocs comparisonexpr completedoc compositebasedereference
+all          0.35
+language     0.30     assignments baseandvirtualdocs comparisonexpr completedoc compositebasedereference
                       compositereferences comprehensions containskeyword dataderef defaultkeyword disjunction elsekeyword
                       embeddedvirtualdoc eqexpr evaltermexpr every example fix1863 functionerrors functions helloworld
                       indexing indirectreferences inputvalues keywordrefs logic_operators negation nestedreferences partial
                       planner-ir refheads stringinterpolation topdowndynamicdispatch undos varreferences virtualdocs withkeyword
-collections  1.10     aggregates arithmetic array bits casts intersection numbersrange object reachable semver sets subset
+collections  0.30     aggregates arithmetic array bits casts intersection numbersrange object reachable semver sets subset
                       type union walkbuiltin
-strings      1.15     strings sprintf trim replacen regex glob rendertemplate units
-encodings    1.35     base64 hexbuiltins json uri url
-graphql      1.95     graphql
-crypto       1.95     crypto jwt providers-aws
-other        1.00     net time uuid rand rego
+strings      0.35     strings sprintf trim replacen regex glob rendertemplate units
+encodings    0.35     base64 hexbuiltins json uri url
+graphql      0.60     graphql
+crypto       1.05     crypto jwt providers-aws
+other        0.30     net time uuid rand rego
