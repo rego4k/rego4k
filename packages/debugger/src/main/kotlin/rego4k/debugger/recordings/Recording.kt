@@ -18,7 +18,7 @@ class Recording(input: Value?, data: Value) {
     private var steps = 0
     private val trace = ArrayDeque<String>()
     private var bindings = emptyMap<String, Value>()
-    private var read: DocumentPath? = null
+    private var read: LastRead? = null
     private val output = OutputDocument()
     private var changed: List<Value>? = null
 
@@ -39,7 +39,7 @@ class Recording(input: Value?, data: Value) {
                 if (event.node == NodeKind.WITH && (event.op == Op.ENTER || event.op == Op.REDO)) withDepths.addLast(event.depth)
             }
             is TraceEvent.Unify -> bindings = event.bindings
-            is TraceEvent.Read -> documents.pathOf(event)?.let { read = it }
+            is TraceEvent.Read -> read = documents.examined(event)
             is TraceEvent.RuleValue -> if (withDepths.isEmpty()) {
                 output.put(event.path, event.value)
                 changed = event.path

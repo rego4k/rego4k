@@ -4,6 +4,8 @@
 it. At each step, it shows the step in the source, the bindings, the part of the input that the step reads, and the
 output document as the rules make it.
 
+![The debugger at a breakpoint on line 12. The Input panel shows the part of the input that `item.price` reads.](screenshot.png)
+
 ## Start it
 
 ```sh
@@ -27,12 +29,18 @@ The left half shows the modules:
 - In a session, the module of the current step shows as code with line numbers. The line of the step has a yellow
   background, and a box marks the source text of the step. A click on a line number sets or removes a breakpoint,
   which shows as a red dot.
+- In a session, the `Query` tab shows the query as code. The steps of the query show there, as the steps of a rule
+  show in its module. A breakpoint can be on a line of the query too.
+- At an `Index` step, the lines of the rules that the rule index skips are gray and struck through, with the note
+  "skipped by the rule index".
 
 The right half has these panels:
 - **Step**: the current event of the trace, for example `Read input.user.roles = ["dev", "admin"]`.
 - **Bindings**: the vars of the body of the step and their values.
 - **Input**: the input document as a JSON tree. The part that the last read examined has a blue background, for
-  example the array `input.user.roles`. The title shows the path of the read.
+  example the array `input.user.roles`. The title shows the read. For a read of a local var, it also shows the part of
+  the input, for example `u["admin"] = input["users"][1]["admin"]`. For a value that the policy made, see "Values that
+  the policy makes" below.
 - **Output document**: the values that the rules gave until now, at their paths in the data document. The last value
   has a green background. A `contains` rule makes a set, which shows as an array.
 - **Data**: the base data, with the last read into `data` in blue.
@@ -51,6 +59,9 @@ A step is one event of the tracer of core (`rego4k.evaluator.tracers`):
 - `Unify`: a unification (`=` or `:=`) and the vars that it binds.
 - `Read`: a ref reads a value of `input` or `data`, with the exact path of the value.
 - `Value` and `Member`: the rules give a value or a member of a set to the output document.
+- `Index`: OPA's rule index selects the rules that the evaluator evaluates, for example
+  `Index data.app.allow: evaluates 1 of 2 rules, skips policy.rego:4`. The index skips a rule whose conditions on the
+  input, the base data or the args of a function cannot hold.
 - `Error`: the error that stops the evaluation.
 
 The commands:
@@ -86,9 +97,9 @@ snapshot holds it.
 
 | Request | Body | Response |
 |---|---|---|
-| `POST /api/sessions` | `{"modules": {"policy.rego": "..."}, "query": "...", "input": "<JSON>", "data": "<JSON>", "breakpoints": [{"file": "policy.rego", "row": 7}]}` | The snapshot at the first step, with the `input` and the `data` |
-| `POST /api/commands` | `{"command": "step_into"}`: also `step_over`, `step_out`, `continue` and `stop` | The snapshot at the next pause or at the end |
-| `PUT /api/breakpoints` | `[{"file": "policy.rego", "row": 7}]` | 204 |
+| `POST /api/sessions` | `{"modules": {"policy.rego": "..."}, "query": "...", "input": "<JSON>", "data": "<JSON>", "breakpoints": [{"file": "policy.rego", "row": 7}]}` | The snapshot at the first step, with the `session` id, the `input` and the `data` |
+| `POST /api/sessions/{id}/commands` | `{"command": "step_into"}`: also `step_over`, `step_out`, `continue` and `stop` | The snapshot at the next pause or at the end |
+| `PUT /api/sessions/{id}/breakpoints` | `[{"file": "policy.rego", "row": 7}]` | 204 |
 
 A snapshot holds the `status` (`paused`, `done`, `failed` or `stopped`), the number of `steps`, the `event` with its
 text, depth and location, the `bindings`, the last `read` (its root and path), the `output` document, the path of the
@@ -96,8 +107,14 @@ last value that `changed`, the last lines of the `trace`, and the `results` or t
 `server/Responses.kt`. A request with an error, for example a module that does not parse, gets the status 400 and
 `{"error": "..."}` with OPA's message.
 
-The server holds one session at a time. A new session stops the session before it. The debugger is a tool for one
-user on a local machine.
+A request for a session that the server does not hold gets the status 404.
+
+### Sessions
+
+Each tab of a browser has its own session (`sessions/Sessions.kt`). The server holds a maximum of 16 sessions. At the
+limit, a new session stops the session that had no request for the longest time. The server also stops a session that
+had no request for 30 minutes. A tab that closes stops its session. A stopped session ends its thread. The debugger
+is a tool for one user on a local machine, so the sessions have no owner.
 
 ### The page
 
@@ -112,13 +129,34 @@ The output document is the part of the data document that the rules made until t
 evaluates a rule only when a ref reads it, so the document grows in the order of the evaluation. A value that a rule
 gives inside a `with` modifier is not in it, because it comes from other documents.
 
+## Values that the policy makes
+
+A policy can make a value from the input, for example with `object.union`, or it can replace the input with
+`with input as`. Such a value is not a part of the input, so the Input panel cannot show the path of a read of it.
+`DocumentIndex.examined` finds the part of the documents that the read examines:
+- A read of `input` or `data` examines the value at its path, if that value is the value of the read. If a `with`
+  modifier replaced the document, the policy made the value.
+- A read of a local var examines the part of the documents that the value of the var is. The debugger finds it by the
+  identity of the value. If the value is not a part of the documents, the policy made it.
+- A part of a value that the policy made can be a part of the documents. `object.union` keeps the arrays and the
+  objects of its operands. Then the read shows the first such part on its path.
+
+The title of the Input panel tells which case it is:
+
+| Read | Title | Highlight |
+|---|---|---|
+| `input.user.roles` | `input["user"]["roles"]` | `input.user.roles` |
+| `u.admin`, with `u` from `input.users` | `u["admin"] = input["users"][1]["admin"]` | `input.users[1].admin` |
+| `m.roles[0]`, with `m := object.union(input.user, {"x": 1})` | `m["roles"][0]: a value that the policy made, from input["user"]["roles"][0]` | `input.user.roles[0]` |
+| `input.user` in `with input as {"user": {}}` | `input["user"]: a value that the policy made` | none |
+
 ## Limits
 
 - The path of a read of a local var comes from the identity of the value of the var (`recordings/DocumentIndex.kt`).
   For example, after `some u in input.users`, the value of `u` is the same object as `input.users[1]`. Thus the read
-  `u.admin` has the path `input.users[1].admin`. A value that a policy makes, for example with `object.union` or
-  with `with input as`, is not a part of the input. Then the Input panel keeps the last read that it can show.
-- The query has no source file. Its steps show in the status line and in the trace, not in the code view.
+  `u.admin` has the path `input.users[1].admin`.
+- A scalar has no identity in the input. Thus a read of a scalar in a value that the policy made shows no part of the
+  input, also if the scalar came from the input.
 - The compiler moves some terms into expressions of their own, for example a nested call or the head of a
   comprehension. Such an expression has the location of its term, so the code view marks the term. A step of a rule or a
   function marks the first character of its line.
@@ -126,12 +164,14 @@ gives inside a `with` modifier is not in it, because it comes from other documen
 ## Tests
 
 `DebuggerTest` tests the API with the server in memory: the first step, step into, step over, step out, continue to a
-breakpoint, a change of the breakpoints, the bindings, the read paths into the input and the data, the output document
-while it grows, stop, and a module with an error.
+breakpoint, a change of the breakpoints, the bindings, the read paths into the input and the data, the reads of values
+that the policy made, the `Index` steps, the output document while it grows, two sessions, stop, and a module with an
+error. `SessionsTest` tests the limit of the sessions and the stop of an idle session.
 
 `PageTest` loads the page from the real server in a headless browser, and clicks the buttons and the line numbers. It
 examines the current line, the mark of the source text, the bindings, the highlighted path in the input, the output
-document and the result. It also writes a screenshot to `build/screenshots/debugger.png`.
+document and the result. It also examines the `Query` tab, the rules that the rule index skips, a value that the
+policy made, and two tabs with a session each. `screenshot.png` is the screenshot of `PageTest`. It also writes a screenshot to `build/screenshots/debugger.png`.
 
 The headless browser (`Browser`, in the tests) is the WebKit engine of JavaFX (`WebView`) on Monocle, the headless
 platform of JavaFX. It needs no display and no browser on the machine. Gradle gets the jars of JavaFX for the platform of

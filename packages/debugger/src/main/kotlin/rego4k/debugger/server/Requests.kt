@@ -52,13 +52,13 @@ class StartRequest(
     }
 }
 
-/** The command of the body `{"command": "step_over"}` of `POST /api/commands`. */
+/** The command of the body `{"command": "step_over"}` of `POST /api/sessions/{id}/commands`. */
 fun readCommand(body: String): Command {
     val name = text((parse(body, "the request") as? Obj)?.get("command"), "the command")
     return Command.entries.firstOrNull { it.name.lowercase() == name } ?: throw IllegalArgumentException("unknown command: $name")
 }
 
-/** The breakpoints of the body `[{"file": "policy.rego", "row": 7}]` of `PUT /api/breakpoints`. */
+/** The breakpoints of the body `[{"file": "policy.rego", "row": 7}]` of `PUT /api/sessions/{id}/breakpoints`. */
 fun readBreakpoints(body: String): Set<Breakpoint> = breakpoints(parse(body, "the breakpoints"))
 
 private fun breakpoints(v: Value): Set<Breakpoint> {

@@ -65,6 +65,19 @@ class Session(
         return snapshots.take().also { this.last = it }
     }
 
+    /** True after [stop]. The evaluation stops at its next step. */
+    @Volatile
+    private var stopped = false
+
+    /**
+     * Stops the evaluation, and does not wait. A paused evaluation stops at once, and a running evaluation stops at its
+     * next step. Then [send] gives the last snapshot, with the status [Status.STOPPED].
+     */
+    fun stop() {
+        stopped = true
+        commands.put(Command.STOP)
+    }
+
     /** The evaluation, on its own thread. At the end, it gives the last snapshot. */
     private fun evaluate() {
         val end = try {
@@ -81,6 +94,7 @@ class Session(
 
     /** The tracer of the evaluation: it records the [event], and pauses if it must. */
     private fun trace(event: TraceEvent) {
+        if (stopped) throw Stopped()
         recording.record(event)
         if (!pausesAt(event)) return
         snapshots.put(recording.snapshot(Status.PAUSED, event, emptyList(), null))

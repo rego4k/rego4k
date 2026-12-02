@@ -12,13 +12,17 @@ import org.junit.jupiter.api.io.TempDir
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.debugger.DATA
+import rego4k.debugger.INDEXED
 import rego4k.debugger.INPUT
+import rego4k.debugger.MADE
 import rego4k.debugger.POLICY
 import rego4k.debugger.server.Debugger
+import rego4k.debugger.sessions.Sessions
 import rego4k.encodings.JsonWriter
 import rego4k.stdlib.stdlib
 import rego4k.values.Str
 import java.io.File
+import java.time.Duration
 
 /**
  * The page of the debugger in a headless browser (see [Browser]), with the real server on a free port. Each test
@@ -30,7 +34,7 @@ class PageTest {
 
     @BeforeEach
     fun start(@TempDir storage: File) {
-        server = Debugger(Rego(Builtins.stdlib), Pages()).asServer(SunHttp(0)).start()
+        server = Debugger(Rego(Builtins.stdlib), Pages(), Sessions(limit = 4, idle = Duration.ofMinutes(1))).asServer(SunHttp(0)).start()
         browser = Browser(storage)
         browser.load("http://localhost:${server.port()}/")
     }
@@ -45,6 +49,7 @@ class PageTest {
     fun `the page pauses at a breakpoint, and shows the line, the bindings and the read in the input`() {
         debug("x := data.app.allow")
         assertEquals("Paused at step 1: Enter query", status())
+        tab("policy.rego")
         browser.eval("document.querySelectorAll('#code .number')[6].click()")
         assertEquals("7", browser.text("document.querySelector('#code .breakpoint .number').textContent"))
 
@@ -76,7 +81,7 @@ class PageTest {
         key("F11")
         assertEquals("Paused at step 2: Enter expr x := data.app.allow", status())
         key("F10")
-        assertEquals("Paused at step 19: Exit expr x := data.app.allow {x: true}", status())
+        assertEquals("Paused at step 20: Exit expr x := data.app.allow {x: true}", status())
     }
 
     @Test
@@ -90,11 +95,56 @@ class PageTest {
     }
 
     @Test
+    fun `the code view shows the query and its steps`() {
+        debug("x := data.app.allow")
+        assertEquals("Query", browser.text("document.querySelector('#tabs .active').textContent"))
+        click("step_into")
+        assertEquals("1", browser.text("document.querySelector('#code .current .number').textContent"))
+        assertEquals("x := data.app.allow", browser.text("document.querySelector('#code .mark').textContent"))
+    }
+
+    @Test
+    fun `the code view marks the rules that the rule index skips`() {
+        setEditors(INDEXED, "x := data.app.allow")
+        click("start")
+        while (!status().contains("Index data.app.allow")) click("step_into")
+        assertEquals("4", browser.text("document.querySelector('#code .skipped .number').textContent"))
+        assertEquals("skipped by the rule index", browser.text("document.querySelector('#code .skipped .note').textContent"))
+    }
+
+    @Test
+    fun `the input shows the part of a value that the policy made`() {
+        setEditors(MADE, "x := data.app.merged")
+        click("start")
+        while (!status().contains("Read m.roles[0]")) click("step_into")
+        assertEquals("m[\"roles\"][0]: a value that the policy made, from input[\"user\"][\"roles\"][0]", browser.text("document.getElementById('read').textContent"))
+        assertEquals(listOf("\"dev\","), rows("input-tree", "hit"))
+    }
+
+    @Test
+    fun `two tabs have a session each`(@TempDir storage: File) {
+        val other = Browser(storage)
+        other.load("http://localhost:${server.port()}/")
+        debug("x := data.app.allow")
+        val first = browser
+        browser = other
+        debug("x := data.app.deny")
+        click("step_into")
+        assertEquals("Paused at step 2: Enter expr x := data.app.deny", status())
+        browser = first
+        click("step_into")
+        assertEquals("Paused at step 2: Enter expr x := data.app.allow", status())
+    }
+
+    @Test
     fun `a screenshot of the page at a breakpoint`() {
         debug("x := data.app")
+        tab("policy.rego")
         browser.eval("document.querySelectorAll('#code .number')[11].click()")
         click("continue")
         click("step_into")
+        click("step_into")
+        assertEquals("item[\"price\"] = input[\"items\"][0][\"price\"]", browser.text("document.getElementById('read').textContent"))
         browser.screenshot(File("build/screenshots/debugger.png"))
         assertTrue(File("build/screenshots/debugger.png").length() > 0)
     }
@@ -133,6 +183,11 @@ class PageTest {
 
     private fun clickUntilDone(id: String) {
         while (status().startsWith("Paused")) click(id)
+    }
+
+    /** Shows the source of the tab [name] in the code view. */
+    private fun tab(name: String) {
+        browser.eval("[...document.querySelectorAll('#tabs button')].find((b) => b.textContent === ${js(name)}).click()")
     }
 
     private fun status() = browser.text("document.getElementById('status').textContent")

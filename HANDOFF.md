@@ -234,12 +234,17 @@ The modules are:
     module whose tests have a name that starts with `Opa` (`Opa*Test.kt`) downloads the suite (`fetchOpaTests`).
 - `packages/debugger` (`rego4k-debugger`): A policy debugger in the browser. See its README. `./gradlew :debugger:run`
   starts it on http://localhost:8181 (convention plugin `debugger`).
-  - `recordings/`: the state of an evaluation from its trace (`Recording`): the bindings, the path of the last read
-    (`DocumentIndex` finds the path of a read of a local var by the identity of its value), and the output document.
+  - `recordings/`: the state of an evaluation from its trace (`Recording`): the bindings, the last read (`LastRead`),
+    and the output document. `DocumentIndex.examined` finds the part of the input or the data that a read examines, by
+    the identity of the values. For a value that the policy made (`object.union`, `with input as`), it finds the first
+    part on the path of the read that is a part of the documents, or no part.
   - `sessions/Session.kt`: the evaluation runs on a thread of its own. The tracer pauses it at a step: it gives a
-    `Snapshot` to the waiting HTTP request, and waits for the next `Command` in a blocking queue.
-  - `server/`: the API (`POST /api/sessions`, `POST /api/commands`, `PUT /api/breakpoints`), with JSON from
-    `JsonReader` and `JsonWriter`. `pages/`: the page (plain HTML, CSS and JavaScript), read by path.
+    `Snapshot` to the waiting HTTP request, and waits for the next `Command` in a blocking queue. `Session.stop` does
+    not wait: the tracer stops the evaluation at its next step. `Sessions` holds one session for each tab of a browser,
+    by id, with a limit (16 in `Main.kt`) and a time without requests (30 minutes) after which it stops a session.
+  - `server/`: the API (`POST /api/sessions`, `POST /api/sessions/{id}/commands`, `PUT /api/sessions/{id}/breakpoints`),
+    with JSON from `JsonReader` and `JsonWriter`. `pages/`: the page (plain HTML, CSS and JavaScript), read by path. The
+    page shows the query in a `Query` tab, and the rules that the rule index skips at an `Index` step.
   - `DebuggerTest` tests the API with the server in memory. `PageTest` loads the page from the real server in a headless
     browser (`Browser`): the WebKit engine of JavaFX (`WebView`) on Monocle, the headless platform of JavaFX. The jars of
     JavaFX come from Maven Central, with the native libraries of each platform. The convention plugin `debugger` selects the

@@ -21,3 +21,23 @@ internal val POLICY = """
 
 internal const val INPUT = """{"user": {"roles": ["dev", "admin"]}, "items": [{"id": "a", "price": 5}, {"id": "b", "price": 500}]}"""
 internal const val DATA = """{"admins": ["admin"]}"""
+
+/** Two rules that the rule index can tell apart by `input.user.roles[0]`. */
+internal val INDEXED = """
+    package app
+
+    allow if input.user.roles[0] == "dev"
+    allow if input.user.roles[0] == "admin"
+""".trimIndent()
+
+/** Values that the policy makes from the input. */
+internal val MADE = """
+    package app
+
+    merged if {
+    	m := object.union(input.user, {"extra": 1})
+    	m.roles[0] == "dev"
+    }
+    replaced if data.app.first == "x" with input as {"user": {"roles": ["x"]}}
+    first := input.user.roles[0]
+""".trimIndent()
