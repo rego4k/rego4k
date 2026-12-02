@@ -14,3 +14,8 @@ cases:
   data: {"d":{"b":2,"xs":[3]}}
   query: "every y in data.d[_] { y > 2 }"
   want_result: [{}]
+# OPA's query compiler does not rewrite the vars of an every in the domain of another every, so OPA gives the binding
+# `i = [true]`. This is a fault of OPA (see "Faults in OPA" in README.md). rego4k gives no binding.
+- note: "every/the vars of every in the domain of every in a query are not bindings"
+  query: "every k in [1, 2] { k > 0 }; every e in [true | every i in [3] { i > 0 }] { e }"
+  want_result: [{}]

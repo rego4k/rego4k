@@ -580,6 +580,13 @@ into the domain of an `every`, and only the rule compiler walks each nested body
 `every m in [1 | print(input.x, 0)] { m }` gives "print: arity mismatch", and `print(1)` there gives
 `eval_internal_error` when OPA evaluates it. The same body in a rule has no error. rego4k gives the result of the rule.
 
+#### `every` in the domain of `every` in a query
+
+OPA's query compiler does not rewrite the vars of an `every` in a comprehension in the domain of another `every`. Then
+the result of the query has bindings of these vars, with the values of other terms of the query. For example, the
+query `every k in [1, 2] { k > 0 }; every e in [true | every i in [3] { i > 0 }] { e }` gives the binding `i = [true]`
+in OPA. rego4k gives no binding.
+
 #### Outputs of a call that `every` gets
 
 OPA's safety check keeps the outputs of a call that it cannot order yet in a buffer, and gives them to an `every` that
