@@ -579,3 +579,13 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected } token\n\tp { x := }\n\t         ^"
+- note: "parse-errors/a minus after the path of a package is an unexpected token"
+  query: "x := rego.parse_module(\"a.rego\", \"package t-est\\n\\np := 1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:1: rego_parse_error: unexpected minus token\n\tpackage t-est\n\t         ^"
+- note: "parse-errors/a minus after an import is an unexpected token, also on the next line"
+  query: "x := rego.parse_module(\"a.rego\", \"package p\\nimport input.x as y\\n-1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: unexpected minus token\n\t-1\n\t^"

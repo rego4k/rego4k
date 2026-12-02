@@ -181,7 +181,10 @@ private fun statementName(statement: Any) = when (statement) {
     else -> "rule"
 }
 
-/** `package a.b.c` or `package a["b"].c`. As in OPA, each part of the path can be a keyword: `package if`. */
+/**
+ * `package a.b.c` or `package a["b"].c`. As in OPA, each part of the path can be a keyword: `package if`.
+ * A `-` cannot come after the package ([endedBeforeMinus]).
+ */
 private val Grammar.packageDecl: Parser<Ref> by parser {
     val path = Parser { input ->
         val head = located(anyWord.map { Var(it) }).parse(input) ?: return@Parser null
@@ -190,7 +193,18 @@ private val Grammar.packageDecl: Parser<Ref> by parser {
         if (src.getOrNull(keys.nextInput.offset)?.let { it in ".[" } == true) return@Parser null
         Output(Ref(head.payload, keys.payload, location(input.offset, keys.nextInput.offset)), keys.nextInput)
     }
-    inOrder(keyword("package"), space, path).map { (_, _, ref) -> ref }
+    endedBeforeMinus(inOrder(keyword("package"), space, path).map { (_, _, ref) -> ref })
+}
+
+/**
+ * [parser], with OPA's error if a `-` comes after its output, also on a later line. OPA does not read a `-` after the
+ * path of a package or an import as a part of the next statement. Its parse stops there.
+ */
+internal fun <T> Grammar.endedBeforeMinus(parser: Parser<T>): Parser<T> = Parser { input ->
+    parser.parse(input)?.also { out ->
+        val at = space.parse(out.nextInput)!!.nextInput.offset
+        if (src.startsWith("-", at)) throw error(at, "unexpected minus token")
+    }
 }
 
 /** `.name` or `[term]`. As in OPA, a term in brackets that is not a string is a parse error. */

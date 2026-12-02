@@ -22,9 +22,10 @@ import rego4k.values.Str
 /**
  * `import data.x`, or `import data.x as y`. Some imports enable `and`, `or` and `not { }` for the rest of the module
  * (see [Grammar.logicOps] and [Grammar.notBodies]). The import must be valid, as OPA's `parseImport` checks it.
+ * As in OPA, a `-` cannot come after the import ([endedBeforeMinus]).
  */
 internal val Grammar.importDecl: Parser<Import> by parser {
-    Parser { input ->
+    endedBeforeMinus(Parser { input ->
         val start = inOrder(keyword("import"), space).parse(input) ?: return@Parser null
         // As in OPA, a word must start the path. If the path fails, OPA's error "expected path" comes after its error.
         anyWord.parse(start.nextInput) ?: return@Parser null
@@ -40,7 +41,7 @@ internal val Grammar.importDecl: Parser<Import> by parser {
         if (decl.dottedPath in LOGIC_IMPORTS) logicOps = true
         if (decl.enablesNotBodies) notBodies = true
         Output(decl, end)
-    }
+    })
 }
 
 private val LOGIC_IMPORTS = setOf("future.keywords", "future.keywords.and", "future.keywords.or", "future.keywords.not", "rego.v2")
