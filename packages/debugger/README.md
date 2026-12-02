@@ -173,8 +173,10 @@ not correct gets the status 400.
 The body of each action is all the signals, as JSON. A module that does not compile, or an input that is not JSON, gives
 a response with the error in the status line. The page then edits again.
 
-The OpenAPI renderer needs an http4k JSON format. The debugger uses `http4k-format-argo`: Argo is one jar with no
-dependencies. Jackson, the usual format, has many modules and a long record of CVEs.
+The OpenAPI renderer needs an http4k JSON format. The debugger uses `http4k-format-kondor-json`.
+[Kondor](https://github.com/uberto/kondor-json) is a small JSON library for Kotlin with no reflection. Jackson,
+the usual format, has many modules and a long record of CVEs. The schema of a body in the description comes from the
+JSON of its example.
 
 ### The editors
 
@@ -307,7 +309,8 @@ responses of `fetch`, the keys start the commands, and a change of a text patche
   and `values4k`.
 - http4k-api-openapi (`org.http4k:http4k-api-openapi`), for the contract and the OpenAPI description. It brings
   `http4k-api-jsonschema`, `http4k-format-core` and `http4k-security-core`.
-- http4k-format-argo (`org.http4k:http4k-format-argo`), the JSON of the OpenAPI description. Argo has no dependencies.
+- http4k-format-kondor-json (`org.http4k:http4k-format-kondor-json`), the JSON of the OpenAPI description. It brings
+  `kondor-core` and `kondor-outcome`, which depend only on the Kotlin standard library.
 - [`rego4k-builtins-stdlib-pure`](../builtins/stdlib-pure/README.md), [`rego4k-builtins-stdlib-provided`](../builtins/stdlib-provided/README.md), [`rego4k-builtins-stdlib-impure`](../builtins/stdlib-impure/README.md) and [`rego4k-builtins-yaml`](../builtins/yaml/README.md), for the builtins of the `main` function.
 - For the tests only: `http4k-testing-webdriver-datastar` (it brings Selenium's API, jsoup and Moshi),
   [`rego4k-http4k`](../http4k/README.md) for an in-memory `http.send`, and JavaFX (`org.openjfx:javafx-web` and its

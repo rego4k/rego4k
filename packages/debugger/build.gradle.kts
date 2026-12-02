@@ -6,7 +6,7 @@ dependencies {
     api(libs.kotlinx.html)
     implementation(libs.http4k.web.datastar)
     implementation(libs.http4k.api.openapi)
-    implementation(libs.http4k.format.argo)
+    implementation(libs.http4k.format.kondor.json)
     implementation(project(":builtins-stdlib-pure"))
     implementation(project(":builtins-stdlib-provided"))
     implementation(project(":builtins-stdlib-impure"))

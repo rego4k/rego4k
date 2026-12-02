@@ -7,6 +7,7 @@ import org.http4k.contract.div
 import org.http4k.contract.meta
 import org.http4k.contract.openapi.ApiInfo
 import org.http4k.contract.openapi.v3.OpenApi3
+import org.http4k.contract.openapi.v3.OpenApi3ApiRenderer
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
@@ -18,7 +19,7 @@ import org.http4k.datastar.DatastarEvent.PatchElements
 import org.http4k.datastar.DatastarEvent.PatchSignals
 import org.http4k.datastar.Element
 import org.http4k.datastar.Signal
-import org.http4k.format.Argo
+import org.http4k.format.KondorJson
 import org.http4k.routing.bind
 import org.http4k.routing.routes
 import rego4k.Rego
@@ -54,7 +55,12 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
     private val pages = Pages(components, Colours(rego))
 
     private val actions = contract {
-        renderer = OpenApi3(ApiInfo("rego4k debugger", "1", "The actions of the page of the debugger, with Datastar signals and events"), Argo)
+        renderer = OpenApi3(
+            ApiInfo("rego4k debugger", "1", "The actions of the page of the debugger, with Datastar signals and events"),
+            KONDOR,
+            // The schema of a body comes from the JSON of its example. The debugger has no Kondor converters.
+            apiRenderer = OpenApi3ApiRenderer(KONDOR),
+        )
         descriptionPath = "/openapi.json"
         routes += Action.COMMANDS / command meta {
             summary = "Start a replay, or continue it to the next step of the command"
@@ -113,6 +119,9 @@ class Debugger(rego: Rego, components: DebuggerComponents = DefaultComponents())
         returning(OK, events to listOf(PatchSignals(Signal.of(writeSignals(example))), PatchElements(Element.of("""<div id="debugger">...</div>"""))))
     }
 }
+
+/** The JSON of the OpenAPI description. */
+private val KONDOR = KondorJson()
 
 /** The Datastar client, next to this file. Gradle runs the tests and the `run` task in the directory of the module. */
 private const val DATASTAR = "src/main/kotlin/rego4k/debugger/server/datastar.js"

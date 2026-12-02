@@ -175,7 +175,7 @@ The modules are:
     test. `numbers.range`, `numbers.range_step` and `net.cidr_expand` are not in the test: as in OPA, a large operand
     uses all the memory.
 - `packages/http4k` (`rego4k-http4k`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
-  documents of an application that uses an http4k `Json`. It holds the Jackson, Gson and Moshi round-trip tests.
+  documents of an application that uses an http4k `Json`. It holds the Jackson, Gson, Moshi and Kondor round-trip tests.
   - `Builtins.httpSend(handler)` (`HttpSend.kt`) is an `http.send` that sends each request to an http4k `HttpHandler`.
     Add it after `Builtins.impure`. It copies OPA: the request object, the checks and messages, the response object,
     the decode of the body, `raise_error: false`, the redirects, the retries and the cache of a query. The handler has the
@@ -325,8 +325,8 @@ The modules are:
     coloured text. The server colours Rego with `RegoTokens` of core, and JSON with `jsonTokens`, and marks the parse
     errors. `POST /api/texts/{field}` (200 ms after the last key) patches only the `pre` and the errors, not the
     signals, so that it cannot change the text while the user writes.
-  - `server/`: an http4k contract with typed lenses (`Lenses.kt`) and `/openapi.json` (OpenAPI 3 with Argo, which has
-    no dependencies). Each response is a stream of `datastar-patch-signals` and `datastar-patch-elements`. The server
+  - `server/`: an http4k contract with typed lenses (`Lenses.kt`) and `/openapi.json` (OpenAPI 3 with Kondor, the JSON
+    library of http4k in rego4k). Each response is a stream of `datastar-patch-signals` and `datastar-patch-elements`. The server
     serves the Datastar client 1.0.5 (`server/datastar.js`, MIT licence, SHA-256 in `DebuggerTest`).
   - `PageTest`, `ReplayTest` and `ComponentsTest` use `DatastarWebDriver` (`http4k-testing-webdriver-datastar`): the
     page in memory, in the same process. It runs the Datastar attributes but no JavaScript, so it cannot press a key.

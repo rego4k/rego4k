@@ -121,7 +121,7 @@ Some fields of the request object configure a network client. The handler is the
 ## Why it is a separate module
 
 http4k already abstracts away the JSON implementations. This module takes advantage of that.
-Thus it supports all the JSON libraries that http4k supports (Jackson, Gson, Moshi, ...), now and in the future.
+Thus it supports all the JSON libraries that http4k supports (Jackson, Gson, Moshi, Kondor, ...), now and in the future.
 We do not write the same adapter layer again ourselves.
 
 The application keeps its JSON library and its HTTP client. Only an application that uses this module gets http4k.

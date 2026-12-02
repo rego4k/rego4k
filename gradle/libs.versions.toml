@@ -16,7 +16,7 @@ http4k-format-core = { module = "org.http4k:http4k-format-core", version.ref = "
 http4k-format-jackson = { module = "org.http4k:http4k-format-jackson", version.ref = "http4k" }
 http4k-format-gson = { module = "org.http4k:http4k-format-gson", version.ref = "http4k" }
 http4k-format-moshi = { module = "org.http4k:http4k-format-moshi", version.ref = "http4k" }
-http4k-format-argo = { module = "org.http4k:http4k-format-argo", version.ref = "http4k" }
+http4k-format-kondor-json = { module = "org.http4k:http4k-format-kondor-json", version.ref = "http4k" }
 http4k-api-openapi = { module = "org.http4k:http4k-api-openapi", version.ref = "http4k" }
 http4k-web-datastar = { module = "org.http4k:http4k-web-datastar", version.ref = "http4k" }
 http4k-testing-webdriver-datastar = { module = "org.http4k:http4k-testing-webdriver-datastar", version.ref = "http4k" }

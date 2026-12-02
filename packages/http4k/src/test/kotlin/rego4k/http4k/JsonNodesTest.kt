@@ -3,6 +3,7 @@ package rego4k.http4k
 import org.http4k.format.Gson
 import org.http4k.format.Jackson
 import org.http4k.format.Json
+import org.http4k.format.KondorJson
 import org.http4k.format.Moshi
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -29,6 +30,7 @@ class JsonNodesTest {
     @Test fun jackson() = roundTrip(Jackson)
     @Test fun gson() = roundTrip(Gson)
     @Test fun moshi() = roundTrip(Moshi)
+    @Test fun kondor() = roundTrip(KondorJson())
 
     @Test
     fun `sets become arrays and keys that are not strings become JSON text`() {
