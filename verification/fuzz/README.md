@@ -12,7 +12,7 @@ If the two engines do not agree, the fuzzer records a difference.
 ```
 
 The fuzzer needs the `opa` binary of the same version as the conformance suite (`opaVersion` in `gradle.properties`).
-It uses `OPA_BIN` if it is set. If not, it uses `.bench-tools/opa`. To download the binary, run `./gradlew fetchBenchTools`.
+It uses `OPA_BIN` if it is set. If not, it uses `.bench-tools/opa`. To download the binary, run `./gradlew fetchOpa`.
 `./gradlew check` does not run the fuzzer.
 
 ## Why differential testing

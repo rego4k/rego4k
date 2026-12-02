@@ -14,50 +14,83 @@ val benchTools = rootProject.layout.projectDirectory.dir(".bench-tools")
 val benchDir = rootProject.layout.buildDirectory.dir("bench")
 val runtimeClasspath = sourceSets.main.get().runtimeClasspath
 
+val os = if (System.getProperty("os.name").lowercase().contains("mac")) "darwin" else "linux"
+val arm = System.getProperty("os.arch").let { it == "aarch64" || it == "arm64" }
+
+fun sha256(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+
+/**
+ * Downloads [url] to [to], unless [to] exists and its checksum is [sha]. If [sha] is null, the published checksum in
+ * `<url>.sha256` gives the expected value.
+ */
+fun download(url: String, to: File, sha: String?) {
+    if (to.exists() && (sha == null || sha256(to) == sha)) return
+    logger.lifecycle("downloading $url")
+    uri(url).toURL().openStream().use { i -> to.outputStream().use { i.copyTo(it) } }
+    val want = sha ?: uri("$url.sha256").toURL().readText().trim().split(Regex("\\s+"))[0]
+    check(sha256(to) == want) { "checksum mismatch for $url" }
+}
+
+/**
+ * Makes the symlink `.bench-tools/<name>` to [target], if [target] is set and exists. Thus the tasks use a tool that
+ * is installed in a different location, for example in the devcontainer image, and do not download it.
+ */
+fun link(name: String, target: String?) {
+    val t = target?.let { File(it) }?.takeIf { it.exists() } ?: return
+    val l = benchTools.file(name).asFile.toPath()
+    if (Files.isSymbolicLink(l) && Files.readSymbolicLink(l) == t.toPath()) return
+    // If the target is this file, for example through a link to `.bench-tools`, a new link would replace the tool
+    // with a link to itself.
+    if (Files.exists(l) && Files.isSameFile(l, t.toPath())) return
+    l.toFile().deleteRecursively()
+    Files.createSymbolicLink(l, t.toPath())
+}
+
+/** Returns true if `opa version` of [opa] gives the version [opaVersion]. */
+fun hasOpaVersion(opa: File): Boolean {
+    val process = ProcessBuilder(opa.absolutePath, "version").redirectErrorStream(true).start()
+    val text = process.inputStream.bufferedReader().readText()
+    return process.waitFor() == 0 && text.lines().contains("Version: ${opaVersion.removePrefix("v")}")
+}
+
+/**
+ * Downloads the opa binary of [opaVersion] into `.bench-tools/opa`, and examines its published checksum.
+ * `-PopaVersion=<tag>` gives a different version, for example the latest release. If `OPA_BIN` is set, the task makes
+ * a symlink to that binary instead. The task does not write over a symlink, because its target is not in `.bench-tools`.
+ */
+val fetchOpa = tasks.register("fetchOpa") {
+    group = "benchmark"
+    description = "Downloads OPA $opaVersion into .bench-tools/opa"
+    doLast {
+        benchTools.asFile.mkdirs()
+        link("opa", System.getenv("OPA_BIN"))
+        val opa = benchTools.file("opa").asFile
+        if (Files.isSymbolicLink(opa.toPath()) || opa.exists() && hasOpaVersion(opa)) return@doLast
+        opa.delete()
+        val asset = "opa_${os}_${if (arm) "arm64" else "amd64"}" + (if (os == "linux") "_static" else "")
+        download("https://github.com/open-policy-agent/opa/releases/download/$opaVersion/$asset", opa, null)
+        opa.setExecutable(true)
+    }
+}
+
 /**
  * Downloads the pinned benchmark tools into `.bench-tools/` and examines their checksums.
- * The tools are opa, GraalVM JDK and d3. This task works on Linux and macOS.
- * If `OPA_BIN` or `GRAALVM_HOME` is set, the task makes a symlink to that installation instead.
+ * The tools are opa (`fetchOpa`), GraalVM JDK and d3. This task works on Linux and macOS.
+ * If `GRAALVM_HOME` is set, the task makes a symlink to that installation instead.
  */
 val fetchBenchTools = tasks.register("fetchBenchTools") {
     group = "benchmark"
     description = "Downloads OPA $opaVersion, GraalVM CE $graalVersion and d3 into .bench-tools/"
+    dependsOn(fetchOpa)
     doLast {
-        val dir = benchTools.asFile.apply { mkdirs() }
-        // If a tool is installed in a different location, for example in the devcontainer image, the task links it.
-        // The task does not download that tool.
-        fun link(name: String, target: String?) {
-            val t = target?.let { File(it) }?.takeIf { it.exists() } ?: return
-            val l = File(dir, name).toPath()
-            if (Files.isSymbolicLink(l) && Files.readSymbolicLink(l) == t.toPath()) return
-            // If the target is this file, for example through a link to `.bench-tools`, a new link would replace the tool
-            // with a link to itself.
-            if (Files.exists(l) && Files.isSameFile(l, t.toPath())) return
-            File(dir, name).deleteRecursively()
-            Files.createSymbolicLink(l, t.toPath())
-        }
-        link("opa", System.getenv("OPA_BIN"))
+        val dir = benchTools.asFile
         link("graalvm", System.getenv("GRAALVM_HOME"))
-        val os = if (System.getProperty("os.name").lowercase().contains("mac")) "darwin" else "linux"
-        val arm = System.getProperty("os.arch").let { it == "aarch64" || it == "arm64" }
-        fun sha256(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
-        fun fetch(url: String, to: File, sha: String?) {
-            if (to.exists() && (sha == null || sha256(to) == sha)) return
-            logger.lifecycle("downloading $url")
-            uri(url).toURL().openStream().use { i -> to.outputStream().use { i.copyTo(it) } }
-            val want = sha ?: uri("$url.sha256").toURL().readText().trim().split(Regex("\\s+"))[0]
-            check(sha256(to) == want) { "checksum mismatch for $url" }
-        }
-        val opaAsset = "opa_${os}_${if (arm) "arm64" else "amd64"}" + (if (os == "linux") "_static" else "")
-        val opa = File(dir, "opa")
-        fetch("https://github.com/open-policy-agent/opa/releases/download/$opaVersion/$opaAsset", opa, null)
-        opa.setExecutable(true)
-        fetch("https://repo1.maven.org/maven2/org/webjars/npm/d3/7.9.2/d3-7.9.2.jar", File(dir, "d3.jar"),
+        download("https://repo1.maven.org/maven2/org/webjars/npm/d3/7.9.2/d3-7.9.2.jar", File(dir, "d3.jar"),
             "8146e1c1eef5f55b4e0ee4e2abe401b57f6be783cedf991cfce39ec9a5337445")
         if (!File(dir, "graalvm/bin/java").exists() && !File(dir, "graalvm/Contents/Home/bin/java").exists()) {
             val graalOs = if (os == "darwin") "macos" else "linux"
             val tgz = File(temporaryDir, "graalvm.tar.gz")
-            fetch("https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-$graalVersion/" +
+            download("https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-$graalVersion/" +
                 "graalvm-community-jdk-25i6-25.0.5.1_${graalOs}-${if (arm) "aarch64" else "x64"}_bin.tar.gz", tgz, null)
             val g = File(dir, "graalvm").apply { mkdirs() }
             check(ProcessBuilder("tar", "-xzf", tgz.absolutePath, "-C", g.absolutePath, "--strip-components=1").inheritIO().start().waitFor() == 0)

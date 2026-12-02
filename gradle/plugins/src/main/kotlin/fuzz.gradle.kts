@@ -1,5 +1,5 @@
 // The fuzz module. It compares rego4k with native OPA on generated and mutated cases. See `verification/fuzz/README.md`.
-// It needs the opa binary in `<root>/.bench-tools/` (`./gradlew fetchBenchTools`) or in `OPA_BIN`.
+// It needs the opa binary in `<root>/.bench-tools/` (`./gradlew fetchOpa`) or in `OPA_BIN`.
 // It writes the differences to `<root>/build/fuzz/`, `<root>/build/fuzz-gate/` or `<root>/build/fuzz-nightly/`.
 
 import java.time.LocalDate

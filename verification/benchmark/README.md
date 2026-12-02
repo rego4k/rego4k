@@ -24,6 +24,8 @@ You can also run each worker alone, with all passes one after the other. To do t
 
 `fetchBenchTools` downloads the pinned tools into `.bench-tools/`. Each bench task depends on it. The tools are:
 - The `opa` binary. It has the same version as the conformance suite (`opaVersion` in `gradle.properties`).
+  `fetchOpa` downloads only this binary. If `.bench-tools/opa` has a different version, the task downloads it again.
+  `-PopaVersion=<tag>` gives a different version.
 - A GraalVM CE JDK.
 - d3, from the Maven Central webjar.
 
