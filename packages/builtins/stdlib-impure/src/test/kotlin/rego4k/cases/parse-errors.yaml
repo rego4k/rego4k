@@ -336,3 +336,15 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:2: rego_parse_error: unexpected } token: expected `x in xs` or `x, y in xs` expression\n\tr if { some x + 1 }\n\t                  ^"
+- note: "rego.parse_module/the error for a module text that is not a string names operand 1, as in OPA"
+  query: "x := rego.parse_module(\"a.rego\", input.m)"
+  input: {"m": {}}
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "rego.parse_module: operand 1 must be string but got object"
+- note: "rego.parse_module/OPA examines the file name before the module text"
+  query: "x := rego.parse_module(input.n, input.m)"
+  input: {"n": 1, "m": {}}
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "rego.parse_module: operand 1 must be string but got number"

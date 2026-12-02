@@ -11,8 +11,11 @@ import rego4k.parser.grammar.RegoParser
 internal object Rego {
     val all = listOf(
         Builtin.Pure("rego.parse_module", Type.function("filename" to ScalarType.STRING, "rego" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Parses the input Rego string and returns an object representation of the AST.") { args ->
+            // OPA reads the file name first. Its error for the module text also names operand 1.
+            val filename = args.str(0)
+            val text = (args[1] as? Str)?.value ?: throw typeError(1, args[1], "string")
             val m = try {
-                RegoParser.parseModuleWithoutAnnotations(args.str(1), args.str(0))
+                RegoParser.parseModuleWithoutAnnotations(text, filename)
             } catch (e: RegoException) {
                 // OPA gives a list of errors, as Go's `ast.Errors` writes it. For an empty module, it gives one error without the prefix.
                 throw BuiltinException(if (e.message == "empty module") e.fullMessage else e.report)
