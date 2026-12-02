@@ -38,6 +38,7 @@ internal class RefChecker(private val env: TypeEnv, private val subjects: Map<St
     val errors = mutableListOf<RegoException>()
 
     suspend fun visit(e: Expr) {
+        checkpoint() // A chain of 10000 `and` or nested `not { }` bodies visits this function at each level.
         when (val k = e.kind) {
             is TermExpr -> k.term.let { t -> if (t is Call) t.args.forEach { visit(it, e.location) } else visit(t, e.location) }
             is Not -> visit(k.expr)

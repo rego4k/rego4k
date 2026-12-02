@@ -32,25 +32,29 @@ internal fun opaBody(body: Body): List<Expr> = OpaRewrites().body(body)
 private class OpaRewrites {
     private var locals = 0
 
-    fun body(body: Body): List<Expr> = body.flatMap(::expr)
+    fun body(body: Body): List<Expr> = body.flatMap { expr(it) }
 
-    /** The expressions that OPA's compiler makes of [e]: the expressions that its rewrites move out, then [e]. */
-    private fun expr(e: Expr): List<Expr> {
+    /**
+     * The expressions that OPA's compiler makes of an expression: the expressions that its rewrites move out, then the
+     * expression. It is deep-recursive, so a chain of 10000 `and` does not overflow the stack.
+     */
+    private val expr = DeepRecursiveFunction<Expr, List<Expr>> { e ->
         val term = when (val k = e.kind) {
-            is SomeDecl -> return emptyList()
+            is SomeDecl -> return@DeepRecursiveFunction emptyList()
             is SomeIn -> eq(k.value, iterated(k))
             is TermExpr -> equality(k.term)
-            is Logic.And -> return listOf(e.copy(kind = Logic.And(operand(k.left), operand(k.right))))
-            is Logic.Or -> return listOf(e.copy(kind = Logic.Or(operand(k.left), operand(k.right))))
-            else -> return listOf(e)
+            is Logic.And -> return@DeepRecursiveFunction listOf(e.copy(kind = Logic.And(operand(k.left), operand(k.right))))
+            is Logic.Or -> return@DeepRecursiveFunction listOf(e.copy(kind = Logic.Or(operand(k.left), operand(k.right))))
+            else -> return@DeepRecursiveFunction listOf(e)
         }
         val moved = mutableListOf<Expr>()
         val expanded = if (term is Call) term.copy(args = term.args.map { expand(it, moved, e.with) }) else expand(term, moved, e.with)
-        return (moved + e.copy(kind = TermExpr(expanded))).flatMap(::dynamics)
+        (moved + e.copy(kind = TermExpr(expanded))).flatMap(::dynamics)
     }
 
     /** The operand [e] of `and` or `or`, with its body rewritten. */
-    private fun operand(e: Expr) = Expr(Block(body((e.kind as? Block)?.body ?: listOf(e))))
+    private suspend fun DeepRecursiveScope<Expr, List<Expr>>.operand(e: Expr) =
+        Expr(Block(((e.kind as? Block)?.body ?: listOf(e)).flatMap { callRecursive(it) }))
 
     /** The ref that `some k, v in xs` iterates: `xs[k]`. Without a key, k is a new local. */
     private fun iterated(k: SomeIn): Ref {

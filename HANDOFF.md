@@ -762,6 +762,15 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     `evalList` takes a nested constant collection in one walk (`groundValue`), `Evaluability` collects the vars of an
     item or of a key only for the items or keys after it, and `termOutputs` of the safety check adds the pattern vars
     of a path only one time.
+  - Chains of `and` and `or`, nested `not { }` bodies and patterns with unbound vars on both sides (`[x, [1, [y, ...]]]
+    = [1, [z, [1, ...]]]`) use a checkpoint of the trampoline or a `DeepRecursiveFunction` in each step: `LocalVars`,
+    `FunctionCalls`, `SafetyVars`, `UnsafeVars`, `TemplateStrings`, `DynamicTerms`, the resolution, `unifySafe` of the
+    safety order, the type checker, the rule index (`OpaBodies.kt`, `RefIndices.update`) and the evaluator (`evalCheck`,
+    `unifyPairs`). `Evaluability.all` stops when the ready items bind no new vars. Before, the time of such a pattern
+    doubled with each other level.
+  - Limit: the checks examine each operand of `and` or `or`, each `not { }` body and each level of a pattern again
+    with the levels below it. Thus their time grows with the square of the depth: 1000 levels of `or` compile in about
+    1 s, and 10000 levels in about 100 s. `LongInputsTest` runs 1000 levels (`quadraticCases`).
   - Limit: OPA's type checker examines each comprehension again for each comprehension around it (`checkClosures`),
     so its time grows exponentially with the depth of nested comprehensions. rego4k does the same, so that it gives
     the same errors: an outer environment can give other types, and OPA reports the errors of these checks too. The

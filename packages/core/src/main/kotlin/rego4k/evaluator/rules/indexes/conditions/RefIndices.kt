@@ -7,6 +7,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.evaluator.constantValue
 import rego4k.evaluator.contexts.Env
+import rego4k.trampolines.checkpoint
 import rego4k.values.Num
 
 /** The maximum number of paths through the trie to one rule (OPA's `maxIndexPaths`). See [RefIndices.paths]. */
@@ -41,9 +42,11 @@ internal class RefIndices(
 
     /**
      * Reads the conditions of [e] (OPA's `Update`). The index does not read an expression with `with` or `not`.
-     * [constants] holds the locals with a constant value: `x := "a"` makes x a name of "a".
+     * [constants] holds the locals with a constant value: `x := "a"` makes x a name of "a". The function does a checkpoint
+     * of the trampoline, so a chain of 10000 `and` or `or` does not overflow the stack.
      */
-    fun update(e: Expr, constants: MutableMap<String, Term>) {
+    suspend fun update(e: Expr, constants: MutableMap<String, Term>) {
+        checkpoint()
         if (e.with.isNotEmpty() || e.kind is Not) return
         val expr = plugRefs(e, constants)
         iterationOf(expr)?.let { return updateIteration(expr, it, constants) }

@@ -104,8 +104,11 @@ internal class PrintCalls(private val arity: (String) -> Int?, private val moves
 
         /** The vars that [e] binds (see [outputVars]). An expression with an unsafe var of [Moves.held] and another unsafe var binds none. */
         private fun outputs(e: Expr, isSafe: (String) -> Boolean): Set<String> {
+            val outputs = outputVars(e, isSafe, arity)
+            // Only an expression that binds vars needs the walk of its safety vars. Thus a chain of `and` is not walked at each level.
+            if (outputs.isEmpty()) return outputs
             val unsafe = safetyVars(e).filterNot(isSafe)
-            return if (unsafe.size > 1 && unsafe.any { it in moves.held }) emptySet() else outputVars(e, isSafe, arity)
+            return if (unsafe.size > 1 && unsafe.any { it in moves.held }) emptySet() else outputs
         }
     }
 

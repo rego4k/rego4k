@@ -48,15 +48,19 @@ internal class TemplateStrings(private val arity: (String) -> Int?) {
         return body.flatMap { expr(it, safe) } + heads.flatMap { term(it, safe) }
     }
 
-    private suspend fun expr(e: Expr, safe: (String) -> Boolean): List<RegoException> = when (val k = e.kind) {
-        is TermExpr -> term(k.term, safe)
-        is SomeIn -> listOfNotNull(k.key, k.value, k.collection).flatMap { term(it, safe) }
-        is Every -> term(k.domain, safe) + closure(k.body, emptyList(), safe, safe.or { v -> listOfNotNull(k.key, k.value).any { v in allVars(it) } })
-        is Not -> expr(k.expr, safe)
-        is Block -> k.body.flatMap { expr(it, safe) }
-        is Logic -> expr(k.left, safe) + expr(k.right, safe)
-        is SomeDecl -> emptyList()
-    } + e.with.flatMap { term(it.value, safe) }
+    /** The errors of [e]. The function does a checkpoint of the trampoline, so a deep chain of `and` or `or` does not overflow the stack. */
+    private suspend fun expr(e: Expr, safe: (String) -> Boolean): List<RegoException> {
+        checkpoint()
+        return when (val k = e.kind) {
+            is TermExpr -> term(k.term, safe)
+            is SomeIn -> listOfNotNull(k.key, k.value, k.collection).flatMap { term(it, safe) }
+            is Every -> term(k.domain, safe) + closure(k.body, emptyList(), safe, safe.or { v -> listOfNotNull(k.key, k.value).any { v in allVars(it) } })
+            is Not -> expr(k.expr, safe)
+            is Block -> k.body.flatMap { expr(it, safe) }
+            is Logic -> expr(k.left, safe) + expr(k.right, safe)
+            is SomeDecl -> emptyList()
+        } + e.with.flatMap { term(it.value, safe) }
+    }
 
     /** The errors of [t]. The function does a checkpoint of the trampoline, so a deep term does not overflow the stack. */
     private suspend fun term(t: Term, safe: (String) -> Boolean): List<RegoException> {

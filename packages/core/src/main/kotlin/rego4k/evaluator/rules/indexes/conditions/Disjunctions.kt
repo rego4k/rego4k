@@ -38,7 +38,7 @@ internal class Binding(val iteration: Iteration, val key: Boolean) {
 private class Operand(val alts: List<List<RefIndex>>, val memberships: List<Membership>)
 
 /** `left and right`: the rule requires what each operand requires. */
-internal fun RefIndices.updateLogicalAnd(and: Logic.And, constants: Map<String, Term>) {
+internal suspend fun RefIndices.updateLogicalAnd(and: Logic.And, constants: Map<String, Term>) {
     for (op in listOf(operand(and.left, constants), operand(and.right, constants))) {
         require(op.alts)
         op.memberships.forEach(::recordMembership)
@@ -46,7 +46,7 @@ internal fun RefIndices.updateLogicalAnd(and: Logic.And, constants: Map<String, 
 }
 
 /** `left or right`: the rule requires one of the operands (see [disjoin]). */
-internal fun RefIndices.updateLogicalOr(or: Logic.Or, constants: Map<String, Term>) =
+internal suspend fun RefIndices.updateLogicalOr(or: Logic.Or, constants: Map<String, Term>) =
     disjoin(listOf(operand(or.left, constants), operand(or.right, constants)))
 
 /**
@@ -63,7 +63,7 @@ private fun RefIndices.disjoin(ops: List<Operand>) {
 }
 
 /** Reads the operand [e] of `and` or `or` apart from the rule. Its locals are its own, so its constants are a copy. */
-private fun RefIndices.operand(e: Expr, constants: Map<String, Term>): Operand = indexApart(domains) { s ->
+private suspend fun RefIndices.operand(e: Expr, constants: Map<String, Term>): Operand = indexApart(domains) { s ->
     val scoped = HashMap(constants)
     ((e.kind as? Block)?.body ?: listOf(e)).forEach { s.update(it, scoped) }
 }
@@ -73,7 +73,7 @@ private fun RefIndices.operand(e: Expr, constants: Map<String, Term>): Operand =
  * rule are [RefIndices.outer] for them, so a var can name their refs. A var condition becomes a condition [ANY]: the
  * ref must be defined, but the var of the operand does not name the ref outside the operand.
  */
-private fun RefIndices.indexApart(domains: Map<String, Binding>, update: (RefIndices) -> Unit): Operand {
+private suspend fun RefIndices.indexApart(domains: Map<String, Binding>, update: suspend (RefIndices) -> Unit): Operand {
     val s = RefIndices(args, isVirtual, table, entries + outer.orEmpty(), HashMap(domains), HashMap(elements))
     update(s)
     val alts = s.paths()
@@ -108,7 +108,7 @@ private fun isLocalAlias(e: Expr): Boolean {
  * of the iteration has its key or its value there: `some x in {"a", "b"}; input.y == x` reads as
  * `input.y == "a" or input.y == "b"`.
  */
-internal fun RefIndices.updateIteration(e: Expr, iteration: Iteration, constants: Map<String, Term>) {
+internal suspend fun RefIndices.updateIteration(e: Expr, iteration: Iteration, constants: Map<String, Term>) {
     val rest = domains.filterValues { it.iteration !== iteration }
     val scoped = HashMap(constants)
     disjoin(iteration.keys.indices.map { pos ->

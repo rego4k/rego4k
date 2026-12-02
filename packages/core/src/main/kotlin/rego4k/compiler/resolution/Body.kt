@@ -21,6 +21,7 @@ import rego4k.ast.terms.Var
 import rego4k.ast.traversals.collectVars
 import rego4k.compiler.isPrintCall
 import rego4k.trampolines.Trampoline
+import rego4k.trampolines.checkpoint
 import rego4k.parser.body
 import rego4k.parser.withs
 
@@ -54,6 +55,7 @@ internal suspend fun Resolver.resolveBody(body: Body, scope: Scope): Body {
 }
 
 internal suspend fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
+    checkpoint()
     val withs = e.with.map { With(resolveWithTarget(it.target), resolveTerm(it.value, scope)) }
     val kind = when (val k = e.kind) {
         is SomeDecl -> SomeDecl(k.vars.map { declare(it, scope) as Var })

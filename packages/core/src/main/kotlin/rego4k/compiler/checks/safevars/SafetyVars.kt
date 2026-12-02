@@ -45,18 +45,20 @@ internal fun vars(t: Term, kind: VarWalk, out: MutableSet<String> = mutableSetOf
 
 /**
  * The vars of [e] that must be safe: the vars outside closures, and the vars of an operand of `not`, `and` or `or`
- * without braces.
+ * without braces. It is deep-recursive, so a chain of 10000 `and` does not overflow the stack.
  */
 internal fun safetyVars(e: Expr, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
-    when (val k = e.kind) {
-        is TermExpr -> vars(k.term, VarWalk.SAFETY, out)
-        is SomeDecl, is Block -> {}
-        is SomeIn -> listOfNotNull(k.key, k.value, k.collection).forEach { vars(it, VarWalk.SAFETY, out) }
-        is Every -> vars(k.domain, VarWalk.SAFETY, out)
-        is Logic -> listOf(k.left, k.right).forEach { if (it.kind !is Block) safetyVars(it, out) }
-        is Not -> if (k.expr.kind !is Block) safetyVars(k.expr, out)
-    }
-    e.with.forEach { withVars(it, out) }
+    DeepRecursiveFunction<Expr, Unit> { x ->
+        when (val k = x.kind) {
+            is TermExpr -> vars(k.term, VarWalk.SAFETY, out)
+            is SomeDecl, is Block -> {}
+            is SomeIn -> listOfNotNull(k.key, k.value, k.collection).forEach { vars(it, VarWalk.SAFETY, out) }
+            is Every -> vars(k.domain, VarWalk.SAFETY, out)
+            is Logic -> listOf(k.left, k.right).forEach { if (it.kind !is Block) callRecursive(it) }
+            is Not -> if (k.expr.kind !is Block) callRecursive(k.expr)
+        }
+        x.with.forEach { withVars(it, out) }
+    }(e)
     return out
 }
 

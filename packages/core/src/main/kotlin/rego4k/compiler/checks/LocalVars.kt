@@ -144,6 +144,7 @@ internal class LocalVars private constructor() {
     }
 
     private suspend fun checkExpr(e: Expr) {
+        checkpoint()
         val kind = e.kind
         when {
             kind is Not -> checkNot(e, kind)
@@ -151,7 +152,7 @@ internal class LocalVars private constructor() {
             kind is SomeDecl -> kind.vars.forEach { declare(it.name, Occurrence.DECLARED, e.location) }
             kind is SomeIn -> checkSomeIn(e, kind)
             kind is Every -> checkEvery(e, kind)
-            kind is Logic -> checkLogic(e, kind)
+            kind is Logic -> if (checkLogic(kind)) walk(e)
             kind is Block -> { nested(kind.body); walk(e) }
             else -> walk(e)
         }
@@ -213,13 +214,26 @@ internal class LocalVars private constructor() {
         } else if (checkImplicit(not.expr, NEGATED)) walk(e)
     }
 
-    private suspend fun checkLogic(e: Expr, logic: Logic) {
+    /**
+     * The operands of `and` or `or`. Returns true if no operand assigns vars. Then the caller walks the expression, with
+     * its operands. If not, the function walks each operand of `and` or `or` that has no such error. Thus a chain of
+     * 10000 operators is walked one time, not one time for each operator.
+     */
+    private suspend fun checkLogic(logic: Logic): Boolean {
+        checkpoint()
         val message = if (logic is Logic.And) "cannot assign vars inside implicit and operand" else "cannot assign vars inside implicit or operand"
+        // The operands of `and` or `or` without an error. An error of such an operand does not stop the walk of this one.
+        val walkable = mutableListOf<Expr>()
         val ok = listOf(logic.left, logic.right).map { operand ->
-            val kind = operand.kind
-            if (kind is Block) { nested(kind.body); true } else checkImplicit(operand, message)
+            when (val kind = operand.kind) {
+                is Logic -> { if (checkLogic(kind)) walkable += operand; true }
+                is Block -> { nested(kind.body); true }
+                else -> checkImplicit(operand, message)
+            }
         }
-        if (ok.all { it }) walk(e)
+        if (ok.all { it }) return true
+        walkable.forEach { walk(it) }
+        return false
     }
 
     /** An operand of `not`, `and` or `or` without braces. It cannot assign vars. Returns false if it has an error. */
@@ -228,7 +242,8 @@ internal class LocalVars private constructor() {
         when {
             kind is TermExpr && isAssign(kind.term) -> { errors += RegoException(RegoException.COMPILE, message, e.location); return false }
             kind is Not -> checkNot(e, kind)
-            kind is Logic -> checkLogic(e, kind)
+            // The caller walks the expression. If an operand has an error, checkLogic walks the other operands.
+            kind is Logic -> checkLogic(kind)
         }
         return true
     }
@@ -264,6 +279,7 @@ internal class LocalVars private constructor() {
 
     /** The walk of all the terms of [e]: its kind and its `with` modifiers. A nested body that this check examined gives its seen vars. */
     private suspend fun walk(e: Expr) {
+        checkpoint()
         when (val k = e.kind) {
             is TermExpr -> walk(k.term)
             is SomeDecl -> {}

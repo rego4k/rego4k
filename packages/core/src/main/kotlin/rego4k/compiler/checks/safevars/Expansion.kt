@@ -166,6 +166,7 @@ internal class Expansion(
     }
 
     private suspend fun expr(source: Expr): List<Expr> {
+        checkpoint()
         val e = if (source.isPrintCall) source.copy(with = emptyList()) else source
         val support = mutableListOf<Expr>()
         // OPA replaces the expression after it moves the calls of the `with` values into expressions of their own.

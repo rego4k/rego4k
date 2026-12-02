@@ -37,25 +37,26 @@ internal class FunctionCalls(
      */
     fun check(rule: Rule): List<RegoException> = generateSequence(rule) { (it as? Rule.Defined)?.elseRule }.flatMap { r ->
         (r.head.ref.path + r.head.args.orEmpty() + listOfNotNull(r.head.key, r.head.value)).flatMap { terms(it, null, r.location) } +
-            (r as? Rule.Defined)?.body.orEmpty().flatMap(::check)
+            (r as? Rule.Defined)?.body.orEmpty().flatMap { checkExpr(it) }
     }.toList()
 
     /** The errors of a query. */
-    fun check(query: Body): List<RegoException> = query.flatMap(::check)
+    fun check(query: Body): List<RegoException> = query.flatMap { checkExpr(it) }
 
-    private fun check(e: Expr): List<RegoException> {
+    /** The errors of an expression. It is deep-recursive, so a chain of 10000 `and` or nested `not { }` does not overflow the stack. */
+    private val checkExpr = DeepRecursiveFunction<Expr, List<RegoException>> { e ->
         val top = (e.kind as? TermExpr)?.term as? Call
         val term = { t: Term -> terms(t, top, e.location) }
         val errors = when (val k = e.kind) {
             is TermExpr -> term(k.term)
             is SomeIn -> listOfNotNull(k.key, k.value, k.collection).flatMap(term)
-            is Every -> term(k.domain) + k.body.flatMap(::check)
-            is Block -> k.body.flatMap(::check)
-            is Logic -> check(k.left) + check(k.right)
-            is Not -> check(k.expr)
+            is Every -> term(k.domain) + k.body.flatMap { callRecursive(it) }
+            is Block -> k.body.flatMap { callRecursive(it) }
+            is Logic -> callRecursive(k.left) + callRecursive(k.right)
+            is Not -> callRecursive(k.expr)
             is SomeDecl -> emptyList()
         }
-        return errors + e.with.flatMap { term(it.value) }
+        errors + e.with.flatMap { term(it.value) }
     }
 
     /** The errors of the calls in [t]. [top] is the call of the expression, if it has one. [location] is the location of the expression. */
@@ -69,10 +70,10 @@ internal class FunctionCalls(
                 is ArrayTerm -> t.items.forEach { callRecursive(it) }
                 is SetTerm -> t.items.forEach { callRecursive(it) }
                 is ObjectTerm -> t.entries.forEach { (k, v) -> callRecursive(k); callRecursive(v) }
-                is ArrayCompr -> { callRecursive(t.head); t.body.forEach { errors += check(it) } }
-                is SetCompr -> { callRecursive(t.head); t.body.forEach { errors += check(it) } }
-                is ObjectCompr -> { callRecursive(t.key); callRecursive(t.value); t.body.forEach { errors += check(it) } }
-                is TemplateString -> t.parts.forEach { if (it is Term) callRecursive(it); if (it is Expr) errors += check(it) }
+                is ArrayCompr -> { callRecursive(t.head); t.body.forEach { errors += checkExpr.callRecursive(it) } }
+                is SetCompr -> { callRecursive(t.head); t.body.forEach { errors += checkExpr.callRecursive(it) } }
+                is ObjectCompr -> { callRecursive(t.key); callRecursive(t.value); t.body.forEach { errors += checkExpr.callRecursive(it) } }
+                is TemplateString -> t.parts.forEach { if (it is Term) callRecursive(it); if (it is Expr) errors += checkExpr.callRecursive(it) }
                 is Var, is Scalar -> {}
             }
         }

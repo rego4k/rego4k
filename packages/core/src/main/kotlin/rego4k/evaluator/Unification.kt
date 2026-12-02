@@ -77,6 +77,8 @@ internal suspend fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Co
  * ```
  */
 internal suspend fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
+    // Patterns nested 10000 levels deep, with vars on both sides, unify through this function at each level.
+    checkpoint()
     val mark = env.mark()
     try {
         val waiting = ArrayList<Pair<Term, Term>>()

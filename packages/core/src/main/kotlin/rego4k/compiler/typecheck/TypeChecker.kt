@@ -93,10 +93,16 @@ internal class TypeChecker(
      * In OPA, `not x with ...` is one negated expression with the modifiers. Thus the inner expression of `not` gets the
      * modifiers of [e], and the checker examines it in their environment.
      */
-    private fun exprs(e: Expr): List<Expr> = listOf(e) + when (val k = e.kind) {
-        is Not -> exprs(if (k.expr.kind is Block) k.expr else k.expr.copy(with = e.with + k.expr.with))
-        is Block -> k.body.flatMap(::exprs)
-        is TermExpr, is Every, is SomeIn, is SomeDecl, is Logic -> emptyList()
+    private fun exprs(e: Expr): List<Expr> = mutableListOf<Expr>().also { out ->
+        // Deep-recursive, so 10000 nested `not { }` bodies do not overflow the stack.
+        DeepRecursiveFunction<Expr, Unit> { x ->
+            out += x
+            when (val k = x.kind) {
+                is Not -> callRecursive(if (k.expr.kind is Block) k.expr else k.expr.copy(with = x.with + k.expr.with))
+                is Block -> k.body.forEach { callRecursive(it) }
+                is TermExpr, is Every, is SomeIn, is SomeDecl, is Logic -> {}
+            }
+        }(e)
     }
 
     /**
@@ -133,14 +139,23 @@ internal class TypeChecker(
         return errors
     }
 
-    private fun exprTerms(e: Expr): List<Term> = when (val k = e.kind) {
-        is TermExpr -> listOf(k.term)
-        is Not -> exprTerms(k.expr)
-        is Every -> listOfNotNull(k.key, k.value, k.domain) + k.body.flatMap(::exprTerms)
-        is Block -> k.body.flatMap(::exprTerms)
-        is Logic -> exprTerms(k.left) + exprTerms(k.right)
-        is SomeIn, is SomeDecl -> emptyList()
-    } + e.with.map { it.value }
+    /**
+     * The terms of [e] and of its nested expressions, without the bodies of comprehensions. It is deep-recursive and adds
+     * the terms to one list, so a chain of 10000 `and` takes linear time and does not overflow the stack.
+     */
+    private fun exprTerms(e: Expr): List<Term> = mutableListOf<Term>().also { out ->
+        DeepRecursiveFunction<Expr, Unit> { x ->
+            when (val k = x.kind) {
+                is TermExpr -> out += k.term
+                is Not -> callRecursive(k.expr)
+                is Every -> { out += listOfNotNull(k.key, k.value, k.domain); k.body.forEach { callRecursive(it) } }
+                is Block -> k.body.forEach { callRecursive(it) }
+                is Logic -> { callRecursive(k.left); callRecursive(k.right) }
+                is SomeIn, is SomeDecl -> {}
+            }
+            x.with.forEach { out += it.value }
+        }(e)
+    }
 
     /**
      * The environment of an expression with `with` modifiers (`withEnv` in OPA). A replaced document gets the union of its

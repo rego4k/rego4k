@@ -99,6 +99,7 @@ internal suspend fun Evaluator.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Cont
  * bindings. If the check holds, calls [k] one time.
  */
 private suspend fun Evaluator.evalCheck(kind: ExprKind, ctx: Ctx, env: Env, k: Continuation): Boolean {
+    checkpoint()
     val holds = when (kind) {
         is Not -> !succeeds { kk -> evalExpr(kind.expr, ctx, env, kk) }
         is Block -> succeeds { kk -> evalBody(kind.body, 0, ctx, env, kk) }

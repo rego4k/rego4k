@@ -9,6 +9,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.exprs
 import rego4k.evaluator.rules.indexes.conditions.*
+import rego4k.trampolines.Trampoline
 import rego4k.values.Obj
 import rego4k.values.SetV
 import rego4k.values.Str
@@ -74,7 +75,7 @@ internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef)
         val conditions = branches.map { branch ->
             RefIndices(branch.head.args, isVirtual, table, null, HashMap(), HashMap()).also { indices ->
                 val constants = HashMap<String, Term>()
-                if (!skipsIndexing(branch)) opaBody(branch.body).forEach { indices.update(it, constants) }
+                if (!skipsIndexing(branch)) Trampoline.run { opaBody(branch.body).forEach { indices.update(it, constants) } }
             }
         }
         val valued = conditions.flatMap { c -> c.entries + c.disjunctions.flatten().flatten() }.filter { !it.isVar }.map { it.ref }.toSet()

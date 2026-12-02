@@ -38,6 +38,7 @@ internal class DynamicTerms(private val names: UniqueNames) {
     }
 
     private suspend fun expr(e: Expr): List<Expr> {
+        checkpoint()
         val before = mutableListOf<Expr>()
         val kind = when (val k = e.kind) {
             is TermExpr -> TermExpr(term(e, k.term, before))

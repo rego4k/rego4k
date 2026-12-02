@@ -69,6 +69,7 @@ internal class UnsafeVars(private val arity: (String) -> Int?) {
      * for each expression or each closure, so that its time grows linearly with the length of the body.
      */
     private suspend fun reorder(isGlobal: (String) -> Boolean, body: Body): Ordered {
+        checkpoint()
         val bodyVars = mutableSetOf<String>().also { s -> body.forEach { safetyVars(it, s) } }
         val safe = bodyVars.filterTo(mutableSetOf(), isGlobal)
         val unsafe = IdentityHashMap<Expr, MutableSet<String>>()

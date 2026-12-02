@@ -40,46 +40,64 @@ internal fun Safety.termOutputs(t: Term, isBound: (String) -> Boolean): Set<Stri
  * and the other side is a pattern. Arrays and objects can also unify element by element, in any safe order.
  * A var also unifies with an array or object that refers to the var only in object keys (see [cyclicParts]).
  */
-private fun Safety.unifySafe(a: Term, b: Term, isBound: (String) -> Boolean, out: MutableSet<String>): Boolean {
-    val cur = isBound.or { it in out }
-    if (evaluable(a, cur)) {
-        val refsOfA = refOutputs(a, cur)
-        val afterA = cur.or { it in refsOfA }
-        if (evaluable(b, afterA)) { out += refsOfA; out += refOutputs(b, afterA); return true }
-        val o = mutableSetOf<String>()
-        if (unifyOutputs(b, afterA, o) != null) { out += refsOfA; out += o; return true }
-    }
-    if (evaluable(b, cur)) {
-        val refsOfB = refOutputs(b, cur)
-        val o = mutableSetOf<String>()
-        if (unifyOutputs(a, cur.or { it in refsOfB }, o) != null) { out += refsOfB; out += o; return true }
-    }
-    if (a is ArrayTerm && b is ArrayTerm && a.items.size == b.items.size) {
-        val pending = a.items.zip(b.items).toMutableList()
-        while (pending.isNotEmpty()) {
-            val i = pending.indexOfFirst { (x, y) -> unifySafe(x, y, cur, mutableSetOf()) }
-            if (i < 0) return false
-            val (x, y) = pending.removeAt(i)
-            unifySafe(x, y, cur, out)
+private fun Safety.unifySafe(a: Term, b: Term, isBound: (String) -> Boolean, out: MutableSet<String>): Boolean =
+    unifications(Unification(a, b, isBound, out))
+
+/** The unification of [a] and [b] in [unifySafe]. */
+private class Unification(val a: Term, val b: Term, val isBound: (String) -> Boolean, val out: MutableSet<String>)
+
+/**
+ * The function of [unifySafe]. It is deep-recursive, so patterns nested 10000 levels deep do not overflow the stack. The
+ * search for the next pair of items keeps the vars of the pair that succeeds, so it does not unify the pair again.
+ */
+private val Safety.unifications: DeepRecursiveFunction<Unification, Boolean>
+    get() = DeepRecursiveFunction { u ->
+        val a = u.a
+        val b = u.b
+        val out = u.out
+        val cur = u.isBound.or { it in out }
+        if (evaluable(a, cur)) {
+            val refsOfA = refOutputs(a, cur)
+            val afterA = cur.or { it in refsOfA }
+            if (evaluable(b, afterA)) { out += refsOfA; out += refOutputs(b, afterA); return@DeepRecursiveFunction true }
+            val o = mutableSetOf<String>()
+            if (unifyOutputs(b, afterA, o) != null) { out += refsOfA; out += o; return@DeepRecursiveFunction true }
         }
-        return true
-    }
-    if (a is ObjectTerm && b is ObjectTerm && a.entries.size == b.entries.size) {
-        val bm = b.entries.toMap()
-        val pairs = a.entries.map { (k, v) -> v to (bm[k] ?: return false) }
-        return unifySafe(ArrayTerm(pairs.map { it.first }), ArrayTerm(pairs.map { it.second }), cur, out)
-    }
-    for ((v, t) in listOf(a to b, b to a)) {
-        val parts = (v as? Var)?.takeIf { !cur(it.name) }?.let { cyclicParts(it.name, t) } ?: continue
-        if (evaluableAll(parts, cur)) {
-            val refs = parts.flatMap { refOutputs(it, cur) }
-            out += v.name
-            out += refs
-            return true
+        if (evaluable(b, cur)) {
+            val refsOfB = refOutputs(b, cur)
+            val o = mutableSetOf<String>()
+            if (unifyOutputs(a, cur.or { it in refsOfB }, o) != null) { out += refsOfB; out += o; return@DeepRecursiveFunction true }
         }
+        if (a is ArrayTerm && b is ArrayTerm && a.items.size == b.items.size) {
+            val pending = a.items.zip(b.items).toMutableList()
+            while (pending.isNotEmpty()) {
+                var unified: Pair<Int, Set<String>>? = null
+                for ((i, pair) in pending.withIndex()) {
+                    val o = mutableSetOf<String>()
+                    if (callRecursive(Unification(pair.first, pair.second, cur, o))) { unified = i to o; break }
+                }
+                val (i, o) = unified ?: return@DeepRecursiveFunction false
+                pending.removeAt(i)
+                out += o
+            }
+            return@DeepRecursiveFunction true
+        }
+        if (a is ObjectTerm && b is ObjectTerm && a.entries.size == b.entries.size) {
+            val bm = b.entries.toMap()
+            val pairs = a.entries.map { (k, v) -> v to (bm[k] ?: return@DeepRecursiveFunction false) }
+            return@DeepRecursiveFunction callRecursive(Unification(ArrayTerm(pairs.map { it.first }), ArrayTerm(pairs.map { it.second }), cur, out))
+        }
+        for ((v, t) in listOf(a to b, b to a)) {
+            val parts = (v as? Var)?.takeIf { !cur(it.name) }?.let { cyclicParts(it.name, t) } ?: continue
+            if (evaluableAll(parts, cur)) {
+                val refs = parts.flatMap { refOutputs(it, cur) }
+                out += v.name
+                out += refs
+                return@DeepRecursiveFunction true
+            }
+        }
+        false
     }
-    return false
-}
 
 /** If [t] can bind as a pattern against a value, adds the vars that it binds to [out]. If not, returns null. */
 internal fun Safety.unifyOutputs(t: Term, isBound: (String) -> Boolean, out: MutableSet<String>): Unit? {

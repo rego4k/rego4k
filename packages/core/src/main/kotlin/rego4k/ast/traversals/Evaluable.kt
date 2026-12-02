@@ -110,8 +110,13 @@ private class Evaluability(val closureReady: (Term) -> Boolean) {
             val callItems = if (callVars.isEmpty()) calls else calls.or { it in callVars }
             val (ready, rest) = waiting.partition { term(it, boundItems, callItems) }
             if (ready.isEmpty()) return false
+            if (rest.isEmpty()) return true
             // Only the items that wait need the vars that the ready items bind. Thus nested collections take linear time.
-            if (rest.isNotEmpty()) ready.forEach { pathVars += refPathVars(it); callVars += callRefVars(it) }
+            val known = pathVars.size + callVars.size
+            ready.forEach { pathVars += refPathVars(it); callVars += callRefVars(it) }
+            // If the ready items bind no new vars, the items that wait cannot become ready. Thus a nesting with an unbound
+            // var and a constant at each level, `[x, [1, [y, ...]]]`, does not examine the levels below again.
+            if (pathVars.size + callVars.size == known) return false
             waiting = rest
         }
         return true
