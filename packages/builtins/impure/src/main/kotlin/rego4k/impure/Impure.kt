@@ -5,6 +5,7 @@ import rego4k.impure.http.Http
 import rego4k.impure.net.Net
 import rego4k.impure.numbers.Numbers
 import rego4k.impure.opa.Opa
+import rego4k.impure.time.Time
 import rego4k.impure.uuid.Uuid
 import rego4k.stdlib.impure as stdlibImpure
 
@@ -12,6 +13,7 @@ import rego4k.stdlib.impure as stdlibImpure
 private val impure by lazy {
     Builtins.stdlibImpure + Builtins.of(
         Numbers.all +
+            Time.all +
             Http.all +
             Net.all +
             Uuid.all +

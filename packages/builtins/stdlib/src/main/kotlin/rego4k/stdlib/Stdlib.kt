@@ -68,8 +68,7 @@ private val stdlib by lazy {
 /** The impure builtins of each category, in the order of the OPA policy reference. */
 private val impure by lazy {
     Builtins.of(
-        Tokens.impure +
-            Time.impure
+        Tokens.impure
     )
 }
 

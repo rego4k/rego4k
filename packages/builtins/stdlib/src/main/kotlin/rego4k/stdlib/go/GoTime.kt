@@ -9,7 +9,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import rego4k.builtins.*
-import rego4k.stdlib.go.zoneinfo.ZoneAbbreviations
+import rego4k.stdlib.go.zoneinfo.TimeZones
 import rego4k.values.*
 
 /** Layouts of the Go `time` package ("2006-01-02T15:04:05Z07:00"), to parse and format times. */
@@ -31,9 +31,6 @@ internal object GoTime {
         "RFC3339" to "2006-01-02T15:04:05Z07:00",
         "RFC3339Nano" to "2006-01-02T15:04:05.999999999Z07:00",
     )
-
-    /** The zones of Go's time zone database that have a fixed offset and their own abbreviation. Java does not know them. */
-    val fixedZones = mapOf("EST" to ZoneOffset.ofHours(-5), "MST" to ZoneOffset.ofHours(-7), "HST" to ZoneOffset.ofHours(-10))
 
     private val longMonths = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
     private val longDays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
@@ -403,7 +400,8 @@ internal object GoTime {
         return if (hours > BigInteger.valueOf(23)) 0 else i
     }
 
-    fun format(t: ZonedDateTime, layout: String): String {
+    /** Go's `Time.Format` of [t] with the [layout]. The [zones] give the abbreviation of a zone. */
+    fun format(t: ZonedDateTime, layout: String, zones: TimeZones): String {
         val sb = StringBuilder()
         for (c in chunks(layout)) {
             when (c) {
@@ -437,7 +435,7 @@ internal object GoTime {
                         val f = "%09d".format(t.nano).take(c.digits).trimEnd('0')
                         if (f.isNotEmpty()) sb.append(c.separator).append(f)
                     }
-                    "MST" -> sb.append(zoneAbbreviation(t))
+                    "MST" -> sb.append(zoneAbbreviation(t, zones))
                     else -> {
                         val off = t.offset.totalSeconds
                         if (c.code.startsWith("Z") && off == 0) sb.append('Z')
@@ -474,17 +472,12 @@ internal object GoTime {
     }
 
     /**
-     * The abbreviation of the zone of [t], as the time zone database of Go gives it. If the system has no file for the
-     * zone, Java's name stands for it. If that name has characters that are not letters, the abbreviation is the offset,
-     * for example `-03` or `+0530`.
+     * The abbreviation of the zone of [t], as Go's `Time.Format` gives it. If the [zones] give no abbreviation with
+     * letters, the abbreviation is the offset, for example `-03` or `+0530`.
      */
-    private fun zoneAbbreviation(t: ZonedDateTime): String {
-        val zone = t.zone
-        if (zone == ZoneOffset.UTC) return "UTC"
-        if (zone is ZoneOffset) return fixedZones.entries.first { it.value == zone }.key
-        ZoneAbbreviations.of(zone.id, t.toEpochSecond(), t.offset.totalSeconds)?.let { return it }
-        val letters = java.time.format.DateTimeFormatter.ofPattern("zzz", java.util.Locale.US).format(t)
-        if (letters.all { it.isLetter() }) return letters
+    private fun zoneAbbreviation(t: ZonedDateTime, zones: TimeZones): String {
+        if (t.zone == ZoneOffset.UTC) return "UTC"
+        zones.abbreviation(t)?.let { return it }
         val off = t.offset.totalSeconds
         return zoneOffset(off, if (off % 3600 == 0) "-07" else "-0700")
     }

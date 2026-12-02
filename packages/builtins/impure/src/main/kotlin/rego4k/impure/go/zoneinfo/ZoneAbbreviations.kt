@@ -1,4 +1,4 @@
-package rego4k.stdlib.go.zoneinfo
+package rego4k.impure.go.zoneinfo
 
 import java.io.DataInputStream
 import java.io.File
