@@ -338,9 +338,9 @@ internal object GoTime {
         }
         if (day < 1 || day > java.time.YearMonth.of(year, month).lengthOfMonth()) error(": day out of range")
         // As in Go, UTC comes first, then a numeric offset, then a zone abbreviation, for example "EST" or "GMT+3".
-        val offset = if (utc) 0 else zoneOffset ?: zoneName?.let { zones.abbreviationOffset(it) } ?: 0
-        val local = LocalDateTime.of(LocalDate.of(year, month, day), java.time.LocalTime.of(hour, min, sec, nsec))
-        val epochSec = local.toEpochSecond(ZoneOffset.UTC) - offset
+        val local = LocalDateTime.of(LocalDate.of(year, month, day), java.time.LocalTime.of(hour, min, sec, nsec)).toEpochSecond(ZoneOffset.UTC)
+        val offset = if (utc) 0 else zoneOffset ?: zoneName?.let { zones.abbreviationOffset(it, local) } ?: 0
+        val epochSec = local - offset
         return BigInteger.valueOf(epochSec).multiply(BILLION).add(BigInteger.valueOf(nsec.toLong()))
     }
 

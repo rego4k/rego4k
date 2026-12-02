@@ -5,7 +5,8 @@ import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The zone abbreviations of Go's time zone database, for the layout element `MST` of Go's `time.Format`.
+ * The zone abbreviations of Go's time zone database, for the layout element `MST` of Go's `time.Format` and of Go's
+ * `time.Parse`.
  *
  * Java's time zone data has no abbreviations. Java takes its names from CLDR, and they are not the names of Go:
  * `America/Sao_Paulo` is `BRT` in Java and `-03` in Go. Thus this object reads the TZif file of a zone from the
@@ -21,6 +22,20 @@ internal object ZoneAbbreviations {
 
     /** The abbreviation of the [zone] at the Unix time [second], as Go's `Location.lookup` gives it, or null. */
     fun of(zone: ZoneId, second: Long): String? = tzif(zone)?.abbreviation(second, offset(zone, second))
+
+    /**
+     * Go's `Location.lookupName`: the offset of the [abbreviation] in the [zone], for the time that has the Unix time
+     * [second] in UTC, or null. Go prefers an abbreviation that is in effect at that time. For example, `EST` is the
+     * standard time and the summer time of Sydney.
+     */
+    fun offset(zone: ZoneId, abbreviation: String, second: Long): Int? {
+        val zones = tzif(zone)?.zones?.filter { it.name == abbreviation } ?: return null
+        zones.forEach { z ->
+            val at = second - z.offset
+            if (of(zone, at) == z.name) return offset(zone, at)
+        }
+        return zones.firstOrNull()?.offset
+    }
 
     private fun offset(zone: ZoneId, second: Long): Int = zone.rules.getOffset(Instant.ofEpochSecond(second)).totalSeconds
 }

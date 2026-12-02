@@ -14,7 +14,7 @@ internal object FixedTimeZones : TimeZones {
     override fun load(name: String): ZoneId =
         if (name == "" || name == "UTC") ZoneOffset.UTC else throw needsData("time zone", name)
 
-    override fun abbreviationOffset(abbreviation: String): Int = throw needsData("zone abbreviation", abbreviation)
+    override fun abbreviationOffset(abbreviation: String, second: Long): Int = throw needsData("zone abbreviation", abbreviation)
 
     /** A fixed offset has no abbreviation. */
     override fun abbreviation(time: ZonedDateTime): String? = null

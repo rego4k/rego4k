@@ -17,9 +17,10 @@ interface TimeZones {
 
     /**
      * The offset in seconds of a zone [abbreviation] other than `UTC`, for example `EST`, in a parsed time without a
-     * numeric offset. Go's `time.Parse` looks for the abbreviation in the local zone of the host.
+     * numeric offset. The [second] is the Unix time of the parsed time in UTC. Go's `time.Parse` looks for the
+     * abbreviation in the local zone of the host.
      */
-    fun abbreviationOffset(abbreviation: String): Int
+    fun abbreviationOffset(abbreviation: String, second: Long): Int
 
     /**
      * The abbreviation of the zone of [time] for the layout element `MST` of Go's `time.Format`, for example `CET`, or

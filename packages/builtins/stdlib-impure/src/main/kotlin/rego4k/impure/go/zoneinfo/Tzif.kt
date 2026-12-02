@@ -8,7 +8,7 @@ import java.nio.ByteBuffer
  * gives the abbreviations, which Java does not have.
  */
 internal class Tzif(val zones: List<Zone>, private val transitions: List<Transition>, private val extend: Extend?) {
-    class Zone(val isDst: Boolean, val name: String)
+    class Zone(val offset: Int, val isDst: Boolean, val name: String)
     class Transition(val at: Long, val zone: Int)
     class Extend(val stdName: String, val stdOffset: Int, val dstName: String?, val dstOffset: Int)
 
@@ -70,12 +70,12 @@ internal class Tzif(val zones: List<Zone>, private val transitions: List<Transit
             val tz = if (rest.length > 2 && rest.first() == '\n' && rest.last() == '\n') rest.substring(1, rest.length - 1) else ""
             if (n.zones == 0L) return null
             val zones = List(n.zones.toInt()) {
-                zoneData.position(zoneData.position() + 4) // The offset. Java gives the offsets.
+                val offset = zoneData.int
                 val isDst = zoneData.get().toInt() != 0
                 val index = zoneData.get().toUByte().toInt()
                 if (index >= abbreviations.size) return null
                 val end = (index until abbreviations.size).firstOrNull { abbreviations[it].toInt() == 0 } ?: abbreviations.size
-                Zone(isDst, String(abbreviations, index, end - index, Charsets.ISO_8859_1))
+                Zone(offset, isDst, String(abbreviations, index, end - index, Charsets.ISO_8859_1))
             }
             val transitions = List(n.times.toInt()) {
                 val at = if (wide) times.long else times.int.toLong()

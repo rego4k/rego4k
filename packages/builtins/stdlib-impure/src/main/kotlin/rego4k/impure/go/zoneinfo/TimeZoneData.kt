@@ -51,10 +51,11 @@ internal object TimeZoneData : TimeZones {
     private fun javaZone(name: String): ZoneId? = (links[name] ?: name).takeIf { it in javaZones }?.let { ZoneId.of(it) }
 
     /**
-     * rego4k uses UTC as the local zone of Go's `time.Parse`. UTC has no abbreviation other than `UTC`. Thus Go makes
-     * a zone with the abbreviation and the offset 0.
+     * Go's `time.Parse` looks for the abbreviation in the local zone of the host. rego4k uses the zone of the JVM as the
+     * local zone. If the local zone does not have the abbreviation, the offset is 0.
      */
-    override fun abbreviationOffset(abbreviation: String): Int = 0
+    override fun abbreviationOffset(abbreviation: String, second: Long): Int =
+        ZoneAbbreviations.offset(ZoneId.systemDefault(), abbreviation, second) ?: 0
 
     /**
      * The abbreviation in the time zone database of Go. If the system has no file for the zone, Java's name stands for

@@ -125,6 +125,8 @@ The modules are:
     - `ZoneId.of` also reads names that Go does not know, for example `+02:00`, `GMT+2`, `Z` and `SystemV/AST4`.
       `TimeZoneData` uses only the zones of the JVM's time zone data, without `SystemV/`.
     - rego4k does not know the zone `Factory`, because the JVM does not have it. The host can have its file.
+    - The zone of the JVM is the local zone of Go (`TZ`): `"Local"`, and the zone abbreviations of `time.parse_ns`
+      (Go's `Location.lookupName`). `LocalZoneTest` compares them with OPA in 4 zones.
   - `PackageDependenciesTest` fails if the module uses `Builtin.Pure`, and it lists the packages of stdlib that the module uses.
   - This module holds the conformance tests (`OpaConformanceTest`, `cases/`), the tracer tests, the parser mutations,
     `ShakenBuiltinsConformanceTest` and the tests of the kinds (package `rego4k.kinds`), because only this module
