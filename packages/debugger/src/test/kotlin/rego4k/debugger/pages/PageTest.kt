@@ -144,6 +144,17 @@ class PageTest {
     }
 
     @Test
+    fun `the bindings show the names of the source, and the vars of the compiler only on request`() {
+        page.debug(POLICY, "x := data.app.deny")
+        while (page.driver.findElements(By.id("generated-vars")).isEmpty()) page.click("step_into")
+        assertTrue(page.bindings().none { it.startsWith("$") }) { page.bindings().toString() }
+        assertTrue(page.text("generated-vars").startsWith("Show ")) { page.text("generated-vars") }
+        page.click("generated-vars")
+        assertTrue(page.bindings().any { it.startsWith("$") }) { page.bindings().toString() }
+        assertEquals("Hide the vars of the compiler", page.text("generated-vars"))
+    }
+
+    @Test
     fun `edit goes back to the editors with the sources`() {
         page.debug(POLICY, "x := data.app.allow")
         page.click("edit")

@@ -44,6 +44,7 @@ class Action private constructor(val path: String, val key: Key? = null) {
         const val EXAMPLES = "api/examples"
         const val STEPS = "api/steps"
         const val FORMAT = "api/format"
+        const val GENERATED_VARS = "api/generated-vars"
         const val BREAKPOINTS = "api/breakpoints"
         const val TEXTS = "api/texts"
 
@@ -67,6 +68,9 @@ class Action private constructor(val path: String, val key: Key? = null) {
 
         /** Opens the bundle with the [name] of the catalog: its files, a query and an example input. */
         fun bundle(name: String) = Action("$BUNDLES/${URLEncoder.encode(name, Charsets.UTF_8)}")
+
+        /** Shows the vars that the compiler made in the bindings, or hides them. */
+        val generatedVars = Action(GENERATED_VARS)
 
         /** Formats the JSON documents of the editors, if they parse. */
         val format = Action(FORMAT)

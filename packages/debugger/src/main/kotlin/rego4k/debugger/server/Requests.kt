@@ -124,6 +124,9 @@ internal class Requests(private val rego: Rego, private val catalog: BundleCatal
         return command(saved.copy(files = saved.files.filterIndexed { i, _ -> i != saved.focus }).focused(0), Command.SHOW)
     }
 
+    /** Shows the vars that the compiler made in the bindings, or hides them. */
+    fun generatedVars(signals: Signals) = command(signals.copy(generatedVars = !signals.generatedVars), Command.SHOW)
+
     /** Sets or removes the breakpoint on the line [row] of the focused file. */
     fun breakpoint(signals: Signals, row: Int) = command(signals.toggled(Breakpoint(signals.source.name, row)), Command.SHOW)
 }

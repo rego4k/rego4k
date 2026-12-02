@@ -63,7 +63,7 @@ internal fun pageModel(state: PageState, colours: Colours, catalog: BundleCatalo
         editors = state.signals.takeIf { replayed == null }?.let { editors(it, colours) },
         code = replayed?.let { codeView(state) },
         step = StepPanel(snapshot?.event?.let(::stepText) ?: ""),
-        bindings = Bindings(snapshot?.bindings.orEmpty().map { (name, value) -> Binding(name, json(value)) }),
+        bindings = bindings(snapshot?.bindings.orEmpty(), state.signals.generatedVars),
         input = InputPanel(read?.let(::readText) ?: "", jsonTree(replayed?.input, examined?.path?.takeIf { examined.root == "input" }, null)),
         output = jsonTree(snapshot?.output, null, snapshot?.changed),
         data = jsonTree(replayed?.data, examined?.path?.takeIf { examined.root == "data" }, null),
@@ -194,6 +194,17 @@ private fun List<Span>.cut(from: Int, to: Int): List<Span> {
         start += length
         part.takeIf { it.isNotEmpty() }?.let { Span(it, span.token, span.error) }
     }
+}
+
+/**
+ * The [bindings] with the names of their vars in the source, as `CompiledQuery` names them: the compiler renames a var
+ * `x` of a nested body to `x$<n>`, and the name of a var that it makes starts with `$`. The vars that the compiler made
+ * show only if [generated].
+ */
+private fun bindings(bindings: Map<String, Value>, generated: Boolean): Bindings {
+    val all = bindings.map { (name, value) -> Binding(if (name.startsWith("$")) name else name.substringBefore('$'), name, json(value)) }
+    val shown = if (generated) all else all.filterNot { it.compiledName.startsWith("$") }
+    return Bindings(shown, generated, all.size - shown.size, Action.generatedVars)
 }
 
 /** The text of the [event] without the `| ` of its depth. */

@@ -214,7 +214,20 @@ open class DefaultComponents : DebuggerComponents {
     override fun FlowContent.bindings(bindings: Bindings) {
         table {
             id = "bindings"
-            for (binding in bindings.bindings) tr { td { +binding.name }; td { +binding.value } }
+            for (binding in bindings.bindings) {
+                tr {
+                    if (binding.compiledName != binding.name) title = "The compiler calls it ${binding.compiledName}"
+                    td { +binding.name }
+                    td { +binding.value }
+                }
+            }
+        }
+        if (bindings.generated || bindings.hidden > 0) {
+            button(classes = "generated") {
+                id = "generated-vars"
+                on(bindings.toggle)
+                +if (bindings.generated) "Hide the vars of the compiler" else "Show ${bindings.hidden} vars of the compiler"
+            }
         }
     }
 

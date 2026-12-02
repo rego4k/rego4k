@@ -84,7 +84,10 @@ below show only in a replay. The **Edit** button hides them again.
 
 In a replay, the right half has these panels:
 - **Step**: the current event of the trace, for example `Read input.user.roles = ["dev", "admin"]`.
-- **Bindings**: the vars of the body of the step and their values.
+- **Bindings**: the vars of the body of the step and their values, with their names in the source. The compiler
+  renames a var of a nested body, for example `x` to `x$2`, and the title of the row shows that name. The compiler
+  also makes vars of its own, for example `$local3` for a term that it moves. They have no name in the source, so they
+  show only after a click on **Show N vars of the compiler**.
 - **Input**: the input document as a JSON tree. The part that the last read examined has a blue background, for
   example the array `input.user.roles`. The title shows the read. For a read of a local var, it also shows the part of
   the input, for example `u["admin"] = input["users"][1]["admin"]`. For a value that the policy made, see "Values that
@@ -220,6 +223,7 @@ not correct gets the status 400.
 | `POST /api/focus/{index}` | Focus a file, or the query (`-1`) |
 | `POST /api/folders/{index}` | Close or open a folder of the explorer |
 | `POST /api/files/add` and `POST /api/files/remove` | Add a module, or remove the file of the editors |
+| `POST /api/generated-vars` | Show or hide the vars of the compiler in the bindings |
 | `POST /api/format` | Format the JSON documents of the editors, if they parse |
 | `POST /api/steps/{step}` | Show a step of the replay, back or forward |
 | `POST /api/bundles/{name}` | Open a bundle of the catalog |

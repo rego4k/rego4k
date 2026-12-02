@@ -48,6 +48,7 @@ fun readSignals(json: String): Signals {
         }.toSet(),
         step = int(o["step"], "step"),
         recorded = recorded.takeIf { it.isNotEmpty() }?.let { readRecorded(obj(parse(it, "recorded"), "recorded")) },
+        generatedVars = o["generatedVars"] == Bool.TRUE,
         // Datastar does not send a signal that is an empty object, so no views is no signal.
         views = (o["views"]?.let { obj(it, "views") } ?: Obj.EMPTY).entries.associate { (part, key) -> (part as Str).value to text(key, "the key of a view") },
     )
@@ -67,6 +68,7 @@ fun writeSignals(signals: Signals): String = JsonWriter.write(
         "breakpoints" to Arr(signals.breakpoints.map { Obj.of("file" to Str(it.file), "row" to Num(it.row)) }),
         "step" to Num(signals.step),
         "recorded" to Str(signals.recorded?.let { JsonWriter.write(recordedJson(it), escapeHtml = false).toString() } ?: ""),
+        "generatedVars" to Bool(signals.generatedVars),
         "views" to Obj(signals.views.map { (part, key) -> Str(part) to Str(key) }),
     ),
     escapeHtml = false,

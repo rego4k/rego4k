@@ -6,10 +6,19 @@ class Messages(val status: String, val error: Boolean, val notes: List<String>)
 /** The event of the current step as one line of the trace, for example `Read input.user = "alice"`. */
 class StepPanel(val text: String)
 
-/** The vars of the body of the current step, with their values as JSON text. */
-class Bindings(val bindings: List<Binding>)
+/**
+ * The vars of the body of the current step, with their values. The compiler makes vars of its own, for example
+ * `$local3` for a term that it moves. They have no name in the source. The [bindings] have them only if [generated] is
+ * true. [toggle] shows or hides them, and [hidden] is the number of the vars that do not show.
+ */
+class Bindings(val bindings: List<Binding>, val generated: Boolean, val hidden: Int, val toggle: Action)
 
-class Binding(val name: String, val value: String)
+/**
+ * A var with its [name] in the source, and its [value] as JSON text. The [compiledName] is the name of the var after
+ * the compiler, for example `x$2` for a var `x` in a nested body. A var that the compiler made has its compiled name
+ * as its [name].
+ */
+class Binding(val name: String, val compiledName: String, val value: String)
 
 /**
  * The input document, with the part that the last read examined. [read] tells the read, for example
