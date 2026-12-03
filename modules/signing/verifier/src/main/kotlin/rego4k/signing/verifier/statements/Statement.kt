@@ -1,5 +1,6 @@
 package rego4k.signing.verifier.statements
 
+import rego4k.signing.verifier.envelopes.Envelope
 import rego4k.signing.verifier.errors.DecisionException
 import rego4k.encodings.JsonReader
 import rego4k.values.*
@@ -13,6 +14,8 @@ import rego4k.values.*
  *  "predicateType": "https://rego4k.dev/decision/v1",
  *  "predicate": {...}}
  * ```
+ * A reader also accepts the `_type` of version 0.1, [TYPE_V01]. Version 1 has the same fields as version 0.1, and
+ * `cosign attest-blob` of cosign v2 writes version 0.1.
  */
 class Statement(val subject: List<Subject>, val predicateType: String, val predicate: Obj) {
     /** An artifact: its [name], and the hex form of its SHA-256 digest. */
@@ -29,10 +32,22 @@ class Statement(val subject: List<Subject>, val predicateType: String, val predi
         /** The value of `_type` in each statement of version 1. */
         const val TYPE = "https://in-toto.io/Statement/v1"
 
+        /** The value of `_type` in each statement of version 0.1. */
+        private const val TYPE_V01 = "https://in-toto.io/Statement/v0.1"
+
         /** The media type of a statement as the payload of a DSSE envelope. */
         const val PAYLOAD_TYPE = "application/vnd.in-toto+json"
 
-        /** The statement in the JSON [text]. If the text is not an in-toto Statement v1, this function throws a [DecisionException]. */
+        /**
+         * The statement in the payload of [envelope]. If the payload type is not [PAYLOAD_TYPE], or if the payload is not
+         * an in-toto Statement, this function throws a [DecisionException]. It does not examine the signatures.
+         */
+        fun of(envelope: Envelope): Statement {
+            if (envelope.payloadType != PAYLOAD_TYPE) throw DecisionException("the payload type is not $PAYLOAD_TYPE")
+            return parse(String(envelope.payload))
+        }
+
+        /** The statement in the JSON [text]. If the text is not an in-toto Statement v1 or v0.1, this function throws a [DecisionException]. */
         fun parse(text: String): Statement {
             val json = try {
                 JsonReader.parse(text)
@@ -40,7 +55,7 @@ class Statement(val subject: List<Subject>, val predicateType: String, val predi
                 throw DecisionException("the statement is not valid JSON: ${e.message}", e)
             }
             val statement = json as? Obj ?: throw DecisionException("the statement is not a JSON object")
-            if (statement["_type"] != Str(TYPE)) throw DecisionException("the statement is not an in-toto Statement v1")
+            if (statement["_type"] != Str(TYPE) && statement["_type"] != Str(TYPE_V01)) throw DecisionException("the statement is not an in-toto Statement v1 or v0.1")
             val subject = statement["subject"] as? Arr ?: throw DecisionException("the statement has no array subject")
             return Statement(
                 subject.map { s ->

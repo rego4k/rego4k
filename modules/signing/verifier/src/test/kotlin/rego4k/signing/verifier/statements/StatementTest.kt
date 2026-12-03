@@ -23,11 +23,11 @@ class StatementTest {
     }
 
     @Test
-    fun `a text that is not an in-toto Statement v1 is an error`() {
+    fun `a text that is not an in-toto Statement of version 1 or 0_1 is an error`() {
         val type = """"_type": "https://in-toto.io/Statement/v1""""
         val cases = mapOf(
             "[]" to "the statement is not a JSON object",
-            """{"_type": "https://in-toto.io/Statement/v0.1"}""" to "the statement is not an in-toto Statement v1",
+            """{"_type": "https://in-toto.io/Statement/v0.2"}""" to "the statement is not an in-toto Statement v1 or v0.1",
             """{$type}""" to "the statement has no array subject",
             """{$type, "subject": [{"digest": {}}]}""" to "a subject of the statement has no string name",
             """{$type, "subject": [{"name": "input", "digest": {"sha512": "ab"}}]}""" to "the subject input has no sha256 digest",

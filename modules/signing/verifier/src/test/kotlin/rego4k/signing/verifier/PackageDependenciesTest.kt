@@ -29,14 +29,16 @@ class PackageDependenciesTest {
     /**
      * The packages of the module are layers. From the bottom up, the layers are these:
      * - `errors`: `DecisionException`. `bundles`: `BundleName`.
-     * - `envelopes`, `statements`, `certificates` and `encodings`: the DSSE envelope, the in-toto Statement, the
-     *   certificate chain of a key, and the JSON form of the provided values. They do not know decisions.
-     * - `decisions`: the decision, the trust and the verifier.
+     * - `envelopes`, `certificates` and `encodings`: the DSSE envelope, the certificate chain of a key, and the JSON
+     *   form of the provided values. They do not know decisions.
+     * - `statements`: the in-toto Statement, in the payload of an envelope.
+     * - `decisions`: the decision, the signed input (`inputs`), the trust and the verifier. A decision holds a signed
+     *   input, and a signed input uses the trust and the digest of the decision. Thus they are one layer.
      */
     @Test
     fun `the packages of the module are layers`() {
         layeredArchitecture().consideringOnlyDependenciesInLayers()
-            .layer("decisions").definedBy("rego4k.signing.verifier")
+            .layer("decisions").definedBy("rego4k.signing.verifier", "rego4k.signing.verifier.inputs..")
             .layer("envelopes").definedBy("rego4k.signing.verifier.envelopes..")
             .layer("statements").definedBy("rego4k.signing.verifier.statements..")
             .layer("certificates").definedBy("rego4k.signing.verifier.certificates..")
@@ -45,7 +47,7 @@ class PackageDependenciesTest {
             .layer("bundles").definedBy("rego4k.signing.verifier.bundles..")
             .whereLayer("decisions").mayNotBeAccessedByAnyLayer()
             .whereLayer("envelopes").mayOnlyAccessLayers("errors")
-            .whereLayer("statements").mayOnlyAccessLayers("errors")
+            .whereLayer("statements").mayOnlyAccessLayers("envelopes", "errors")
             .whereLayer("certificates").mayOnlyAccessLayers("errors")
             .whereLayer("encodings").mayOnlyAccessLayers("errors")
             .whereLayer("errors").mayNotAccessAnyLayer()

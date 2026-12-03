@@ -8,9 +8,12 @@ input and the data, and the principal that sent the input. It does not evaluate 
 
 - `DecisionVerifier` checks the signature of a signed decision, and gives the `Decision`.
 - `Trust` is what a verifier trusts: `Trust.Authorities` (the certificates of authorities) or `Trust.Keys` (keys by key ID).
+  `Trust.Signer` is the key ID and the certificate chain of a signature that a trust verified.
 - `Decision` holds the facts of a decision. `Principal` is the security principal of the system that sent the input.
   `Query.Entrypoint` (the value of a rule, for example `authz/allow`) and
   `Query.Text` (a Rego query) are the queries.
+- `inputs/`: `SignedInput`, an input that an upstream system signed, and `InputClaim`, what the upstream says about
+  it. See [A signed input](#a-signed-input).
 - `bundles/`: `BundleName`, the name of a bundle in a server that hosts more than one bundle.
 - `Key` is a key that signs or verifies decisions. `Sha256` is a digest.
 - `envelopes/`: the DSSE envelope. `statements/`: the in-toto Statement. `certificates/`: `CertificateChain`, the
@@ -195,6 +198,35 @@ cosign verify-blob-attestation --key public_key.pem --signature decision.json \
 ```
 
 `input.json` must hold the canonical JSON form of the input, because cosign compares its SHA-256 with the subject.
+
+## A signed input
+
+An upstream system can sign the input that it sends to a decision server, with its own key. A signed input is a DSSE
+envelope with an in-toto Statement, as a signed decision is. The subject is the input. The predicate has the type
+`https://rego4k.dev/input/v1`:
+
+```json
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [{"name": "input", "digest": {"sha256": "a5cd97f8496e61268797de605913bd8a29ac3af68ec6af1bea67fdb50c2c0ebf"}}],
+  "predicateType": "https://rego4k.dev/input/v1",
+  "predicate": {"entrypoint": "authz/allow", "timestamp": "2026-12-01T10:00:00Z", "id": "0f6c9d4e-5a1b-4f7e-9c2d-3b8a6e1f4d07"}
+}
+```
+
+- The subject is the SHA-256 of the canonical JSON form of the input (`CanonicalJson`), as in a signed decision. The
+  statement has exactly one subject. A verifier ignores its name.
+- `entrypoint`: the path of the decision that the input is for, with no `/` first, for example `authz/allow`.
+- `timestamp`: the time of the signature, in RFC 3339 form. A verifier checks the certificate chain at this time.
+- `id`: a value that the upstream chooses for this input only. Use a random UUID.
+
+`SignedInput.verify(envelope, upstreams)` checks the signature with the `Trust` of the upstreams, and gives the
+`InputClaim` and the `Trust.Signer`: the key ID and the certificate chain of the signature. It does not examine the
+time, the entrypoint or the id. The receiver decides what it accepts. `SignedInput.checkFor(input, query)` checks that
+the signed input is for the digest of an input and for an entrypoint.
+
+A reader also accepts the `_type` `https://in-toto.io/Statement/v0.1`, because `cosign attest-blob` of cosign v2 writes it.
+Version 1 has the same fields.
 
 ## Why it is a separate module
 

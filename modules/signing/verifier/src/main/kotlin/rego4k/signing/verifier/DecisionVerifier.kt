@@ -24,18 +24,8 @@ class DecisionVerifier(private val trust: Trust) {
      */
     fun verify(envelope: String): Decision {
         val parsed = Envelope.parse(envelope)
-        if (parsed.payloadType != Statement.PAYLOAD_TYPE) throw DecisionException("the payload type is not ${Statement.PAYLOAD_TYPE}")
-        if (parsed.signatures.isEmpty()) throw DecisionException("the envelope has no signature")
-        val decision = Decision.of(Statement.parse(String(parsed.payload)))
-        val signed = parsed.pae()
-        val reasons = parsed.signatures.map { signature ->
-            try {
-                trust.verify(signature, signed, decision.timestamp)
-                return decision
-            } catch (e: DecisionException) {
-                e.message
-            }
-        }
-        throw DecisionException("no signature of the envelope verifies: ${reasons.joinToString("; ")}")
+        val decision = Decision.of(Statement.of(parsed))
+        trust.signer(parsed, decision.timestamp)
+        return decision
     }
 }

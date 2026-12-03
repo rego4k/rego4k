@@ -268,6 +268,7 @@ rego4k.signing.verifier     `Decision`, `DecisionVerifier`, `Trust`, `Key`, `Pri
 ├── certificates            `CertificateChain`: the certificate of a key, then the certificates of its authorities
 ├── envelopes               `Envelope`: a DSSE envelope that signs a payload
 ├── statements              `Statement`: an in-toto Statement v1 about subjects with SHA-256 digests
+├── inputs                  `SignedInput` and `InputClaim`: an input that an upstream system signed
 ├── encodings               `ProvidedJson`: the JSON form of the provided values that a query read
 ├── bundles                 `BundleName`: the name of a bundle in a server that hosts more than one bundle
 └── errors                  `DecisionException`
