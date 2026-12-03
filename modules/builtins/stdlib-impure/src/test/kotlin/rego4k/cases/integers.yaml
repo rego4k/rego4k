@@ -77,3 +77,7 @@ cases:
   query: "x := providers.aws.sign_req({\"method\": \"GET\", \"url\": \"https://a.example/\"}, {\"aws_access_key\": \"k\", \"aws_secret_access_key\": \"s\", \"aws_service\": \"s3\", \"aws_region\": \"r\"}, 1.0).headers.Authorization"
   want_result:
   - x: "AWS4-HMAC-SHA256 Credential=k/19700101/r/s3/aws4_request,SignedHeaders=host;x-amz-content-sha256;x-amz-date,Signature=a77833d88b47d0b89f18153aaf794a10d4b02eef4a075c7d27600f8720118883"
+- note: "integers/bits.rsh reads the low 64 bits of the count of the shift"
+  query: "x := [bits.rsh(2, 9007199254740993), bits.rsh(2, 4294967297), bits.rsh(2, 2147483648), bits.rsh(-2, 9007199254740993), bits.rsh(2, 64), bits.rsh(2, 18446744073709551617), bits.rsh(2, 9223372036854775807)]"
+  want_result:
+  - x: [0, 0, 0, -1, 0, 1, 0]

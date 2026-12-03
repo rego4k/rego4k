@@ -14,6 +14,14 @@ object Bits {
         return n.toBigIntegerOrNull() ?: throw OperandTypeException("operand ${i + 1} must be integer number but got floating-point number")
     }
 
+    /**
+     * The count of a shift, as OPA's `UintOperand` gives it: the low 64 bits of [y], as a Go `uint`. A count of more
+     * than [Int.MAX_VALUE] bits becomes [Int.MAX_VALUE]. For a right shift, the result is the same: 0 or -1.
+     */
+    private fun shiftCount(y: BigInteger): Int = y.and(UINT64_MASK).min(BigInteger.valueOf(Int.MAX_VALUE.toLong())).toInt()
+
+    private val UINT64_MASK = BigInteger.ONE.shiftLeft(64) - BigInteger.ONE
+
     /** A builtin of two integers. [second] is OPA's name of the second argument. */
     private fun bitsOp(name: String, second: String, description: String, f: (BigInteger, BigInteger) -> BigInteger) =
         Builtin.Pure(name, Type.function("x" to ScalarType.NUMBER, second to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER), description = description) { args ->
@@ -26,8 +34,8 @@ object Bits {
         bitsOp("bits.and", "y", "Returns the bitwise \"AND\" of two integers.", BigInteger::and),
         bitsOp("bits.or", "y", "Returns the bitwise \"OR\" of two integers.", BigInteger::or),
         bitsOp("bits.xor", "y", "Returns the bitwise \"XOR\" (exclusive-or) of two integers.", BigInteger::xor),
-        bitsOp("bits.lsh", "s", "Returns a new integer with its bits shifted `s` bits to the left.") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftLeft(y.toInt()) },
-        bitsOp("bits.rsh", "s", "Returns a new integer with its bits shifted `s` bits to the right.") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftRight(y.toInt()) },
+        bitsOp("bits.lsh", "s", "Returns a new integer with its bits shifted `s` bits to the left.") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftLeft(shiftCount(y)) },
+        bitsOp("bits.rsh", "s", "Returns a new integer with its bits shifted `s` bits to the right.") { x, y -> if (y.signum() < 0) throw OperandTypeException("operand 2 must be an unsigned integer number but got a negative integer") else x.shiftRight(shiftCount(y)) },
         Builtin.Pure("bits.negate", Type.function("x" to ScalarType.NUMBER, result = "z" to ScalarType.NUMBER), description = "Returns the bitwise negation (flip) of an integer.") { args ->
             Num(integer(args, 0).not())
         },
