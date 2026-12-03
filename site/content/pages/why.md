@@ -11,10 +11,10 @@ that we control, in a language and runtime that we know, also gives a Kotlin cod
 ## A step-through debugger for policies
 
 We want to see how a policy makes its decision: to step through the Rego, and to see which part of the input each
-step examines. OPA can step through a policy in an editor, with the debug adapter of
-[Regal](https://openpolicyagent.org/projects/regal/debug-adapter). [`rego4k-server-debugger`](modules/server/debugger/README.md)
-steps through the Rego in the browser, with no editor: it shows the part of the input that each step reads, steps
-back, and shows the output document as the rules make it.
+step examines. [Regal](https://openpolicyagent.org/projects/regal/debug-adapter) steps through a policy in your
+editor. [`rego4k-server-debugger`](modules/server/debugger/README.md) steps through it in the browser, and it can run
+inside your own application, behind your login. It shows the part of the input that each step reads, steps back, and
+shows the output document as the rules make it.
 
 To show it, do these steps:
 1. Run `./gradlew :server-debugger:runExample`. It opens the page in your browser, with an example policy: the rule `allow`
