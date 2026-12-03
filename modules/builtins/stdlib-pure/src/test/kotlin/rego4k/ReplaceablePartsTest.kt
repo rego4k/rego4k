@@ -14,9 +14,8 @@ import rego4k.parser.grammar.Parser
 import rego4k.stdlib.stdlib
 import rego4k.values.Bool
 import rego4k.values.Value
-import java.io.File
 
-/** The example of "Hackable, composable, pluggable" in `README.md`. The test runs it, and the README shows the same code. */
+/** The example of "Hackable, composable, pluggable" in `README.md`. The test runs it. `ReplaceablePartsReadmeTest` compares it with the README. */
 class ReplaceablePartsTest {
     private val timed = mutableListOf<String>()
 
@@ -61,13 +60,5 @@ class ReplaceablePartsTest {
         assertEquals(Bool.TRUE, logged.compile(mapOf(RegoFileName("p.rego") to RegoFile("package p\n\nallow := true\n"))).eval("data.p.allow"))
         assertEquals(1, queries.size)
         assertEquals(listOf(RegoFileName("p.rego")), compiled)
-    }
-
-    @Test
-    fun `the README shows the code of the example`() {
-        val source = File("src/test/kotlin/rego4k/ReplaceablePartsTest.kt").readText()
-        val code = source.substringAfter("// README start\n").substringBefore("        // README end").trimIndent()
-        val readme = File("../../../README.md").readText().substringAfter("### Hackable, composable, pluggable").substringAfter("```kotlin\n").substringBefore("```")
-        assertEquals(code + "\n", readme)
     }
 }

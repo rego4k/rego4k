@@ -37,8 +37,9 @@ configure<PitestPluginExtension> {
     // Without this line, PIT runs only the tests in the packages of the mutated classes.
     targetTests.set(listOf("rego4k.*"))
     additionalMutableCodePaths.set(mutated.flatMap { it.sourceSet("main").output.classesDirs.files })
-    // The ArchUnit tests read the bytecode. They do not run the code, so they cannot find a mutant.
-    excludedTestClasses.set(listOf("*PackageDependenciesTest"))
+    // The ArchUnit tests read the bytecode. They do not run the code, so they cannot find a mutant. A README test reads
+    // only texts, by paths from the directory of its own module, and PIT runs in the directory of impure.
+    excludedTestClasses.set(listOf("*PackageDependenciesTest", "*ReadmeTest"))
     // Each thread runs a JVM for the tests, and the fuzz gate in it runs 2 OPA servers. 2 threads fit a runner with 4 cores.
     threads.set(2)
     outputFormats.set(listOf("HTML", "XML"))
