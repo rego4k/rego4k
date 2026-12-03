@@ -1,0 +1,87 @@
+/* The styles of the sources: the colours of the page, the classes of the tokens of Rego and JSON, the explorer of the
+   files and the code view. The debugger uses them with debugger.css. A host page that shows the explorer, the code view
+   or coloured text uses only this stylesheet (see sourceStyles in DefaultComponents.kt). */
+:root {
+  --bg: #fbfbfa;
+  --panel: #ffffff;
+  --text: #1f2328;
+  --muted: #6e7781;
+  --border: #d8dee4;
+  --accent: #0969da;
+  --current: #fff3bf;
+  --current-text: #ffd33d;
+  --read: #ddf4ff;
+  --read-border: #54aeff;
+  --changed: #dafbe1;
+  --breakpoint: #cf222e;
+  --error: #cf222e;
+  --tok-keyword: #cf222e;
+  --tok-string: #0a3069;
+  --tok-number: #0550ae;
+  --tok-comment: #6e7781;
+  --tok-var: #1f2328;
+  --tok-operator: #8250df;
+  --tok-punctuation: #57606a;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --text: #e6edf3;
+    --muted: #8d96a0;
+    --border: #30363d;
+    --accent: #4493f8;
+    --current: #3b2e00;
+    --current-text: #9e6a03;
+    --read: #0c2d6b;
+    --read-border: #1f6feb;
+    --changed: #033a16;
+    --breakpoint: #f85149;
+    --error: #f85149;
+    --tok-keyword: #ff7b72;
+    --tok-string: #a5d6ff;
+    --tok-number: #79c0ff;
+    --tok-comment: #8b949e;
+    --tok-var: #e6edf3;
+    --tok-operator: #d2a8ff;
+    --tok-punctuation: #8b949e;
+  }
+}
+
+.tok-keyword { color: var(--tok-keyword); }
+.tok-string { color: var(--tok-string); }
+.tok-number { color: var(--tok-number); }
+.tok-comment { color: var(--tok-comment); font-style: italic; }
+.tok-var { color: var(--tok-var); }
+.tok-operator { color: var(--tok-operator); }
+.tok-punctuation { color: var(--tok-punctuation); }
+.tok-illegal { color: var(--error); }
+.tok-error { text-decoration: underline wavy var(--error); text-decoration-skip-ink: none; }
+.explorer { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 0; align-self: start; font-size: 13px; }
+.tree-actions { display: flex; gap: 4px; padding: 0 6px 6px; }
+.tree-actions:empty { display: none; }
+.files .example { color: var(--tok-number); }
+.files { list-style: none; margin: 0; padding: 0; }
+.files li { padding: 2px 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none; }
+.files li:hover { background: var(--current); }
+.files .folder::before { content: "▸ "; color: var(--muted); }
+.files .folder.open::before { content: "▾ "; }
+.files .folder { font-weight: 600; }
+.files .file { font-family: var(--mono); }
+.files .data { color: var(--tok-string); }
+.files .query { font-style: italic; }
+.files .focused { background: var(--current); font-weight: 600; }
+.code { font-family: var(--mono); font-size: 13px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; overflow: auto; max-height: 100%; }
+.line { display: flex; white-space: pre; }
+.line .number { flex: 0 0 48px; text-align: right; padding-right: 10px; color: var(--muted); user-select: none; position: relative; }
+/* A number with a toggle sets or removes the breakpoint of its line. A read-only code view has no toggles. */
+.line .toggle { cursor: pointer; }
+.line .toggle:hover { color: var(--text); }
+.line.breakpoint .number::before { content: ""; position: absolute; left: 6px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--breakpoint); }
+.line.current { background: var(--current); }
+.line .text { padding-right: 12px; }
+.mark { outline: 1px solid var(--current-text); border-radius: 2px; }
+.line.skipped .text, .line.skipped .text span { color: var(--muted); text-decoration: line-through; }
+.line .note { color: var(--muted); font-family: system-ui, sans-serif; font-size: 11px; font-style: italic; padding-left: 8px; }

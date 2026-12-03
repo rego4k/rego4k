@@ -3,10 +3,13 @@ package rego4k.debugger.components
 import kotlinx.html.FlowContent
 import kotlinx.html.div
 import kotlinx.html.id
+import kotlinx.html.span
 import kotlinx.html.spellCheck
 import kotlinx.html.textArea
+import kotlinx.html.title
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.EditorText
+import rego4k.debugger.models.Span
 import rego4k.encodings.JsonWriter
 import rego4k.values.Arr
 import rego4k.values.Num
@@ -65,5 +68,20 @@ fun FlowContent.textEditor(components: DebuggerComponents, text: EditorText) {
         attributes["data-hash"] = text.text.hashCode().toString()
         attributes["data-marks"] = JsonWriter.write(Arr(text.marks.map { (offset, message) -> Arr(Num(offset), Str(message)) }), escapeHtml = false).toString()
         with(components) { textErrors(text) }
+    }
+}
+
+/**
+ * The coloured [spans] of a text, for example in a `pre`. Each span with a token class has its CSS class, for example
+ * `tok-keyword` (see `sources.css`). A span with an error has the class `tok-error` and the error as its title.
+ */
+fun FlowContent.spans(spans: List<Span>) {
+    for (span in spans) {
+        val classes = listOfNotNull(span.token?.cssClass, "tok-error".takeIf { span.error != null })
+        if (classes.isEmpty()) +span.text
+        else span(classes.joinToString(" ")) {
+            span.error?.let { title = it }
+            +span.text
+        }
     }
 }

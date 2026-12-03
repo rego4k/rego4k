@@ -36,8 +36,7 @@ import rego4k.optins.Rego4kVolatile
         } catch (e: JsonReader.JsonError) {
             "$name is not JSON: ${e.message}"
         }
-        val spans = spans(text, jsonTokens(text), emptyMap())
-        return EditorText(field, Language.JSON, text, spans, listOfNotNull(error), emptyMap(), readOnly)
+        return EditorText(field, Language.JSON, text, jsonSpans(text), listOfNotNull(error), emptyMap(), readOnly)
     }
 
     private fun rego(field: Field, text: String, readOnly: Boolean, errors: List<RegoException>): EditorText {
@@ -53,6 +52,9 @@ import rego4k.optins.Rego4kVolatile
  * for example a raw string, has a span on each of its lines. The code view of a replay shows these lines.
  */
 @Rego4kVolatile fun regoLines(text: String): List<List<Span>> = lines(text, regoTokens(text))
+
+/** The coloured spans of the JSON [text], with no errors, for example a JSON document that a page shows as text. */
+@Rego4kVolatile fun jsonSpans(text: String): List<Span> = spans(text, jsonTokens(text), emptyMap())
 
 /** The coloured lines of the JSON [text], with no errors, as [regoLines] gives them for Rego. */
 @Rego4kVolatile fun jsonLines(text: String): List<List<Span>> = lines(text, jsonTokens(text))

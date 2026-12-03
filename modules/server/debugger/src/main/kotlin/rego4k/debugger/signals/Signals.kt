@@ -2,6 +2,7 @@ package rego4k.debugger.signals
 
 import rego4k.debugger.replays.Breakpoint
 import rego4k.debugger.replays.Recorded
+import rego4k.optins.Rego4kVolatile
 
 /**
  * All the state of the page of the debugger, as Datastar signals. The page sends the signals with each request, and the
@@ -41,8 +42,7 @@ data class Signals(
     val source: SourceFile get() = files.getOrNull(focus) ?: SourceFile("", query)
 
     /** The folders of the explorer: the folder of each file and the folders above it, in the order of their paths. */
-    val folders: List<List<String>>
-        get() = files.flatMap { file -> (1..file.folder.size).map { file.folder.subList(0, it) } }.distinct().sortedWith(PATHS)
+    val folders: List<List<String>> get() = folders(files)
 
     /** These signals, with the fields of the editors saved in the [focus] file while the page edits. */
     fun saved(): Signals =
@@ -99,6 +99,10 @@ data class Signals(
         )
     }
 }
+
+/** The folders of an explorer of the [files]: the folder of each file and the folders above it, in the order of their paths. */
+@Rego4kVolatile fun folders(files: List<SourceFile>): List<List<String>> =
+    files.flatMap { file -> (1..file.folder.size).map { file.folder.subList(0, it) } }.distinct().sortedWith(PATHS)
 
 /** The order of the paths of folders: by their parts, so that a folder comes before the folders in it. */
 private val PATHS = Comparator<List<String>> { a, b ->

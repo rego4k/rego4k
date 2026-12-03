@@ -28,12 +28,12 @@ enum class Field(val signal: String) {
  * signals and the page. A [key] of the keyboard can also start the action. The [path] is relative to the page, for
  * example `api/edit`. Thus the debugger works below any path of an application, for example `/debugger/`.
  *
- * Only the server makes actions, so that each action has a route. A component gives an action to an element with
- * `on`, and `textEditor` gives [text] to an editor (see `rego4k.debugger.components`).
- *
- * The constructor is private, because only the server makes actions.
+ * The server of the debugger makes the actions of the debugger, so that each action has a route. A host application
+ * that shows the components on its own pages makes the actions of its own routes, with any [path], for example
+ * `/policies/default/files/policy.rego`. A component gives an action to an element with `on`, and `textEditor` gives
+ * [text] to an editor (see `rego4k.debugger.components`).
  */
-class Action private constructor(val path: String, val key: Key? = null) {
+class Action(val path: String, val key: Key? = null) {
     companion object {
         /** The paths of the routes of the actions, relative to the page. */
         const val COMMANDS = "api/commands"

@@ -22,8 +22,11 @@ sealed interface ExplorerRow {
     val name: String
 }
 
-/** A folder: a part of a package path. If it is [open], the rows of its folders and its files come below it. */
-class FolderRow(override val depth: Int, override val name: String, val open: Boolean, val toggle: Action) : ExplorerRow
+/**
+ * A folder: a part of a package path. If it is [open], the rows of its folders and its files come below it. [toggle]
+ * opens or closes it, or it is null if the folder stays open, for example in a read-only explorer.
+ */
+class FolderRow(override val depth: Int, override val name: String, val open: Boolean, val toggle: Action?) : ExplorerRow
 
 /** A file of the [kind], with the last part of its path as its [name]. The [focused] file shows in the main pane. */
 class FileRow(override val depth: Int, override val name: String, val kind: FileKind, val focused: Boolean, val focus: Action) : ExplorerRow

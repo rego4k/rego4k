@@ -94,6 +94,19 @@ of the catalog in the explorer, and a click opens one.
 behind a filter of the host, with a navigation and breadcrumbs. It steps through a policy, and checks that the
 navigation and the breadcrumbs stay.
 
+### The parts of the debugger on your own pages
+
+Your pages can also show the files of a bundle as the debugger shows them, without the debugger. The demo
+(`rego4k-server-demo`) does this on the page of each policy. Use these parts:
+
+- `explorerRows` and `codeView` (package `pages`) make the models of the explorer and the code view from a list of
+  `SourceFile`s. Give the actions of your own routes, with `Action(path)`. A null action makes a part read-only: a
+  folder that stays open, or a line with no breakpoint.
+- `DefaultComponents().explorer` and `DefaultComponents().code` write the HTML of the models.
+- `spans` writes coloured text, for example the spans of `jsonSpans` (package `colours`) in a `pre`.
+- `sourceStyles` writes `sources.css` in the `head`: the colours of the light and the dark theme, the classes of the
+  tokens, the explorer and the code view. The debugger writes `debugger.css` after it.
+
 ### Example inputs
 
 The example inputs show as buttons above the input editor. A click copies an example into the input. The examples come
@@ -225,7 +238,7 @@ errors, with OPA's messages. `OpaColoursTest` runs `colours.js` in GraalJS on th
 conformance suite: the browser and the server give the same tokens for each text.
 
 The actions are an http4k contract with typed lenses (`server/Debugger.kt` and `server/Lenses.kt`). `GET /openapi.json`
-describes them, and Kondor writes the description. The Datastar client, the script and the stylesheet are next to the
+describes them, and Kondor writes the description. The Datastar client, the script and the stylesheets are next to the
 Kotlin code that reads them. The task `pageFiles` copies them to the classpath, so the debugger works in any working
 directory and in a jar.
 

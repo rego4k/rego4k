@@ -1,13 +1,14 @@
 package rego4k.debugger.models
 
-/** The source of the focused file in a replay, as code with line numbers. */
+/** The source of a file as code with line numbers, for example the focused file in a replay. */
 class CodeView(val lines: List<CodeLine>)
 
 /**
  * A line [row] (1-based) of the code view. Its text is [before], then [marked], then [after], as coloured spans of
  * Rego with no errors. [marked] is the source text of the current step, or null if the step is not on this line.
  * - [current]: the current step is on this line.
- * - [breakpoint]: the line has a breakpoint. [toggle] sets or removes it.
+ * - [breakpoint]: the line has a breakpoint. [toggle] sets or removes it. It is null if the line cannot have a
+ *   breakpoint, for example in a read-only code view.
  * - [skipped]: at an `Index` step, the rule index skips the rule on this line.
  */
 class CodeLine(
@@ -18,7 +19,7 @@ class CodeLine(
     val current: Boolean,
     val breakpoint: Boolean,
     val skipped: Boolean,
-    val toggle: Action,
+    val toggle: Action?,
 )
 
 /**

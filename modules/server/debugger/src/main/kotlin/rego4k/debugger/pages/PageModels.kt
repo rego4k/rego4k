@@ -3,31 +3,25 @@ package rego4k.debugger.pages
 import rego4k.builtins.contexts.ZoneData
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.colours.Colours
-import rego4k.debugger.colours.jsonLines
-import rego4k.debugger.colours.regoLines
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Binding
 import rego4k.debugger.inputs.exampleInputs
 import rego4k.debugger.models.Bindings
 import rego4k.debugger.models.Catalog
 import rego4k.debugger.models.CatalogRow
-import rego4k.debugger.models.CodeLine
 import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.CommandButton
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
 import rego4k.debugger.models.Example
 import rego4k.debugger.models.Explorer
-import rego4k.debugger.models.ExplorerRow
 import rego4k.debugger.models.FileKind
 import rego4k.debugger.models.FileRow
-import rego4k.debugger.models.FolderRow
 import rego4k.debugger.models.Field
 import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
 import rego4k.debugger.models.Messages
 import rego4k.debugger.models.PageModel
-import rego4k.debugger.models.Span
 import rego4k.debugger.models.StepPanel
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
@@ -35,7 +29,6 @@ import rego4k.debugger.models.TraceLine
 import rego4k.debugger.models.pathName
 import rego4k.debugger.recordings.LastRead
 import rego4k.debugger.recordings.Status
-import rego4k.debugger.replays.Breakpoint
 import rego4k.debugger.replays.Command
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.SourceFile
@@ -129,31 +122,10 @@ private fun messages(state: PageState): Messages {
     return Messages(status, error = state.error != null || snapshot?.status == Status.FAILED, notes)
 }
 
-/**
- * The explorer of the files: each folder with its folders first, then its files, in the order of their names. The rows
- * in a closed folder do not show. In a replay, the query is the first row.
- */
+/** The explorer of the files. In a replay, the query is the first row. While the page edits, a file can be added or removed. */
 private fun explorer(signals: Signals): Explorer {
-    val rows = ArrayList<ExplorerRow>()
-    if (!signals.editing) rows += FileRow(0, "Query", FileKind.QUERY, signals.focus == Signals.QUERY, Action.focus(Signals.QUERY))
-    val folders = signals.folders
-    fun add(folder: List<String>) {
-        folders.forEachIndexed { i, child ->
-            if (child.size != folder.size + 1 || child.take(folder.size) != folder) return@forEachIndexed
-            val open = child !in signals.closed
-            rows += FolderRow(folder.size, child.last(), open, Action.folder(i))
-            if (open) add(child)
-        }
-        signals.files.withIndex().filter { it.value.folder == folder }.sortedBy { it.value.name.substringAfterLast('/') }.forEach { (i, file) ->
-            val kind = when {
-                file.isData -> FileKind.DATA
-                file.isExample -> FileKind.EXAMPLE
-                else -> FileKind.MODULE
-            }
-            rows += FileRow(folder.size, file.name.substringAfterLast('/'), kind, i == signals.focus, Action.focus(i))
-        }
-    }
-    add(emptyList())
+    val query = FileRow(0, "Query", FileKind.QUERY, signals.focus == Signals.QUERY, Action.focus(Signals.QUERY)).takeIf { !signals.editing }
+    val rows = listOfNotNull(query) + explorerRows(signals.files, signals.focus, signals.closed, { Action.focus(it) }, { Action.folder(it) })
     if (!signals.editing) return Explorer(rows, null, null)
     return Explorer(rows, Action.addModule, Action.removeFile.takeIf { signals.files.size > 1 })
 }
@@ -162,39 +134,9 @@ private fun explorer(signals: Signals): Explorer {
 private fun codeView(state: PageState): CodeView {
     val source = state.signals.source
     val snapshot = state.replayed?.snapshot
-    val here = snapshot?.location?.takeIf { it.file == source.name }
     val skipped = (snapshot?.event as? TraceEvent.Index)?.skipped.orEmpty().filterNotNull().filter { it.file == source.name }.map { it.row }.toSet()
-    val coloured = if (source.isModule) regoLines(source.text) else jsonLines(source.text)
-    return CodeView(
-        source.text.split("\n").mapIndexed { i, text ->
-            val row = i + 1
-            val mark = here?.takeIf { it.row == row }?.let { location ->
-                val start = (location.col - 1).coerceIn(0, text.length)
-                start until (start + maxOf(1, location.text.toString().lineSequence().first().length)).coerceAtMost(text.length)
-            }
-            CodeLine(
-                row = row,
-                before = mark?.let { coloured[i].cut(0, it.first) } ?: coloured[i],
-                marked = mark?.let { coloured[i].cut(it.first, it.last + 1) },
-                after = mark?.let { coloured[i].cut(it.last + 1, text.length) } ?: emptyList(),
-                current = mark != null,
-                breakpoint = Breakpoint(source.name, row) in state.signals.breakpoints,
-                skipped = row in skipped,
-                toggle = Action.breakpoint(row),
-            )
-        },
-    )
-}
-
-/** The parts of the [Span]s of a line from the column [from] (inclusive) to [to] (exclusive), both from 0. */
-private fun List<Span>.cut(from: Int, to: Int): List<Span> {
-    var start = 0
-    return mapNotNull { span ->
-        val length = span.text.length
-        val part = span.text.substring((from - start).coerceIn(0, length), (to - start).coerceIn(0, length))
-        start += length
-        part.takeIf { it.isNotEmpty() }?.let { Span(it, span.token, span.error) }
-    }
+    val breakpoints = state.signals.breakpoints.filter { it.file == source.name }.map { it.row }.toSet()
+    return codeView(source, snapshot?.location, breakpoints, skipped) { Action.breakpoint(it) }
 }
 
 /**

@@ -36,21 +36,22 @@ import rego4k.debugger.models.Field
 import rego4k.debugger.models.InputPanel
 import rego4k.debugger.models.JsonTree
 import rego4k.debugger.models.Messages
-import rego4k.debugger.models.Span
 import rego4k.debugger.models.StepPanel
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The look of the debugger: a header with the query and the buttons, the sources on the left, and the panels on the
- * right. The stylesheet `debugger.css` is next to this file. It has a light and a dark theme. Each method is open, so
+ * right. The stylesheets `sources.css` and `debugger.css` are next to this file. They have a light and a dark theme. Each method is open, so
  * that a subclass can change one part.
  *
  * The elements have fixed ids, for example `status`, `code`, `bindings` and `input-tree`, so that a test can find them.
  */
 open class DefaultComponents : DebuggerComponents {
-    /** The stylesheet, in a `style` element. */
+    /** The styles of the sources (see [sourceStyles]), then the stylesheet of the debugger, in `style` elements. */
     override fun HEAD.styles() {
+        sourceStyles()
         style { unsafe { +STYLESHEET } }
     }
 
@@ -150,7 +151,7 @@ open class DefaultComponents : DebuggerComponents {
                 li(classes.joinToString(" ")) {
                     style = "padding-left: calc(8px + ${row.depth}em)"
                     when (row) {
-                        is FolderRow -> { title = if (row.open) "Close the folder" else "Open the folder"; on(row.toggle) }
+                        is FolderRow -> row.toggle?.let { toggle -> title = if (row.open) "Close the folder" else "Open the folder"; on(toggle) }
                         is FileRow -> on(row.focus)
                     }
                     +row.name
@@ -197,9 +198,8 @@ open class DefaultComponents : DebuggerComponents {
                 div(classes.joinToString(" ")) {
                     if (line.current) scrollIntoView()
                     if (line.skipped) title = "The rule index skips this rule: its conditions cannot hold."
-                    span("number") {
-                        title = "Toggle a breakpoint"
-                        on(line.toggle)
+                    span(if (line.toggle == null) "number" else "number toggle") {
+                        line.toggle?.let { toggle -> title = "Toggle a breakpoint"; on(toggle) }
                         +line.row.toString()
                     }
                     span("text") {
@@ -268,18 +268,6 @@ open class DefaultComponents : DebuggerComponents {
         }
     }
 
-    /** The coloured [spans] of a text. A span with an error has the class `tok-error` and the error as its title. */
-    protected fun FlowContent.spans(spans: List<Span>) {
-        for (span in spans) {
-            val classes = listOfNotNull(span.token?.cssClass, "tok-error".takeIf { span.error != null })
-            if (classes.isEmpty()) +span.text
-            else span(classes.joinToString(" ")) {
-                span.error?.let { title = it }
-                +span.text
-            }
-        }
-    }
-
     /** A panel with a [title] and its [content]. */
     protected fun FlowContent.panel(title: String, content: FlowContent.() -> Unit) {
         div("panel") {
@@ -307,7 +295,19 @@ open class DefaultComponents : DebuggerComponents {
 }
 
 /**
- * The stylesheet of [DefaultComponents]: `debugger.css`, next to this file. The build copies it to the classes (see
- * `debugger.gradle.kts`), so that the debugger works in any working directory, also in the jar of an application.
+ * The styles of the sources, in a `style` element: the colours of the page in a light and a dark theme, the classes
+ * of the tokens (see [spans]), and the [explorer][DefaultComponents.explorer] and the [code
+ * view][DefaultComponents.code]. A host page that shows these parts without the debugger writes these styles in its
+ * `head`. The stylesheet is `sources.css`, next to this file.
  */
+@Rego4kVolatile fun HEAD.sourceStyles() {
+    style { unsafe { +SOURCE_STYLESHEET } }
+}
+
+/**
+ * The stylesheets of [DefaultComponents]: `sources.css` and `debugger.css`, next to this file. The build copies them to
+ * the classes (see `build.gradle.kts`), so that the debugger works in any working directory, also in the jar of an
+ * application.
+ */
+private val SOURCE_STYLESHEET = DefaultComponents::class.java.getResource("sources.css")!!.readText()
 private val STYLESHEET = DefaultComponents::class.java.getResource("debugger.css")!!.readText()

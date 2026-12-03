@@ -31,7 +31,9 @@ class WorkingDirectoryTest {
             val client = JavaHttpClient()
             val page = client(Request(GET, "http://127.0.0.1:$port/"))
             assertEquals(OK, page.status)
-            assertTrue(page.bodyString().contains(File("src/main/kotlin/rego4k/debugger/components/debugger.css").readText())) { "the page has no stylesheet" }
+            for (stylesheet in listOf("sources.css", "debugger.css")) {
+                assertTrue(page.bodyString().contains(File("src/main/kotlin/rego4k/debugger/components/$stylesheet").readText())) { "the page has no $stylesheet" }
+            }
             val datastar = client(Request(GET, "http://127.0.0.1:$port/datastar.js"))
             assertTrue(datastar.bodyString().startsWith("// Datastar v1.0.5"))
         } finally {
