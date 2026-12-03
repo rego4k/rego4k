@@ -114,6 +114,8 @@ Code, identifiers, Rego and command lines are not prose. Do not change them to o
 13. Use technical names (names of classes, files, tasks, flags) as they are. Put them in backticks.
 14. Do not limit the words to the dictionary of STE. Use the plain word that a native speaker uses, for example
     "even when", not "also when". The rules above make the text clear. A restricted dictionary only makes it odd.
+15. Use "will" for an action in the future. Write "The README will explain it", not "The README explains it" for a
+    README that does not exist yet.
 
 ### Examples
 
