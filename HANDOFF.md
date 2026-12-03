@@ -421,12 +421,22 @@ The modules are:
   - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
     A golden test fixes the hash of one bundle, because users keep these hashes.
-- `modules/opa/core` (`rego4k-opa-core`): the `Opa` interface, with one operation, `buildWasm(bundle, entrypoints)`.
-  `modules/opa/command-line` (`rego4k-opa-command-line`) gives `Opa.cli(binary = "opa")`. It runs
-  `opa build -b -t wasm` with `ProcessBuilder`, in a temporary directory, on `in.tar.gz`. `opa build -t wasm` writes the
-  path of each module into the wasm module, so the paths must not hold the name of the temporary directory. Then the
-  result has the same bytes for the same bundle and the same version of OPA. `CommandLineOpaTest` needs `OPA_BIN` or
-  `.bench-tools/opa`.
+- `modules/opa`: the capabilities of OPA as interfaces. See `modules/opa/README.md`.
+  - `opa/core` (`rego4k-opa-core`): one interface for each capability in `rego4k.opa.capabilities`: `Evaluation`
+    (`query` and `data`), `Checking`, `Formatting`, `Parsing`, `BundleBuilding`, `WasmBuilding` and `PartialEvaluation`.
+    `Toolchain` is the set that rego4k shares with OPA. `Opa` is the set of the `opa` binary. An error of Rego is an
+    `OpaException` with `RegoException`s. `WasmModules.rebuiltBy(wasm)` takes a `WasmBuilding`.
+  - `opa/command-line` (`rego4k-opa-command-line`): `Opa.cli(binary = "opa")`. Each call writes the bundle to the
+    directory `bundle` of a temporary directory, and runs one `opa` command there with `-b .`. Thus OPA names the modules
+    as rego4k does, and `opa build -t wasm` gives the same bytes for the same bundle. An explanation runs `opa eval` a
+    second time with `--format pretty`.
+  - `opa/server` (`rego4k-opa-server`): `OpaServer(http, activation)`: `Evaluation` and `PartialEvaluation` with OPA's REST
+    API. A `BundleActivation` gives the bundle of each call to the server (by default the Policy API and the Data API).
+    `withWasm(Opa.cli())` adds `WasmBuilding`.
+  - `opa/embedded` (`rego4k-opa-embedded`): `Toolchain.embedded(rego)`, with rego4k in the process.
+- `verification/capabilities`: the contract tests of the capabilities. One suite of cases for each capability runs
+  against the command line, `OpaServer` against `opa run --server`, `OpaServer` against rego4k's server, and the
+  embedded `Toolchain`. A case names each engine that differs, with the reason. See its README for the differences.
 - `modules/formatter` (`rego4k-formatter`): `Formatter.format(source)`, a port of OPA's `v1/format/format.go`. See its README.
   - The output is the output of `opa fmt` of OPA 1.23.0, byte for byte. `OpaFormatTest` compares the two on the modules
     of the conformance suite and on a mutation of the layout of each module. It needs `OPA_BIN` or `.bench-tools/opa`.
@@ -1219,15 +1229,24 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
 
 The work that is planned, in order. The README's "Ideas to specify" has the ideas that need a specification first.
 
-1. **The capabilities of OPA, as interfaces** (`modules/opa`). The interfaces follow OPA's APIs, because OPA is the
+1. **Done: the capabilities of OPA, as interfaces** (`modules/opa`, see "Layout"). The interfaces follow OPA's APIs, because OPA is the
    reference. `opa/command-line` implements each capability with the `opa` binary. `opa/server` implements the
    capabilities that OPA's REST API has, and a command-line `Opa` can fill in the build of wasm. A third
    implementation uses rego4k in the process. The tests run `opa/server` against `opa run --server` and against the
    OPA-compatible routes of rego4k's server.
-2. **`opa test`**: a runner of the `test_` rules, with OPA's output, and a JUnit 5 bridge.
+   The contract tests found three differences of rego4k from OPA. Each one is a case for later work:
+   - The message of a conflict has no values and no locations. OPA 1.23.0 adds them.
+   - A query with one expression, for example `1 == 2`, has no solution in rego4k. OPA's `rego` package gives one
+     solution with no bindings. This is also a difference of rego4k's Query API from OPA's.
+   - The explanation of `Toolchain.embedded`'s `data` shows the query `__result__ = data.x`. OPA shows `data.x = _`.
+2. **`opa test`**: a runner of the `test_` rules, with OPA's output, and a JUnit 5 bridge. It can be a capability
+   `Testing` in `rego4k-opa-core`, with an implementation in `Opa.cli()` and one in `Toolchain.embedded`.
 3. **A command line that matches `opa`**: an uberjar with a `main` that has OPA's commands and flags for the
    capabilities that rego4k shares with OPA (`eval`, `check`, `fmt`, `parse`, `test`, `build` of a Rego bundle).
-   It needs items 1 and 2. The README of its module must say why it exists:
+   It needs items 1 and 2. Each command parses OPA's flags and calls one capability of `Toolchain.embedded`. The output
+   is OPA's output of the response, for example the JSON of `opa eval --format json`. The contract tests compare the
+   capabilities, so a test of the command line compares only the flags, the output and the exit codes.
+   The README of its module must say why it exists:
    - It proves that rego4k matches OPA's capabilities, with no gaps. The same command lines, with the same files,
      run through `opa` and through the jar, and a test compares the output and the exit codes. A capability that
      rego4k does not have shows as a failed command, not as a gap that nobody saw.
@@ -1241,4 +1260,6 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
    query. This needs a second evaluator that carries the unknown values through each rule, builtin and `with`, with
    OPA's output. Item 1 gives the reference: `opa/server` can call OPA's `/v1/compile`. Questions to answer first:
    how to compare the output with OPA's on many policies (there is no conformance suite for it), which builtins can
-   take an unknown value, and how an application gives the unknown parts of the input.
+   take an unknown value, and how an application gives the unknown parts of the input. When it exists,
+   `Toolchain.embedded` implements `PartialEvaluation`, and `PartialEvaluationTest` of `verification/capabilities` runs
+   against it.
