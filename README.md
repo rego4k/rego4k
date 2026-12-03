@@ -39,6 +39,8 @@ gives one solution.
   decision, which cosign can verify.
 - [Hackable, composable, pluggable](https://rego4k.dev/why/#hackable-composable-pluggable): each part of the engine is
   an interface, and `Rego` gets its parts by constructor injection.
+- [Partial evaluation](https://rego4k.dev/why/#partial-evaluation-for-data-filtering): `Policy.partial` gives OPA's
+  residual queries for data filtering, as `opa eval --partial` does.
 - [http4k and Datastar integrations](https://rego4k.dev/guides/server/): OPA's REST API, signed decisions, the
   debugger and the API docs as http4k modules, and `http.send` on an http4k `HttpHandler`.
 

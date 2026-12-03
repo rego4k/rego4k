@@ -26,6 +26,8 @@
   line in OPA's trace. [`rego4k-server-debugger`](../server/debugger/README.md) uses the events.
 - `evaluator/tracers/explanations/`: `Explanation` gives OPA's forms of a trace (`full`, `notes`, `fails` and
   `debug`, as `opa eval --explain`), in OPA's text with the location of each event.
+- `partial/`: `Policy.partial` and `PartialResult`: OPA's partial evaluation, with the residual queries and the support
+  modules as OPA's AST JSON. See "Partial evaluation (design)" in `HANDOFF.md`.
 - `encodings/`: `JsonReader` and `JsonWriter`, for the JSON text that builtins read and write.
 - `caches/`: `RegoCache`, a cache of compiled policies by a hash of their inputs. See
   [The cache of compiled policies](#the-cache-of-compiled-policies).

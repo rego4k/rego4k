@@ -526,7 +526,7 @@ The modules are:
 - `modules/opa`: the capabilities of OPA as interfaces. See `modules/opa/README.md`.
   - `opa/core` (`rego4k-opa-core`): one interface for each capability in `rego4k.opa.capabilities`: `Evaluation`
     (`query` and `data`), `Checking`, `Formatting`, `Parsing`, `BundleBuilding`, `WasmBuilding` and `PartialEvaluation`.
-    `Toolchain` is the set that rego4k shares with OPA. `Opa` is the set of the `opa` binary. An error of Rego is an
+    `Toolchain` is the set that rego4k shares with OPA, with `PartialEvaluation`. `Opa` is the set of the `opa` binary. An error of Rego is an
     `OpaException` with `RegoException`s. `WasmModules.rebuiltBy(wasm)` takes a `WasmBuilding`.
   - `opa/command-line` (`rego4k-opa-command-line`): `Opa.cli(binary = "opa")`. Each call writes the bundle to the
     directory `bundle` of a temporary directory, and runs one `opa` command there with `-b .`. Thus OPA names the modules
@@ -535,7 +535,8 @@ The modules are:
   - `opa/server` (`rego4k-opa-server`): `OpaServer(http, activation)`: `Evaluation` and `PartialEvaluation` with OPA's REST
     API. A `BundleActivation` gives the bundle of each call to the server (by default the Policy API and the Data API).
     `withWasm(Opa.cli())` adds `WasmBuilding`.
-  - `opa/embedded` (`rego4k-opa-embedded`): `Toolchain.embedded(rego)`, with rego4k in the process.
+  - `opa/embedded` (`rego4k-opa-embedded`): `Toolchain.embedded(rego)`, with rego4k in the process. Its partial
+    evaluation is `Rego.Policy.partial` (see "Partial evaluation (design)").
 - `verification/capabilities`: the contract tests of the capabilities. One suite of cases for each capability runs
   against the command line, `OpaServer` against `opa run --server`, `OpaServer` against rego4k's server, and the
   embedded `Toolchain`. A case names each engine that differs, with the reason. See its README for the differences.
@@ -1526,15 +1527,20 @@ The work that is planned, in order. "Ideas to specify" in `site/pages/project.md
      plugins that call `opa fmt` or `opa check` work with no change.
    - It needs no Go binary for each platform. One jar runs on each platform that has a JVM.
    - It gives users a quick way to try rego4k on their own policies, before they write any Kotlin.
-4. **Partial evaluation** (`opa eval --partial`, the `/v1/compile` API). With `input.user` set to `"alice"` and
-   `input.document` unknown, a policy that allows the owner or a public document gives
-   `input.document.owner == "alice"` or `input.document.public == true`. An application changes this into a database
-   query. This needs a second evaluator that carries the unknown values through each rule, builtin and `with`, with
-   OPA's output. Item 1 gives the reference: `opa/server` can call OPA's `/v1/compile`. Questions to answer first:
-   how to compare the output with OPA's on many policies (there is no conformance suite for it), which builtins can
-   take an unknown value, and how an application gives the unknown parts of the input. When it exists,
-   `Toolchain.embedded` implements `PartialEvaluation`, and `PartialEvaluationTest` of `verification/capabilities` runs
-   against it. The design is in "Partial evaluation (design)".
+4. **Done: partial evaluation** (`opa eval --partial`). `Rego.Policy.partial` gives OPA's residual queries and support
+   modules, and `Toolchain.embedded` implements `PartialEvaluation`. `PartialEvaluationTest` of
+   `verification/capabilities` runs against it. The design and the answers to the questions are in "Partial evaluation
+   (design)":
+   - The comparison: `OpaPartialEvaluationTest` runs `opa eval --partial --format json` on its own policies and on each
+     case of OPA's suite with `input` unknown. 2168 of 2193 cases and all 10 policies give the same JSON. The site
+     lists the differences in `site/pages/divergences.md`, and `site/pages/why.md` has the data-filtering example.
+   - The builtins: each builtin can take an unknown operand. The evaluator saves the call. OPA's nondeterministic
+     builtins are always saved.
+   - The unknowns: the application gives refs as text, for example `input.document`, as `opa eval -u` does.
+   - Not done: the route `/v1/compile` of rego4k's server (`modules/server/policies`), the options
+     `--disable-inlining`, `--shallow-inlining` and `--nondeterminstic-builtins`, the type check of the residual
+     queries, and a transformation of the fuzz generator that makes part of the input unknown. The JSON of
+     `opa eval --partial` names the support modules `modules`. `Opa.cli()` read `support` before, and gave none.
 5. **Done: signed input, for authority from end to end.** An upstream system signs the input that it sends to the
    signed-decision route, and the signed decision holds the signed input. One verifier checks the whole chain. See
    "A signed input" and "The chain of authority" in `modules/signing/verifier/README.md`, and "Signed input from an

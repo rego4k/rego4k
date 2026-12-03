@@ -223,6 +223,39 @@ rego4k verify-decision --trusted-authority root.pem --trusted-algorithm ES256 de
 See [`modules/cli/server`](modules/cli/server/README.md), [`modules/cli/shaking`](modules/cli/shaking/README.md) and
 [`modules/cli/decision-signing`](modules/cli/decision-signing/README.md).
 
+## Partial evaluation, for data filtering
+
+`Rego.Policy.partial` evaluates a query with unknown documents, as `opa eval --partial` does. The result is the
+conditions on the unknown documents that make the query true: the residual queries, and the support modules that they
+refer to. An application changes them into a filter of a database query. This is the data-filtering example of OPA's
+documentation, with `input.document` unknown:
+
+```rego
+package example
+
+allow if {
+	input.method == "GET"
+	input.document.owner == input.user
+}
+
+allow if {
+	input.method == "GET"
+	input.document.public == true
+}
+```
+
+```kotlin partial-evaluation
+```
+
+The two residual queries are `"alice" = input.document.owner` and `input.document.public = true`, as OPA's AST JSON.
+They need no support modules.
+
+`Toolchain.embedded` implements the capability `PartialEvaluation` with it. The partial evaluator is a second
+evaluator, a port of OPA's, so that the residual queries are OPA's (see
+[Partial evaluation](/divergences/#partial-evaluation) in the divergences). `OpaPartialEvaluationTest` compares the JSON
+with `opa eval --partial` on its own policies and on each case of OPA's conformance suite, with `input` unknown. In 2168
+of the 2193 cases, the JSON is the same.
+
 ## No limits from the stack
 
 A long body, a deep rule chain or a deep document does not overflow the stack, and rego4k has no limit on the depth of

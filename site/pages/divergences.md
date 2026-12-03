@@ -182,6 +182,22 @@ the body. The names of the vars in a node are the names of the trace, not the na
 allow if input.user == "alice"   # OPA: {"head": {"name": "allow", "ref": [allow], ...}}   rego4k: the ref data.app.allow
 ```
 
+## Partial evaluation
+
+`OpaPartialEvaluationTest` compares the partial evaluation with OPA's. In 2168 of the 2193 cases of OPA's suite (with
+`input` unknown, and without an expected error), and in each of its own 10 policies, the JSON is the same. The
+comparison renames the vars that the evaluators make. `partial/differences.txt` lists the other 25 cases:
+- A `not` without braces in a module that enables `not { }`: OPA's AST has a `not` node, and rego4k has a negated
+  expression. The residual queries have the other form (12 cases).
+- A template string in a closure that the evaluator saves: the body has one more expression of rego4k's compiler (7
+  cases).
+- A `with` value that replaces a function and needs an evaluation, for example `with f as [1 | true][0]` (4 cases).
+- OPA type-checks each residual query and drops a query that fails. rego4k does not type-check them (1 case).
+- One case of `or` in a rule head gives one more residual expression. The reason is not known yet.
+
+The partial evaluator has no option for `--disable-inlining`, `--shallow-inlining` or
+`--nondeterminstic-builtins`. It runs on a thread with a large stack, because it is a recursion of the JVM.
+
 ## Faults in OPA
 
 rego4k does not copy these faults of OPA 1.23.0:
