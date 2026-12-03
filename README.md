@@ -32,8 +32,9 @@ gives one solution.
   for your own static analysis.
 - [Tree shaking](https://rego4k.dev/why/#tree-shaking): `Bundle.shake` keeps only the rules and the data that the
   entrypoints of a bundle can reach.
-- [Results that an auditor can reproduce](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure): each
-  builtin is pure, provided or impure, and a query records the provided values that it reads.
+- [Reproducible decisions, by choice](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure): restrict an
+  engine to pure and provided builtins, so that a policy cannot call `http.send` or `rand.intn`. A query records the
+  provided values that it reads, such as the time, so that you can get the same result again.
 - [Signed decisions](https://rego4k.dev/signed-decisions/): an in-toto statement in a DSSE envelope for each
   decision, which cosign can verify.
 - [Hackable, composable, pluggable](https://rego4k.dev/why/#hackable-composable-pluggable): each part of the engine is

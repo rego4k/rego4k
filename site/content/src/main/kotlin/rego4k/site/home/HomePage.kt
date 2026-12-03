@@ -139,7 +139,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 unsafe { +shake.html("Deploy.kt", "rego4k-bundles-core") }
             }
         }
-        band("deterministic", "band band-narrow", "An auditor who evaluates a query again gets the same result") {
+        band("deterministic", "band band-narrow", "Restrict the engine to builtins that you can reproduce") {
             div("band-example") {
                 div("table-wrap") { kindsTable() }
                 unsafe { +pure.html("Audit.kt", "rego4k-builtins-stdlib-provided") }
@@ -262,7 +262,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
             "surface" to "Fewer CVE alerts in your image",
             "ast" to "The AST as Kotlin data",
             "shaking" to "Tree shaking",
-            "deterministic" to "Results that an auditor can reproduce",
+            "deterministic" to "Reproducible decisions, by choice",
             "signed" to "Signed in-toto statements",
             "parts" to "Hackable, composable, pluggable",
             "http4k" to "http4k + Datastar integrations",
