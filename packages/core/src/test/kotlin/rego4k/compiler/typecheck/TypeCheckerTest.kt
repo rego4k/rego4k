@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import rego4k.ast.terms.Term
 import rego4k.compiler.Compiler
+import rego4k.compiler.RegoCompiler
 import rego4k.compiler.checks.RuleGraph
 import rego4k.compiler.functionTypes
 import rego4k.errors.RegoException
@@ -33,7 +34,7 @@ class TypeCheckerTest {
             override fun checkRules(rules: List<TypedRule>, graph: RuleGraph, subjects: Map<String, Term>) =
                 opa.checkRules(rules, graph, subjects).let { CheckedRules(it.types, emptyList()) }
         }
-        val policy = Compiler(builtins, emptySet(), withoutErrors).compile(listOf(module))
+        val policy = RegoCompiler(builtins, emptySet(), withoutErrors).compile(listOf(module))
         assertEquals(setOf("p"), policy.packages.map { it.single() }.toSet())
     }
 

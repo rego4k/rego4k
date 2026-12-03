@@ -70,6 +70,8 @@ class Rego(
     builtins: Builtins = Builtins.NONE,
     /** Parses the modules of [compile], and each query. */
     val parser: Parser = Parser(builtins),
+    /** Compiles the modules and the queries. By default, it knows the types of the [builtins] and of `rego.metadata.*`. */
+    val compiler: Compiler = Compiler((builtins + metadataBuiltins).types, builtins.generative),
     val timestamps: InstantSource = InstantSource.system(),
     val localZone: ZoneId = ZoneId.systemDefault(),
     val runtime: Value = Obj.EMPTY,
@@ -78,26 +80,8 @@ class Rego(
     val cache: RegoCache? = null,
 ) {
 
-    /**
-     * The builtins of the engine: the [builtins] that you give, and `rego.metadata.chain` and `rego.metadata.rule`.
-     * In a rule, the compiler replaces a call of `rego.metadata.*` with the metadata of the rule.
-     * Thus these two builtins run only in a query, where they give an error, as in OPA.
-     */
-    val builtins = builtins + Builtins.of(
-        Builtin.Pure(
-            "rego.metadata.chain",
-            Type.function(result = "chain" to Type.arrayOf(Type.ANY)),
-            description = "Returns the chain of metadata for the active rule.\n" +
-                    "Ordered starting at the active rule, going outward to the most distant node in its package ancestry.\n" +
-                    "A chain entry is a JSON document with two members: \"path\", an array representing the path of the node; and \"annotations\", a JSON document containing the annotations declared for the node.\n" +
-                    "The first entry in the chain always points to the active rule, even if it has no declared annotations (in which case the \"annotations\" member is not present).",
-        ) { outsideRule("rego.metadata.chain") },
-        Builtin.Pure(
-            "rego.metadata.rule",
-            Type.function(result = "output" to Type.ANY),
-            description = "Returns annotations declared for the active rule and using the _rule_ scope."
-        ) { outsideRule("rego.metadata.rule") },
-    )
+    /** The builtins of the engine: the [builtins] that you give, and `rego.metadata.chain` and `rego.metadata.rule`. */
+    val builtins = builtins + metadataBuiltins
 
     init {
         val impure = this.builtins.impure
@@ -108,18 +92,12 @@ class Rego(
         }
     }
 
-    private fun outsideRule(name: String): Nothing =
-        throw BuiltinException("the $name function must only be called within the scope of a rule")
-
     /**
      * Parses and compiles [modules] with the [parser] and the compiler.
      *
-     * If the `Rego` has a [cache], the key of the compiled policy is a SHA-256 hash of all the inputs of the compile:
-     * - the name and the text of each module, in the order of [modules];
-     * - the name, the type and the kind (generative or not) of each builtin. The compiler reads only these parts of a builtin.
-     *
-     * The key also holds the [parser]: two `Rego`s share a policy only if their parsers are equal. For example, two
-     * `RegoParser`s with different implementations of `yaml.unmarshal` are not equal.
+     * If the `Rego` has a [cache], the key of the compiled policy holds a SHA-256 hash of the name and the text of each
+     * module, in the order of [modules]. It also holds the [parser] and the [compiler]: two `Rego`s share a policy only if
+     * their parsers are equal and their compilers are equal (see [PolicyKey]).
      */
     fun compile(modules: Map<RegoFileName, RegoFile>): Policy {
         val parse = { modules.map { (name, file) -> parser.parseModule(file.source, name.value) } }
@@ -130,42 +108,20 @@ class Rego(
         })
     }
 
-    /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile, and the [parser]. See [compile]. */
+    /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile, the [parser] and the [compiler]. See [compile]. */
     private fun cacheKey(modules: Map<RegoFileName, RegoFile>): PolicyKey = CanonicalForm().run {
-        text(compileOptions)
         size(modules.size)
         for ((name, file) in modules) {
             text(name.value)
             text(file.source)
         }
-        PolicyKey(sha256(), parser)
-    }
-
-    /**
-     * The SHA-256 hash of the options that change a compile: the name, the type and the kind of each builtin. The `Rego`
-     * computes it one time, at its first [compile] with a cache, so a cache hit does not hash the builtins.
-     */
-    private val compileOptions: String by lazy {
-        CanonicalForm().run {
-            val types = builtins.types.toSortedMap()
-            val generative = builtins.generative
-            size(types.size)
-            for ((name, type) in types) {
-                text(name)
-                type(type)
-                text(if (name in generative) "generative" else "function")
-            }
-            sha256()
-        }
+        PolicyKey(sha256(), parser, compiler)
     }
 
     fun compileModules(modules: List<Module>): Policy = Policy(compiler.compile(modules))
 
     /** Evaluates a constant term, for example an `input_term`. */
     fun evalTerm(source: String): Value? = compileModules(emptyList()).eval(source)
-
-    /** The compiler of the engine. Each compile has its own state, so all the compiles share it. */
-    private val compiler = Compiler(this.builtins.types, this.builtins.generative)
 
     /**
      * Compiled modules. Run queries against them with [query], [eval] or [prepare].
@@ -239,3 +195,26 @@ class Rego(
         }
     }
 }
+
+/**
+ * `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces a call of `rego.metadata.*` with the
+ * metadata of the rule. Thus these two builtins run only in a query, where they give an error, as in OPA.
+ */
+private val metadataBuiltins = Builtins.of(
+    Builtin.Pure(
+        "rego.metadata.chain",
+        Type.function(result = "chain" to Type.arrayOf(Type.ANY)),
+        description = "Returns the chain of metadata for the active rule.\n" +
+                "Ordered starting at the active rule, going outward to the most distant node in its package ancestry.\n" +
+                "A chain entry is a JSON document with two members: \"path\", an array representing the path of the node; and \"annotations\", a JSON document containing the annotations declared for the node.\n" +
+                "The first entry in the chain always points to the active rule, even if it has no declared annotations (in which case the \"annotations\" member is not present).",
+    ) { outsideRule("rego.metadata.chain") },
+    Builtin.Pure(
+        "rego.metadata.rule",
+        Type.function(result = "output" to Type.ANY),
+        description = "Returns annotations declared for the active rule and using the _rule_ scope."
+    ) { outsideRule("rego.metadata.rule") },
+)
+
+private fun outsideRule(name: String): Nothing =
+    throw BuiltinException("the $name function must only be called within the scope of a rule")

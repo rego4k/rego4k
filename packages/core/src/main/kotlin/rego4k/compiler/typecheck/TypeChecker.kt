@@ -72,7 +72,7 @@ class RegoTypeChecker(builtins: Map<String, FunctionType>) : TypeChecker {
     override fun checkQuery(query: Body, ruleTypes: Map<List<Value>, Type>, graph: RuleGraph, subjects: Map<String, Term>): List<RegoException> =
         RuleTypes(tree, subjects, graph).apply { put(ruleTypes) }.checkQuery(query)
 
-    override fun equals(other: Any?) = other is RegoTypeChecker && signatures == other.signatures
+    override fun equals(other: Any?) = this === other || other is RegoTypeChecker && signatures == other.signatures
 
     override fun hashCode() = signatures.hashCode()
 }

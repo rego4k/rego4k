@@ -51,12 +51,15 @@ it unless you give it.
 
 ### The key
 
-The key is a SHA-256 hash of a canonical form of all the inputs of the compile:
-- the name and the text of each module, in the order of the map;
-- the name, the type (with the names of the args) and the kind (generative or not) of each builtin.
+The key (`PolicyKey`) has three parts:
+- a SHA-256 hash of the name and the text of each module, in the order of the map;
+- the parser of the `Rego`;
+- the compiler of the `Rego`.
 
-The compiler reads only these parts of a builtin. Thus many `Rego`s can share a cache. Each `Rego` evaluates a cached
-policy with its own builtins.
+Two keys are equal if their parts are equal. Two `RegoCompiler`s are equal if their builtins have the same types (with
+the names of the args) and kinds (generative or not), and if their type checkers are equal. The compiler reads only
+these parts of a builtin. Thus many `Rego`s can share a cache. Each `Rego` evaluates a cached policy with its own
+builtins. A parser or a compiler of your own is equal only to itself, unless it has its own `equals`.
 
 The parser runs the code of some builtins: `yaml.unmarshal` for a `# METADATA` block, and each builtin that it calls
 (`Builtin.calls`). Thus the key also holds the parser. Two `RegoParser`s are equal if they have the same `MetadataBlocks`
@@ -73,9 +76,10 @@ each module is an example. Its hit took 2200 µs when `Bundle.compile` parsed th
 
 ### The time
 
-With the builtins of OPA and a policy of 20 lines, a compile takes 230 µs, and a hit takes 0.5 µs. A `Rego` hashes its
-builtins one time, at its first compile with a cache. This takes about 110 µs, and a new `Rego` takes 37 µs more.
-Thus keep one `Rego` for all the requests of an application. Do not make a `Rego` for each request.
+With the builtins of OPA and a policy of 20 lines, a compile takes 230 µs, and a hit takes 0.5 µs. A hit compares the
+parser and the compiler of the key. If they are the same objects, the comparison is immediate. If two `Rego`s share
+the cache, the comparison examines the types of all the builtins. Thus keep one `Rego` for all the requests of an
+application. Do not make a `Rego` for each request.
 
 ### The size
 
@@ -134,6 +138,7 @@ graph TD
     rego4k --> parser
     caches --> evaluator
     caches --> parser
+    caches --> compiler
     evaluator --> compiled
     evaluator --> builtins
     compiler --> compiled

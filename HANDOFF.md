@@ -146,9 +146,10 @@ The modules are:
   - `Rego` adds the builtins `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces their calls
     with the metadata of the rule. In a query, a call gives an error of the builtin, as in OPA.
   - `Rego(..., cache = RegoCache(maxBytes, maxEntries, clock))` keeps compiled policies (`caches/`). By default, a `Rego`
-    has no cache. `RegoCache.global` is an opt-in cache for the JVM. The key is a SHA-256 hash of the modules,
-    and the name, type and kind of each builtin (`CanonicalForm`). The key (`PolicyKey`) also holds the parser. Two
-    `RegoParser`s are equal if they have the same `MetadataBlocks` and call the same `Builtin` objects: `yaml.unmarshal` and the builtins that it calls. The cache keeps a `CachedPolicy`:
+    has no cache. `RegoCache.global` is an opt-in cache for the JVM. The key (`PolicyKey`) is a SHA-256 hash of the modules
+    (`CanonicalForm`), the parser and the compiler. Two `RegoParser`s are equal if they have the same `MetadataBlocks`
+    and call the same `Builtin` objects: `yaml.unmarshal` and the builtins that it calls. Two `RegoCompiler`s are equal
+    if their builtins have the same signatures and kinds, and their type checkers are equal. The cache keeps a `CachedPolicy`:
     the `CompiledPolicy`, its `RuleIndexes`, its estimated size and its last use. Each `Rego` wraps it in its own `Policy`,
     so it evaluates with its own builtins. If a limit is exceeded, the cache evicts the policy with the earliest last
     use. `Prepared.result` and a compile that gives the policy are uses. A `TreeMap` of `Use`s (the time, then the number

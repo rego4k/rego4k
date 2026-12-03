@@ -57,9 +57,30 @@ fun functionTypes(builtins: Map<String, FunctionType>): Map<String, FunctionType
     builtins + (refToName(TEMPLATE_STRING) to Type.function(Type.arrayOf(Type.ANY), result = ScalarType.STRING))
 
 /**
- * Compiles parsed modules into a [CompiledPolicy], and queries into a [CompiledQuery].
- * [builtins] are the types of the builtins, by name. `print` is not a builtin: the evaluator handles it.
- * [generative] are the names of the builtins that give any number of results, for example `walk`.
+ * Compiles parsed modules into a [CompiledPolicy], and queries into a [CompiledQuery]. `Rego` gets it as a part, so that
+ * a user can replace it or decorate it. `Compiler(builtins, generative)` gives [RegoCompiler], the compiler of rego4k.
+ */
+interface Compiler {
+    /** Compiles [modules] into a policy. If the modules have errors, it throws a [RegoException] with all the errors of the stage that failed. */
+    fun compile(modules: List<Module>): CompiledPolicy
+
+    /** Compiles a query against [policy]. The arities of the functions of [policy] show the output argument of a call. */
+    fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery
+
+    companion object {
+        /**
+         * The compiler of rego4k, with the type checker of OPA. [builtins] are the types of the builtins, by name.
+         * [generative] are the names of the builtins that give any number of results, for example `walk`.
+         */
+        operator fun invoke(builtins: Map<String, FunctionType>, generative: Set<String>): Compiler =
+            RegoCompiler(builtins, generative, TypeChecker(functionTypes(builtins)))
+    }
+}
+
+/**
+ * The compiler of rego4k (see [Compiler]). [builtins] are the types of the builtins, by name. `print` is not a builtin:
+ * the evaluator handles it. [generative] are the names of the builtins that give any number of results, for example
+ * `walk`. The constructor is volatile, because the [typeChecker] is volatile.
  *
  * The compiler has stages, in the order of OPA's stages, so that a program with more than one error gets the errors of OPA.
  * A stage with an error stops the compile, and the compile throws all its errors (`checks/Errors.kt`):
@@ -81,14 +102,17 @@ fun functionTypes(builtins: Map<String, FunctionType>): Map<String, FunctionType
  * 10. It puts the rules into the rule tree at their paths.
  *
  * Each compile has its own state, so a compiler can compile many policies and queries, also at the same time.
+ *
+ * Two of them are equal if they give the same results: their builtins have the same signatures
+ * ([FunctionType.signature]), their [generative] builtins are the same and their type checkers are equal. The key of a
+ * cached policy compares them.
  */
-class Compiler @Rego4kVolatile constructor(
+class RegoCompiler @Rego4kVolatile constructor(
     private val builtins: Map<String, FunctionType>,
     private val generative: Set<String>,
     private val typeChecker: TypeChecker,
-) {
-    /** A compiler with the type checker of OPA. */
-    constructor(builtins: Map<String, FunctionType>, generative: Set<String>) : this(builtins, generative, TypeChecker(functionTypes(builtins)))
+) : Compiler {
+    private val signatures = builtins.mapValues { it.value.signature }
 
     /** The types of the functions, with the call that OPA makes of a template string (see [functionTypes]). */
     private val types = functionTypes(builtins)
@@ -98,7 +122,7 @@ class Compiler @Rego4kVolatile constructor(
     /** The names of the builtins, with `eq` (`=`), `assign` (`:=`) and `print`, which the evaluator handles itself. */
     private val builtinNames = builtins.keys + setOf("eq", "assign", "print")
 
-    fun compile(modules: List<Module>): CompiledPolicy {
+    override fun compile(modules: List<Module>): CompiledPolicy {
         val names = UniqueNames()
         val errors = CompileErrors()
         errors.stage(rootShadows(modules))
@@ -183,8 +207,7 @@ class Compiler @Rego4kVolatile constructor(
     private fun isPartialObject(rule: Rule) =
         rule is Rule.Defined && rule.body.isEmpty() && rule.kind == RuleKind.SINGLE && rule.head.ref.path.size == 1
 
-    /** Compiles a query against [policy]. The arities of the functions of [policy] show the output argument of a call. */
-    fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery {
+    override fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery {
         throwAll(LocalVars.check(body))
         val names = UniqueNames()
         val arity = { name: String -> policy.functionArity(name) ?: builtinArity(name) }
@@ -222,4 +245,9 @@ class Compiler @Rego4kVolatile constructor(
     private fun functionArities(modules: List<Module>): Map<String, Int> = modules.flatMap { m ->
         m.rules.mapNotNull { r -> r.head.args?.let { args -> "data." + (packagePath(m.pkg) + headPath(r.head.ref).first).joinToString(".") to args.size } }
     }.toMap()
+
+    override fun equals(other: Any?) =
+        this === other || other is RegoCompiler && signatures == other.signatures && generative == other.generative && typeChecker == other.typeChecker
+
+    override fun hashCode() = signatures.hashCode()
 }

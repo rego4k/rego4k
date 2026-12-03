@@ -103,7 +103,7 @@ class RegoParser(private val builtins: Builtins, private val metadataBlocks: Met
 
     override fun parseQuery(source: String): Body = Grammar("", source).run { parseAll(body) }
 
-    override fun equals(other: Any?) = other is RegoParser && metadataBlocks == other.metadataBlocks && calledBuiltins == other.calledBuiltins
+    override fun equals(other: Any?) = this === other || other is RegoParser && metadataBlocks == other.metadataBlocks && calledBuiltins == other.calledBuiltins
 
     override fun hashCode() = metadataBlocks.hashCode() * 31 + calledBuiltins.hashCode()
 }
