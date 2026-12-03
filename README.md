@@ -152,8 +152,21 @@ The plain Data API of the server gives them with `provided=true`.
 
 ### `http.send` in memory
 
-[`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md) sends each request to an http4k `HttpHandler`. A test gives an in-memory
-handler, and production gives a client with its own filters.
+A policy that calls `http.send` is hard to test with OPA. Each test needs a server, a free port and the network, so
+the tests are slow and can fail for reasons that have nothing to do with the policy.
+
+[`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md) sends each request to an http4k `HttpHandler`,
+not to the network. In a test, the handler is a function in memory. Thus a test of a policy that calls `http.send`
+is as fast as any other unit test, with no server, no port and no network:
+
+```kotlin
+val staffDirectory: HttpHandler = routes(
+    "/staff/{id}" bind GET to { Response(OK).body("""{"manager": "bob"}""") },
+)
+val rego = Rego(Builtins.stdlib + Builtins.httpSend(staffDirectory))
+```
+
+The same policy in production gets an HTTP client, with its own filters for timeouts, retries and authentication.
 
 ### Deterministic bundles
 
