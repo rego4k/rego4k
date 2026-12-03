@@ -149,6 +149,8 @@ class RegoCacheTest {
         rego.compile(modules("package d\n"))   // evicts b
         rego.compile(a)
         assertEquals(CacheStatistics(hits = 3, misses = 5, evictions = 3, entries = 2, bytes = cache.statistics.bytes), cache.statistics)
+        rego.compile(modules("package d\n"))   // d is in the cache: the cache evicted the earlier use, not the new policy
+        assertEquals(4L, cache.statistics.hits)
     }
 
     @Test
