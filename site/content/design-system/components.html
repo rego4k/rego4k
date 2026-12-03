@@ -164,7 +164,7 @@
 )
 
 <span class="cm">// rego4k-http4k-json</span>
-<span class="kw">val</span> input = Jackson.toValue(Jackson.parse(requestBody))
+<span class="kw">val</span> input = Moshi.parseValue(requestBody)
 <span class="kw">val</span> allowed =
     policy.eval(<span class="str">"data.authz.allow"</span>, input) == Bool.TRUE</code></pre>
     </figure>

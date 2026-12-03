@@ -14,7 +14,7 @@ The website https://rego4k.dev has the guides and the reference. The demo is htt
 ```kotlin
 val policy = Rego.standard().compile(Path.of("policies"))      // each .rego file below the directory
 
-val input = Jackson.parseValue(requestBody)                    // rego4k-http4k-json
+val input = Moshi.parseValue(requestBody)                      // rego4k-http4k-json
 val allowed = policy.allowed("data.authz.allow", input)
 ```
 
@@ -60,7 +60,7 @@ dependencies {
     implementation("dev.rego4k:rego4k-core")
     implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
     implementation("dev.rego4k:rego4k-http4k-json")             // only to convert the JSON of http4k
-    implementation("org.http4k:http4k-format-jackson")          // your JSON library, for example Jackson
+    implementation("org.http4k:http4k-format-moshi")            // your JSON library, for example Moshi or Kondor
 }
 ```
 
@@ -82,7 +82,7 @@ The engine, and the modules outside a group.
 | Module | Artifact | Contents |
 |---|---|---|
 | [`core`](modules/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. It has no builtins, and its only dependency is parser4k. |
-| [`http4k-json`](modules/http4k-json/README.md) | `rego4k-http4k-json` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
+| [`http4k-json`](modules/http4k-json/README.md) | `rego4k-http4k-json` | Conversion between the nodes of an http4k `Json` (Moshi, Kondor, Gson, ...) and Values. |
 | [`formatter`](modules/formatter/README.md) | `rego4k-formatter` | A formatter for Rego v1 modules. Its output is the output of `opa fmt` of OPA 1.23.0, byte for byte. |
 | [`bom`](modules/bom/README.md) | `rego4k-bom` | A Maven BOM that names the same version for each module in `modules`. The build makes the list from the modules. |
 

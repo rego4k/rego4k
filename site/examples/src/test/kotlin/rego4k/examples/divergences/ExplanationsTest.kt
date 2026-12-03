@@ -1,17 +1,20 @@
 package rego4k.examples.divergences
 
-import org.http4k.format.Jackson
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import rego4k.encodings.JsonReader
 import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.explanations.Explanation
 import rego4k.examples.divergences.Fragments.policy
 import rego4k.examples.divergences.Fragments.trace
 import rego4k.optins.Rego4kVolatile
 import rego4k.server.opa.Explanations
+import rego4k.values.Arr
+import rego4k.values.Obj
+import rego4k.values.Str
 import rego4k.values.Value
 
 /** The fragments of the differences of the trace and the explanations. Each test checks the steps of rego4k that the page states. */
@@ -145,8 +148,9 @@ class ExplanationsTest {
             # example end
         """.trimIndent()
         val events = trace(module, "data.app.allow", Value.of(mapOf("user" to "alice")))
-        val json = Jackson.parse(Explanations.value(Explanation.FULL, events, pretty = false).toString())
-        val rule = json.first { it["type"].asText() == "rule" }
-        assertEquals(listOf("data", "app", "allow"), rule["node"]["head"]["ref"].map { it["value"].asText() })
+        val json = JsonReader.parse(Explanations.value(Explanation.FULL, events, pretty = false).toString()) as Arr
+        fun Value.at(vararg keys: String): Value = keys.fold(this) { node, key -> (node as Obj)[Str(key)]!! }
+        val rule = json.items.first { it.at("type") == Str("rule") }
+        assertEquals(listOf("data", "app", "allow"), (rule.at("node", "head", "ref") as Arr).items.map { (it.at("value") as Str).value })
     }
 }

@@ -33,7 +33,7 @@ class BuildFilesTest {
                 implementation("dev.rego4k:rego4k-core")
                 implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
                 implementation("dev.rego4k:rego4k-http4k-json")             // only to convert the JSON of http4k
-                implementation("org.http4k:http4k-format-jackson")          // your JSON library, for example Jackson
+                implementation("org.http4k:http4k-format-moshi")            // your JSON library, for example Moshi or Kondor
             }
             // example end
         """

@@ -51,7 +51,7 @@ Give `data` to each query, as the `data` parameter of `allowed`, `eval` or `resu
 
 The engine works on `Value`s: `Null`, `Bool`, `Num` (an exact `BigDecimal`), `Str`, `Arr`, `Obj` and `SetV`. It does
 not read the JSON of the application. Convert the input at the edge. With `rego4k-http4k-json`, any http4k `Json` can
-do it, for example Jackson, Gson or Moshi. `parseValue` reads JSON text, and `toValue` converts a JSON node:
+do it, for example Moshi or Kondor. `parseValue` reads JSON text, and `toValue` converts a JSON node:
 
 ```kotlin library-input
 ```

@@ -48,4 +48,11 @@ class LibraryGuideTest {
         assertEquals(listOf("rego_parse_error: unexpected eof token"), errors)
         assertEquals("broken.rego", error.location?.file)
     }
+
+    @Test
+    fun `Moshi and Kondor read the same input`() {
+        val (withMoshi, withKondor) = inputs("""{"method": "GET", "user": {"name": "alice", "roles": ["viewer"], "age": 42}}""")
+        assertEquals(withMoshi, withKondor)
+        assertEquals(Value.of(mapOf("method" to "GET", "user" to mapOf("name" to "alice", "roles" to listOf("viewer"), "age" to 42))), withMoshi)
+    }
 }

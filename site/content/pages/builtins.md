@@ -159,7 +159,7 @@ It does not read the application's JSON. Convert the documents at the edge of th
 this for any http4k `Json`, so the application can keep its JSON library.
 
 [`rego4k-http4k-json`](modules/http4k-json/README.md) takes advantage of http4k, which already abstracts away the JSON implementations. Thus rego4k supports
-all the JSON libraries that http4k supports (Jackson, Gson, Moshi, ...), now and in the future. We do not write the
+all the JSON libraries that http4k supports (Moshi, Kondor, Gson, ...), now and in the future. We do not write the
 same adapter layer again ourselves.
 
 Rego also reads and writes JSON text inside a policy: `json.unmarshal`, `json.marshal`, JWTs, `http.send` and AWS

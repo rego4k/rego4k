@@ -4,4 +4,4 @@ The pages are rendered on the server with kotlinx.html, and Datastar patches the
 
 We chose http4k and Datastar because they share the aims of rego4k: as few dependencies as possible, simple code, a small surface for CVEs, and parts that you extend instead of fork. `http4k-core` depends only on the Kotlin standard library and two small libraries of Fork Handles (`result4k` and `values4k`), the same collection that gives rego4k its parser, `parser4k`. Datastar is one script of 14 KB when compressed.
 
-`rego4k-http4k-json` converts the nodes of any http4k `Json`, such as Jackson, Gson or Moshi, to the values of rego4k. `http.send` runs on an http4k `HttpHandler`, so the unit tests for `http.send` give the policy a handler in memory, and production gives it an HTTP client.
+`rego4k-http4k-json` converts the nodes of any http4k `Json`, such as Moshi, Kondor or Gson, to the values of rego4k. `http.send` runs on an http4k `HttpHandler`, so the unit tests for `http.send` give the policy a handler in memory, and production gives it an HTTP client.

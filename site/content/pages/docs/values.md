@@ -34,7 +34,7 @@ stays as it is. Other data gives an `IllegalArgumentException`. `toKotlin` conve
 number stays exact, and an error has the message of Go, for example `unexpected end of JSON input`. The builtins use
 this reader, so their results do not change with the JSON library of the application.
 
-`rego4k-http4k-json` converts the nodes of an http4k `Json`, for example Jackson, Gson or Moshi. Thus the application
+`rego4k-http4k-json` converts the nodes of an http4k `Json`, for example Moshi, Kondor or Gson. Thus the application
 keeps its JSON library. `parseValue` reads JSON text, `toValue` converts a node, and `fromValue` gives a node. A set
 becomes an array, and a key that is not a string becomes its JSON text.
 

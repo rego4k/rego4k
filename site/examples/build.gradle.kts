@@ -25,7 +25,8 @@ dependencies {
     implementation(project(":cli-opa"))
     implementation(project(":opa-core"))
     implementation(project(":opa-embedded"))
-    implementation(libs.http4k.format.jackson)
+    implementation(libs.http4k.format.moshi)
+    implementation(libs.http4k.format.kondor.json)
 
     // The examples of the guide "Test your Rego with JUnit" are tests.
     testImplementation(project(":testing-junit"))

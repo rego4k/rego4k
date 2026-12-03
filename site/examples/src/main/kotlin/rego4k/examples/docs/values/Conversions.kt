@@ -1,6 +1,6 @@
 package rego4k.examples.docs.values
 
-import org.http4k.format.Jackson
+import org.http4k.format.Moshi
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.http4k.fromValue
@@ -22,13 +22,13 @@ fun kotlinRoundTrip(): Pair<Value, Any?> {
     return input to kotlin
 }
 
-/** The value of the JSON [requestBody], read with core and with Jackson, and the JSON text of a result. */
+/** The value of the JSON [requestBody], read with core and with Moshi, and the JSON text of a result. */
 fun jsonValues(requestBody: String): List<Any> {
     // example docs-values-json
     val withCore = JsonReader.parse(requestBody)                 // rego4k-core
-    val withJackson = Jackson.parseValue(requestBody)            // rego4k-http4k-json, with any http4k Json
-    val node = Jackson.fromValue(withJackson)                    // a JsonNode of Jackson
+    val withMoshi = Moshi.parseValue(requestBody)                // rego4k-http4k-json, with any http4k Json
+    val node = Moshi.fromValue(withMoshi)                        // a MoshiNode of Moshi
     val text = JsonWriter.write(withCore).toString()             // the JSON text, as OPA writes it
     // example end
-    return listOf(withCore, withJackson, node, text)
+    return listOf(withCore, withMoshi, node, text)
 }

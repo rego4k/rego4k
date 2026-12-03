@@ -1,9 +1,12 @@
 package rego4k.examples.decision
 
-import com.fasterxml.jackson.databind.JsonNode
-import org.http4k.format.Jackson
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import rego4k.encodings.JsonReader
+import rego4k.values.Arr
+import rego4k.values.Obj
+import rego4k.values.Str
+import rego4k.values.Value
 
 /** The statement of the page "The format of a signed decision" (`site/content/pages/decision/v1.md`). */
 class StatementTest {
@@ -31,17 +34,17 @@ class StatementTest {
 
     @Test
     fun `the statement on the page has the fields of a signed decision`() {
-        val shown = Jackson.parse(page)
-        val signed = Jackson.parse(statement())
+        val shown = JsonReader.parse(page) as Obj
+        val signed = JsonReader.parse(statement()) as Obj
         assertEquals(fields(shown), fields(signed))
-        assertEquals(shown["predicateType"], signed["predicateType"])
-        assertEquals(shown["predicate"]["output"], signed["predicate"]["output"])
+        assertEquals(shown[Str("predicateType")], signed[Str("predicateType")])
+        assertEquals((shown[Str("predicate")] as Obj)[Str("output")], (signed[Str("predicate")] as Obj)[Str("output")])
     }
 
     /** The path of each field of [node], for example `predicate.policy.bundle`. */
-    private fun fields(node: JsonNode, path: String = ""): Set<String> = when {
-        node.isObject -> node.properties().flatMap { (name, value) -> setOf("$path$name") + fields(value, "$path$name.") }.toSet()
-        node.isArray -> node.flatMap { fields(it, path) }.toSet()
+    private fun fields(node: Value, path: String = ""): Set<String> = when (node) {
+        is Obj -> node.entries.flatMap { (name, value) -> val key = (name as Str).value; setOf("$path$key") + fields(value, "$path$key.") }.toSet()
+        is Arr -> node.items.flatMap { fields(it, path) }.toSet()
         else -> emptySet()
     }
 }

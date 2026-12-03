@@ -1,6 +1,7 @@
 package rego4k.examples.library
 
-import org.http4k.format.Jackson
+import org.http4k.format.KondorJson
+import org.http4k.format.Moshi
 import rego4k.Rego
 import rego4k.compile
 import rego4k.engines.standard
@@ -22,9 +23,7 @@ class Authorization {
 
     /** The answer of the policy to the request with the JSON [requestBody]. */
     fun answer(requestBody: String): Answer {
-        // example library-input
-        val input = Jackson.parseValue(requestBody)
-        // example end
+        val input = Moshi.parseValue(requestBody)
         // example library-decide
         val allowed = policy.allowed("data.authz.allow", input)              // true only if the value is true
         val reasons = policy.eval("data.authz.reasons", input)?.toKotlin()   // any value, as Kotlin data
@@ -45,4 +44,13 @@ class Authorization {
 
     fun allowed(input: Value): Boolean = allow.allowed(input)
     // example end
+}
+
+/** The value of the JSON [requestBody], read with Moshi and with Kondor. The two values are the same. */
+fun inputs(requestBody: String): Pair<Value, Value> {
+    // example library-input
+    val withMoshi = Moshi.parseValue(requestBody)              // http4k-format-moshi
+    val withKondor = KondorJson().parseValue(requestBody)      // http4k-format-kondor-json
+    // example end
+    return withMoshi to withKondor
 }
