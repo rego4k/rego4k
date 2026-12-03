@@ -1331,3 +1331,22 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
    - Whether this is an optional field of the predicate (the version stays 1) or a new version.
    - How it relates to the `Principal`: the signer of the input may replace the principal, or both may stay.
 
+6. **The demo on a directory of the user's bundles.** `demo <dir>` serves the bundles of a directory instead of the
+   built-in ones, so that a team can run the demo, the debugger and the decision pages on its own policies. Each
+   bundle is a directory below `<dir>/bundles/`, in one of two forms, never both:
+   - loose files: `bundles/<bundle>/rego/*.rego`, `bundles/<bundle>/examples/<example>.json` and
+     `bundles/<bundle>/README.md`;
+   - a built bundle: `bundles/<bundle>/bundle.tar.gz`, with the examples and the README next to it, or inside it.
+
+   The demo writes back: a change in the debugger's editor saves the file, and the front end can make a new bundle,
+   which becomes a new directory. Questions to answer first:
+   - What a bundle with both forms does: an error at the start, which names the directory.
+   - Whether a built bundle can be edited at all, or is read-only in the demo.
+   - Where the data files (`data.json`, `data.yaml`) and the `.manifest` go in the loose form, and whether
+     `rego/` can have subdirectories (packages in folders).
+   - How a save works: when the file is written, what happens if the file changed on disk since it was read, and
+     whether the demo watches the directory and reloads a bundle that another editor changed.
+   - Safety: the demo must not write outside `<dir>`, a path from the browser must not escape it, and the demo with a
+     directory should listen only on `localhost` unless a flag says otherwise, because it can change files.
+   - How the built-in bundles move to the same layout, so that the demo has one way to read bundles.
+
