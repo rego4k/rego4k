@@ -5,9 +5,9 @@ import rego4k.ast.traversals.compareTerms
 import rego4k.values.*
 import rego4k.evaluator.Evaluation
 import rego4k.evaluator.ValueContinuation
-import rego4k.evaluator.constantValue
+import rego4k.evaluator.analysis.constantValue
 import rego4k.evaluator.evalTerm
-import rego4k.evaluator.knownValue
+import rego4k.evaluator.analysis.knownValue
 import rego4k.evaluator.unifyValue
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env

@@ -3,7 +3,7 @@ package rego4k.evaluator.rules
 import rego4k.ast.terms.*
 import rego4k.ast.Rule
 import rego4k.values.*
-import rego4k.evaluator.constantValue
+import rego4k.evaluator.analysis.constantValue
 import rego4k.evaluator.contexts.Env
 import rego4k.optins.Rego4kVolatile
 

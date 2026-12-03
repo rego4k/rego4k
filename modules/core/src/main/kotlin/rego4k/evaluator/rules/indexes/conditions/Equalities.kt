@@ -1,7 +1,7 @@
 package rego4k.evaluator.rules.indexes.conditions
 
 import rego4k.ast.terms.*
-import rego4k.evaluator.constantValue
+import rego4k.evaluator.analysis.constantValue
 import rego4k.evaluator.contexts.Env
 import rego4k.optins.Rego4kVolatile
 

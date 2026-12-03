@@ -1,4 +1,4 @@
-package rego4k.evaluator
+package rego4k.evaluator.analysis
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -8,7 +8,7 @@ import rego4k.parser.grammar.Parser
 import rego4k.values.*
 
 /** The tests of [groundValue]. */
-class TermsTest {
+class ConstantValuesTest {
     private fun term(source: String) = (Parser().parseQuery(source).single().kind as TermExpr).term
 
     @Test

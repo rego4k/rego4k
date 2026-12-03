@@ -5,7 +5,7 @@ import rego4k.ast.exprkinds.Logic
 import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
-import rego4k.evaluator.constantValue
+import rego4k.evaluator.analysis.constantValue
 import rego4k.evaluator.contexts.Env
 import rego4k.trampolines.checkpoint
 import rego4k.values.Num

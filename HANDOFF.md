@@ -809,6 +809,7 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`.
     - `With.kt`: `with` modifiers.
     - `Terms.kt`: terms, comprehensions and template strings.
+    - `analysis/ConstantValues.kt`: the values of terms that need no evaluation (`knownValue`, `constantValue`).
     - `documents/Refs.kt`: refs, and the walk of a data ref along the rule tree and the base data (OPA's `evalTree`).
     - `documents/Documents.kt`: the whole data document at a path, with the base data and the `with` overrides.
     - `documents/VirtualDocuments.kt`: the whole document that the rules make at a path.

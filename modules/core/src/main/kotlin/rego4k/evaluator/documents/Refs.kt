@@ -9,7 +9,7 @@ import rego4k.evaluator.ValueContinuation
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.evalTerm
-import rego4k.evaluator.knownValue
+import rego4k.evaluator.analysis.knownValue
 import rego4k.evaluator.unifyValue
 import rego4k.evaluator.rules.evalCompleteRules
 import rego4k.evaluator.rules.hasCompleteRules

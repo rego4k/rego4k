@@ -25,7 +25,7 @@ import rego4k.evaluator.Continuation
 import rego4k.evaluator.Evaluation
 import rego4k.evaluator.QueryResult
 import rego4k.evaluator.ValueContinuation
-import rego4k.evaluator.constantValue
+import rego4k.evaluator.analysis.constantValue
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.documents.forEachKeyValue
