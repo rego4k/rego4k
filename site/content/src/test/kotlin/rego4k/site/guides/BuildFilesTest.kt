@@ -1,0 +1,60 @@
+package rego4k.site.guides
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import rego4k.site.Artifacts
+
+/**
+ * The build files of the guides. The programs of the guides are in `site/examples`, and its build file names the
+ * projects of the repository. A user names the artifacts, so each build file of a guide must name modules that exist.
+ */
+class BuildFilesTest {
+    @Test
+    fun `the build file of the library guide names modules of the repository`() {
+        val buildFile = $$"""
+            // example library-build-file
+            dependencies {
+                implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
+                implementation("dev.rego4k:rego4k-core")
+                implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
+                implementation("dev.rego4k:rego4k-http4k-json")             // only to convert the JSON of http4k
+                implementation("org.http4k:http4k-format-jackson")          // your JSON library, for example Jackson
+            }
+            // example end
+        """
+        assertEquals(emptyList<String>(), Artifacts.unknown(buildFile))
+    }
+
+    @Test
+    fun `the build file of the server guide names modules of the repository`() {
+        val buildFile = $$"""
+            // example server-build-file
+            dependencies {
+                implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
+                implementation("dev.rego4k:rego4k-server-policies")      // OPA's REST API
+                implementation("dev.rego4k:rego4k-server-signing")       // signed decisions, if you need them
+                implementation("dev.rego4k:rego4k-server-debugger")      // the debugger, if you need it
+                implementation("dev.rego4k:rego4k-server-docs")          // the page of the OpenAPI descriptions
+                implementation("dev.rego4k:rego4k-builtins-stdlib-provided")
+            }
+            // example end
+        """
+        assertEquals(emptyList<String>(), Artifacts.unknown(buildFile))
+    }
+
+    @Test
+    fun `the build file of the JUnit guide names modules of the repository`() {
+        val buildFile = $$"""
+            // example junit-build-file
+            dependencies {
+                implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
+                implementation("dev.rego4k:rego4k-core")
+                implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
+                testImplementation("dev.rego4k:rego4k-testing-junit")
+                testImplementation("org.junit.jupiter:junit-jupiter")
+            }
+            // example end
+        """
+        assertEquals(emptyList<String>(), Artifacts.unknown(buildFile))
+    }
+}

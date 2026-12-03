@@ -4,7 +4,8 @@ The decision server of rego4k serves OPA's REST API on http4k, so an OPA client 
 modules, and your application gets only the code and the dependencies of the modules that it uses. Use it if other
 services call your policies over HTTP, or if you want signed decisions or the debugger behind your own authentication.
 
-Each block of Kotlin on this page runs in a test of the site, `ServerGuideTest`.
+Each block of Kotlin on this page is a part of a complete program in [`site/examples`](site/examples/src/main/kotlin/rego4k/examples/server), and the test
+`ServerGuideTest` runs it.
 
 ## Add the dependencies
 

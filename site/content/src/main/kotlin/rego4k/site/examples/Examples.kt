@@ -3,25 +3,25 @@ package rego4k.site.examples
 import java.io.File
 
 /**
- * An example of code that a page shows: the lines of a test source [file] between `// example <name>` and
- * `// example end` (`#` in place of `//` in Rego). The test that holds the lines compiles and runs them, so the site
- * shows only code that works.
+ * An example of code that a page shows: the lines of a source [file] between `// example <name>` and `// example end`
+ * (`#` in place of `//` in Rego). The file is a test, or a program of `site/examples` that a test runs. Thus the site
+ * shows only code that compiles and works.
  */
 class Example(val name: String, val file: File, val code: String)
 
-/** The examples in the test sources, by their names. */
+/** The examples in the sources, by their names. */
 class Examples(private val byName: Map<String, Example>) {
     val names: Set<String> get() = byName.keys
 
     operator fun get(name: String): Example =
-        byName[name] ?: throw IllegalArgumentException("No test source has the example \"$name\". Mark its lines with `// example $name` and `// example end`.")
+        byName[name] ?: throw IllegalArgumentException("No source has the example \"$name\". Mark its lines with `// example $name` and `// example end`.")
 
     companion object {
         private val marker = Regex("""^\s*(?://|#) example (\S+)\s*$""")
 
-        /** The examples in the files below [dir]. */
-        fun read(dir: File): Examples {
-            val examples = dir.walkTopDown().filter { it.isFile }.sortedBy { it.path }.flatMap { examplesIn(it) }.toList()
+        /** The examples in the files below [dirs]. */
+        fun read(vararg dirs: File): Examples {
+            val examples = dirs.asSequence().flatMap { it.walkTopDown() }.filter { it.isFile }.sortedBy { it.path }.flatMap { examplesIn(it) }.toList()
             examples.groupBy { it.name }.filterValues { it.size > 1 }.keys.firstOrNull()?.let { throw IllegalArgumentException("Two examples have the name \"$it\".") }
             return Examples(examples.associateBy { it.name })
         }

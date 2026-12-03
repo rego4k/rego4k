@@ -4,7 +4,8 @@ This guide puts rego4k in a JVM service that calls OPA today, for example an OPA
 the same policies in its own process. The policies, the input and the results stay the same: rego4k passes all 2538
 cases of OPA's v1 conformance suite (OPA v1.23.0).
 
-Each block of code on this page runs in a test of the site, `LibraryGuideTest`.
+Each block of Kotlin on this page is a part of a complete program in [`site/examples`](site/examples/src/main/kotlin/rego4k/examples/library), and the test
+`LibraryGuideTest` runs it.
 
 ## Add the dependencies
 
@@ -26,14 +27,18 @@ This is the policy of the guides, `authz.rego`. An admin can do anything, and a 
 ```
 
 Make one `Rego` and compile the modules when the application starts. A `Rego` is the engine: its builtins, its
-parser, its compiler and its evaluator. Use the same `Rego` and the same compiled policy for all the requests. Do not
-make them again for each request.
+parser, its compiler and its evaluator. `Rego.standard()` gives a new engine with the pure builtins of OPA's standard
+library. Use the same compiled policy for all the requests. Do not compile it again for each request.
 
 ```kotlin library-compile
 ```
 
-`policies` is the directory of your policies. `RegoFileName` and `RegoFile` are two types, so a call cannot exchange
-the name and the source of a module by mistake.
+`policies` is the `Path` of the directory of your policies. Each `.rego` file below it is a module, and the name of
+the module is its path, as in `opa eval -d policies`. To compile one file, give its path. To compile text, give the
+name and the text of each module: `rego.compile(RegoFileName("authz.rego") to RegoFile(source))`. `RegoFileName`
+and `RegoFile` are two types, so a call cannot exchange the name and the source of a module by mistake. For other
+builtins or parts, use `Rego(...)` with named arguments, for example
+`Rego(Builtins.stdlib + Builtins.provided, clock = clock)`.
 
 If your policies are an OPA bundle, read the bundle. `Bundle` is in `rego4k-bundles-core`:
 
@@ -46,12 +51,13 @@ Give `data` to each query, as the `data` parameter of `allowed`, `eval` or `resu
 
 The engine works on `Value`s: `Null`, `Bool`, `Num` (an exact `BigDecimal`), `Str`, `Arr`, `Obj` and `SetV`. It does
 not read the JSON of the application. Convert the input at the edge. With `rego4k-http4k-json`, any http4k `Json` can
-do it, for example Jackson, Gson or Moshi:
+do it, for example Jackson, Gson or Moshi. `parseValue` reads JSON text, and `toValue` converts a JSON node:
 
 ```kotlin library-input
 ```
 
-You can also make the values in Kotlin:
+You can also make the values from Kotlin data. `Value.of` converts maps, lists, sets, strings, numbers, booleans and
+`null`:
 
 ```kotlin library-values
 ```
@@ -59,14 +65,15 @@ You can also make the values in Kotlin:
 ## Evaluate a decision
 
 `allowed` is true only when the value of the query is `true`, as `ResultSet.Allowed()` is in OPA's Go API. Use `eval`
-for any other value. `eval` gives null when the value is undefined.
+for any other value. `eval` gives null when the value is undefined. `toKotlin` gives the Kotlin data of a value: a
+set of Rego is a `Set`, and a number is an exact `BigDecimal`.
 
 ```kotlin library-decide
 ```
 
 Do not count the solutions of `query`: as in OPA, a decision whose value is `false` still gives one solution.
 
-To evaluate the same query on each request, prepare it once:
+To evaluate the same query on each request, prepare it once, for example in a property of the class that evaluates it:
 
 ```kotlin library-prepare
 ```

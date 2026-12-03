@@ -1,16 +1,21 @@
 // The website https://rego4k.dev. The generator in `src/main/kotlin` writes the pages from the Markdown in `pages/` and
 // `home/`, with the design system in `design-system/`. `./gradlew :site-content:site` writes the site to `build/site`, and the
-// workflow `site` publishes that directory. The tests build the site, and run each example of code that a page shows.
+// workflow `site` publishes that directory. The tests build the site, and run each example of code that a page shows,
+// except the examples of the guides: they are parts of the programs in `site/examples`, and its tests run them.
 // The site is not a library, so the build does not publish it.
 
 plugins { id("library") }
 
-/** The files that the generator reads, by their paths from the directory of this module. The examples are in the test sources. */
+/**
+ * The files that the generator reads, by their paths from the directory of this module. The examples are in the test
+ * sources, and in the programs of the guides.
+ */
 val sources = mapOf(
     "pages" to "pages",
     "home" to "home",
     "designSystem" to "design-system",
     "examples" to "src/test/kotlin",
+    "guideExamples" to "../examples/src",
 )
 
 val site = layout.buildDirectory.dir("site")
@@ -24,7 +29,7 @@ tasks.register<JavaExec>("site") {
     outputs.dir(site)
 }
 
-// The tests build the site from the same files as the task `site`. The examples are sources of the tests already.
+// The tests build the site from the same files as the task `site`. The examples of the tests are sources of the tests already.
 tasks.test {
     sources.filterKeys { it != "examples" }.forEach { (name, dir) -> inputs.dir(dir).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE) }
     inputs.file("../../modules/server/debugger/screenshot.png").withPropertyName("screenshot").withPathSensitivity(PathSensitivity.NONE)
@@ -61,10 +66,7 @@ dependencies {
     testImplementation(project(":bundles-core"))
     testImplementation(project(":signing-signer"))
     testImplementation(project(":server-policies"))
-    testImplementation(project(":server-signing"))
     testImplementation(project(":server-debugger"))
     testImplementation(testFixtures(project(":server-debugger")))
-    testImplementation(project(":server-docs"))
-    testImplementation(project(":testing-junit"))
     testImplementation(libs.http4k.format.jackson)
 }

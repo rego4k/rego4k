@@ -477,7 +477,10 @@ The modules are:
     `home/<band>.md`), and the Markdown pages of `pages/` (commonmark-java) in the layout of `Layout`. `Contents` gives
     the order of the pages. The design system is `site/content/design-system/`. The styles of the site are `site.css`.
   - Each code block of a page that is Kotlin or a Gradle build file shows an example: the lines between
-    `// example <name>` and `// example end` in a test of the module. The test compiles and runs it. A Rego block is an
+    `// example <name>` and `// example end` in a test of the module, or in a program of `site/examples`
+    (`:site-examples`). A test compiles and runs it. `site/examples` holds the complete programs of the guides, with
+    their imports and their policy files. Each guide links to its program on GitHub. The examples of the home page and
+    of the reference pages are still in the tests of `site/content`. A Rego block is an
     example or a fragment that `SiteTest` parses. `SiteTest` also checks the `h1` of each page, each link in the site,
     each link to a file of the repository, the `alt` text of each image, and that a page loads nothing from another
     host except Fontshare. `ContrastTest` checks the contrast of the colour tokens. `BrowserTest` loads each page in

@@ -4,7 +4,8 @@ Teams write Rego tests for their policies: rules whose names start with `test_`.
 build of the application. `rego4k-testing-junit` makes each Rego test a JUnit test, so Gradle, Maven and the IDE run
 it and show it next to the Kotlin tests. The outcomes are the outcomes of `opa test`.
 
-Each block of Kotlin on this page runs in a test of the site, `JunitGuideTest`.
+Each block of Kotlin on this page is a part of the complete test class
+[`PolicyTests`](site/examples/src/test/kotlin/rego4k/examples/junit/PolicyTests.kt) in `site/examples`.
 
 ## Add the dependencies
 

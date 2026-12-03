@@ -1,0 +1,34 @@
+# site/examples
+
+The complete programs of the guides of https://rego4k.dev. A guide shows parts of a program. This module holds each
+program whole, with its imports and its policy files, so that a reader can copy a working program, and not only a
+fragment.
+
+## The programs
+
+| Package | The guide | The program |
+|---|---|---|
+| `rego4k.examples` | All the guides | `policies/`: the policy of the guides, `authz.rego`, and its Rego tests. `policies` is its path. |
+| `rego4k.examples.library` | [Use rego4k in an existing application](https://rego4k.dev/guides/library/) | `Authorization`, `BundleAuthorization`, `compileOrLog` and `cachedRego`. `main` runs them. |
+| `rego4k.examples.server` | [Build a custom decision server](https://rego4k.dev/guides/server/) | The decision server, its authentication filter, its modules, a module of the application, and a host application. `main` starts the server on port 8181. |
+| `rego4k.examples.debugger` | [The debugger and the demo](https://rego4k.dev/guides/debugger/) | The debugger alone, on the pages of a host application, and on the decision server. `main` starts the debugger on port 8182. |
+| `rego4k.examples.junit` (tests) | [Test your Rego with JUnit](https://rego4k.dev/guides/junit/) | `PolicyTests`: the Rego tests of the policies as JUnit tests. |
+
+Each code block of a guide is the lines of a program between `// example <name>` and `// example end` (`#` in Rego).
+The generator of the site ([`site/content`](../content/README.md)) reads them from the sources of this module. Each
+guide links to its program on GitHub. A test of each guide (`LibraryGuideTest`, `ServerGuideTest` and
+`DebuggerGuideTest`) runs the program and examines its result. Gradle runs the programs and the tests in the directory
+of this module, so a program finds the policies at `src/main/kotlin/rego4k/examples/policies`.
+
+The build files of the guides are not programs. They are in the tests of `site/content` (`BuildFilesTest`).
+
+## Why it is a separate module
+
+The examples are programs that a user writes, and the site is a generator of HTML. The programs need the modules of
+the library as dependencies of their main source set, and the site needs only `rego4k-core`. A separate module also
+keeps the programs small and alone, as a user sees them. The build does not publish the module.
+
+## Dependencies
+
+The modules of the library that the guides show, and `http4k-format-jackson`. The tests also use
+`rego4k-testing-junit`.

@@ -10,10 +10,11 @@ import java.io.File
 
 /**
  * The website rego4k.dev, from the files of this module in [module]: the Markdown pages in `pages/`, the prose of the
- * home page in `home/`, the examples in the test sources (`src/test/kotlin`) and the design system in `design-system/`.
+ * home page in `home/`, the examples in the test sources (`src/test/kotlin`) and in the programs of the guides
+ * (`site/examples`, next to this module), and the design system in `design-system/`.
  */
 class Site(private val module: File) {
-    private val examples = Examples.read(module.resolve("src/test/kotlin"))
+    private val examples = Examples.read(module.resolve("src/test/kotlin"), module.resolve("../examples/src"))
     private val markdown = Markdown(examples)
     private val home = HomePage(examples, markdown, module.resolve("home"))
     private val pages = module.resolve("pages").let { dir ->
@@ -33,7 +34,7 @@ class Site(private val module: File) {
     /** Each code block of each page. */
     val codeBlocks: List<CodeBlock> = home.codeBlocks + pages.flatMap { it.codeBlocks }
 
-    /** The names of the examples of the test sources. */
+    /** The names of the examples of the test sources and of the programs of the guides. */
     val exampleNames: Set<String> get() = examples.names
 
     /**

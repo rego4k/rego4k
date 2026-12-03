@@ -45,7 +45,8 @@ The first start compiles the modules, so it can take a minute. After that, the p
 ## Put it in your application
 
 The debugger is an http4k `HttpHandler`. Give it a `Rego` with a `RegoCache`, because each step compiles the modules
-again, and the cache makes that free. Each block of Kotlin below runs in a test of the site, `DebuggerGuideTest`.
+again, and the cache makes that free. Each block of Kotlin below is a part of a complete
+program in [`site/examples`](site/examples/src/main/kotlin/rego4k/examples/debugger), and the test `DebuggerGuideTest` runs it.
 
 ```kotlin debugger-alone
 ```

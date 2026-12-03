@@ -1,0 +1,48 @@
+package rego4k.examples.library
+
+import org.http4k.format.Jackson
+import rego4k.Rego
+import rego4k.compile
+import rego4k.engines.standard
+import rego4k.examples.policies
+import rego4k.http4k.parseValue
+import rego4k.values.Value
+
+/** The answer of the policy to a request: whether it allows the request, and the reasons, as Kotlin data. */
+data class Answer(val allowed: Boolean, val reasons: Any?)
+
+/**
+ * The authorization of a service that asked an OPA sidecar before. It compiles the policies one time, when the service
+ * starts, and asks them about each request.
+ */
+class Authorization {
+    // example library-compile
+    private val policy = Rego.standard().compile(policies)
+    // example end
+
+    /** The answer of the policy to the request with the JSON [requestBody]. */
+    fun answer(requestBody: String): Answer {
+        // example library-input
+        val input = Jackson.parseValue(requestBody)
+        // example end
+        // example library-decide
+        val allowed = policy.allowed("data.authz.allow", input)              // true only if the value is true
+        val reasons = policy.eval("data.authz.reasons", input)?.toKotlin()   // any value, as Kotlin data
+        // example end
+        return Answer(allowed, reasons)
+    }
+
+    /** True if the policy allows bob, a viewer, to delete. */
+    fun bobCanDelete(): Boolean {
+        // example library-values
+        val bob = Value.of(mapOf("method" to "DELETE", "user" to mapOf("name" to "bob", "roles" to listOf("viewer"))))
+        // example end
+        return allowed(bob)
+    }
+
+    // example library-prepare
+    private val allow = policy.prepare("data.authz.allow")     // parses and compiles the query one time
+
+    fun allowed(input: Value): Boolean = allow.allowed(input)
+    // example end
+}

@@ -25,7 +25,8 @@ repository holds no generated HTML.
 | `home/` | The prose of each band of the home page, one Markdown file for each band. The template of the home page (`HomePage`) holds the layout, the headings, the facts and the paths. |
 | `design-system/` | The design system: `tokens.css`, `components.html` (the specimen), `DESIGN.md` (its rules and its change log), `assets/` (the logo and the favicon) and `fonts/` (JetBrains Mono). See `DESIGN.md`. |
 | `src/main/kotlin` | The generator. |
-| `src/test/kotlin` | The tests of the site, and the examples of code that the pages show. |
+| `src/test/kotlin` | The tests of the site, and the examples of code that the home page and the reference pages show. |
+| `../examples` | The complete programs of the guides (`:site-examples`). The guides show parts of them. See its [README](../examples/README.md). |
 
 The generator copies `tokens.css`, `assets/` and `fonts/` of the design system, `site.css` (next to `Layout.kt`) and the
 screenshot of the debugger (`modules/server/debugger/screenshot.png`) into the site.
@@ -34,8 +35,8 @@ screenshot of the debugger (`modules/server/debugger/screenshot.png`) into the s
 
 - **Page**: a Markdown file of `pages/`, with one `#` heading, its title. The first paragraph is the description of the
   page. The layout puts the navigation, the list of the pages and the footer around it.
-- **Example**: lines of a test source between `// example <name>` and `// example end` (`#` in Rego). The test that
-  holds the lines compiles and runs them. A Markdown page shows an example with a fenced block that names it, and holds
+- **Example**: lines of a source between `// example <name>` and `// example end` (`#` in Rego). The source is a test
+  of this module, or a program of [`site/examples`](../examples/README.md) that a test runs. A Markdown page shows an example with a fenced block that names it, and holds
   no code itself:
   ````markdown
   ```kotlin library-compile
@@ -50,7 +51,8 @@ screenshot of the debugger (`modules/server/debugger/screenshot.png`) into the s
 
 ## How the examples are tested
 
-The code of an example is in a test, so the Kotlin compiler compiles it, and the test runs it and examines the result.
+The code of an example is in a test, or in a program of `site/examples`, so the Kotlin compiler compiles it, and a
+test runs it and examines the result. A guide shows parts of a complete program, and links to the program on GitHub.
 We chose this over a Markdown file that holds the code and a test that extracts and compiles it: that needs the Kotlin
 compiler or a script engine in the tests, and the code in the Markdown has no IDE. With the code in the tests, a
 refactor of the API changes the examples too, and a page cannot show code that does not compile.
