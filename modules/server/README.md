@@ -15,7 +15,6 @@ The servers of rego4k. The servers are a group of modules:
 | [`debugger`](debugger/README.md) | `rego4k-server-debugger` | The policy debugger in the browser. It runs alone, or as the module `DebuggerModule` below a path of the server. |
 | [`shaking`](shaking/README.md) | `rego4k-server-shaking` | The module `TreeShaking`: the dry run of tree shaking for a bundle and its entrypoints, as JSON (`/v1/shaking`) and as a page below `/shaking`. |
 | [`docs`](docs/README.md) | `rego4k-server-docs` | The module `ApiDocs`: an HTML page at `/openapi` that shows the OpenAPI descriptions of the server, with a link to the JSON of each. |
-| [`all`](all/README.md) | `rego4k-server-all` | The default server: its `main` runs all the modules. |
 | [`lsp`](lsp/README.md) | `rego4k-server-lsp` | The language server for Rego, with lsp4j. Its `main` starts it for an editor. `./gradlew :server-lsp:installDist` writes the start script. |
 
 ## The modules of a server
@@ -93,20 +92,18 @@ Choose the modules with the dependencies of the application:
 - With the debugger: also depend on `rego4k-server-debugger`, and add `DebuggerModule.module(bundles)`.
 - With the dry run of tree shaking: also depend on `rego4k-server-shaking`, and add `TreeShaking.module(bundles)`.
 - With the HTML page of the OpenAPI descriptions: also depend on `rego4k-server-docs`, and add `ApiDocs.module()` first.
-- All the modules: depend on `rego4k-server-all`.
 
-## Run the default server
+## Run the server
 
-The `main` of `rego4k-server-all` runs all the modules. Gradle runs it in the directory of the module, so give
-absolute paths.
+`rego4k run --server` of [`rego4k-cli-server`](../cli/server/README.md) runs the server with the flags of
+`opa run --server`. Flags of rego4k add the other modules. `just server` runs it on a bundle, without signed decisions.
 
 ```sh
-./gradlew :server-all:run --args="--key=/path/leaf.key --chain=/path/chain.pem --algorithm=ES256 /path/bundle.tar.gz 8181"
-./gradlew :server-all:run --args="--without=signing --without=debugger /path/bundle 8181 billing=/path/billing.tar.gz"
+just server /path/bundle 8181
+rego4k run --server -b bundle.tar.gz --with-docs --with-debugger --with-shaking \
+  --signing-key leaf.key --signing-algorithm ES256 --signing-chain chain.pem
+rego4k run -s -b /path/bundle billing=/path/billing.tar.gz --with-shaking
 ```
-
-The command line is `rego4k-server [--without=<module>]... [--key=<PEM> --chain=<PEM> --algorithm=<algorithm>]
-<bundle> <port> [<name>=<bundle> ...]`. See [`all`](all/README.md).
 
 ## Dependencies
 
@@ -121,5 +118,4 @@ module also has the external dependencies of the modules that it depends on.
 | `debugger` | `kotlinx-html-jvm`, `http4k-web-datastar` (with `values4k`), and `snakeyaml-engine` (through `rego4k-builtins-yaml`, for the builtins of its `main`). |
 | `shaking` | No other external dependencies. It uses the components of `debugger`. |
 | `docs` | `kotlinx-html-jvm`. The page has no JavaScript, and it loads nothing from a CDN. See [why](docs/README.md#why-a-page-of-our-own). |
-| `all` | No other external dependencies. |
 | `lsp` | `org.eclipse.lsp4j` (with `org.eclipse.lsp4j.jsonrpc` and gson), and `snakeyaml-engine` (through `rego4k-builtins-yaml`, for the builtins of its `main`). It does not depend on `core` of the server or on http4k. |

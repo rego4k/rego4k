@@ -74,14 +74,19 @@ The routes of the server start at `/`. `Mount` serves them below a path of a hos
 
 `Mount` removes the prefix from each request. The modules use no absolute URLs and no global state.
 
-## Run the default server
+## Run the server without code
 
-`rego4k-server-all` has a `main` that runs all the modules, with OPA's builtins. From the repository:
+`rego4k run --server` runs the server with OPA's builtins and the flags of `opa run --server`. Flags of rego4k add
+the other modules. From the repository:
 
 ```sh
 just server ./bundle 8181
-./gradlew :server-all:run --args="--key=/path/leaf.key --chain=/path/chain.pem --algorithm=ES256 /path/bundle.tar.gz 8181"
+just cli
+rego4k run --server -b bundle.tar.gz --with-docs --with-debugger --with-shaking \
+  --signing-key leaf.key --signing-algorithm ES256 --signing-chain chain.pem
 ```
+
+See the README of [`modules/cli/server`](modules/cli/server/README.md) for all the flags.
 
 See the README of [`modules/server`](modules/server/README.md) for the options and the external dependencies of each
 module. The README of [`rego4k-server-policies`](modules/server/policies/README.md) lists the parts of OPA's REST API

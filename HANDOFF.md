@@ -112,8 +112,8 @@ change, without the caches. The load average was 9 to 34, because other agents u
 The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-image`, `just demo-debugger`, `just server
 <bundle> [port]`, `just lsp`, `just cli`, `just test-rego <path>`, `just site`, `just check`, `just fuzz`, `just soak [hours]`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
 They need no `OPA_BIN`: `just fuzz` runs `fetchOpa`, which downloads opa for the platform into `.bench-tools`. The user
-runs them on the Mac host, so a recipe must not use a path of the devcontainer. `just lsp` finds the start script in
-the build directory of the devcontainer if `DEVCONTAINER` is `true`.
+runs them on the Mac host, so a recipe must not use a path of the devcontainer. If `DEVCONTAINER` is `true`, the
+variable `builds` of the `justfile` is the build directory of the devcontainer.
 
 ## Dependency locks
 Each project has a `gradle.lockfile` for its configurations and a `buildscript-gradle.lockfile` for the plugins of its
@@ -402,9 +402,9 @@ The modules are:
     (`dry-run` or `shaken`). Each action shakes again, and the response replaces the element `shaking`.
   - The name is the name of the package `rego4k.bundles.shaking`. It is not in the debugger, because it does not step
     through a policy, and an application can have one without the other.
-- `modules/server/all` (`rego4k-server-all`): `main` runs all the modules, with OPA's builtins and the principal
-  `rego4k-server`/`unauthenticated`, and reloads each bundle each 30 s. `--without=<module>` turns a module off.
-  The modules are `docs`, `policies`, `signing`, `debugger` and `shaking`.
+- `rego4k run --server` (`modules/cli/server`) is the only command line of the decision server. Its flags of rego4k
+  turn on the modules `docs`, `signing`, `debugger` and `shaking`. `just server` runs it. No module assembles all the
+  modules: an application chooses its modules by its dependencies.
 - `demo` (`:demo`, at the top of the repository, not published): the server with all its modules, 6 bundles and pages
   to try them. See its README. `./gradlew :demo:run` starts it on http://localhost:8181. It is outside `modules`,
   because it is an application, not a library: the build does not publish it, the BOM does not name it, and the
@@ -1437,7 +1437,7 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
      certificate chain.
    - `InputSigner` of `rego4k-signing-signer` signs an input on the JVM. The README of the verifier shows the steps for
      another language, with openssl and with `cosign attest-blob`.
-   - Not done: the default server of `modules/server/all` and the demo have no option for the keys of upstreams.
+   - Not done: the demo has no option for the keys of upstreams. `rego4k run --server` has `--upstream-key`.
 
 6. **Done: the demo on a directory of the user's bundles.** `demo <dir>` serves the bundles of `<dir>/bundles/`
    instead of the built-in ones. Each bundle is `rego/` (loose files, which the demo can change) or `bundle.tar.gz`
@@ -1482,8 +1482,8 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
      server. `Bundle.read(path)` now reads a directory or a `.tar.gz` file. A command of decisions or of tree shaking
      reads one bundle with it, so that the names of the files, and thus the hash of the policy, are the names in the
      bundle. The server reads policy files without `-b` with `PolicySources` of `cli/opa`, as OPA's loader does.
-   - Not done: the `main` of `server-all` (`rego4k-server [--without=<module>]...`) is a second command line for the
-     same server. `rego4k run --server` can replace it, and `just server` can use the jar.
+   - Done later: `rego4k run --server` is the only command line of the server. The module `server-all` and its
+     `main` are gone. `just server` builds the jar and runs `rego4k run --server`.
 
 8. **A 48-hour run of fuzzing and mutation testing, on this machine.** The last item: run it only when the other
    items are on `main` and the code has settled. The fuzz gate runs a fixed set of seeds in minutes; this run uses new

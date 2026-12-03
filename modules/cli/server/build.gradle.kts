@@ -4,7 +4,12 @@ plugins { id("library") }
 
 dependencies {
     api(project(":cli-core"))
-    api(project(":server-all"))
+    api(project(":server-core"))
+    implementation(project(":server-policies"))
+    implementation(project(":server-signing"))
+    implementation(project(":server-debugger"))
+    implementation(project(":server-shaking"))
+    implementation(project(":server-docs"))
     implementation(project(":cli-opa"))
     implementation(project(":cli-decision-signing"))
 

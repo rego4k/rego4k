@@ -56,7 +56,7 @@ example with `brew install just`, and run `just` to see the list. Each recipe ru
 just demo              # the demo server with 5 policies and their examples: http://localhost:8181
 just demo-image        # the image of the demo for Heroku, with Jib
 just demo-debugger     # the debugger with its example policy, in your browser
-just server ./bundle   # the default server on a bundle, without signed decisions
+just server ./bundle   # rego4k run --server on a bundle, with the debugger and without signed decisions
 just lsp               # install the language server, and print the path of its start script
 just test-rego ./policies  # the Rego tests of the policies, as `opa test ./policies` runs them
 just check             # ./gradlew check

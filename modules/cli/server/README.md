@@ -17,7 +17,8 @@ rego4k run -s -b bundle/ --signing-key leaf.key --signing-algorithm ES256 --sign
   --upstream-key billing=billing.pub --upstream-algorithm ES256  # signed decisions, which need a signed input
 ```
 
-The command prints the address, and runs until the process stops.
+The command prints the address, and runs until the process stops. `just server <bundle> [<port>]` builds the jar, and
+runs the command on the bundle with `--watch`, the docs, the debugger and tree shaking.
 
 ## The flags of OPA
 
@@ -75,8 +76,12 @@ authentication filter of the application (see [`modules/server`](../../server/RE
 ## Why the module is separate
 
 The command needs the decision server, http4k and the debugger. `rego4k-cli-opa` must stay small, for an application
-that needs only the commands of `opa`. Thus the server command is in its own module, which depends on
-[`rego4k-server-all`](../../server/all/README.md).
+that needs only the commands of `opa`. Thus the server command is in its own module, which depends on the modules of
+the decision server.
+
+This command is the only command line of the decision server. A module is off unless its flag turns it on, so the
+command needs no flag that turns a module off. OPA's REST API is always on, because the command replaces
+`opa run --server`. `--watch` reads the bundles again each second.
 
 ## Tests
 
@@ -91,7 +96,10 @@ that needs only the commands of `opa`. Thus the server command is in its own mod
 ## Dependencies
 
 - [`rego4k-cli-core`](../core/README.md) (`api`): `Command` and `Flags`.
-- [`rego4k-server-all`](../../server/all/README.md) (`api`): all the modules of the decision server.
+- [`rego4k-server-core`](../../server/core/README.md) (`api`): `DecisionServer` and `HostedBundles`.
+- [`rego4k-server-policies`](../../server/policies/README.md), [`rego4k-server-signing`](../../server/signing/README.md),
+  [`rego4k-server-debugger`](../../server/debugger/README.md), [`rego4k-server-shaking`](../../server/shaking/README.md)
+  and [`rego4k-server-docs`](../../server/docs/README.md): the modules of the decision server.
 - [`rego4k-cli-opa`](../opa/README.md): `PolicySources`, the policy files of the paths, as OPA's loader reads them.
 - [`rego4k-cli-decision-signing`](../decision-signing/README.md): `SigningKeyFlags` and `TrustFlags`.
 - The JDK's HTTP server (`com.sun.net.httpserver`), with http4k's `HttpExchangeHandler`. It listens on the host of

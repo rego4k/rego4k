@@ -3,6 +3,13 @@
 # The bundle of the demo with RBAC for an HTTP API.
 demo_bundle := justfile_directory() / "demo/src/main/kotlin/rego4k/demo/bundles/default/rego"
 
+# The directory above the build directories. In the devcontainer, Gradle writes the build directories below its own
+# home (see settings.gradle.kts).
+builds := if env("DEVCONTAINER", "") == "true" { env("GRADLE_USER_HOME", home_directory() / ".gradle") / "builds" + justfile_directory() } else { justfile_directory() }
+
+# The start script of rego4k's command line. `./gradlew :cli-full:cli` writes it.
+rego4k := builds / "modules/cli/full/build/cli/rego4k"
+
 # Show the recipes.
 default:
     @{{just_executable()}} --list
@@ -26,30 +33,23 @@ demo-image tag="rego4k-demo":
 demo-debugger:
     ./gradlew :server-debugger:runExample
 
-# Start the default server on a bundle (a directory or a .tar.gz), without signed decisions.
+# Start the decision server on a bundle (a directory or a .tar.gz) with `rego4k run --server`, without signed
+# decisions. It has OPA's REST API, the docs, the debugger and tree shaking, and it reads the bundle again each second.
+# The path is relative to the directory of the shell. The server listens only on localhost.
 server bundle=demo_bundle port="8181":
-    ./gradlew :server-all:run --args="--without=signing {{join(invocation_directory(), bundle)}} {{port}}"
+    ./gradlew -q :cli-full:cli
+    {{quote(rego4k)}} run --server --addr localhost:{{port}} --watch --with-docs --with-debugger --with-shaking --bundle {{quote(join(invocation_directory(), bundle))}}
 
 # Install the language server for editors, and print the path of its start script.
 lsp:
-    #!/usr/bin/env bash
-    set -euo pipefail
     ./gradlew :server-lsp:installDist
-    # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
-    build="modules/server/lsp/build"
-    if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
-    echo "The start script of the language server: $(cd "$build/install/rego4k-lsp/bin" && pwd)/rego4k-lsp"
+    @echo "The start script of the language server: {{builds / "modules/server/lsp/build/install/rego4k-lsp/bin/rego4k-lsp"}}"
 
 # Build rego4k's command line, the commands of opa with rego4k, and print the path of its start script.
 # Run it as `opa` runs: `rego4k eval -d policies data.authz.allow`, `rego4k fmt -l policies` or `rego4k test policies`.
 cli:
-    #!/usr/bin/env bash
-    set -euo pipefail
     ./gradlew -q :cli-full:cli
-    # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
-    build="modules/cli/full/build"
-    if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
-    echo "The start script of rego4k: $(cd "$build/cli" && pwd)/rego4k"
+    @echo "The start script of rego4k: {{rego4k}}"
 
 # Run the Rego tests of policy files with rego4k, as `opa test` does, for example `just test-rego -v policies`.
 # The paths are relative to the directory of the shell. The exit code is the exit code of `opa test`.
@@ -58,23 +58,16 @@ test-rego +args:
     #!/usr/bin/env bash
     set -euo pipefail
     ./gradlew -q :cli-full:cli
-    # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
-    build="modules/cli/full/build"
-    if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
-    script="$(cd "$build/cli" && pwd)/rego4k"
     cd {{quote(invocation_directory())}}
-    "$script" test "$@"
+    {{quote(rego4k)}} test "$@"
 
 # Write the website rego4k.dev, and serve it on http://localhost:<port> with the file server of the JDK.
 site port="8000":
     #!/usr/bin/env bash
     set -euo pipefail
     ./gradlew :site:site
-    # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
-    build="site/build"
-    if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
     echo "The site: http://localhost:{{port}}"
-    "${JAVA_HOME:+$JAVA_HOME/bin/}java" -m jdk.httpserver -d "$(cd "$build/site" && pwd)" -p {{port}}
+    "${JAVA_HOME:+$JAVA_HOME/bin/}java" -m jdk.httpserver -d {{quote(builds / "site/build/site")}} -p {{port}}
 
 # Run all the checks: the tests, the OPA conformance suite and the checks of the code.
 check:

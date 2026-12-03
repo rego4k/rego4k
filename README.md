@@ -298,7 +298,6 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`modules/server/debugger`](modules/server/debugger/README.md) | `rego4k-server-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :server-debugger:run`. It can also run on the decision server, below a path such as `/debugger`, behind its authentication filter, with the bundles of the server. |
 | [`modules/server/signing`](modules/server/signing/README.md) | `rego4k-server-signing` | The signed decisions of the decision server, with a key and its certificate chain. Each signed decision names the principal that the authentication filter of the application gives. |
 | [`modules/server/shaking`](modules/server/shaking/README.md) | `rego4k-server-shaking` | The dry run of tree shaking for the bundles of the decision server: for a bundle and its entrypoints, the lines that tree shaking keeps, deletes and adds in each file, as JSON (`/v1/shaking`) and as a page in the browser below `/shaking`, with the explorer and the code view of the debugger. |
-| [`modules/server/all`](modules/server/all/README.md) | `rego4k-server-all` | The default decision server: its `main` runs all the modules of the server. |
 | [`modules/bom`](modules/bom/README.md) | `rego4k-bom` | A Maven BOM that names the same version for each module in `modules`. The build makes the list from the modules. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | [`verification/fuzz`](verification/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
@@ -847,7 +846,7 @@ example with `brew install just`, and run `just` to see the list. Each recipe ru
 just demo              # the demo server with 5 policies and their examples: http://localhost:8181
 just demo-image        # the image of the demo for Heroku, with Jib
 just demo-debugger     # the debugger with its example policy, in your browser
-just server ./bundle   # the default server on a bundle, without signed decisions
+just server ./bundle   # rego4k run --server on a bundle, with the debugger and without signed decisions
 just lsp               # install the language server, and print the path of its start script
 just cli               # build rego4k's command line, and print the path of its start script
 just test-rego ./policies  # the Rego tests of the policies, as `opa test ./policies` runs them

@@ -345,11 +345,6 @@ rego4k.server.docs          `ApiDocs`: the module with the page, and a link to t
 └── descriptions            `Description`: the operations, parameters, bodies, responses and schemas of an OpenAPI description
 ```
 
-[`server/all`](server/all/README.md): the default decision server, with all the modules.
-```text
-rego4k.server.all           `main`: the server with the modules that its command line does not turn off
-```
-
 [`http4k-json`](http4k-json/README.md): the values of http4k JSON nodes.
 ```text
 rego4k.http4k               `Json<NODE>.toValue` and `Json<NODE>.fromValue`
