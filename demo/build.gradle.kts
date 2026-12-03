@@ -1,6 +1,6 @@
 // The demo of the decision server: an application with pre-loaded bundles and pages to try them. It is not published,
 // because it is outside `modules`. `./gradlew :demo:run` starts it on http://localhost:8181. `-Pport=<port>` chooses
-// another port.
+// another port, and `--args=<dir>` shows the bundles of a directory.
 
 import com.google.cloud.tools.jib.api.buildplan.ImageFormat
 import com.google.cloud.tools.jib.gradle.JibTask
@@ -77,8 +77,10 @@ tasks.withType<JibTask>().configureEach {
     dependsOn(demoFiles)
 }
 
+// `-Pport=<port>` gives the port. `--args="<dir> --port <port> --host <host>"` gives all the options (see `Options`). Gradle
+// runs the demo in the directory of the module, so give an absolute path of a directory.
 tasks.named<JavaExec>("run") {
-    args(listOfNotNull(findProperty("port")?.toString()))
+    args(findProperty("port")?.let { listOf("--port", it.toString()) }.orEmpty())
 }
 
 dependencies {

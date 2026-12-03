@@ -57,3 +57,9 @@ body.window main { flex: 1; min-height: 0; }
 .decisions #decision code { font: 12px var(--mono); }
 .decisions #decision .status { font-weight: 600; }
 .decisions #decision pre { font: 12px/1.45 var(--mono); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; overflow: auto; margin: 4px 0 12px; }
+
+/* The fields that make a new bundle on the page of the policies, and a new example on the page of the decisions. */
+.page #bundles input, .decisions .new-example input { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+.decisions .new-example { display: flex; gap: 4px; margin: 8px; }
+.decisions .new-example input { flex: 1; min-width: 0; font-size: 12px; }
+.decisions .explorer .status { margin: 4px 8px; font-size: 12px; color: var(--muted); }

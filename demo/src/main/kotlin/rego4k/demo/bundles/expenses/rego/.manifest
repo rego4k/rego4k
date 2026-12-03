@@ -1,0 +1,9 @@
+{
+  "revision": "2026-12-03",
+  "roots": [
+    "expenses"
+  ],
+  "metadata": {
+    "decision": "expenses/approval/decision"
+  }
+}

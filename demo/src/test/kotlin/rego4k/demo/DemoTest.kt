@@ -32,13 +32,13 @@ class DemoTest {
 
     private fun text(id: String) = driver.findElement(By.id(id)).text
 
-    private fun example(bundle: String, name: String) = DemoFiles.file("bundles/$bundle/examples/$name.input.json").readText().trim()
+    private fun example(bundle: String, name: String) = DemoFiles.file("bundles/$bundle/examples/$name.json").readText().trim()
 
     @Test
     fun `the list shows each policy, and a click opens the page of the policy`() {
         driver.get("/")
         assertEquals("Policies - rego4k demo", driver.title)
-        val titles = listOf("RBAC for an HTTP API", "Kubernetes admission", "Data filtering", "Change windows", "Expense approval with http.send", "Order approval with a shared library")
+        val titles = listOf("RBAC for an HTTP API", "Change windows", "Data filtering", "Expense approval with http.send", "Kubernetes admission", "Order approval with a shared library")
         assertEquals(titles, driver.findElements(By.cssSelector("#policies li a")).map { it.text })
         driver.findElement(By.linkText("Kubernetes admission")).click()
         assertEquals("Kubernetes admission", text("title"))
@@ -102,7 +102,7 @@ class DemoTest {
         driver.findElement(By.id("decide")).click()
         assertEquals("/policies/default/decisions?example=carol-deletes-a-user", driver.currentUrl)
         assertEquals("Decisions: RBAC for an HTTP API - rego4k demo", driver.title)
-        assertEquals(example("http-api", "carol-deletes-a-user"), input())
+        assertEquals(example("default", "carol-deletes-a-user"), input())
         assertTrue(driver.findElements(By.cssSelector("#colours-input .tok-string")).isNotEmpty())
     }
 

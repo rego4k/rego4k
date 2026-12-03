@@ -9,6 +9,8 @@ import org.http4k.routing.bind
 import org.http4k.routing.orElse
 import org.http4k.routing.routes
 import rego4k.demo.bundles.DemoBundles
+import rego4k.demo.catalogs.DemoCatalog
+import rego4k.demo.directories.DemoDirectory
 import rego4k.demo.files.DemoFiles
 import rego4k.demo.pages.PAGE_FRAME
 import rego4k.demo.pages.DOCS_FRAME
@@ -25,9 +27,11 @@ import rego4k.signing.verifier.Key
 import rego4k.signing.verifier.Principal
 
 /**
- * The demo: the decision server with all its modules and the bundles of [DemoBundles], and the pages of the policies.
+ * The demo: the decision server with all its modules and the bundles of the [directory], and the pages of the policies.
+ * By default, the directory is the built-in bundles of [DemoBundles], which are read-only.
  * - `GET /` lists the policies, and `GET /policies/{name}` shows a policy with its examples (see [PolicyPages]).
- * - `/debugger/` is the debugger, with the bundles as its catalog and the navigation of the demo around it.
+ * - `/debugger/` is the debugger, with the bundles as its catalog ([DemoCatalog]) and the navigation of the demo around
+ *   it. If the directory is writable, the debugger saves the files of a bundle, and the pages make new bundles.
  * - `/shaking/` is the tree shaking page: what tree shaking does to each file of a bundle, for an entrypoint. It has
  *   the navigation of the demo around it, as the debugger has.
  * - `GET /openapi` shows the OpenAPI descriptions of the server and of the debugger, with the navigation of the demo.
@@ -38,8 +42,11 @@ import rego4k.signing.verifier.Principal
  * The demo authenticates nobody. Each signed decision names the principal [VISITOR]. The signing key is the key of the
  * tests of `rego4k-signing-verifier`, in `keys/`: it is not a secret.
  */
-class Demo : HttpHandler {
-    private val bundles = DemoBundles.hosted()
+class Demo(directory: DemoDirectory = DemoBundles.BUILT_IN) : HttpHandler {
+    private val bundles = DemoBundles.hosted(directory)
+
+    /** The catalog of the pages and the debugger. It writes the files of the [directory] and reloads its bundles. */
+    val catalog = DemoCatalog(directory, bundles)
 
     private val server = DecisionServer(
         Filter { next -> { request -> next(request.with(SignedDecisions.principal of VISITOR)) } },
@@ -47,12 +54,12 @@ class Demo : HttpHandler {
             ApiDocs.module(listOf("/openapi.json", "/debugger/openapi.json"), frame = DOCS_FRAME),
             OpaApi.module(bundles),
             SignedDecisions.module(bundles, SigningKey("rego4k-demo", Key(key("demo.key"), SignatureAlgorithm.ES256), key("demo-chain.pem"))),
-            DebuggerModule.module(bundles, "/debugger", PAGE_FRAME),
+            DebuggerModule.module(bundles, "/debugger", PAGE_FRAME, catalog),
             TreeShaking.module(bundles, "/shaking", PAGE_FRAME),
         ),
     )
 
-    private val routes = routes(PolicyPages(bundles, server).routes, orElse bind server)
+    private val routes = routes(PolicyPages(directory, catalog, bundles, server).routes, orElse bind server)
 
     override fun invoke(request: Request): Response = routes(request)
 }

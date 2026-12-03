@@ -11,7 +11,8 @@ import java.io.File
  * does not read the source tree.
  */
 object DemoFiles {
-    private val directory = File(System.getProperty("rego4k.demo.files") ?: "src/main/kotlin/rego4k/demo")
+    /** The directory of the files. Its directory `bundles/` holds the built-in bundles. */
+    val directory = File(System.getProperty("rego4k.demo.files") ?: "src/main/kotlin/rego4k/demo")
 
     /** The file at [path] in the directory of the files, for example `pages/demo.css`. */
     fun file(path: String): File = directory.resolve(path)

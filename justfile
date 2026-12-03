@@ -1,15 +1,17 @@
 # The commands that we use most. Run `just` to see the list. Each recipe runs ./gradlew in the root of the repository.
 
 # The bundle of the demo with RBAC for an HTTP API.
-demo_bundle := justfile_directory() / "demo/src/main/kotlin/rego4k/demo/bundles/http-api"
+demo_bundle := justfile_directory() / "demo/src/main/kotlin/rego4k/demo/bundles/default/rego"
 
 # Show the recipes.
 default:
     @{{just_executable()}} --list
 
-# Start the demo server with its bundles and pages, and print its URL (default port 8181).
-demo port="8181":
-    ./gradlew :demo:run -Pport={{port}}
+# Start the demo server and print its URL (default port 8181). Without a directory, the demo shows its built-in
+# bundles. With a directory, for example `just demo policies`, it shows the bundles in `<dir>/bundles/`, and its pages
+# can change them. Then it listens only on localhost. The path is relative to the directory of the shell.
+demo dir="" port="8181":
+    ./gradlew :demo:run --args="{{ if dir == "" { "" } else { quote(join(invocation_directory(), dir)) } }} --port {{port}}"
 
 # Build the image of the demo for Heroku with Jib. With Docker, Jib gives the image to Docker: run it with
 # `docker run --rm -p 8181:8181 rego4k-demo`. Without Docker, Jib writes `jib-image.tar` to the build directory of

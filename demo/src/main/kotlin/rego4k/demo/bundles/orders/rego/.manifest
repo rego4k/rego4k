@@ -1,0 +1,10 @@
+{
+  "revision": "2026-12-03",
+  "roots": [
+    "orders",
+    "lib"
+  ],
+  "metadata": {
+    "decision": "orders/approval/decision"
+  }
+}

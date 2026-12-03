@@ -4,7 +4,11 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.caches.RegoCache
+import rego4k.demo.directories.BundleDirectory
+import rego4k.demo.directories.DemoDirectory
+import rego4k.demo.directories.DirectoryException
 import rego4k.demo.files.DemoFiles
+import rego4k.errors.RegoException
 import rego4k.httpsend.httpSend
 import rego4k.impure.impure
 import rego4k.provided.provided
@@ -14,9 +18,9 @@ import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 
 /**
- * The bundles of the demo. Each bundle is a directory next to this file, with its modules, its data files, its example
- * inputs (`examples/<name>.input.json`) and a `.manifest` with the [DemoMetadata]:
- * - `http-api`: RBAC for an HTTP API. It is the default bundle, so it also has the paths of OPA's API, for example
+ * The bundles of the demo: the built-in bundles, or the bundles of a directory of the user. The built-in bundles are in
+ * the directory `bundles/` next to this file, in the layout of a [DemoDirectory]:
+ * - `default`: RBAC for an HTTP API. It is the default bundle, so it also has the paths of OPA's API, for example
  *   `POST /v1/data/httpapi/authz/decision`.
  * - `kubernetes`: a validating admission webhook for pods.
  * - `documents`: a policy that filters the documents that a user can read.
@@ -25,16 +29,28 @@ import rego4k.yaml.yaml
  * - `orders`: a policy that uses a few rules of a shared library. Tree shaking removes the other rules.
  */
 object DemoBundles {
-    /**
-     * The bundles, with OPA's builtins and an `http.send` that sends each request to the [StaffDirectory]. One `Rego`
-     * with a `RegoCache` compiles the bundles and the modules of the debugger.
-     */
-    fun hosted(): HostedBundles = HostedBundles(
-        Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml + Builtins.httpSend(StaffDirectory), cache = RegoCache()),
-        { read("http-api") },
-        listOf("kubernetes", "documents", "change-windows", "expenses", "orders").associate { BundleName(it) to { read(it) } },
-    )
+    /** The built-in bundles. The pages cannot change them. */
+    val BUILT_IN: DemoDirectory get() = DemoDirectory(DemoFiles.directory.toPath(), writable = false)
 
-    /** The bundle in the directory [name], next to this file. */
-    private fun read(name: String): Bundle = Bundle.read(DemoFiles.file("bundles/$name").toPath())
+    /**
+     * The bundles of the [directory], with OPA's builtins and an `http.send` that sends each request to the
+     * [StaffDirectory]. One `Rego` with a `RegoCache` compiles the bundles and the modules of the debugger. The bundle
+     * `default` is the default bundle. If the directory has no bundle `default`, the default bundle is empty. If a
+     * bundle cannot be read or compiled, this function throws a [DirectoryException] that names its directory.
+     */
+    fun hosted(directory: DemoDirectory): HostedBundles {
+        val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml + Builtins.httpSend(StaffDirectory), cache = RegoCache())
+        val all = directory.bundles()
+        val (defaults, others) = all.partition { BundleName(it.name) == HostedBundles.DEFAULT }
+        val hosted = named(defaults) { HostedBundles(rego, { directory.bundle(HostedBundles.DEFAULT.value)?.bundle() ?: Bundle() }) }
+        for (bundle in others) named(listOf(bundle)) { hosted.host(BundleName(bundle.name), bundle::bundle) }
+        return hosted
+    }
+
+    /** The result of [host], with the path of the bundle in the message of an error of the compiler. */
+    private fun <T> named(bundles: List<BundleDirectory>, host: () -> T): T = try {
+        host()
+    } catch (e: RegoException) {
+        throw DirectoryException("${bundles.joinToString { it.path.toString() }}: ${e.message}")
+    }
 }

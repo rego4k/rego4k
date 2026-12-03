@@ -1,0 +1,9 @@
+{
+  "revision": "2026-12-03",
+  "roots": [
+    "httpapi"
+  ],
+  "metadata": {
+    "decision": "httpapi/authz/decision"
+  }
+}

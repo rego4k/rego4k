@@ -8,6 +8,7 @@ import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.h3
 import kotlinx.html.id
+import kotlinx.html.input
 import kotlinx.html.li
 import kotlinx.html.nav
 import kotlinx.html.p
@@ -27,27 +28,62 @@ import rego4k.optins.Rego4kVolatile
 // The HTML of the pages of the policies. A button sends a Datastar `@post`, and the response replaces an element of the
 // page that has the same id.
 
-/** The page with the list of the [policies]. A click on a policy opens its page. */
-internal fun policyList(policies: List<DemoPolicy>): String = document("Policies", "page") {
+/**
+ * The page with the list of the [policies] and the [errors] of the bundles that the demo cannot read. A click on a
+ * policy opens its page. If the directory is [writable], the page can make a new bundle.
+ */
+internal fun policyList(policies: List<DemoPolicy>, errors: List<String>, writable: Boolean): String = document("Policies", "page") {
     h1 { +"Policies" }
     p {
         +"The demo server hosts these bundles. Each bundle has example inputs. Open a policy to see its files, "
         +"ask the decision server for its decision, or step through it in the debugger."
     }
-    ul("policies") {
-        id = "policies"
-        for (policy in policies) {
-            li {
-                a(policy.path) { +policy.metadata.title }
-                p { +policy.metadata.description }
-                p("facts") { +"Bundle "; code { +policy.name }; +", decision "; code { +policy.metadata.query } }
+    bundles(policies, errors, writable, null)
+}
+
+/**
+ * The element `bundles`: the [policies], the [errors] of the bundles that the demo cannot read, and if the directory is
+ * [writable], a form that makes a new bundle, with the [status] of the last try.
+ */
+internal fun FlowContent.bundles(policies: List<DemoPolicy>, errors: List<String>, writable: Boolean, status: String?) {
+    section {
+        id = "bundles"
+        ul("policies") {
+            id = "policies"
+            for (policy in policies) {
+                li {
+                    a(policy.path) { +policy.metadata.title }
+                    p { +policy.metadata.description }
+                    p("facts") { +"Bundle "; code { +policy.name }; +", decision "; code { +policy.metadata.query } }
+                }
             }
+        }
+        for (error in errors) p("text-error") { +error }
+        if (writable) {
+            h2 { +"New bundle" }
+            p("actions") {
+                attributes["data-signals"] = """{"$NEW_BUNDLE": ""}"""
+                input {
+                    id = "new-bundle"
+                    placeholder = "name, for example payments"
+                    attributes["data-bind"] = NEW_BUNDLE
+                }
+                button {
+                    id = "create-bundle"
+                    attributes["data-on:click"] = "@post('/policies')"
+                    +"Create"
+                }
+            }
+            status?.let { p("status") { id = "bundle-status"; +it } }
         }
     }
 }
 
-/** The page of the [policy], with the [example] chosen. */
-internal fun policyPage(policy: DemoPolicy, example: SourceFile): String = document(policy.metadata.title, "page") {
+/** The signal of the name of a new bundle on the page of the policies. */
+internal const val NEW_BUNDLE = "newBundle"
+
+/** The page of the [policy], with the [example] chosen, or null if the policy has no examples. */
+internal fun policyPage(policy: DemoPolicy, example: SourceFile?): String = document(policy.metadata.title, "page") {
     h1 {
         id = "title"
         +policy.metadata.title
@@ -59,7 +95,7 @@ internal fun policyPage(policy: DemoPolicy, example: SourceFile): String = docum
         +", decision "; code { +policy.metadata.query }
     }
     h2 { +"Examples" }
-    example(policy, example)
+    if (example == null) p { id = "example"; +"The bundle has no example inputs." } else example(policy, example)
     h2 { +"Files" }
     p("actions") {
         a(policy.shakingUrl, classes = "button") {
@@ -67,7 +103,7 @@ internal fun policyPage(policy: DemoPolicy, example: SourceFile): String = docum
             +"Show tree shaking for the decision"
         }
     }
-    files(policy, policy.firstModule)
+    policy.firstFile?.let { files(policy, it) }
 }
 
 /**

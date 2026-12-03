@@ -6,17 +6,18 @@ import java.net.URLEncoder
 
 /**
  * A bundle of the demo as its pages show it: its [name], the [revision] of its manifest, its [metadata], and its
- * [files] from the catalog of the debugger: the modules, the data files as JSON and the example inputs.
+ * [files] from the catalog of the debugger: the modules, the data files as JSON and the example inputs. If the bundle
+ * is [writable], the page of the decisions can save an input as a new example.
  */
-internal class DemoPolicy(val name: String, val revision: String?, val metadata: DemoMetadata, val files: List<SourceFile>) {
+internal class DemoPolicy(val name: String, val revision: String?, val metadata: DemoMetadata, val files: List<SourceFile>, val writable: Boolean) {
     /** The example inputs in the order of their names, for example `examples/alice-reads-a-report.input.json`. */
     val examples: List<SourceFile> get() = files.filter { it.isExample }.sortedBy { it.exampleName }
 
     /** The example input with the [name], for example `alice-reads-a-report`, or null if the bundle has no such example. */
     fun example(name: String): SourceFile? = examples.firstOrNull { it.exampleName == name }
 
-    /** The first Rego module of the bundle. The page of the policy shows it first. */
-    val firstModule: SourceFile get() = files.first { it.isModule }
+    /** The first Rego module of the bundle, or else its first file, or null if it has no files. The page of the policy shows it first. */
+    val firstFile: SourceFile? get() = files.firstOrNull { it.isModule } ?: files.firstOrNull()
 
     /** The file with the path [name], for example `kubernetes/data.json`, or null if the bundle has no such file. */
     fun file(name: String): SourceFile? = files.firstOrNull { it.name == name }
@@ -32,6 +33,9 @@ internal class DemoPolicy(val name: String, val revision: String?, val metadata:
 
     /** The URL of the page of the decisions with the input of the [example], for example `/policies/kubernetes/decisions?example=compliant-pod`. */
     fun decisionsUrl(example: SourceFile): String = "$decisionsPath?example=${encode(example.exampleName)}"
+
+    /** The path of the action that saves the input of the page of the decisions as a new example. */
+    val newExamplePath: String get() = "$decisionsPath/examples"
 
     /** The path of the action that copies the [example] into the input of the page of the decisions. */
     fun examplePath(example: SourceFile): String = "$decisionsPath/examples/${example.exampleName}"

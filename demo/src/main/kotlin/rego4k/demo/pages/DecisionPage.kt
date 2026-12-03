@@ -8,6 +8,7 @@ import kotlinx.html.a
 import kotlinx.html.button
 import kotlinx.html.code
 import kotlinx.html.div
+import kotlinx.html.div
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
@@ -38,18 +39,19 @@ import rego4k.optins.Rego4kVolatile
  */
 internal fun decisionPage(policy: DemoPolicy, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions") {
     attributes["data-signals"] = inputSignal(input.text)
-    decisions(policy, input, emptyList())
+    decisions(policy, input, emptyList(), null)
 }
 
 /**
  * The element `decisions`, an IDE in three columns:
  * - the examples of the [policy] in the explorer of the debugger (a click copies an example into the input), the paths
- *   of the decision, and a link that opens the debugger with the input;
+ *   of the decision, and a link that opens the debugger with the input. If the bundle is writable, a form saves the
+ *   input as a new example, with the [status] of the last save;
  * - the [input] in the JSON editor of the debugger, and the button that asks for the decision;
  * - the [calls] of the decision (see [decision]).
  */
 @OptIn(Rego4kVolatile::class)
-internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls: List<Decisions.Call>) {
+internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls: List<Decisions.Call>, status: String?) {
     div("ide") {
         id = "decisions"
         nav("explorer") {
@@ -60,6 +62,7 @@ internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls:
             h2 { +"Examples" }
             val examples = policy.examples
             with(COMPONENTS) { explorer(Explorer(explorerRows(examples, -1, emptySet(), emptySet(), { Action(policy.examplePath(examples[it])) }) { null }, null, null)) }
+            if (policy.writable) newExample(policy, status)
             h2 { +"Decision" }
             p { code { +policy.dataPath } }
             p { code { +policy.signedPath } }
@@ -103,6 +106,31 @@ private fun FlowContent.debuggerLink(policy: DemoPolicy, input: String) {
         }
     }
 }
+
+/**
+ * The field and the button that save the input as a new example of the [policy], `examples/<name>.json`, with the
+ * [status] of the last save. The name is in the signal [NEW_EXAMPLE].
+ */
+private fun FlowContent.newExample(policy: DemoPolicy, status: String?) {
+    div("new-example") {
+        attributes["data-signals"] = """{"$NEW_EXAMPLE": ""}"""
+        input {
+            id = "new-example"
+            placeholder = "name of a new example"
+            attributes["data-bind"] = NEW_EXAMPLE
+        }
+        button {
+            id = "save-example"
+            title = "Save the input as a new example"
+            on(Action(policy.newExamplePath))
+            +"Save as example"
+        }
+    }
+    status?.let { p("status") { id = "example-status"; +it } }
+}
+
+/** The signal of the name of a new example on the page of the decisions. */
+internal const val NEW_EXAMPLE = "newExample"
 
 /** The key that asks for the decision, as the key that starts a replay in the debugger. */
 internal val DECIDE_KEY = Key("Enter", ctrl = true)
