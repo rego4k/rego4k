@@ -38,15 +38,19 @@ jobs:
       - name: Test the demo and install its distribution
         run: ./gradlew :demo:test :demo:installDist
 
-      - name: Build the image
-        run: docker build --file demo/Dockerfile --tag "$IMAGE" demo/build/install/rego4k-demo
-
-      - name: Push the image to the registry of Heroku
+      # The registry of Heroku accepts only a Docker v2 manifest of one image. BuildKit adds an attestation of provenance
+      # by default, which makes an OCI index that the registry refuses ("error from registry: unsupported"). Thus the
+      # build has no attestations, one platform and the media types of Docker. The metadata file gives the digest of the
+      # configuration of the image, which the release needs.
+      - name: Build the image and push it to the registry of Heroku
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
         run: |
           echo "$HEROKU_API_KEY" | docker login --username=_ --password-stdin registry.heroku.com
-          docker push "$IMAGE"
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --output "type=image,name=$IMAGE,push=true,oci-mediatypes=false" \
+            --metadata-file image.json \
+            --file demo/Dockerfile demo/build/install/rego4k-demo
 
       # The Platform API releases the image that the registry holds: the formation `web` gets the ID of the image.
       - name: Release the image
@@ -54,7 +58,8 @@ jobs:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
           HEROKU_APP: ${{ vars.HEROKU_APP }}
         run: |
-          image_id=$(docker inspect "$IMAGE" --format '{{.Id}}')
+          image_id=$(jq -r '."containerimage.config.digest"' image.json)
+          echo "The ID of the image: $image_id"
           curl --fail-with-body --silent --show-error -X PATCH "https://api.heroku.com/apps/$HEROKU_APP/formation" \
             -H "Authorization: Bearer $HEROKU_API_KEY" \
             -H "Accept: application/vnd.heroku+json; version=3.docker-releases" \
