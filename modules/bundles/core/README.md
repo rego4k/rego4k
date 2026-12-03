@@ -29,7 +29,7 @@ A bundle can have example inputs: files `<name>.input.json` in a directory `exam
 holds them, and the [policy debugger](../../server-debugger/README.md) offers them as inputs.
 
 A bundle can have `policy.wasm` files, as `opa build -t wasm` writes them. rego4k does not run them, but it keeps them,
-and it checks the `wasm` entries of the manifest as OPA does.
+and it checks the `wasm` entries of the manifest as OPA does. By default, tree shaking does not keep them: see [Wasm modules](#wasm-modules).
 
 YAML data files and `# METADATA` blocks need the `yaml.unmarshal` builtin. See [`rego4k-builtins-yaml`](../../builtins/yaml/README.md).
 With `Rego(builtins, parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS))`, the `# METADATA` blocks stay comments and need no builtin.
@@ -60,6 +60,36 @@ The list is for the entrypoints. If a query calls a builtin itself, for example 
 A test in `rego4k-builtins-stdlib-impure` (`ShakenBuiltinsConformanceTest`) shakes each case of OPA's conformance suite, and
 compares the results with all the builtins and with only the listed builtins.
 
+### Wasm modules
+
+A wasm module is a `policy.wasm` file that `opa build -t wasm` compiles from all the Rego of a bundle. rego4k cannot
+compile Rego to WebAssembly, so it cannot shake a wasm module. Also, OPA rejects a bundle whose manifest names a wasm
+module that the bundle does not have. Thus the parameter `wasm` of `Bundle.shake` has two options:
+
+| Option | The shaken bundle | Its hash depends on |
+|---|---|---|
+| `WasmModules.DROP` (the default) | It has no wasm modules and no `wasm` entries in its manifest. It is a plain Rego bundle. | The reachable Rego and data, and the manifest. |
+| `WasmModules.rebuiltBy(opa)`, in [`rego4k-opa-core`](../../opa/core/README.md) | An `Opa` compiles the shaken Rego for the entrypoints. The shaken bundle gets the new wasm modules and their `wasm` entries. The other entries of the manifest do not change. | The same, and the version of OPA. |
+
+```kotlin
+val plain = bundle.shake(rego, "authz/allow").bundle
+val withWasm = bundle.shake(rego, "authz/allow", wasm = WasmModules.rebuiltBy(Opa.cli())).bundle
+```
+
+The default is `DROP`, so that a shaken bundle depends only on the reachable Rego and data, and tree shaking needs no
+OPA. If a bundle has no wasm modules, `Bundle.shake` does not use the option. To remove the wasm entries, `DROP` writes
+the JSON of the manifest again, with the keys in order. If the manifest has no `wasm` member, it keeps its bytes.
+
+`opa build -t wasm` removes the rules of each entrypoint from the Rego of its bundle, because the wasm module holds
+them. Thus such a bundle has no Rego for a wasm entrypoint, and `Bundle.shake` throws a `BundleException` for that
+entrypoint. Shake the bundle before `opa build -t wasm`, or shake a bundle that has the Rego and the wasm modules. To get
+a bundle as `opa build -t wasm` writes it, give the shaken bundle to `Opa.buildWasm`:
+
+```kotlin
+val shaken = bundle.shake(rego, "authz/allow").bundle
+val forOpa = Opa.cli().buildWasm(shaken, listOf("authz/allow"))
+```
+
 ## Gaps
 
 - **v0 Rego.** A bundle with `rego_version: 0` causes a `BundleException`. rego4k reads only Rego v1.
@@ -76,10 +106,6 @@ compares the results with all the builtins and with only the listed builtins.
 
   For example, OPA reports a module outside the roots before a bad `wasm` entry. `Bundle.read` reports the `wasm` entry,
   because it does not parse modules. The parser needs the builtins of a `Rego`, and `Bundle.read` has no `Rego`.
-- **Wasm modules in tree shaking.** A shaken bundle keeps each `policy.wasm` with no change. rego4k does not compile Rego
-  to WebAssembly, so it cannot make a smaller wasm module. Also, the manifest of the shaken bundle names each wasm module,
-  and OPA rejects a bundle without the wasm modules that its manifest names. Thus the hash of a shaken bundle changes
-  when a `policy.wasm` changes, also if the change has no effect on the entrypoints.
 
 ## Why it is a separate module
 

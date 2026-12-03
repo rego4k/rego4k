@@ -4,7 +4,7 @@ The modules of the rego4k library. Each directory with a `build.gradle.kts` is o
 `rego4k-<path>`, with `-` between the parts of its path. The exception is [`server/demo`](server/demo/README.md):
 it has `published=false` in its `gradle.properties`, because it is an application to try the server, not a library. The modules that check the library (the fuzz gate, the
 benchmark, mutation testing) are in `verification/`, not here. The directories [`builtins`](builtins/README.md),
-[`bundles`](bundles/README.md), [`signing`](signing/README.md) and [`server`](server/README.md) are groups of
+[`bundles`](bundles/README.md), [`opa`](opa/README.md), [`signing`](signing/README.md) and [`server`](server/README.md) are groups of
 modules. Their READMEs tell why the modules of the group are separate. The module [`bom`](bom/README.md) is a Maven
 BOM. It has no code, and it names the version of each module.
 
@@ -191,6 +191,16 @@ rego4k.bundles.signing      `SignedBundle.read` and `Bundle.writeSigned`: verify
 ├── jwt                     OPA's default signer and verifier: one JWT in `.signatures.json`
 ├── config                  The options of OPA: `SigningConfig`, `VerificationConfig`, keys and plugins
 └── files                   The digest of each file, the hash algorithms and the patterns of `exclude_files`
+```
+
+[`opa/core`](opa/core/README.md): the `Opa` interface: the operations that rego4k asks of OPA.
+```text
+rego4k.opa                  `Opa`, `OpaException`, and `WasmModules.rebuiltBy`: new wasm modules for a shaken bundle
+```
+
+[`opa/command-line`](opa/command-line/README.md): the `Opa` that runs the `opa` binary.
+```text
+rego4k.opa.commandline      `Opa.cli()` and `CommandLineOpa`: `opa build -t wasm` in a temporary directory
 ```
 
 [`signing/utils`](signing/utils/README.md): the cryptography that bundle signing and decision signing share.

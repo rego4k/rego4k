@@ -413,9 +413,20 @@ The modules are:
     - `modules/` makes the shaken modules. `ShakenModule.kt` keeps the source text of each reachable rule (with the spans), its
       comments, and the imports that it uses. `MetadataBlocksInBodies.kt` and `MetadataChains.kt` keep the `# METADATA` blocks that the kept rules need.
     - `datafiles/` makes the shaken data files. They keep only the reachable data.
+    - `WasmModules.kt`: the option `wasm` of `Bundle.shake`. `WasmModules.DROP` (the default) removes the wasm modules and the
+      `wasm` entries of the manifest. `WasmModules.rebuiltBy(opa)` (in `rego4k-opa-core`) gives new wasm modules that OPA builds
+      from the shaken Rego. If the bundle has no wasm modules, `Bundle.shake` does not use the option.
+    - `opa build -t wasm` removes the rules of each entrypoint from the Rego of its bundle. Thus `Bundle.shake` throws a
+      `BundleException` for a wasm entrypoint with no rules.
   - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
     A golden test fixes the hash of one bundle, because users keep these hashes.
+- `modules/opa/core` (`rego4k-opa-core`): the `Opa` interface, with one operation, `buildWasm(bundle, entrypoints)`.
+  `modules/opa/command-line` (`rego4k-opa-command-line`) gives `Opa.cli(binary = "opa")`. It runs
+  `opa build -b -t wasm` with `ProcessBuilder`, in a temporary directory, on `in.tar.gz`. `opa build -t wasm` writes the
+  path of each module into the wasm module, so the paths must not hold the name of the temporary directory. Then the
+  result has the same bytes for the same bundle and the same version of OPA. `CommandLineOpaTest` needs `OPA_BIN` or
+  `.bench-tools/opa`.
 - `modules/formatter` (`rego4k-formatter`): `Formatter.format(source)`, a port of OPA's `v1/format/format.go`. See its README.
   - The output is the output of `opa fmt` of OPA 1.23.0, byte for byte. `OpaFormatTest` compares the two on the modules
     of the conformance suite and on a mutation of the layout of each module. It needs `OPA_BIN` or `.bench-tools/opa`.
