@@ -182,13 +182,20 @@ import rego4k.optins.Rego4kVolatile
         parser.parse(input)?.let { Output(it.payload.at(location(input.offset, it.nextInput.offset)), it.nextInput) }
     }
 
-    /** The offset of [location] in the source text. */
-    fun offset(location: Location): Int = lineStarts[location.row - 1] + location.col - 1
+    /** True if the source has a character outside the Basic Multilingual Plane. Then a column is not a count of chars. */
+    private val surrogates: Boolean by lazy { source.any(Char::isSurrogate) }
 
+    /** The offset of [location] in the source text. */
+    fun offset(location: Location): Int = lineStarts[location.row - 1].let { start ->
+        if (surrogates) src.offsetByCodePoints(start, location.col - 1) else start + location.col - 1
+    }
+
+    /** The location of [offset]. As in OPA, the column counts the code points (runes) of the row, not the chars. */
     fun location(offset: Int): Location {
         var idx = lineStarts.binarySearch(offset)
         if (idx < 0) idx = -idx - 2
-        return Location(file, idx + 1, offset - lineStarts[idx] + 1)
+        val start = lineStarts[idx]
+        return Location(file, idx + 1, (if (surrogates) src.codePointCount(start, offset) else offset - start) + 1)
     }
 
     /** Records a failure at [input] for the error message, and returns no output. */
