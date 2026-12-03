@@ -37,7 +37,7 @@ class DebuggerFrame(val page: HTML.(debugger: DebuggerElements) -> Unit) {
                 title("rego4k debugger")
                 debugger.head(this)
             }
-            body { debugger.content(this) }
+            body(classes = "debugger") { debugger.content(this) }
         }
     }
 }
