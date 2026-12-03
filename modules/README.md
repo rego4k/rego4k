@@ -33,7 +33,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile` and `RegoFi
 │   │   └── indexes         OPA's rule index: a trie that selects the candidate rules for the input
 │   │       └── conditions  The conditions of the rule index: equalities, memberships, globs, `and` and `or`
 │   ├── documents           The base and virtual documents of `data`, the walk of refs and the lazy `with` values
-│   ├── analysis            The analysis of terms without an evaluation: their constant values
+│   ├── analysis            The analysis of terms without an evaluation: their constant values and their order of evaluation
 │   ├── contexts            The context of an evaluation: bindings, caches, `with` overrides and the query state
 │   └── tracers             `Tracer` and `TraceEvent`: each step of an evaluation, as OPA's trace shows it
 │       └── explanations    `Explanation`: OPA's forms of a trace (`--explain`), in OPA's text with locations

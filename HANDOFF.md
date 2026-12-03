@@ -810,6 +810,8 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     - `With.kt`: `with` modifiers.
     - `Terms.kt`: terms, comprehensions and template strings.
     - `analysis/ConstantValues.kt`: the values of terms that need no evaluation (`knownValue`, `constantValue`).
+    - `analysis/EvaluationOrder.kt`: the terms that can be evaluated now (`canEval`), and the terms that need a nested
+      call (`hasNestedCall`, `readsRules`).
     - `documents/Refs.kt`: refs, and the walk of a data ref along the rule tree and the base data (OPA's `evalTree`).
     - `documents/Documents.kt`: the whole data document at a path, with the base data and the `with` overrides.
     - `documents/VirtualDocuments.kt`: the whole document that the rules make at a path.

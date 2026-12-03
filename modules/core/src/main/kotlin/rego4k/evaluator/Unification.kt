@@ -1,25 +1,18 @@
 package rego4k.evaluator
 
 import rego4k.ast.traversals.cyclicParts
-import rego4k.ast.traversals.refPathVars
 import rego4k.ast.terms.*
 import rego4k.errors.RegoException
 import rego4k.values.*
-import rego4k.ast.traversals.evaluable
 import rego4k.ast.traversals.terms
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
+import rego4k.evaluator.analysis.canEval
+import rego4k.evaluator.analysis.evaluatesInLoop
 import rego4k.trampolines.checkpoint
 import rego4k.optins.Rego4kVolatile
 
 // Unification of terms with terms and with values: `=`, `:=`, function args, and patterns in refs and `some ... in`.
-
-/**
- * Returns true if [t] can be evaluated to values now, with the vars that are bound in [env]. The compiler orders the
- * bodies with the same rule ([rego4k.ast.traversals.evaluable]). A comprehension can always be evaluated:
- * the compiler made sure that its vars are bound or local.
- */
-@Rego4kVolatile fun canEval(t: Term, env: Env): Boolean = evaluable(t, env::isBound) { true }
 
 /**
  * Unifies the terms [a] and [b], and calls [k] for each way that they become equal.
@@ -121,13 +114,6 @@ private suspend fun Evaluation.unifyPairsInOrder(pairs: List<Pair<Term, Term>>, 
 
 /** A constant, or a var that is not `input` or `data`. It matches a value in at most one way. See [matchSimple]. */
 @Rego4kVolatile fun isSimplePattern(t: Term) = t is Scalar || (t is Var && t.name != "input" && t.name != "data")
-
-/**
- * True if a loop can evaluate [t]: the evaluation of [t] binds no var (each var in a ref path of [t] is bound), and
- * does not read rules. A term that reads rules continues the evaluation at the first value of the rules, as in OPA
- * (see [readsRules]).
- */
-@Rego4kVolatile fun evaluatesInLoop(t: Term, env: Env) = refPathVars(t).all { env.isBound(it) } && !readsRules(t)
 
 /** Matches the simple pattern [t] against [v]. Binds [t] if it is an unbound var. Returns false if they do not match. */
 @Rego4kVolatile fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {

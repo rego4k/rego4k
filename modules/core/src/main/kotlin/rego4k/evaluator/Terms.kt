@@ -13,11 +13,13 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.analysis.groundValue
 import rego4k.evaluator.analysis.knownValue
+import rego4k.evaluator.analysis.canEval
+import rego4k.evaluator.analysis.hasNestedCall
+import rego4k.evaluator.analysis.readsRules
 import rego4k.trampolines.checkpoint
 import rego4k.evaluator.documents.evalRef
 import rego4k.evaluator.documents.evalRootRef
 import rego4k.parser.body
-import rego4k.ast.traversals.walk
 import rego4k.optins.Rego4kVolatile
 
 // Terms: variables, collections, comprehensions, template strings and lists of terms.
@@ -197,46 +199,4 @@ private suspend fun Evaluation.evalTerms(terms: List<Term>, ctx: Ctx, env: Env, 
         }
     }
     return evalRemaining(terms.size)
-}
-
-/** Returns true if [t] has a call or a template string outside a comprehension. OPA makes a template string a call. */
-private fun hasNestedCall(t: Term): Boolean {
-    walk(t) { part ->
-        when (part) {
-            is Call, is TemplateString -> return true
-            is Ref -> listOf(part.head) + part.path
-            is ArrayTerm -> part.items
-            is SetTerm -> part.items
-            is ObjectTerm -> part.entries.flatMap { it.toList() }
-            is Var, is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr -> emptyList()
-        }
-    }
-    return false
-}
-
-/**
- * Returns true if the evaluation of [t] can evaluate rules: [t] has a ref into `data` or a call of a user function,
- * outside a comprehension. OPA continues the evaluation at the first value of complete rules and functions, before it
- * evaluates their other solutions. Thus the errors of the continuation come before a conflict of the rules.
- *
- * ```rego
- * [data.example.r, 1]       # true
- * count(input.xs)           # false
- * [x | x := data.p.r]       # false: OPA evaluates a comprehension in full before it continues
- * ```
- */
-@Rego4kVolatile fun readsRules(t: Term): Boolean {
-    walk(t) { part ->
-        when (part) {
-            is Var -> if (part.name == "data") return true else emptyList()
-            is Ref -> listOf(part.head) + part.path
-            is Call -> if (part.opName.startsWith("data.")) return true else part.args
-            is ArrayTerm -> part.items
-            is SetTerm -> part.items
-            is ObjectTerm -> part.entries.flatMap { it.toList() }
-            is TemplateString -> part.parts.filterIsInstance<Term>()
-            is Scalar, is ArrayCompr, is SetCompr, is ObjectCompr -> emptyList()
-        }
-    }
-    return false
 }
