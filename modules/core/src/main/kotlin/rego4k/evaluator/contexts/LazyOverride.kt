@@ -2,6 +2,7 @@ package rego4k.evaluator.contexts
 
 import rego4k.ast.terms.Term
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A `with` value that the evaluator evaluates only when a ref reads its target, as OPA does in a nested body of a query.
@@ -12,4 +13,4 @@ import rego4k.values.Value
  * x := [1 | true with input as data.nope]     # [1]: no ref reads the input, so data.nope is not evaluated
  * ```
  */
-internal class LazyOverride(val root: String, val path: List<Value>, val term: Term, val env: Env)
+@Rego4kVolatile class LazyOverride(val root: String, val path: List<Value>, val term: Term, val env: Env)

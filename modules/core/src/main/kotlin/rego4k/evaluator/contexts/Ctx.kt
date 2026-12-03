@@ -2,6 +2,7 @@ package rego4k.evaluator.contexts
 
 import rego4k.compiler.compiled.RuleNode
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The evaluation context: the documents that a query sees, and the caches of the values that it computed from them.
@@ -22,7 +23,7 @@ import rego4k.values.Value
  * }
  * ```
  */
-internal class Ctx(
+@Rego4kVolatile class Ctx(
     input: Value?,
     dataOverrides: List<Pair<List<Value>, Value>>,
     /** The `with` overrides of functions and builtins, by function name, for example `count` or `data.example.check`. */

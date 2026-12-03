@@ -1,10 +1,12 @@
 package rego4k.compiler.resolution
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * The local names of a body, and of the bodies that enclose it ([parent]). Each local maps to its unique name.
  * A rule body or a query has no parent. Comprehensions, `every` bodies, blocks and `and`/`or` operands are nested scopes.
  */
-internal class Scope(val parent: Scope?) {
+@Rego4kVolatile class Scope(val parent: Scope?) {
     private val names = HashMap<String, String>()
 
     /** The unique names of the locals of this scope: the values of [names]. */
@@ -32,7 +34,7 @@ internal class Scope(val parent: Scope?) {
 }
 
 /** The counter for the unique names that the compiler makes: `x$1`, `$head2`, ... One counter serves a whole compile. */
-internal class UniqueNames {
+@Rego4kVolatile class UniqueNames {
     private var next = 0
     fun next() = next++
 }

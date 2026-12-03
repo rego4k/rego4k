@@ -20,13 +20,14 @@ import rego4k.values.Num
 import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.trampolines.checkpoint
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Examines the refs of one expression (`refChecker` in OPA): each key of a ref must be a key that the value can have.
  * For example, `input.a[0].b` is an error if `input.a` is an object. A var in a ref gets the type of the keys.
  * The check does not enter comprehensions and `with` modifiers: the type checker examines them in other ways.
  */
-internal class RefChecker(private val env: TypeEnv, private val subjects: Map<String, Term>) {
+@Rego4kVolatile class RefChecker(private val env: TypeEnv, private val subjects: Map<String, Term>) {
     val errors = mutableListOf<RegoException>()
 
     /** Examines the refs of the [terms] of an expression (see [ExprTerms]). The values of `with` modifiers are not examined. */

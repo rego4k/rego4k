@@ -17,9 +17,10 @@ import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
+import rego4k.optins.Rego4kVolatile
 
 /** The body of a query or a comprehension: one or more expressions. A `;` or a newline separates them. */
-internal val Grammar.body: Parser<Body> by parser {
+@Rego4kVolatile val Grammar.body: Parser<Body> by parser {
     Parser { input ->
         val out = mutableListOf<Expr>()
         val first = expr.parse(input) ?: return@Parser fail(input, "expression")
@@ -39,7 +40,7 @@ internal val Grammar.body: Parser<Body> by parser {
  * A [body] before the token [end]. If a token that is not `;` or [end] comes after an expression on the same line,
  * OPA's note is `expected \n or ; or }`, and it can have a hint ([missingKeywordHint]).
  */
-internal fun Grammar.bodyBefore(end: String): Parser<Body> = Parser { input ->
+@Rego4kVolatile fun Grammar.bodyBefore(end: String): Parser<Body> = Parser { input ->
     body.parse(input)?.also { out ->
         val at = lineSpace.parse(out.nextInput)!!.nextInput.offset
         // As in OPA, the note is only for the first error of the parse. After an error of the scanner, the body ends without an error.
@@ -59,6 +60,6 @@ private fun Grammar.missingKeywordHint(offset: Int): String {
 }
 
 /** `{ ... }`: a body in braces. It can be empty. */
-internal val Grammar.braceBody: Parser<Body> by parser {
+@Rego4kVolatile val Grammar.braceBody: Parser<Body> by parser {
     inOrder(token("{"), space, optional(bodyBefore("}")), space, token("}")).map { (_, _, body, _, _) -> body ?: emptyList() }
 }

@@ -9,12 +9,13 @@ import rego4k.parser.terms.infixTerm
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The term of a [TermExpr]: a term, `a = b` (`eq`), `a := b` (`assign`), or `k, v in xs` (`internal.member_3`).
  * As in OPA, a newline before `=` or `:=` does not end the term.
  */
-internal val Grammar.termExpr: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.termExpr: Parser<Term> by parser {
     Parser { input ->
         val left = infixTerm.parse(input) ?: return@Parser null
         val at = space.parse(left.nextInput)!!.nextInput

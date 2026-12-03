@@ -11,6 +11,7 @@ import rego4k.types.or
 import rego4k.types.unifies
 import rego4k.types.values
 import rego4k.trampolines.checkpoint
+import rego4k.optins.Rego4kVolatile
 
 // The unification of terms with types, as in `check.go` of OPA: `unify1` and `unify2`. `unifies` is in `rego4k.types`.
 
@@ -18,7 +19,7 @@ import rego4k.trampolines.checkpoint
  * Unifies the term [term] with the type [t] in [env]: a var without a type gets the type [t], and the parts of a composite
  * term unify with the parts of [t]. If [union] is true, a var gets the union of its type and [t].
  */
-internal suspend fun unify1(env: TypeEnv, term: Term, t: Type?, union: Boolean): Boolean {
+@Rego4kVolatile suspend fun unify1(env: TypeEnv, term: Term, t: Type?, union: Boolean): Boolean {
     checkpoint()
     return unify1Term(env, term, t, union)
 }
@@ -73,7 +74,7 @@ private suspend fun unify1Object(env: TypeEnv, v: ObjectTerm, t: ObjectType, uni
 }
 
 /** Unifies the terms [a] and [b], with their types [ta] and [tb]. A side with an unknown type gets the type of the other side. */
-internal suspend fun unify2(env: TypeEnv, a: Term, ta: Type?, b: Term, tb: Type?): Boolean {
+@Rego4kVolatile suspend fun unify2(env: TypeEnv, a: Term, ta: Type?, b: Term, tb: Type?): Boolean {
     checkpoint()
     val nilA = isNil(ta)
     val nilB = isNil(tb)

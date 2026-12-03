@@ -144,7 +144,6 @@ graph TD
     compiler --> compiled
     compiler --> errors
     compiler --> types
-    compiler --> optins
     compiled --> ast
     compiled --> types
     parser --> builtins
@@ -156,6 +155,8 @@ graph TD
     ast --> values
     ast --> trampolines
     encodings --> values
+    values --> optins
+    trampolines --> optins
 ```
 
 - `rego4k` is the package of `Rego`, the entry point. No package uses it.
@@ -166,7 +167,8 @@ graph TD
   stay comments, and the parser does not call it.
 - The compiler does not call builtins. The evaluator does. The compiler examines the calls of builtins with their `types`.
 - `optins` holds `@Rego4kVolatile`. A volatile declaration, for example the `TypeChecker`, can change in any release.
-  A user must opt in to use it (`@OptIn(Rego4kVolatile::class)`).
+  A user must opt in to use it (`@OptIn(Rego4kVolatile::class)`). Each package of core can mark a volatile declaration,
+  so `optins` is the lowest layer.
 
 ## Why it is a separate module
 

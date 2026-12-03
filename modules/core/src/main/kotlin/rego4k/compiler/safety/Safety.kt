@@ -14,6 +14,7 @@ import rego4k.ast.terms.Term
 import rego4k.ast.traversals.collectVars
 import rego4k.parser.body
 import java.util.IdentityHashMap
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Orders the expressions of a body for safety: an expression comes after the expressions that bind its vars.
@@ -24,7 +25,7 @@ import java.util.IdentityHashMap
  * (whether a term can be evaluated with the vars that are bound). [arity] gives the arity of each function, which
  * shows the output argument of a call such as `count(xs, n)`.
  */
-internal class Safety(val arity: (String) -> Int?) {
+@Rego4kVolatile class Safety(val arity: (String) -> Int?) {
 
     /** The vars that the body uses directly, outside closures, while the compiler reorders the body. A closure that refers to these vars must wait. */
     var bodyLocals: Set<String> = emptySet()

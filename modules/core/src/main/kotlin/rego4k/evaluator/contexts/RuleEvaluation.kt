@@ -2,6 +2,7 @@ package rego4k.evaluator.contexts
 
 import rego4k.compiler.compiled.RuleNode
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * One evaluation of the rules of a node: the node, and keys. The [Ctx] caches the value of each evaluation, and
@@ -17,4 +18,4 @@ import rego4k.values.Value
  * data.example.f(1, 2)        # (f, [1, 2])
  * ```
  */
-internal typealias RuleEvaluation = Pair<RuleNode, List<Value?>>
+@Rego4kVolatile typealias RuleEvaluation = Pair<RuleNode, List<Value?>>

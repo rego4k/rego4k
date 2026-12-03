@@ -16,6 +16,7 @@ import rego4k.trampolines.checkpoint
 import rego4k.compiler.TEMPLATE_STRING
 import rego4k.errors.RegoException
 import rego4k.ast.traversals.or
+import rego4k.optins.Rego4kVolatile
 
 /**
  * OPA's check of the parts of template strings (`rewriteTemplateStrings`). A part that is not a var becomes a closure.
@@ -31,7 +32,7 @@ import rego4k.ast.traversals.or
  * r if { x := $"{y + 1}"; y := 1 }   # no error: y is bound in the body
  * ```
  */
-internal class TemplateStrings(private val arity: (String) -> Int?) {
+@Rego4kVolatile class TemplateStrings(private val arity: (String) -> Int?) {
 
     /** The errors of an expanded branch of a rule: the vars of its parameters are bound. */
     fun check(rule: Rule.Defined): List<RegoException> =

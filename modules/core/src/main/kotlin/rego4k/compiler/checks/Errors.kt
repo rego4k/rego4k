@@ -2,6 +2,7 @@ package rego4k.compiler.checks
 
 import rego4k.ast.sources.Location
 import rego4k.errors.RegoException
+import rego4k.optins.Rego4kVolatile
 
 /** OPA's limit on the number of errors of one compile (`CompileErrorLimitDefault`). */
 private const val ERROR_LIMIT = 10
@@ -16,7 +17,7 @@ private val limitReached = RegoException(RegoException.COMPILE, "error limit rea
  *
  * OPA keeps only the first [ERROR_LIMIT] errors, and then stops. It sorts the errors that it keeps.
  */
-internal class CompileErrors {
+@Rego4kVolatile class CompileErrors {
     private val errors = mutableListOf<RegoException>()
 
     /** Adds errors that do not stop the compile. */
@@ -49,7 +50,7 @@ internal class CompileErrors {
  * Throws all the [errors] of the compile of a query, in OPA's order. If there are more than [ERROR_LIMIT] errors,
  * OPA keeps the first [ERROR_LIMIT] and adds an error. If [errors] is empty, this function does nothing.
  */
-internal fun throwAll(errors: List<RegoException>) {
+@Rego4kVolatile fun throwAll(errors: List<RegoException>) {
     if (errors.isEmpty()) return
     val sorted = sorted(errors)
     throw sorted.first().with(sorted.drop(1).take(ERROR_LIMIT - 1) + if (errors.size > ERROR_LIMIT) listOf(limitReached) else emptyList())

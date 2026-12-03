@@ -3,12 +3,13 @@ package rego4k.evaluator.rules.indexes
 import rego4k.ast.terms.Term
 import rego4k.evaluator.rules.indexes.conditions.IndexRef
 import java.util.BitSet
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A node of the trie of a [RuleIndex] (OPA's `trieNode`). The [rules] are the ids of the rules whose path ends at this
  * node. [next] is the level below the node, if a path continues below it.
  */
-internal class TrieNode {
+@Rego4kVolatile class TrieNode {
     val rules = mutableListOf<Int>()
     private var next: Level? = null
 

@@ -4,6 +4,7 @@ import rego4k.ast.terms.*
 import rego4k.ast.traversals.refPathVars
 import rego4k.ast.traversals.or
 import rego4k.ast.traversals.walk
+import rego4k.optins.Rego4kVolatile
 
 // The vars that a term binds when the evaluator evaluates it.
 // The functions get the bound vars as a function [isBound], not as a set. Thus a function can add the vars that it
@@ -13,7 +14,7 @@ import rego4k.ast.traversals.walk
  * The vars that the term expression [t] binds: by unification (`x = y`, `x := y`), as the output argument
  * of a call (`count(xs, n)`), or as unbound vars in ref paths (`xs[i]`). Null if [t] cannot be evaluated yet.
  */
-internal fun Safety.termOutputs(t: Term, isBound: (String) -> Boolean): Set<String>? {
+@Rego4kVolatile fun Safety.termOutputs(t: Term, isBound: (String) -> Boolean): Set<String>? {
     if (t is Call) {
         val name = refToName(t.op)
         if (name == "eq" || name == "assign") return Unification(this, isBound).unify(t.args[0], t.args[1])
@@ -32,7 +33,7 @@ internal fun Safety.termOutputs(t: Term, isBound: (String) -> Boolean): Set<Stri
 }
 
 /** If [t] can bind as a pattern against a value, adds the vars that it binds to [out]. If not, returns null. */
-internal fun Safety.unifyOutputs(t: Term, isBound: (String) -> Boolean, out: MutableSet<String>): Unit? {
+@Rego4kVolatile fun Safety.unifyOutputs(t: Term, isBound: (String) -> Boolean, out: MutableSet<String>): Unit? {
     walk(t) { part ->
         when (part) {
             is Var -> { if (!isBound(part.name)) out += part.name; emptyList() }
@@ -51,4 +52,4 @@ internal fun Safety.unifyOutputs(t: Term, isBound: (String) -> Boolean, out: Mut
 }
 
 /** The vars in ref paths that are not bound yet. When the evaluator evaluates the ref, it enumerates these vars. */
-internal fun refOutputs(t: Term, isBound: (String) -> Boolean): Set<String> = refPathVars(t).filterNotTo(mutableSetOf(), isBound)
+@Rego4kVolatile fun refOutputs(t: Term, isBound: (String) -> Boolean): Set<String> = refPathVars(t).filterNotTo(mutableSetOf(), isBound)

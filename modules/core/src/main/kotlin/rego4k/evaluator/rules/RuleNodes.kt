@@ -8,18 +8,19 @@ import rego4k.compiler.compiled.CompiledRule
 import rego4k.compiler.compiled.RuleNode
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /** True if the node has rules that give a value to the data document: all rules that are not functions. */
-internal val RuleNode.hasValueRules get() = rules.any { it.kind != RuleKind.FUNCTION }
+@Rego4kVolatile val RuleNode.hasValueRules get() = rules.any { it.kind != RuleKind.FUNCTION }
 
 /** True if the node has function rules. A function is not a part of the data document. */
-internal val RuleNode.hasFunctions get() = rules.any { it.kind == RuleKind.FUNCTION }
+@Rego4kVolatile val RuleNode.hasFunctions get() = rules.any { it.kind == RuleKind.FUNCTION }
 
 /**
  * True if the node has value rules, and they are complete rules: single-value rules with no suffix after the path of
  * the node. The other value rules are partial rules: `contains` rules, and rules with a suffix (`p[x] := v`).
  */
-internal val RuleNode.hasCompleteRules
+@Rego4kVolatile val RuleNode.hasCompleteRules
     get() = hasValueRules && rules.all { it.kind == RuleKind.FUNCTION || it.isDefault || (it.kind == RuleKind.SINGLE && it.suffix.isEmpty()) }
 
 /**
@@ -31,7 +32,7 @@ internal val RuleNode.hasCompleteRules
  * a.b := 2                   # at node a.b: for node a, keys ["b"], ref ["b"]
  * ```
  */
-internal class NodeRule(val keys: List<Value>, val rule: CompiledRule) {
+@Rego4kVolatile class NodeRule(val keys: List<Value>, val rule: CompiledRule) {
     /** The first branch of the rule. OPA does not evaluate the `else` branches of partial rules. */
     val branch: Rule.Defined get() = rule.elseChain.first()
 
@@ -57,7 +58,7 @@ internal class NodeRule(val keys: List<Value>, val rule: CompiledRule) {
  *
  * [RuleIndexes] collects them one time for each node with partial rules.
  */
-internal fun collectNodeRules(node: RuleNode): List<NodeRule> {
+@Rego4kVolatile fun collectNodeRules(node: RuleNode): List<NodeRule> {
     val own = node.rules.filter { it.kind != RuleKind.FUNCTION && !it.isDefault }
     return if (own.all { it.suffix.isEmpty() }) own.map { NodeRule(emptyList(), it) }
     else buildList { addRulesBelow(node, emptyList()) }

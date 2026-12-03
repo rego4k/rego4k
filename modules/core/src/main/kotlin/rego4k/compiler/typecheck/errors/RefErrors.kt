@@ -7,6 +7,7 @@ import rego4k.errors.RegoException
 import rego4k.types.FunctionType
 import rego4k.types.Type
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 // The errors of refs that the type checker finds, with the details of OPA (`RefErr...Detail` in `check.go` of OPA).
 // [pos] is the index of a term of the ref: 0 is the head. A line of the details shows the ref and a `^` below the term.
@@ -15,7 +16,7 @@ import rego4k.values.Value
  * The key at [pos] of [ref] cannot be a key of the value (`RefErrInvalidDetail` in OPA). [have] is the type of the key,
  * if it is not a constant. [want] is the type of the keys of the value, and [oneOf] are its known keys.
  */
-internal fun invalidRef(location: Location?, ref: Ref, pos: Int, have: Type?, want: Type?, oneOf: List<Value>, subjects: Map<String, Term>): RegoException {
+@Rego4kVolatile fun invalidRef(location: Location?, ref: Ref, pos: Int, have: Type?, want: Type?, oneOf: List<Value>, subjects: Map<String, Term>): RegoException {
     val pad = " ".repeat(prefixWidth(ref, pos, subjects) + 1)
     val wanted = when {
         oneOf.isNotEmpty() -> "want (one of): " + oneOf.sorted().distinct().joinToString(" ", "[", "]")
@@ -27,7 +28,7 @@ internal fun invalidRef(location: Location?, ref: Ref, pos: Int, have: Type?, wa
 }
 
 /** The constant index at [pos] of [ref] is not in an array of [length] elements (`RefErrIndexOutOfBoundsDetail` in OPA). */
-internal fun refOutOfBounds(location: Location?, ref: Ref, pos: Int, index: Int, length: Int, subjects: Map<String, Term>): RegoException {
+@Rego4kVolatile fun refOutOfBounds(location: Location?, ref: Ref, pos: Int, index: Int, length: Int, subjects: Map<String, Term>): RegoException {
     val pad = " ".repeat(prefixWidth(ref, pos, subjects) + 1)
     return undefinedRef(location, ref, subjects, listOf("$pad^", "${pad}index $index out of bounds for array of length $length"))
 }
@@ -36,7 +37,7 @@ internal fun refOutOfBounds(location: Location?, ref: Ref, pos: Int, index: Int,
  * The value at [pos] of [ref] has the type [have], which has no keys (`RefErrUnsupportedDetail` in OPA). If it is a function,
  * the ref uses the function as a value. Go writes an unknown type as `<nil>`.
  */
-internal fun unsupportedRef(location: Location?, ref: Ref, pos: Int, have: Type?, subjects: Map<String, Term>): RegoException {
+@Rego4kVolatile fun unsupportedRef(location: Location?, ref: Ref, pos: Int, have: Type?, subjects: Map<String, Term>): RegoException {
     val message = if (have is FunctionType) "function ${text(ref, subjects)} used as reference, not called" else "undefined ref: ${text(ref, subjects)}"
     val lines = listOf(text(ref, subjects), "^".repeat(prefixWidth(ref, pos + 1, subjects)), "have: ${have ?: "<nil>"}")
     return RegoException(RegoException.TYPE, message, location, details(lines))

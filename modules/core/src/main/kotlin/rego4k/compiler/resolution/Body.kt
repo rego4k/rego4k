@@ -24,13 +24,14 @@ import rego4k.trampolines.Trampoline
 import rego4k.trampolines.checkpoint
 import rego4k.parser.body
 import rego4k.parser.withs
+import rego4k.optins.Rego4kVolatile
 
 // The resolution of bodies and expressions.
 
-internal fun Resolver.resolveQuery(body: Body): Body = order(Trampoline.run { resolveBody(body, Scope(null)) }, { false })
+@Rego4kVolatile fun Resolver.resolveQuery(body: Body): Body = order(Trampoline.run { resolveBody(body, Scope(null)) }, { false })
 
 /** Resolves [body] in [scope]. The vars that the body uses, and that nothing declares, become locals of [scope]. */
-internal suspend fun Resolver.resolveBody(body: Body, scope: Scope): Body {
+@Rego4kVolatile suspend fun Resolver.resolveBody(body: Body, scope: Scope): Body {
     val exprs = body.flatMap { replaceMetadata(it) }.map { printArgsInClosures(it) }
     // Register the vars that this body uses directly before the closures, so that nested closures share them.
     val direct = linkedSetOf<String>()
@@ -54,7 +55,7 @@ internal suspend fun Resolver.resolveBody(body: Body, scope: Scope): Body {
         .flatMap { moveNestedCalls(it) }
 }
 
-internal suspend fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
+@Rego4kVolatile suspend fun Resolver.resolveExpr(e: Expr, scope: Scope): Expr {
     checkpoint()
     val withs = e.with.map { With(resolveWithTarget(it.target), resolveTerm(it.value, scope)) }
     val kind = when (val k = e.kind) {
@@ -191,5 +192,5 @@ private suspend fun Resolver.resolveGroup(body: Body, scope: Scope): Body = orde
  * The vars of the [head] terms must be bound after the body. Then adds the expressions that OPA evaluates
  * before each `not` ([hoistNotRefs]). OPA adds them after its safety check too.
  */
-internal fun Resolver.order(body: Body, isBound: (String) -> Boolean, head: List<Term> = emptyList()): Body =
+@Rego4kVolatile fun Resolver.order(body: Body, isBound: (String) -> Boolean, head: List<Term> = emptyList()): Body =
     safety.reorder(body, isBound, head).flatMap { hoistNotRefs(it) }

@@ -8,6 +8,7 @@ import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import kotlin.coroutines.resume
 import kotlin.coroutines.startCoroutine
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Runs a suspend function so that the depth of its nested calls has no limit. When the JVM stack gets deep, the
@@ -39,7 +40,7 @@ import kotlin.coroutines.startCoroutine
  * # JVM stack. When r9999 gives 1, each level gets the value from the level below it through the frame objects.
  * ```
  */
-internal class Trampoline private constructor() : AbstractCoroutineContextElement(Trampoline) {
+@Rego4kVolatile class Trampoline private constructor() : AbstractCoroutineContextElement(Trampoline) {
     /** The number of checkpoints since the last bounce. */
     private var calls = 0
 
@@ -81,4 +82,4 @@ internal class Trampoline private constructor() : AbstractCoroutineContextElemen
  * Counts a call of the evaluation on the [Trampoline] of the evaluation. After a fixed number of calls, the trampoline
  * moves the frames of the JVM stack to the heap.
  */
-internal suspend fun checkpoint() = coroutineContext[Trampoline]!!.checkpoint()
+@Rego4kVolatile suspend fun checkpoint() = coroutineContext[Trampoline]!!.checkpoint()

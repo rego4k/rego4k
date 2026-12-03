@@ -17,15 +17,16 @@ import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
+import rego4k.optins.Rego4kVolatile
 
 // Operators. Each operator becomes a [Call] of the builtin with the operator's name: `a + b` is `plus(a, b)`.
 // The precedence levels are in Term.kt. Calls with arguments, `f(x)`, are suffixes (Ref.kt).
 
 /** A call of the operator or function [op]. */
-internal fun call(op: String, args: List<Term>, location: Location?) = Call(Ref(Var(op), emptyList()), args, location)
+@Rego4kVolatile fun call(op: String, args: List<Term>, location: Location?) = Call(Ref(Var(op), emptyList()), args, location)
 
 /** One precedence level of binary operators, where the first operand is an [operand] too. */
-internal fun Grammar.binaryOperators(operand: Parser<Term>, operators: List<Pair<String, String>>): Parser<Term> =
+@Rego4kVolatile fun Grammar.binaryOperators(operand: Parser<Term>, operators: List<Pair<String, String>>): Parser<Term> =
     binaryOperators(operand, operand, operators)
 
 /**
@@ -33,7 +34,7 @@ internal fun Grammar.binaryOperators(operand: Parser<Term>, operators: List<Pair
  * [operators] maps each operator symbol to the name of its builtin. Try a longer symbol before its prefix (`<=` before `<`).
  * As in OPA, a newline before the operator does not end the term: `1\n- 1` is `minus(1, 1)`.
  */
-internal fun Grammar.binaryOperators(
+@Rego4kVolatile fun Grammar.binaryOperators(
     firstOperand: Parser<Term>,
     operand: Parser<Term>,
     operators: List<Pair<String, String>>,
@@ -73,7 +74,7 @@ internal fun Grammar.binaryOperators(
  * At the end of the source, this parser records its failure for the error message. parser4k's `oneOf` does not try its
  * parsers there, so they record no failure.
  */
-internal val Grammar.unary: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.unary: Parser<Term> by parser {
     val unary = oneOf(
         postfixTerm,
         Parser { input ->

@@ -1,5 +1,3 @@
-@file:OptIn(Rego4kVolatile::class)
-
 package rego4k.compiler.checks
 
 import rego4k.optins.Rego4kVolatile
@@ -9,7 +7,7 @@ import rego4k.errors.RegoException
  * The recursion errors of the rules of [graph] (`checkRecursion` in OPA): a rule cannot use itself, directly or through
  * other rules. Each rule on a cycle has an error, for example "rule data.p.p is recursive: data.p.p -> data.p.q -> data.p.p".
  */
-internal fun recursion(graph: RuleGraph): List<RegoException> {
+@Rego4kVolatile fun recursion(graph: RuleGraph): List<RegoException> {
     val candidates = cycleCandidates(graph)
     return graph.rules.filter { it in candidates }.mapNotNull { start ->
         cycle(start, graph)?.let { path ->

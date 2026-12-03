@@ -5,6 +5,7 @@ import rego4k.ast.Expr
 import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
+import rego4k.optins.Rego4kVolatile
 
 // The rewrite of `not`, as OPA does it: `expandExpr` and `rewriteDynamics` in `v1/ast/compile.go`.
 // OPA evaluates some terms of a `not` of one term before the `not`. A new expression binds each of these terms to
@@ -23,7 +24,7 @@ import rego4k.ast.terms.*
  * not [input.x][0]             # $local0 = [input.x]; not $local0[0]
  * ```
  */
-internal fun Resolver.expandNot(e: Expr): Body = rewriteNot(e) { term, before ->
+@Rego4kVolatile fun Resolver.expandNot(e: Expr): Body = rewriteNot(e) { term, before ->
     /**
      * OPA's `expandExprTerm`: each call becomes an expression with an output var. A composite or call head of a ref
      * becomes a var. It is deep-recursive, so a deep term, for example a chain of 10000 operators, does not overflow the stack.
@@ -64,7 +65,7 @@ internal fun Resolver.expandNot(e: Expr): Body = rewriteNot(e) { term, before ->
  *                              # in a query: $local0 = input.x; not equal($local0, 1), undefined if input.x is undefined
  * ```
  */
-internal fun Resolver.hoistNotRefs(e: Expr): Body = rewriteNot(e) { term, before ->
+@Rego4kVolatile fun Resolver.hoistNotRefs(e: Expr): Body = rewriteNot(e) { term, before ->
     /** OPA's `rewriteDynamicsOne`: each ref and comprehension becomes a var. It is deep-recursive, so a deep term does not overflow the stack. */
     val dynamics = DeepRecursiveFunction<Term, Term> { t ->
         when (t) {

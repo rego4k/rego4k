@@ -1,5 +1,3 @@
-@file:OptIn(Rego4kVolatile::class)
-
 package rego4k.compiler.typecheck
 
 import rego4k.ast.Body

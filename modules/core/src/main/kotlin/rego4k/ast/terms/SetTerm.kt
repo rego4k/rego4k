@@ -15,7 +15,7 @@ data class SetTerm(val items: List<Term>, override val location: Location? = nul
     private val hash = items.hashCode() // The parts computed their hashes when they were made, so this needs no recursion.
 
     /** See [Term.isPattern]. The parts computed it when they were made, so this needs no recursion. */
-    internal val isPattern = items.all { it.isPattern }
+    val isPattern = items.all { it.isPattern }
 
     override fun equals(other: Any?) = other is SetTerm && equalNodes(this, other)
     override fun hashCode() = hash

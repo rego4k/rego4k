@@ -1,6 +1,7 @@
 package rego4k.parser.grammar
 
 import parser4k.Parser
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The nesting of the parsers of one parse. A deep nesting in the source text, for example 10000 levels of brackets, is
@@ -11,7 +12,7 @@ import parser4k.Parser
  *
  * Only one thread runs at a time: a thread waits for the thread that it starts.
  */
-internal class Nesting {
+@Rego4kVolatile class Nesting {
     /** The number of [nested] parsers that run now, each inside the one before it. */
     private var depth = 0
 

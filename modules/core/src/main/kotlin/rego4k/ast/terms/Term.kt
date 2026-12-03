@@ -34,7 +34,7 @@ sealed interface Term {
 }
 
 /** This term at [location]. The parser gives each term its location with this function. */
-internal fun Term.at(location: Location?): Term = when (this) {
+fun Term.at(location: Location?): Term = when (this) {
     is Var -> copy(location = location)
     is Scalar -> copy(location = location)
     is Ref -> copy(location = location)
@@ -53,7 +53,7 @@ internal fun Term.at(location: Location?): Term = when (this) {
  * evaluates it, so it can be evaluated if and only if each of its vars is bound (see `ast/traversals/Evaluable.kt`).
  * An array, a set and an object compute it when they are made.
  */
-internal val Term.isPattern: Boolean
+val Term.isPattern: Boolean
     get() = when (this) {
         is Var, is Scalar -> true
         is ArrayTerm -> isPattern
@@ -63,7 +63,7 @@ internal val Term.isPattern: Boolean
     }
 
 /** OPA's name of the kind of a term (`ast.TypeName`), for error messages. For example `number`, `var` and `arraycomprehension`. */
-internal val Term.typeName: String
+val Term.typeName: String
     get() = when (this) {
         is Scalar -> value.typeName
         is Var -> "var"

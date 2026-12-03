@@ -112,7 +112,7 @@ private val nil = DeepRecursiveFunction<Type?, Boolean> { t ->
     }
 }
 
-internal fun typeOf(v: Value): Type = valueType(v)
+fun typeOf(v: Value): Type = valueType(v)
 
 /** The function of [typeOf]. */
 private val valueType = DeepRecursiveFunction<Value, Type> { v ->
@@ -128,7 +128,7 @@ private val valueType = DeepRecursiveFunction<Value, Type> { v ->
 }
 
 /** True if a value can have the type [a] and the type [b] (`unifies` in OPA). An unknown type unifies with nothing. */
-internal fun unifies(a: Type?, b: Type?): Boolean = unification(a to b)
+fun unifies(a: Type?, b: Type?): Boolean = unification(a to b)
 
 /** The function of [unifies]. */
 private val unification = DeepRecursiveFunction<Pair<Type?, Type?>, Boolean> { (a, b) ->

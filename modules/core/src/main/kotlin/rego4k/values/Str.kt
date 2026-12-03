@@ -70,7 +70,7 @@ class Str : Value {
     }
 
     /** Compares the bytes, as Go compares strings. */
-    internal fun compareBytes(other: Str): Int = java.util.Arrays.compareUnsigned(utf8, other.utf8)
+    fun compareBytes(other: Str): Int = java.util.Arrays.compareUnsigned(utf8, other.utf8)
 
     override fun equals(other: Any?) = other is Str && utf8.contentEquals(other.utf8)
 

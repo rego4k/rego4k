@@ -1,5 +1,3 @@
-@file:OptIn(Rego4kVolatile::class)
-
 package rego4k.compiler.stages
 
 import rego4k.ast.Body
@@ -26,7 +24,6 @@ import rego4k.compiler.compiled.RuleNode
 import rego4k.compiler.resolution.Resolver
 import rego4k.compiler.resolution.UniqueNames
 import rego4k.compiler.resolution.resolveQuery
-import rego4k.optins.Rego4kVolatile
 import rego4k.values.Str
 
 /**

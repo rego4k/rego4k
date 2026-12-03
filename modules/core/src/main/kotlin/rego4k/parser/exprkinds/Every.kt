@@ -14,13 +14,14 @@ import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
+import rego4k.optins.Rego4kVolatile
 
 /**
  * `every x in xs { ... }`, or `every k, v in xs { ... }`.
  * As in OPA (`parseEvery`), the parser reads an [infixTerm] after `every`, which must be an `in` call. The key and the
  * value must be vars, and the body cannot be empty. Each error of these is at the token after the term, with OPA's note.
  */
-internal val Grammar.every: Parser<ExprKind> by parser {
+@Rego4kVolatile val Grammar.every: Parser<ExprKind> by parser {
     Parser { input ->
         val start = inOrder(keyword("every"), space).parse(input)?.nextInput ?: return@Parser null
         val head = infixTerm.parse(start) ?: return@Parser null

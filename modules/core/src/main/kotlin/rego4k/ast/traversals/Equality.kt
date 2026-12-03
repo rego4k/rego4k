@@ -13,7 +13,7 @@ import rego4k.ast.terms.*
  * Returns true if [a] and [b] are nodes of the same kind, with equal parts at each depth.
  * This is the `equals` of each node that holds other nodes. The location of a term does not take part.
  */
-internal fun equalNodes(a: Any, b: Any): Boolean {
+fun equalNodes(a: Any, b: Any): Boolean {
     // The pairs of parts that the loop must compare.
     val pending = ArrayDeque<Pair<Any?, Any?>>()
     pending.addLast(a to b)

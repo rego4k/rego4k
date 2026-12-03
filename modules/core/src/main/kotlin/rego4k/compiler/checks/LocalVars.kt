@@ -18,6 +18,7 @@ import rego4k.errors.RegoException
 import rego4k.trampolines.Trampoline
 import rego4k.trampolines.checkpoint
 import java.util.IdentityHashMap
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Examines the declarations of local vars in one rule or query, as OPA does when it rewrites the local vars
@@ -32,7 +33,7 @@ import java.util.IdentityHashMap
  * have their own scopes. A var that a body uses, but that no scope declares, is "seen" in the scope of that body.
  * After the check of a block body, its seen vars are seen in the enclosing body too, as in OPA.
  */
-internal class LocalVars private constructor() {
+@Rego4kVolatile class LocalVars private constructor() {
 
     private enum class Occurrence { SEEN, ASSIGNED, DECLARED, ARG }
 

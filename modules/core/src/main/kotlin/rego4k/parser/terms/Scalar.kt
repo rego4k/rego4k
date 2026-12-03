@@ -20,9 +20,10 @@ import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.readEscape
 import rego4k.parser.grammar.scanString
 import rego4k.parser.grammar.space
+import rego4k.optins.Rego4kVolatile
 
 /** A number, a string, `true`, `false` or `null`. */
-internal val Grammar.scalar: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.scalar: Parser<Term> by parser {
     oneOf(
         number,
         string.map { Scalar(Str(it)) },
@@ -36,7 +37,7 @@ internal val Grammar.scalar: Parser<Term> by parser {
  * `1`, `2.5`, `.5`, `1e10`, as OPA's scanner reads them. The number keeps its source text. A `-` is a part of [unary].
  * As in OPA, a number cannot have a leading zero (`01`), and its binary exponent must be in the range -100000 to 100000.
  */
-internal val Grammar.number: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.number: Parser<Term> by parser {
     Parser { input ->
         val s = input.value
         val start = input.offset
@@ -87,7 +88,7 @@ private const val MAX_BINARY_EXPONENT = 100_000
  * a string without its closing quote or with an escape that is not valid. Then the parse error is the error of OPA's
  * scanner at the start of the string ([rego4k.parser.grammar.scannerErrors]).
  */
-internal val Grammar.string: Parser<String> by parser { oneOf(doubleQuoted, rawString) }
+@Rego4kVolatile val Grammar.string: Parser<String> by parser { oneOf(doubleQuoted, rawString) }
 
 private val Grammar.doubleQuoted: Parser<String> by parser {
     Parser { input ->

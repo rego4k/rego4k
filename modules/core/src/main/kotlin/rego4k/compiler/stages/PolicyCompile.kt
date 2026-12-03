@@ -1,5 +1,3 @@
-@file:OptIn(Rego4kVolatile::class)
-
 package rego4k.compiler.stages
 
 import rego4k.ast.Module
@@ -39,7 +37,6 @@ import rego4k.compiler.resolution.resolveDefined
 import rego4k.compiler.rootShadows
 import rego4k.compiler.typecheck.TypedRule
 import rego4k.errors.RegoException
-import rego4k.optins.Rego4kVolatile
 import rego4k.types.Type
 import rego4k.values.Str
 import rego4k.values.Value

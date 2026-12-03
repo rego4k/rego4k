@@ -14,12 +14,13 @@ import rego4k.parser.grammar.commaList
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
+import rego4k.optins.Rego4kVolatile
 
 /**
  * `[...]`: an [ArrayTerm] such as `[1, 2]`, or an [ArrayCompr] such as `[x | some x in xs]`.
  * One parser reads both, because they start in the same way.
  */
-internal val Grammar.brackets: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.brackets: Parser<Term> by parser {
     Parser { input ->
         val open = inOrder(char('['), space).parse(input) ?: return@Parser fail(input, "'['")
         // As in OPA, a comma can come after the `[`. Then the brackets hold an array: `[, 1]` is `[1]`.

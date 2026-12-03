@@ -24,6 +24,7 @@ import rego4k.parser.grammar.commaList
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A [primary] term, then its suffixes: `.name` and `[term]` make a [Ref], and `(args)` makes a [Call].
@@ -32,7 +33,7 @@ import rego4k.parser.grammar.token
  * `set()` is the empty set. As in OPA, a scalar or a template string cannot have suffixes: `null.a` is a parse error.
  * OPA records this error, and its parse continues with the suffixes ([Grammar.recordError]).
  */
-internal val Grammar.postfixTerm: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.postfixTerm: Parser<Term> by parser {
     Parser { input ->
         val p = primary.parse(input) ?: return@Parser null
         var t = p.payload
@@ -61,7 +62,7 @@ internal val Grammar.postfixTerm: Parser<Term> by parser {
  * A term that must be a ref, for example the target of `with` or the path of `import`. A variable is a ref with no path.
  * As in OPA, the ref cannot start with `contains`: it is a keyword here.
  */
-internal val Grammar.refTerm: Parser<Ref> by parser {
+@Rego4kVolatile val Grammar.refTerm: Parser<Ref> by parser {
     Parser { input ->
         val t = postfixTerm.parse(input) ?: return@Parser null
         val ref = when (val p = t.payload) {

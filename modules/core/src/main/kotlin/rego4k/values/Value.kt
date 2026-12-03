@@ -1,11 +1,13 @@
 package rego4k.values
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * A Rego value. Values are immutable. They have a total order, which is the same as the OPA order:
  * null < boolean < number < string < array < object < set.
  */
 sealed class Value : Comparable<Value> {
-    internal abstract val sortOrder: Int
+    @Rego4kVolatile abstract val sortOrder: Int
 
     /**
      * Compares two values of the same type by their content, and two collections element by element (see [elements]).

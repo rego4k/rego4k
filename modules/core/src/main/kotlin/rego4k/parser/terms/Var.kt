@@ -7,6 +7,7 @@ import rego4k.ast.terms.Var
 import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.identifier
 import rego4k.parser.grammar.parser
+import rego4k.optins.Rego4kVolatile
 
 /** A variable. Each `_` becomes a new wildcard variable. */
-internal val Grammar.variable: Parser<Term> by parser { located(identifier.map { if (it == "_") newWildcard() else Var(it) }) }
+@Rego4kVolatile val Grammar.variable: Parser<Term> by parser { located(identifier.map { if (it == "_") newWildcard() else Var(it) }) }

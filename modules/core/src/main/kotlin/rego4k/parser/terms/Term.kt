@@ -12,6 +12,7 @@ import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A term, with all its operators. The precedence levels, from the lowest:
@@ -29,13 +30,13 @@ import rego4k.parser.grammar.token
  * `=` and `:=` are not term operators: they make a unification expression (see `exprkinds/TermExpr.kt`).
  * The items of a collection and the arguments of a call are [term]s. In other places, the parser reads an [infixTerm].
  */
-internal val Grammar.term: Parser<Term> by parser { binaryOperators(comparison, listOf("in" to "internal.member_2")) }
+@Rego4kVolatile val Grammar.term: Parser<Term> by parser { binaryOperators(comparison, listOf("in" to "internal.member_2")) }
 
 /**
  * A [term], or `k, v in xs` (`internal.member_3`). More `in` operators can come after it: `k, v in xs in ys`.
  * OPA's parser reads this term (`parseTermInfixCall`) in each place, except the items of a collection and the arguments of a call.
  */
-internal val Grammar.infixTerm: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.infixTerm: Parser<Term> by parser {
     binaryOperators(keyValueMembership, comparison, listOf("in" to "internal.member_2"))
 }
 
@@ -62,16 +63,16 @@ private val Grammar.keyValueMembership: Parser<Term> by parser {
         Output(call("internal.member_3", args, location(input.offset, more.nextInput.offset)), more.nextInput)
     }
 }
-internal val Grammar.comparison: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.comparison: Parser<Term> by parser {
     binaryOperators(union, listOf("==" to "equal", "!=" to "neq", "<=" to "lte", ">=" to "gte", "<" to "lt", ">" to "gt"))
 }
-internal val Grammar.union: Parser<Term> by parser { binaryOperators(intersection, listOf("|" to "or")) }
-internal val Grammar.intersection: Parser<Term> by parser { binaryOperators(sum, listOf("&" to "and")) }
-internal val Grammar.sum: Parser<Term> by parser { binaryOperators(product, listOf("+" to "plus", "-" to "minus")) }
-internal val Grammar.product: Parser<Term> by parser { binaryOperators(unary, listOf("*" to "mul", "/" to "div", "%" to "rem")) }
+@Rego4kVolatile val Grammar.union: Parser<Term> by parser { binaryOperators(intersection, listOf("|" to "or")) }
+@Rego4kVolatile val Grammar.intersection: Parser<Term> by parser { binaryOperators(sum, listOf("&" to "and")) }
+@Rego4kVolatile val Grammar.sum: Parser<Term> by parser { binaryOperators(product, listOf("+" to "plus", "-" to "minus")) }
+@Rego4kVolatile val Grammar.product: Parser<Term> by parser { binaryOperators(unary, listOf("*" to "mul", "/" to "div", "%" to "rem")) }
 
 /** A term with no operators and no suffixes. */
-internal val Grammar.primary: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.primary: Parser<Term> by parser {
     oneOf(located(templateString), located(scalar), variable, located(brackets).with(enclosedTerms), located(braces).with(enclosedTerms), parens.with(enclosedTerms))
 }
 

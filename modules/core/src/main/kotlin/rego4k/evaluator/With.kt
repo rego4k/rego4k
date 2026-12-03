@@ -15,6 +15,7 @@ import rego4k.evaluator.documents.merge
 import rego4k.evaluator.contexts.LazyOverride
 import rego4k.parser.body
 import rego4k.parser.withs
+import rego4k.optins.Rego4kVolatile
 
 // `with` modifiers: for one expression, they replace part of the input, part of the data, or a function.
 
@@ -38,7 +39,7 @@ import rego4k.parser.withs
  * x := count([1, 2]) with count as sum        # x = 3: FunctionOverride.Function("sum")
  * ```
  */
-internal suspend fun Evaluation.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: Ctx, env: Env, body: ValueContinuation<Ctx>): Boolean {
+@Rego4kVolatile suspend fun Evaluation.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: Ctx, env: Env, body: ValueContinuation<Ctx>): Boolean {
     if (i == withs.size) return body(inner)
     val w = withs[i]
     val next = ValueContinuation<Ctx> { c -> applyWiths(withs, i + 1, outer, c, env, body) }
@@ -79,7 +80,7 @@ internal suspend fun Evaluation.applyWiths(withs: List<With>, i: Int, outer: Ctx
  * with data.roles.bob as "admin"           # null: a part of data
  * ```
  */
-internal fun Evaluation.overriddenFunction(target: Ref): String? {
+@Rego4kVolatile fun Evaluation.overriddenFunction(target: Ref): String? {
     val head = (target.head as Var).name
     val path = target.path.map { (it as Scalar).value }
     return when {
@@ -90,7 +91,7 @@ internal fun Evaluation.overriddenFunction(target: Ref): String? {
 }
 
 /** Returns true if the rules at the data [path] are functions, for example `["example", "check"]` for `data.example.check`. */
-internal fun Evaluation.isFunctionPath(path: List<Value>): Boolean {
+@Rego4kVolatile fun Evaluation.isFunctionPath(path: List<Value>): Boolean {
     if (path.any { it !is Str }) return false
     val node = root.find(path.map { (it as Str).value }) ?: return false
     return node.hasFunctions
@@ -107,7 +108,7 @@ internal fun Evaluation.isFunctionPath(path: List<Value>): Boolean {
  * with count as 7                          # null
  * ```
  */
-internal fun Evaluation.functionReference(t: Term, env: Env): String? = when {
+@Rego4kVolatile fun Evaluation.functionReference(t: Term, env: Env): String? = when {
     t is Ref && t.headVar?.name == "data" && t.path.all { it is Scalar && it.value is Str } &&
         isFunctionPath(t.path.map { (it as Scalar).value }) -> refToName(t)
     t is Var && !env.isBound(t.name) && t.name in builtins -> t.name

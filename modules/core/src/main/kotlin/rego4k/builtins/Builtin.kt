@@ -39,7 +39,7 @@ sealed class Builtin(
     val name: String,
     val type: FunctionType,
     /** True for a [Pure.generative] builtin. OPA calls such a builtin a relation. A `with` modifier cannot replace it. */
-    internal val isGenerative: Boolean,
+    val isGenerative: Boolean,
     /**
      * The names of the builtins that this builtin calls with [PureBuiltinContext.call], for example `yaml.unmarshal` for
      * `http.send`. Tree shaking of a bundle keeps these builtins with this builtin. A builtin that calls an other builtin
@@ -65,7 +65,7 @@ sealed class Builtin(
         isGenerative: Boolean,
         calls: Set<String>,
         description: String?,
-        internal val impl: (PureBuiltinContext, List<Value>) -> List<Value>,
+        val impl: (PureBuiltinContext, List<Value>) -> List<Value>,
     ) : Builtin(name, type, isGenerative, calls, description) {
         companion object {
             operator fun invoke(
@@ -107,7 +107,7 @@ sealed class Builtin(
         type: FunctionType,
         calls: Set<String>,
         description: String?,
-        internal val impl: (ProvidedBuiltinContext, List<Value>) -> List<Value>,
+        val impl: (ProvidedBuiltinContext, List<Value>) -> List<Value>,
     ) : Builtin(name, type, isGenerative = false, calls, description) {
         companion object {
             operator fun invoke(
@@ -130,7 +130,7 @@ sealed class Builtin(
         type: FunctionType,
         calls: Set<String>,
         description: String?,
-        internal val impl: (BuiltinContext, List<Value>) -> List<Value>,
+        val impl: (BuiltinContext, List<Value>) -> List<Value>,
     ) : Builtin(name, type, isGenerative = false, calls, description) {
         companion object {
             operator fun invoke(

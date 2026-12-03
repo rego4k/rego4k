@@ -10,17 +10,18 @@ import rego4k.values.Str
 import rego4k.ast.traversals.collectVars
 import rego4k.trampolines.Trampoline
 import rego4k.parser.body
+import rego4k.optins.Rego4kVolatile
 
 // The resolution of rules: the head, the parameters of functions, and the body.
 
-internal fun Resolver.resolveDefault(rule: Rule.Default): Rule.Default = Trampoline.run {
+@Rego4kVolatile fun Resolver.resolveDefault(rule: Rule.Default): Rule.Default = Trampoline.run {
     val scope = Scope(null)
     val args = rule.head.args?.map { declareArg(it, scope) }
     rule.copy(head = resolveHead(rule.head, args, scope))
 }
 
 /** Resolves one branch of a rule. Its `else` branches are resolved separately, so the result has no `else` branches. */
-internal fun Resolver.resolveDefined(rule0: Rule.Defined): Rule.Defined = Trampoline.run {
+@Rego4kVolatile fun Resolver.resolveDefined(rule0: Rule.Defined): Rule.Defined = Trampoline.run {
     val rule = liftHeadTerms(rule0)
     val scope = Scope(null)
     val args = rule.head.args?.map { declareArg(it, scope) }

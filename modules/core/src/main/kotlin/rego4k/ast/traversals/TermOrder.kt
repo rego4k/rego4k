@@ -18,7 +18,7 @@ import rego4k.ast.terms.*
  * {input.nope, data.p.c}       # data.p.c is evaluated first: data comes before input
  * ```
  */
-internal fun compareTerms(a: Term, b: Term): Int = compare(a to b)
+fun compareTerms(a: Term, b: Term): Int = compare(a to b)
 
 /** The comparison of [compareTerms]. It is deep-recursive, so arrays nested 10000 levels deep do not overflow the stack. */
 private val compare = DeepRecursiveFunction<Pair<Term, Term>, Int> { (a, b) ->

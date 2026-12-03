@@ -23,6 +23,7 @@ import rego4k.values.Value
 import java.time.Instant
 import java.time.InstantSource
 import java.time.ZoneId
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The entry point. It parses, compiles and evaluates Rego. The documents (input, data and results) are [Value]s.
@@ -111,7 +112,7 @@ interface Rego {
         /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
         fun prepare(query: String): Prepared = Prepared(rego.compiler.compileQuery(rego.parser.parseQuery(query), compiled))
 
-        inner class Prepared internal constructor(private val query: CompiledQuery) {
+        inner class Prepared @Rego4kVolatile constructor(private val query: CompiledQuery) {
             /** Evaluates the query. See [Policy.query]. */
             fun eval(
                 input: Value? = null,
@@ -224,8 +225,9 @@ class RegoEngine(
 /**
  * `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces a call of `rego.metadata.*` with the
  * metadata of the rule. Thus these two builtins run only in a query, where they give an error, as in OPA.
+ * `Rego` adds them to its builtins. If you make a `Compiler` yourself, give it their types, so that a rule can call them.
  */
-private val metadataBuiltins = Builtins.of(
+val metadataBuiltins = Builtins.of(
     Builtin.Pure(
         "rego.metadata.chain",
         Type.function(result = "chain" to Type.arrayOf(Type.ANY)),

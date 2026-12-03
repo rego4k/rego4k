@@ -9,6 +9,7 @@ import rego4k.compiler.uniqueKeys
 import rego4k.trampolines.checkpoint
 import rego4k.values.Str
 import rego4k.parser.body
+import rego4k.optins.Rego4kVolatile
 
 // The resolution of terms: vars, refs, calls and comprehensions.
 
@@ -16,7 +17,7 @@ import rego4k.parser.body
  * Resolves [t] in [scope]. The function does a checkpoint of the trampoline, so a deep term, for example a chain of 10000
  * operators or 10000 nested comprehensions, does not overflow the stack.
  */
-internal suspend fun Resolver.resolveTerm(t: Term, scope: Scope): Term {
+@Rego4kVolatile suspend fun Resolver.resolveTerm(t: Term, scope: Scope): Term {
     checkpoint()
     return when (t) {
         is Scalar -> t

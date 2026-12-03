@@ -6,6 +6,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.values.Bool
+import rego4k.optins.Rego4kVolatile
 
 /**
  * True if [rules], the rules at one path of the data document, always give a value, as OPA's compiler sees it
@@ -14,7 +15,7 @@ import rego4k.values.Bool
  *
  * In a template string, OPA puts the set of a ref to such rules, not a closure (see `placeholder` in the resolution).
  */
-internal fun alwaysDefined(rules: List<Rule>): Boolean {
+@Rego4kVolatile fun alwaysDefined(rules: List<Rule>): Boolean {
     val first = rules.firstOrNull() ?: return false
     if (first.kind == RuleKind.FUNCTION) return false
     return rules.any { it is Rule.Default } || first.kind == RuleKind.MULTI || (rules.size == 1 && isConstant(first))

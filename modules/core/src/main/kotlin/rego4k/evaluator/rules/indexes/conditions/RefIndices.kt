@@ -9,6 +9,7 @@ import rego4k.evaluator.constantValue
 import rego4k.evaluator.contexts.Env
 import rego4k.trampolines.checkpoint
 import rego4k.values.Num
+import rego4k.optins.Rego4kVolatile
 
 /** The maximum number of paths through the trie to one rule (OPA's `maxIndexPaths`). See [RefIndices.paths]. */
 private const val MAX_INDEX_PATHS = 32
@@ -28,7 +29,7 @@ private const val MAX_INDEX_PATHS = 32
  * [outer]: a var of the operand can name their refs. A scratch does not count its refs in the table.
  * [domains] and [elements] are the locals that iterate a collection: see `Disjunctions.kt` and `Memberships.kt`.
  */
-internal class RefIndices(
+@Rego4kVolatile class RefIndices(
     val args: List<Term>?,
     val isVirtual: (IndexRef) -> Boolean,
     val table: RefTable,
@@ -173,7 +174,7 @@ internal class RefIndices(
  * [ref] as an [IndexRef] if its head is `input` or `data` and its path has only constants (OPA's `IsGround`), or
  * null.
  */
-internal fun groundRef(ref: Ref): IndexRef? {
+@Rego4kVolatile fun groundRef(ref: Ref): IndexRef? {
     val head = ref.head as? Var ?: return null
     if (head.name != "input" && head.name != "data") return null
     return IndexRef(head.name, ref.path.map { constantValue(it, Env()) ?: return null }, head.location)

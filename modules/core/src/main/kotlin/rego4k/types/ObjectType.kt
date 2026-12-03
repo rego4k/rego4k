@@ -31,7 +31,7 @@ class ObjectType(static: List<Pair<Value, Type?>>, val dynamic: Pair<Type?, Type
 }
 
 /** A static key of an object type, as OPA prints it with Go's `%v`. The key is a JSON value. */
-internal fun keyText(key: Value): String = when (key) {
+fun keyText(key: Value): String = when (key) {
     is Str -> key.value
     is Null -> "<nil>"
     is Arr -> key.items.joinToString(" ", "[", "]", transform = ::keyText)

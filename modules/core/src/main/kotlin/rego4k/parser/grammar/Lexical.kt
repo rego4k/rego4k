@@ -5,14 +5,15 @@ import parser4k.Parser
 import parser4k.char
 import parser4k.inOrder
 import parser4k.str
+import rego4k.optins.Rego4kVolatile
 
 // The lexical level: whitespace, comments, tokens, keywords and identifiers.
 
 /** Whitespace and comments on the same line. This never includes a newline. */
-internal val Grammar.lineSpace: Parser<Unit> by parser { spaceParser(newlines = false) }
+@Rego4kVolatile val Grammar.lineSpace: Parser<Unit> by parser { spaceParser(newlines = false) }
 
 /** Any whitespace and comments, including newlines. */
-internal val Grammar.space: Parser<Unit> by parser { spaceParser(newlines = true) }
+@Rego4kVolatile val Grammar.space: Parser<Unit> by parser { spaceParser(newlines = true) }
 
 /** Whitespace and comments. The parser keeps each comment in [Grammar.comments]. */
 private fun Grammar.spaceParser(newlines: Boolean): Parser<Unit> = Parser { input ->
@@ -31,7 +32,7 @@ private fun Grammar.spaceParser(newlines: Boolean): Parser<Unit> = Parser { inpu
 }
 
 /** The text [s]. If it is not there, the error message says that the parser expected it. */
-internal fun Grammar.token(s: String): Parser<String> {
+@Rego4kVolatile fun Grammar.token(s: String): Parser<String> {
     val p = str(s)
     return Parser { input -> p.parse(input) ?: fail(input, "'$s'") }
 }
@@ -41,7 +42,7 @@ internal fun Grammar.token(s: String): Parser<String> {
  * At the start of an expression or a rule head, a word before `.identifier` or `[` is not a keyword, but the head of a
  * ref (`not.foo` and `not["foo"]`, see [identifier]).
  */
-internal fun Grammar.keyword(word: String): Parser<String> = Parser { input ->
+@Rego4kVolatile fun Grammar.keyword(word: String): Parser<String> = Parser { input ->
     val s = input.value
     val end = input.offset + word.length
     if (s.startsWith(word, input.offset) && (end >= s.length || !isIdentPart(s[end])) && !(refSuffixAt(s, end) && isKeywordRefStart(input.offset)))
@@ -52,10 +53,10 @@ internal fun Grammar.keyword(word: String): Parser<String> = Parser { input ->
 /** True if a suffix that makes a keyword the head of a ref starts at [i]: `.identifier` or `[`. */
 private fun refSuffixAt(s: String, i: Int) = (i + 1 < s.length && s[i] == '.' && isIdentStart(s[i + 1])) || s.getOrNull(i) == '['
 
-internal fun Grammar.isReserved(name: String) = name in KEYWORDS || (logicOps && (name == "and" || name == "or"))
+@Rego4kVolatile fun Grammar.isReserved(name: String) = name in KEYWORDS || (logicOps && (name == "and" || name == "or"))
 
 /** Any word, keywords included. Refs, packages and imports allow keywords after a `.`. */
-internal val Grammar.anyWord: Parser<String> by parser {
+@Rego4kVolatile val Grammar.anyWord: Parser<String> by parser {
     Parser { input ->
         val end = wordEnd(input.value, input.offset) ?: return@Parser fail(input, "identifier")
         Output(input.value.substring(input.offset, end), input.copy(offset = end))
@@ -63,12 +64,12 @@ internal val Grammar.anyWord: Parser<String> by parser {
 }
 
 /** The key after the `.` of a ref: any word. If no word comes there, OPA's note is `expected identifier`. */
-internal val Grammar.dotKey: Parser<String> by parser {
+@Rego4kVolatile val Grammar.dotKey: Parser<String> by parser {
     Parser { input -> anyWord.parse(input) ?: null.also { note(input.offset, "expected identifier") } }
 }
 
 /** The `]` after the key of a ref. If another token comes there, OPA's note is `expected [`: OPA names the other bracket. */
-internal val Grammar.keyEnd: Parser<String> by parser {
+@Rego4kVolatile val Grammar.keyEnd: Parser<String> by parser {
     val end = token("]")
     Parser { input -> end.parse(input) ?: null.also { note(input.offset, "expected [") } }
 }
@@ -79,7 +80,7 @@ internal val Grammar.keyEnd: Parser<String> by parser {
  * - A keyword can start a ref at the start of an expression or a rule head (`not.foo`, `if["a"]`), but not in other places.
  * - `and(` and `or(` are calls of the builtins `and` and `or`, also if the module enables the keywords `and` and `or`.
  */
-internal val Grammar.identifier: Parser<String> by parser {
+@Rego4kVolatile val Grammar.identifier: Parser<String> by parser {
     Parser { input ->
         val s = input.value
         val end = wordEnd(s, input.offset) ?: return@Parser fail(input, "identifier")
@@ -100,7 +101,7 @@ private fun wordEnd(s: String, start: Int): Int? {
 }
 
 /** Reads the escape sequence after a `\` at [i] into [sb]. Returns the offset after the sequence. */
-internal fun Grammar.readEscape(s: String, i: Int, sb: StringBuilder): Int {
+@Rego4kVolatile fun Grammar.readEscape(s: String, i: Int, sb: StringBuilder): Int {
     when (val c = s[i]) {
         '"' -> sb.append('"'); '\\' -> sb.append('\\'); '/' -> sb.append('/')
         'b' -> sb.append('\b'); 'f' -> sb.append('\u000c'); 'n' -> sb.append('\n')
@@ -120,7 +121,7 @@ internal fun Grammar.readEscape(s: String, i: Int, sb: StringBuilder): Int {
  * If a token that is not a comma or [end] comes after an item, the note of OPA is `expected "," or "]"`. After the first
  * item, OPA's note can be a different [firstNote], for example `non-terminated set`.
  */
-internal fun <T> Grammar.commaList(item: Parser<T>, end: String, firstNote: String = "expected \",\" or \"$end\""): Parser<List<T>> = Parser { input ->
+@Rego4kVolatile fun <T> Grammar.commaList(item: Parser<T>, end: String, firstNote: String = "expected \",\" or \"$end\""): Parser<List<T>> = Parser { input ->
     val out = mutableListOf<T>()
     val first = item.parse(input) ?: return@Parser Output(out, input)
     out += first.payload

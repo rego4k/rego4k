@@ -18,6 +18,7 @@ import rego4k.parser.grammar.commaList
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
+import rego4k.optins.Rego4kVolatile
 
 /**
  * `{...}`: an [ObjectTerm] (`{"a": 1}`, and `{}`), a [SetTerm] (`{1, 2}`), an [ObjectCompr] (`{k: v | ...}`)
@@ -28,7 +29,7 @@ import rego4k.parser.grammar.token
  * The key of an object comprehension can have operators: `{x + 1: y | ...}`.
  * If no body comes after the `|`, the `|` is a set union in the first item, as in OPA: `{a | b, c}`.
  */
-internal val Grammar.braces: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.braces: Parser<Term> by parser {
     Parser { input ->
         val open = inOrder(char('{'), space).parse(input) ?: return@Parser fail(input, "'{'")
         char('}').parse(open.nextInput)?.let { return@Parser Output(ObjectTerm(emptyList()), it.nextInput) }

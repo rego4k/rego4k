@@ -5,6 +5,7 @@ import rego4k.ast.Rule
 import rego4k.values.*
 import rego4k.evaluator.constantValue
 import rego4k.evaluator.contexts.Env
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The constant value of the head of [branch], or null if the head is not a constant.
@@ -23,4 +24,4 @@ import rego4k.evaluator.contexts.Env
  * p := x if x := input.b        # false: x is not a constant
  * ```
  */
-internal fun headConstant(branch: Rule.Defined): Value? = constantValue(branch.head.value ?: Scalar(Bool.TRUE), Env())
+@Rego4kVolatile fun headConstant(branch: Rule.Defined): Value? = constantValue(branch.head.value ?: Scalar(Bool.TRUE), Env())

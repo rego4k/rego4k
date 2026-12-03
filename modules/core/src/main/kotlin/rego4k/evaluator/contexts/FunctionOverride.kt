@@ -1,6 +1,7 @@
 package rego4k.evaluator.contexts
 
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The replacement that a `with` gives for a function or a builtin. [Ctx.functionOverrides] holds it, by function name.
@@ -13,7 +14,7 @@ import rego4k.values.Value
  * # data.example.check -> Function("data.example.mock_check"). Each call goes to the replacement, with the same args.
  * ```
  */
-internal sealed interface FunctionOverride {
+@Rego4kVolatile sealed interface FunctionOverride {
     data class Constant(val value: Value) : FunctionOverride
 
     /** The [name] of the replacement: a builtin, for example `concat`, or a user function, for example `data.example.mock_check`. */

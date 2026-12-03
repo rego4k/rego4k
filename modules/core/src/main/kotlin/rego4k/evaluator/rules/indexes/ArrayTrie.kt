@@ -5,12 +5,13 @@ import rego4k.evaluator.rules.indexes.conditions.IndexRef
 import rego4k.evaluator.rules.indexes.conditions.scalarOf
 import rego4k.values.Value
 import java.util.BitSet
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The array conditions of a [Level] (OPA's `arrayTrie`), one level for each position of the array. A scalar item must
  * be equal. Another item (a var, an array, an object or a set) matches any item. The arrays must have the same size.
  */
-internal class ArrayTrie {
+@Rego4kVolatile class ArrayTrie {
     private var any: ArrayTrie? = null
     private val scalars = HashMap<Value, ArrayTrie>()
 

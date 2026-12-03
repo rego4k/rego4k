@@ -1,5 +1,3 @@
-@file:OptIn(Rego4kVolatile::class)
-
 package rego4k.compiler.typecheck
 
 import rego4k.optins.Rego4kVolatile
@@ -12,7 +10,7 @@ import rego4k.values.Value
  * and the rules that use them, directly or through other rules. The type checker gives these rules any type in the
  * expression of the modifier.
  */
-internal class Dependents(private val graph: RuleGraph) {
+@Rego4kVolatile class Dependents(private val graph: RuleGraph) {
     private val cache = HashMap<List<Value?>, List<RulePath>>()
 
     /**

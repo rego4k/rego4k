@@ -14,6 +14,7 @@ import java.util.IdentityHashMap
 import kotlin.reflect.KProperty
 import rego4k.ast.sources.Comment
 import rego4k.ast.sources.Location
+import rego4k.optins.Rego4kVolatile
 
 /**
  * One parse of one source text: the state of the parse, and the parsers of the grammar.
@@ -23,7 +24,7 @@ import rego4k.ast.sources.Location
  * Thus a parser can refer to a parser in a different file, and the order of declarations has no effect.
  * If two parsers refer to each other when they are built, use `ref { }` for one of the references.
  */
-internal class Grammar(val file: String, private val source: String) {
+@Rego4kVolatile class Grammar(val file: String, private val source: String) {
     /**
      * The first token of OPA's scanner with a null character or a byte-order mark, and the errors of the scanner for it.
      * A byte-order mark can start the source text. OPA's parser reads the token as an illegal token, after the errors.
@@ -424,5 +425,5 @@ internal class Grammar(val file: String, private val source: String) {
     }
 }
 
-/** Declares a parser of the grammar: `internal val Grammar.every: Parser<ExprKind> by parser { ... }`. */
-internal fun <T> parser(build: Grammar.() -> Parser<T>) = Grammar.Declaration(build)
+/** Declares a parser of the grammar: `val Grammar.every: Parser<ExprKind> by parser { ... }`. */
+@Rego4kVolatile fun <T> parser(build: Grammar.() -> Parser<T>) = Grammar.Declaration(build)

@@ -13,12 +13,13 @@ import rego4k.ast.terms.*
 import rego4k.ast.traversals.parts
 import rego4k.ast.traversals.walk
 import java.util.IdentityHashMap
+import rego4k.optins.Rego4kVolatile
 
 // The vars that OPA's safety check examines, and the vars that an expression binds (`outputVarsForExpr` in OPA).
 // A closure (a comprehension, a template string, a `not { }` body, an `every` body or a block) has its own check.
 
 /** How a walk collects the vars of a term. The walk never enters a closure, and it never collects the name of a called function. */
-internal enum class VarWalk(val refHeads: Boolean, val objectKeys: Boolean, val sets: Boolean) {
+@Rego4kVolatile enum class VarWalk(val refHeads: Boolean, val objectKeys: Boolean, val sets: Boolean) {
     /** All the vars outside closures: OPA's `SafetyCheckVisitorParams`. */
     SAFETY(true, true, true),
 
@@ -29,7 +30,7 @@ internal enum class VarWalk(val refHeads: Boolean, val objectKeys: Boolean, val 
     ARGS(false, false, false),
 }
 
-internal fun vars(t: Term, kind: VarWalk, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
+@Rego4kVolatile fun vars(t: Term, kind: VarWalk, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
     walk(t) { part ->
         when (part) {
             is Var -> { out += part.name; emptyList() }
@@ -45,10 +46,10 @@ internal fun vars(t: Term, kind: VarWalk, out: MutableSet<String> = mutableSetOf
 }
 
 /** The vars of [e] that must be safe (see [ExprVars.safetyVars]). */
-internal fun safetyVars(e: Expr, out: MutableSet<String> = mutableSetOf()): MutableSet<String> = out.apply { addAll(ExprVars().safetyVars(e)) }
+@Rego4kVolatile fun safetyVars(e: Expr, out: MutableSet<String> = mutableSetOf()): MutableSet<String> = out.apply { addAll(ExprVars().safetyVars(e)) }
 
 /** The vars of a `with` modifier. The head of a ref is not a var: `with count as object.get` has no vars. */
-internal fun withVars(w: With, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
+@Rego4kVolatile fun withVars(w: With, out: MutableSet<String> = mutableSetOf()): MutableSet<String> {
     w.target.path.forEach { vars(it, VarWalk.SAFETY, out) }
     when (val v = w.value) {
         is Ref -> v.path.forEach { vars(it, VarWalk.SAFETY, out) }
@@ -58,10 +59,10 @@ internal fun withVars(w: With, out: MutableSet<String> = mutableSetOf()): Mutabl
 }
 
 /** All the vars of [t], in closures too. */
-internal fun allVars(t: Term, out: MutableSet<String> = mutableSetOf()): MutableSet<String> = out.also { ExprVars().allVars(t, it) }
+@Rego4kVolatile fun allVars(t: Term, out: MutableSet<String> = mutableSetOf()): MutableSet<String> = out.also { ExprVars().allVars(t, it) }
 
 /** All the vars of [e]: the vars of its kind, of nested bodies and of its `with` modifiers. */
-internal fun allVars(e: Expr, out: MutableSet<String> = mutableSetOf()): MutableSet<String> = out.apply { addAll(ExprVars().allVars(e)) }
+@Rego4kVolatile fun allVars(e: Expr, out: MutableSet<String> = mutableSetOf()): MutableSet<String> = out.apply { addAll(ExprVars().allVars(e)) }
 
 /**
  * The vars of the expressions of one check. It keeps the safety vars and all the vars of each expression that it
@@ -69,7 +70,7 @@ internal fun allVars(e: Expr, out: MutableSet<String> = mutableSetOf()): Mutable
  * around it. With one [ExprVars] for the whole check, the walk of each expression occurs only one time. Thus the time of
  * the check grows linearly with the depth of the nesting, and not with its square.
  */
-internal class ExprVars {
+@Rego4kVolatile class ExprVars {
     private val safety = IdentityHashMap<Expr, Set<String>>(4)
     private val all = IdentityHashMap<Expr, Set<String>>(4)
 
@@ -163,7 +164,7 @@ internal class ExprVars {
  * function. The vars are safety vars of [e] (see [safetyVars]). The function gets the safe vars as a function, so that a
  * caller can add vars to them without a copy.
  */
-internal fun outputVars(e: Expr, isSafe: (String) -> Boolean, arity: (String) -> Int?): Set<String> {
+@Rego4kVolatile fun outputVars(e: Expr, isSafe: (String) -> Boolean, arity: (String) -> Int?): Set<String> {
     if (e.with.any { !withVars(it).all(isSafe) }) return emptySet()
     return when (val k = e.kind) {
         is TermExpr -> {

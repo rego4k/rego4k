@@ -15,6 +15,7 @@ import rego4k.evaluator.unifyValue
 import rego4k.parser.body
 import rego4k.values.Bool
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 // Partial rules: `contains` rules and rules with a suffix (`p[x] := v`), for all keys or for the keys of a ref.
 
@@ -40,7 +41,7 @@ import rego4k.values.Value
  * data.example.roles.alice          # keys ["alice"]: only the first two rules match, and the value is {"alice": "admin"}
  * ```
  */
-internal suspend fun Evaluation.partialValue(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
+@Rego4kVolatile suspend fun Evaluation.partialValue(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
     val all: RuleEvaluation = node to emptyList()
     if (all in ctx.ruleValues) return ctx.ruleValues[all]!!
     val evaluation = node to keys

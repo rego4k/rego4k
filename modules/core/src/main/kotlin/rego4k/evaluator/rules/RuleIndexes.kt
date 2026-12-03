@@ -6,6 +6,7 @@ import rego4k.evaluator.rules.indexes.RuleIndex
 import rego4k.values.Str
 import rego4k.values.Value
 import java.util.IdentityHashMap
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The rule index of each node of the rule tree under [root] that has rules (see [RuleIndex]), and the rules of each
@@ -29,10 +30,10 @@ class RuleIndexes(private val root: RuleNode) {
     }
 
     /** The rule index of [node]. The node must have rules. */
-    internal fun index(node: RuleNode): RuleIndex = indexes.getValue(node)
+    @Rego4kVolatile fun index(node: RuleNode): RuleIndex = indexes.getValue(node)
 
     /** The rules that make the value of the partial rules of [node] (see [collectNodeRules]). */
-    internal fun nodeRules(node: RuleNode): List<NodeRule> = nodeRules.getValue(node)
+    @Rego4kVolatile fun nodeRules(node: RuleNode): List<NodeRule> = nodeRules.getValue(node)
 
     private fun build(node: RuleNode): RuleIndex {
         val rules = when {

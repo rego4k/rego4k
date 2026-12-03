@@ -12,12 +12,13 @@ import rego4k.evaluator.rules.indexes.conditions.scalarOf
 import rego4k.values.Str
 import rego4k.values.Value
 import java.util.BitSet
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A level of the trie of a [RuleIndex] (OPA's `levelDetail`): it reads the value at [ref], and continues in the nodes
  * that the value reaches. A rule reaches a node of the level by its conditions on [ref] (see [insert]).
  */
-internal class Level(private val ref: IndexRef) {
+@Rego4kVolatile class Level(private val ref: IndexRef) {
     /** The node of the rules that only need the value to be defined, or that admit an object or a set. */
     private var any: TrieNode? = null
 

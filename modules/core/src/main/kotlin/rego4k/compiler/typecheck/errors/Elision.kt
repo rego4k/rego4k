@@ -7,6 +7,7 @@ import rego4k.types.ObjectType
 import rego4k.types.SetType
 import rego4k.types.Type
 import rego4k.types.keyText
+import rego4k.optins.Rego4kVolatile
 
 // The types of a type error with less detail, as OPA writes them in a line that is too long (`check_elide.go` in OPA).
 
@@ -17,24 +18,24 @@ private const val ELISION = "..."
 private const val MAX_LINE_WIDTH = 80
 
 /** If a type that is not the cause of the error is longer, OPA shows only its outermost kind. */
-internal const val MAX_ELIDED_TYPE_WIDTH = 32
+@Rego4kVolatile const val MAX_ELIDED_TYPE_WIDTH = 32
 
 /** The depth to which OPA compares two types for the difference between them. */
 private const val MAX_DIFF_DEPTH = 8
 
 /** [t] as OPA prints a type. An unknown type is `???`. */
-internal fun sprint(t: Type?): String = t?.toString() ?: "???"
+@Rego4kVolatile fun sprint(t: Type?): String = t?.toString() ?: "???"
 
 private fun width(s: String) = s.codePointCount(0, s.length)
 
 /** True if a line of [lines] is too long, so that OPA elides the types in the lines. */
-internal fun tooWide(lines: List<String>) = lines.any { width(it) > MAX_LINE_WIDTH }
+@Rego4kVolatile fun tooWide(lines: List<String>) = lines.any { width(it) > MAX_LINE_WIDTH }
 
 /** [t], or only its outermost kind if [t] is long (`elideType` in OPA). */
-internal fun elideType(t: Type?): String = sprint(t).let { if (width(it) <= MAX_ELIDED_TYPE_WIDTH) it else sprintElided(t, 0) }
+@Rego4kVolatile fun elideType(t: Type?): String = sprint(t).let { if (width(it) <= MAX_ELIDED_TYPE_WIDTH) it else sprintElided(t, 0) }
 
 /** [t] with the parts more than [depth] levels below it replaced by `...` (`sprintElided` in OPA). */
-internal fun sprintElided(t: Type?, depth: Int): String = when (t) {
+@Rego4kVolatile fun sprintElided(t: Type?, depth: Int): String = when (t) {
     null -> sprint(t)
     is SetType -> when {
         t.of == null -> t.toString()
@@ -66,7 +67,7 @@ internal fun sprintElided(t: Type?, depth: Int): String = when (t) {
  * [a] and [b] with only the parts that show how they differ (`sprintDiff` in OPA). The parts that are equal on both
  * sides become their outermost kind, and the equal keys of objects and the equal members of unions go away.
  */
-internal fun sprintDiff(a: Type?, b: Type?): Pair<String, String> = diff(a, b, 0)
+@Rego4kVolatile fun sprintDiff(a: Type?, b: Type?): Pair<String, String> = diff(a, b, 0)
 
 private fun diff(a: Type?, b: Type?, depth: Int): Pair<String, String> {
     if (depth >= MAX_DIFF_DEPTH || a == null || b == null || sprint(a) == sprint(b)) return elideType(a) to elideType(b)

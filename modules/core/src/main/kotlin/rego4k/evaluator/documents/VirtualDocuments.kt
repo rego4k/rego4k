@@ -9,6 +9,7 @@ import rego4k.evaluator.rules.hasCompleteRules
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.rules.hasValueRules
 import rego4k.evaluator.rules.partialValue
+import rego4k.optins.Rego4kVolatile
 
 // Virtual documents: the part of the data document that the rules make.
 
@@ -28,7 +29,7 @@ import rego4k.evaluator.rules.partialValue
  * # The child node b gives 1, and the child node c gives {"d": 2}. The value is {"b": 1, "c": {"d": 2}}.
  * ```
  */
-internal suspend fun Evaluation.virtualDoc(prefix: List<Value>, node: RuleNode, ctx: Ctx): Value? = when {
+@Rego4kVolatile suspend fun Evaluation.virtualDoc(prefix: List<Value>, node: RuleNode, ctx: Ctx): Value? = when {
     node.hasCompleteRules -> completeValue(node, prefix, ctx)
     node.hasValueRules -> partialValue(node, prefix, emptyList(), ctx)
     else -> ctx.virtualDocs.getOrCompute(node) {
@@ -52,6 +53,6 @@ internal suspend fun Evaluation.virtualDoc(prefix: List<Value>, node: RuleNode, 
  * g.h(x) := x          # data.example.g is {}: it is the parent of a function
  * ```
  */
-internal fun Evaluation.appearsInData(node: RuleNode): Boolean = appearsInDataMemo.getOrPut(node) {
+@Rego4kVolatile fun Evaluation.appearsInData(node: RuleNode): Boolean = appearsInDataMemo.getOrPut(node) {
     node.isPackage || node.hasValueRules || node.children.values.any { appearsInData(it) || it.hasFunctions }
 }

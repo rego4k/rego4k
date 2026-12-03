@@ -17,12 +17,13 @@ import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.trampolines.checkpoint
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A tree of types, by the path of a ref (`TypeTree` in OPA). The children of the root have the names of the root vars:
  * `data`, `input`, the first part of the name of each builtin, and the local vars. A node with a type is a leaf.
  */
-internal class TypeTree {
+@Rego4kVolatile class TypeTree {
     var type: Type? = null
     val children = LinkedHashMap<Value, TypeTree>()
 
@@ -76,7 +77,7 @@ private suspend fun insertIntoObject(o: ObjectType, path: List<Term>, t: Type, e
 }
 
 /** The union of the types of two rules at one path (`mergeTypes` in OPA). */
-internal fun mergeTypes(a: Type?, b: Type?): Type? {
+@Rego4kVolatile fun mergeTypes(a: Type?, b: Type?): Type? {
     if (a == null) return b
     if (b == null) return a
     if (a is ObjectType && b is ObjectType && a.static.isEmpty() && b.static.isEmpty()) {
@@ -93,7 +94,7 @@ internal fun mergeTypes(a: Type?, b: Type?): Type? {
  * The types of the vars and the refs in one body (`TypeEnv` in OPA). A body of a closure wraps the environment of the
  * body around it ([next]). [checker] examines the bodies of comprehensions to get their types.
  */
-internal class TypeEnv(val next: TypeEnv?, val checker: BodyChecker) {
+@Rego4kVolatile class TypeEnv(val next: TypeEnv?, val checker: BodyChecker) {
     var tree = TypeTree()
 
     /** The node that holds the types of the vars. A `with` modifier makes an environment that shares the vars of [next]. */
@@ -179,7 +180,7 @@ internal class TypeEnv(val next: TypeEnv?, val checker: BodyChecker) {
 }
 
 /** The type at the end of the ref path [path] in a value of type [t]. A var in the path selects any element. */
-internal fun selectRef(t: Type?, path: List<Term>): Type? {
+@Rego4kVolatile fun selectRef(t: Type?, path: List<Term>): Type? {
     if (t == null || path.isEmpty()) return t
     val head = path[0]
     return if (head is Scalar) selectRef(select(t, head.value), path.drop(1))
@@ -188,7 +189,7 @@ internal fun selectRef(t: Type?, path: List<Term>): Type? {
 }
 
 /** True if [t] is the type of a collection that can hold nothing: `{}`, `[]` or `set()`. */
-internal fun isEmptyCollection(t: Type?): Boolean = when (t) {
+@Rego4kVolatile fun isEmptyCollection(t: Type?): Boolean = when (t) {
     is ObjectType -> t.static.isEmpty() && t.dynamic == null
     is ArrayType -> t.static.isEmpty() && t.dynamic == null
     is SetType -> t.of == null
@@ -199,7 +200,7 @@ internal fun isEmptyCollection(t: Type?): Boolean = when (t) {
  * The JSON value of the constant term [t] (`ast.JSON` in OPA), or null if [t] is not a constant. OPA uses this value as
  * a static key of the type of an object. A set is an array, and a key of an object that is not a string is its JSON text.
  */
-internal fun constantKey(t: Term): Value? = constantKeys(t)
+@Rego4kVolatile fun constantKey(t: Term): Value? = constantKeys(t)
 
 /** The function of [constantKey]. It is deep-recursive, so a deep term does not overflow the stack. */
 private val constantKeys = DeepRecursiveFunction<Term, Value?> { t ->

@@ -1,6 +1,7 @@
 package rego4k.evaluator.rules.indexes.conditions
 
 import rego4k.ast.sources.Location
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The cost of a ref that a rule reaches by more than one value (OPA's `alternation`). A ref with a higher cost becomes a
@@ -9,13 +10,13 @@ import rego4k.ast.sources.Location
  * - [TERMINAL]: the rule hangs off each value, and the trie does not examine the refs below this level for the rule.
  *   Affixes (`startswith`) are terminal.
  */
-internal enum class Alternation { NONE, CONVERGING, TERMINAL }
+@Rego4kVolatile enum class Alternation { NONE, CONVERGING, TERMINAL }
 
 /**
  * The refs that the conditions of a set of rules read, in the order that the index first reads them, with the
  * statistics that give the order of the levels of the trie (OPA's `refTable` and `refStats`).
  */
-internal class RefTable {
+@Rego4kVolatile class RefTable {
     /** Each ref, as the index first read it: thus it keeps the location of its first occurrence. */
     private val refs = LinkedHashMap<IndexRef, IndexRef>()
 

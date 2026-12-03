@@ -17,6 +17,7 @@ import rego4k.evaluator.contexts.RuleEvaluation
 import rego4k.ast.sources.Location
 import rego4k.evaluator.tracers.NodeKind
 import rego4k.parser.body
+import rego4k.optins.Rego4kVolatile
 
 // Calls: builtins, user functions and `with` overrides of functions.
 
@@ -29,7 +30,7 @@ import rego4k.parser.body
  * data.example.f         # 2, for `f(x, y) := x + y` in `package example`
  * ```
  */
-internal fun Evaluation.arityOf(name: String): Int? = policy.functionArity(name) ?: builtins[name]?.arity
+@Rego4kVolatile fun Evaluation.arityOf(name: String): Int? = policy.functionArity(name) ?: builtins[name]?.arity
 
 /**
  * Evaluates the first [arity] args of [call] and calls the function with each combination of their values.
@@ -43,7 +44,7 @@ internal fun Evaluation.arityOf(name: String): Int? = policy.functionArity(name)
  * print(1 / 0)         # true. With strict builtin errors, the query stops with "div: divide by zero".
  * ```
  */
-internal suspend fun Evaluation.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+@Rego4kVolatile suspend fun Evaluation.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val name = call.opName
     if (name == "print") return evalPrint(call, ctx, env, k)
     if (call.args.size <= arity) return evalList(call.args, ctx, env) { values -> invoke(name, values, call, ctx, null, k) }
@@ -72,7 +73,7 @@ private suspend fun Evaluation.evalPrint(call: Call, ctx: Ctx, env: Env, k: Valu
  * count([1, 2])                         # callBuiltin
  * ```
  */
-internal suspend fun Evaluation.invoke(name: String, args: List<Value>, call: Call, ctx: Ctx, expected: Value?, k: ValueContinuation<Value>): Boolean {
+@Rego4kVolatile suspend fun Evaluation.invoke(name: String, args: List<Value>, call: Call, ctx: Ctx, expected: Value?, k: ValueContinuation<Value>): Boolean {
     when (val o = ctx.functionOverrides[name]) {
         is FunctionOverride.Constant -> return k(o.value)
         is FunctionOverride.Function -> if (o.name != name) {
@@ -171,7 +172,7 @@ private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): 
  * # limit("small"): the rule has no solution, so the result is the default, 10.
  * ```
  */
-internal suspend fun Evaluation.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, output: Value?, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
+@Rego4kVolatile suspend fun Evaluation.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, output: Value?, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
     val evaluation: RuleEvaluation = node to args
     ctx.ruleValues[evaluation]?.let { return k(it) }
     return evaluateOnce(evaluation, ctx, { "function data.${path.joinToString(".")}" }) {

@@ -27,7 +27,7 @@ fun Rule.exprs(): Sequence<Expr> = nodes().filterIsInstance<Expr>()
 fun Expr.exprs(): Sequence<Expr> = nodes(listOf(this)).filterIsInstance<Expr>()
 
 /** Each term and each expression of the rule and its `else` branches, in the order of the source. A node comes before its parts. */
-internal fun Rule.nodes(): Sequence<Any> = nodes(generateSequence(this) { (it as? Rule.Defined)?.elseRule }.flatMap { rule ->
+fun Rule.nodes(): Sequence<Any> = nodes(generateSequence(this) { (it as? Rule.Defined)?.elseRule }.flatMap { rule ->
     val head = rule.head
     listOf(head.ref) + head.args.orEmpty() + listOfNotNull(head.key, head.value) + ((rule as? Rule.Defined)?.body ?: emptyList())
 }.toList())
@@ -60,7 +60,7 @@ private fun Term.parts(): List<Any> = when (this) {
 }
 
 /** The terms and the expressions directly in [this], in the order of the source: the parts of its kind, then its `with` modifiers. */
-internal fun Expr.parts(): List<Any> = when (val k = kind) {
+fun Expr.parts(): List<Any> = when (val k = kind) {
     is TermExpr -> listOf(k.term)
     is SomeDecl -> k.vars
     is SomeIn -> listOfNotNull(k.key, k.value, k.collection)

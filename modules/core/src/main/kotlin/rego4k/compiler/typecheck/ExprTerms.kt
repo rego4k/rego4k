@@ -13,9 +13,10 @@ import rego4k.ast.terms.Call
 import rego4k.ast.terms.Term
 import rego4k.ast.traversals.walk
 import java.util.IdentityHashMap
+import rego4k.optins.Rego4kVolatile
 
 /** A term of an expression (see [ExprTerms]): the [location] of the expression, and true if the term is a `with` value. */
-internal class ExprTerm(val term: Term, val location: Location?, val inWith: Boolean)
+@Rego4kVolatile class ExprTerm(val term: Term, val location: Location?, val inWith: Boolean)
 
 /**
  * The terms of expressions and of their nested expressions, for the type checker. The checker examines the refs
@@ -23,7 +24,7 @@ internal class ExprTerm(val term: Term, val location: Location?, val inWith: Boo
  * expression of a nested `not { }` body again with each `not` around it. Thus [of] keeps the terms of each `not` and
  * each block, and walks each nested body only one time. Then 10000 nested `not { }` bodies take linear time.
  */
-internal class ExprTerms {
+@Rego4kVolatile class ExprTerms {
     private val kept = IdentityHashMap<Expr, List<ExprTerm>>()
 
     /**

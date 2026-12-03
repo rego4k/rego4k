@@ -16,6 +16,7 @@ import rego4k.trampolines.checkpoint
 import rego4k.ast.traversals.walk
 import rego4k.errors.RegoException
 import rego4k.ast.traversals.or
+import rego4k.optins.Rego4kVolatile
 
 /**
  * OPA's check of the arguments of `print` (`rewritePrintCalls`). Each var of an argument must be bound by an expression
@@ -34,7 +35,7 @@ import rego4k.ast.traversals.or
  * closures of that expression. An expression that computes a term of [Moves.held] binds no vars if another of its
  * vars is unsafe.
  */
-internal class PrintCalls(private val arity: (String) -> Int?, private val moves: Moves) {
+@Rego4kVolatile class PrintCalls(private val arity: (String) -> Int?, private val moves: Moves) {
 
     /** The errors of an expanded branch of a rule: the vars of its parameters are declared. */
     fun check(rule: Rule.Defined): List<RegoException> {

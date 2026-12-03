@@ -1,6 +1,7 @@
 package rego4k.evaluator.contexts
 
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The variable bindings of one body, with an undo trail.
@@ -22,7 +23,7 @@ import rego4k.values.Value
  * A comprehension, `every` and a nested body use the [Env] of the body around them.
  * The compiler gives their locals unique names (`x$1`), so these locals do not collide with the outer vars.
  */
-internal class Env {
+@Rego4kVolatile class Env {
     private val bindings = HashMap<String, Value>()
     private val trail = ArrayList<String>()
 

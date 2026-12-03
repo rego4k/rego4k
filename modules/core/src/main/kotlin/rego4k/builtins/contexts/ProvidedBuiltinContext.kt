@@ -5,6 +5,7 @@ import rego4k.builtins.Builtins
 import rego4k.values.Value
 import java.time.Instant
 import java.time.ZoneId
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The facilities that a provided builtin can use during one query (see [Builtin.Provided]): the values that the
@@ -13,14 +14,14 @@ import java.time.ZoneId
  * The context records each provided value that the query reads. `QueryResult.provided` gives the record. Thus a
  * builtin must read a provided value only through this context.
  */
-open class ProvidedBuiltinContext internal constructor(
+open class ProvidedBuiltinContext @Rego4kVolatile constructor(
     builtins: Builtins,
     private val givenTime: Instant,
     private val givenLocalZone: ZoneId,
     private val givenRuntime: Value,
 ) : PureBuiltinContext(builtins) {
     /** The provided values that the query read. */
-    internal var provided = ProvidedValues()
+    @Rego4kVolatile var provided = ProvidedValues()
         private set
 
     /**

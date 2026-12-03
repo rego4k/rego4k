@@ -5,6 +5,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.trampolines.Trampoline
 import rego4k.trampolines.checkpoint
+import rego4k.optins.Rego4kVolatile
 
 // Whether a term can be evaluated. The compiler uses this rule to order a body, and the evaluator uses the same rule
 // to order the terms of a list. Thus the evaluator can evaluate each expression in the order of the compiler.
@@ -37,7 +38,7 @@ import rego4k.trampolines.checkpoint
  * needs the [Trampoline]. Thus the evaluator, which asks for each term that it unifies, pays nothing for the trampoline
  * in the usual case.
  */
-internal fun evaluable(t: Term, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean = when {
+@Rego4kVolatile fun evaluable(t: Term, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean = when {
     t is Scalar -> true
     t is Var -> evaluableVar(t, isBound)
     t is Ref && t.head is Var && t.path.all { it is Scalar || it is Var } -> evaluableVar(t.head, isBound)
@@ -55,7 +56,7 @@ private fun evaluableVar(v: Var, bound: (String) -> Boolean) = v.name == "input"
  * Returns true if all [items] can be evaluated in some order. The evaluator first evaluates an item that it can
  * evaluate. The vars in the ref paths of that item are then bound for the other items.
  */
-internal fun evaluableAll(items: List<Term>, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean =
+@Rego4kVolatile fun evaluableAll(items: List<Term>, isBound: (String) -> Boolean, closureReady: (Term) -> Boolean): Boolean =
     Trampoline.run { with(Evaluability(closureReady)) { all(items, isBound, isBound) } }
 
 /**
@@ -161,7 +162,7 @@ private fun callRefVars(t: Term): Set<String> = mutableSetOf<String>().also { ou
 }
 
 /** The vars in the ref paths of [t], outside closures. The evaluation of [t] binds those that are not bound yet. */
-internal fun refPathVars(t: Term): Set<String> = mutableSetOf<String>().also { out ->
+@Rego4kVolatile fun refPathVars(t: Term): Set<String> = mutableSetOf<String>().also { out ->
     walk(t) { part ->
         when (part) {
             is Ref -> {
@@ -192,7 +193,7 @@ internal fun refPathVars(t: Term): Set<String> = mutableSetOf<String>().also { o
  * v = {"a": v}                  # null: a value refers to v
  * ```
  */
-internal fun cyclicParts(v: String, t: Term): List<Term>? {
+@Rego4kVolatile fun cyclicParts(v: String, t: Term): List<Term>? {
     if (t !is ArrayTerm && t !is ObjectTerm) return null
     var inKey = false
     val parts = mutableListOf<Term>()

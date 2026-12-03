@@ -3,6 +3,7 @@ package rego4k.caches.lru
 import rego4k.ast.traversals.nodes
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.RuleNode
+import rego4k.optins.Rego4kVolatile
 
 /** The estimated size of a compiled policy with no rules. */
 private const val BYTES_OF_POLICY = 1000L
@@ -22,7 +23,7 @@ private const val BYTES_OF_NODE = 230L
  *
  * A long string literal makes the estimate too small, because it is one node.
  */
-internal fun CompiledPolicy.estimatedBytes(): Long {
+@Rego4kVolatile fun CompiledPolicy.estimatedBytes(): Long {
     var nodes = 0L
     val pending = ArrayDeque(listOf(root))
     while (pending.isNotEmpty()) {

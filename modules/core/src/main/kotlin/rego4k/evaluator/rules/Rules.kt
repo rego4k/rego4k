@@ -14,6 +14,7 @@ import rego4k.evaluator.contexts.RuleEvaluation
 import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.evalTerm
 import rego4k.parser.body
+import rego4k.optins.Rego4kVolatile
 
 // Complete rules, the `else` chain, and the recursion check of each evaluation of rules.
 
@@ -41,7 +42,7 @@ import rego4k.parser.body
  * allow if input.admin  # allow is false if input.admin is not true
  * ```
  */
-internal suspend fun Evaluation.evalCompleteRules(node: RuleNode, prefix: List<Value>, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
+@Rego4kVolatile suspend fun Evaluation.evalCompleteRules(node: RuleNode, prefix: List<Value>, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
     val evaluation: RuleEvaluation = node to emptyList()
     if (evaluation in ctx.ruleValues) return ctx.ruleValues[evaluation]?.let { k(it) } ?: true
     return evaluateOnce(evaluation, ctx, { "rule ${ruleName(prefix)}" }) {
@@ -83,7 +84,7 @@ internal suspend fun Evaluation.evalCompleteRules(node: RuleNode, prefix: List<V
 }
 
 /** The value of the complete rules of [node] at the data path [prefix], or null if it is undefined. See [evalCompleteRules]. */
-internal suspend fun Evaluation.completeValue(node: RuleNode, prefix: List<Value>, ctx: Ctx): Value? {
+@Rego4kVolatile suspend fun Evaluation.completeValue(node: RuleNode, prefix: List<Value>, ctx: Ctx): Value? {
     var value: Value? = null
     evalCompleteRules(node, prefix, ctx) { value = it; true }
     return value
@@ -99,7 +100,7 @@ internal suspend fun Evaluation.completeValue(node: RuleNode, prefix: List<Value
  * # The evaluation of p evaluates q, and the evaluation of q evaluates p again: "rule data.example.p is recursive".
  * ```
  */
-internal inline fun <V> evaluateOnce(evaluation: RuleEvaluation, ctx: Ctx, name: () -> String, compute: () -> V): V {
+@Rego4kVolatile inline fun <V> evaluateOnce(evaluation: RuleEvaluation, ctx: Ctx, name: () -> String, compute: () -> V): V {
     if (!ctx.inProgress.add(evaluation)) throw RegoException(RegoException.RECURSION, "${name()} is recursive")
     try {
         return compute()
@@ -109,7 +110,7 @@ internal inline fun <V> evaluateOnce(evaluation: RuleEvaluation, ctx: Ctx, name:
 }
 
 /** The name of the rule at the data path [prefix] for error messages, for example `data.example.allow`. */
-internal fun ruleName(prefix: List<Value>) = "data." + prefix.joinToString(".") { (it as Str).value }
+@Rego4kVolatile fun ruleName(prefix: List<Value>) = "data." + prefix.joinToString(".") { (it as Str).value }
 
 /**
  * Evaluates the [branches] of a complete rule: the rule and its `else` branches. For each solution, calls [emit] with the value.

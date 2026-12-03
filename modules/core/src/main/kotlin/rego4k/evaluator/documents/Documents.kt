@@ -3,6 +3,7 @@ package rego4k.evaluator.documents
 import rego4k.values.*
 import rego4k.evaluator.Evaluation
 import rego4k.evaluator.contexts.Ctx
+import rego4k.optins.Rego4kVolatile
 
 // The data document: the base data, the virtual documents of the rules, and the `with` overrides of data.
 
@@ -21,7 +22,7 @@ import rego4k.evaluator.contexts.Ctx
  * data.example with data.example.limit as 5  # {"allow": true, "limit": 5}: the override has priority
  * ```
  */
-internal suspend fun Evaluation.docValue(prefix: List<Value>, ctx: Ctx): Value? = ctx.docValues.getOrCompute(prefix) {
+@Rego4kVolatile suspend fun Evaluation.docValue(prefix: List<Value>, ctx: Ctx): Value? = ctx.docValues.getOrCompute(prefix) {
     withOverrides(prefix, ctx) {
         val node = if (prefix.all { it is Str }) root.find(prefix.map { (it as Str).value }) else null
         if (node != null) mergeBase(baseValue(prefix), virtualDoc(prefix, node, ctx)) else baseValue(prefix)
@@ -32,7 +33,7 @@ internal suspend fun Evaluation.docValue(prefix: List<Value>, ctx: Ctx): Value? 
  * The base data at [prefix] with the `with` overrides of data applied, without the rules. A ref enumerates its keys
  * before the keys of the rules.
  */
-internal fun Evaluation.baseDoc(prefix: List<Value>, ctx: Ctx): Value? = withOverrides(prefix, ctx) { baseValue(prefix) }
+@Rego4kVolatile fun Evaluation.baseDoc(prefix: List<Value>, ctx: Ctx): Value? = withOverrides(prefix, ctx) { baseValue(prefix) }
 
 /**
  * The value [doc] at [prefix] with the `with` overrides of data, as OPA reads them (`evalResolver.Resolve`):
@@ -61,7 +62,7 @@ private fun Evaluation.baseValue(prefix: List<Value>): Value? {
 }
 
 /** Returns true if a `with` override replaces the data at [prefix] or above it. */
-internal fun isOverridden(prefix: List<Value>, ctx: Ctx) = ctx.dataOverrides.any { (path, _) -> startsWith(prefix, path) }
+@Rego4kVolatile fun isOverridden(prefix: List<Value>, ctx: Ctx) = ctx.dataOverrides.any { (path, _) -> startsWith(prefix, path) }
 
 /** Returns true if the first items of [path] are the items of [start]. */
 private fun startsWith(path: List<Value>, start: List<Value>) = start.size <= path.size && path.subList(0, start.size) == start
@@ -77,7 +78,7 @@ private fun startsWith(path: List<Value>, start: List<Value>) = start.size <= pa
  * storeIndex([10, 20], "a")        // null
  * ```
  */
-internal fun storeIndex(v: Value, key: Value): Value? = v.index(key) ?: when {
+@Rego4kVolatile fun storeIndex(v: Value, key: Value): Value? = v.index(key) ?: when {
     key is Num && v is Obj -> v[Str(key.toString())]
     key is Str && v is Arr -> storeArrayIndex(key.value)?.let { v.items.getOrNull(it) }
     else -> null
@@ -102,7 +103,7 @@ private fun storeArrayIndex(s: String): Int? {
  * mergeBase(5, {"allow": true})                             // 5
  * ```
  */
-internal fun mergeBase(base: Value?, virtual: Value?): Value? = when {
+@Rego4kVolatile fun mergeBase(base: Value?, virtual: Value?): Value? = when {
     base == null -> virtual
     virtual == null -> base
     base is Obj && virtual is Obj -> {

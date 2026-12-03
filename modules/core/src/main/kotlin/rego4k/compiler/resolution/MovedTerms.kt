@@ -6,6 +6,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.compareTerms
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The terms that move into expressions of their own, as OPA does: the terms of a rule head or a comprehension head
@@ -22,7 +23,7 @@ import rego4k.ast.traversals.compareTerms
  *
  * The nested calls of an expression move too (see [moveNestedCalls]).
  */
-internal class MovedTerms(private val names: UniqueNames, private val location: Location?) {
+@Rego4kVolatile class MovedTerms(private val names: UniqueNames, private val location: Location?) {
     /** The expressions that bind the new vars. */
     val body = mutableListOf<Expr>()
 
@@ -95,7 +96,7 @@ internal class MovedTerms(private val names: UniqueNames, private val location: 
  * z = input[z + 1]        # plus(z, 1, $local0); z = input[$local0]: the safety order puts the ref first
  * ```
  */
-internal fun Resolver.moveNestedCalls(e: Expr): Body {
+@Rego4kVolatile fun Resolver.moveNestedCalls(e: Expr): Body {
     val term = (e.kind as? TermExpr)?.term ?: return listOf(e)
     val before = mutableListOf<Expr>()
     fun moveCall(call: Call) { before += Expr(TermExpr(call), e.with, call.location ?: e.location) }

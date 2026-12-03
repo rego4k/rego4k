@@ -6,6 +6,7 @@ import rego4k.ast.With
 import rego4k.ast.exprkinds.*
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.compareTerms
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The [body] of a rule as OPA's compiler gives it to the rule index. The compiler of rego4k already moves the calls,
@@ -26,7 +27,7 @@ import rego4k.ast.traversals.compareTerms
  * # l1 = input.b; l0 = ["a", l1]; x = l0[k]
  * ```
  */
-internal fun opaBody(body: Body): List<Expr> = OpaRewrites().body(body)
+@Rego4kVolatile fun opaBody(body: Body): List<Expr> = OpaRewrites().body(body)
 
 /** The rewrites of [opaBody]. Each new local has a new name. */
 private class OpaRewrites {

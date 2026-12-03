@@ -14,6 +14,7 @@ import rego4k.ast.traversals.compareTerms
 import rego4k.trampolines.Trampoline
 import rego4k.trampolines.checkpoint
 import rego4k.compiler.resolution.UniqueNames
+import rego4k.optins.Rego4kVolatile
 
 /**
  * OPA's rewrite of the dynamic terms (`rewriteDynamics` in `v1/ast/compile.go`). OPA does it after the safety check and
@@ -25,7 +26,7 @@ import rego4k.compiler.resolution.UniqueNames
  * Thus the type checker gives the new var the type of the term. If the type of the term is unknown (for example the
  * type of an empty set), the var gets the type any, as in OPA. [subjects] gives the term of each new var, for the messages.
  */
-internal class DynamicTerms(private val names: UniqueNames) {
+@Rego4kVolatile class DynamicTerms(private val names: UniqueNames) {
     val subjects = HashMap<String, Term>()
 
     /** [body] with its dynamic terms moved. */

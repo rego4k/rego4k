@@ -1,5 +1,3 @@
-@file:OptIn(Rego4kVolatile::class)
-
 package rego4k.compiler
 
 import rego4k.ast.Body
@@ -26,7 +24,7 @@ import rego4k.parser.body
  * The function that OPA makes of a template string (`internal.template_string`). The checks of OPA examine its calls
  * (see [rego4k.compiler.checks.safevars.Expansion]). The evaluator evaluates a template string itself.
  */
-internal val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_string"))))
+@Rego4kVolatile val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_string"))))
 
 /** The types of the functions that a policy can call without a rule: the [builtins], and the call of a template string (see [TEMPLATE_STRING]). */
 fun functionTypes(builtins: Map<String, FunctionType>): Map<String, FunctionType> =

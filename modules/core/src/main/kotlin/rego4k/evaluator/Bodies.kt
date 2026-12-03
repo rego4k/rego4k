@@ -11,6 +11,7 @@ import rego4k.evaluator.documents.forEachKeyValue
 import rego4k.ast.sources.Location
 import rego4k.evaluator.tracers.NodeKind
 import rego4k.parser.body
+import rego4k.optins.Rego4kVolatile
 
 // Bodies and expressions: the order of evaluation, `not`, `some ... in`, `every`, blocks, `and` and `or`.
 
@@ -25,7 +26,7 @@ import rego4k.parser.body
  * y > x                 # evalBody(body, 2): if y > x, call evalBody(body, 3), which calls k
  * ```
  */
-internal suspend fun Evaluation.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+@Rego4kVolatile suspend fun Evaluation.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     checkpoint()
     if (i == body.size) return k()
     return evalExpr(body[i], ctx, env) { evalBody(body, i + 1, ctx, env, k) }
@@ -50,7 +51,7 @@ internal suspend fun Evaluation.evalBody(body: Body, i: Int, ctx: Ctx, env: Env,
  * # If input.admin is true, the evaluator does not evaluate input.owner. Then it calls k one time.
  * ```
  */
-internal suspend fun Evaluation.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = when (val kind = e.kind) {
+@Rego4kVolatile suspend fun Evaluation.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = when (val kind = e.kind) {
     is SomeDecl -> k()
     is SomeIn -> evalTerm(kind.collection, ctx, env) { collection ->
         forEachKeyValue(collection) { key, value -> unifyKeyValue(kind.key, kind.value, key, value, ctx, env, k) }
@@ -92,7 +93,7 @@ private suspend fun Evaluation.unifyKeyValue(keyTerm: Term?, valueTerm: Term, ke
  * succeeds { kk -> evalBody(body, 0, ctx, env, kk) }   // Has the body a solution?
  * ```
  */
-internal inline fun Evaluation.succeeds(f: (Continuation) -> Boolean): Boolean {
+@Rego4kVolatile inline fun Evaluation.succeeds(f: (Continuation) -> Boolean): Boolean {
     var found = false
     f { found = true; false }
     return found
@@ -112,7 +113,7 @@ internal inline fun Evaluation.succeeds(f: (Continuation) -> Boolean): Boolean {
  * # The domain has no entries, so `every` succeeds.
  * ```
  */
-internal suspend fun Evaluation.evalEvery(every: Every, location: Location?, ctx: Ctx, env: Env, k: Continuation): Boolean {
+@Rego4kVolatile suspend fun Evaluation.evalEvery(every: Every, location: Location?, ctx: Ctx, env: Env, k: Continuation): Boolean {
     return evalTerm(every.domain, ctx, env) { d ->
         val holds = (d is Arr || d is Obj || d is SetV) && forEachKeyValue(d) { key, value ->
             succeeds { kk -> unifyKeyValue(every.key, every.value, key, value, ctx, env) { evalBodyNode(NodeKind.EVERY, location, every.body, ctx, env, kk) } }
@@ -134,7 +135,7 @@ internal suspend fun Evaluation.evalEvery(every: Every, location: Location?, ctx
  * 0                       # It succeeds: only `false` fails, and an undefined term gives no solution.
  * ```
  */
-internal suspend fun Evaluation.evalTermExpr(t: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
+@Rego4kVolatile suspend fun Evaluation.evalTermExpr(t: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (t is Call) {
         when (t.opName) {
             "eq", "assign" -> return unify(t.args[0], t.args[1], ctx, env, unified(t, env, k))

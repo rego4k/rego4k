@@ -3,13 +3,14 @@ package rego4k.compiler.checks.safevars
 import rego4k.ast.Expr
 import java.util.Collections
 import java.util.IdentityHashMap
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The terms that [Expansion] moves into expressions of their own. OPA checks the calls of `print` ([PrintCalls]) before
  * it moves most of these terms, so the check must see the expressions as OPA sees them. The sets hold the expressions
  * themselves, not equal copies.
  */
-internal class Moves {
+@Rego4kVolatile class Moves {
     /**
      * The expressions that compute a term of the head of a rule or the domain of `every`. OPA's check of `print`
      * examines their closures apart from the body around them.

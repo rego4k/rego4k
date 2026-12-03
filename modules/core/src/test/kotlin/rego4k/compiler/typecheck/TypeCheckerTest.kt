@@ -11,11 +11,9 @@ import rego4k.compiler.RegoCompiler
 import rego4k.compiler.checks.RuleGraph
 import rego4k.compiler.functionTypes
 import rego4k.errors.RegoException
-import rego4k.optins.Rego4kVolatile
 import rego4k.types.ScalarType
 import rego4k.types.Type
 
-@OptIn(Rego4kVolatile::class)
 class TypeCheckerTest {
     private val builtins = mapOf("plus" to Type.function(ScalarType.NUMBER, ScalarType.NUMBER, result = ScalarType.NUMBER))
 

@@ -2,12 +2,13 @@ package rego4k.evaluator.rules.indexes.conditions
 
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.compareTerms
+import rego4k.optins.Rego4kVolatile
 
 // The conditions of membership: `x in xs` (`updateMember` in OPA's `v1/ast/index.go`), a key of a collection of the
 // base data (`updateCollectionKey`), and the locals that are elements of a collection (`recordElement`).
 
 /** `lhs in rhs` (OPA's `updateMember`): see [updateMemberRefInValue] and [updateMemberValueInRef]. */
-internal fun RefIndices.updateMember(lhs: Term, rhs: Term, constants: Map<String, Term>) {
+@Rego4kVolatile fun RefIndices.updateMember(lhs: Term, rhs: Term, constants: Map<String, Term>) {
     if (lhs is Var) resolveVarToRef(lhs)?.let { return updateMemberRefInValue(it, rhs, constants) }
     updateMemberValueInRef(lhs, rhs, constants)
 }
@@ -68,7 +69,7 @@ private fun RefIndices.insertMembers(ref: IndexRef, members: List<Term>) {
  * A ref alone, `data.groups.admins[k]` (OPA's `updateCollectionKey`): the value that the key k names must be a key of
  * the collection at the ground prefix, in the base data. Returns false if [ref] does not have this form.
  */
-internal fun RefIndices.updateCollectionKey(ref: Ref): Boolean {
+@Rego4kVolatile fun RefIndices.updateCollectionKey(ref: Ref): Boolean {
     if (ref.path.isEmpty() || (ref.head as? Var)?.name != "data") return false
     val collection = groundRef(ref.copy(path = ref.path.dropLast(1)))?.takeIf { !isVirtual(it) } ?: return false
     val key = ref.path.last() as? Var ?: return false
@@ -82,7 +83,7 @@ internal fun RefIndices.updateCollectionKey(ref: Ref): Boolean {
  * Records that the local [v] is an element of the collection at a ref, if [src] iterates it (OPA's `recordElement`):
  * `v = input.users[_]`.
  */
-internal fun RefIndices.recordElement(v: Var, src: Term) {
+@Rego4kVolatile fun RefIndices.recordElement(v: Var, src: Term) {
     if (src !is Ref || src.path.lastOrNull() !is Var) return
     val collection = resolveRefHead(src.copy(path = src.path.dropLast(1)))?.let(::validRef) ?: return
     elements[v.name] = collection

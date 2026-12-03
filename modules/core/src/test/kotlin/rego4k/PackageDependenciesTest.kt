@@ -9,9 +9,9 @@ import java.io.File
 
 /**
  * The packages of core are layers. From the bottom up, the layers are these:
+ * - `optins`: `Rego4kVolatile`, the mark of a volatile declaration. Each layer can mark a volatile declaration.
  * - `values`: the Rego values.
  * - `trampolines`: `Trampoline`, which runs a deep recursion of suspend functions with a small stack.
- * - `optins`: `Rego4kVolatile`, the mark of a volatile declaration.
  * - `encodings`: Values as JSON text.
  * - `ast`: the syntax tree. A literal in the tree holds a Value.
  * - `errors`: `RegoException`. It holds the location of the error in the source.
@@ -52,7 +52,7 @@ class PackageDependenciesTest {
         "rego4k" to listOf("caches", "evaluator", "compiler", "parser"),
         "caches" to listOf("evaluator", "parser", "compiler"),
         "evaluator" to listOf("compiled", "builtins"),
-        "compiler" to listOf("compiled", "errors", "types", "optins"),
+        "compiler" to listOf("compiled", "errors", "types"),
         "compiled" to listOf("ast", "types"),
         "parser" to listOf("builtins", "encodings"),
         "builtins" to listOf("errors", "types"),
@@ -60,8 +60,8 @@ class PackageDependenciesTest {
         "errors" to listOf("ast"),
         "ast" to listOf("values", "trampolines"),
         "encodings" to listOf("values"),
-        "values" to listOf(),
-        "trampolines" to listOf(),
+        "values" to listOf("optins"),
+        "trampolines" to listOf("optins"),
         "optins" to listOf(),
     )
 

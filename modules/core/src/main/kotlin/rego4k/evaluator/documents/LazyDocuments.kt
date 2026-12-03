@@ -13,6 +13,7 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.LazyOverride
 import rego4k.errors.RegoException
+import rego4k.optins.Rego4kVolatile
 
 // The lazy `with` values of `input` and `data`: OPA evaluates a part of a value only when a ref reads it.
 
@@ -29,7 +30,7 @@ import rego4k.errors.RegoException
  * [x | x := input.a with input as {"a": data.d}]              # [data.d]
  * ```
  */
-internal suspend fun Evaluation.evalLazyRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+@Rego4kVolatile suspend fun Evaluation.evalLazyRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val keys = path.map { knownValue(it, env) }
     val met = ctx.lazyOverrides.filter { it.root == root && meets(it.path, keys) }
     val reached = met.firstOrNull { reaches(it.path, keys) }
@@ -42,7 +43,7 @@ internal suspend fun Evaluation.evalLazyRootRef(root: String, path: List<Term>, 
  * Returns true if a read along [keys] meets the target [path] of a lazy value: the read is at the target, above it
  * or below it. A key is null if it is not known before the read. It agrees with each key of the path.
  */
-internal fun meets(path: List<Value>, keys: List<Value?>) = path.zip(keys).all { (p, key) -> key == null || key == p }
+@Rego4kVolatile fun meets(path: List<Value>, keys: List<Value?>) = path.zip(keys).all { (p, key) -> key == null || key == p }
 
 /** Returns true if the known [keys] of a read reach the target [path] of a lazy value: the read is at the target or below it. */
 private fun reaches(path: List<Value>, keys: List<Value?>) = keys.size >= path.size && path.indices.all { keys[it] == path[it] }
@@ -165,7 +166,7 @@ private suspend fun Evaluation.evaluate(lazy: LazyOverride, t: Term, ctx: Ctx): 
  * [y | y := r with input as {"x": 1, "y": data.nope}]  # [1]: the index finds the constant 1
  * ```
  */
-internal fun indexTerm(root: String, keys: List<Value>, ctx: Ctx): Term? {
+@Rego4kVolatile fun indexTerm(root: String, keys: List<Value>, ctx: Ctx): Term? {
     val lazy = ctx.lazyOverrides.first { it.root == root && meets(it.path, keys) }
     if (keys.size < lazy.path.size) return makeTree(lazy.path.subList(keys.size, lazy.path.size), lazy.term)
     var t = lazy.term
@@ -198,7 +199,7 @@ private fun part(lazy: LazyOverride, t: Term, key: Value): Term? {
  * input.a with input as {"a": data.d} with input.a.c as 1   # the term is {"a": {"c": 1}}: a ref is not an object
  * ```
  */
-internal fun merge(lazy: LazyOverride, path: List<Value>, value: Term) =
+@Rego4kVolatile fun merge(lazy: LazyOverride, path: List<Value>, value: Term) =
     LazyOverride(lazy.root, lazy.path, insert(lazy.term, path.subList(lazy.path.size, path.size), value, lazy.env), lazy.env)
 
 /**
@@ -218,7 +219,7 @@ private fun insert(t: Term, keys: List<Value>, value: Term, env: Env): Term {
 private fun makeTree(keys: List<Value>, t: Term): Term = keys.foldRight(t) { key, child -> ObjectTerm(listOf(Scalar(key) to child)) }
 
 /** Returns true if the `with` value [t] has a ref or a comprehension. Then it is lazy: see [LazyOverride]. */
-internal fun isLazy(t: Term): Boolean = when (t) {
+@Rego4kVolatile fun isLazy(t: Term): Boolean = when (t) {
     is Ref, is ArrayCompr, is SetCompr, is ObjectCompr -> true
     is ArrayTerm -> t.items.any(::isLazy)
     is SetTerm -> t.items.any(::isLazy)

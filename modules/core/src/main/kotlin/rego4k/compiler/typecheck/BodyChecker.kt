@@ -28,6 +28,7 @@ import rego4k.values.Str
 import rego4k.values.Value
 import java.util.IdentityHashMap
 import rego4k.trampolines.checkpoint
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The type checker of bodies (`typeChecker` in `check.go` of OPA). It examines each expression of a body in order:
@@ -39,7 +40,7 @@ import rego4k.trampolines.checkpoint
  * `a == b` is examined as `a = b`, as OPA does for the rules of a module. [dependents] gives the rules that a `with`
  * modifier can change.
  */
-internal class BodyChecker(
+@Rego4kVolatile class BodyChecker(
     private val subjects: Map<String, Term>,
     private val equalsAsUnification: Boolean,
     private val dependents: Dependents,

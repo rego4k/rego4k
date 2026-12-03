@@ -3,6 +3,7 @@ package rego4k.evaluator.rules.indexes.conditions
 import rego4k.ast.terms.*
 import rego4k.evaluator.constantValue
 import rego4k.evaluator.contexts.Env
+import rego4k.optins.Rego4kVolatile
 
 // The conditions of `a = b` (`updateEq` and `updateEqWildcardRef` in OPA's `v1/ast/index.go`). The compiler of OPA
 // makes `:=` and `==` into `=` (see `opaBody`).
@@ -11,7 +12,7 @@ import rego4k.evaluator.contexts.Env
  * `ref = value` or `value = ref` (OPA's `updateEq`): the ref must match the value. The value can be a constant, a
  * flat array, or a var. A var with no constant value makes a condition "is defined", and then the var names the ref.
  */
-internal fun RefIndices.updateEq(a: Term, b: Term, constants: MutableMap<String, Term>) {
+@Rego4kVolatile fun RefIndices.updateEq(a: Term, b: Term, constants: MutableMap<String, Term>) {
     if (!eqOperandsToRefAndValue(a, b, constants)) eqOperandsToRefAndValue(b, a, constants)
 }
 
@@ -19,7 +20,7 @@ internal fun RefIndices.updateEq(a: Term, b: Term, constants: MutableMap<String,
  * `ref[_] = value` or `value = ref[_]`, with a scalar value (OPA's `updateEqWildcardRef`): the collection at the ref
  * must hold the value. Returns false if [a] and [b] do not have this form.
  */
-internal fun RefIndices.updateEqWildcardRef(a: Term, b: Term, constants: Map<String, Term>): Boolean =
+@Rego4kVolatile fun RefIndices.updateEqWildcardRef(a: Term, b: Term, constants: Map<String, Term>): Boolean =
     tryIndexWildcardRef(a, b, constants) || tryIndexWildcardRef(b, a, constants)
 
 private fun RefIndices.tryIndexWildcardRef(a: Term, b: Term, constants: Map<String, Term>): Boolean {

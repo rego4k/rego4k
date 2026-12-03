@@ -19,6 +19,7 @@ import rego4k.ast.sources.Location
 import rego4k.evaluator.tracers.NodeKind
 import rego4k.parser.body
 import rego4k.ast.traversals.walk
+import rego4k.optins.Rego4kVolatile
 
 // Terms: variables, collections, comprehensions, template strings and lists of terms.
 
@@ -36,7 +37,7 @@ import rego4k.ast.traversals.walk
  *
  * The body of a comprehension uses the [Env] of the term. Thus it sees the vars of the body around it.
  */
-internal suspend fun Evaluation.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean = when (t) {
+@Rego4kVolatile suspend fun Evaluation.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean = when (t) {
     is Scalar -> k(t.value)
     is Var -> {
         val v = env[t.name]
@@ -143,7 +144,7 @@ private fun placeholderText(part: Term, value: Value): Str {
  * # 2. Evaluate x with each binding. The lists are [0, 0] and [1, 5]. Only [0, 0] is equal.
  * ```
  */
-internal suspend fun Evaluation.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
+@Rego4kVolatile suspend fun Evaluation.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
     val known = ArrayList<Value>(terms.size)
     for (t in terms) known += knownValue(t, env) ?: groundValue(t) ?: return evalTerms(terms, ctx, env, k)
     return k(known)
@@ -157,7 +158,7 @@ internal suspend fun Evaluation.evalList(terms: List<Term>, ctx: Ctx, env: Env, 
 private fun groundValue(t: Term): Value? = if (t !is ArrayTerm && t !is SetTerm && t !is ObjectTerm) null else constantValue(t, null, 0)
 
 /** The value of [t] if it has one without an evaluation: a constant or a bound var. If not, null. */
-internal fun knownValue(t: Term, env: Env): Value? = when (t) {
+@Rego4kVolatile fun knownValue(t: Term, env: Env): Value? = when (t) {
     is Scalar -> t.value
     is Var -> env[t.name]
     else -> null
@@ -171,7 +172,7 @@ internal fun knownValue(t: Term, env: Env): Value? = when (t) {
  * [1, input.a]      # null: a ref needs an evaluation
  * ```
  */
-internal fun constantValue(t: Term, env: Env): Value? = constantValue(t, env, 0)
+@Rego4kVolatile fun constantValue(t: Term, env: Env): Value? = constantValue(t, env, 0)
 
 /**
  * [constantValue] of [t] at the [depth] of the recursion. Without an [env], a var has no value: then it is [groundValue].
@@ -268,7 +269,7 @@ private fun hasNestedCall(t: Term): Boolean {
  * [x | x := data.p.r]       # false: OPA evaluates a comprehension in full before it continues
  * ```
  */
-internal fun readsRules(t: Term): Boolean {
+@Rego4kVolatile fun readsRules(t: Term): Boolean {
     walk(t) { part ->
         when (part) {
             is Var -> if (part.name == "data") return true else emptyList()

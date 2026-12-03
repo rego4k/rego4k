@@ -16,6 +16,7 @@ import rego4k.compiler.typecheck.errors.argException
 import rego4k.errors.RegoException
 import rego4k.types.FunctionType
 import rego4k.types.Type
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The type errors for calls of unknown functions and for calls with the wrong number of arguments (`checkUndefinedFuncs`
@@ -25,7 +26,7 @@ import rego4k.types.Type
  * [globals] are the names of the rules and the imports of the module. [arity] gives the number of args of a function by its full name.
  * [builtins] gives the types of the builtins, for the message of a builtin.
  */
-internal class FunctionCalls(
+@Rego4kVolatile class FunctionCalls(
     private val globals: Map<String, Ref>,
     private val arity: (String) -> Int?,
     private val builtins: Map<String, FunctionType>,

@@ -53,10 +53,10 @@ data class Builtins private constructor(private val byName: Map<String, Builtin>
     val types: Map<String, FunctionType> get() = byName.mapValues { it.value.type }
 
     /** The names of the generative builtins (see [Builtin.Pure.generative]). */
-    internal val generative: Set<String> get() = byName.filterValues { it.isGenerative }.keys
+    val generative: Set<String> get() = byName.filterValues { it.isGenerative }.keys
 
     /** The names of the impure builtins (see [Builtin.Impure]). */
-    internal val impure: Set<String> get() = byName.filterValues { it is Builtin.Impure }.keys
+    val impure: Set<String> get() = byName.filterValues { it is Builtin.Impure }.keys
 
     /**
      * Only the builtins with the [names]. A name that is not in these builtins has no effect.

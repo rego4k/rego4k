@@ -12,6 +12,7 @@ import rego4k.evaluator.rules.indexes.Lookup
 import rego4k.evaluator.rules.indexes.conditions.IndexRef
 import rego4k.values.Value
 import rego4k.values.index
+import rego4k.optins.Rego4kVolatile
 
 // The rules that OPA's rule index keeps as candidates (see RuleIndex).
 
@@ -19,7 +20,7 @@ import rego4k.values.index
  * The rules of [node] that OPA's rule index keeps as candidates in [ctx], for a function call with [args] (null for
  * rules). Each candidate is a rule with its `else` branches that the index keeps (see [RuleIndexes]).
  */
-internal fun Evaluation.candidates(node: RuleNode, args: List<Value>?, ctx: Ctx): Lookup =
+@Rego4kVolatile fun Evaluation.candidates(node: RuleNode, args: List<Value>?, ctx: Ctx): Lookup =
     ruleIndexes.index(node).lookup { resolve(it, args, ctx) }
 
 /**

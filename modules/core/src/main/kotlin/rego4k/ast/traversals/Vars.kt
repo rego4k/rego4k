@@ -14,7 +14,7 @@ import rego4k.parser.body
 // The vars that terms and expressions refer to. `input` and `data` are not vars.
 
 /** Adds the vars of [t] to [out]. If [includeClosures] is true, this includes the vars of comprehensions in [t]. */
-internal fun collectVars(t: Term, out: MutableSet<String>, includeClosures: Boolean) =
+fun collectVars(t: Term, out: MutableSet<String>, includeClosures: Boolean) =
     VarCollection(out).collect(VarCollection.Pending(t, includeClosures))
 
 /**
@@ -23,7 +23,7 @@ internal fun collectVars(t: Term, out: MutableSet<String>, includeClosures: Bool
  * - If [declarations] is true, this includes the vars that `some x` declares. With [deep], it also includes the
  *   key and value vars of `every`.
  */
-internal fun collectVars(e: Expr, out: MutableSet<String>, deep: Boolean, declarations: Boolean) =
+fun collectVars(e: Expr, out: MutableSet<String>, deep: Boolean, declarations: Boolean) =
     VarCollection(out).collect(VarCollection.Pending(e, deep, declarations))
 
 /**

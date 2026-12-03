@@ -6,13 +6,14 @@ import rego4k.errors.RegoException
 import rego4k.values.*
 import rego4k.ast.sources.Comment
 import rego4k.ast.sources.Location
+import rego4k.optins.Rego4kVolatile
 
 /**
  * `# METADATA` comment blocks, as OPA finds them. A block starts with a comment `# METADATA` in column 1.
  * The comments in column 1 on the next rows are the YAML of the block, up to the next `# METADATA` comment.
  * The block holds the annotations of the first statement (package, import or rule) below its first row.
  */
-internal object Annotations {
+@Rego4kVolatile object Annotations {
     private val Comment.isMetadata: Boolean get() = location.col == 1 && text.trim().startsWith("METADATA")
 
     /** A `# METADATA` block: the [location] of its first comment, and the parsed YAML of the block. */

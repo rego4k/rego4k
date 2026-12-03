@@ -18,13 +18,14 @@ import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.tokenAt
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * `import data.x`, or `import data.x as y`. Some imports enable `and`, `or` and `not { }` for the rest of the module
  * (see [Grammar.logicOps] and [Grammar.notBodies]). The import must be valid, as OPA's `parseImport` checks it.
  * As in OPA, a `-` cannot come after the import ([endedBeforeMinus]).
  */
-internal val Grammar.importDecl: Parser<Import> by parser {
+@Rego4kVolatile val Grammar.importDecl: Parser<Import> by parser {
     endedBeforeMinus(Parser { input ->
         val start = inOrder(keyword("import"), space).parse(input) ?: return@Parser null
         // As in OPA, a word must start the path. If the path fails, OPA's error "expected path" comes after its error.

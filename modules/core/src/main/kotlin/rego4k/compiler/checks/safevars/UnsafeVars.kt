@@ -18,6 +18,7 @@ import rego4k.ast.traversals.walk
 import rego4k.errors.RegoException
 import java.util.IdentityHashMap
 import rego4k.ast.traversals.or
+import rego4k.optins.Rego4kVolatile
 
 /**
  * OPA's safety check of rules and queries (`reorderBodyForSafety` and `checkSafetyRuleHeads` in OPA's compiler).
@@ -30,7 +31,7 @@ import rego4k.ast.traversals.or
  * Then the check examines each closure with the vars of the expressions before it.
  * [arity] gives the number of args of a function by its full name, or null for an unknown function.
  */
-internal class UnsafeVars(private val arity: (String) -> Int?) {
+@Rego4kVolatile class UnsafeVars(private val arity: (String) -> Int?) {
 
     /** A body in OPA's order, with its closures in order too, and the [errors] for its unsafe vars. */
     class Checked(val body: Body, val errors: List<RegoException>)
@@ -249,7 +250,7 @@ private fun refHeadVars(t: Term, out: MutableSet<String>) = walk(t) { part ->
     }
 }
 
-internal fun isWildcard(name: String) = name == "_" || name.startsWith("\$_")
+@Rego4kVolatile fun isWildcard(name: String) = name == "_" || name.startsWith("\$_")
 
 /**
  * A var that the compiler made, for example a lifted function parameter (`$arg0`). A wildcard is not generated.
@@ -258,4 +259,4 @@ internal fun isWildcard(name: String) = name == "_" || name.startsWith("\$_")
 private fun isGenerated(name: String) = (name.startsWith("$") && !isWildcard(name)) || displayName(name).startsWith("__local")
 
 /** The name of a var in an error: `_` for a wildcard, and the name without the unique suffix of a nested local (`x$3` is `x`). */
-internal fun displayName(name: String) = if (isWildcard(name)) "_" else name.substringBefore('$')
+@Rego4kVolatile fun displayName(name: String) = if (isWildcard(name)) "_" else name.substringBefore('$')

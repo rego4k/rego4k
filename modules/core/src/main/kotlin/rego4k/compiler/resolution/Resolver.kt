@@ -8,6 +8,7 @@ import rego4k.ast.terms.Var
 import rego4k.compiler.RuleMetadata
 import rego4k.compiler.safety.Safety
 import rego4k.trampolines.checkpoint
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Resolves the names in one rule or query. A global (a rule of the package, or an import) becomes its ref.
@@ -19,7 +20,7 @@ import rego4k.trampolines.checkpoint
  * [notBodies] is true if the module enables `not { }`. Then the resolver does not rewrite a `not` (see [rewriteNot]).
  * [pkg] is the path of the package of a rule of a module, and null for a query. OPA compiles the two in different ways (see [hoistNotRefs]).
  */
-internal class Resolver(
+@Rego4kVolatile class Resolver(
     val globals: Map<String, Ref>,
     val arity: (String) -> Int?,
     val names: UniqueNames,

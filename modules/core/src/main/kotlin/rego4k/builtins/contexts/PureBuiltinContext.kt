@@ -3,13 +3,14 @@ package rego4k.builtins.contexts
 import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The facilities that a pure builtin can use (see [Builtin.Pure]). It has only the builtins of the engine, because a
  * pure builtin depends only on its arguments. A provided builtin gets a [ProvidedBuiltinContext], and an impure builtin
  * gets a [BuiltinContext].
  */
-open class PureBuiltinContext internal constructor(
+open class PureBuiltinContext @Rego4kVolatile constructor(
     /** The builtins of the engine. A builtin can use another builtin with [call], for example `yaml.unmarshal`. */
     val builtins: Builtins,
 ) {
@@ -24,7 +25,7 @@ open class PureBuiltinContext internal constructor(
     }
 
     /** Calls [builtin] with this context. A pure builtin can call only a pure builtin. */
-    internal open fun invoke(builtin: Builtin, args: List<Value>): List<Value> = when (builtin) {
+    @Rego4kVolatile open fun invoke(builtin: Builtin, args: List<Value>): List<Value> = when (builtin) {
         is Builtin.Pure -> builtin.impl(this, args)
         is Builtin.Provided, is Builtin.Impure -> error("the builtin ${builtin.name} is not pure. A pure builtin can call only pure builtins")
     }

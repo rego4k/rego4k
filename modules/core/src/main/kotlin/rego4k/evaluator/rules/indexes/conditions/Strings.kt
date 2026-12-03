@@ -3,6 +3,7 @@ package rego4k.evaluator.rules.indexes.conditions
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.compareTerms
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 // The conditions of the string builtins: `startswith`, `endswith`, `strings.any_prefix_match` and
 // `strings.any_suffix_match` (`v1/ast/index_affix.go` in OPA), and `glob.match` (`updateGlobMatch` in `index.go`).
@@ -14,7 +15,7 @@ private val GLOB_WILDCARD = Var("\$globwildcard")
  * `startswith(ref, "base")` or `endswith(ref, "base")` (OPA's `updateAffix`): the value at the ref must be a string
  * that starts or ends with the constant string base.
  */
-internal fun RefIndices.updateAffix(operands: List<Term>, affix: Affix, constants: Map<String, Term>) {
+@Rego4kVolatile fun RefIndices.updateAffix(operands: List<Term>, affix: Affix, constants: Map<String, Term>) {
     val ref = resolveAndValidateRef(operands[0]) ?: return
     val base = constantOf(operands[1], constants)?.takeIf { scalarOf(it) is Str } ?: return
     insert(RefIndex(table.intern(ref), base, affix))
@@ -25,7 +26,7 @@ internal fun RefIndices.updateAffix(operands: List<Term>, affix: Affix, constant
  * the value at the ref must start or end with one of the bases. The bases are a constant string, or an array or a set
  * of constant strings. Each base is an alternative.
  */
-internal fun RefIndices.updateAnyAffixMatch(operands: List<Term>, affix: Affix, constants: Map<String, Term>) {
+@Rego4kVolatile fun RefIndices.updateAnyAffixMatch(operands: List<Term>, affix: Affix, constants: Map<String, Term>) {
     val ref = resolveAndValidateRef(operands[0]) ?: return
     val base = constantOf(operands[1], constants) ?: return
     if (scalarOf(base) is Str) return insert(RefIndex(table.intern(ref), base, affix))
@@ -64,7 +65,7 @@ private fun RefIndices.insertAffixes(ref: IndexRef, bases: List<Term>, affix: Af
  * `updateGlobMatch`): the value that x names must be a string whose segments match the segments of the pattern. A `*`
  * segment matches any segment. OPA does not index a pattern with other special characters.
  */
-internal fun RefIndices.updateGlobMatch(operands: List<Term>) {
+@Rego4kVolatile fun RefIndices.updateGlobMatch(operands: List<Term>) {
     val delimiters = globDelimiters(operands[1]) ?: return
     val pattern = (scalarOf(operands[0]) as? Str)?.value ?: return
     val segments = globSegments(pattern, delimiters) ?: return
@@ -105,7 +106,7 @@ private fun globSegments(pattern: String, delimiters: String): ArrayTerm? {
  * The split of a string at the delimiters of `glob.match` (OPA's `valueMapper`). A level of the trie with a condition
  * of `glob.match` also matches the segments of a string value.
  */
-internal data class GlobSplit(val delimiters: String) {
+@Rego4kVolatile data class GlobSplit(val delimiters: String) {
     /** The segments of [t] if it is a string. */
     fun segments(t: Term): List<Term>? = (scalarOf(t) as? Str)?.let { s -> splitEscaped(s.value, delimiters).map { Scalar(Str(it)) } }
 }

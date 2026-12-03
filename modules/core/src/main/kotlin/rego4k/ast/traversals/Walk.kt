@@ -11,7 +11,7 @@ package rego4k.ast.traversals
  * Visits [first] and the nodes in it, in the order of the source. [visit] gets each node, and returns the nodes in it
  * that the walk visits after it. A node comes before its parts, as in a recursion.
  */
-internal inline fun <N> walk(first: N, visit: (N) -> List<N>) {
+inline fun <N> walk(first: N, visit: (N) -> List<N>) {
     // The nodes that the walk must visit. The next node is at the end.
     val pending = ArrayDeque<N>()
     pending.addLast(first)

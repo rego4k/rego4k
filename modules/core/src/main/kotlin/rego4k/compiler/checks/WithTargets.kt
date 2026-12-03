@@ -10,6 +10,7 @@ import rego4k.compiler.isPrintCall
 import rego4k.compiler.metadataCall
 import rego4k.errors.RegoException
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The check of the targets of `with` modifiers (`validateWith` in OPA). A target must be one of these:
@@ -22,7 +23,7 @@ import rego4k.values.Str
  * [hasRules] tells if the node of the rule tree at a path has rules, for example `["p", "r"]` for `r[x] := 1` in `package p`.
  * [builtins] holds the names of the builtins, and [generative] the names of the generative builtins.
  */
-internal class WithTargets(
+@Rego4kVolatile class WithTargets(
     private val hasRules: (List<String>) -> Boolean,
     private val builtins: Set<String>,
     private val generative: Set<String>,

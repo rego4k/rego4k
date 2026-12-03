@@ -3,13 +3,14 @@ package rego4k.compiler.safety
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.cyclicParts
 import rego4k.ast.traversals.or
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The unification of two terms in the safety order (see [unify]). The vars for which [outer] is true are bound at the
  * start. Each pair of terms that unifies adds the vars that it binds to one set ([bound]). Thus the test of a var does
  * not grow with the depth of a pattern.
  */
-internal class Unification(private val safety: Safety, outer: (String) -> Boolean) {
+@Rego4kVolatile class Unification(private val safety: Safety, outer: (String) -> Boolean) {
     /** The vars that the unified pairs bind, in the order that they became bound ([trail]). */
     private val bound = LinkedHashSet<String>()
     private val trail = ArrayList<String>()

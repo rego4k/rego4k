@@ -8,6 +8,7 @@ import rego4k.ast.terms.*
 import rego4k.ast.traversals.collectVars
 import rego4k.ast.traversals.compareTerms
 import rego4k.values.Num
+import rego4k.optins.Rego4kVolatile
 
 // The conditions that have alternatives: `a or b`, `a and b`, and an expression that uses a local that iterates a
 // literal collection (`updateLogicalOr`, `updateLogicalAnd` and `updateIteration` in OPA's `v1/ast/index.go`).
@@ -23,10 +24,10 @@ private const val MAX_DOMAIN_EXPANSION = 4096
  * and v to the value at that key, position by position. The key of a set item is the item, and the key of an array
  * item is its index.
  */
-internal class Iteration(val keys: List<Term>, val values: List<Term>)
+@Rego4kVolatile class Iteration(val keys: List<Term>, val values: List<Term>)
 
 /** The [iteration] that a local takes part in, as its [key] or as its value (OPA's `binding`). */
-internal class Binding(val iteration: Iteration, val key: Boolean) {
+@Rego4kVolatile class Binding(val iteration: Iteration, val key: Boolean) {
     fun at(pos: Int) = if (key) iteration.keys[pos] else iteration.values[pos]
 }
 
@@ -38,7 +39,7 @@ internal class Binding(val iteration: Iteration, val key: Boolean) {
 private class Operand(val alts: List<List<RefIndex>>, val memberships: List<Membership>)
 
 /** `left and right`: the rule requires what each operand requires. */
-internal suspend fun RefIndices.updateLogicalAnd(and: Logic.And, constants: Map<String, Term>) {
+@Rego4kVolatile suspend fun RefIndices.updateLogicalAnd(and: Logic.And, constants: Map<String, Term>) {
     for (op in listOf(operand(and.left, constants), operand(and.right, constants))) {
         require(op.alts)
         op.memberships.forEach(::recordMembership)
@@ -46,7 +47,7 @@ internal suspend fun RefIndices.updateLogicalAnd(and: Logic.And, constants: Map<
 }
 
 /** `left or right`: the rule requires one of the operands (see [disjoin]). */
-internal suspend fun RefIndices.updateLogicalOr(or: Logic.Or, constants: Map<String, Term>) =
+@Rego4kVolatile suspend fun RefIndices.updateLogicalOr(or: Logic.Or, constants: Map<String, Term>) =
     disjoin(listOf(operand(or.left, constants), operand(or.right, constants)))
 
 /**
@@ -85,7 +86,7 @@ private suspend fun RefIndices.indexApart(domains: Map<String, Binding>, update:
  * The iteration that a local of [e] takes part in (OPA's `iterationOf`), if the combinations of the positions of all
  * the iterations of [e] are not more than [MAX_DOMAIN_EXPANSION]. The index does not expand `y = x`.
  */
-internal fun RefIndices.iterationOf(e: Expr): Iteration? {
+@Rego4kVolatile fun RefIndices.iterationOf(e: Expr): Iteration? {
     if (domains.isEmpty() || isLocalAlias(e)) return null
     val vars = LinkedHashSet<String>().also { collectVars(e, it, deep = true, declarations = true) }
     val iterations = mutableListOf<Iteration>()
@@ -108,7 +109,7 @@ private fun isLocalAlias(e: Expr): Boolean {
  * of the iteration has its key or its value there: `some x in {"a", "b"}; input.y == x` reads as
  * `input.y == "a" or input.y == "b"`.
  */
-internal suspend fun RefIndices.updateIteration(e: Expr, iteration: Iteration, constants: Map<String, Term>) {
+@Rego4kVolatile suspend fun RefIndices.updateIteration(e: Expr, iteration: Iteration, constants: Map<String, Term>) {
     val rest = domains.filterValues { it.iteration !== iteration }
     val scoped = HashMap(constants)
     disjoin(iteration.keys.indices.map { pos ->
@@ -122,7 +123,7 @@ internal suspend fun RefIndices.updateIteration(e: Expr, iteration: Iteration, c
  * literal or a local with a literal value (OPA's `recordIteration`). The keys must be scalars, or the index records
  * nothing. If the values are not scalars, the index records only the key.
  */
-internal fun RefIndices.recordIteration(v: Var, src: Term, constants: Map<String, Term>) {
+@Rego4kVolatile fun RefIndices.recordIteration(v: Var, src: Term, constants: Map<String, Term>) {
     if (src !is Ref || src.path.size != 1) return
     val k = src.path[0] as? Var ?: return
     val head = src.head

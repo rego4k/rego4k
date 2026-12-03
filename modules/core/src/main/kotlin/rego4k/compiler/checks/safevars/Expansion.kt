@@ -23,6 +23,7 @@ import rego4k.compiler.uniqueKeys
 import rego4k.compiler.isPrintCall
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The rewrites that OPA does before its safety check, on a rule or a query as the parser gives it. The safety check
@@ -46,7 +47,7 @@ import rego4k.values.Value
  * The new vars start with `$`, so that no error shows them. For `not expr`, the new expressions come before the negated expression,
  * as in OPA. An operand of `and` or `or` without braces that expands to more than one expression becomes a block.
  */
-internal class Expansion(
+@Rego4kVolatile class Expansion(
     private val globals: Map<String, Ref>,
     private val names: UniqueNames,
     private val arity: (String) -> Int?,

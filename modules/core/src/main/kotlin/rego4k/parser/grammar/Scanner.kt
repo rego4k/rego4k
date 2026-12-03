@@ -1,16 +1,18 @@
 package rego4k.parser.grammar
 
+import rego4k.optins.Rego4kVolatile
+
 // OPA's scanner: its tokens, its illegal characters and its errors. The parsers use it to give OPA's errors.
 
 /** As in OPA, an identifier starts with an ASCII letter or `_`. After the first character, it can have digits of any script. */
-internal fun isIdentStart(c: Char) = c == '_' || c in 'a'..'z' || c in 'A'..'Z'
-internal fun isIdentPart(c: Char) = isIdentStart(c) || c.isDigit()
+@Rego4kVolatile fun isIdentStart(c: Char) = c == '_' || c in 'a'..'z' || c in 'A'..'Z'
+@Rego4kVolatile fun isIdentPart(c: Char) = isIdentStart(c) || c.isDigit()
 
 /**
  * The error of OPA's scanner for the character at [i] of [s], or null if a token of OPA can start there.
  * For example, `é` is an illegal token, and a `$` without a string after it is an illegal `$` character.
  */
-internal fun illegalCharacter(s: String, i: Int): String? {
+@Rego4kVolatile fun illegalCharacter(s: String, i: Int): String? {
     if (i >= s.length) return null
     val next = s.getOrNull(i + 1)
     return when (val c = s[i]) {
@@ -25,7 +27,7 @@ internal fun illegalCharacter(s: String, i: Int): String? {
  * The errors of OPA's scanner for the token at [offset] of [s]: an illegal character ([illegalCharacter]), a string
  * without its closing quote, or the errors of a number ([numberErrors]).
  */
-internal fun scannerErrors(s: String, offset: Int): List<String> {
+@Rego4kVolatile fun scannerErrors(s: String, offset: Int): List<String> {
     illegalCharacter(s, offset)?.let { return listOf(it) }
     return when (s.getOrNull(offset)) {
         '"' -> scanString(s, offset).errors
@@ -35,14 +37,14 @@ internal fun scannerErrors(s: String, offset: Int): List<String> {
 }
 
 /** A string as OPA's scanner reads it: the offset after the string, and the errors of the scanner. */
-internal class ScannedString(val end: Int, val errors: List<String>)
+@Rego4kVolatile class ScannedString(val end: Int, val errors: List<String>)
 
 /**
  * Reads the string that starts with the `"` at [start] of [s], as OPA's `scanString` does. An escape that is not valid
  * is an error, and the scan continues at the character after the `\`. As in OPA, `\u` skips the `u` and 3 more
  * characters. A string without its closing `"` ends at the end of the line.
  */
-internal fun scanString(s: String, start: Int): ScannedString {
+@Rego4kVolatile fun scanString(s: String, start: Int): ScannedString {
     val errors = mutableListOf<String>()
     var i = start + 1
     while (true) {
@@ -89,7 +91,7 @@ private fun numberErrors(s: String, offset: Int): List<String> {
  * The token of OPA's scanner at [offset], as OPA's parser names it in the error "unexpected ... token", for example
  * `assign token`, `identifier token` or `if keyword`. Null for a template string, which OPA reads in more than one token.
  */
-internal fun Grammar.tokenAt(offset: Int): String? {
+@Rego4kVolatile fun Grammar.tokenAt(offset: Int): String? {
     if (offset >= src.length) return "eof token"
     val c = src[offset]
     val word = anyWord.parse(parser4k.Input(src, offset))?.payload
@@ -107,7 +109,7 @@ internal fun Grammar.tokenAt(offset: Int): String? {
  * Each whitespace character is a token. The scanner reads the first character before the first token.
  * A template string is one token here. OPA reads it in more than one token.
  */
-internal fun scannedToken(s: String, offset: Int): IntRange {
+@Rego4kVolatile fun scannedToken(s: String, offset: Int): IntRange {
     var start = 0
     while (start < offset) {
         val end = tokenEnd(s, start)
@@ -135,23 +137,23 @@ private fun tokenEnd(s: String, start: Int): Int {
 }
 
 /** The end of the number at [start] of [s]: its digits, its fraction and its exponent, as OPA's scanner reads them. */
-internal fun numberEnd(s: String, start: Int): Int = (start + 1 until s.length).firstOrNull { i ->
+@Rego4kVolatile fun numberEnd(s: String, start: Int): Int = (start + 1 until s.length).firstOrNull { i ->
     val d = s[i]
     !(d in '0'..'9' || d == '.' || d == 'e' || d == 'E' || ((d == '+' || d == '-') && s[i - 1] in "eE"))
 } ?: s.length
 
 /** The offset of the `"` that closes a string whose text starts at [i], or null if the line ends before it. */
-internal fun closingQuote(s: String, i: Int): Int? {
+@Rego4kVolatile fun closingQuote(s: String, i: Int): Int? {
     var j = i
     while (j < s.length && s[j] != '"' && s[j] != '\n') j += if (s[j] == '\\') 2 else 1
     return j.takeIf { it < s.length && s[it] == '"' }
 }
 
 /** The offset of the end of the line at [i]. */
-internal fun lineEnd(s: String, i: Int): Int = s.indexOf('\n', i).let { if (it < 0) s.length else it }
+@Rego4kVolatile fun lineEnd(s: String, i: Int): Int = s.indexOf('\n', i).let { if (it < 0) s.length else it }
 
 /** The operators and the punctuation of OPA's scanner, with their names. A longer symbol comes before its prefix. */
-internal val OPERATOR_TOKENS = listOf(
+@Rego4kVolatile val OPERATOR_TOKENS = listOf(
     ":=" to "assign", "==" to "equal", "!=" to "neq", ">=" to "gte", "<=" to "lte",
     ":" to ":", "=" to "eq", ">" to "gt", "<" to "lt", "+" to "plus", "-" to "minus", "*" to "mul", "/" to "div",
     "%" to "rem", "&" to "and", "|" to "or", "." to ".", ";" to ";", "," to ",",

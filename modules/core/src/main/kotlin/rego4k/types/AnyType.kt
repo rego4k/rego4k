@@ -1,5 +1,7 @@
 package rego4k.types
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * The union of the types [of], in the order of types and without duplicates. If [of] is empty, the type is the union of
  * all types ([Type.ANY]). A function is never part of a union.
@@ -28,4 +30,4 @@ data class AnyType(val of: List<Type>) : Type {
     }
 }
 
-internal val ANY_TYPE = AnyType(emptyList())
+@Rego4kVolatile val ANY_TYPE = AnyType(emptyList())

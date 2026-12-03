@@ -20,6 +20,7 @@ import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.tracers.TracingEvaluation
 import rego4k.values.Value
 import java.util.IdentityHashMap
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The rest of the evaluation after a body or an expression succeeds. The solution is in the [Env] bindings.
@@ -28,12 +29,12 @@ import java.util.IdentityHashMap
  * It is a `fun interface`, not a suspend function type: a call of a suspend lambda makes a copy of the lambda, but a
  * call of a `fun interface` does not.
  */
-internal fun interface Continuation {
+@Rego4kVolatile fun interface Continuation {
     suspend operator fun invoke(): Boolean
 }
 
 /** The rest of the evaluation after a step gives a [value], for example the value of a term. See [Continuation]. */
-internal fun interface ValueContinuation<in V> {
+@Rego4kVolatile fun interface ValueContinuation<in V> {
     suspend operator fun invoke(value: V): Boolean
 }
 
@@ -90,16 +91,19 @@ internal fun interface ValueContinuation<in V> {
  * [RegoEvaluator] chooses the class one time for each query. Thus the evaluation without a tracer has no checks for the trace.
  * If the JVM did not load [TracingEvaluation], the JIT compiler calls these members with no checks of the class.
  */
-open class Evaluation internal constructor(
-    internal val policy: CompiledPolicy,
-    internal val builtins: Builtins,
-    internal val baseData: Value,
+open class Evaluation @Rego4kVolatile constructor(
+    @property:Rego4kVolatile val policy: CompiledPolicy,
+    @property:Rego4kVolatile val builtins: Builtins,
+    @property:Rego4kVolatile val baseData: Value,
     /** The rule indexes of the [policy]. All the evaluators of a policy share them. */
-    internal val ruleIndexes: RuleIndexes,
+    @property:Rego4kVolatile val ruleIndexes: RuleIndexes,
 ) {
-    internal val root: RuleNode get() = policy.root
+    @Rego4kVolatile val root: RuleNode get() = policy.root
 
-    /** The memo for [rego4k.evaluator.documents.appearsInData]. It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
+    /**
+     * The memo for [rego4k.evaluator.documents.appearsInData]. It does not depend on a [Ctx], so the evaluator keeps it for all queries.
+     * It is internal, because it is a mutable map: a change from outside the evaluator gives wrong results.
+     */
     internal val appearsInDataMemo = IdentityHashMap<RuleNode, Boolean>()
 
     /**
@@ -135,33 +139,33 @@ open class Evaluation internal constructor(
     }
 
     /** Evaluates one expression. If it has `with` modifiers, the expression runs in a child context. See [applyWiths]. */
-    internal open suspend fun evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
+    @Rego4kVolatile open suspend fun evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
         if (e.with.isNotEmpty()) return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalExprKind(e, c, env, k) }
         return evalExprKind(e, ctx, env, k)
     }
 
     /** Evaluates a nested [body] at [location]: the body of a query, a rule, a function, a comprehension or `every`. */
-    internal open suspend fun evalBodyNode(node: NodeKind, location: Location?, body: Body, ctx: Ctx, env: Env, k: Continuation): Boolean =
+    @Rego4kVolatile open suspend fun evalBodyNode(node: NodeKind, location: Location?, body: Body, ctx: Ctx, env: Env, k: Continuation): Boolean =
         evalBody(body, 0, ctx, env, k)
 
     /** The continuation of the unification [eq] (`=` or `:=`) in [env], which then calls [k]. */
-    internal open fun unified(eq: Call, env: Env, k: Continuation): Continuation = k
+    @Rego4kVolatile open fun unified(eq: Call, env: Env, k: Continuation): Continuation = k
 
     /**
      * The continuation of each value of a ref at [location], which then calls [k]. The ref has the head var [root]
      * and the [path]. The [base] is the value of [root] if it is a local var, or null for `input` and `data`.
      */
-    internal open fun read(location: Location?, root: String, base: Value?, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): ValueContinuation<Value> = k
+    @Rego4kVolatile open fun read(location: Location?, root: String, base: Value?, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): ValueContinuation<Value> = k
 
     /** The [candidates] that the rule index of the rules of [node] at the data path [prefix] keeps. */
-    internal open fun ruleIndex(node: RuleNode, prefix: List<Value>, candidates: List<Candidate>) {}
+    @Rego4kVolatile open fun ruleIndex(node: RuleNode, prefix: List<Value>, candidates: List<Candidate>) {}
 
     /** The [candidates] that the rule index of the function [node] at the data path [path] keeps. */
-    internal open fun functionIndex(node: RuleNode, path: List<String>, candidates: List<Candidate>) {}
+    @Rego4kVolatile open fun functionIndex(node: RuleNode, path: List<String>, candidates: List<Candidate>) {}
 
     /** The rule at [location] gives the [value] at the data path [prefix] and then [path]. */
-    internal open fun ruleValue(location: Location?, prefix: List<Value>, path: List<Value>, value: Value) {}
+    @Rego4kVolatile open fun ruleValue(location: Location?, prefix: List<Value>, path: List<Value>, value: Value) {}
 
     /** The rule at [location] gives the [member] of the set at the data path [prefix] and then [path]. */
-    internal open fun ruleMember(location: Location?, prefix: List<Value>, path: List<Value>, member: Value) {}
+    @Rego4kVolatile open fun ruleMember(location: Location?, prefix: List<Value>, path: List<Value>, member: Value) {}
 }

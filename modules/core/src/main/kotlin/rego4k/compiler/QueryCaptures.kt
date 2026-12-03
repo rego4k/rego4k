@@ -11,6 +11,7 @@ import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.compiler.resolution.UniqueNames
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The rewrite of a query that OPA's `rego` package does before the compiler examines it (`rewriteQueryToCaptureValue`).
@@ -30,7 +31,7 @@ import rego4k.compiler.resolution.UniqueNames
  * [arity] gives the number of args of a function by its full name. [generative] are the names of the builtins that give
  * many results.
  */
-internal class QueryCaptures(private val arity: (String) -> Int?, private val generative: Set<String>, private val names: UniqueNames) {
+@Rego4kVolatile class QueryCaptures(private val arity: (String) -> Int?, private val generative: Set<String>, private val names: UniqueNames) {
 
     /** [query] with a var that captures the value of each expression, and with the checks of the vars if [checks] is true. */
     fun captured(query: Body): Body {

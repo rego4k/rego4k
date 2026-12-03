@@ -32,13 +32,14 @@ import rego4k.values.Str
 import rego4k.values.Value
 import java.util.Collections
 import java.util.IdentityHashMap
+import rego4k.optins.Rego4kVolatile
 
 /**
  * An [Evaluation] that gives each step of the evaluation to a [tracer]. It overrides the steps that [Evaluation] opens
  * for the trace. `RegoEvaluator` makes it only for a query with a tracer. A traced step runs in a function of its own, so that
  * the functions of the evaluator keep their tail calls (see "Deep evaluations" in `HANDOFF.md`).
  */
-internal class TracingEvaluation(
+@Rego4kVolatile class TracingEvaluation(
     policy: CompiledPolicy,
     builtins: Builtins,
     baseData: Value,

@@ -1,5 +1,7 @@
 package rego4k.evaluator.contexts
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * A memo that also remembers an undefined result. A [HashMap] cannot do this with `getOrPut`,
  * because null means "not computed". Thus an undefined rule would be computed again at each reference.
@@ -11,7 +13,7 @@ package rego4k.evaluator.contexts
  * # The second `not p` finds the undefined result in the cache, and does not compute p again.
  * ```
  */
-internal class Cache<K, V : Any> {
+@Rego4kVolatile class Cache<K, V : Any> {
     private val values = HashMap<K, Any>()
 
     /** The cached result for [key]. If there is no result, calls [compute] and caches the result, also if it is null. */

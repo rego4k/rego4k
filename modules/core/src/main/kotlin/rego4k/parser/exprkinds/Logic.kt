@@ -21,6 +21,7 @@ import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
+import rego4k.optins.Rego4kVolatile
 
 // The grammar of an expression when the module enables `and` and `or` (see `Grammar.logicOps`).
 // Precedence, from the lowest: `or`, `and`, `not`. Parentheses group. `{ ... }` is a [Block] operand.
@@ -29,7 +30,7 @@ import rego4k.parser.grammar.token
  * An expression with `and`, `or` and `not`, then zero or more `with` clauses.
  * As in OPA, `some` and `every` cannot be operands of `and`, `or` and `not`. They can only be a whole expression.
  */
-internal val Grammar.logicExpr: Parser<Expr> by parser {
+@Rego4kVolatile val Grammar.logicExpr: Parser<Expr> by parser {
     val quantifier = oneOf(some, every)
     Parser { input ->
         val e = quantifier.parse(input)?.let { Output(Expr(it.payload, location = location(input.offset, it.nextInput.offset)), it.nextInput) }

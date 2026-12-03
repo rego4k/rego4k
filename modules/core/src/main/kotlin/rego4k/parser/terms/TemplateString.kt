@@ -18,9 +18,10 @@ import rego4k.parser.grammar.Grammar
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.readEscape
 import rego4k.parser.grammar.space
+import rego4k.optins.Rego4kVolatile
 
 /** `$"...{expr}..."`, or a raw template `` $`...{expr}...` ``. `\{` is a literal brace. */
-internal val Grammar.templateString: Parser<Term> by parser {
+@Rego4kVolatile val Grammar.templateString: Parser<Term> by parser {
     Parser { input ->
         val s = input.value
         val o = input.offset

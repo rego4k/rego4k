@@ -7,6 +7,7 @@ import rego4k.errors.RegoException
 import rego4k.evaluator.Continuation
 import rego4k.evaluator.contexts.Env
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The [tracer] of one evaluation, and the [depth] of the steps. Only a [TracingEvaluation] has a [Tracing]. Thus an
@@ -15,7 +16,7 @@ import rego4k.values.Value
  * The depth follows the ports of the nodes (see [Op]): [Op.ENTER] and [Op.REDO] go into a node, and [Op.EXIT] and
  * [Op.FAIL] go out of it.
  */
-internal class Tracing(private val tracer: Tracer) {
+@Rego4kVolatile class Tracing(private val tracer: Tracer) {
     private var depth = 0
 
     /** The number of [muted] calls that run now. While it is more than 0, the steps make no events. */
@@ -101,4 +102,4 @@ internal class Tracing(private val tracer: Tracer) {
  * The location of [term] for the trace. A term that the compiler made has no source text. Then the text of the
  * location is the Rego text of the term, for example `$term7 = item.id`.
  */
-internal fun Location?.withText(term: Term): Location? = if (this == null || text.isNotEmpty()) this else copy(text = term.text())
+@Rego4kVolatile fun Location?.withText(term: Term): Location? = if (this == null || text.isNotEmpty()) this else copy(text = term.text())

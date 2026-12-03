@@ -46,12 +46,13 @@ import rego4k.parser.grammar.tokenAt
 import rego4k.parser.grammar.keyEnd
 import rego4k.parser.grammar.commaList
 import rego4k.parser.terms.infixTerm
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Parses the source text as a module: `package`, then imports and rules. If [context] is not null, the `# METADATA` blocks
  * become annotations (see [rego4k.parser.grammar.RegoParser]). If it is null, the blocks stay comments.
  */
-internal fun Grammar.parseModule(context: PureBuiltinContext?): Module {
+@Rego4kVolatile fun Grammar.parseModule(context: PureBuiltinContext?): Module {
     val start = space.parse(Input(src, if (src.startsWith('\uFEFF')) 1 else 0))!!.nextInput
     // As in OPA, the first statement is a statement too, so a keyword at its start cannot be the name of a rule: `package := 1`.
     checkKeywordRuleName(start.offset, default = false)
@@ -185,7 +186,7 @@ private val Grammar.packageDecl: Parser<Ref> by parser {
  * [parser], with OPA's error if a `-` comes after its output, also on a later line. OPA does not read a `-` after the
  * path of a package or an import as a part of the next statement. Its parse stops there.
  */
-internal fun <T> Grammar.endedBeforeMinus(parser: Parser<T>): Parser<T> = Parser { input ->
+@Rego4kVolatile fun <T> Grammar.endedBeforeMinus(parser: Parser<T>): Parser<T> = Parser { input ->
     parser.parse(input)?.also { out ->
         val at = space.parse(out.nextInput)!!.nextInput.offset
         if (src.startsWith("-", at)) throw error(at, "unexpected minus token")

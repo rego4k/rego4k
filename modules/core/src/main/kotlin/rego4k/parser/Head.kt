@@ -23,6 +23,7 @@ import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.tokenAt
 import rego4k.parser.grammar.token
+import rego4k.optins.Rego4kVolatile
 
 // The parts of a rule head. The rule parsers (Rule.kt) put them together into a [rego4k.ast.Head].
 
@@ -30,7 +31,7 @@ import rego4k.parser.grammar.token
  * The name of the rule, with an optional path: `p`, `p.q`, `p[x]`. As in OPA, a keyword can start a path: `if.q`.
  * As in OPA, a `.` or a `[` after the name starts a key, and the head fails if the key fails.
  */
-internal val Grammar.headRef: Parser<Ref> by parser {
+@Rego4kVolatile val Grammar.headRef: Parser<Ref> by parser {
     val key = oneOf(
         inOrder(char('.'), located(dotKey.map { Scalar(Str(it)) })).map { (_, key) -> key },
         inOrder(char('['), space, term, space, keyEnd).map<_, Term> { (_, _, key, _, _) -> key },
@@ -65,7 +66,7 @@ private val INFIX_OPERATORS = setOf("plus", "minus", "mul", "div", "rem", "and",
  * The parameters of a function: `(x, y)`, or null if no `(` comes after the head ref. As in OPA, the head fails if the
  * parameters fail.
  */
-internal val Grammar.functionArgs: Parser<List<Term>?> by parser {
+@Rego4kVolatile val Grammar.functionArgs: Parser<List<Term>?> by parser {
     val args = headPart(inOrder(char('('), space, commaList(term, ")"), space, token(")")).map { (_, _, args, _, _) -> args })
     Parser { input -> if (src.startsWith("(", input.offset)) args.parse(input) else Output(null, input) }
 }
@@ -74,7 +75,7 @@ internal val Grammar.functionArgs: Parser<List<Term>?> by parser {
 private fun <T> Grammar.headPart(parser: Parser<T>): Parser<T> = noted(parser, "expected rule head name")
 
 /** `:=` (true) or `=` (false), before the value of a rule. */
-internal val Grammar.assignOperator: Parser<Boolean> by parser {
+@Rego4kVolatile val Grammar.assignOperator: Parser<Boolean> by parser {
     Parser { input ->
         val s = input.value
         val o = input.offset
@@ -90,7 +91,7 @@ internal val Grammar.assignOperator: Parser<Boolean> by parser {
  * `:= value` or `= value`: whether the operator is `:=`, and the value. If the value is not a term, [note] gives OPA's
  * note for the operator, or null if OPA has no note (in an `else` branch).
  */
-internal fun Grammar.headValue(note: (assign: Boolean) -> String?): Parser<Pair<Boolean, Term>> = Parser { input ->
+@Rego4kVolatile fun Grammar.headValue(note: (assign: Boolean) -> String?): Parser<Pair<Boolean, Term>> = Parser { input ->
     val op = inOrder(space, assignOperator, space).parse(input) ?: return@Parser null
     val assign = op.payload.second
     val value = note(assign)?.let { noted(infixTerm, it) } ?: infixTerm
@@ -101,7 +102,7 @@ internal fun Grammar.headValue(note: (assign: Boolean) -> String?): Parser<Pair<
  * OPA's note if the value of a rule is not a term. [name] is the text of the head ref. The note depends on the operator
  * ([assign] is true for `:=`) and on the kind of the rule: a [function], a [default] rule or another rule.
  */
-internal fun valueNote(name: String, assign: Boolean, function: Boolean, default: Boolean) = when {
+@Rego4kVolatile fun valueNote(name: String, assign: Boolean, function: Boolean, default: Boolean) = when {
     !assign -> "expected rule value term (e.g., $name[<nil>] = <VALUE> { ... })"
     function -> "expected function value term (e.g., $name(...) := <VALUE> { ... })"
     default -> "expected default rule value term (e.g., default $name := <VALUE>)"

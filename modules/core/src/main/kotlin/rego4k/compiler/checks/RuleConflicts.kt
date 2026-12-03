@@ -13,6 +13,7 @@ import rego4k.compiler.typecheck.errors.text
 import rego4k.errors.RegoException
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The type errors for rules that conflict (`checkRuleConflicts` in OPA). OPA puts each rule into a tree at the ground prefix of
@@ -23,7 +24,7 @@ import rego4k.values.Value
  * - the rules can have only one default rule: "multiple default rules data.a.p found at ...".
  * A rule also cannot have the path of a package of another module.
  */
-internal fun ruleConflicts(modules: List<Module>): List<RegoException> {
+@Rego4kVolatile fun ruleConflicts(modules: List<Module>): List<RegoException> {
     val rules = modules.flatMap { m -> m.rules.map { r -> PlacedRule(m, r) } }
     val byNode = rules.groupBy { it.node }
     // The rules below each node. Each rule is below the nodes of the proper prefixes of its node.

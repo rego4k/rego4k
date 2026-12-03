@@ -15,15 +15,16 @@ import rego4k.values.SetV
 import rego4k.values.Str
 import rego4k.values.Value
 import java.util.BitSet
+import rego4k.optins.Rego4kVolatile
 
 /** The branches of the group [group] of a [RuleIndex] that the index keeps, in order: a rule and its `else` branches. */
-internal class Candidate(val group: Int, val branches: List<Rule.Defined>)
+@Rego4kVolatile class Candidate(val group: Int, val branches: List<Rule.Defined>)
 
 /**
  * The result of a [RuleIndex.lookup]: the [candidates], and [earlyExit]. If [earlyExit] is true, all the branches of the
  * candidates have the same constant value, so the evaluator can stop at their first solution (see `headConstant`).
  */
-internal class Lookup(val candidates: List<Candidate>, val earlyExit: Boolean)
+@Rego4kVolatile class Lookup(val candidates: List<Candidate>, val earlyExit: Boolean)
 
 /**
  * OPA's rule index of a set of rules (`baseDocEqIndex` in `v1/ast/index.go`). It excludes the rules whose conditions on
@@ -51,7 +52,7 @@ internal class Lookup(val candidates: List<Candidate>, val earlyExit: Boolean)
  * # With input.role = "user", OPA does not evaluate the rule, so the error of 1 / 0 does not occur.
  * ```
  */
-internal class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef) -> Boolean, private val constants: List<Value?>?) {
+@Rego4kVolatile class RuleIndex(groups: List<List<Rule.Defined>>, isVirtual: (IndexRef) -> Boolean, private val constants: List<Value?>?) {
     /** The branches of the [groups], in order. The id of a branch is its position. */
     val branches = groups.flatten()
     private val groupOf = groups.flatMapIndexed { g, branches -> branches.map { g } }

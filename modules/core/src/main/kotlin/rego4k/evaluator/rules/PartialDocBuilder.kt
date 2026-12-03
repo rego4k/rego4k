@@ -4,6 +4,7 @@ import rego4k.errors.RegoException
 import rego4k.values.Obj
 import rego4k.values.SetV
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A document while a [PartialDocBuilder] builds it. It is one of these:
@@ -25,7 +26,7 @@ private typealias DocTree = Any
  * t[k] contains 1 if k := "x"            # add(["x"], 1). The value is {"x": {1}}
  * ```
  */
-internal class PartialDocBuilder(private val prefix: List<Value>, private val isSet: Boolean) {
+@Rego4kVolatile class PartialDocBuilder(private val prefix: List<Value>, private val isSet: Boolean) {
     private val root = LinkedHashMap<Value, DocTree>()
     private val setRoot = LinkedHashSet<Value>()
 

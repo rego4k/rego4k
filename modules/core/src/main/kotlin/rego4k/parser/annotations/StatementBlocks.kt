@@ -7,6 +7,7 @@ import rego4k.ast.sources.Span
 import rego4k.builtins.contexts.PureBuiltinContext
 import rego4k.errors.RegoException
 import rego4k.parser.grammar.Grammar
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The `# METADATA` blocks of each statement: the package [Span], an [Import] or a [Rule].
@@ -14,7 +15,7 @@ import rego4k.parser.grammar.Grammar
  * As each parse error, an error in the YAML of a block has the line of the source and a `^` below the error.
  * As in OPA, an error of the scope of a block does not have them.
  */
-internal fun Grammar.statementBlocks(statements: List<Any>, context: PureBuiltinContext): Map<Any, List<Annotations.Block>> {
+@Rego4kVolatile fun Grammar.statementBlocks(statements: List<Any>, context: PureBuiltinContext): Map<Any, List<Annotations.Block>> {
     val rows = statements.map { location(it.start()).row }
     val out = HashMap<Any, MutableList<Annotations.Block>>()
     val blocks = try {
@@ -43,9 +44,9 @@ private fun statementName(statement: Any) = when (statement) {
 }
 
 /** The [Annotation] of [block], with the [defaultScope] if the block has no `scope`. */
-internal fun annotation(block: Annotations.Block, defaultScope: String) = Annotation(Annotations.withScope(block.annotations, defaultScope), block.location)
+@Rego4kVolatile fun annotation(block: Annotations.Block, defaultScope: String) = Annotation(Annotations.withScope(block.annotations, defaultScope), block.location)
 
-internal fun withAnnotations(r: Rule, a: List<Annotation>): Rule = when (r) {
+@Rego4kVolatile fun withAnnotations(r: Rule, a: List<Annotation>): Rule = when (r) {
     is Rule.Default -> r.copy(annotations = a)
     is Rule.Defined -> r.copy(annotations = a)
 }

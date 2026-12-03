@@ -1,12 +1,13 @@
 package rego4k.parser.annotations
 
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The fields of a `# METADATA` block that OPA reads into a type: `authors`, `related_resources` and `schemas`.
  * Each function gives the value as OPA reports it, or throws a [FieldException] with OPA's message.
  */
-internal object AnnotationFields {
+@Rego4kVolatile object AnnotationFields {
     class FieldException(message: String) : Exception(message)
 
     /** The annotations [a] with each author and each related resource as OPA reports it. */

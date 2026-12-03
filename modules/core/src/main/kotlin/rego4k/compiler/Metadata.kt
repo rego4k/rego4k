@@ -16,9 +16,10 @@ import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.optins.Rego4kVolatile
 
 /** The values of `rego.metadata.chain()` and `rego.metadata.rule()` in one rule. The compiler puts them in as constants. */
-internal class RuleMetadata(private val chain: Value, private val rule: Value) {
+@Rego4kVolatile class RuleMetadata(private val chain: Value, private val rule: Value) {
     /**
      * The term that replaces [call] in the rule, as OPA does (`rewriteRegoMetadataCalls`), or null if [call] is not a call of
      * `rego.metadata.chain` or `rego.metadata.rule`. A call without arguments is the value. A call with an output is a unification.
@@ -59,7 +60,7 @@ internal class RuleMetadata(private val chain: Value, private val rule: Value) {
  * The call of `rego.metadata.chain` or `rego.metadata.rule` that the expression is, also under `not`, or null. In a rule,
  * the compiler replaces such an expression (see [RuleMetadata.replace]).
  */
-internal val Expr.metadataCall: Call?
+@Rego4kVolatile val Expr.metadataCall: Call?
     get() = ((kind as? Not)?.expr ?: this).let { (it.kind as? TermExpr)?.term as? Call }
         ?.takeIf { (it.opName == "rego.metadata.chain" || it.opName == "rego.metadata.rule") && it.args.size <= 1 }
 
@@ -73,7 +74,7 @@ internal val Expr.metadataCall: Call?
  * [errors] has a type error for each block that breaks these rules, as in OPA. The first block in the order of the
  * file names and the rows counts.
  */
-internal class Metadata(modules: List<Module>) {
+@Rego4kVolatile class Metadata(modules: List<Module>) {
     private val packages = HashMap<List<String>, Annotation>()
     private val paths = HashMap<List<String>, Annotation>()
     val errors = mutableListOf<RegoException>()

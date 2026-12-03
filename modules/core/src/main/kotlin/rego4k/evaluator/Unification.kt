@@ -10,6 +10,7 @@ import rego4k.ast.traversals.terms
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.trampolines.checkpoint
+import rego4k.optins.Rego4kVolatile
 
 // Unification of terms with terms and with values: `=`, `:=`, function args, and patterns in refs and `some ... in`.
 
@@ -18,7 +19,7 @@ import rego4k.trampolines.checkpoint
  * bodies with the same rule ([rego4k.ast.traversals.evaluable]). A comprehension can always be evaluated:
  * the compiler made sure that its vars are bound or local.
  */
-internal fun canEval(t: Term, env: Env): Boolean = evaluable(t, env::isBound) { true }
+@Rego4kVolatile fun canEval(t: Term, env: Env): Boolean = evaluable(t, env::isBound) { true }
 
 /**
  * Unifies the terms [a] and [b], and calls [k] for each way that they become equal.
@@ -37,7 +38,7 @@ internal fun canEval(t: Term, env: Env): Boolean = evaluable(t, env::isBound) { 
  * {1 | data.p.r} = input.o                 # Evaluate input.o first. If it is an object, do not evaluate the comprehension.
  * ```
  */
-internal suspend fun Evaluation.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
+@Rego4kVolatile suspend fun Evaluation.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (isComprehension(a) && isDocumentRef(b) && canEval(b, env)) return evalTerm(b, ctx, env) { v -> unifyValue(a, v, ctx, env, k) }
     if (a is ArrayTerm && b is ArrayTerm && !(canEval(a, env) && canEval(b, env))) {
         if (a.items.size != b.items.size) return true
@@ -76,7 +77,7 @@ internal suspend fun Evaluation.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: C
  * # 3. Now y is bound. Unify (x, y): x = 1.
  * ```
  */
-internal suspend fun Evaluation.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
+@Rego4kVolatile suspend fun Evaluation.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
     // Patterns nested 10000 levels deep, with vars on both sides, unify through this function at each level.
     checkpoint()
     val mark = env.mark()
@@ -119,17 +120,17 @@ private suspend fun Evaluation.unifyPairsInOrder(pairs: List<Pair<Term, Term>>, 
 }
 
 /** A constant, or a var that is not `input` or `data`. It matches a value in at most one way. See [matchSimple]. */
-internal fun isSimplePattern(t: Term) = t is Scalar || (t is Var && t.name != "input" && t.name != "data")
+@Rego4kVolatile fun isSimplePattern(t: Term) = t is Scalar || (t is Var && t.name != "input" && t.name != "data")
 
 /**
  * True if a loop can evaluate [t]: the evaluation of [t] binds no var (each var in a ref path of [t] is bound), and
  * does not read rules. A term that reads rules continues the evaluation at the first value of the rules, as in OPA
  * (see [readsRules]).
  */
-internal fun evaluatesInLoop(t: Term, env: Env) = refPathVars(t).all { env.isBound(it) } && !readsRules(t)
+@Rego4kVolatile fun evaluatesInLoop(t: Term, env: Env) = refPathVars(t).all { env.isBound(it) } && !readsRules(t)
 
 /** Matches the simple pattern [t] against [v]. Binds [t] if it is an unbound var. Returns false if they do not match. */
-internal fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {
+@Rego4kVolatile fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {
     is Scalar -> t.value == v
     is Var -> env[t.name]?.let { it == v } ?: true.also { env.bind(t.name, v) }
     else -> error("not a simple pattern: $t")
@@ -148,7 +149,7 @@ internal fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {
  * count(xs)       # Any other term: evaluate it, and compare each value with v.
  * ```
  */
-internal suspend fun Evaluation.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Continuation): Boolean = when (t) {
+@Rego4kVolatile suspend fun Evaluation.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Continuation): Boolean = when (t) {
     is Var -> {
         val cur = env[t.name]
         when {
@@ -203,7 +204,7 @@ private suspend fun bindThen(name: String, v: Value, env: Env, k: Continuation):
  * call. Thus a long pattern does not use the stack: `[x0, x1, ..., x99999] = a` needs one call. Each other term (a ref,
  * a call or a collection) needs a nested call, because it can match in more than one way.
  */
-internal suspend fun Evaluation.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+@Rego4kVolatile suspend fun Evaluation.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     checkpoint()
     val mark = env.mark()
     try {

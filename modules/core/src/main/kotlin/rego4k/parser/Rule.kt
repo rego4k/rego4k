@@ -35,12 +35,13 @@ import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
+import rego4k.optins.Rego4kVolatile
 
 /**
  * `default p := value`, `default f(x) := value`, or `default p` (the value is true).
  * As in OPA, the value cannot contain a var, a ref or a call, and the arguments must be different vars.
  */
-internal val Grammar.defaultRule: Parser<Rule> by parser {
+@Rego4kVolatile val Grammar.defaultRule: Parser<Rule> by parser {
     Parser { input ->
         inOrder(keyword("default"), space).parse(input)?.let { checkKeywordRuleName(it.nextInput.offset, default = true) }
         val start = inOrder(keyword("default"), space, headRef, functionArgs).parse(input) ?: return@Parser null
@@ -68,7 +69,7 @@ internal val Grammar.defaultRule: Parser<Rule> by parser {
  * After `default` ([default] is true), each of these keywords is an error. A keyword before a `.` or a `[` starts a ref:
  * `if.q := 1`.
  */
-internal fun Grammar.checkKeywordRuleName(offset: Int, default: Boolean) {
+@Rego4kVolatile fun Grammar.checkKeywordRuleName(offset: Int, default: Boolean) {
     val word = anyWord.parse(Input(src, offset)) ?: return
     if (!isReserved(word.payload) || src.getOrNull(word.nextInput.offset)?.let { it in ".[" } == true) return
     val followers = ruleNameFollowers[word.payload] ?: return
@@ -110,7 +111,7 @@ private fun notConstant(t: Term): Term? = when (t) {
  * A rule as a statement of a module, and the errors of OPA's checks of Rego v1 for the rule.
  * OPA gives these errors after the errors of all statements.
  */
-internal class RuleStatement(val rule: Rule, val regoV1Errors: List<RegoException>)
+@Rego4kVolatile class RuleStatement(val rule: Rule, val regoV1Errors: List<RegoException>)
 
 /**
  * A rule that is not a default: `p := v if { ... }`, `p contains x if { ... }`, `f(x) := y if { ... }`, `p if { ... }`, ...
@@ -121,7 +122,7 @@ internal class RuleStatement(val rule: Rule, val regoV1Errors: List<RegoExceptio
  * As in OPA, a body in braces must come after `if`, except a body that comes after a body. A body without `if`, and
  * the name `contains`, are errors of OPA's checks of Rego v1 ([regoV1Errors]).
  */
-internal val Grammar.definedRules: Parser<List<RuleStatement>> by parser {
+@Rego4kVolatile val Grammar.definedRules: Parser<List<RuleStatement>> by parser {
     Parser { input ->
         val loc = location(input.offset)
         val ref = headRef.parse(input) ?: return@Parser null

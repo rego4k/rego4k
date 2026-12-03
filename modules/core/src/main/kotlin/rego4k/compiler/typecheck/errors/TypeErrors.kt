@@ -13,6 +13,7 @@ import rego4k.types.Type
 import rego4k.types.isNil
 import rego4k.types.unifies
 import kotlin.math.min
+import rego4k.optins.Rego4kVolatile
 
 // The type errors, with the messages of OPA (`check.go` in OPA).
 
@@ -20,7 +21,7 @@ import kotlin.math.min
  * A type error. [nilType] is true if an unknown type causes it. Such an error is not reported if a ref or a closure of
  * the same expression has an error, because that error is probably its cause.
  */
-internal class TypeError(val error: RegoException, val nilType: Boolean)
+@Rego4kVolatile class TypeError(val error: RegoException, val nilType: Boolean)
 
 /** [arg] as a type error shows it: its type, with its name before it if the builtin declares one. */
 private fun sprintArg(arg: FunctionArg) = named(arg, sprint(arg.type))
@@ -35,11 +36,11 @@ private fun elided(arg: FunctionArg): String {
 }
 
 /** An error of the arguments of a call of [name]: the call has arguments of the types [have], and the function wants [want]. */
-internal fun argError(location: Location?, name: String, message: String, have: List<Type?>, want: List<FunctionArg>) =
+@Rego4kVolatile fun argError(location: Location?, name: String, message: String, have: List<Type?>, want: List<FunctionArg>) =
     TypeError(argException(location, name, message, have, want), have.any(::isNil))
 
 /** The exception of [argError]. */
-internal fun argException(location: Location?, name: String, message: String, have: List<Type?>, want: List<FunctionArg>) =
+@Rego4kVolatile fun argException(location: Location?, name: String, message: String, have: List<Type?>, want: List<FunctionArg>) =
     RegoException(RegoException.TYPE, "$name: $message", location, details(argLines(have, want)))
 
 /**
@@ -65,7 +66,7 @@ private fun diffArg(have: Type?, want: FunctionArg): Pair<String, String> =
     else sprintDiff(have, want.type).let { (h, w) -> h to named(want, w) }
 
 /** The terms of an `=` do not unify (`UnificationErrDetail` in OPA). */
-internal fun matchError(location: Location?, left: Type?, right: Type?): TypeError {
+@Rego4kVolatile fun matchError(location: Location?, left: Type?, right: Type?): TypeError {
     var l = sprint(left)
     var r = sprint(right)
     if (tooWide(listOf("left  : $l", "right : $r"))) sprintDiff(left, right).let { (a, b) -> l = a; r = b }
@@ -83,19 +84,19 @@ private fun sharedCompositeKind(a: Type?, b: Type?): String? = when {
     else -> null
 }
 
-internal fun undefinedFunction(location: Location?, name: String) =
+@Rego4kVolatile fun undefinedFunction(location: Location?, name: String) =
     TypeError(RegoException(RegoException.TYPE, "undefined function $name", location), false)
 
 /** The details of an error as OPA writes them: each line after a tab. */
-internal fun details(lines: List<String>) = lines.joinToString("\n") { "\t$it" }
+@Rego4kVolatile fun details(lines: List<String>) = lines.joinToString("\n") { "\t$it" }
 
 /** The location of the error of an expression. */
-internal val Expr.errorLocation: Location? get() = location ?: ((kind as? TermExpr)?.term as? Call)?.location
+@Rego4kVolatile val Expr.errorLocation: Location? get() = location ?: ((kind as? TermExpr)?.term as? Call)?.location
 
 /**
  * [t] as Rego text, as OPA prints a term in an error. A var that the compiler made stands for the term of [subjects] that it
  * replaces, and a local var shows its name without the unique suffix (`x$e0` is `x`).
  */
-internal fun text(t: Term, subjects: Map<String, Term>): String = t.text { v ->
+@Rego4kVolatile fun text(t: Term, subjects: Map<String, Term>): String = t.text { v ->
     subjects[v.name]?.let { text(it, subjects) } ?: if (v.isWildcard) "_" else v.name.substringBefore('$').ifEmpty { "_" }
 }

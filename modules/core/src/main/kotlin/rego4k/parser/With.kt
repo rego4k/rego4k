@@ -12,12 +12,13 @@ import rego4k.parser.grammar.identifier
 import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
+import rego4k.optins.Rego4kVolatile
 
 /**
  * `with target as value`. As in OPA (`parseWith`), an identifier must start the target, and `as` must come after the
  * target. If not, the note is `expected ident` or `expected as keyword`.
  */
-internal val Grammar.withClause: Parser<With> by parser {
+@Rego4kVolatile val Grammar.withClause: Parser<With> by parser {
     val start = inOrder(space, keyword("with"), space)
     Parser { input ->
         val at = start.parse(input)?.nextInput ?: return@Parser null
@@ -31,4 +32,4 @@ internal val Grammar.withClause: Parser<With> by parser {
 }
 
 /** Zero or more `with` clauses. */
-internal val Grammar.withs: Parser<List<With>> by parser { zeroOrMore(withClause) }
+@Rego4kVolatile val Grammar.withs: Parser<List<With>> by parser { zeroOrMore(withClause) }

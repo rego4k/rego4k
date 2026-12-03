@@ -2,9 +2,10 @@ package rego4k.evaluator.contexts
 
 import rego4k.ast.terms.Term
 import rego4k.builtins.contexts.BuiltinContext
+import rego4k.optins.Rego4kVolatile
 
 /** The state of one query. The context of the query and all its [Ctx.child] contexts share it. */
-internal class QueryState(
+@Rego4kVolatile class QueryState(
     /** If true, a builtin error stops the query. If false, a builtin error makes the call undefined. */
     val strict: Boolean,
     /** The context that each builtin gets. It holds the provided values and the memo of one query, for example for `time.now_ns`. */

@@ -17,6 +17,7 @@ import rego4k.parser.grammar.keyword
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.tokenAt
+import rego4k.optins.Rego4kVolatile
 
 /**
  * `some x in xs` and `some k, v in xs` ([SomeIn]), or `some x, y` ([SomeDecl]).
@@ -24,7 +25,7 @@ import rego4k.parser.grammar.tokenAt
  * expression is a [SomeIn]. Another call is an error. If the term is not a call, the parser forgets the failures of
  * the term, and the expression declares one or more vars.
  */
-internal val Grammar.some: Parser<ExprKind> by parser {
+@Rego4kVolatile val Grammar.some: Parser<ExprKind> by parser {
     Parser { input ->
         val start = inOrder(keyword("some"), space).parse(input)?.nextInput ?: return@Parser null
         val membership = speculative { infixTerm.parse(start)?.takeIf { it.payload is Call } }
