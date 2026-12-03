@@ -101,7 +101,7 @@ needs, for example to find the rules that read a part of the input, or to check 
 
 ### Each part can be replaced
 
-Each component of rego4k is an interface, also when it has only one implementation: `Rego`, the `Parser`, the
+Each component of rego4k is an interface, even when it has only one implementation: `Rego`, the `Parser`, the
 `Compiler`, the `TypeChecker`, the `Evaluator` and the `RegoCache`, and so on. The default of each comes from a
 function that reads like a constructor, for example `Parser()`. `Rego` gets its parts by constructor injection, so
 an application can replace or decorate any part and still compose a working system. `ReplaceablePartsTest` runs this
