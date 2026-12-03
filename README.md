@@ -667,14 +667,21 @@ tests against each mutant. A mutant that no test finds (a survivor) shows a gap 
 `check` does not run PIT, because it is slow.
 
 All the classes take too long for one night. `rego4k.values` has 322 mutants and 2% of the bytecode, and PIT took
-3 hours for it with 2 threads. Thus `-Pshard=k/50` divides the classes, sorted by name, into 50 shards with about the
+2 h 27 min for it with 2 threads. Thus `-Pshard=k/50` divides the classes, sorted by name, into 50 shards with about the
 same size of bytecode. Each night mutates one shard, by the day of the year. Thus the nightly build mutates all the
 classes in 50 nights.
 
-The first run, on `rego4k.values`, killed 292 of the 322 mutants (91%). PIT stopped 30 of them at the time limit.
-The conformance tests killed 256, `RegoApiTest` and `SprintfTest` 5, and the fuzz gate 1 (a boundary in `Str.sequenceSize`). 22
-mutants survived, and 8 had no test that reached them. Most survivors are removed null checks of the Kotlin compiler,
-or a `hashCode` that returns 0: that change makes rego4k slower, but not wrong.
+The first run, on `rego4k.values`, killed 292 of the 322 mutants (91%). These are the scores of the runs of
+2026-12-03 (PIT counts a mutant that it stops at the time limit as killed), and the scores after the tests of the gaps:
+
+| package | mutants | killed | killed after the new tests |
+|---|---|---|---|
+| `rego4k.values` | 322 | 303 (94%) | 305 (95%) |
+| `rego4k.caches` | 61 | 51 (84%) | 55 (90%) |
+| `rego4k.builtins.contexts` | 16 | 8 (50%) | 13 (81%) |
+
+All the mutants that stay are equivalent: the change does not change the behaviour. Most of them remove a null check
+of the Kotlin compiler on a value that is never null. `HANDOFF.md` gives the reason for each mutant.
 
 PIT runs these layers against each mutant:
 - the tests of core, stdlib and impure. The tests of [`rego4k-builtins-stdlib-impure`](modules/builtins/stdlib-impure/README.md) have the conformance suite and the cases

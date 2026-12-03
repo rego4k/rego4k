@@ -584,21 +584,39 @@ The modules are:
   - `check` does not run `FuzzGateTest` (`tasks.test` is disabled in this module), because it needs the opa binary.
   - `-Pmutate=rego4k.values.*` mutates one package. `targetTests` stays `rego4k.*`: else PIT runs only the tests in
     the mutated packages.
-  - The first run (`-Pmutate=rego4k.values.*`, 2026-12-02) killed 292 of 322 mutants. These survivors show gaps in
-    the tests:
-    - `Str.sequenceSize`: the bounds of the UTF-8 sequences of 3 and 4 bytes (lines 143 to 146). No test reaches the
-      checks of the continuation bytes of `0xF0`, `0xF1..0xF3` and `0xF4`.
-    - `Str.withoutLoneSurrogates`: `i + 1` changed to `i - 1` (line 101) survives.
-    - `RegoText.escape`: the bound `c < 0x80` (line 70), and the escape of a byte that is not UTF-8 (`quote`, line 51).
-    - `Num.toIntOrNull` and `Num.toInt64OrNull`: the bounds of int32 and int64 (lines 29 and 38).
-    - `hashCode` of `Num`, `Obj`, `SetV`, `Bool` and `Arr` replaced with 0: correct, but much slower. Only a benchmark
-      finds it.
-    The other survivors are removed null checks that the Kotlin compiler adds (`checkNotNullExpressionValue`).
-  - The second run on `rego4k.values` (2026-12-02 and 2026-12-03, after the tests of these gaps) did not finish. It ran
-    for about 3 hours with 2 threads, and the other builds left 0 GB to 2 GB of free memory. One minion stopped with
-    `RUN_ERROR` (an `EOFException`, probably the kernel stopped it for lack of memory), and 10 minions stopped at the
-    time limit. The run was stopped before PIT wrote a report. Thus there is no new score for `rego4k.values`, and no
-    run on `rego4k.caches` and `rego4k.builtins.contexts`. Run them on a machine with at least 6 GB of free memory.
+  - PIT excludes each `*ReadmeTest`. Such a test reads texts by paths from the directory of its own module, and
+    PIT runs in the directory of impure. Thus `ReplaceablePartsReadmeTest` failed without a mutant, and PIT stopped.
+  - The first run (`-Pmutate=rego4k.values.*`, 2026-12-02) killed 292 of 322 mutants. The tests of its gaps came
+    after it, for example `NumTest` and `HashCodeTest`.
+  - The runs of 2026-12-03 had 2 threads, and 6 GB to 9 GB of memory was available at the start. The tests of the
+    minions gave a load of 4 to 18. Another build ran for about 30 minutes of the run on `caches`: then the load was
+    26, and 1 GB was available. No minion stopped with `RUN_ERROR` or `MEMORY_ERROR`. The table counts `TIMED_OUT`
+    as killed, as PIT does.
+
+    | package | mutants | killed (survived, no coverage) | time | killed after the new tests |
+    |---|---|---|---|---|
+    | `rego4k.values` | 322 | 303, 94% (16, 3) | 2 h 27 min | 305, 95% |
+    | `rego4k.caches` | 61 | 51, 84% (10, 0) | 2 h 11 min | 55, 90% |
+    | `rego4k.builtins.contexts` | 16 | 8, 50% (4, 4) | 8 min | 13, 81% (a second run) |
+
+    The new tests are `StrTest`, `ObjTest`, `CanonicalFormTest`, `PolicyKeyTest`, `ZoneDataTest`, a test in
+    `QueryResultTest` and a step in `RegoCacheTest`. A manual mutation of the code showed that each kills its mutant. The second run on
+    `contexts` gave the same result.
+    These mutants stay, and they are equivalent:
+    - Removed calls of `Intrinsics.checkNotNullExpressionValue`, `checkNotNull` and `checkNotNullParameter` (8 in
+      `values`, 5 in `caches`, 3 in `contexts`). The checked value is never null: it comes from `String.format`,
+      `substring`, `toByteArray`, `Instant` or `ZoneId.of`, `!!` on the cause of an `ExecutionException` from a
+      `FutureTask`, or a Kotlin parameter that is not nullable.
+    - A lambda that returns null, not `Unit` (2 in `Str` line 43, `RegoText.quote` line 51, `LruCache.Entry` line 39).
+      The callers ignore the result of the lambda.
+    - `Str.join` line 153 (the inline `all` of the standard library): the negated `is Collection` check. Then `all`
+      always examines each element, also for an empty list. The result is the same.
+    - `throwIndexOverflow` removed (no coverage) in `Str.join` and `RegoText`: the inline `forEachIndexed` calls it
+      only after 2^31 elements.
+    - `RegoText.escape` line 70: `c < 0x10000` changed to `c <= 0x10000`. U+10000 is a letter, so `isGoPrintable`
+      is true for it, and it never gets an escape.
+    - `Num.format` line 65: `d.signum() < 0` changed to `<= 0`. A zero has a scale of 0, so the function returns
+      before this line.
   - PIT stops the JVM of a test at its time limit. Before, each stopped fuzz gate left its OPA servers running. A
     shutdown hook did not help. Now `sh` runs each server of `OpaServer`, and stops it when the standard input of `sh`
     closes (`STOP_WITH_STDIN`). The operating system closes it when the JVM stops in any way, also with `kill -9`.
