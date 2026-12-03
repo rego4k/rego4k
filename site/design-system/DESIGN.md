@@ -8,7 +8,7 @@ and confident: solid blocks, a large radius and no decoration that moves.
 | Tokens | Source |
 |---|---|
 | Colour | The brief of round 1, v3: cream paper, a deep green accent, amber for highlights, a green-black dark mode. The hex values are new. Each text pair has a contrast of 4.5:1 or more in both themes (see the table below). |
-| Type | `--font-display`: Cabinet Grotesk, weights 700 and 800, from Fontshare (`https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800`). `--font-body`: Satoshi, weights 400, 500 and 700, from Fontshare. `--font-mono`: JetBrains Mono, weights 400 and 600, from Google Fonts. The scale is the scale of the template, with larger `--text-xl`, `--text-2xl` and `--text-3xl` for the heavy headings. |
+| Type | `--font-display`: Cabinet Grotesk, weights 700 and 800, from Fontshare (`https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800`). `--font-body`: Satoshi, weights 400, 500 and 700, from Fontshare. `--font-mono`: JetBrains Mono, weights 400 and 600, self-hosted in `fonts/` (the files of Google Fonts, Latin and Latin Extended). The scale is the scale of the template, with larger `--text-xl`, `--text-2xl` and `--text-3xl` for the heavy headings. |
 | Space and shape | The spacing scale of the template. The radii are larger than in the template (10, 16 and 28 px, and a pill for buttons). The layout tokens (`--column-min`, `--card-min`, `--fact-min`) set the width at which a grid stacks. |
 | Logo and assets | The braces mark from `.scratch/logos/braces/` (the braces of a Rego rule body with an allow check inside). The geometry and the stroke width (2.6 in a 32 x 32 box) are the same. Only the colours changed. The wordmark uses Cabinet Grotesk 800. |
 
@@ -46,6 +46,11 @@ and confident: solid blocks, a large radius and no decoration that moves.
 - Make a grid stack with `minmax(min(100%, var(--column-min)), 1fr)`. Then a page needs no media query for a narrow screen.
 - Do not use these defaults of the niche: rows of icon cards with one-word titles, `// EYEBROW` labels above headings, logo strips, and motion for decoration.
 - `logo.svg` and `favicon.svg` change their colours with `prefers-color-scheme`. An `<img>` does not follow the `data-theme` switch of a page. Put the mark inline (as in the navigation of `components.html`) where it must follow the switch.
+- Load Cabinet Grotesk and Satoshi from Fontshare's CSS, with a `preconnect` to `api.fontshare.com` and to
+  `cdn.fontshare.com`. Do not put their files in the repository or in the built site: the ITF Free Font License
+  forbids their distribution through a public repository. Load JetBrains Mono from `fonts/fonts.css`. Its licence (SIL
+  OFL 1.1) is `fonts/jetbrains-mono-OFL.txt`, and it must stay next to the font files. A page loads nothing else from
+  another host. The tests of the site (`site/`) check this.
 - An SVG in an `<img>` cannot load a web font. Until the wordmark is outlined, `logo.svg` shows a fallback font when Cabinet Grotesk is not installed.
 
 ## Change log
@@ -55,3 +60,8 @@ and confident: solid blocks, a large radius and no decoration that moves.
   use?"). The fonts still load from Fontshare and Google Fonts. Before the site goes live, put the font files in
   `fonts/` and load them from there, so that the site sends no request to another host.
 - 2026-12-03: The wordmark in the navigation is one element, so that no gap splits "rego" from "4k".
+- 2026-12-03: The fonts. This decision replaces the open item "self-host the fonts before launch". The owner decided
+  that Cabinet Grotesk and Satoshi load from Fontshare, because the ITF Free Font License forbids their distribution
+  through a public repository. JetBrains Mono is self-hosted in `fonts/` under the SIL OFL 1.1, with its licence next
+  to the files. The link to Google Fonts is gone. The family names of `tokens.css` are the names of `fonts/fonts.css`
+  and of Fontshare's CSS.
