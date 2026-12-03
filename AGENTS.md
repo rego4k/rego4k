@@ -63,6 +63,9 @@ reader can see that it is correct. We care about these qualities:
    users. A user can find a use for a part that we did not expect, and we want rego4k to be as useful as possible.
    - Make a declaration `private` only if a use from outside is dangerous, for example a function that breaks an
      invariant of its class. Say why in its KDoc.
+   - A helper that only its own file uses, and that is a step of one algorithm in that file, can stay `private`.
+     First ask: "Would a user wish that they could call this function?" If the answer is yes, make it public, and
+     mark it `@Rego4kVolatile` if it can change.
    - Mark a declaration that is volatile (it can change in any release, and it is not part of the stable API)
      with `@Rego4kVolatile`. This annotation requires an opt-in (`@OptIn(Rego4kVolatile::class)`), so a user
      must decide to depend on it. Internal components, for example the `TypeChecker` interface, are volatile.
