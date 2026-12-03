@@ -1,0 +1,85 @@
+# The release to Maven Central. It runs on a pushed tag `v<version>`, for example `v0.1.0`, and by hand with a version.
+# The job runs the checks, then builds and signs each module and the BOM with the version of the tag. It uploads them
+# to the Central Portal as one deployment. The Portal validates the deployment, but does not publish it. Examine the
+# deployment at https://central.sonatype.com/publishing/deployments, and then click "Publish". See "Publishing" in
+# site/pages/project.md.
+#
+# The job needs four secrets: `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a user token of the Central Portal),
+# `SIGNING_KEY` (an ASCII-armored PGP secret key) and `SIGNING_KEY_PASSWORD` (its password).
+# The job holds these secrets, so each action has a full commit SHA. The comment gives the tag.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release, without the `v`, for example 0.1.0
+        required: true
+
+# A release does not stop an earlier release. The next release waits for it.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # A release version has no `-SNAPSHOT`. `gradle.properties` keeps `<next>-SNAPSHOT` for the other builds.
+      - name: Get the version from the tag
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then version="$INPUT_VERSION"; else version="${GITHUB_REF_NAME#v}"; fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || [[ "$version" == *SNAPSHOT* ]]; then
+            echo "::error::The version '$version' is not a release version, for example 0.1.0."
+            exit 1
+          fi
+          echo "The version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The job stops before the checks if a secret is missing.
+      - name: Check the secrets
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD SIGNING_KEY SIGNING_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret $name is missing. Add it in Settings > Secrets and variables > Actions."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # The checks of the build workflow. The fuzz gate needs the opa binary in `.bench-tools`.
+      - name: Check
+        run: ./gradlew fetchOpa check fuzzGate
+
+      # `published` signs each publication with the key in `ORG_GRADLE_PROJECT_signingInMemoryKey`. The upload task
+      # waits until the Portal validates the deployment, and fails if the validation fails.
+      - name: Build, sign and upload to the Central Portal
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: ./gradlew "-Pversion=$VERSION" :bom:nmcpPublishAggregationToCentralPortal
