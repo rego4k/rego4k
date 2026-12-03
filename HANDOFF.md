@@ -75,11 +75,44 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - The README and the docs.
   - Publication of the library.
 
+## The build caches
+`gradle.properties` turns on the build cache and the configuration cache.
+- The configuration cache keeps the task graph of each command line. A build with the same command line and the same
+  build files does not configure the projects again. A new module directory makes Gradle configure the build again.
+- The build cache keeps the outputs of the cacheable tasks in `~/.gradle/caches/build-cache-1`. After `clean` or a
+  change of branch, a task with the same inputs takes its outputs from the cache. The worktrees of the devcontainer share it.
+- A task action must not use a value or a function of a script, or `project`. Put the logic in a task class in
+  `rego4k/gradle`, with declared inputs and outputs. Otherwise the configuration cache fails ("this$0 is null").
+- Each check of `check` (`packageSize`, `readmes`, `packageTree`, `unusedImports`, `unusedCode`) writes an empty file
+  in `build/checks` when it passes. Before, a check had no output, so it ran in each build.
+- The tests declare the opa binary (`OPA_BIN` or `.bench-tools/opa`) as an input, because some tests compare rego4k
+  with it. The suite of OPA is an input of the tests without its absolute path.
+- The fuzz gate is cacheable. If its inputs did not change, the pre-commit hook does not run it again. With `-Pupdate`,
+  it always runs.
+- `pitest` is not compatible with the configuration cache, because a shard needs the compiled classes. With
+  `pitest`, Gradle does not use the configuration cache.
+- `benchJvm` and `wasmProbe` are `GraalJavaExec` tasks. They find the GraalVM JDK when they run, because
+  `fetchBenchTools` can install it in the same build.
+
+The times on 2026-12-02, in a worktree of the devcontainer, with a warm daemon. "Caches off" is
+`--no-build-cache --no-configuration-cache`, with the task classes of this change. "Before" is `main` before this
+change, without the caches. The load average was 9 to 34, because other agents used the machine at the same time.
+
+| Build | Caches on | Caches off | Before |
+|---|---|---|---|
+| `clean`, then `assemble testClasses` | 1.0 s (40 tasks from the cache) | 11.6 s | |
+| `assemble testClasses`, no change | 0.6 s | 1.2 s | 2.7 s (13 tasks ran) |
+| `assemble testClasses`, one line changed in `core` | 1.5 s | 2.2 s | |
+| `:debugger:run` until the server answers | 1.3 s | 1.2 s to 1.6 s | |
+| `check fuzzGate`, no change | 1.5 s to 3.5 s | 1.8 s | 90.7 s (103 tasks ran) |
+
 ## Layout
 `settings.gradle.kts` finds the Gradle modules. Each directory that has a `build.gradle.kts` is a module. The module has the name of the directory.
 - A module build file holds only dependencies.
 - The convention plugins in `gradle/plugins` supply the plugins, the names and the tasks. The plugins are `library`, and `bench` for the benchmark.
 - `gradle/libs.versions.toml` holds the versions.
+- The task classes of the convention plugins are in `gradle/plugins/src/main/kotlin/rego4k/gradle`: `checks`,
+  `conformance`, `bench`, `fuzz` and `decisions`. A script only registers and configures the tasks.
 
 The modules are:
 - `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
