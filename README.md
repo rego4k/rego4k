@@ -26,14 +26,15 @@ OPA is the standard engine for Rego, and it is written in Go. A JVM application 
   include all builtins. The application must supply many of them itself.
 
 rego4k is a third choice: a library that evaluates Rego in the same process, with the same results as OPA. An engine
-that we control, in a language and runtime that we know, also gives a Kotlin codebase these things that OPA does not.
+that we control, in a language and runtime that we know, also gives a Kotlin codebase these things.
 
 ### A step-through debugger for policies
 
 We want to see how a policy makes its decision: to step through the Rego, and to see which part of the input each
-step examines. OPA's evaluator is not built for that. [`rego4k-server-debugger`](modules/server/debugger/README.md) steps through
-the Rego in the browser, shows the part of the input that each step reads, and shows the output document as the rules
-make it.
+step examines. OPA can step through a policy in an editor, with the debug adapter of
+[Regal](https://openpolicyagent.org/projects/regal/debug-adapter). [`rego4k-server-debugger`](modules/server/debugger/README.md)
+steps through the Rego in the browser, with no editor: it shows the part of the input that each step reads, steps
+back, and shows the output document as the rules make it.
 
 To show it, do these steps:
 1. Run `./gradlew :server-debugger:runExample`. It opens the page in your browser, with an example policy: the rule `allow`

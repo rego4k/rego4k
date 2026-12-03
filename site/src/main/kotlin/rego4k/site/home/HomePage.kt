@@ -41,7 +41,7 @@ import rego4k.site.markdown.Markdown
 import java.io.File
 
 /**
- * The home page: a hero, a tour of eight properties that OPA does not have (one band for each), the facts that we
+ * The home page: a hero, a tour of eight properties of rego4k (one band for each), the facts that we
  * measured, and the paths to get started. The layout and the copy are the owner's choice from the rounds of the site
  * (layout v3, copy v1). The prose of each band is the Markdown file `<id>.md` in [prose], and the state of the release
  * of the modules is `release.md`. The code of each band is an example of the test sources.
@@ -81,7 +81,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 mark { +"running in your process" }
                 +"."
             }
-            p("lede") { +"A JVM application runs OPA as a sidecar, a server or a WebAssembly build. rego4k is a Kotlin library that evaluates Rego with the same results as OPA, and it does eight things that OPA does not." }
+            p("lede") { +"A JVM application runs OPA as a sidecar, a server or a WebAssembly build. rego4k is a Kotlin library that evaluates Rego with the same results as OPA, and it adds eight things for a JVM codebase." }
             div("actions") {
                 a("#start", classes = "btn btn-primary") { +"Add rego4k to your application" }
                 a(Layout.DEMO, classes = "btn btn-secondary") { +"Debug a policy in the demo" }
