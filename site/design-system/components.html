@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rego4k design system, v3 Workshop</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800&f[]=satoshi@400,500,700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--color-bg); color: var(--color-text); font: var(--weight-body) var(--text-base)/var(--leading-body) var(--font-body); }
+  a { color: var(--color-accent); }
+  code { font-family: var(--font-mono); font-size: var(--text-sm); }
+  .wrap { max-width: var(--page-max); margin: 0 auto; padding-inline: var(--gutter); }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: var(--weight-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); margin: 0 0 var(--space-4); text-wrap: balance; }
+  p { max-width: var(--measure); margin: 0 0 var(--space-4); }
+  .muted { color: var(--color-muted); }
+  :focus-visible { outline: var(--focus-ring) solid var(--color-accent); outline-offset: var(--line-strong); }
+
+  /* The bar of the specimen: the name of the variation and the theme switch */
+  .specbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; padding-block: var(--space-3); border-bottom: var(--line) solid var(--color-border); font-size: var(--text-sm); color: var(--color-muted); }
+  .theme { display: flex; gap: var(--space-1); padding: var(--space-1); border: var(--line) solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); }
+  .theme button { border: 0; background: none; color: var(--color-muted); font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-body); padding: var(--space-2) var(--space-3); border-radius: var(--radius-pill); cursor: pointer; }
+  .theme button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-accent-text); }
+
+  /* Brand: the mark inline, so that it follows the theme switch */
+  .brand { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text); text-decoration: none; font: var(--weight-display) var(--text-xl)/var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); }
+  .brand span { color: var(--color-accent); }
+  .mark { width: var(--mark-size); height: var(--mark-size); flex: none; fill: none; stroke-width: var(--mark-stroke); stroke-linecap: round; stroke-linejoin: round; }
+  .mark .brace { stroke: var(--color-accent); }
+  .mark .check { stroke: var(--color-highlight-ink); }
+
+  /* Site navigation */
+  .site-nav { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8); align-items: center; justify-content: space-between; padding-block: var(--space-6); }
+  .site-nav ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); list-style: none; margin: 0; padding: 0; }
+  .site-nav a:not(.brand) { color: var(--color-text); text-decoration: none; font-weight: var(--weight-medium); font-size: var(--text-sm); }
+  .site-nav a:not(.brand):hover { color: var(--color-accent); }
+
+  /* Hero */
+  .hero { display: grid; gap: var(--space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-min)), 1fr)); align-items: center; padding-block: var(--space-8) var(--space-12); }
+  .hero h1 { font-size: var(--text-3xl); line-height: var(--leading-display); margin-bottom: var(--space-6); }
+  mark { background: var(--color-highlight); color: var(--color-highlight-text); padding-inline: var(--space-2); border-radius: var(--radius-sm); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .lede { font-size: var(--text-lg); margin-bottom: var(--space-8); }
+  .lede code { font-size: var(--text-base); }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: center; }
+
+  /* Code block: a solid green block, with a file name and no window controls */
+  .code { margin: 0; background: var(--color-block); color: var(--color-block-text); border-radius: var(--radius-lg); padding: var(--space-6) var(--space-8) var(--space-8); box-shadow: var(--shadow-card); min-width: 0; }
+  .code figcaption { font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-block-muted); padding-bottom: var(--space-4); margin-bottom: var(--space-4); border-bottom: var(--line) solid var(--color-block-muted); display: flex; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+  .code pre { margin: 0; overflow-x: auto; font: var(--weight-body) var(--text-sm)/var(--leading-code) var(--font-mono); }
+  .code .kw { color: var(--color-code-keyword); }
+  .code .str { color: var(--color-code-string); }
+  .code .cm { color: var(--color-block-muted); }
+
+  /* Proof: measured facts on a ruled strip */
+  .facts { list-style: none; margin: 0; padding: var(--space-8); display: grid; gap: var(--space-8); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--fact-min)), 1fr)); background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); }
+  .facts li { border-top: var(--line-strong) solid var(--color-accent); padding-top: var(--space-4); }
+  .facts strong { display: block; font: var(--weight-display) var(--text-2xl)/var(--leading-display) var(--font-display); letter-spacing: var(--tracking-display); margin-bottom: var(--space-2); }
+  .facts p { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+  .facts-note { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--color-muted); }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-6); border-radius: var(--radius-pill); border: var(--line-strong) solid transparent; font: var(--weight-bold) var(--text-base)/var(--leading-tight) var(--font-body); cursor: pointer; text-decoration: none; }
+  .btn-primary { background: var(--color-accent); color: var(--color-accent-text); }
+  .btn-secondary { background: transparent; color: var(--color-text); border-color: var(--color-text); }
+  .btn-ghost { background: transparent; color: var(--color-accent); padding-inline: 0; }
+  .btn-primary:hover { box-shadow: var(--shadow-card); }
+  .btn-secondary:hover { background: var(--color-accent-soft); }
+
+  /* The specimen */
+  .specimen { margin-top: var(--space-24); padding-block: var(--space-16) var(--space-24); border-top: var(--line-strong) solid var(--color-text); }
+  .specimen > .wrap > h2 { font-size: var(--text-xl); margin-top: var(--space-16); padding-top: var(--space-6); border-top: var(--line) solid var(--color-border); }
+  .specimen > .wrap > h2.spec-title { font-size: var(--text-2xl); margin-top: 0; padding-top: 0; border-top: 0; }
+  .grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--swatch-min)), 1fr)); }
+  .swatch { border: var(--line) solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface); }
+  .swatch div { height: var(--swatch-height); border-bottom: var(--line) solid var(--color-border); }
+  .swatch code { display: block; padding: var(--space-2) var(--space-3); font: var(--text-xs)/var(--leading-tight) var(--font-mono); overflow-wrap: anywhere; }
+
+  .type-row { display: grid; grid-template-columns: var(--label-width) 1fr; gap: var(--space-4); align-items: baseline; padding: var(--space-3) 0; border-bottom: var(--line) solid var(--color-border); min-width: 0; }
+  .type-row > code, .space-row > code { font: var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-muted); overflow-wrap: anywhere; }
+  .type-row span { font-family: var(--font-display); font-weight: var(--weight-display); letter-spacing: var(--tracking-display); line-height: var(--leading-tight); overflow-wrap: anywhere; min-width: 0; }
+  .family-row span { font-size: var(--text-lg); line-height: var(--leading-body); letter-spacing: normal; font-weight: var(--weight-body); }
+  .space-row { display: grid; grid-template-columns: var(--label-width) 1fr; gap: var(--space-4); align-items: center; padding: var(--space-1) 0; }
+  .space-row div { height: var(--bar-height); background: var(--color-accent); border-radius: var(--radius-pill); }
+  .shape-row div { height: var(--swatch-height); width: var(--swatch-height); background: var(--color-surface); border: var(--line) solid var(--color-border); }
+  .shadow-row div { border: 0; }
+
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
+  .logos { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: center; padding: var(--space-6); background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-md); }
+  .logo { height: var(--logo-height); }
+
+  .nav { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); align-items: center; justify-content: space-between; padding: var(--space-4) var(--space-6); background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-md); }
+  .nav ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); list-style: none; margin: 0; padding: 0; }
+  .nav a:not(.btn) { color: var(--color-text); text-decoration: none; font-size: var(--text-sm); font-weight: var(--weight-medium); }
+
+  .section-head { max-width: var(--measure); }
+  .section-head h3 { font-size: var(--text-2xl); }
+
+  .cards { display: grid; gap: var(--space-6); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--card-min)), 1fr)); }
+  .card { background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-8); box-shadow: var(--shadow-card); }
+  .card h3 { font-size: var(--text-xl); }
+  .card p { color: var(--color-muted); }
+  .tag { display: inline-block; font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-accent); background: var(--color-accent-soft); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
+
+  .note { border-left: var(--focus-ring) solid var(--color-highlight); padding: var(--space-2) var(--space-4); background: var(--color-surface); border-radius: var(--radius-sm); max-width: var(--measure); }
+
+  form { display: grid; gap: var(--space-3); max-width: var(--form-max); }
+  label { font-size: var(--text-sm); font-weight: var(--weight-bold); }
+  input { font: inherit; padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); border: var(--line-strong) solid var(--color-border); background: var(--color-surface); color: var(--color-text); }
+  input:focus-visible { border-color: var(--color-accent); }
+</style>
+</head>
+<body>
+
+<div class="wrap specbar">
+  <span>Variation v3, Workshop: a sample of the home page, then the design system</span>
+  <div class="theme" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+    <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+    <button type="button" data-theme-set="" aria-pressed="true">System</button>
+  </div>
+</div>
+
+<!-- A sample of the home page -->
+<header class="wrap site-nav">
+  <a class="brand" href="#" aria-label="rego4k home">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path class="brace" d="M11.5 4 C7.5 4 7.5 6.5 7.5 10 L7.5 13 C7.5 15 6 16 4.5 16 C6 16 7.5 17 7.5 19 L7.5 22 C7.5 25.5 7.5 28 11.5 28"/>
+      <path class="brace" d="M20.5 4 C24.5 4 24.5 6.5 24.5 10 L24.5 13 C24.5 15 26 16 27.5 16 C26 16 24.5 17 24.5 19 L24.5 22 C24.5 25.5 24.5 28 20.5 28"/>
+      <path class="check" d="M12 16.5 L14.8 19.3 L20 12.8"/>
+    </svg>
+    rego<span>4k</span>
+  </a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="#">Guides</a></li>
+      <li><a href="#">Modules</a></li>
+      <li><a href="#">Debugger demo</a></li>
+      <li><a href="#">GitHub</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="hero" aria-labelledby="hero-title">
+    <div>
+      <h1 id="hero-title">Rego in the JVM, with <mark>the same results as OPA</mark>.</h1>
+      <p class="lede">rego4k is a Kotlin library that evaluates OPA's policy language in the process of your application. Because we control the engine, it also gives you a step debugger for policies, tree shaking of bundles, signed decisions and <code>http.send</code> against a handler in memory.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#">Use rego4k in your application</a>
+        <a class="btn btn-secondary" href="#">Build a custom decision server</a>
+      </div>
+    </div>
+    <figure class="code">
+      <figcaption><span>Authz.kt</span><span>rego4k-core, rego4k-http4k-json</span></figcaption>
+<pre><code><span class="cm">// the pure builtins of OPA's library</span>
+<span class="kw">val</span> rego = Rego(Builtins.stdlib + Builtins.yaml)
+<span class="kw">val</span> policy = rego.compile(
+    mapOf(RegoFileName(<span class="str">"authz.rego"</span>) to RegoFile(source))
+)
+
+<span class="cm">// rego4k-http4k-json</span>
+<span class="kw">val</span> input = Jackson.toValue(Jackson.parse(requestBody))
+<span class="kw">val</span> allowed =
+    policy.eval(<span class="str">"data.authz.allow"</span>, input) == Bool.TRUE</code></pre>
+    </figure>
+  </section>
+
+  <section aria-label="Measured facts">
+    <ul class="facts">
+      <li><strong>2538 of 2538</strong><p>cases of OPA's v1 conformance suite pass, against OPA v1.23.0.</p></li>
+      <li><strong>2045 of 2193</strong><p>explanations have the same text as <code>opa eval --explain</code>. The repository lists each difference.</p></li>
+      <li><strong>1070 lines</strong><p>of Kotlin, approximately, in parser4k and its tuples4k. They are the only dependency of <code>rego4k-core</code> beyond the Kotlin standard library. The OPA 1.23.0 binary holds 84 Go modules.</p></li>
+    </ul>
+    <p class="facts-note">Step through a policy in your browser at <a href="#">demo.rego4k.dev</a>.</p>
+  </section>
+</main>
+
+<!-- The design system -->
+<div class="specimen">
+  <div class="wrap">
+    <h2 class="spec-title">Design system</h2>
+    <p class="muted">Every token and component, drawn only from <code>tokens.css</code>. Change a token there, and this page and every site page change with it.</p>
+
+    <h2>Colour</h2>
+    <div class="grid" id="swatches"></div>
+
+    <h2>Font families</h2>
+    <div id="families"></div>
+
+    <h2>Type scale</h2>
+    <div id="type"></div>
+
+    <h2>Space</h2>
+    <div id="space"></div>
+
+    <h2>Shape</h2>
+    <div id="shape"></div>
+
+    <h2>Logo and favicon</h2>
+    <div class="logos">
+      <img class="logo" src="assets/logo.svg" alt="rego4k">
+      <img class="logo" src="assets/favicon.svg" alt="The rego4k mark">
+    </div>
+    <p class="muted">The files follow the colour scheme of the system. The theme switch of this page changes only the inline mark in the navigation.</p>
+
+    <h2>Buttons</h2>
+    <div class="row">
+      <a class="btn btn-primary" href="#">Use rego4k in your application</a>
+      <a class="btn btn-secondary" href="#">Build a custom decision server</a>
+      <a class="btn btn-ghost" href="#">Read the debugger guide →</a>
+    </div>
+
+    <h2>Navigation</h2>
+    <nav class="nav" aria-label="Example">
+      <img class="logo" src="assets/logo.svg" alt="">
+      <ul><li><a href="#">Guides</a></li><li><a href="#">Modules</a></li><li><a href="#">GitHub</a></li></ul>
+      <a class="btn btn-primary" href="#">Get started</a>
+    </nav>
+
+    <h2>Section header</h2>
+    <div class="section-head">
+      <h3>Find the rules that a decision can reach</h3>
+      <p class="muted"><code>Bundle.shake</code> follows the references from each entrypoint, and makes a bundle with only the rules and the data that it can reach.</p>
+    </div>
+
+    <h2>Cards</h2>
+    <div class="cards">
+      <article class="card"><span class="tag">rego4k-server-debugger</span><h3>Step through a policy</h3><p>The debugger shows the part of the input that each step reads, and the output document as the rules make it.</p></article>
+      <article class="card"><span class="tag">rego4k-signing-signer</span><h3>Sign each decision</h3><p>The output of a query becomes an in-toto statement with the hashes of the policy, the input and the data. Cosign can verify it.</p></article>
+      <article class="card"><span class="tag">rego4k-builtins-http4k-send</span><h3>Test <code>http.send</code> in memory</h3><p>In a test, the handler is a function. The test needs no server, no free port and no network.</p></article>
+    </div>
+
+    <h2>Highlight and note</h2>
+    <p>The amber <mark>highlight</mark> marks one phrase on a page, at most.</p>
+    <p class="note">The first start compiles the modules, so it can take a minute. After that, the debugger opens in about 3 s.</p>
+
+    <h2>Form</h2>
+    <form onsubmit="return false">
+      <label for="search">Search the guides</label>
+      <input id="search" type="search" placeholder="for example: bundle signing">
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  const tokens = () => [...document.styleSheets]
+    .flatMap(sheet => { try { return [...sheet.cssRules]; } catch { return []; } })
+    .filter(rule => rule.selectorText === ':root')
+    .flatMap(rule => [...rule.style])
+    .filter(name => name.startsWith('--'));
+
+  const value = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  const row = (cls, name, child) => {
+    const el = document.createElement('div');
+    el.className = cls;
+    const label = document.createElement('code');
+    label.textContent = name;
+    el.append(label, child);
+    return el;
+  };
+
+  const render = () => {
+    const names = [...new Set(tokens())];
+
+    document.getElementById('swatches').replaceChildren(...names.filter(n => n.startsWith('--color-')).map(name => {
+      const el = document.createElement('div');
+      el.className = 'swatch';
+      const chip = document.createElement('div');
+      chip.style.background = `var(${name})`;
+      const label = document.createElement('code');
+      label.textContent = `${name} ${value(name)}`;
+      el.append(chip, label);
+      return el;
+    }));
+
+    document.getElementById('families').replaceChildren(...names.filter(n => n.startsWith('--font-')).map(name => {
+      const sample = document.createElement('span');
+      sample.style.fontFamily = `var(${name})`;
+      sample.textContent = `${value(name).split(',')[0].replaceAll('"', '')}: allow if input.user.role == "admin"`;
+      return row('type-row family-row', name, sample);
+    }));
+
+    document.getElementById('type').replaceChildren(...names.filter(n => n.startsWith('--text-')).map(name => {
+      const sample = document.createElement('span');
+      sample.style.fontSize = `var(${name})`;
+      sample.textContent = 'Rego in the JVM';
+      return row('type-row', name, sample);
+    }));
+
+    document.getElementById('space').replaceChildren(...names.filter(n => n.startsWith('--space-')).map(name => {
+      const bar = document.createElement('div');
+      bar.style.width = `var(${name})`;
+      return row('space-row', name, bar);
+    }));
+
+    document.getElementById('shape').replaceChildren(
+      ...names.filter(n => n.startsWith('--radius-')).map(name => {
+        const box = document.createElement('div');
+        box.style.borderRadius = `var(${name})`;
+        return row('space-row shape-row', name, box);
+      }),
+      ...names.filter(n => n.startsWith('--shadow-')).map(name => {
+        const box = document.createElement('div');
+        box.style.boxShadow = `var(${name})`;
+        box.style.borderRadius = 'var(--radius-md)';
+        return row('space-row shape-row shadow-row', name, box);
+      }),
+    );
+  };
+
+  document.querySelectorAll('[data-theme-set]').forEach(button => button.addEventListener('click', () => {
+    const theme = button.dataset.themeSet;
+    theme ? document.documentElement.setAttribute('data-theme', theme) : document.documentElement.removeAttribute('data-theme');
+    document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    render();
+  }));
+
+  document.fonts.ready.then(render);
+  render();
+</script>
+</body>
+</html>

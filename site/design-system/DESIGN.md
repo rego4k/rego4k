@@ -1,0 +1,55 @@
+# Design system: rego4k
+
+A heavy display grotesk on cream paper, with deep green ink and amber for highlights. The page looks made by hand
+and confident: solid blocks, a large radius and no decoration that moves.
+
+## Sources
+
+| Tokens | Source |
+|---|---|
+| Colour | The brief of round 1, v3: cream paper, a deep green accent, amber for highlights, a green-black dark mode. The hex values are new. Each text pair has a contrast of 4.5:1 or more in both themes (see the table below). |
+| Type | `--font-display`: Cabinet Grotesk, weights 700 and 800, from Fontshare (`https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800`). `--font-body`: Satoshi, weights 400, 500 and 700, from Fontshare. `--font-mono`: JetBrains Mono, weights 400 and 600, from Google Fonts. The scale is the scale of the template, with larger `--text-xl`, `--text-2xl` and `--text-3xl` for the heavy headings. |
+| Space and shape | The spacing scale of the template. The radii are larger than in the template (10, 16 and 28 px, and a pill for buttons). The layout tokens (`--column-min`, `--card-min`, `--fact-min`) set the width at which a grid stacks. |
+| Logo and assets | The braces mark from `.scratch/logos/braces/` (the braces of a Rego rule body with an allow check inside). The geometry and the stroke width (2.6 in a 32 x 32 box) are the same. Only the colours changed. The wordmark uses Cabinet Grotesk 800. |
+
+### Palette
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--color-bg` | `#f3ede0` | `#0e1913` | The page: cream paper, or green-black. |
+| `--color-surface` | `#fbf8f0` | `#15241b` | Cards, the strip of facts, inputs. |
+| `--color-text` | `#18241d` | `#ede6d4` | Body text and headings. 13.75:1 and 14.45:1 on `--color-bg`. |
+| `--color-muted` | `#58604f` | `#a4ad9b` | Secondary text. 5.62:1 and 7.74:1 on `--color-bg`. |
+| `--color-border` | `#d9cfb9` | `#2b3d31` | Lines and outlines. |
+| `--color-accent` | `#1e5136` | `#86cfa0` | Links, the primary button, the braces of the mark, "4k" in the wordmark. |
+| `--color-accent-text` | `#fbf8f0` | `#0e1913` | Text on `--color-accent`. 8.66:1 and 9.81:1. |
+| `--color-accent-soft` | `#dde6d3` | `#1c3527` | Tags, the hover of the secondary button. |
+| `--color-highlight` | `#efb841` | `#e8b03c` | The amber fill of `mark` and the rule of a note. |
+| `--color-highlight-text` | `#18241d` | `#18170f` | Text on `--color-highlight`. 8.86:1 and 9.16:1. |
+| `--color-highlight-ink` | `#9a6609` | `#f0bb4e` | The check of the mark. 4.21:1 and 10.22:1 on `--color-bg`. |
+| `--color-block` | `#1e4a33` | `#1a3527` | The solid green block of a code example. |
+| `--color-block-text` | `#f1ead8` | `#ede6d4` | Code on the block. 8.40:1 and 10.66:1. |
+| `--color-block-muted` | `#a9c2ab` | `#9db7a3` | Comments and the file name on the block. 5.28:1 and 6.15:1. |
+| `--color-code-keyword` | `#f2bf55` | `#f0bb4e` | Keywords on the block. 5.93:1 and 7.53:1. |
+| `--color-code-string` | `#bfe0b4` | `#a9d9b4` | Strings on the block. 6.98:1 and 8.39:1. |
+
+## Rules
+
+- Use `--font-display` at `--weight-display` (800) for headings and for the numbers of the facts only. Use `--font-body` for all other text. Use `--font-mono` for code, module names and file names.
+- Use `--color-accent` for the primary call to action, links and the mark. Put one primary button in each section.
+- Use amber sparingly. A page has at most one `mark`, and amber does not fill a button or a large area.
+- Put a code example on `--color-block`, with a file name in the caption. Do not draw window controls.
+- Show proof as measured facts on the ruled strip (`.facts`): a number in the display font and one sentence that says what was measured.
+- Use the spacing tokens for each gap. The space between sections is `--space-16` or `--space-24`. The space inside a section is `--space-8` or less.
+- Use `--radius-lg` for blocks and cards, `--radius-sm` for tags and inputs, and `--radius-pill` for buttons.
+- Make a grid stack with `minmax(min(100%, var(--column-min)), 1fr)`. Then a page needs no media query for a narrow screen.
+- Do not use these defaults of the niche: rows of icon cards with one-word titles, `// EYEBROW` labels above headings, logo strips, and motion for decoration.
+- `logo.svg` and `favicon.svg` change their colours with `prefers-color-scheme`. An `<img>` does not follow the `data-theme` switch of a page. Put the mark inline (as in the navigation of `components.html`) where it must follow the switch.
+- An SVG in an `<img>` cannot load a web font. Until the wordmark is outlined, `logo.svg` shows a fallback font when Cabinet Grotesk is not installed.
+
+## Change log
+
+- 2026-12-03: The first version, for round 1 of the design system (variation v3, "Workshop").
+- 2026-12-03: The owner picked "Workshop" from four variations in round 1 (ticket "Which design system does the site
+  use?"). The fonts still load from Fontshare and Google Fonts. Before the site goes live, put the font files in
+  `fonts/` and load them from there, so that the site sends no request to another host.
