@@ -13,6 +13,8 @@ import rego4k.RegoFileName
 import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
 import rego4k.builtins.str
+import rego4k.caches.lru.CacheStatistics
+import rego4k.caches.lru.estimatedBytes
 import rego4k.errors.RegoException
 import rego4k.types.ScalarType
 import rego4k.types.Type
@@ -45,6 +47,12 @@ class RegoCacheTest {
         assertSame(first.compiled, second.compiled)
         assertEquals(Str("hello bob"), second.eval("data.p.greeting"))
         assertEquals(CacheStatistics(hits = 1, misses = 1, evictions = 0, entries = 1, bytes = first.compiled.estimatedBytes()), cache.statistics)
+    }
+
+    @Test
+    fun `without a cache, each compile is new`() {
+        val rego = Rego(hello)
+        assertNotSame(rego.compile(policy).compiled, rego.compile(policy).compiled)
     }
 
     @Test

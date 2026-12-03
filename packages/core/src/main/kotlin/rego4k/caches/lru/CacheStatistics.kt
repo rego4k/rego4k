@@ -1,7 +1,7 @@
-package rego4k.caches
+package rego4k.caches.lru
 
 /**
- * The statistics of a [RegoCache], for an application to monitor.
+ * The statistics of an [LruCache], for an application to monitor.
  * - [hits]: the compiles that got a policy from the cache, also a policy that another thread was compiling.
  * - [misses]: the compiles that compiled the modules.
  * - [evictions]: the policies that the cache removed because of a limit.

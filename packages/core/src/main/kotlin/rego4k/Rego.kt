@@ -60,8 +60,8 @@ import java.time.ZoneId
  * If [pure] is true, the engine rejects each impure builtin (see [Builtin.Impure]). Then the result of each query
  * depends only on the policy, the input, the data and the provided values that it read, so a reader can reproduce it.
  *
- * If [cache] is not null, [compile] keeps each compiled policy in it, and it compiles the same modules only one time.
- * By default, a `Rego` has no cache. See [RegoCache].
+ * [compile] keeps each compiled policy in the [cache], so it compiles the same modules only one time. By default, the
+ * cache is [RegoCache.NONE], and each compile is new. See [RegoCache].
  * ```
  * val rego = Rego(Builtins.stdlib, cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100))
  * ```
@@ -76,8 +76,8 @@ class Rego(
     val localZone: ZoneId = ZoneId.systemDefault(),
     val runtime: Value = Obj.EMPTY,
     pure: Boolean = false,
-    /** The cache of compiled policies, or null if each compile is new. */
-    val cache: RegoCache? = null,
+    /** The cache of compiled policies. */
+    val cache: RegoCache = RegoCache.NONE,
 ) {
 
     /** The builtins of the engine: the [builtins] that you give, and `rego.metadata.chain` and `rego.metadata.rule`. */
@@ -95,17 +95,13 @@ class Rego(
     /**
      * Parses and compiles [modules] with the [parser] and the compiler.
      *
-     * If the `Rego` has a [cache], the key of the compiled policy holds a SHA-256 hash of the name and the text of each
+     * The key of the compiled policy in the [cache] holds a SHA-256 hash of the name and the text of each
      * module, in the order of [modules]. It also holds the [parser] and the [compiler]: two `Rego`s share a policy only if
      * their parsers are equal and their compilers are equal (see [PolicyKey]).
      */
     fun compile(modules: Map<RegoFileName, RegoFile>): Policy {
         val parse = { modules.map { (name, file) -> parser.parseModule(file.source, name.value) } }
-        return if (cache == null) compileModules(parse()) else Policy(cache.policy(cacheKey(modules)) {
-            compiler.compile(
-                parse()
-            )
-        })
+        return Policy(cache.policy({ cacheKey(modules) }) { compiler.compile(parse()) })
     }
 
     /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile, the [parser] and the [compiler]. See [compile]. */
@@ -118,24 +114,19 @@ class Rego(
         PolicyKey(sha256(), parser, compiler)
     }
 
-    fun compileModules(modules: List<Module>): Policy = Policy(compiler.compile(modules))
+    /** Compiles parsed [modules], without the [cache]. */
+    fun compileModules(modules: List<Module>): Policy = Policy(CachedPolicy(compiler.compile(modules)))
 
     /** Evaluates a constant term, for example an `input_term`. */
     fun evalTerm(source: String): Value? = compileModules(emptyList()).eval(source)
 
     /**
      * Compiled modules. Run queries against them with [query], [eval] or [prepare].
-     * All the queries share the [ruleIndexes] (see [RuleIndexes]). If the policy is in a cache, [cached] records each
-     * evaluation as a use.
+     * All the queries share the rule indexes of the [cached] policy (see [RuleIndexes]). Each evaluation is a use of the
+     * [cached] policy (see [CachedPolicy.used]).
      */
-    inner class Policy private constructor(
-        val compiled: CompiledPolicy,
-        private val ruleIndexes: RuleIndexes,
-        private val cached: CachedPolicy?,
-    ) {
-        internal constructor(compiled: CompiledPolicy) : this(compiled, RuleIndexes(compiled.root), null)
-
-        internal constructor(cached: CachedPolicy) : this(cached.compiled, cached.ruleIndexes, cached)
+    inner class Policy internal constructor(val cached: CachedPolicy) {
+        val compiled: CompiledPolicy get() = cached.compiled
 
         /**
          * Runs [query]. Returns one map of variable bindings for each solution.
@@ -184,13 +175,13 @@ class Rego(
                 tracer: Tracer? = null,
                 impureCalls: ImpureCalls = ImpureCalls.LIVE,
             ): QueryResult {
-                cached?.used()
+                cached.used()
                 val context = BuiltinContext(builtins, timestamp, localZone, runtime, impureCalls)
                 // Each branch calls `query` on its own class. If the branches gave one `Evaluator`, the JVM would load
                 // `TracingEvaluator` to verify this function. Then the JIT compiler must examine the class of the
                 // evaluator at each step of the trace (see `Evaluator`).
-                if (tracer == null) return Evaluator(compiled, builtins, data, ruleIndexes).query(query, input, context, strictBuiltinErrors)
-                return TracingEvaluator(compiled, builtins, data, ruleIndexes, tracer).query(query, input, context, strictBuiltinErrors)
+                if (tracer == null) return Evaluator(compiled, builtins, data, cached.ruleIndexes).query(query, input, context, strictBuiltinErrors)
+                return TracingEvaluator(compiled, builtins, data, cached.ruleIndexes, tracer).query(query, input, context, strictBuiltinErrors)
             }
         }
     }

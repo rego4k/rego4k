@@ -1,4 +1,4 @@
-package rego4k.caches
+package rego4k.caches.lru
 
 import rego4k.ast.traversals.nodes
 import rego4k.compiler.compiled.CompiledPolicy

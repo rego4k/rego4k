@@ -15,7 +15,7 @@ import rego4k.parser.grammar.Parser
  * compilers are equal. A parser or a compiler with no `equals` of its own is equal only to itself. The hash code is the
  * hash code of [hash], because equal keys have equal hashes.
  */
-internal class PolicyKey(private val hash: String, private val parser: Parser, private val compiler: Compiler) {
+class PolicyKey(private val hash: String, private val parser: Parser, private val compiler: Compiler) {
     override fun equals(other: Any?) = other is PolicyKey && hash == other.hash && parser == other.parser && compiler == other.compiler
 
     override fun hashCode() = hash.hashCode()

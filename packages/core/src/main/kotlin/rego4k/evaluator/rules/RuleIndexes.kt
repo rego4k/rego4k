@@ -15,7 +15,7 @@ import java.util.IdentityHashMap
  *
  * The rules of a node are its functions, its complete rules, or its partial rules. The index has no `default` rule.
  */
-internal class RuleIndexes(private val root: RuleNode) {
+class RuleIndexes(private val root: RuleNode) {
     private val indexes = IdentityHashMap<RuleNode, RuleIndex>()
     private val nodeRules = IdentityHashMap<RuleNode, List<NodeRule>>()
 
@@ -29,10 +29,10 @@ internal class RuleIndexes(private val root: RuleNode) {
     }
 
     /** The rule index of [node]. The node must have rules. */
-    fun index(node: RuleNode): RuleIndex = indexes.getValue(node)
+    internal fun index(node: RuleNode): RuleIndex = indexes.getValue(node)
 
     /** The rules that make the value of the partial rules of [node] (see [collectNodeRules]). */
-    fun nodeRules(node: RuleNode): List<NodeRule> = nodeRules.getValue(node)
+    internal fun nodeRules(node: RuleNode): List<NodeRule> = nodeRules.getValue(node)
 
     private fun build(node: RuleNode): RuleIndex {
         val rules = when {

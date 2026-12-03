@@ -35,8 +35,8 @@ val greeting = policy.eval("data.example.greeting", input = Obj.of("user" to Str
 
 ## The cache of compiled policies
 
-By default, each `Rego.compile` parses and compiles its modules again. Give a `Rego` a `RegoCache`, and it compiles
-the same modules only one time:
+`RegoCache` is an interface. By default, a `Rego` has `RegoCache.NONE`, and each `Rego.compile` parses and compiles its
+modules again. Give a `Rego` the cache of `RegoCache(...)`, an `LruCache`, and it compiles the same modules only one time:
 
 ```kotlin
 val cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100)
@@ -98,7 +98,7 @@ because the literal is one node. JOL is a test dependency only: core depends onl
 
 ### Eviction
 
-A `RegoCache` has two limits: `maxBytes`, the estimated size of all its policies, and `maxEntries`. If a limit is
+An `LruCache` has two limits: `maxBytes`, the estimated size of all its policies, and `maxEntries`. If a limit is
 exceeded, the cache evicts the policy with the earliest last use first. These calls are uses:
 - an evaluation: `Policy.eval`, `Policy.query`, `Prepared.eval` and `Prepared.result`;
 - a compile that gives the policy, also the compile that adds it.
@@ -159,7 +159,8 @@ graph TD
 ```
 
 - `rego4k` is the package of `Rego`, the entry point. No package uses it.
-- `caches` holds `RegoCache`. A cached policy holds its rule indexes, so `caches` uses `evaluator`.
+- `caches` holds `RegoCache`. A cached policy holds its rule indexes, so `caches` uses `evaluator`. Its key holds the
+  parser and the compiler, so `caches` uses `parser` and `compiler`.
 - `compiled` is `compiler/compiled/`: the output of the compiler. The evaluator uses it, and not the compiler itself.
 - The parser uses `builtins` to call `yaml.unmarshal` for a `# METADATA` block. With `MetadataBlocks.COMMENTS`, the blocks
   stay comments, and the parser does not call it.

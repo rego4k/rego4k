@@ -58,8 +58,7 @@ class OpaPolicySizeTest {
 
     /** The size of the objects that the compiled policy and the rule indexes of [policy] reach. */
     private fun realBytes(policy: Rego.Policy): Long {
-        val ruleIndexes = Rego.Policy::class.java.getDeclaredField("ruleIndexes").apply { isAccessible = true }.get(policy)
-        return GraphLayout.parseInstance(policy.compiled, ruleIndexes).totalSize()
+        return GraphLayout.parseInstance(policy.compiled, policy.cached.ruleIndexes).totalSize()
     }
 
     /** The Pearson correlation of the first and the second values of [pairs]. */
