@@ -554,7 +554,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     The location does not take part in `equals` and `hashCode`, so the compiler can compare terms. `copy` keeps it.
   - An error of an evaluation in a query gives the text of the term, for example `x / 0: eval_builtin_error: ...`.
     A parse error and a compile error give `row:col` in a query (`Location.position`), as in OPA.
-- `parser/`: The parser4k grammar. `grammar/` has `RegoParser` (the entry points), `RegoTokens` (the tokens of any text, for editors), `Grammar` and `Lexical.kt`. `annotations/` reads the `# METADATA` blocks.
+- `parser/`: The parser4k grammar. `grammar/` has `RegoParser` (the entry points), `RegoTokens` (the tokens of any text, for editors), `Grammar`, `Scanner.kt` (OPA's scanner) and `Lexical.kt`. `annotations/` reads the `# METADATA` blocks.
   - `parser/`, `parser/terms/` and `parser/exprkinds/` have the same structure as the AST packages. The parser for an
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
     because each of them reads more than one AST class that starts in the same way.
