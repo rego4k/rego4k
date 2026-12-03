@@ -2,4 +2,6 @@ Calling OPA from an http4k application means deploying a second process, with it
 
 The pages are rendered on the server with kotlinx.html, and Datastar patches them in the browser. The browser runs only Datastar's small script, so a new look is a change to Kotlin and CSS. `PageFrame` puts a page inside your own layout and navigation. `DebuggerComponents` has one function for each part of the page, with a typed model, so a subclass of `DefaultComponents` can redraw one part and keep the rest. The colours and fonts are CSS variables: the demo maps them to the design of rego4k.dev.
 
+We chose http4k and Datastar because they share the aims of rego4k: as few dependencies as possible, simple code, a small surface for CVEs, and parts that you extend instead of fork. `http4k-core` depends only on the Kotlin standard library and two small libraries of Fork Handles (`result4k` and `values4k`), the same collection that gives rego4k its parser, `parser4k`. Datastar is one script of 14 KB when compressed.
+
 `rego4k-http4k-json` converts the nodes of any http4k `Json`, such as Jackson, Gson or Moshi, to the values of rego4k. `http.send` runs on an http4k `HttpHandler`, so the unit tests for `http.send` give the policy a handler in memory, and production gives it an HTTP client.
