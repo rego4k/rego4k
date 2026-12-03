@@ -115,11 +115,11 @@ private fun spans(text: String, tokens: List<Token>, marks: Map<Int, String>): L
     return spans
 }
 
-/** The offset in [text] of the row and the column of [location], both from 1. */
+/** The offset in [text] of the row and the column of [location], both from 1. The column 0, for example of an error in an empty module, is the start of the row. */
 private fun offset(text: String, location: Location): Int {
     var offset = 0
     repeat(location.row - 1) { offset = text.indexOf('\n', offset).let { if (it < 0) text.length else it + 1 } }
-    return minOf(offset + location.col - 1, text.length)
+    return (offset + location.col - 1).coerceIn(0, text.length)
 }
 
 private fun tokenClass(kind: RegoTokenKind) = when (kind) {

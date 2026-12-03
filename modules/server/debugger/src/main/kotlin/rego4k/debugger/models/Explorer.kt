@@ -4,7 +4,8 @@ package rego4k.debugger.models
  * The explorer of the files, as in an IDE: a tree of folders with the files in them, in [rows] from the top down. A
  * module is in the folder of its package, and a data file in the folder of its path in the data document. In a replay,
  * the first row is the query. While the page edits, [add] adds a module and [remove] removes the focused file. Else
- * they are null.
+ * they are null. While the page edits a bundle of a `WritableCatalog`, [save] writes the changed files to the
+ * catalog, or [readOnly] tells why the page cannot save the bundle. Else both are null.
  *
  * ```text
  * app/                   FolderRow, depth 0
@@ -14,7 +15,7 @@ package rego4k.debugger.models
  * data.json              FileRow, depth 0: data
  * ```
  */
-class Explorer(val rows: List<ExplorerRow>, val add: Action?, val remove: Action?)
+class Explorer(val rows: List<ExplorerRow>, val add: Action?, val remove: Action?, val save: Action? = null, val readOnly: String? = null)
 
 /** A row of an [Explorer], at its [depth] in the tree, with its [name]. */
 sealed interface ExplorerRow {

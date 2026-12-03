@@ -64,6 +64,13 @@ class ColoursTest {
     }
 
     @Test
+    fun `the error of an empty module marks a space at the start`() {
+        val module = colours.module("p.rego", "", readOnly = false)
+        assertEquals(listOf(" "), module.spans.map { it.text })
+        assertEquals(module.errors.single(), module.spans.single().error)
+    }
+
+    @Test
     fun `an error at the end of a line marks a space at the end of the line, and the other characters keep their places`() {
         val source = "package app\nallow if {\n"
         val module = colours.module("p.rego", source, readOnly = false)

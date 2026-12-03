@@ -4,6 +4,9 @@ import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.debugger.catalogs.BundleCatalog
+import rego4k.debugger.catalogs.FileChange
+import rego4k.debugger.catalogs.SaveException
+import rego4k.debugger.catalogs.WritableCatalog
 import rego4k.debugger.inputs.exampleInputs
 import rego4k.debugger.pages.PageState
 import rego4k.debugger.pages.Replayed
@@ -87,7 +90,8 @@ import rego4k.optins.Rego4kVolatile
         val files = catalog?.files(name) ?: return null
         val packagePath = files.firstOrNull { it.isModule }?.folder.orEmpty()
         val example = exampleInputs(files).firstOrNull()?.text.orEmpty()
-        return Signals.of(files, query ?: (listOf("data") + packagePath).joinToString("."), input ?: example).copy(bundle = name)
+        val signals = Signals.of(files, query ?: (listOf("data") + packagePath).joinToString("."), input ?: example)
+        return signals.copy(bundle = name, hashes = signals.files.associate { it.name to it.hash })
     }
 
     /** Opens the bundle [name] of the catalog. If there is no such bundle, the page shows an error. */
@@ -123,6 +127,29 @@ import rego4k.optins.Rego4kVolatile
         val saved = signals.saved()
         if (saved.files.size < 2 || saved.focus !in saved.files.indices) return command(saved, Command.SHOW)
         return command(saved.copy(files = saved.files.filterIndexed { i, _ -> i != saved.focus }).focused(0), Command.SHOW)
+    }
+
+    /**
+     * Writes the files that the user changed in the bundle of the catalog (see [Signals.changed]), and edits again. Then
+     * the page has the new hashes of the files. If the catalog cannot write them, the page shows why, and it keeps the
+     * changes, so that the user can save them again or copy them.
+     */
+    fun save(signals: Signals): PageState {
+        val saved = editing(signals.saved())
+        val writable = catalog as? WritableCatalog
+        val refused = when {
+            writable == null || saved.bundle == "" -> "Open a bundle of the catalog to save its files."
+            else -> writable.readOnly(saved.bundle)
+        }
+        if (refused != null || writable == null) return PageState(saved, refused, null)
+        val changed = saved.changed
+        if (changed.isEmpty()) return PageState(saved, null, null, "No file changed.")
+        return try {
+            val message = writable.save(saved.bundle, changed.map { FileChange(it, saved.hashes[it.name]) })
+            PageState(saved.copy(hashes = saved.hashes + changed.associate { it.name to it.hash }), null, null, message)
+        } catch (e: SaveException) {
+            PageState(saved, e.message, null)
+        }
     }
 
     /** Shows the vars that the compiler made in the bindings, or hides them. */

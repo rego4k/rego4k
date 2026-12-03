@@ -18,13 +18,17 @@ import java.time.ZoneId
 // The JSON of the signals, as Datastar sends them in the body of a request and as a `datastar-patch-signals` event
 // gives them to the page:
 //
-// {"files": [{"name": "policy.rego", "text": "package app ..."}], "bundle": "", "focus": 0, "editor": "package app ...",
+// {"files": [{"name": "policy.rego", "text": "package app ..."}], "bundle": "", "hashes": [], "focus": 0, "editor": "package app ...",
 //  "fileName": "policy.rego", "query": "data.app", "input": "{...}", "closed": [["app"]],
 //  "breakpoints": [{"file": "policy.rego", "row": 7}], "step": 12, "recorded": "{\"time\": ...}", "views": {"source": "1f3a"}}
 //
 // The signal `recorded` is the JSON of the recorded values as one string, or "" if there are none. The page does not
 // read it. As a string, it keeps the exact text of each value: a browser can change a number of a value, for example
 // 1e400, and a patch of a signal merges the objects of the old and the new value.
+//
+// The signal `hashes` is an array of objects, for example `[{"name": "policy.rego", "hash": "9f86..."}]`, and not an
+// object with a key for each file. A patch of a signal replaces an array, but it merges an object, so an object keeps
+// the hashes of the files of the bundle that the page had before.
 
 /** The signals in the JSON text [json]. It throws an [IllegalArgumentException] if the JSON is not correct. */
 fun readSignals(json: String): Signals {
@@ -36,6 +40,10 @@ fun readSignals(json: String): Signals {
             SourceFile(text(file["name"], "the name of a file"), text(file["text"], "the text of a file"))
         },
         bundle = text(o["bundle"], "bundle"),
+        hashes = list(o["hashes"], "hashes").associate { h ->
+            val hash = obj(h, "a hash")
+            text(hash["name"], "the name of a hash") to text(hash["hash"], "a hash")
+        },
         focus = int(o["focus"], "focus"),
         editor = text(o["editor"], "editor"),
         fileName = text(o["fileName"], "fileName"),
@@ -59,6 +67,7 @@ fun writeSignals(signals: Signals): String = JsonWriter.write(
     Obj.of(
         "files" to Arr(signals.files.map { Obj.of("name" to Str(it.name), "text" to Str(it.text)) }),
         "bundle" to Str(signals.bundle),
+        "hashes" to Arr(signals.hashes.map { (name, hash) -> Obj.of("name" to Str(name), "hash" to Str(hash)) }),
         "focus" to Num(signals.focus),
         "editor" to Str(signals.editor),
         "fileName" to Str(signals.fileName),

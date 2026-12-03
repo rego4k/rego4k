@@ -69,6 +69,7 @@ body.alone { margin: 0; background: var(--bg); }
 .explorer { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 0; align-self: start; font-size: 13px; }
 .tree-actions { display: flex; gap: 4px; padding: 0 6px 6px; }
 .tree-actions:empty { display: none; }
+.explorer .read-only { padding: 0 8px 6px; color: var(--muted); font-size: 12px; }
 .files .example { color: var(--tok-number); }
 .files { list-style: none; margin: 0; padding: 0; }
 .files li { padding: 2px 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none; }

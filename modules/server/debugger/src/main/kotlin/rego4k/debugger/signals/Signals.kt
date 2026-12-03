@@ -10,6 +10,8 @@ import rego4k.optins.Rego4kVolatile
  *
  * - The sources: the [files] (the modules, the data files and the example inputs, as in a bundle), the [query], and the
  *   [input] as JSON text. The [bundle] is the name of the bundle of the catalog that the page opened, or "" if none.
+ *   The [hashes] are the [hash][SourceFile.hash] of each file of the bundle when the page read or saved it, by the
+ *   path of the file. A file whose hash is not the same now is a file that the user changed.
  * - The explorer: the [focus] file, and the folders that the user [closed]. Each other folder is open.
  * - The editors: the page edits the [focus] file in two fields, [fileName] and [editor]. A request saves the fields
  *   into [files] (see [saved]).
@@ -23,6 +25,7 @@ import rego4k.optins.Rego4kVolatile
 data class Signals(
     val files: List<SourceFile>,
     val bundle: String,
+    val hashes: Map<String, String>,
     val focus: Int,
     val editor: String,
     val fileName: String,
@@ -37,6 +40,9 @@ data class Signals(
 ) {
     /** True while the page edits the sources, before a start and after `Edit`. */
     val editing: Boolean get() = step == 0
+
+    /** The files that the user changed or added since the page read or saved them (see [hashes]). */
+    val changed: List<SourceFile> get() = files.filter { it.hash != hashes[it.name] }
 
     /** The [focus] file: a file, or the query with the file name "", as in the locations of its steps. */
     val source: SourceFile get() = files.getOrNull(focus) ?: SourceFile("", query)
@@ -87,7 +93,7 @@ data class Signals(
          */
         fun of(files: List<SourceFile>, query: String, input: String): Signals {
             val file = files.firstOrNull() ?: SourceFile("", "")
-            return Signals(files, "", 0, file.text, file.name, query, input, emptySet(), breakpoints = emptySet(), step = 0, recorded = null, generatedVars = false, views = emptyMap())
+            return Signals(files, "", emptyMap(), 0, file.text, file.name, query, input, emptySet(), breakpoints = emptySet(), step = 0, recorded = null, generatedVars = false, views = emptyMap())
                 .formatted()
         }
 

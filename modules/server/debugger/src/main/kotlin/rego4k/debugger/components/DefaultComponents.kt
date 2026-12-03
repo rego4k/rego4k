@@ -140,7 +140,9 @@ open class DefaultComponents : DebuggerComponents {
         div("tree-actions") {
             explorer.add?.let { add -> button { id = "add-module"; title = "Add a module"; on(add); +"+ Module" } }
             explorer.remove?.let { remove -> button { id = "remove-file"; title = "Remove this file"; on(remove); +"− Remove" } }
+            explorer.save?.let { save -> button { id = "save"; title = "Save the changed files (Ctrl+S)"; on(save); +"Save" } }
         }
+        explorer.readOnly?.let { reason -> div("read-only") { id = "read-only"; +reason } }
         ul("files") {
             id = "explorer"
             for (row in explorer.rows) {

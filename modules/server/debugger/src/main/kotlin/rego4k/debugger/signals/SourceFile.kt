@@ -5,6 +5,7 @@ import rego4k.parser.grammar.RegoTokenKind
 import rego4k.parser.grammar.RegoTokens
 import rego4k.values.Str
 import rego4k.optins.Rego4kVolatile
+import java.security.MessageDigest
 
 /**
  * A file of the page, as in a bundle: its path [name], for example `billing/policy.rego`, and its [text]. A file is a
@@ -20,6 +21,15 @@ data class SourceFile(val name: String, val text: String) {
      * `examples/admin.input.json` or `billing/examples/large.input.json`. OPA ignores such a file in a bundle.
      */
     val isExample: Boolean get() = name.split('/').let { it.size >= 2 && it[it.size - 2] == EXAMPLES && it.last().endsWith(EXAMPLE_SUFFIX) }
+
+    /**
+     * The SHA-256 of the text as the page shows it, in hexadecimal: a JSON document in the pretty form (see
+     * [prettyJson]), and a module as it is. Thus a change of the format of a JSON document does not change the hash.
+     * The page keeps the hash of each file that it reads from a catalog, to find the files that the user changed, and
+     * a catalog compares it with the file now (see `WritableCatalog`).
+     */
+    val hash: String get() = MessageDigest.getInstance("SHA-256").digest((if (isModule) text else prettyJson(text)).toByteArray())
+        .joinToString("") { "%02x".format(it) }
 
     /** True for a Rego module: a file that is not a data file and not an example input. */
     val isModule: Boolean get() = !isData && !isExample

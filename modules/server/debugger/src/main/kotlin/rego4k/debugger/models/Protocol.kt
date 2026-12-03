@@ -49,6 +49,7 @@ class Action(val path: String, val key: Key? = null) {
         const val GENERATED_VARS = "api/generated-vars"
         const val BREAKPOINTS = "api/breakpoints"
         const val TEXTS = "api/texts"
+        const val SAVE = "api/save"
 
         /** The [command], for example `api/commands/step_into`. */
         fun command(command: Command) = Action("$COMMANDS/${command.pathName}", keys[command])
@@ -67,6 +68,9 @@ class Action(val path: String, val key: Key? = null) {
 
         /** Removes the file of the editors. */
         val removeFile = Action(REMOVE_FILE)
+
+        /** Writes the files that the user changed to the catalog (see `WritableCatalog`), as Ctrl+S does in an editor. */
+        val save = Action(SAVE, Key("s", ctrl = true))
 
         /** Opens the bundle with the [name] of the catalog: its files, a query and an example input. */
         fun bundle(name: String) = Action("$BUNDLES/${URLEncoder.encode(name, Charsets.UTF_8)}")

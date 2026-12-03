@@ -2,6 +2,7 @@ package rego4k.debugger.pages
 
 import rego4k.builtins.contexts.ZoneData
 import rego4k.debugger.catalogs.BundleCatalog
+import rego4k.debugger.catalogs.WritableCatalog
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Binding
@@ -53,7 +54,7 @@ import rego4k.optins.Rego4kVolatile
         toolbar = toolbar(state, colours),
         messages = messages(state),
         catalog = catalog?.let { Catalog(it.bundles().map { b -> CatalogRow(b.name, b.revision, b.hash, b.name == state.signals.bundle, Action.bundle(b.name)) }) },
-        explorer = explorer(state.signals),
+        explorer = explorer(state.signals, catalog),
         editors = state.signals.takeIf { replayed == null }?.let { editors(it, colours) },
         code = replayed?.let { codeView(state) },
         step = StepPanel(snapshot?.event?.let(::stepText) ?: ""),
@@ -109,6 +110,7 @@ private fun messages(state: PageState): Messages {
     val snapshot = state.replayed?.snapshot
     val status = when {
         state.error != null -> state.error
+        state.notice != null -> state.notice
         snapshot == null -> "Write a policy, an input and a query. Then click Debug."
         snapshot.status == Status.PAUSED -> "Paused at step ${snapshot.steps}: ${snapshot.event?.let(::stepText)}"
         snapshot.status == Status.FAILED -> "Failed after ${snapshot.steps} steps: ${snapshot.error}"
@@ -122,12 +124,23 @@ private fun messages(state: PageState): Messages {
     return Messages(status, error = state.error != null || snapshot?.status == Status.FAILED, notes)
 }
 
-/** The explorer of the files. In a replay, the query is the first row. While the page edits, a file can be added or removed. */
-private fun explorer(signals: Signals): Explorer {
+/**
+ * The explorer of the files. In a replay, the query is the first row. While the page edits, a file can be added or
+ * removed. If the page edits a bundle of a [WritableCatalog], it can save the files, or it tells why the bundle is
+ * read-only.
+ */
+private fun explorer(signals: Signals, catalog: BundleCatalog?): Explorer {
     val query = FileRow(0, "Query", FileKind.QUERY, signals.focus == Signals.QUERY, false, Action.focus(Signals.QUERY)).takeIf { !signals.editing }
     val rows = listOfNotNull(query) + explorerRows(signals.files, signals.focus, signals.closed, emptySet(), { Action.focus(it) }, { Action.folder(it) })
     if (!signals.editing) return Explorer(rows, null, null)
-    return Explorer(rows, Action.addModule, Action.removeFile.takeIf { signals.files.size > 1 })
+    val readOnly = (catalog as? WritableCatalog)?.takeIf { signals.bundle != "" }?.let { it.readOnly(signals.bundle) ?: "" }
+    return Explorer(
+        rows,
+        Action.addModule,
+        Action.removeFile.takeIf { signals.files.size > 1 },
+        save = Action.save.takeIf { readOnly == "" },
+        readOnly = readOnly?.takeIf { it != "" },
+    )
 }
 
 /** The source of the focused file as lines, with the current step, the breakpoints and the rules that the rule index skips. */

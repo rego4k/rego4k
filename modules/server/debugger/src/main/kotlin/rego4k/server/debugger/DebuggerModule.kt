@@ -1,6 +1,7 @@
 package rego4k.server.debugger
 
 import org.http4k.core.Filter
+import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.PageFrame
 import rego4k.debugger.server.Debugger
 import rego4k.server.ServerModule
@@ -20,9 +21,18 @@ import rego4k.server.mounts.Mount
  * the server. The debugger keeps no state, so this works with many instances of the server.
  */
 object DebuggerModule {
-    /** The module with the debugger of the [bundles] below the [path], in the [frame]. */
-    fun module(bundles: HostedBundles, path: String = "/debugger", frame: PageFrame = PageFrame.DEFAULT): ServerModule {
-        val mount = Mount(path, Debugger(bundles.rego, catalog = ServerCatalog(bundles), frame = frame))
+    /**
+     * The module with the debugger of the [bundles] below the [path], in the [frame]. The [catalog] gives the bundles
+     * that the page opens. An application can give its own, for example a `WritableCatalog` of the files of the
+     * bundles, so that the page saves them.
+     */
+    fun module(
+        bundles: HostedBundles,
+        path: String = "/debugger",
+        frame: PageFrame = PageFrame.DEFAULT,
+        catalog: BundleCatalog = ServerCatalog(bundles),
+    ): ServerModule {
+        val mount = Mount(path, Debugger(bundles.rego, catalog = catalog, frame = frame))
         return ServerModule("debugger", emptyList(), Filter { next -> { request -> if (mount.contains(request)) mount(request) else next(request) } })
     }
 }

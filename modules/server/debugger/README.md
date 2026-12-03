@@ -136,6 +136,21 @@ DecisionServer(authentication, listOf(OpaApi.module(bundles), DebuggerModule.mod
 A YAML data file of a bundle shows as JSON at the same path. A bundle that the server does not have gives 404.
 To put the debugger in the navigation of your application, give the module a frame:
 `DebuggerModule.module(bundles, "/debugger", frame)`. The [demo](../../../demo/README.md) does this.
+To give the debugger another catalog than the hosted bundles, give the parameter `catalog`.
+
+### Save the files
+
+A `WritableCatalog` is a catalog that can write the files of its bundles, for example the files of a directory. While
+the page edits a bundle of such a catalog, the explorer has the button **Save** (Ctrl+S). The page keeps the
+`SourceFile.hash` of each file when it opens the bundle. Save gives the files whose hash is not the same now to
+`WritableCatalog.save`, each as a `FileChange` with the hash that the page read. The hash is of the text in the form of
+the page, so a JSON document that only has another format is not a change. Save does not delete a file that the user
+removed on the page.
+
+The catalog writes the files and gives the message for the status line, for example `Saved policy.rego.` If another
+editor changed a file since the page read it, the catalog writes no file and throws a `SaveException`. The status line
+then shows its message, and the page keeps the changes. If `readOnly(name)` gives a reason, the page shows the reason
+in the explorer and has no Save. The [demo](../../../demo/README.md) saves the files of a directory of bundles.
 
 ### Your own look
 
@@ -270,7 +285,8 @@ to approve it.
   command replays to its step, and a body that is not correct gets 400.
 - `PageTest`, `ReplayTest`, `CatalogTest` and `ComponentsTest` click through the page in `DatastarWebDriver`, a browser
   in memory that runs the Datastar attributes. `ReplayTest` steps through `rand.intn` and an in-memory `http.send` back
-  and forth, and the handler of `http.send` gets one request.
+  and forth, and the handler of `http.send` gets one request. `CatalogTest` saves files to a `WritableCatalog` in
+  memory, with a file that changed since the page read it and a read-only bundle.
 - `BrowserTest` loads the page below `/debugger/` in a real headless browser: WebKit of JavaFX on Monocle. It tests what
   the driver cannot: the ES modules, the streamed responses, the keys and the colours at each key. It writes
   `build/screenshots/debugger.png`, the source of `screenshot.png`.

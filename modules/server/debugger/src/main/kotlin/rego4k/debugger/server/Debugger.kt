@@ -60,6 +60,7 @@ import rego4k.optins.Rego4kVolatile
  * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/files/add`,
  *   `POST /api/files/remove` and `POST /api/breakpoints/{row}`: the other actions of the page (see [Action]).
  * - `GET /colours.js`: the colours of the editors in the browser, at each key.
+ * - `POST /api/save`: write the files that the user changed to the [catalog], if it is a `WritableCatalog`.
  * - `POST /api/texts/{field}`: the parse errors of the text of an editor, after a change of the text. The response
  *   patches only the errors, and not the signals, so that it cannot change the text of the editor.
  * - `GET /openapi.json`: the OpenAPI description of the actions.
@@ -111,6 +112,10 @@ class Debugger(
             summary = "Remove the file of the editors"
             example()
         } bindContract POST to { request -> act(request) { requests.removeFile(it) } }
+        routes += Action.SAVE meta {
+            summary = "Write the files that the user changed to the catalog, if the catalog can write the bundle"
+            example()
+        } bindContract POST to { request -> act(request) { requests.save(it) } }
         routes += Action.TEXTS / text meta {
             summary = "Mark the parse errors of the text of an editor. The response patches only the errors"
             example()
@@ -191,10 +196,14 @@ class Debugger(
 
     /**
      * The example of the body and of the response of each action, for the OpenAPI description. The example has a
-     * breakpoint and a closed folder, because the description cannot make the schema of an empty array.
+     * breakpoint, a closed folder and a hash, because the description cannot make the schema of an empty array.
      */
     private fun RouteMetaDsl.example() {
-        val example = Signals.EXAMPLE.copy(breakpoints = setOf(Breakpoint("policy.rego", 7)), closed = setOf(listOf("app")))
+        val example = Signals.EXAMPLE.copy(
+            breakpoints = setOf(Breakpoint("policy.rego", 7)),
+            closed = setOf(listOf("app")),
+            hashes = Signals.EXAMPLE.files.take(1).associate { it.name to it.hash },
+        )
         receiving(signals to example)
         returning(OK, events to listOf(PatchSignals(Signal.of(writeSignals(example))), PatchElements(Element.of("""<div id="debugger">...</div>"""))))
     }
