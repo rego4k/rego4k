@@ -230,3 +230,15 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "io.jwt.decode: JWT signature had invalid encoding: illegal base64 data at input byte 1"
+- note: "io.jwt.encode_sign_raw/the type of the key comes first, then the headers and the payload"
+  query: "x := io.jwt.encode_sign_raw(input.n, input.n, input.n)"
+  input: {"n": 1}
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "io.jwt.encode_sign_raw: operand 3 must be string but got number"
+- note: "io.jwt.encode_sign_raw/the type of the headers comes before the payload"
+  query: "x := io.jwt.encode_sign_raw(input.n, input.n, \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"YQ\\\"}\")"
+  input: {"n": 1}
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "io.jwt.encode_sign_raw: operand 1 must be string but got number"
