@@ -1,0 +1,46 @@
+# Each line is the name of a directory in policies/, and the flags of opa test. ComparisonWithOpaTest runs each line.
+outcomes
+outcomes -v
+outcomes --run test_alice|test_false -v
+outcomes --run=nomatch
+print
+print -v
+skipped
+skipped -v
+skipped -z
+skipped --run todo -z
+builtin-errors
+builtin-errors -v
+builtin-errors --strict-builtin-errors
+builtin-errors --strict-builtin-errors -v
+conflicts
+conflicts -v
+functions
+functions -v
+duplicates
+duplicates -v
+ref-heads
+ref-heads -v
+test-cases
+test-cases -v
+with -v
+data -v
+files
+files -v
+notes -v
+bodies -v
+imports -v
+multi-value -v
+else -v
+parse-error
+compile-error
+empty
+empty --fail-on-empty
+metadata -v
+all-pass
+all-pass -v
+packages -v
+long-paths -v
+bundle -b
+bundle --bundle -v
+bundle-roots -b

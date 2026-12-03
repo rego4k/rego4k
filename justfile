@@ -29,6 +29,20 @@ lsp:
     if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
     echo "The start script of the language server: $(cd "$build/install/rego4k-lsp/bin" && pwd)/rego4k-lsp"
 
+# Run the Rego tests of policy files with rego4k, as `opa test` does, for example `just test-rego -v policies`.
+# The paths are relative to the directory of the shell. The exit code is the exit code of `opa test`.
+[positional-arguments]
+test-rego +args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ./gradlew -q :testing-command-line:installDist
+    # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
+    build="modules/testing/command-line/build"
+    if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
+    script="$(cd "$build/install/rego4k-test/bin" && pwd)/rego4k-test"
+    cd {{quote(invocation_directory())}}
+    "$script" "$@"
+
 # Run all the checks: the tests, the OPA conformance suite and the checks of the code.
 check:
     ./gradlew check
