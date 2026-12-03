@@ -698,6 +698,41 @@ When the workflow `opa-latest` fails for a new release, do these steps:
 The build needs JDK 21. `settings.gradle.kts` finds the modules: each directory with a `build.gradle.kts` is a module.
 A module build file has only its dependencies. The convention plugins in `gradle/plugins` supply the rest.
 
+## Publishing
+
+Nothing publishes today. The build can make the Maven artifacts, but it has no repository to upload them to.
+
+Each module in `packages` has the coordinates `io.github.savagematt:rego4k-<module>:<version>`. `gradle.properties` holds
+the group (`group`) and the version (`version`). Maven Central gives the namespace `io.github.<user>` to the owner of the
+GitHub account, so the namespace needs no domain. A module publishes its jar, a sources jar, an empty Javadoc jar, a POM
+and the Gradle module metadata. Maven Central accepts an empty Javadoc jar. The convention plugin `published` makes the
+publications.
+
+To make the artifacts in a local Maven repository, run this command:
+
+```sh
+./gradlew publishToMavenLocal -Dmaven.repo.local=/path/to/repository
+```
+
+The build signs the publications only if the Gradle property `signingInMemoryKey` is set. The value is an
+ASCII-armored PGP secret key. `signingInMemoryKeyPassword` is the password of the key. A CI job gives them as the
+environment variables `ORG_GRADLE_PROJECT_signingInMemoryKey` and `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword`.
+Without a key, the build does not sign.
+
+Use the Central Portal (`central.sonatype.com`). Do not use OSSRH: Sonatype stopped OSSRH on 30 June 2025, and the
+Central Portal replaced it. To publish to Maven Central, do these steps:
+1. Choose a licence and add a `LICENSE` file. Set `licenceName` and `licenceUrl` in `gradle.properties`. They are
+   placeholders now, and Maven Central rejects a POM without a licence.
+2. Sign in to the Central Portal with the GitHub account `savagematt`. The Portal then verifies the namespace
+   `io.github.savagematt`.
+3. Make a user token in the Portal. Keep its user name and its password as secrets of the CI.
+4. Make a PGP key. Send its public key to `keys.openpgp.org`, because Maven Central verifies the signatures with it.
+   Keep the secret key and its password as the secrets `ORG_GRADLE_PROJECT_signingInMemoryKey` and
+   `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword`.
+5. Add an upload to the Central Portal to the plugin `published`, for example with the Gradle plugin
+   `com.gradleup.nmcp`. Give it the user token.
+6. Set `version` to a release version, without `-SNAPSHOT`. Then run the upload, and publish the deployment in the Portal.
+
 ## Gaps
 
 These features of OPA are not in rego4k, on purpose.

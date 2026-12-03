@@ -53,3 +53,7 @@ tasks.register<JavaExec>("runExample") {
     classpath = sourceSets["testFixtures"].runtimeClasspath
     mainClass.set("rego4k.debugger.examples.ExampleDebuggerKt")
 }
+// The test fixtures are for the tests and the example. The publication does not include them.
+for (variant in listOf("testFixturesApiElements", "testFixturesRuntimeElements")) {
+    (components["java"] as AdhocComponentWithVariants).withVariantsFromConfiguration(configurations[variant]) { skip() }
+}

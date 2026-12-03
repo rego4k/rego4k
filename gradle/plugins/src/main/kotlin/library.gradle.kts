@@ -1,5 +1,5 @@
-// The conventions for each rego4k module: Kotlin on JVM 21, names, JUnit, and the OPA conformance suite
-// for tests. The build file of a module only lists its dependencies.
+// The conventions for each rego4k module: Kotlin on JVM 21, names, JUnit, the OPA conformance suite for tests, and
+// the Maven publication of each module in `packages`. The build file of a module only lists its dependencies.
 
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import rego4k.gradle.checks.PackageSize
@@ -16,8 +16,6 @@ plugins {
     `java-library`
 }
 
-group = "rego4k"
-version = "0.1.0-SNAPSHOT"
 base.archivesName = "rego4k-${project.name}"
 // A module can read its version from the manifest of its jar, for example the provenance of rego4k-server-policies.
 tasks.named<Jar>("jar") { manifest { attributes("Implementation-Version" to project.version) } }
@@ -97,6 +95,7 @@ if (projectDir.startsWith(packagesDir)) {
         modules.set(rootProject.subprojects.map { it.projectDir }.filter { it.startsWith(packagesDir) }.map { it.relativeTo(packagesDir).invariantSeparatorsPath })
     }
     tasks.check { dependsOn(packageTree) }
+    apply(plugin = "published")
 }
 
 // --- Debug helpers, for modules whose tests define them -------------------------------------------
