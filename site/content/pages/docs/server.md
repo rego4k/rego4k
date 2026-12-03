@@ -49,5 +49,5 @@ URLs and no global state, so the server works below any path, behind the filters
 ## On the command line
 
 `rego4k run --server` runs the server with the flags of `opa run --server`, and flags of rego4k add the other modules.
-See [Run the server without code](/guides/server/#run-the-server-without-code). The README of
+See [The command line](/docs/cli/). The README of
 [`server`](modules/server/README.md) lists the external dependencies of each module.

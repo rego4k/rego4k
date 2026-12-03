@@ -55,6 +55,7 @@ object Contents {
                 Entry("/docs/debugger/", "The debugger"),
             ),
         ),
+        Section("Tools", listOf(Entry("/docs/cli/", "The command line"), Entry("/docs/opa/", "OPA and rego4k"))),
     )
 
     /** True if the page at [path] is a page of the docs. */

@@ -21,7 +21,7 @@ repository holds no generated HTML.
 
 | Path | What it holds |
 |---|---|
-| `pages/` | The Markdown pages. `pages/guides/library.md` is the page `/guides/library/`. `Contents` (in `rego4k.site.pages`) gives their order in the navigation. |
+| `pages/` | The Markdown pages. `pages/guides/library.md` is the page `/guides/library/`, and `pages/docs/index.md` is the page `/docs/`. `Contents` (in `rego4k.site.pages`) gives their order in the navigation, and the sections of the sidebar of the docs. |
 | `home/` | The prose of each band of the home page, one Markdown file for each band. The template of the home page (`HomePage`) holds the layout, the headings, the facts and the paths. |
 | `design-system/` | The design system: `tokens.css`, `components.html` (the specimen), `DESIGN.md` (its rules and its change log), `assets/` (the logo and the favicon) and `fonts/` (JetBrains Mono). See `DESIGN.md`. |
 | `src/main/kotlin` | The generator. |
@@ -65,6 +65,9 @@ refactor of the API changes the examples too, and a page cannot show code that d
 - A page loads nothing from another host, except the fonts of Fontshare (see `DESIGN.md`).
 - The family names of the tokens are the names of the fonts.
 - Each example is on a page, so no example is dead code.
+- The link under each example goes to the lines of its file that hold its code.
+- Each block of Kotlin or Rego of the docs (`pages/docs/`) is a part of a program of `site/examples`. Only a block of
+  `sh`, `json` or `text` can hold its own text.
 - Each fragment of Rego parses, as a module, as the rules of a module, or as a query. The fragments on the page of the
   divergences show behaviours that the tests of `rego4k-builtins-stdlib-impure` (`cases/`) check. Some of them do not
   compile in rego4k on purpose, for example an unsafe var that OPA accepts.

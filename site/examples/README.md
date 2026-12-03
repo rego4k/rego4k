@@ -1,6 +1,6 @@
 # site/examples
 
-The complete programs of the guides of https://rego4k.dev. A guide shows parts of a program. This module holds each
+The complete programs of the guides and of the docs of https://rego4k.dev. A guide shows parts of a program. This module holds each
 program whole, with its imports and its policy files, so that a reader can copy a working program, and not only a
 fragment.
 
@@ -13,6 +13,7 @@ fragment.
 | `rego4k.examples.server` | [Build a custom decision server](https://rego4k.dev/guides/server/) | The decision server, its authentication filter, its modules, a module of the application, and a host application. `main` starts the server on port 8181. |
 | `rego4k.examples.debugger` | [The debugger and the demo](https://rego4k.dev/guides/debugger/) | The debugger alone, on the pages of a host application, and on the decision server. `main` starts the debugger on port 8182. |
 | `rego4k.examples.junit` (tests) | [Test your Rego with JUnit](https://rego4k.dev/guides/junit/) | `PolicyTests`: the Rego tests of the policies as JUnit tests. |
+| `rego4k.examples.docs.*` | [The docs](https://rego4k.dev/docs/) | One package for each page of the docs, for example `docs.engine` for "Rego and its parts". A test of each package runs its programs. |
 
 Each code block of a guide is the lines of a program between `// example <name>` and `// example end` (`#` in Rego).
 The generator of the site ([`site/content`](../content/README.md)) reads them from the sources of this module. Each

@@ -31,6 +31,8 @@ The programs read the policy of the guides, `authz.rego`. An admin can do anythi
 | [The decision server](/docs/server/) | `DecisionServer`, its modules, the hosted bundles and `Mount`. |
 | [Signed decisions and inputs](/docs/signing/) | Sign a decision, verify it, reproduce it, and sign an input. |
 | [The debugger](/docs/debugger/) | The debugger alone, on your pages, and on the decision server. |
+| [The command line](/docs/cli/) | `rego4k` and the commands of `opa`, and a command line with your own builtins. |
+| [OPA and rego4k](/docs/opa/) | The capabilities of OPA as interfaces, and the differences from OPA. |
 
 The README of each module has the details of the module, for example its packages, its tests and its dependencies.
 [Modules](/modules/) lists them.
