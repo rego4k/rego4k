@@ -150,7 +150,7 @@ entrypoint of the bundle reads that rule. A shaken bundle keeps only the source 
 change to an unreachable rule does not change its bytes or its hash, and the hash changes only when the behaviour
 of an entrypoint can change. The `.manifest` stays as it is, so a change to it still changes the hash. By default,
 the shaken bundle has no wasm modules, because rego4k cannot compile Rego to WebAssembly. An application that needs
-them gives an `Opa`, and OPA builds new wasm modules from the shaken Rego. See
+them gives a `WasmBuilding`, for example `Opa.cli()`, and OPA builds new wasm modules from the shaken Rego. See
 [`rego4k-opa-core`](modules/opa/core/README.md).
 
 `Bundle.shake` also lists the builtins that the kept rules call. Give an engine only those builtins, and the policy
@@ -221,8 +221,8 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`modules/builtins/http4k-send`](modules/builtins/http4k-send/README.md) | `rego4k-builtins-http4k-send` | `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`, with the results of OPA. |
 | [`modules/http4k-json`](modules/http4k-json/README.md) | `rego4k-http4k-json` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
 | [`modules/bundles/core`](modules/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
-| [`modules/opa/core`](modules/opa/core/README.md) | `rego4k-opa-core` | The `Opa` interface: the operations that rego4k asks of OPA, for example to compile Rego to WebAssembly. `WasmModules.rebuiltBy(opa)` gives a shaken bundle new wasm modules. |
-| [`modules/opa/command-line`](modules/opa/command-line/README.md) | `rego4k-opa-command-line` | `Opa.cli()`: the `Opa` that runs the `opa` binary with the JDK's `ProcessBuilder`. |
+| [`modules/opa/core`](modules/opa/core/README.md) | `rego4k-opa-core` | The capabilities of OPA as interfaces, for example `Evaluation` and `WasmBuilding`, and the sets `Toolchain` and `Opa`. Write against them, and choose OPA or rego4k as the engine. `WasmModules.rebuiltBy(opa)` gives a shaken bundle new wasm modules. |
+| [`modules/opa/command-line`](modules/opa/command-line/README.md) | `rego4k-opa-command-line` | `Opa.cli()`: all the capabilities, with the `opa` binary and the JDK's `ProcessBuilder`. |
 | [`modules/signing/utils`](modules/signing/utils/README.md) | `rego4k-signing-utils` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing and decision signing use them. |
 | [`modules/bundles/signing`](modules/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
 | [`modules/signing/verifier`](modules/signing/verifier/README.md) | `rego4k-signing-verifier` | The verification of a signed decision by its signature, for a system that receives decisions. No engine, bundles or builtins. |

@@ -69,7 +69,7 @@ module that the bundle does not have. Thus the parameter `wasm` of `Bundle.shake
 | Option | The shaken bundle | Its hash depends on |
 |---|---|---|
 | `WasmModules.DROP` (the default) | It has no wasm modules and no `wasm` entries in its manifest. It is a plain Rego bundle. | The reachable Rego and data, and the manifest. |
-| `WasmModules.rebuiltBy(opa)`, in [`rego4k-opa-core`](../../opa/core/README.md) | An `Opa` compiles the shaken Rego for the entrypoints. The shaken bundle gets the new wasm modules and their `wasm` entries. The other entries of the manifest do not change. | The same, and the version of OPA. |
+| `WasmModules.rebuiltBy(opa)`, in [`rego4k-opa-core`](../../opa/core/README.md) | A `WasmBuilding`, for example `Opa.cli()`, compiles the shaken Rego for the entrypoints. The shaken bundle gets the new wasm modules and their `wasm` entries. The other entries of the manifest do not change. | The same, and the version of OPA. |
 
 ```kotlin
 val plain = bundle.shake(rego, "authz/allow").bundle

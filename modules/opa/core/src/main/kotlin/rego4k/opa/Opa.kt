@@ -1,25 +1,17 @@
 package rego4k.opa
 
-import rego4k.bundles.Bundle
+import rego4k.opa.capabilities.PartialEvaluation
+import rego4k.opa.capabilities.WasmBuilding
 
 /**
- * What rego4k asks of OPA: an operation that rego4k cannot do itself. `rego4k-opa-command-line` gives an implementation
- * that runs the `opa` binary:
+ * All the capabilities of the `opa` binary: the [Toolchain], the compile of Rego to WebAssembly ([WasmBuilding]) and
+ * partial evaluation ([PartialEvaluation]). `rego4k-opa-command-line` gives the implementation that runs the binary:
  * ```
  * val opa = Opa.cli()
  * val shaken = bundle.shake(rego, "authz/allow", wasm = WasmModules.rebuiltBy(opa))
  * ```
  */
-interface Opa {
-    /**
-     * Compiles the Rego of [bundle] to WebAssembly for the [entrypoints], as `opa build -b -t wasm -e <entrypoint>...`
-     * does. The result is the bundle that OPA builds. rego4k uses its wasm modules and the `wasm` entries of its
-     * manifest (see `Bundle.withWasmOf`).
-     *
-     * If OPA cannot build the bundle, the function throws an [OpaException].
-     */
-    fun buildWasm(bundle: Bundle, entrypoints: List<String>): Bundle
-
+interface Opa : Toolchain, WasmBuilding, PartialEvaluation {
     /** The companion has no members. Another module adds its implementation to it, for example `Opa.cli()`. */
     companion object
 }

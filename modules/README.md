@@ -193,14 +193,15 @@ rego4k.bundles.signing      `SignedBundle.read` and `Bundle.writeSigned`: verify
 └── files                   The digest of each file, the hash algorithms and the patterns of `exclude_files`
 ```
 
-[`opa/core`](opa/core/README.md): the `Opa` interface: the operations that rego4k asks of OPA.
+[`opa/core`](opa/core/README.md): the capabilities of OPA as interfaces, with no engine.
 ```text
-rego4k.opa                  `Opa`, `OpaException`, and `WasmModules.rebuiltBy`: new wasm modules for a shaken bundle
+rego4k.opa                  `Toolchain`, `Opa`, `OpaException`, and `WasmModules.rebuiltBy`: new wasm modules for a shaken bundle
+└── capabilities            `Evaluation`, `Checking`, `Formatting`, `Parsing`, `BundleBuilding`, `WasmBuilding` and `PartialEvaluation`
 ```
 
 [`opa/command-line`](opa/command-line/README.md): the `Opa` that runs the `opa` binary.
 ```text
-rego4k.opa.commandline      `Opa.cli()` and `CommandLineOpa`: `opa build -t wasm` in a temporary directory
+rego4k.opa.commandline      `Opa.cli()` and `CommandLineOpa`: each capability with one `opa` command in a temporary directory
 ```
 
 [`signing/utils`](signing/utils/README.md): the cryptography that bundle signing and decision signing share.

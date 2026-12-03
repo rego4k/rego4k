@@ -9,6 +9,7 @@ import rego4k.bundles.files.Manifest
 import rego4k.bundles.files.WasmModule
 import rego4k.bundles.shaking.WasmModules
 import rego4k.bundles.shaking.shake
+import rego4k.opa.capabilities.WasmBuilding
 import rego4k.stdlib.stdlib
 
 class RebuiltWasmModulesTest {
@@ -18,8 +19,8 @@ class RebuiltWasmModulesTest {
         "/policy.wasm" to "old",
     ).map { (path, text) -> path to text.toByteArray() })
 
-    /** An [Opa] that records what it gets, and gives a fixed wasm module. */
-    private class FakeOpa : Opa {
+    /** A [WasmBuilding] that records what it gets, and gives a fixed wasm module. */
+    private class FakeOpa : WasmBuilding {
         val received = mutableListOf<Pair<Bundle, List<String>>>()
 
         override fun buildWasm(bundle: Bundle, entrypoints: List<String>): Bundle {
