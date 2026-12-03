@@ -120,7 +120,7 @@ val rego = Rego(
 
 rego4k also hides little. A declaration is private only if a use from outside is dangerous. A part that can change
 in any release is marked `@Rego4kVolatile`: you can use it, but you must opt in (`@OptIn(Rego4kVolatile::class)`),
-so that you know that you depend on it. Thus you can build what we did not expect from the parts that we use.
+so that you know that you depend on it. rego4k is hackable. We want to provide you with a toolkit that allows you to solve problems we did not anticipate by recombining or replacing parts in novel ways- we try to stick to the properties of [CUPID](https://dannorth.net/blog/cupid-for-joyful-coding/).
 
 ### Tree shaking
 
