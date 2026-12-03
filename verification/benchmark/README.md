@@ -146,7 +146,7 @@ To do a smoke test, run `./gradlew bench -PbenchArgs="--passes=2 --chunks=3" -Pw
      The warm-up measures windows of 10 ms (20 ms in pass 0). It stops when 3 consecutive windows (10 in pass 0)
      are not more than 3% faster than the best window, or after 2 s (8 s in pass 0).
   3. The harness runs a loop for `sampleMs`. The mean time per evaluation in this loop is the sample.
-- **Statistics** (`reports/Report.kt`).
+- **Statistics** (`reports/Report.kt`, with the t-interval and the Mann-Whitney U test in `Statistics.kt`).
   - The report calculates the median of the samples for each case.
   - The suite figure is the geometric mean of the per-case ratios to native OPA. It has a bootstrap CI over the cases.
   - The report also calculates the same figure for each pass, with a t-interval across the passes.
