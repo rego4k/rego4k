@@ -47,8 +47,8 @@ import rego4k.optins.Rego4kVolatile
  *
  * ```
  * val rego = Rego(Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })
- * val policy = rego.compile(mapOf(RegoFileName("policy.rego") to RegoFile(source)))
- * val allowed = policy.eval("data.example.allow", input = Obj.of("user" to Str("bob")))
+ * val policy = rego.compile(RegoFileName("policy.rego") to RegoFile(source))
+ * val allowed = policy.allowed("data.example.allow", input = Value.of(mapOf("user" to "bob")))
  * ```
  *
  * `Rego` is an interface, and its parts are interfaces: the [parser], the [compiler], the [evaluator] and the [cache].

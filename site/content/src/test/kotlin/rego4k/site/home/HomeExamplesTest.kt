@@ -26,6 +26,7 @@ import org.junit.jupiter.api.assertThrows
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
+import rego4k.compile
 import rego4k.ast.Expr
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.terms.Ref
@@ -35,12 +36,13 @@ import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.bundles.shaking.shake
 import rego4k.caches.RegoCache
+import rego4k.engines.standard
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.catalogs.CatalogBundle
 import rego4k.debugger.components.PageFrame
 import rego4k.debugger.server.Debugger
 import rego4k.debugger.signals.SourceFile
-import rego4k.http4k.toValue
+import rego4k.http4k.parseValue
 import rego4k.impure.impure
 import rego4k.parser.grammar.Parser
 import rego4k.provided.provided
@@ -52,7 +54,6 @@ import rego4k.site.Artifacts
 import rego4k.stdlib.stdlib
 import rego4k.values.Bool
 import rego4k.values.Str
-import rego4k.yaml.yaml
 
 /** The examples of the home page. Each test runs one example. */
 class HomeExamplesTest {
@@ -198,10 +199,9 @@ class HomeExamplesTest {
         val source = "package authz\n\nallow if input.user == \"alice\"\n"
         val requestBody = """{"user": "alice"}"""
         // example home-authz
-        val rego = Rego(Builtins.stdlib + Builtins.yaml)
-        val policy = rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(source)))
+        val policy = Rego.standard().compile(RegoFileName("authz.rego") to RegoFile(source))
 
-        val input = Jackson.toValue(Jackson.parse(requestBody))
+        val input = Jackson.parseValue(requestBody)                  // rego4k-http4k-json
         val allowed = policy.allowed("data.authz.allow", input)
         // example end
         assertTrue(allowed)

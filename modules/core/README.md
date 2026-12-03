@@ -34,9 +34,13 @@
 
 ```kotlin
 val rego = Rego(Builtins.of(Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }))
-val policy = rego.compile(mapOf(RegoFileName("example.rego") to RegoFile(source)))
-val greeting = policy.eval("data.example.greeting", input = Obj.of("user" to Str("bob")))
+val policy = rego.compile(RegoFileName("example.rego") to RegoFile(source))   // or rego.compile(Path.of("policies"))
+val greeting = policy.eval("data.example.greeting", input = Value.of(mapOf("user" to "bob")))
 ```
+
+`Rego.compile(vararg paths: Path)` compiles each `.rego` file below the paths, with its path as the name of the
+module. `Value.of` gives the value of Kotlin data (maps, lists, sets, strings, numbers, booleans and `null`), and
+`Value.toKotlin()` gives the Kotlin data of a value.
 
 ## The cache of compiled policies
 
@@ -45,7 +49,7 @@ modules again. Give a `Rego` the cache of `RegoCache(...)`, an `LruCache`, and i
 
 ```kotlin
 val cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100)
-val rego = Rego(Builtins.stdlib, cache = cache)
+val rego = Rego.standard(cache = cache)       // rego4k-builtins-stdlib-pure
 val policy = rego.compile(modules)       // a miss: rego4k compiles the modules
 val again = rego.compile(modules)        // a hit: the same compiled policy
 println(cache.statistics)                // hits, misses, evictions, entries and bytes

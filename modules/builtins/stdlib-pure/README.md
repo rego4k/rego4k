@@ -10,12 +10,14 @@ collections, encoding, time, net, URLs, JWTs, AWS signatures, X.509, JSON Schema
 only on its arguments (see
 [A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)).
 
-```kotlin
-import rego4k.stdlib.stdlib
+`Rego.standard()` (in the package `rego4k.engines`) gives a new engine with `Builtins.stdlib`. It is
+`Rego(Builtins.stdlib)`. For other builtins, give a sum of builtins to `Rego(...)`.
 
-val rego = Rego(Builtins.stdlib)
-val policy = rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(source)))
-val allowed = policy.eval("data.authz.allow", input) == Bool.TRUE
+```kotlin
+import rego4k.engines.standard
+
+val policy = Rego.standard().compile(Path.of("policies"))
+val allowed = policy.allowed("data.authz.allow", input)
 ```
 
 Some builtins are pure only for some arguments. `Builtins.stdlib` has a pure version of each of them:

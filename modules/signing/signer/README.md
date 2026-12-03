@@ -15,7 +15,7 @@ evaluate the query again and compare the output.
 
 ```kotlin
 val rego = Rego(Builtins.stdlib, clock = InstantSource.system())
-val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
+val bundle = Bundle.read(Path.of("bundle.tar.gz"))
 val data = bundle.data(rego)
 
 // The service that decides

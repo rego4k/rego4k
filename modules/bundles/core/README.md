@@ -19,10 +19,10 @@ A bundle gives the modules for `Rego.compile` and the data document for the eval
 To read a signed bundle, verify it with [`rego4k-bundles-signing`](../signing/README.md). `Bundle.read` rejects it, because it cannot verify it.
 
 ```kotlin
-val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
+val bundle = Bundle.read(Path.of("bundle.tar.gz"))          // a .tar.gz file or a directory
 val rego = Rego(Builtins.stdlib + Builtins.yaml)
 val policy = bundle.compile(rego)
-val allowed = policy.eval("data.authz.allow", input, bundle.data(rego))
+val allowed = policy.allowed("data.authz.allow", input, bundle.data(rego))
 ```
 
 A bundle can have example inputs: files `<name>.input.json` in a directory `examples`, at any depth, for example

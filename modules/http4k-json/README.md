@@ -6,13 +6,14 @@
 
 The engine works on `Value`s. It does not read the JSON of the application. Convert the documents at the edge:
 - `Json<NODE>.toValue(node)` gives the `Value` of a JSON node. Use it for the input and the data.
+- `Json<NODE>.parseValue(text)` gives the `Value` of JSON text, as the `Json` parses it.
 - `Json<NODE>.fromValue(value)` gives the JSON node of a `Value`. Use it for the results. Sets become arrays.
 
 ```kotlin
 import rego4k.http4k.fromValue
-import rego4k.http4k.toValue
+import rego4k.http4k.parseValue
 
-val input = Jackson.toValue(Jackson.parse(requestBody))
+val input = Jackson.parseValue(requestBody)
 val result = policy.eval("data.authz", input)?.let { Jackson.fromValue(it) }
 ```
 

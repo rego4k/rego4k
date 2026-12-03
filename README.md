@@ -12,10 +12,9 @@ application, with the same results as OPA. It passes all 2538 cases of OPA's v1 
 The website https://rego4k.dev has the guides and the reference. The demo is https://demo.rego4k.dev.
 
 ```kotlin
-val rego = Rego(Builtins.stdlib + Builtins.yaml)                // the pure builtins of OPA's library
-val policy = rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(source)))
+val policy = Rego.standard().compile(Path.of("policies"))      // each .rego file below the directory
 
-val input = Jackson.toValue(Jackson.parse(requestBody))        // rego4k-http4k-json
+val input = Jackson.parseValue(requestBody)                    // rego4k-http4k-json
 val allowed = policy.allowed("data.authz.allow", input)
 ```
 

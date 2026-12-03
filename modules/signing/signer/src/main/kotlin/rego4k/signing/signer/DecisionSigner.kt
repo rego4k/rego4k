@@ -23,7 +23,7 @@ import rego4k.values.Value
  *
  * ```
  * val key = SigningKey("decisions-2026", Key(File("private_key.pem").readText(), SignatureAlgorithm.ES256), File("chain.pem").readText())
- * val signer = DecisionSigner(bundle, Rego(Builtins.stdlib), key)
+ * val signer = DecisionSigner(bundle, Rego.standard(), key)
  * val signed = signer.sign(Query.Entrypoint("authz/allow"), input, bundle.data(rego), Principal("https://login.example.com", "billing"))
  * if (signed.decision.output == Bool.TRUE) audit.write(signed.envelope)
  * ```

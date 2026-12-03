@@ -22,6 +22,7 @@ import rego4k.builtins.Builtins
 import rego4k.builtins.bool
 import rego4k.builtins.str
 import rego4k.bundles.Bundle
+import rego4k.engines.standard
 import rego4k.bundles.shaking.shake
 import rego4k.errors.RegoException
 import rego4k.httpsend.httpSend
@@ -44,7 +45,7 @@ class BuiltinsExamplesTest {
     @Test
     fun `an engine gets its builtins as a value`() {
         // example builtins-sets
-        Rego(Builtins.stdlib)                                                    // the pure builtins of OPA's library
+        Rego.standard()                                                          // the pure builtins of OPA's library: Builtins.stdlib
         Rego(Builtins.stdlib + Builtins.provided)                                // and the provided builtins (rego4k-builtins-stdlib-provided)
         Rego(Builtins.stdlib + Builtins.provided + Builtins.impure)              // and the impure builtins (rego4k-builtins-stdlib-impure)
         Rego(Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })   // and one of your own
@@ -72,7 +73,7 @@ class BuiltinsExamplesTest {
     @Test
     fun `the dependencies show the kinds of the builtins`() {
         // example builtins-kinds
-        Rego(Builtins.stdlib)                                         // time.now_ns() fails: add Builtins.provided
+        Rego.standard()                                               // time.now_ns() fails: add Builtins.provided
         Rego(Builtins.stdlib + Builtins.provided)                     // the results can be reproduced
         Rego(Builtins.stdlib + Builtins.provided + Builtins.impure)   // OPA's library, without the yaml.* builtins
         Rego(Builtins.stdlib + Builtins.provided, pure = true)        // rejects each impure builtin when the builtins are registered
