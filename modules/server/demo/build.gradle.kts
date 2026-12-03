@@ -35,4 +35,5 @@ dependencies {
     implementation(libs.kotlinx.html)
 
     testImplementation(libs.http4k.testing.webdriver.datastar)
+    testImplementation(project(":testing-junit"))
 }

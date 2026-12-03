@@ -64,6 +64,11 @@ manifest gives the title, the description and the path of the decision:
 
 To add a bundle, add a directory with a `.manifest` and its examples, and add its name in `DemoBundles`.
 
+The bundles `http-api` and `expenses` have Rego tests, as a team writes them: `policy_test.rego` (with test cases for
+the permissions) and `approval_test.rego` (with `http.send` replaced by `with`). Run them with
+`just test-rego -b modules/server/demo/src/main/kotlin/rego4k/demo/bundles/http-api`, or with `opa test -b`. The
+debugger offers the input of each test as an example.
+
 ## The pages
 
 `PolicyPages` writes the pages with kotlinx.html. The buttons use Datastar, as the debugger does, with the Datastar
@@ -107,3 +112,5 @@ on an example, and the debugger with an example (it steps to the result). On the
 the examples, the decision and the signed decision, an edited input, an input that is not JSON, the decision of the
 policy with `http.send`, which the server does not sign, and the link to the debugger with the edited input. It also opens the page of the OpenAPI
 descriptions and the page of the language server from the navigation.
+
+`DemoBundlesTest` runs the Rego tests of the bundles as JUnit tests, with [`rego4k-testing-junit`](../../testing/junit/README.md).
