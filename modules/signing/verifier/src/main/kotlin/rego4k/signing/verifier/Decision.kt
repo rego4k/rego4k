@@ -82,7 +82,7 @@ data class Decision(
         private const val INPUT = "input"
 
         /** The decision in [statement]. If the statement does not hold a decision, this function throws a [DecisionException]. */
-        internal fun of(statement: Statement): Decision {
+        fun of(statement: Statement): Decision {
             if (statement.predicateType != PREDICATE_TYPE) throw DecisionException("the predicate type is not $PREDICATE_TYPE")
             val input = statement.subject.singleOrNull { it.name == INPUT } ?: throw DecisionException("the statement has no subject $INPUT")
             val p = statement.predicate

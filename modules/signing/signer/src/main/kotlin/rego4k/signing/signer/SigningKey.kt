@@ -17,7 +17,7 @@ import rego4k.signing.verifier.errors.DecisionException
  */
 class SigningKey(val keyId: String, val key: Key, certificateChain: String?) {
     /** The DER form of each certificate of the chain, or no certificates. */
-    internal val certificates: List<ByteArray> = certificateChain?.let { pem ->
+    val certificates: List<ByteArray> = certificateChain?.let { pem ->
         val chain = CertificateChain.pem(pem)
         val probe = "rego4k".toByteArray()
         if (!Key(chain.leafPem(), key.algorithm).verifies(probe, key.sign(probe))) {

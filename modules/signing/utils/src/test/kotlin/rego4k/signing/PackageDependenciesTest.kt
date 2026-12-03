@@ -11,12 +11,15 @@ import org.junit.jupiter.api.Test
 class PackageDependenciesTest {
     private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.signing")
 
-    /** The module uses only the values and the JSON text of core. It does not use the engine or bundles. */
+    /**
+     * The module uses only the values and the JSON text of core. It does not use the engine or bundles. `Rego4kVolatile`
+     * (`optins`) marks the volatile parts of the module.
+     */
     @Test
     fun `the module uses only the values and the encodings of core`() {
         classes().that().resideInAPackage("rego4k.signing..")
             .should().onlyDependOnClassesThat(
-                resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.signing..", "rego4k.values..", "rego4k.encodings..")),
+                resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.signing..", "rego4k.values..", "rego4k.encodings..", "rego4k.optins..")),
             )
             .check(module)
     }

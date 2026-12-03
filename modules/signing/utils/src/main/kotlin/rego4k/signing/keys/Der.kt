@@ -1,11 +1,13 @@
 package rego4k.signing.keys
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * A minimal DER reader and writer, for the key formats that the JDK does not read directly:
  * PKCS#1 RSA keys, SEC1 EC private keys, and the `r` and `s` of an ECDSA signature.
  * A DER value is a tag, a length and the content. A SEQUENCE (tag 0x30) holds other DER values.
  */
-internal object Der {
+@Rego4kVolatile object Der {
     const val INTEGER = 0x02
     const val BIT_STRING = 0x03
     const val OCTET_STRING = 0x04

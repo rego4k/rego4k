@@ -20,7 +20,7 @@ import java.time.ZoneId
  * decision for [principal]. [policy] is the hash of the bundle of this policy, and [bundle] is its name, if it has one.
  * The principal and the name have no effect on the evaluation. The output is the JSON form of the value, so a set becomes an array, as in the signed statement.
  */
-internal fun Rego.Policy.decide(
+fun Rego.Policy.decide(
     policy: Sha256, bundle: BundleName?, query: Query, input: Value, data: Value, principal: Principal?, timestamp: Instant, localZone: ZoneId, runtime: Value,
 ): Decision {
     val result = prepare(query.source).result(input, data, timestamp = timestamp, localZone = localZone, runtime = runtime)
@@ -29,4 +29,4 @@ internal fun Rego.Policy.decide(
 }
 
 /** The hash of this bundle as the policy of a decision: `Bundle.hash` with the revision of the manifest. */
-internal fun Bundle.policyHash(): Sha256 = Sha256(hash(RevisionHashTreatment.INCLUDED).hex)
+fun Bundle.policyHash(): Sha256 = Sha256(hash(RevisionHashTreatment.INCLUDED).hex)
