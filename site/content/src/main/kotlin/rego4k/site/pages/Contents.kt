@@ -37,6 +37,15 @@ object Contents {
      */
     val docs = listOf(
         Section("Start", listOf(Entry("/docs/", "Overview"))),
+        Section(
+            "The engine",
+            listOf(
+                Entry("/docs/engine/", "Rego and its parts"),
+                Entry("/docs/values/", "Values and conversion"),
+                Entry("/docs/queries/", "Queries and results"),
+                Entry("/docs/builtins/", "Builtins"),
+            ),
+        ),
     )
 
     /** True if the page at [path] is a page of the docs. */

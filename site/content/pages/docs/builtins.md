@@ -1,0 +1,65 @@
+# Builtins
+
+An engine has only the builtins that you give it. Operators such as `==`, `+` and `in` are builtins too. A set of
+builtins is a `Builtins` value, and `+` adds two sets. If two sets have a builtin with the same name, the builtin of
+the set on the right replaces the other.
+
+## The sets of OPA's library
+
+| Set | Module | What it holds |
+|---|---|---|
+| `Builtins.stdlib` | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library, without `yaml.*`. |
+| `Builtins.provided` | `rego4k-builtins-stdlib-provided` | `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and certificates, and `opa.runtime`. |
+| `Builtins.impure` | `rego4k-builtins-stdlib-impure` | `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of a JWT. |
+| `Builtins.yaml` | `rego4k-builtins-yaml` | The `yaml.*` builtins. The parser uses `yaml.unmarshal` for `# METADATA` blocks. |
+| `Builtins.re2` | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) in place of `java.util.regex`. |
+| `Builtins.httpSend(handler)` | `rego4k-builtins-http4k-send` | `http.send` on an http4k `HttpHandler`. |
+
+OPA's full library is `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. Each module is a
+dependency that you choose, so an application gets only the code and the dependencies of the builtins that it uses.
+
+## Pure, provided and impure
+
+Each builtin has one of three kinds:
+- `Builtin.Pure` depends only on its arguments, for example `count` and `sprintf`.
+- `Builtin.Provided` also depends on a value that the runtime gives: the time of the query, the time zone data, the
+  local zone or the runtime. The engine records each value that the builtin reads, so it can give the value again.
+- `Builtin.Impure` depends on something that the runtime cannot give again, for example the network or randomness.
+
+A query that calls only pure and provided builtins can be reproduced from its input, its data and the provided values.
+`Rego(..., pure = true)` rejects each impure builtin. See
+[A builtin is pure, provided or impure](/builtins/#a-builtin-is-pure-provided-or-impure).
+
+## A builtin of your own
+
+A builtin of your own uses the same API as the builtins of OPA's library. Give it a name, a type (or a number of
+arguments of any type), and a function. The function gets the arguments as values, and gives a value, or `null` for an
+undefined result. A `BuiltinException` gives an error, as in OPA.
+
+```kotlin docs-builtins-own
+```
+
+The type checker of the compiler examines each call with the type, so a wrong argument is a compile error, as in OPA.
+A provided builtin gets a `ProvidedBuiltinContext`. It reads the time of the query from the context, and the context
+records the read:
+
+```kotlin docs-builtins-provided
+```
+
+## Only the builtins that a bundle needs
+
+Tree shaking of a bundle gives the builtins that its entrypoints can call. `only` keeps these builtins of a set. Then
+the engine cannot call any other builtin, for example `http.send`:
+
+```kotlin docs-builtins-only
+```
+
+## `http.send` on an http4k handler
+
+`Builtins.httpSend(handler)` sends each request of a policy to an http4k `HttpHandler`, with the results of OPA. In
+production, give an http4k client with your filters for authentication, time-outs and metrics. In a test, give a
+handler in memory.
+
+The README of each builtins module has the details, for example the differences of `java.util.regex` from RE2 in
+[`rego4k-builtins-stdlib-pure`](modules/builtins/stdlib-pure/README.md), and the rules of `http.send` in
+[`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md).

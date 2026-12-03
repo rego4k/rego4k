@@ -17,3 +17,15 @@ The programs read the policy of the guides, `authz.rego`. An admin can do anythi
 ```rego guide-policy
 ```
 
+
+## The sections
+
+| Section | What it tells |
+|---|---|
+| [Rego and its parts](/docs/engine/) | The engine, its parser, compiler, evaluator and cache, and how to replace or decorate each part. |
+| [Values and conversion](/docs/values/) | The documents as `Value`s, and their conversion from Kotlin data and JSON. |
+| [Queries and results](/docs/queries/) | `allowed`, `eval`, `query`, `prepare` and `result`, errors, and the trace of a query. |
+| [Builtins](/docs/builtins/) | The sets of builtins, the three kinds, and builtins of your own. |
+
+The README of each module has the details of the module, for example its packages, its tests and its dependencies.
+[Modules](/modules/) lists them.
