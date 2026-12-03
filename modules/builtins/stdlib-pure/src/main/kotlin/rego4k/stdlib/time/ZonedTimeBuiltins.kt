@@ -23,7 +23,7 @@ private val timeOperand = Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarT
  */
 @Rego4kVolatile fun <B : Builtin> zonedTimeBuiltins(builtin: ClockBuiltin<B>): List<B> = listOf(
     builtin("time.parse_ns", Type.function("layout" to ScalarType.STRING, "value" to ScalarType.STRING, result = "ns" to ScalarType.NUMBER), "Returns the time in nanoseconds parsed from the string in the given format. `undefined` if the result would be outside the valid time range that can fit within an `int64`.") { clock, args ->
-        val layout = args.str(0).let { namedLayouts[it] ?: it }
+        val layout = args.strValue(0).let { s -> namedLayouts[s.value]?.let(::Str) ?: s }
         parseNs(layout, args.strValue(1), clock.zones)
     },
     builtin("time.date", Type.function("x" to timeOperand, result = "date" to ArrayType(listOf(ScalarType.NUMBER, ScalarType.NUMBER, ScalarType.NUMBER), null)), "Returns the `[year, month, day]` for the nanoseconds since epoch.") { clock, args ->
@@ -71,7 +71,7 @@ private val timeOperand = Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarT
 )
 
 /** Go's `time.Parse` of [value] with the [layout], in Unix nanoseconds. */
-@Rego4kVolatile fun parseNs(layout: String, value: Str, zones: TimeZones): Num {
+@Rego4kVolatile fun parseNs(layout: Str, value: Str, zones: TimeZones): Num {
     val ns = try { parseTime(layout, value, zones) } catch (e: ParseError) { throw BuiltinException(e.message!!) }
         catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
     return checkRange(ns)

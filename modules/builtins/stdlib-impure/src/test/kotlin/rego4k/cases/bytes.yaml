@@ -170,6 +170,11 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "time.parse_rfc3339_ns: parsing time \"\\xff\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"\\xff\" as \"2006\""
+- note: "bytes/the message of time.parse_ns quotes a byte of the layout that is not UTF-8 as Go does"
+  query: 'x := time.parse_ns(hex.decode("e2"), "a")'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "time.parse_ns: parsing time \"a\" as \"\\xe2\": cannot parse \"a\" as \"\\xe2\""
 - note: "bytes/the message of semver.compare quotes a byte that is not UTF-8 as Go does"
   query: 'x := semver.compare(hex.decode("ff"), "1.0.0")'
   strict_error: true

@@ -40,10 +40,10 @@ private fun atoi(s: String): Int? {
 /**
  * Parses [value] with the Go [layout], as Go's `time.Parse` does. The [zones] give the offset of a zone abbreviation.
  * Returns nanoseconds since the epoch. As in Go, the parser reads bytes: here each char of the work strings is one
- * byte of the arguments. The bytes of [value] need not be UTF-8.
+ * byte of the arguments. The bytes of [layout] and [value] need not be UTF-8.
  */
-@Rego4kVolatile fun parseTime(layout: String, value: Str, zones: TimeZones): BigInteger {
-    val alayout = String(layout.toByteArray(), Charsets.ISO_8859_1)
+@Rego4kVolatile fun parseTime(layout: Str, value: Str, zones: TimeZones): BigInteger {
+    val alayout = String(layout.bytes(), Charsets.ISO_8859_1)
     val avalue = String(value.bytes(), Charsets.ISO_8859_1)
     fun error(layoutElem: String, valueElem: String): Nothing = throw ParseError(
         "parsing time ${timeQuote(avalue)} as ${timeQuote(alayout)}: cannot parse ${timeQuote(valueElem)} as ${timeQuote(layoutElem)}"

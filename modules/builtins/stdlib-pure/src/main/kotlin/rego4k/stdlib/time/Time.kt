@@ -24,7 +24,7 @@ object Time {
     val all = listOf(
         // The layout RFC3339 has only numeric zones, so the parse needs no time zone data.
         Builtin.Pure("time.parse_rfc3339_ns", Type.function("value" to ScalarType.STRING, result = "ns" to ScalarType.NUMBER), description = "Returns the time in nanoseconds parsed from the string in RFC3339 format. `undefined` if the result would be outside the valid time range that can fit within an `int64`.") { args ->
-            parseNs(namedLayouts["RFC3339"]!!, args.strValue(0), FixedTimeZones)
+            parseNs(Str(namedLayouts["RFC3339"]!!), args.strValue(0), FixedTimeZones)
         },
         Builtin.Pure("time.parse_duration_ns", Type.function("duration" to ScalarType.STRING, result = "ns" to ScalarType.NUMBER), description = "Returns the duration in nanoseconds represented by a string.") { args -> Num(parseDuration(args.strValue(0))) },
         Builtin.Pure("test.sleep", Type.function(ScalarType.STRING, result = ScalarType.NULL)) { args ->
