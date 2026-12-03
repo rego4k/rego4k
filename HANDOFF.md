@@ -1385,3 +1385,10 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
    which flags of `opa run` the server command copies, and how a command of one module reaches the options that it
    shares with others (for example the bundle and the builtins).
 
+8. **A 48-hour run of fuzzing and mutation testing, on this machine.** The last item: run it only when the other
+   items are on `main` and the code has settled. The fuzz gate runs a fixed set of seeds in minutes; this run uses new
+   seeds, every transformation and every engine (rego4k, `opa eval`, `opa run --server`) for as long as it has, and
+   runs PIT on every package of the library, not only `values`, `caches` and `builtins.contexts`. The fixtures that
+   start it, limit its CPU and memory, save its progress so that it can resume after a stop, and write a report of
+   new differences and surviving mutants are built first (in `verification/`), and tested with a short run.
+
