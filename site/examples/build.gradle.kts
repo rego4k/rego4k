@@ -29,4 +29,6 @@ dependencies {
 
     // The examples of the guide "Test your Rego with JUnit" are tests.
     testImplementation(project(":testing-junit"))
+    // The test of the debugger of the docs uses its page as a user does.
+    testImplementation(libs.http4k.testing.webdriver.datastar)
 }

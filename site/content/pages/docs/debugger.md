@@ -43,6 +43,18 @@ authentication filter of the server checks each request to the debugger too.
 
 The stylesheets of the debugger take each colour and font from a custom property, for example `--bg`, `--panel`,
 `--accent` and `--mono`. Set them on an element around the debugger. `DebuggerComponents` changes the HTML of the parts
-of the debugger, and the parts can also show the files of a bundle on your own pages, without the debugger. The demo
-does this on the page of each policy. The README of [`rego4k-server-debugger`](modules/server/debugger/README.md) lists
-the parts, and tells how the debugger works.
+of the debugger. It has one kotlinx.html function for each part, and `DefaultComponents` is the look of the screenshot.
+A subclass can draw one part again, for example the toolbar:
+
+```kotlin docs-debugger-components
+```
+
+`PageFrame` puts your page around the debugger. This frame adds a header, and sets the colours and the fonts on the
+`main` element:
+
+```kotlin docs-debugger-frame
+```
+
+The parts can also show the files of a bundle on your own pages, without the debugger. The demo does this on the page
+of each policy. The README of [`rego4k-server-debugger`](modules/server/debugger/README.md) lists the parts, and tells
+how the debugger works.
