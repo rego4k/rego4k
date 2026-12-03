@@ -833,7 +833,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
 - `Rego.kt`: The public API on Values (`Rego(Builtins.stdlib + Builtin.Pure(...)).compile(...).query(...)`).
   It is the only file in the root package `rego4k`.
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
-- `encodings/`: `JsonReader`/`JsonWriter` in `Json.kt` (JSON text, as Go's `encoding/json`).
+- `encodings/`: `JsonReader` and `JsonWriter`, each in its file (JSON text, as Go's `encoding/json`).
 - `verification/benchmark/`: A performance comparison of rego4k with OPA wasm (on GraalWasm) and native OPA. It uses the conformance suite and makes an HTML report.
   - See `verification/benchmark/README.md`. The thresholds are in `verification/benchmark/thresholds.txt`.
   - The tools are in `.bench-tools/`. Git ignores this directory.
