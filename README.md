@@ -1148,3 +1148,15 @@ WebSocket, and lsp4j has a module for this. A WebSocket route in the server woul
 completion, go-to-definition and diagnostics, with the same server as VS Code or IntelliJ. Questions to answer first:
 whether the server module or the debugger owns the route, how the server limits the number of sessions and their
 memory, how a session sees the files of a bundle, and whether the editor in the debugger stays a plain text area.
+
+### Partial evaluation, for data filtering
+
+OPA can evaluate a policy when a part of the input is unknown (`opa eval --partial`, and the `/v1/compile` API). The
+result is not a decision. It is the simplest set of conditions on the unknown part that make the policy true. For
+example, a policy allows a document if its owner is the user, or if it is public. With `input.user` set to `"alice"`
+and `input.document` unknown, the result is `input.document.owner == "alice"` or `input.document.public == true`. An
+application changes this into a database query, for example `WHERE owner = 'alice' OR public = true`, so that the
+database filters 10000 documents and the policy is not evaluated for each one. rego4k cannot do this now. It needs a
+second evaluator that carries the unknown values through each rule, builtin and `with`, and its output must be the
+same as OPA's. Questions to answer first: how to compare the output with OPA's (it has no conformance suite of its
+own), which builtins can take an unknown value, and how an application gives the unknown parts of the input.
