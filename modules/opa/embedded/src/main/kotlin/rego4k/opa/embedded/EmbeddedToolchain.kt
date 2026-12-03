@@ -69,8 +69,9 @@ class EmbeddedToolchain(private val rego: Rego) : Toolchain {
     }
 
     /**
-     * The bundle that `opa build -b .` builds: the same modules, the data in `data.json`, and the manifest with the
-     * revision `""`, the roots `[""]` and `rego_version` 1, if the manifest does not give them.
+     * The bundle that `opa build -b .` builds: the same modules, the data in `data.json` with a newline at its end, as
+     * Go's `json.Encoder` writes it, and the manifest with the revision `""`, the roots `[""]` and `rego_version` 1, if
+     * the manifest does not give them.
      */
     override fun build(bundle: Bundle): Bundle = opaErrors {
         bundle.compile(rego)
@@ -81,7 +82,7 @@ class EmbeddedToolchain(private val rego: Rego) : Toolchain {
             .with(Str("rego_version"), Num(1))
         Bundle(
             modules = bundle.modules,
-            dataFiles = mapOf(DataFileName("data.json") to listOf(DataFile(JsonWriter.write(bundle.data(rego)).toString()))),
+            dataFiles = mapOf(DataFileName("data.json") to listOf(DataFile(JsonWriter.write(bundle.data(rego)).append('\n').toString()))),
             manifest = Manifest(JsonWriter.write(manifest).toString()),
         )
     }
