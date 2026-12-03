@@ -113,6 +113,8 @@ DecisionServer(authentication, listOf(OpaApi.module(bundles), DebuggerModule.mod
 ```
 
 A YAML data file of a bundle shows as JSON at the same path. A bundle that the server does not have gives 404.
+To put the debugger in the navigation of your application, give the module a frame:
+`DebuggerModule.module(bundles, "/debugger", frame)`.
 
 ### Your own look
 

@@ -1,6 +1,12 @@
 package rego4k.server.debugger
 
+import kotlinx.html.body
+import kotlinx.html.head
+import kotlinx.html.main
+import kotlinx.html.nav
+import kotlinx.html.title
 import org.http4k.core.Filter
+import org.http4k.core.NoOp
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
@@ -19,6 +25,7 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.caches.RegoCache
+import rego4k.debugger.components.DebuggerFrame
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.server.DecisionServer
 import rego4k.server.bundles.HostedBundles
@@ -91,6 +98,18 @@ class DebuggerModuleTest {
         assertEquals(listOf("billing", "examples", "small.input.json", "data.json", "policy.rego"), driver.findElements(By.cssSelector("#explorer li")).map { it.text })
         assertEquals("data.billing", driver.findElement(By.id("query")).text)
         assertEquals("{\n  \"amount\": 5\n}", driver.findElement(By.id("input")).text)
+    }
+
+    @Test
+    fun `the frame of the application is around the debugger`(@TempDir dir: Path) {
+        val bundles = HostedBundles(Rego(Builtins.stdlib, cache = RegoCache()), { Bundle.read(dir) })
+        val frame = DebuggerFrame { debugger ->
+            head { title("Policies"); debugger.head(this) }
+            body { nav { +"Home" }; main { debugger.content(this) } }
+        }
+        val server = DecisionServer(Filter.NoOp, listOf(DebuggerModule.module(bundles, "/tools/debugger", frame)))
+        val page = server(Request(GET, "/tools/debugger/")).bodyString()
+        assertTrue(page.contains("<title>Policies</title>") && page.contains("<nav>Home</nav>") && page.contains("id=\"debugger\"")) { page }
     }
 
     @Test

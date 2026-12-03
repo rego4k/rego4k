@@ -1,6 +1,7 @@
 package rego4k.server.debugger
 
 import org.http4k.core.Filter
+import rego4k.debugger.components.DebuggerFrame
 import rego4k.debugger.server.Debugger
 import rego4k.server.ServerModule
 import rego4k.server.bundles.HostedBundles
@@ -15,12 +16,13 @@ import rego4k.server.mounts.Mount
  * - `GET /debugger/?bundle=billing&query=data.billing.allow&input={"amount": 5}` is the page with the files of the
  *   bundle `billing`, the query and the input (see `Debugger`). If the server has no such bundle, the response is 404.
  *
- * The debugger keeps no state, so this works with many instances of the server.
+ * The [frame][DebuggerFrame] writes the page around the debugger, for example the navigation of the application around
+ * the server. The debugger keeps no state, so this works with many instances of the server.
  */
 object DebuggerModule {
-    /** The module with the debugger of the [bundles] below the [path]. */
-    fun module(bundles: HostedBundles, path: String = "/debugger"): ServerModule {
-        val mount = Mount(path, Debugger(bundles.rego, catalog = ServerCatalog(bundles)))
+    /** The module with the debugger of the [bundles] below the [path], in the [frame]. */
+    fun module(bundles: HostedBundles, path: String = "/debugger", frame: DebuggerFrame = DebuggerFrame.DEFAULT): ServerModule {
+        val mount = Mount(path, Debugger(bundles.rego, catalog = ServerCatalog(bundles), frame = frame))
         return ServerModule("debugger", emptyList(), Filter { next -> { request -> if (mount.contains(request)) mount(request) else next(request) } })
     }
 }
