@@ -179,6 +179,8 @@ The modules are:
     the solutions, the provided values that the query read (`provided`) and this flag. A call that a `with` replaces
     does not count.
   - The evaluator itself handles only `=`, `:=` and `print`.
+    `Prepared.result(printHook = ...)` gets the output of `print` as OPA's print hook gets it (`PrintHook`). By
+    default, the hook is `PrintHook.NONE`, and the evaluator does not make the messages.
   - `Rego` adds the builtins `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the compiler replaces their calls
     with the metadata of the rule. In a query, a call gives an error of the builtin, as in OPA.
   - `RegoCache` is an interface (`caches/`). `Rego(..., cache = RegoCache(maxBytes, maxEntries, clock))` keeps compiled

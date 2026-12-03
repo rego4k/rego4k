@@ -20,6 +20,8 @@ class BuiltinContext @Rego4kVolatile constructor(
     runtime: Value,
     /** Makes each call of an impure builtin in the query. */
     @property:Rego4kVolatile val impureCalls: ImpureCalls,
+    /** Gets the output of each call of `print` in the query. */
+    @property:Rego4kVolatile val printHook: PrintHook,
 ) : ProvidedBuiltinContext(builtins, time, localZone, runtime) {
     /** A memo for builtins that must return the same value for the same args in one query, for example `rand.intn`. */
     val memo: MutableMap<Any, Value> = HashMap()

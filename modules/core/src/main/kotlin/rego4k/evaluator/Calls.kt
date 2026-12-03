@@ -3,6 +3,7 @@ package rego4k.evaluator
 import rego4k.ast.*
 import rego4k.ast.terms.*
 import rego4k.builtins.*
+import rego4k.builtins.contexts.PrintHook
 import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.values.*
@@ -36,8 +37,9 @@ import rego4k.optins.Rego4kVolatile
  * Evaluates the first [arity] args of [call] and calls the function with each combination of their values.
  * Then gives each result to [k].
  *
- * The evaluator does not print, and `print` always gives `true`. But it evaluates all the values of each arg of
- * `print`, as OPA does: OPA makes a set comprehension of each arg. Thus the errors and the conflicts of an arg occur.
+ * `print` always gives `true`, and the [PrintHook] of the query gets its output. The evaluator evaluates all the values
+ * of each arg of `print`, as OPA does: OPA makes a set comprehension of each arg. Thus the errors and the conflicts of an
+ * arg occur, even with [PrintHook.NONE].
  *
  * ```rego
  * print(input.x)       # true, even if input.x is undefined
@@ -54,10 +56,36 @@ import rego4k.optins.Rego4kVolatile
     return evalList(args + output, ctx, env) { values -> invoke(name, values.dropLast(1), call, ctx, values.last(), k) }
 }
 
-/** Evaluates each value of each arg of the `print` [call], and gives `true` to [k]. See [evalCall]. */
+/**
+ * Evaluates each value of each arg of the `print` [call], gives the messages to the [PrintHook] of the query, and gives
+ * `true` to [k]. See [evalCall].
+ */
 private suspend fun Evaluation.evalPrint(call: Call, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
-    for (arg in call.args) evalTerm(arg, ctx, env) { true }
+    val hook = ctx.query.builtinContext.printHook
+    if (hook === PrintHook.NONE) {
+        for (arg in call.args) evalTerm(arg, ctx, env) { true }
+    } else {
+        val args = call.args.map { arg -> ArrayList<Value>().also { values -> evalTerm(arg, ctx, env) { values += it; true } } }
+        printMessages(args.map(::printTexts), emptyList(), hook)
+    }
     return k(Bool.TRUE)
+}
+
+/**
+ * The texts of the values of one arg of `print`, as OPA's `builtinPrint` gives them. The compiler makes a set
+ * comprehension of each arg, so its value is a set. OPA iterates over the set in its order. A string gives its text
+ * without quotes, and another value its Rego text. An empty set gives `<undefined>`.
+ */
+private fun printTexts(values: List<Value>): List<String> {
+    val items = values.flatMap { if (it is SetV) it.toList() else listOf(it) }
+    if (items.isEmpty()) return listOf("<undefined>")
+    return items.map { if (it is Str) it.value else RegoText.format(it) }
+}
+
+/** Gives [hook] one message for each combination of the [texts] of the args after the [chosen] texts. */
+private fun printMessages(texts: List<List<String>>, chosen: List<String>, hook: PrintHook) {
+    if (chosen.size == texts.size) return hook.print(chosen.joinToString(" "))
+    for (text in texts[chosen.size]) printMessages(texts, chosen + text, hook)
 }
 
 /**

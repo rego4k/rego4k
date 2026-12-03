@@ -6,6 +6,7 @@ import rego4k.builtins.BuiltinException
 import rego4k.builtins.Builtins
 import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.contexts.ImpureCalls
+import rego4k.builtins.contexts.PrintHook
 import rego4k.caches.CachedPolicy
 import rego4k.caches.CanonicalForm
 import rego4k.caches.PolicyKey
@@ -128,6 +129,7 @@ interface Rego {
              * query called an impure builtin. To reproduce a result, evaluate the query again with the same input, data
              * and provided values. The [tracer] gets each step of the evaluation. [impureCalls] makes each call of an
              * impure builtin (see [ImpureCalls]), for example from a record of the calls of an earlier evaluation.
+             * [printHook] gets the output of each call of `print` (see [PrintHook]).
              */
             fun result(
                 input: Value? = null,
@@ -138,9 +140,10 @@ interface Rego {
                 runtime: Value = rego.runtime,
                 tracer: Tracer? = null,
                 impureCalls: ImpureCalls = ImpureCalls.LIVE,
+                printHook: PrintHook = PrintHook.NONE,
             ): QueryResult {
                 cached.used()
-                val context = BuiltinContext(rego.builtins, timestamp, localZone, runtime, impureCalls)
+                val context = BuiltinContext(rego.builtins, timestamp, localZone, runtime, impureCalls, printHook)
                 return rego.evaluator.query(compiled, cached.ruleIndexes, query, input, data, context, strictBuiltinErrors, tracer)
             }
         }
