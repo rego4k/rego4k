@@ -64,6 +64,14 @@ class PageTest {
     }
 
     @Test
+    fun `the bindings show each value as pretty JSON`() {
+        page.debug(POLICY, "x := {\"a\": [1, \"<b>\"]}")
+        page.click("step_into")
+        page.click("step_over")
+        assertEquals(listOf("x={\n  \"a\": [\n    1,\n    \"<b>\"\n  ]\n}"), page.bindings())
+    }
+
+    @Test
     fun `step over runs a node, and step back goes back one step`() {
         page.debug(POLICY, "x := data.app.allow")
         page.click("step_into")

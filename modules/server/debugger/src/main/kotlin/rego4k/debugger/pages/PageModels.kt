@@ -200,10 +200,10 @@ private fun List<Span>.cut(from: Int, to: Int): List<Span> {
 /**
  * The [bindings] with the names of their vars in the source, as `CompiledQuery` names them: the compiler renames a var
  * `x` of a nested body to `x$<n>`, and the name of a var that it makes starts with `$`. The vars that the compiler made
- * show only if [generated].
+ * show only if [generated]. Each value is pretty JSON, with an indent of 2 spaces.
  */
 private fun bindings(bindings: Map<String, Value>, generated: Boolean): Bindings {
-    val all = bindings.map { (name, value) -> Binding(if (name.startsWith("$")) name else name.substringBefore('$'), name, json(value)) }
+    val all = bindings.map { (name, value) -> Binding(if (name.startsWith("$")) name else name.substringBefore('$'), name, JsonWriter.pretty(value, "", "  ", escapeHtml = false)) }
     val shown = if (generated) all else all.filterNot { it.compiledName.startsWith("$") }
     return Bindings(shown, generated, all.size - shown.size, Action.generatedVars)
 }

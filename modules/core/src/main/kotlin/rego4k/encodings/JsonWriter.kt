@@ -24,7 +24,8 @@ object JsonWriter {
     fun write(v: Value, sb: StringBuilder = StringBuilder(), escapeHtml: Boolean = true): StringBuilder = write(v, sb, escapeHtml, null)
 
     /** The indented form of Go's `json.MarshalIndent`: each element on its own line, after the [prefix] and one [indent] for each level. */
-    fun pretty(v: Value, prefix: String, indent: String): String = write(v, StringBuilder(prefix), true, Indent(prefix, indent)).toString()
+    fun pretty(v: Value, prefix: String, indent: String, escapeHtml: Boolean = true): String =
+        write(v, StringBuilder(prefix), escapeHtml, Indent(prefix, indent)).toString()
 
     private class Indent(val prefix: String, val indent: String)
 

@@ -181,6 +181,7 @@ html, body { height: 100%; }
 #bindings { border-collapse: collapse; font-family: var(--mono); font-size: 12px; width: 100%; }
 #bindings td { border-top: 1px solid var(--border); padding: 2px 6px; vertical-align: top; word-break: break-all; }
 #bindings td:first-child { color: var(--muted); white-space: nowrap; }
+#bindings pre.value { margin: 0; font: inherit; white-space: pre-wrap; }
 
 /* Each panel has a fixed height and scrolls itself, so that the content of a step does not move the panels below it. */
 .panels > .panel:not(.wide) { height: 280px; overflow: auto; }

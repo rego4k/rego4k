@@ -225,7 +225,7 @@ open class DefaultComponents : DebuggerComponents {
                 tr {
                     if (binding.compiledName != binding.name) title = "The compiler calls it ${binding.compiledName}"
                     td { +binding.name }
-                    td { +binding.value }
+                    td { pre("value") { +binding.value } }
                 }
             }
         }
