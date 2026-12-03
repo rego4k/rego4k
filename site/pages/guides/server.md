@@ -2,7 +2,7 @@
 
 The decision server of rego4k serves OPA's REST API on http4k, so an OPA client works with it. You build it from
 modules, and your application gets only the code and the dependencies of the modules that it uses. Use it if other
-services ask your policies over HTTP, or if you want signed decisions or the debugger behind your own authentication.
+services call your policies over HTTP, or if you want signed decisions or the debugger behind your own authentication.
 
 Each block of Kotlin on this page runs in a test of the site, `ServerGuideTest`.
 
@@ -22,7 +22,7 @@ Choose the modules with the dependencies of the application. `rego4k-server-poli
 ```kotlin server-start
 ```
 
-With the port 8181, an OPA client then asks the server as it asks OPA:
+With the port 8181, an OPA client then calls the server exactly as it calls OPA:
 
 ```sh
 curl -X POST localhost:8181/v1/data/authz/allow -d '{"input": {"method": "GET", "user": {"roles": ["viewer"]}}}'

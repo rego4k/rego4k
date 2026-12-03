@@ -9,8 +9,8 @@ the server keeps no state, and a step back costs the same as a step forward.
 ## Try it in the demo
 
 The demo at [demo.rego4k.dev](https://demo.rego4k.dev) runs the decision server with all its modules and 5 bundles
-that show real uses of Rego. Its pages list the policies, show the files and the example inputs of each policy, ask
-the server for a decision, and open the debugger with an example.
+that show real uses of Rego. Its pages list the policies, show the files and the example inputs of each policy, get
+a decision from the server, and open the debugger with an example.
 
 To run the demo on your computer, clone the repository and run `just demo` (JDK 21). It starts on
 http://localhost:8181:

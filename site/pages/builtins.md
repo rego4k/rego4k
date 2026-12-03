@@ -42,7 +42,7 @@ version gets the same result. An auditor with a different version learns why the
 
 `ticket` is different. The values that come from a random seed depend on the algorithm and on the order of the calls,
 and a new version of rego4k or of the JVM can change both. Thus a recorded seed does not give the same `ticket` again.
-The network is different too. `http.send` asks a server, and the server can give another answer tomorrow. The runtime
+The network is different too. `http.send` calls a server, and the server can give another answer tomorrow. The runtime
 cannot give that answer again.
 
 Thus each builtin has one of three kinds. The kind is a type, so the compiler shows it to a reader:

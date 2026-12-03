@@ -1,6 +1,6 @@
 # Use rego4k in an existing application
 
-This guide puts rego4k in a JVM service that asks OPA today, for example an OPA sidecar. The service then evaluates
+This guide puts rego4k in a JVM service that calls OPA today, for example an OPA sidecar. The service then evaluates
 the same policies in its own process. The policies, the input and the results stay the same: rego4k passes all 2538
 cases of OPA's v1 conformance suite (OPA v1.23.0).
 
@@ -56,7 +56,7 @@ You can also make the values in Kotlin:
 ```kotlin library-values
 ```
 
-## Ask for a decision
+## Evaluate a decision
 
 `allowed` is true only when the value of the query is `true`, as `ResultSet.Allowed()` is in OPA's Go API. Use `eval`
 for any other value. `eval` gives null when the value is undefined.
@@ -66,7 +66,7 @@ for any other value. `eval` gives null when the value is undefined.
 
 Do not count the solutions of `query`: as in OPA, a decision whose value is `false` still gives one solution.
 
-To ask the same query for each request, prepare it one time:
+To evaluate the same query on each request, prepare it once:
 
 ```kotlin library-prepare
 ```
@@ -94,6 +94,6 @@ By default, a `Rego` keeps nothing (`RegoCache.NONE`).
 ## Next steps
 
 - [Test your Rego with JUnit](/guides/junit/): run the Rego tests of the policies in the build of the application.
-- [Build a decision server](/guides/server/): if other services ask your policies over HTTP.
+- [Build a decision server](/guides/server/): if other services call your policies over HTTP.
 - [Hackable, composable, pluggable](/why/#hackable-composable-pluggable): replace or decorate a part of the engine.
 - The README of [`rego4k-core`](modules/core/README.md) tells all of the API of the engine.
