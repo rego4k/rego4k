@@ -204,6 +204,11 @@ rego4k.opa                  `Toolchain`, `Opa`, `OpaException`, and `WasmModules
 rego4k.opa.commandline      `Opa.cli()` and `CommandLineOpa`: each capability with one `opa` command in a temporary directory
 ```
 
+[`opa/embedded`](opa/embedded/README.md): the `Toolchain` with rego4k in the process.
+```text
+rego4k.opa.embedded         `Toolchain.embedded(rego)` and `EmbeddedToolchain`: evaluation, checking, formatting, parsing and bundle building
+```
+
 [`signing/utils`](signing/utils/README.md): the cryptography that bundle signing and decision signing share.
 ```text
 rego4k.signing.jws          `Jws`: a JWS in compact form

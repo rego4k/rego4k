@@ -24,9 +24,19 @@ difference from the case.
 | Engine | What it runs |
 |---|---|
 | `opa command line` | `Opa.cli()` with the opa binary |
+| `rego4k embedded` | `Toolchain.embedded` with the pure builtins of OPA and the YAML builtins |
 
 The engines that need the opa binary use `OPA_BIN` or `.bench-tools/opa`. Without a binary, their tests do not run.
 
+## The differences that the tests found
+
+| Case | Engines | Reason |
+|---|---|---|
+| A conflict | rego4k | The message of a conflict has no values and no locations. OPA 1.23.0 gives `rule data.authz.conflict produced conflicting values:` and a line for each value, with its location. |
+| One expression with the value `false` | rego4k | A query with one expression, for example `1 == 2`, has no solution in rego4k. OPA's `rego` package captures the value of the expression, and gives one solution with no bindings. |
+| The explanation of a document | `rego4k embedded` | The explanation shows the query of rego4k, `__result__ = data.authz.traced`. OPA shows `data.authz.traced = _`. |
+
 ## Dependencies
 
-- For the tests only: the engines of [`modules/opa`](../../modules/opa/README.md).
+- For the tests only: the engines of [`modules/opa`](../../modules/opa/README.md), and the pure builtins and the YAML
+  builtins of rego4k for `Toolchain.embedded`.
