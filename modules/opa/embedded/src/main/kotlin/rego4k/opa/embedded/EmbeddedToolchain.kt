@@ -12,6 +12,7 @@ import rego4k.bundles.files.Manifest
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.errors.RegoException
+import rego4k.evaluator.QueryResult
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.evaluator.tracers.Tracer
 import rego4k.formatter.FormatException
@@ -37,15 +38,19 @@ import rego4k.values.Value
  */
 class EmbeddedToolchain(private val rego: Rego) : Toolchain {
     override fun query(bundle: Bundle, query: String, input: Value?, options: EvalOptions): QueryResponse {
-        val (solutions, explanation) = evaluate(bundle, query, input, options)
-        return QueryResponse(solutions, explanation)
+        val (result, explanation) = evaluate(bundle, query, input, options)
+        return QueryResponse(result.solutions.map { solution -> solution.mapValues { (_, value) -> json(value) } }, explanation)
     }
 
-    /** Evaluates the query `__result__ = data["authz"]["allow"]` for the path `authz/allow`. */
+    /**
+     * Evaluates the query `data["authz"]["allow"]` for the path `authz/allow`, as OPA's Data API does. The document is
+     * the value of the expression of the query. Thus the explanation shows the query with the var of the value:
+     * `data.authz.allow = _`.
+     */
     override fun data(bundle: Bundle, path: String, input: Value?, options: EvalOptions): DataResponse {
-        val query = "$RESULT = data" + path.split('/').filter { it.isNotEmpty() }.joinToString("") { "[${JsonWriter.write(Str(it))}]" }
-        val (solutions, explanation) = evaluate(bundle, query, input, options)
-        return DataResponse(solutions.firstOrNull()?.get(RESULT), explanation)
+        val query = "data" + path.split('/').filter { it.isNotEmpty() }.joinToString("") { "[${JsonWriter.write(Str(it))}]" }
+        val (result, explanation) = evaluate(bundle, query, input, options)
+        return DataResponse(result.values.firstOrNull()?.let(::json), explanation)
     }
 
     override fun check(bundle: Bundle): List<RegoException> = try {
@@ -81,12 +86,12 @@ class EmbeddedToolchain(private val rego: Rego) : Toolchain {
         )
     }
 
-    /** The solutions of [query], and the lines of the explanation that [options] asks for. */
-    private fun evaluate(bundle: Bundle, query: String, input: Value?, options: EvalOptions): Pair<List<Map<String, Value>>, List<String>> = opaErrors {
+    /** The result of [query], and the lines of the explanation that [options] asks for. */
+    private fun evaluate(bundle: Bundle, query: String, input: Value?, options: EvalOptions): Pair<QueryResult, List<String>> = opaErrors {
         val trace = ArrayList<TraceEvent>()
         val tracer = options.explain?.let { Tracer(trace::add) }
         val result = bundle.compile(rego).prepare(query).result(input, bundle.data(rego), options.strictBuiltinErrors, tracer = tracer)
-        result.solutions.map { solution -> solution.mapValues { (_, value) -> json(value) } } to (options.explain?.lines(trace) ?: emptyList())
+        result to (options.explain?.lines(trace) ?: emptyList())
     }
 
     /** The [value] as OPA gives it in JSON: a set is an array, and the key of an object is a string. */
@@ -101,11 +106,6 @@ class EmbeddedToolchain(private val rego: Rego) : Toolchain {
         throw OpaException(e.message.orEmpty(), listOf(RegoException("", e.message.orEmpty())), e)
     } catch (e: FormatException) {
         throw OpaException(e.message.orEmpty(), cause = e)
-    }
-
-    private companion object {
-        /** The var of the document in the query of [data]. */
-        const val RESULT = "__result__"
     }
 }
 

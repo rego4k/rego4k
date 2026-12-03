@@ -3,12 +3,7 @@ package rego4k.testing
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
-import rego4k.ast.exprkinds.TermExpr
-import rego4k.ast.terms.Call
-import rego4k.ast.terms.Ref
-import rego4k.ast.terms.Var
 import rego4k.ast.terms.text
-import rego4k.compiler.compiled.CompiledQuery
 import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.evaluator.tracers.Tracer
@@ -81,18 +76,12 @@ class RegoTestRunner(
     }
 
     /**
-     * The value of the document of [test], or null if it is undefined. The query is the ref of the document, as in OPA,
-     * with a var that captures its value, as OPA's `rego` package does: `data.authz_test.test_allow = $_output`. Thus the
+     * The value of the document of [test], or null if it is undefined. The query is the ref of the document, as in OPA.
+     * As OPA's `rego` package does, the compiler adds a var that captures its value (`QueryResult.values`). Thus the
      * trace shows `data.authz_test.test_allow = _`, and the errors of the query have OPA's locations.
      */
-    private fun evaluate(policy: Rego.Policy, test: TestRule, data: Value, tracer: Tracer?, print: (String) -> Unit): Value? {
-        val document = rego.parser.parseQuery(test.document.text()).single()
-        val captured = document.copy(kind = TermExpr(Call(Ref(Var("eq"), emptyList()), listOf((document.kind as TermExpr).term, Var(OUTPUT)))))
-        val query = rego.compiler.compileQuery(listOf(captured), policy.compiled)
-        val prepared = policy.Prepared(CompiledQuery(query.body, listOf(OUTPUT)))
-        val solutions = prepared.result(data = data, strictBuiltinErrors = strictBuiltinErrors, tracer = tracer, printHook = print).solutions
-        return solutions.firstOrNull()?.get(OUTPUT)
-    }
+    private fun evaluate(policy: Rego.Policy, test: TestRule, data: Value, tracer: Tracer?, print: (String) -> Unit): Value? =
+        policy.prepare(test.document.text()).result(data = data, strictBuiltinErrors = strictBuiltinErrors, tracer = tracer, printHook = print).values.firstOrNull()
 
     /** The result of [test]. It keeps the [trace] only if the runner is [traced]: else the trace has only test cases. */
     private fun result(
@@ -104,9 +93,4 @@ class RegoTestRunner(
         trace: List<TraceEvent> = emptyList(),
         cases: List<TestCase> = emptyList(),
     ) = TestResult(test.rule.location, test.pkg.text(), test.name, outcome, duration, error, output.toString(), if (traced) trace else emptyList(), cases)
-
-    private companion object {
-        /** The var of the value of the document of a test. A var with the prefix `$_` is `_` in OPA's text of the trace. */
-        const val OUTPUT = "\$_output"
-    }
 }

@@ -9,6 +9,7 @@ import rego4k.ast.terms.Scalar
 import rego4k.values.Bool
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.Term
+import rego4k.ast.terms.Var
 import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.Builtins
 import rego4k.compiler.compiled.CompiledPolicy
@@ -114,7 +115,8 @@ open class Evaluation @Rego4kVolatile constructor(
      * Evaluates [query] and returns one map of bindings for each solution, in the order of the solutions, in a [QueryResult].
      * A map holds only the result vars that the solution binds. As in OPA, two solutions with the same bindings give
      * two maps. As in OPA's `rego` package, the compiler adds the checks of the captured values to the query
-     * (see [rego4k.compiler.QueryCaptures]). Each builtin of the query gets the [context].
+     * (see [rego4k.compiler.QueryCaptures]). If the query has one expression, the result also has the value of the
+     * expression in each solution. Each builtin of the query gets the [context].
      *
      * ```rego
      * x := [1, 2, 2][_]
@@ -131,15 +133,18 @@ open class Evaluation @Rego4kVolatile constructor(
         )
         val env = Env()
         val results = ArrayList<Map<String, Value>>()
+        val values = ArrayList<Value>()
+        val value = query.value
         Trampoline.run {
             evalQueryBody(query.body, ctx, env) {
                 val row = LinkedHashMap<String, Value>()
                 for (v in query.resultVars) env[v]?.let { row[v] = it }
                 results += row
+                if (value != null) values += if (value is Var) env[value.name]!! else (value as Scalar).value
                 true
             }
         }
-        return QueryResult(results, context.provided, state.calledImpureBuiltin)
+        return QueryResult(results, values, context.provided, state.calledImpureBuiltin)
     }
 
     /** Evaluates the [body] of the query of the evaluation. */

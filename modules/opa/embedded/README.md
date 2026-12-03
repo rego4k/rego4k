@@ -20,7 +20,7 @@ a bundle that does not change compiles only one time.
 | Capability | rego4k |
 |---|---|
 | `Evaluation.query` | `Bundle.compile`, then `Rego.Policy.prepare` and `Prepared.result` with the data of the bundle |
-| `Evaluation.data` | The same, with the query `__result__ = data["authz"]["allow"]` for the path `authz/allow` |
+| `Evaluation.data` | The same, with the query `data["authz"]["allow"]` for the path `authz/allow`. The document is the value of the expression (`QueryResult.values`). |
 | `Checking.check` | `Bundle.compile`. It gives the errors of Rego of the parse and the compile. |
 | `Formatting.format` | `Formatter.format` of [`rego4k-formatter`](../../formatter/README.md) |
 | `Parsing.parse` | The parser of the `Rego`, and `AstJson` |
@@ -31,13 +31,8 @@ package outside the roots, becomes an `OpaException` with one error that has no 
 
 ## The differences from OPA
 
-The contract tests in [`verification/capabilities`](../../../verification/capabilities/README.md) find these
-differences:
-- A query with one expression has no solution if the value of the expression is `false`, for example `1 == 2`. OPA
-  gives one solution with no bindings. The evaluator of rego4k evaluates a query as the language specifies it, and OPA's
-  `rego` package captures the value of the expression.
-- The message of a conflict has no values and no locations. OPA 1.23.0 adds a line for each value, with its location.
-- The explanation of `Evaluation.data` shows the query `__result__ = data.authz.allow`. OPA shows `data.authz.allow = _`.
+The contract tests in [`verification/capabilities`](../../../verification/capabilities/README.md) find no
+differences from OPA's command line.
 
 ## Why it is a separate module
 

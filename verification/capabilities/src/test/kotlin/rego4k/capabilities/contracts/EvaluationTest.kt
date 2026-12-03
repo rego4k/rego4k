@@ -3,7 +3,6 @@ package rego4k.capabilities.contracts
 import org.junit.jupiter.api.TestFactory
 import rego4k.capabilities.Case
 import rego4k.capabilities.Engines
-import rego4k.capabilities.Engines.EMBEDDED
 import rego4k.capabilities.Engines.OPA_SERVER
 import rego4k.capabilities.Outcome.Errors
 import rego4k.capabilities.Outcome.Result
@@ -55,8 +54,7 @@ class EvaluationTest {
         },
         Case(
             "the notes of the explanation of a document",
-            differences = mapOf(EMBEDDED to DATA_QUERY),
-            expected = Result(listOf("query:1                  Enter data.authz.traced = _", "authz/policy.rego:10     | Enter data.authz.traced", "authz/policy.rego:10     | | Note \"hi\"")),
+            Result(listOf("query:1                  Enter data.authz.traced = _", "authz/policy.rego:10     | Enter data.authz.traced", "authz/policy.rego:10     | | Note \"hi\"")),
         ) {
             it.data(authz, "authz/traced", options = EvalOptions(explain = Explanation.NOTES)).explanation
         },
@@ -64,7 +62,6 @@ class EvaluationTest {
 
     private companion object {
         const val NO_STRICT_QUERY = "OPA's Query API ignores the parameter strict-builtin-errors"
-        const val DATA_QUERY = "the explanation of a document shows the query of rego4k: __result__ = data.authz.traced"
     }
 
     @TestFactory

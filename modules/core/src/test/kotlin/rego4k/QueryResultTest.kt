@@ -44,6 +44,27 @@ class QueryResultTest {
         ),
     )
 
+    private fun values(query: String) = policy.prepare(query).result().values
+
+    @Test
+    fun `a query with one expression gives the value of the expression in each solution`() {
+        assertEquals(listOf(Num(4)), values("data.p.pure"))
+        assertEquals(listOf(Bool.FALSE), values("false"))
+        assertEquals(listOf(Num(1), Num(2)), values("[1, false, 2][_]"))
+        assertEquals(emptyList<Value>(), values("data.p.nothing"))
+    }
+
+    @Test
+    fun `an expression that captures no value has the value true`() {
+        assertEquals(listOf(Bool.TRUE, Bool.TRUE), values("x := [1, 2][_]"))
+        assertEquals(listOf(Bool.TRUE), values("not false"))
+    }
+
+    @Test
+    fun `a query with more expressions gives no values`() {
+        assertEquals(emptyList<Value>(), values("x := 1; y := 2"))
+    }
+
     private fun calledImpureBuiltin(query: String) = policy.prepare(query).result().calledImpureBuiltin
 
     @Test

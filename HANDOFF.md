@@ -455,9 +455,8 @@ The modules are:
   - The runner parses the modules, and `TestRules` does the two rewrites of OPA's runner: a second rule of a test gets
     the name `test_x#01`, and a test rule with a var in its ref head gets a call of `internal.test_case`. The trace
     event `TestCase` of that builtin gives the test cases that the rule reached.
-  - The query of a test is `data.<pkg>.<test> = $_output`. The runner makes the `CompiledQuery` with `$_output` as its
-    result var, because the compiler leaves `$` vars out of the results. The trace shows `$_output` as `_`, as OPA's
-    trace shows its capture var.
+  - The query of a test is `data.<pkg>.<test>`. The compiler captures its value, as OPA's `rego` package does, and the
+    runner reads it from `QueryResult.values`. The trace shows the capture var as `_`, as OPA's trace does.
   - The text copies a quirk of OPA's `indentingWriter`: it indents at the start of each write. Thus each line of a trace
     in `opa test -v` has two spaces after the location column and two spaces at its end (`PrettyTrace.rows`).
   - `modules/testing/junit` (`rego4k-testing-junit`): `RegoTests.junit` gives JUnit 5 dynamic nodes, with the URI and
@@ -1273,7 +1272,8 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
    - Fixed: the message of a conflict has no values and no locations. OPA 1.23.0 adds them.
    - Fixed: a query with one expression, for example `1 == 2`, has no solution in rego4k. OPA's `rego` package gives
      one solution with no bindings. This is also a difference of rego4k's Query API from OPA's.
-   - The explanation of `Toolchain.embedded`'s `data` shows the query `__result__ = data.x`. OPA shows `data.x = _`.
+   - Fixed: the explanation of `Toolchain.embedded`'s `data` shows the query `__result__ = data.x`. OPA shows
+     `data.x = _`.
 2. **`opa test`**: a runner of the `test_` rules, with OPA's output, and a JUnit 5 bridge. It can be a capability
    `Testing` in `rego4k-opa-core`, with an implementation in `Opa.cli()` and one in `Toolchain.embedded`.
 3. **A command line that matches `opa`**: an uberjar with a `main` that has OPA's commands and flags for the

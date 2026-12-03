@@ -12,6 +12,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
 import rego4k.compiler.resolution.UniqueNames
 import rego4k.optins.Rego4kVolatile
+import rego4k.values.Bool
 
 /**
  * The rewrite of a query that OPA's `rego` package does before the compiler examines it (`rewriteQueryToCaptureValue`).
@@ -33,11 +34,20 @@ import rego4k.optins.Rego4kVolatile
  */
 @Rego4kVolatile class QueryCaptures(private val arity: (String) -> Int?, private val generative: Set<String>, private val names: UniqueNames) {
 
+    /**
+     * The [body] of a query with a var that captures the value of each expression, and the checks of the vars if the
+     * query [checks] them. If the query has one expression, [value] is the term of its value, as OPA's `rego` package
+     * gives it (`ExpressionValue`): the var that captures the value, or `true` if the expression captures none, for
+     * example `x = 1`. If the query has more expressions, [value] is null.
+     */
+    class Captured(val body: Body, val value: Term?)
+
     /** [query] with a var that captures the value of each expression, and with the checks of the vars if [checks] is true. */
-    fun captured(query: Body): Body {
+    fun captured(query: Body): Captured {
         val captured = query.map(::captured)
         val checks = if (checks(query)) captured.mapNotNull { (e, v) -> v?.let { Expr(TermExpr(it), location = e.location) } } else emptyList()
-        return captured.map { it.first } + checks
+        val value = captured.singleOrNull()?.let { (_, v) -> v ?: Scalar(Bool.TRUE) }
+        return Captured(captured.map { it.first } + checks, value)
     }
 
     /** True if OPA checks the captured values of [query]: it has more than one expression, or it iterates. */

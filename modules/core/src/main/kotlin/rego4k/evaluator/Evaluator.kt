@@ -67,10 +67,14 @@ object RegoEvaluator : Evaluator {
  * The result of one query: one map of bindings for each of the [solutions], the [provided] values that the query read,
  * and whether the query [calledImpureBuiltin].
  *
+ * If the query has one expression, [values] has the value of the expression in each solution, as OPA's `rego` package
+ * gives it (`ExpressionValue`). An expression that captures no value, for example `x = 1`, has the value `true`. If the
+ * query has more expressions, [values] is empty.
+ *
  * If [calledImpureBuiltin] is false, the same policy, input, data and [provided] values give the same solutions. If it
  * is true, the solutions can also depend on randomness or the network (see `Builtin.Impure`). A call counts if the
  * evaluator called the impure builtin, even if the call gave an error or no value. A call that a `with` replaces does
  * not count, because the evaluator does not call the builtin. In the same way, a provided value counts only if a
  * builtin read it.
  */
-class QueryResult(val solutions: List<Map<String, Value>>, val provided: ProvidedValues, val calledImpureBuiltin: Boolean)
+class QueryResult(val solutions: List<Map<String, Value>>, val values: List<Value>, val provided: ProvidedValues, val calledImpureBuiltin: Boolean)

@@ -47,18 +47,19 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
         val expanded = rewrite()
         checkRewrites(expanded)
         checkWithTargets()
-        val resolved = resolve()
+        val captured = captures.captured(body)
+        val resolved = resolve(captured.body)
         checkFunctionCalls()
         val ordered = checkSafety(expanded)
         checkTypes(ordered)
         val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()
         query.forEach { collectVars(it, vars, deep = false, declarations = true) }
-        return CompiledQuery(query, vars.filter { !it.contains("$") })
+        return CompiledQuery(query, vars.filter { !it.contains("$") }, captured.value)
     }
 
     /** Captures the values of the query (see [QueryCaptures]), and does the rewrites of OPA (`checks/safevars/Expansion.kt`). */
-    private fun rewrite(): Body = expansion.query(captures.captured(body))
+    private fun rewrite(): Body = expansion.query(captures.captured(body).body)
 
     /** Examines the parts of template strings, then the arguments of `print`, in the [expanded] query. */
     private fun checkRewrites(expanded: Body) {
@@ -72,12 +73,12 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
     }
 
     /**
-     * Resolves the names of the query with its captures (see [QueryCaptures]), and reorders it for safety. An error of
-     * this stage comes after the errors of the stages of OPA, so the result holds it. As in OPA's `rego` package, a
-     * query with one expression and no iteration has no check: a captured `false` gives a solution.
+     * Resolves the names of the [captured] query (see [QueryCaptures]), and reorders it for safety. An error of this
+     * stage comes after the errors of the stages of OPA, so the result holds it. As in OPA's `rego` package, a query with
+     * one expression and no iteration has no check: a captured `false` gives a solution.
      */
-    private fun resolve(): Result<Body> = runCatching {
-        Resolver(emptyMap(), arity, names, { path -> alwaysDefined(policy.root.find(path)?.rules.orEmpty().map { it.rule }) }).resolveQuery(captures.captured(body))
+    private fun resolve(captured: Body): Result<Body> = runCatching {
+        Resolver(emptyMap(), arity, names, { path -> alwaysDefined(policy.root.find(path)?.rules.orEmpty().map { it.rule }) }).resolveQuery(captured)
     }
 
     /** Examines each call of an unknown function, or with the wrong number of arguments (`checks/FunctionCalls.kt`). */
