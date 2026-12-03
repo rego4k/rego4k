@@ -264,7 +264,7 @@ class DemoTest {
             val response = demo(Request(GET, "/design-system/$path"))
             assertEquals(OK, response.status) { path }
             assertTrue(response.header("content-type")!!.startsWith(type)) { "$path: ${response.header("content-type")}" }
-            assertTrue(response.body.payload.array().contentEquals(File("../site/design-system/$path").readBytes())) { path }
+            assertTrue(response.body.payload.array().contentEquals(File("../site/content/design-system/$path").readBytes())) { path }
         }
     }
 

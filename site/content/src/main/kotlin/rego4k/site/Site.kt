@@ -48,6 +48,6 @@ class Site(private val module: File) {
         designSystem.resolve("tokens.css").copyTo(output.resolve("design-system/tokens.css"))
         designSystem.resolve("assets").copyRecursively(output.resolve("design-system/assets"))
         designSystem.resolve("fonts").copyRecursively(output.resolve("design-system/fonts"))
-        module.resolve("../modules/server/debugger/screenshot.png").copyTo(output.resolve("images/debugger.png"))
+        module.resolve("../../modules/server/debugger/screenshot.png").copyTo(output.resolve("images/debugger.png"))
     }
 }

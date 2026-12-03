@@ -20,13 +20,13 @@ application {
 
 // The demo reads its files from one directory (see `DemoFiles`). This task makes it: the bundles, the key and the styles
 // of `src/main/kotlin/rego4k/demo` without the Kotlin sources, and in `design-system/` the tokens, the assets and the
-// fonts of the design system of the site (`site/design-system`). Thus the demo has no copy of the design system in its
+// fonts of the design system of the site (`site/content/design-system`). Thus the demo has no copy of the design system in its
 // sources. The system property `rego4k.demo.files` gives the directory to the demo. `run` and the tests read it in the
 // build directory. The distribution holds it in `files/`, and the image holds it in `/app/files`.
 val demoFilesDirectory = layout.buildDirectory.dir("demo-files")
 val demoFiles = tasks.register<Sync>("demoFiles") {
     from("src/main/kotlin/rego4k/demo") { exclude("**/*.kt") }
-    from("../site/design-system") {
+    from("../site/content/design-system") {
         include("tokens.css", "assets/**", "fonts/**")
         into("design-system")
     }

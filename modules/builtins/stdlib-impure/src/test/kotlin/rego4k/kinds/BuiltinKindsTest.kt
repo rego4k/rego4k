@@ -13,7 +13,7 @@ import java.io.File
 
 /**
  * The kind of each builtin of OPA's library, against the lists in the section "A builtin is pure, provided or impure"
- * of the page of the builtins on the site (`site/pages/builtins.md`).
+ * of the page of the builtins on the site (`site/content/pages/builtins.md`).
  */
 class BuiltinKindsTest {
     /** The provided builtins of OPA's library. The page names each of them. */
@@ -40,7 +40,7 @@ class BuiltinKindsTest {
 
     /** The list item of the [kind] in the section of the page. */
     private fun pageList(kind: String): String {
-        val section = File("../../../site/pages/builtins.md").readText().substringAfter("## A builtin is pure, provided or impure").substringBefore("\n## ")
+        val section = File("../../../site/content/pages/builtins.md").readText().substringAfter("## A builtin is pure, provided or impure").substringBefore("\n## ")
         return section.substringAfter("- **`Builtin.$kind`**").substringBefore("\n- **").substringBefore("\n\n")
     }
 

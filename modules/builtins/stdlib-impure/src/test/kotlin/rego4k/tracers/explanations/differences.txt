@@ -1,5 +1,5 @@
 # The cases of OPA's conformance suite whose `full` explanation is different from OPA's (see OpaExplanationTest).
-# Each group has its reason. See site/pages/divergences.md.
+# Each group has its reason. See site/content/pages/divergences.md.
 
 # Template strings: OPA's compiler makes a template string a call of `internal.template_string`, with a set
 # comprehension for each placeholder. rego4k evaluates the template string as one term.

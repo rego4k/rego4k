@@ -113,15 +113,15 @@ change, without the caches. The load average was 9 to 34, because other agents u
 
 ## Release
 The workflow `release` (`.github/workflows/release.yml`) releases to Maven Central. See "Publishing" in
-`site/pages/project.md` for the details. To release, do these steps:
+`site/content/pages/project.md` for the details. To release, do these steps:
 1. In GitHub, open Actions > release > Run workflow, and choose `patch`, `minor` or `major`. The workflow increments
    the highest tag `v<major>.<minor>.<patch>`. Without a tag, it gives `0.1.0`.
 2. Wait for the workflow. It runs `check fuzzGate`. Then it builds and signs each module and the BOM with
    `-Pversion=<version>`, and uploads them with `:bom:nmcpPublishAggregationToCentralPortal` as one deployment. If the
    upload succeeds, it pushes the tag `v<version>`.
 3. At https://central.sonatype.com, open "Publish". Examine the deployment, and click "Publish".
-4. Change `site/home/release.md` and "Get started" in `README.md`: they tell that nothing is on Maven Central yet.
-   Change the start of "Publishing" in `site/pages/project.md` and the sentence in `modules/bom/README.md` too. Do this
+4. Change `site/content/home/release.md` and "Get started" in `README.md`: they tell that nothing is on Maven Central yet.
+   Change the start of "Publishing" in `site/content/pages/project.md` and the sentence in `modules/bom/README.md` too. Do this
    only after the first release. The `0.1.0-SNAPSHOT` in `gradle.properties` stays: only the other builds use it.
 
 The secrets of the repository are `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a user token of the Portal),
@@ -171,7 +171,7 @@ Some resolutions have no lock:
   `verification/benchmark` and `verification/fuzz`.
 - The convention plugins are `library` and `published`.
 - `library` applies `published` to each module in `modules`: the Maven publication, the POM and the signing. The
-  module `modules/bom` (`bom`) is the BOM, with a constraint for each module in `modules`. See "Publishing" in `site/pages/project.md`.
+  module `modules/bom` (`bom`) is the BOM, with a constraint for each module in `modules`. See "Publishing" in `site/content/pages/project.md`.
 - `published` also applies the plugin `com.gradleup.nmcp` (nmcp 1.6.2). The BOM applies `com.gradleup.nmcp.aggregation`
   by its ID, because a plugin from the classpath of `published` has no version for a `plugins` block. See "Release".
 - `gradle/libs.versions.toml` holds the versions.
@@ -184,7 +184,7 @@ The modules are:
 - `modules/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
   - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `Builtins.stdlib + Builtin.Pure(...)`.
   - Each builtin is `Builtin.Pure`, `Builtin.Provided` or `Builtin.Impure` (see "A builtin is pure, provided or impure"
-    in `site/pages/builtins.md`). The contexts are in `builtins/contexts/`:
+    in `site/content/pages/builtins.md`). The contexts are in `builtins/contexts/`:
     - A pure builtin gets a `PureBuiltinContext`: only `call` for pure builtins.
     - A provided builtin gets a `ProvidedBuiltinContext`: `time`, `zoneData` (`ZoneData`, the tz database of the JVM),
       `localZone` and `runtime`, and `call` for pure and provided builtins. Each getter records the value in the record
@@ -197,7 +197,7 @@ The modules are:
     `RegoEngine`, with the parts by constructor injection: `Parser()`, `Compiler(types, generative)`, `Evaluator()` and
     `RegoCache.NONE` by default. Each part is an interface with a default from `Companion.invoke` (AGENTS.md, rule 7).
     The `TypeChecker` of the compiler is volatile (`@Rego4kVolatile`, package `optins`). `ReplaceablePartsTest` (in
-    `rego4k-builtins-stdlib-pure`) runs the example of "Hackable, composable, pluggable" (`site/pages/why.md`), and decorates a `Rego` and an `Evaluator`.
+    `rego4k-builtins-stdlib-pure`) runs the example of "Hackable, composable, pluggable" (`site/content/pages/why.md`), and decorates a `Rego` and an `Evaluator`.
     The interface calls do not cost measurable time. An A/B on 2026-12-03 (`benchJvmHotspot`, each third case, 757
     cases, runs B, A, B, A one after the other, at a load of 1 to 4) gave a geometric mean of B/A of 0.933, 0.998, 0.961
     and 1.028. The two runs of A differed by 2.9%, and the two runs of B by 7.0%.
@@ -285,7 +285,7 @@ The modules are:
   - This module holds the conformance tests (`OpaConformanceTest`, `cases/`), the tracer tests, the parser mutations,
     `ShakenBuiltinsConformanceTest` and the tests of the kinds (package `rego4k.kinds`), because its tests have the
     full library (they depend on `rego4k-builtins-stdlib-provided`). `BuiltinKindsTest` checks the provided and the
-    impure builtins against the lists in `site/pages/builtins.md`, and the pure examples.
+    impure builtins against the lists in `site/content/pages/builtins.md`, and the pure examples.
   - `AdversarialOperandsTest` calls each builtin with the operands of `operands/operands.txt`, also of the wrong
     type. A builtin must give a value, be undefined, or give a builtin error. An exception that escapes it fails the
     test. `numbers.range`, `numbers.range_step` and `net.cidr_expand` are not in the test: as in OPA, a large operand
@@ -332,7 +332,7 @@ The modules are:
     reader and writer), `files` (the kinds of file), `bundles` (`Bundle`), and `shaking` (tree shaking) and `hashing` at the top.
   - `Bundle.read` reads a `.tar.gz` or a directory.
   - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
-  - It does not support v0 Rego or delta bundles (see `site/pages/gaps.md`). These cause a `BundleException`.
+  - It does not support v0 Rego or delta bundles (see `site/content/pages/gaps.md`). These cause a `BundleException`.
   - `Bundle.read` rejects a signed bundle. `rego4k-bundles-signing` verifies it.
 - `modules/signing/utils` (`rego4k-signing-utils`): the cryptography that bundle signing and decision signing share: `Jws`,
   `SignatureAlgorithm` (the 13 algorithms of OPA), `Pem` (the PEM keys), `CanonicalJson` and `SigningException`. It uses
@@ -449,7 +449,7 @@ The modules are:
     otherwise. See "Your own bundles" in the README of the demo.
   - `DemoFiles` gives the directory of the files that the demo reads, from the system property `rego4k.demo.files`.
     The task `demoFiles` writes it: the files of `src/main/kotlin/rego4k/demo` and, in `design-system/`, the tokens,
-    the assets and the fonts of `site/design-system`. `run` and the tests read it in the build directory. The
+    the assets and the fonts of `site/content/design-system`. `run` and the tests read it in the build directory. The
     distribution holds it in `files/`, and the image holds it in `/app/files`. The Jib plugin makes the image for the container stack of Heroku, without
     Docker. `just demo-image` builds it. The demo takes its port from `--port`, then from `PORT`. See "The image"
     in the README of the demo.
@@ -468,21 +468,22 @@ The modules are:
   - On 2026-12-03, the WebKit of JavaFX in the devcontainer drew no glyph for the characters U+0070 to U+007F (`p` to
     `z`, `{`, `|`, `}`), in each font, also on a page with no styles. The screenshots of the debugger have the same
     fault. The layout checks still work, but read the text of the screenshots on the Mac.
-- `site` (`:site`, at the top of the repository, not published): the website https://rego4k.dev. See its README.
-  - The pages of `site/pages/` hold the reference: why rego4k, the builtins, signed decisions, the modules, the
+- `site/content` (`:site-content`, below `site` at the top of the repository, not published): the website https://rego4k.dev.
+  See its README, and `site/README.md`.
+  - The pages of `site/content/pages/` hold the reference: why rego4k, the builtins, signed decisions, the modules, the
     divergences from OPA, the gaps, the verification, the build and the publishing. The root `README.md` is short. It
     links to these pages. Change a page, not the README, when the reference changes.
   - A Kotlin generator writes the pages: the home page (`HomePage`, kotlinx.html, with the prose of each band in
     `home/<band>.md`), and the Markdown pages of `pages/` (commonmark-java) in the layout of `Layout`. `Contents` gives
-    the order of the pages. The design system is `site/design-system/`. The styles of the site are `site.css`.
+    the order of the pages. The design system is `site/content/design-system/`. The styles of the site are `site.css`.
   - Each code block of a page that is Kotlin or a Gradle build file shows an example: the lines between
     `// example <name>` and `// example end` in a test of the module. The test compiles and runs it. A Rego block is an
     example or a fragment that `SiteTest` parses. `SiteTest` also checks the `h1` of each page, each link in the site,
     each link to a file of the repository, the `alt` text of each image, and that a page loads nothing from another
     host except Fontshare. `ContrastTest` checks the contrast of the colour tokens. `BrowserTest` loads each page in
-    the headless browser of the debugger at 390, 768 and 1440 px, in both themes. `./gradlew :site:shots` also saves
+    the headless browser of the debugger at 390, 768 and 1440 px, in both themes. `./gradlew :site-content:shots` also saves
     the screenshots to `.scratch/site-shots/`.
-  - `./gradlew :site:site` writes the site to `site/build/site`. `just site` writes it and serves it with
+  - `./gradlew :site-content:site` writes the site to `site/content/build/site`. `just site` writes it and serves it with
     `java -m jdk.httpserver`. The workflow `site` runs the tests of the site, writes the site and publishes the output
     to GitHub Pages. The repository holds no generated HTML.
   - Fonts (owner's decision, 2026-12-03): Cabinet Grotesk and Satoshi load from Fontshare, because their licence (ITF
@@ -663,7 +664,7 @@ The modules are:
   - The margins find large changes only, about 1.6 times slower on a machine with a low load. Before `benchGate` can
     run, `./gradlew benchPrepare` must write the cases to `build/bench/`.
   - Finding (2026-12-01): rego4k on HotSpot took 0.51 to 0.87 of the time of native OPA, not 0.27 as in the last full
-    run ("Performance" in `site/pages/verification.md`). A bisect found commit `4e0921c` ("Exclude the rules that OPA's rule index excludes"): it made
+    run ("Performance" in `site/content/pages/verification.md`). A bisect found commit `4e0921c` ("Exclude the rules that OPA's rule index excludes"): it made
     rego4k 2.5 times slower than its parent. On 2026-12-02, `benchGate` still gave 0.667 after the port of OPA's trie.
   - Fix (2026-12-02): a profile with JFR of the benchmark found these causes. An interleaved A/B (each third case, 757
     cases, 2 passes) measured the gain of each fix as the geometric mean of the ratio of the times:
@@ -706,7 +707,7 @@ The modules are:
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
 - `verification/mutation`: The mutation testing with PIT (`./gradlew pitest`). See "Mutation testing"
-  in `site/pages/verification.md`.
+  in `site/content/pages/verification.md`.
   - PIT mutates the main classes of core and stdlib. It runs the tests of core, stdlib, provided and impure (without the ArchUnit
     tests) and `FuzzGateTest`, the fuzz gate as a JUnit test. The tests of impure read files by a relative path, so the
     `pitest` task runs in the directory of impure.
@@ -751,17 +752,17 @@ The modules are:
     shutdown hook did not help. Now `sh` runs each server of `OpaServer`, and stops it when the standard input of `sh`
     closes (`STOP_WITH_STDIN`). The operating system closes it when the JVM stops in any way, also with `kill -9`.
     On 2026-12-01, the machine had 13 OPA servers from earlier runs with no parent process.
-- `.github/`: The GitHub Actions build. See "The GitHub Actions build" in `site/pages/verification.md`.
+- `.github/`: The GitHub Actions build. See "The GitHub Actions build" in `site/content/pages/verification.md`.
   - `workflows/build.yml`: for each push and pull request, the jobs `check`, `fuzz-gate` and `benchmark` (`benchGate`).
   - `workflows/nightly.yml`: each night, `benchNightly`, `fuzzNightly` and `pitest`.
   - `workflows/opa-latest.yml`: each day, the tests, the fuzz gate and `fuzzNightly` against the latest release of
     OPA, if it is not the pinned version. `scripts/opa-latest-report.py` writes the job summary. See "The latest
-    release of OPA" and "Update the pinned version of OPA" in `site/pages/verification.md`.
+    release of OPA" and "Update the pinned version of OPA" in `site/content/pages/verification.md`.
   - `workflows/demo.yml`: on each push to `main`, the tests of the demo, the image of the demo, and its release on
     Heroku. If the variable `HEROKU_APP` is not set, the job does not run. Its actions have full commit SHAs, because
     the job holds the secret `HEROKU_API_KEY`. See the comments of `.github/workflows/demo.yml`.
-  - `workflows/site.yml`: on a push to `main` that changes the site, the tests of the site, `./gradlew :site:site`, and
-    the deployment of `site/build/site` to GitHub Pages. The owner sets the source "GitHub Actions" and the domain
+  - `workflows/site.yml`: on a push to `main` that changes the site, the tests of the site, `./gradlew :site-content:site`, and
+    the deployment of `site/content/build/site` to GitHub Pages. The owner sets the source "GitHub Actions" and the domain
     `rego4k.dev` in the settings of Pages.
   - `actions/setup` installs JDK 21 and Gradle with its caches. `actions/bench-tools` runs `fetchBenchTools` and keeps
     `.bench-tools` in a cache, with a key from the files that give the versions.
@@ -1341,7 +1342,7 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     form `full` for each case of OPA's suite (about 10 s, in parallel). It renames the vars of the compilers in the order
     of their first use, because the two compilers number them in other ways. On 2026-12-03, 2045 of the 2193 cases
     without an expected error gave the same text. `tracers/explanations/differences.txt` lists the others by reason,
-    and `site/pages/divergences.md` explains them. The test fails if a listed case becomes the same.
+    and `site/content/pages/divergences.md` explains them. The test fails if a listed case becomes the same.
     `TracerTest` has golden traces with the events of rego4k too (`tracers/traces/`).
   - The cost without a tracer: an A/B on 2026-12-03 (`benchJvmHotspot`, each third case, 757 cases, 2 passes, runs B,
     A, B, A at a load of 1 to 3 after the first run) compared `main` at 4b894fee (A) with the branch of OPA's events (B).
@@ -1518,7 +1519,7 @@ different, and if a case in the list is the same.
 
 ## Backlog
 
-The work that is planned, in order. "Ideas to specify" in `site/pages/project.md` has the ideas that need a specification first.
+The work that is planned, in order. "Ideas to specify" in `site/content/pages/project.md` has the ideas that need a specification first.
 
 1. **Done: the capabilities of OPA, as interfaces** (`modules/opa`, see "Layout"). The interfaces follow OPA's APIs, because OPA is the
    reference. `opa/command-line` implements each capability with the `opa` binary. `opa/server` implements the
@@ -1553,7 +1554,7 @@ The work that is planned, in order. "Ideas to specify" in `site/pages/project.md
    (design)":
    - The comparison: `OpaPartialEvaluationTest` runs `opa eval --partial --format json` on its own policies and on each
      case of OPA's suite with `input` unknown. 2168 of 2193 cases and all 10 policies give the same JSON. The site
-     lists the differences in `site/pages/divergences.md`, and `site/pages/why.md` has the data-filtering example.
+     lists the differences in `site/content/pages/divergences.md`, and `site/content/pages/why.md` has the data-filtering example.
    - The builtins: each builtin can take an unknown operand. The evaluator saves the call. OPA's nondeterministic
      builtins are always saved.
    - The unknowns: the application gives refs as text, for example `input.document`, as `opa eval -u` does.

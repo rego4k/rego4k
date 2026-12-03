@@ -41,7 +41,8 @@ dependencyResolutionManagement {
 // Each directory below the root that has a `build.gradle.kts` is a module. `modules` holds the library modules.
 // `verification` holds the modules that check the library. The name of a module is its path below `modules` or
 // `verification`, with `-` between the parts: modules/core -> :core, modules/bundles/signing -> :bundles-signing,
-// verification/benchmark -> :benchmark. `demo` holds the demo of the server, an application: demo -> :demo.
+// verification/benchmark -> :benchmark. `demo` holds the demo of the server, an application: demo -> :demo. `site` holds
+// the website: the name of a module below `site` keeps `site`: site/content -> :site-content, site/examples -> :site-examples.
 // `.claude` holds the git worktrees of agents. They are copies of this build, so Gradle must not search them. `src` holds
 // the sources of a module, not modules.
 val ignored = setOf("build", "gradle", "node_modules", ".git", ".gradle", ".idea", ".kotlin", ".bench-tools", ".claude", "src")
@@ -56,7 +57,8 @@ fun modules(dir: File): List<File> = dir.listFiles().orEmpty().filter { it.isDir
 }
 
 modules(rootDir).forEach { dir ->
-    val name = dir.relativeTo(rootDir).invariantSeparatorsPath.substringAfter('/').replace('/', '-')
+    val path = dir.relativeTo(rootDir).invariantSeparatorsPath
+    val name = (if (path.substringBefore('/') in setOf("modules", "verification")) path.substringAfter('/') else path).replace('/', '-')
     include(name)
     project(":$name").projectDir = dir
 }

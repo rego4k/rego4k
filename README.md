@@ -1,4 +1,4 @@
-# <img src="site/design-system/assets/logo.svg" alt="rego4k" height="56">
+# <img src="site/content/design-system/assets/logo.svg" alt="rego4k" height="56">
 
 [![build](https://github.com/rego4k/rego4k/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/rego4k/rego4k/actions/workflows/build.yml?query=branch%3Amain)
 [![Maven Central](https://img.shields.io/maven-central/v/dev.rego4k/rego4k-core?label=Maven%20Central)](https://central.sonatype.com/namespace/dev.rego4k)
@@ -210,9 +210,9 @@ layer, when it runs, the GitHub Actions build, and how to update the pinned vers
 
 ## Reference
 
-The website has the reference. Its Markdown is in [`site/pages`](site/pages). Change a page in the same commit as the
+The website has the reference. Its Markdown is in [`site/content/pages`](site/content/pages). Change a page in the same commit as the
 code that it describes.
-- [Divergences from OPA](https://rego4k.dev/divergences/) ([`site/pages/divergences.md`](site/pages/divergences.md)):
+- [Divergences from OPA](https://rego4k.dev/divergences/) ([`site/content/pages/divergences.md`](site/content/pages/divergences.md)):
   each case where rego4k gives a different result from OPA on purpose, and the faults of OPA that rego4k does or does
   not copy. The known differences of the fuzz gate have their reasons on this page.
 - [Gaps](https://rego4k.dev/gaps/): the features of OPA that rego4k does not have, on purpose.

@@ -102,7 +102,7 @@ class ServerGuideTest {
             }
         }
         // example end
-        val certificates = File("../modules/signing/verifier/src/test/kotlin/rego4k/signing/verifier/certificates")
+        val certificates = File("../../modules/signing/verifier/src/test/kotlin/rego4k/signing/verifier/certificates")
         val leafKey = certificates.resolve("leaf.key")
         val chain = certificates.resolve("leaf.pem").readText() + certificates.resolve("intermediate.pem").readText()
         // The test certificates are valid from 2026 to 2036.

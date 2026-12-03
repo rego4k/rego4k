@@ -1,5 +1,5 @@
 # Each day: the checks of rego4k against the latest release of OPA. The normal build uses the pinned version
-# (`opaVersion` in gradle.properties), and this workflow does not change it. See "The GitHub Actions build" in site/pages/verification.md.
+# (`opaVersion` in gradle.properties), and this workflow does not change it. See "The GitHub Actions build" in site/content/pages/verification.md.
 name: opa-latest
 
 on:

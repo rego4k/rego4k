@@ -65,9 +65,9 @@ test-rego +args:
 site port="8000":
     #!/usr/bin/env bash
     set -euo pipefail
-    ./gradlew :site:site
+    ./gradlew :site-content:site
     echo "The site: http://localhost:{{port}}"
-    "${JAVA_HOME:+$JAVA_HOME/bin/}java" -m jdk.httpserver -d {{quote(builds / "site/build/site")}} -p {{port}}
+    "${JAVA_HOME:+$JAVA_HOME/bin/}java" -m jdk.httpserver -d {{quote(builds / "site/content/build/site")}} -p {{port}}
 
 # Run all the checks: the tests, the OPA conformance suite and the checks of the code.
 check:

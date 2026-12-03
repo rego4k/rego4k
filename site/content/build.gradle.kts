@@ -1,5 +1,5 @@
 // The website https://rego4k.dev. The generator in `src/main/kotlin` writes the pages from the Markdown in `pages/` and
-// `home/`, with the design system in `design-system/`. `./gradlew :site:site` writes the site to `build/site`, and the
+// `home/`, with the design system in `design-system/`. `./gradlew :site-content:site` writes the site to `build/site`, and the
 // workflow `site` publishes that directory. The tests build the site, and run each example of code that a page shows.
 // The site is not a library, so the build does not publish it.
 
@@ -20,14 +20,14 @@ tasks.register<JavaExec>("site") {
     mainClass.set("rego4k.site.MainKt")
     args(site.get().asFile.absolutePath)
     sources.forEach { (name, dir) -> inputs.dir(dir).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE) }
-    inputs.file("../modules/server/debugger/screenshot.png").withPropertyName("screenshot").withPathSensitivity(PathSensitivity.NONE)
+    inputs.file("../../modules/server/debugger/screenshot.png").withPropertyName("screenshot").withPathSensitivity(PathSensitivity.NONE)
     outputs.dir(site)
 }
 
 // The tests build the site from the same files as the task `site`. The examples are sources of the tests already.
 tasks.test {
     sources.filterKeys { it != "examples" }.forEach { (name, dir) -> inputs.dir(dir).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE) }
-    inputs.file("../modules/server/debugger/screenshot.png").withPropertyName("screenshot").withPathSensitivity(PathSensitivity.NONE)
+    inputs.file("../../modules/server/debugger/screenshot.png").withPropertyName("screenshot").withPathSensitivity(PathSensitivity.NONE)
 }
 
 // The checks of each page in a headless browser (`BrowserTest`), with a screenshot of each page, width and colour scheme

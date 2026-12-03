@@ -143,7 +143,7 @@ At the end, the run prints the status (`complete`, `stopped` or `failed: ...`) a
   again with `./gradlew fuzz -Pseed=<seed> -Pcase=<n>`.
   - If rego4k is wrong, correct it, and add the case to `modules/builtins/stdlib-impure/src/test/kotlin/rego4k/cases/`.
   - If the difference is on purpose (a fault of OPA, or a documented divergence), add it to
-    [Divergences from OPA](../../site/pages/divergences.md) with its reason.
+    [Divergences from OPA](../../site/content/pages/divergences.md) with its reason.
 - A surviving mutant: examine the line in the report of PIT.
   - If a test can find the change, add the test.
   - If the change does not change the behaviour (an equivalent mutant), write it in `HANDOFF.md` with the reason, as

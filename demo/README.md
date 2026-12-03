@@ -244,7 +244,7 @@ the debugger opens with the input as it is on the page.
 ## The look
 
 The demo has the look of https://rego4k.dev: the design system "Workshop" of
-[`site/design-system`](../site/design-system/DESIGN.md). The demo has no copy of it. The task `demoFiles` copies
+[`site/content/design-system`](../site/content/design-system/DESIGN.md). The demo has no copy of it. The task `demoFiles` copies
 `tokens.css`, `assets/` and `fonts/` of the design system into `design-system/` of the files of the demo, and the demo
 serves them at `/design-system/`. Each page loads the tokens, `fonts/fonts.css` (JetBrains Mono, self-hosted) and the CSS
 of Fontshare for Cabinet Grotesk and Satoshi. The favicon is `assets/favicon.svg`. The navigation has the mark of
@@ -280,7 +280,7 @@ bundle), the reload of the server and the watch. `BundleDirectoryTest` and `Insi
 layout and each path that can escape the directory. `OptionsTest` tests the command line.
 
 `DemoTest` also checks that each page loads the tokens and the fonts of the design system, and nothing from another
-host except Fontshare, and that the demo serves the same files as `site/design-system`. `BrowserTest` loads each page in
+host except Fontshare, and that the demo serves the same files as `site/content/design-system`. `BrowserTest` loads each page in
 the headless browser of the debugger at 390 and 1440 px, in both themes: no page scrolls sideways, and no element goes
 past the right edge. `./gradlew :demo:shots` also saves a screenshot of each page to `.scratch/demo-shots/`. Look at
 them after a change of the styles.

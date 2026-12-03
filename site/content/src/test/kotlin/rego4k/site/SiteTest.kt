@@ -56,7 +56,7 @@ class SiteTest {
     fun `each link to a file of the repository names a file or a directory`() {
         val failures = references.flatMap { (page, refs) ->
             refs.filter { it.startsWith(RepositoryLinks.GITHUB_FILES) }
-                .filter { !File("..", it.removePrefix(RepositoryLinks.GITHUB_FILES).substringBefore('#')).exists() }
+                .filter { !File("../..", it.removePrefix(RepositoryLinks.GITHUB_FILES).substringBefore('#')).exists() }
                 .map { "$page: $it" }
         }
         assertEquals(emptyList<String>(), failures)

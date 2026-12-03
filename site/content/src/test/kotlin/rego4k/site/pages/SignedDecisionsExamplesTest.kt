@@ -32,7 +32,7 @@ import java.util.Base64
  * (`pages/decision/v1.md`). The keys and the certificates are the test certificates of `rego4k-signing-verifier`.
  */
 class SignedDecisionsExamplesTest {
-    private val certificates = File("../modules/signing/verifier/src/test/kotlin/rego4k/signing/verifier/certificates")
+    private val certificates = File("../../modules/signing/verifier/src/test/kotlin/rego4k/signing/verifier/certificates")
     private val privateKey = certificates.resolve("leaf.key").readText()
     private val certificateChain = certificates.resolve("leaf.pem").readText() + certificates.resolve("intermediate.pem").readText()
     private val authorityCertificate = certificates.resolve("root.pem").readText()

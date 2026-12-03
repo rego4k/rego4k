@@ -4,7 +4,7 @@
 # with the new version, and uploads them to the Central Portal as one deployment. If the upload succeeds, the job
 # pushes the tag `v<version>`. The Portal validates the deployment, but does not publish it. Examine the deployment at
 # https://central.sonatype.com/publishing/deployments, and then click "Publish". See "Publishing" in
-# site/pages/project.md.
+# site/content/pages/project.md.
 #
 # The job needs four secrets: `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a user token of the Central Portal),
 # `SIGNING_KEY` (an ASCII-armored PGP secret key) and `SIGNING_KEY_PASSWORD` (its password).

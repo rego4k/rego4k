@@ -1,8 +1,8 @@
 # Publishes the website to GitHub Pages at https://rego4k.dev.
 #
-# The module `site` holds the Markdown of the pages, the design system and the generator (see `site/README.md`). The job
-# runs the tests of the site, which run each example of code that a page shows. Then `./gradlew :site:site` writes the
-# site to `site/build/site`, and the job uploads only that directory as a Pages artifact. No branch holds the generated
+# The module `site/content` holds the Markdown of the pages, the design system and the generator (see `site/content/README.md`). The job
+# runs the tests of the site, which run each example of code that a page shows. Then `./gradlew :site-content:site` writes the
+# site to `site/content/build/site`, and the job uploads only that directory as a Pages artifact. No branch holds the generated
 # files. The token can publish to Pages and cannot write to the repository.
 #
 # One-time setup in the repository: Settings > Pages > Source: "GitHub Actions", and Custom domain: rego4k.dev.
@@ -45,11 +45,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Test and write the site
-        run: ./gradlew :site:test :site:site
+        run: ./gradlew :site-content:test :site-content:site
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: site/build/site
+          path: site/content/build/site
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

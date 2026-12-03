@@ -124,7 +124,7 @@ If a secret is missing, the job fails before the checks. To release, do these st
    the run gives the version.
 3. In the Central Portal, open "Publish" (the deployments). Examine the files and the checks of the new deployment.
 4. Click "Publish". The files are on Maven Central after approximately 10 to 30 minutes.
-5. Change the text that tells that nothing is on Maven Central: `site/home/release.md`, "Get started" in the root
+5. Change the text that tells that nothing is on Maven Central: `site/content/home/release.md`, "Get started" in the root
    `README.md`, `modules/bom/README.md` and the start of this section. Give the real version. Do this only after the
    first release.
 

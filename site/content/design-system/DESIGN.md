@@ -54,7 +54,7 @@ and confident: solid blocks, a large radius and no decoration that moves.
   `cdn.fontshare.com`. Do not put their files in the repository or in the built site: the ITF Free Font License
   forbids their distribution through a public repository. Load JetBrains Mono from `fonts/fonts.css`. Its licence (SIL
   OFL 1.1) is `fonts/jetbrains-mono-OFL.txt`, and it must stay next to the font files. A page loads nothing else from
-  another host. The tests of the site (`site/`) check this.
+  another host. The tests of the site (`site/content/`) check this.
 - An SVG in an `<img>` cannot load a web font, so the wordmark in `logo.svg` is outlines of Cabinet Grotesk Extrabold (23 px, letter spacing -0.5), not text. To change the word, make the outlines again from the font, with the same size and spacing.
 
 ## Change log
