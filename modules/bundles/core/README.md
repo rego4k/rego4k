@@ -8,6 +8,7 @@
 - `Bundle.write` writes a bundle as a deterministic `.tar.gz` file.
 - `Bundle.shake` does tree shaking. It makes a bundle with only the rules and the data that an entrypoint can reach.
   It also lists the builtins that the shaken bundle needs. See [Tree shaking](#tree-shaking).
+- `Bundle.shakeDryRun` shows what `Bundle.shake` does to each file, without a change to the bundle. See [A dry run](#a-dry-run).
 - `Bundle.hash` gives the SHA-256 hash of the contents of a bundle, with or without the `revision` of the manifest.
 - If the `Rego` has a `RegoCache`, `Bundle.compile` compiles the same modules only one time. The key of a bundle is the
   key of its modules, not `Bundle.hash`. See the [core README](../../core/README.md#the-key). `Bundle.compile` checks the
@@ -59,6 +60,31 @@ The list has these builtins:
 The list is for the entrypoints. If a query calls a builtin itself, for example `count(data.authz.deny)`, add that builtin.
 A test in `rego4k-builtins-stdlib-impure` (`ShakenBuiltinsConformanceTest`) shakes each case of OPA's conformance suite, and
 compares the results with all the builtins and with only the listed builtins.
+
+### A dry run
+
+`Bundle.shakeDryRun` gives a `DryRun`: for each module and each data file, the lines that the shaken bundle keeps,
+deletes and adds, and its shaken text. A file that the shaken bundle does not have is removed, and each of its lines is
+deleted. The `DryRun` also has the builtins of the shaken bundle, and the numbers of the kept, deleted and added lines and
+of the kept and removed files. `Bundle.entrypoints` lists the paths of the packages and the rules of a bundle, in the
+form that `Bundle.shake` accepts.
+
+```kotlin
+val dryRun = bundle.shakeDryRun(rego, "authz/allow")
+for (file in dryRun.files) println("${file.path}: ${file.deletedLines} lines deleted" + if (file.removed) ", removed" else "")
+```
+
+The shaken text is not always the original text with some lines deleted:
+- A shaken module has a blank line between its parts: the `package` declaration, the imports and each kept rule.
+- A `# METADATA` block in the body of a removed rule moves to the rule that it belongs to.
+- A shaken JSON data file keeps the text of each kept value, but writes again the objects above them.
+- A shaken YAML data file is new YAML text.
+
+Thus the dry run compares the two texts line by line, as `diff` does. The kept lines are a longest sequence of lines that
+the two texts have in common. Each other line of the original is deleted, and each other line of the shaken text is added.
+The kept and the deleted lines give the original text, and the kept and the added lines give the shaken text. For
+example, a file `roles/data.json` has the line `{"admins": ["alice"], "auditors": ["bob"]}`, and only `data.roles.admins` is
+reachable. Then the dry run deletes that line, and adds the three lines of the new object.
 
 ### Wasm modules
 

@@ -178,7 +178,8 @@ rego4k.httpsend             `Builtins.httpSend`: the `http.send` builtin on an `
 rego4k.bundles              `Bundle`: the modules, the data files and the manifest of one deployment
 ├── shaking                 `Bundle.shake`: a bundle with only the rules and the data that the entrypoints reach
 │   ├── modules             The source text of a module with only the kept rules and their `# METADATA` blocks
-│   └── datafiles           A data file with only the kept data, as JSON or YAML
+│   ├── datafiles           A data file with only the kept data, as JSON or YAML
+│   └── dryruns             `Bundle.shakeDryRun`: the lines of each file that tree shaking keeps, deletes and adds
 ├── hashing                 `Bundle.hash`: the SHA-256 hash of the files of a bundle
 ├── files                   The files of a bundle: data files, the manifest, the roots and `policy.wasm`
 ├── archives                The stored form of a bundle: a `.tar.gz` file or a directory
