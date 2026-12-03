@@ -170,7 +170,7 @@ private class EvalVirtualPartial(
                 }
                 val name = if (ruleRef.size == 1 || (ruleRef.size == 2 && rule.kind == RuleKind.SINGLE)) (ruleRef[0] as Var).name else null
                 if (!e.s.inlining.shallow) {
-                    body = CopyPropagator(headVars(ruleRef, null, key, value), e.s::arity, ensureNonEmptyBody = true).apply(body)
+                    body = CopyPropagator(headVars(ruleRef, null, key, value), e.s.arity, ensureNonEmptyBody = true).apply(body)
                 }
                 e.s.support.insertByPkg(pkg, SupportRule(name, ruleRef, null, key, value, body, rule.isDefault))
                 e.s.saveStack.pushQuery(current)
@@ -289,7 +289,7 @@ private class EvalVirtualComplete(
                 var body = SaveStack.plug(current, e.caller.bindings)
                 val value = child.bindings.plugNamespaced(rule.value!!, e.caller.bindings)
                 if (!e.s.inlining.shallow) {
-                    body = CopyPropagator(headVars(ruleRef, null, null, value), e.s::arity, ensureNonEmptyBody = true).apply(body)
+                    body = CopyPropagator(headVars(ruleRef, null, null, value), e.s.arity, ensureNonEmptyBody = true).apply(body)
                 }
                 val name = if (ruleRef.size == 1) (ruleRef[0] as Var).name else null
                 e.s.support.insertByPkg(pkg, SupportRule(name, ruleRef, null, null, value, body, rule.isDefault))

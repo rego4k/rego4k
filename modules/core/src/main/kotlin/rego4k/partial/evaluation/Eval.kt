@@ -40,13 +40,14 @@ typealias Iter = () -> Unit
 typealias EvalIter = (Eval) -> Unit
 
 /**
- * The state that the queries of one partial evaluation share: the rule [tree], the base [data], the builtins, the
- * unknowns ([saveSet]), the saved expressions ([saveStack]), the [support] rules and the [inlining] control.
+ * The state that the queries of one partial evaluation share: the rule [tree], the base [data], the builtins and the
+ * [arity] of each function and builtin, * unknowns ([saveSet]), the saved expressions ([saveStack]), the [support] rules and the [inlining] control.
  */
 class Shared(
     val tree: OpaNode,
     val data: Value,
     val builtins: Builtins,
+    val arity: (String) -> Int?,
     val builtinContext: BuiltinContext,
     val strict: Boolean,
     val saveSet: SaveSet,
@@ -77,14 +78,6 @@ class Shared(
     /** True if a `with` modifier replaces a document at [ref] or above it. */
     fun prefixed(ref: List<Term>): Boolean = targets.any { frame -> frame.any { t -> t.size <= ref.size && t.indices.all { t[it] == ref[it] } } }
 
-    /** The arity of the function or builtin [name], or null for no function. */
-    fun arity(name: String): Int? = builtins[name]?.arity ?: node(name)?.all?.firstOrNull()?.args?.size
-
-    /** The node of the rules of the dotted [name] (`data.a.f`), or null. */
-    private fun node(name: String): OpaNode? {
-        if (!name.startsWith("data.")) return null
-        return name.removePrefix("data.").split('.').fold(tree as OpaNode?) { n, k -> n?.child(Str(k)) }
-    }
 
     companion object {
         /** The namespace of the support rules: `data.partial`. */

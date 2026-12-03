@@ -22,7 +22,10 @@ import rego4k.ast.terms.SetCompr
 import rego4k.ast.terms.SetTerm
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
+import rego4k.ast.terms.TemplateString
+import rego4k.compiler.TEMPLATE_STRING
 import rego4k.evaluator.rules.indexes.OpaRewrites
+import rego4k.partial.terms.transform
 import rego4k.partial.terms.arrayOf
 import rego4k.partial.terms.objectOf
 import rego4k.partial.terms.setOf
@@ -90,7 +93,33 @@ class OpaForm(private val rewrites: OpaRewrites, private val renames: OpaNames.R
         val MOVED = Regex("""^\$(term|d|e|domain)\d+$""")
     }
 
-    fun body(body: Body): Body = rewrites.body(body).map(::expr)
+    fun body(body: Body): Body = rewrites.body(templates(body)).map(::expr)
+
+    /** [body] with each template string as OPA's call. A body without a template string stays the same body, for the rewrites. */
+    private fun templates(body: Body): Body {
+        var found = false
+        transform(body) { t -> if (t is TemplateString) t.also { found = true } else null }
+        return if (found) transform(body, ::templateCall) else body
+    }
+
+    /**
+     * The call of OPA's compiler for the template string [t]: `internal.template_string` with an array of the texts and
+     * the placeholders. A constant stays. Each other placeholder is a set: a set comprehension of the compiler (or its
+     * moved var), or a set of one term. The
+     * rewrites move the call into an expression of its own.
+     */
+    private fun templateCall(t: Term): Term? {
+        if (t !is TemplateString || t.parts.any { it is Expr }) return null
+        val parts = t.parts.map { part ->
+            when (part) {
+                is String -> Scalar(Str(part))
+                is SetCompr, is SetTerm, is Scalar -> part
+                is Var -> if (MOVED.matches(part.name)) part else SetTerm(listOf(part))
+                else -> SetTerm(listOf(part as Term))
+            }
+        }
+        return Call(TEMPLATE_STRING, listOf(ArrayTerm(parts)), t.location)
+    }
 
     fun expr(e: Expr): Expr {
         val kind = when (val k = e.kind) {

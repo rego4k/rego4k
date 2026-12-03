@@ -18,6 +18,13 @@ import rego4k.partial.saves.SupportRule
 import rego4k.partial.terms.terms
 import rego4k.partial.terms.termVars
 import rego4k.partial.terms.valueOf
+import rego4k.compiler.TEMPLATE_STRING
+import rego4k.values.Arr
+import rego4k.values.Bool
+import rego4k.values.Null
+import rego4k.values.Num
+import rego4k.values.RegoText
+import rego4k.values.SetV
 import rego4k.values.Str
 import rego4k.values.Value
 
@@ -49,9 +56,36 @@ fun Eval.evalCall(terms: List<Term>, iter: Iter) {
         return EvalFunc(this, terms, node).eval(iter)
     }
     val name = refToName(op)
+    if (name == TEMPLATE_STRING_NAME) {
+        if (unknownExpr(expr, bindings)) return saveCall(1, terms, iter)
+        return evalTemplateString(terms.drop(1), iter)
+    }
     val builtin = s.builtins[name] ?: throw RegoException(RegoException.TYPE, "undefined function $name", expr.location)
     if (unknownExpr(expr, bindings)) return saveCall(builtin.arity, terms, iter)
     evalBuiltin(builtin, terms.drop(1), iter)
+}
+
+/** The name of the function that OPA's compiler makes of a template string. */
+val TEMPLATE_STRING_NAME = refToName(TEMPLATE_STRING)
+
+/**
+ * Evaluates the call of a template string (OPA's `builtinTemplateString`): a string is its text, a number, a boolean
+ * and null are their Rego text, and a set of a placeholder gives the text of its element, or `<undefined>` if it is
+ * empty. A placeholder with more than one value is a conflict.
+ */
+private fun Eval.evalTemplateString(args: List<Term>, iter: Iter) {
+    val parts = (valueOf(bindings.plug(args[0])) as? Arr)?.items ?: return
+    val texts = parts.map { part ->
+        when (part) {
+            is Str -> listOf(part.value)
+            is Num, is Bool, is Null -> listOf(RegoText.format(part))
+            is SetV -> if (part.isEmpty()) listOf("<undefined>") else part.map { if (it is Str) it.value else RegoText.format(it) }
+            else -> throw RegoException(RegoException.INTERNAL, "illegal argument type: ${part.typeName}", expr.location)
+        }
+    }
+    if (texts.any { it.size > 1 }) throw RegoException(RegoException.CONFLICT, "template-strings must not produce multiple outputs", expr.location)
+    val text = Scalar(Str(texts.joinToString("") { it.single() }))
+    if (args.size == 1) iter() else unify(args[1], text, iter)
 }
 
 /** The call [terms] of a function that a `with` modifier replaces with the value [mock]. */

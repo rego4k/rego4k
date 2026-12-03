@@ -47,7 +47,7 @@ private fun Eval.evalNotPartial(iter: EvalIter) {
     val e = expr
     val child = closure(listOf((e.kind as Not).expr))
     val unknowns = s.saveSet.vars(caller.bindings)
-    val cp = if (s.inlining.shallow) null else CopyPropagator(unknowns, s::arity, ensureNonEmptyBody = true)
+    val cp = if (s.inlining.shallow) null else CopyPropagator(unknowns, s.arity, ensureNonEmptyBody = true)
     val saved = ArrayList<Body>()
     s.saveStack.pushQuery(emptyList())
     try {

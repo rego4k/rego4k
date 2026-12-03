@@ -13,6 +13,7 @@ import rego4k.compiler.compiled.CompiledQuery
 import rego4k.partial.bindings.Bindings
 import rego4k.partial.copypropagation.CopyPropagator
 import rego4k.partial.evaluation.Eval
+import rego4k.partial.evaluation.TEMPLATE_STRING_NAME
 import rego4k.partial.evaluation.Shared
 import rego4k.partial.evaluation.eq
 import rego4k.partial.forms.OpaForm
@@ -46,15 +47,15 @@ class PartialEvaluator(
 
     private fun run(query: CompiledQuery, input: Value?, data: Value, unknowns: List<Ref>): PartialResult {
         val names = OpaNames("__localq", query.body.flatMapTo(HashSet()) { e -> exprVars(e).map { it.name } })
-        val arity = { name: String -> policy.functionArity(name) ?: builtins[name]?.arity }
+        val arity = { name: String -> policy.functionArity(name) ?: builtins[name]?.arity ?: (if (name == TEMPLATE_STRING_NAME) 1 else null) }
         val body = OpaForm(OpaRewrites(module = true, nested = true), names.renames(listOf(query.body)), arity).body(query.body)
         val bindings = Bindings(0)
-        val shared = Shared(OpaNode.of(policy, arity), data, builtins, builtinContext, strict, SaveSet(unknowns, bindings), InliningControl(shallow = false))
+        val shared = Shared(OpaNode.of(policy, arity), data, builtins, arity, builtinContext, strict, SaveSet(unknowns, bindings), InliningControl(shallow = false))
         val root = Eval(shared, body, shared.queryId(), bindings, input?.let(::Scalar), null, null)
         val livevars = LinkedHashSet<Var>()
         unknowns.forEach { (it.head as? Var)?.let(livevars::add) }
         body.forEach { e -> exprVars(e).filterTo(livevars) { !it.name.startsWith("__local") } }
-        val propagator = CopyPropagator(livevars, shared::arity)
+        val propagator = CopyPropagator(livevars, shared.arity)
         val queries = ArrayList<Body>()
         root.run { e ->
             val saved = shared.saveStack.peek().map { it.plug(e.bindings) }
