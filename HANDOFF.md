@@ -73,7 +73,8 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 - These tasks are not done:
   - The parser4k upstream branches. See the list at the end of this file.
   - The README and the docs.
-  - Publication of the library.
+  - The first release to Maven Central. The build and the workflow `release` are ready (see "Release" below). The
+    owner must push the tag `v0.1.0` and publish the deployment in the Central Portal.
 
 ## The build caches
 `gradle.properties` turns on the build cache and the configuration cache.
@@ -93,6 +94,8 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   `pitest`, Gradle does not use the configuration cache.
 - The tasks of Jib 3.5.5 (`:demo:jib`, `jibBuildTar`, `jibDockerBuild`) keep the project, so they are not compatible
   with the configuration cache. With one of them, Gradle does not use the configuration cache. `check` does not use them.
+- The tasks of nmcp 1.6.2 are compatible with the configuration cache. The tasks that publish to the directory of nmcp
+  always run.
 - `benchJvm` and `wasmProbe` are `GraalJavaExec` tasks. They find the GraalVM JDK when they run, because
   `fetchBenchTools` can install it in the same build.
 
@@ -107,6 +110,28 @@ change, without the caches. The load average was 9 to 34, because other agents u
 | `assemble testClasses`, one line changed in `core` | 1.5 s | 2.2 s | |
 | `:debugger:run` until the server answers | 1.3 s | 1.2 s to 1.6 s | |
 | `check fuzzGate`, no change | 1.5 s to 3.5 s | 1.8 s | 90.7 s (103 tasks ran) |
+
+## Release
+The workflow `release` (`.github/workflows/release.yml`) releases to Maven Central. See "Publishing" in
+`site/pages/project.md` for the details. To release, do these steps:
+1. Push a tag `v<version>`, for example `git tag v0.1.0` and `git push origin v0.1.0`.
+2. Wait for the workflow. It runs `check fuzzGate`. Then it builds and signs each module and the BOM with
+   `-Pversion=0.1.0`, and uploads them with `:bom:nmcpPublishAggregationToCentralPortal` as one deployment.
+3. At https://central.sonatype.com, open "Publish". Examine the deployment, and click "Publish".
+4. Change `site/home/release.md` and "Get started" in `README.md`: they tell that nothing is on Maven Central yet.
+   Change the start of "Publishing" in `site/pages/project.md` and the sentence in `modules/bom/README.md` too.
+5. Change `version` in `gradle.properties` to the next version, for example `0.2.0-SNAPSHOT`.
+
+The secrets of the repository are `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a user token of the Portal),
+`SIGNING_KEY` (the ASCII-armored PGP secret key) and `SIGNING_KEY_PASSWORD`. If a secret is missing, the job fails
+before the checks. The build reads the token from the environment, and the signing key from the Gradle properties
+`signingInMemoryKey` and `signingInMemoryKeyPassword`. A normal build needs none of them.
+
+`./gradlew :bom:nmcpZipAggregation -Pversion=0.1.0` writes the deployment as `nmcp/zip/aggregation.zip` in the build
+directory of the BOM, without an upload. On 2026-12-03, it held a jar, a sources jar, a Javadoc jar, a POM and a module
+file for each of the 33 modules, and a POM and a module file for the BOM: 835 files. Each file had an `.asc`
+signature that `gpg --verify` accepted, with a test key, and the checksums `.md5`, `.sha1` and `.sha512`. Each POM had
+the group `dev.rego4k` and the version `0.1.0`.
 
 ## Commands
 The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-image`, `just demo-debugger`, `just server
@@ -145,6 +170,8 @@ Some resolutions have no lock:
 - The convention plugins are `library` and `published`.
 - `library` applies `published` to each module in `modules`: the Maven publication, the POM and the signing. The
   module `modules/bom` (`bom`) is the BOM, with a constraint for each module in `modules`. See "Publishing" in `site/pages/project.md`.
+- `published` also applies the plugin `com.gradleup.nmcp` (nmcp 1.6.2). The BOM applies `com.gradleup.nmcp.aggregation`
+  by its ID, because a plugin from the classpath of `published` has no version for a `plugins` block. See "Release".
 - `gradle/libs.versions.toml` holds the versions.
 - The task classes are in `gradle/plugins/src/main/kotlin/rego4k/gradle`: `checks`, `conformance`, `bench`, `fuzz`,
   `signer` and `publishing`. `arguments` holds `DirectoryArgument`, which gives a test or an application an input

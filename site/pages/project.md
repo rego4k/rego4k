@@ -67,7 +67,7 @@ just bench             # the benchmark
 
 ## Publishing
 
-Nothing publishes today. The build can make the Maven artifacts, but it has no repository to upload them to.
+Nothing is on Maven Central yet. The first release will put the modules there.
 
 Each module in `modules` has the coordinates `dev.rego4k:rego4k-<module>:<version>`. The demo (`demo/`) is an
 application, not a library, so it is not published. `gradle.properties` holds
@@ -87,17 +87,44 @@ ASCII-armored PGP secret key. `signingInMemoryKeyPassword` is the password of th
 environment variables `ORG_GRADLE_PROJECT_signingInMemoryKey` and `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword`.
 Without a key, the build does not sign.
 
-Use the Central Portal (`central.sonatype.com`). Do not use OSSRH: Sonatype stopped OSSRH on 30 June 2025, and the
-Central Portal replaced it. To publish to Maven Central, do these steps:
-1. Sign in to the Central Portal and add the namespace `dev.rego4k`. The Portal gives a verification key. Add it as a
-   DNS TXT record of the domain `rego4k.dev`, so that the Portal can verify the namespace. Then remove the record.
-2. Make a user token in the Portal. Keep its user name and its password as secrets of the CI.
-3. Make a PGP key. Send its public key to `keys.openpgp.org`, because Maven Central verifies the signatures with it.
-   Keep the secret key and its password as the secrets `ORG_GRADLE_PROJECT_signingInMemoryKey` and
-   `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword`.
-4. Add an upload to the Central Portal to the plugin `published`, for example with the Gradle plugin
-   `com.gradleup.nmcp`. Give it the user token.
-5. Set `version` to a release version, without `-SNAPSHOT`. Then run the upload, and publish the deployment in the Portal.
+### The upload to the Central Portal
+
+The Gradle plugin [nmcp](https://github.com/GradleUp/nmcp) uploads the modules to the Central Portal
+(`central.sonatype.com`) with its Publisher API. `published` applies `com.gradleup.nmcp` to each module and to the BOM.
+The BOM applies `com.gradleup.nmcp.aggregation`. It collects the BOM and each module that it names into one deployment:
+- `./gradlew :bom:nmcpZipAggregation` writes the deployment to `nmcp/zip/aggregation.zip` in the build directory
+  of the BOM. It does not upload it.
+- `./gradlew :bom:nmcpPublishAggregationToCentralPortal` uploads the deployment. It reads the user token of the
+  Portal from the environment variables `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD`. The other tasks need
+  no token.
+
+The Portal validates the deployment, but it does not publish it (`USER_MANAGED`). A person examines the deployment
+in the Portal and publishes it. If nobody publishes a deployment, a person can drop it in the Portal.
+
+### The version of a release
+
+`gradle.properties` holds the next version with `-SNAPSHOT`, for example `0.1.0-SNAPSHOT`. A release gives the
+version on the command line, for example `-Pversion=0.1.0`. The workflow `release` gets the version from the tag:
+`v0.1.0` gives `0.1.0`.
+
+### Release
+
+The workflow `release` (`.github/workflows/release.yml`) runs on a pushed tag `v<version>`. It also runs by hand with a
+version. It runs `./gradlew check fuzzGate`. Then it builds, signs and uploads the modules with the version of the tag.
+It needs these secrets of the repository:
+- `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD`: a user token of the Central Portal.
+- `SIGNING_KEY`: the ASCII-armored PGP secret key. Its public key is on `keys.openpgp.org`, because Maven Central
+  verifies the signatures with it.
+- `SIGNING_KEY_PASSWORD`: the password of the key.
+
+If a secret is missing, the job fails before the checks. To release, do these steps:
+1. Push a tag with the version, for example `git tag v0.1.0` and `git push origin v0.1.0`.
+2. Wait for the workflow `release`. The upload task waits until the Portal validates the deployment.
+3. In the Central Portal, open "Publish" (the deployments). Examine the files and the checks of the new deployment.
+4. Click "Publish". The files are on Maven Central after approximately 10 to 30 minutes.
+5. Change the text that tells that nothing is on Maven Central: `site/home/release.md`, "Get started" in the root
+   `README.md`, `modules/bom/README.md` and the start of this section. Give the real version.
+6. Change `version` in `gradle.properties` to the next version, for example `0.2.0-SNAPSHOT`.
 
 ## Licence
 
