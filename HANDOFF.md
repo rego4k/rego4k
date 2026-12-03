@@ -476,19 +476,19 @@ The modules are:
   - A Kotlin generator writes the pages: the home page (`HomePage`, kotlinx.html, with the prose of each band in
     `home/<band>.md`), and the Markdown pages of `pages/` (commonmark-java) in the layout of `Layout`. `Contents` gives
     the order of the pages. The design system is `site/content/design-system/`. The styles of the site are `site.css`.
-  - Each code block of a page that is Kotlin or a Gradle build file shows an example: the lines between
-    `// example <name>` and `// example end` in a test of the module, or in a program of `site/examples`
-    (`:site-examples`). A test compiles and runs it. `site/examples` holds the complete programs of the guides, with
-    their imports and their policy files. Each guide links to its program on GitHub. The examples of the home page and
-    of the reference pages are still in the tests of `site/content`.
-  - The docs (`/docs/`, `pages/docs/`) are the technical reference, with their own sidebar (`Contents.docs`). Each
-    block of Kotlin or Rego of the docs is a part of a program of `site/examples` (`rego4k.examples.docs.*`). A test of
-    the site fails for a block of the docs that is not. Below each example, a link goes to its lines on GitHub.
+  - Each code block of a page that is Kotlin, Rego or a Gradle build file shows an example: the lines between
+    `// example <name>` and `// example end` (`#` in Rego). The example of a Kotlin or a Rego block is in a program or
+    a test of `site/examples` (`:site-examples`), with one package for each page, for example `rego4k.examples.home`,
+    `rego4k.examples.why` and `rego4k.examples.docs.engine`. A test of the package runs it and checks the result that
+    the page states. Below each example, a link goes to its lines on GitHub. The build files are examples of
+    `BuildFilesTest` in `site/content`.
+  - `SiteTest` fails for a block of Kotlin or Rego on any page, the home page included, that does not come from
+    `site/examples`. Only a block of `sh`, `json` or `text` can hold its own text.
+  - The docs (`/docs/`, `pages/docs/`) are the technical reference, with their own sidebar (`Contents.docs`).
   - The screenshots of the site are not in the repository. The task `:demo:screenshots` takes them with Playwright and
     Chromium on each build of the site, and the task `site` copies them into `images/`. The workflow `site` installs
     Chromium (`:demo:installChromium`) and gives `-PrequireScreenshots`. In the devcontainer, the firewall blocks the
-    hosts of the browsers, so the task prints why and takes no screenshot. A Rego block is an
-    example or a fragment that `SiteTest` parses. `SiteTest` also checks the `h1` of each page, each link in the site,
+    hosts of the browsers, so the task prints why and takes no screenshot. `SiteTest` also checks the `h1` of each page, each link in the site,
     each link to a file of the repository, the `alt` text of each image, and that a page loads nothing from another
     host except Fontshare. `ContrastTest` checks the contrast of the colour tokens. `BrowserTest` loads each page in
     the headless browser of the debugger at 390, 768 and 1440 px, in both themes. `./gradlew :site-content:shots` also saves
