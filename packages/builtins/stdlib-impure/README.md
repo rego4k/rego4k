@@ -24,7 +24,7 @@ val rego = Rego(Builtins.stdlib + Builtins.impure)                              
 val full = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)   // OPA's full library
 ```
 
-For `http.send` on an http4k `HttpHandler`, add `Builtins.httpSend(handler)` of [`rego4k-builtins-http4k-http-send`](../http4k-http-send/README.md)
+For `http.send` on an http4k `HttpHandler`, add `Builtins.httpSend(handler)` of [`rego4k-builtins-http4k-send`](../http4k-send/README.md)
 after `Builtins.impure`.
 
 ## Why it is a separate module

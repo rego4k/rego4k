@@ -15,7 +15,7 @@ The modules divide the library by the kind of each builtin and by its dependenci
   without YAML does not get the dependency.
 - [`re2`](re2/README.md): the regex builtins with the RE2 engine (`Builtins.re2`), which give OPA's regex behaviour.
   Separate, because `Builtins.stdlib` uses `java.util.regex`, which needs no dependency.
-- [`http4k-http-send`](http4k-http-send/README.md): an `http.send` builtin that sends each request to an http4k
+- [`http4k-send`](http4k-send/README.md): an `http.send` builtin that sends each request to an http4k
   `HttpHandler` (`Builtins.httpSend(handler)`). Separate, so that an application without http4k does not get the
   dependency.
 

@@ -13,7 +13,7 @@ dependencies {
     implementation(project(":builtins-stdlib-impure"))
     implementation(project(":builtins-yaml"))
 
-    testImplementation(project(":builtins-http4k-http-send"))
+    testImplementation(project(":builtins-http4k-send"))
     testImplementation(project(":server-policies"))
     testImplementation(libs.http4k.testing.webdriver.datastar)
     testImplementation(libs.archunit)

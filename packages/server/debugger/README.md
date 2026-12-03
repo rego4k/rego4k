@@ -264,5 +264,5 @@ to approve it.
   [`rego4k-builtins-stdlib-provided`](../../builtins/stdlib-provided/README.md),
   [`rego4k-builtins-stdlib-impure`](../../builtins/stdlib-impure/README.md) and
   [`rego4k-builtins-yaml`](../../builtins/yaml/README.md).
-- For the tests only: okeydoke, [`rego4k-server-policies`](../policies/README.md), [`rego4k-builtins-http4k-http-send`](../../builtins/http4k-http-send/README.md),
+- For the tests only: okeydoke, [`rego4k-server-policies`](../policies/README.md), [`rego4k-builtins-http4k-send`](../../builtins/http4k-send/README.md),
   `http4k-testing-webdriver-datastar`, GraalJS, `snakeyaml-engine`, and JavaFX with Monocle for the headless browser.

@@ -153,7 +153,7 @@ rego4k.yaml                 `Builtins.yaml`: `yaml.unmarshal`, `yaml.marshal` an
 rego4k.re2                  `Builtins.re2`: the regex builtins with re2j, and the limits of Go's regex parser
 ```
 
-[`builtins/http4k-http-send`](builtins/http4k-http-send/README.md): `http.send` on an http4k `HttpHandler`.
+[`builtins/http4k-send`](builtins/http4k-send/README.md): `http.send` on an http4k `HttpHandler`.
 ```text
 rego4k.httpsend             `Builtins.httpSend`: the `http.send` builtin on an `HttpHandler`
 ├── exchanges               `http.send` as OPA does it: the request, retries, redirects, the cache and errors

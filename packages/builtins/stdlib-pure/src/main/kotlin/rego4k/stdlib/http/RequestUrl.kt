@@ -7,7 +7,7 @@ import java.util.Base64
 
 /**
  * The URL of a request of `http.send`, as Go's `http.NewRequest` reads it with `url.Parse`. It is public, because the
- * `http.send` builtins of `rego4k-builtins-stdlib-impure` and `rego4k-builtins-http4k-http-send` use it.
+ * `http.send` builtins of `rego4k-builtins-stdlib-impure` and `rego4k-builtins-http4k-send` use it.
  */
 class RequestUrl private constructor(url: GoUrl.Url) {
     init {

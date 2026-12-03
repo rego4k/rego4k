@@ -68,9 +68,9 @@ minimum, so that it causes few alerts:
     uses Go's RE2, so re2j gives OPA's regex syntax and results, and a time that grows linearly with the input.
     Without it, `Builtins.stdlib` uses `java.util.regex`, which differs from RE2 (see
     [Regex with `java.util.regex`](#regex-with-javautilregex)).
-  - `rego4k-http4k-json`, `rego4k-builtins-http4k-http-send`, `rego4k-server-policies` and `rego4k-server-debugger`:
+  - `rego4k-http4k-json`, `rego4k-builtins-http4k-send`, `rego4k-server-policies` and `rego4k-server-debugger`:
     [http4k](https://www.http4k.org), an HTTP toolkit for Kotlin. `rego4k-http4k-json` converts the JSON of http4k to
-    values. `rego4k-builtins-http4k-http-send` sends `http.send` to an `HttpHandler`. The decision server and the debugger are web servers. We chose http4k because it has few dependencies and a very good
+    values. `rego4k-builtins-http4k-send` sends `http.send` to an `HttpHandler`. The decision server and the debugger are web servers. We chose http4k because it has few dependencies and a very good
     record of CVEs.
   - `rego4k-server-policies` and `rego4k-server-debugger` also use `http4k-api-openapi` (the typed routes and their OpenAPI
     description) and `http4k-format-kondor-json` (the JSON of that description). They bring only small modules of
@@ -141,7 +141,7 @@ The plain Data API of the server gives them with `provided=true`.
 
 ### `http.send` in memory
 
-[`rego4k-builtins-http4k-http-send`](packages/builtins/http4k-http-send/README.md) sends each request to an http4k `HttpHandler`. A test gives an in-memory
+[`rego4k-builtins-http4k-send`](packages/builtins/http4k-send/README.md) sends each request to an http4k `HttpHandler`. A test gives an in-memory
 handler, and production gives a client with its own filters.
 
 ### Deterministic bundles
@@ -164,7 +164,7 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`packages/builtins/stdlib-impure`](packages/builtins/stdlib-impure/README.md) | `rego4k-builtins-stdlib-impure` | The impure builtins of OPA's standard library: `Builtins.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122` and the `ES*` and `PS*` signatures of a JWT. |
 | [`packages/builtins/yaml`](packages/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
 | [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
-| [`packages/builtins/http4k-http-send`](packages/builtins/http4k-http-send/README.md) | `rego4k-builtins-http4k-http-send` | `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`, with the results of OPA. |
+| [`packages/builtins/http4k-send`](packages/builtins/http4k-send/README.md) | `rego4k-builtins-http4k-send` | `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`, with the results of OPA. |
 | [`packages/http4k-json`](packages/http4k-json/README.md) | `rego4k-http4k-json` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
 | [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
 | [`packages/signing/utils`](packages/signing/utils/README.md) | `rego4k-signing-utils` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing and decision signing use them. |
@@ -435,7 +435,7 @@ the same option (`ProcessAnnotation`). The annotations have no other effect in r
 
 ### `http.send` can run on an http4k `HttpHandler`
 
-The `http.send` of `Builtins.impure` uses `java.net.http`. `rego4k-builtins-http4k-http-send` has a replacement that sends each request
+The `http.send` of `Builtins.impure` uses `java.net.http`. `rego4k-builtins-http4k-send` has a replacement that sends each request
 to an http4k `HttpHandler` that the application gives. Add it after `Builtins.impure`, so that it replaces the
 standard builtin. It is impure, so a pure `Rego` rejects it:
 
@@ -447,7 +447,7 @@ Rego(Builtins.stdlib + Builtins.httpSend(ClientFilters.BearerAuth(token).then(Ja
 A test then runs a policy that calls `http.send` in the same process, with no network. A production engine gives an
 http4k client with its own filters, for example for authentication, time-outs and metrics. The builtin gives the same
 results as OPA's `http.send`. The handler has the TLS configuration and the time-outs. See the
-[README of `rego4k-builtins-http4k-http-send`](packages/builtins/http4k-http-send/README.md).
+[README of `rego4k-builtins-http4k-send`](packages/builtins/http4k-send/README.md).
 
 ### The parser uses parser4k
 

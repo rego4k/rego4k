@@ -7,7 +7,7 @@ private const val SEPARATORS = "()<>@,;:\\\"/[]?={}"
 
 /**
  * The method of a request of `http.send`. OPA changes [method] to upper case, and Go's `http.NewRequest` changes an empty
- * method to `GET`. It is public, because the `http.send` builtins of `rego4k-builtins-stdlib-impure` and `rego4k-builtins-http4k-http-send` use it.
+ * method to `GET`. It is public, because the `http.send` builtins of `rego4k-builtins-stdlib-impure` and `rego4k-builtins-http4k-send` use it.
  *
  * Go accepts each method that is a token of HTTP, for example `PROPFIND`. For another method, the function throws an
  * [InvalidRequestException] with Go's message, for example `net/http: invalid method "A B"`.

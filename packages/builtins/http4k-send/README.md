@@ -1,6 +1,6 @@
-# rego4k-builtins-http4k-http-send
+# rego4k-builtins-http4k-send
 
-`rego4k-builtins-http4k-http-send` has an `http.send` builtin that sends each request to an http4k `HttpHandler`.
+`rego4k-builtins-http4k-send` has an `http.send` builtin that sends each request to an http4k `HttpHandler`.
 
 ## `http.send` on an `HttpHandler`
 

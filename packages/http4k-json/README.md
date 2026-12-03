@@ -27,7 +27,7 @@ We do not write the same adapter layer again ourselves.
 The application keeps its JSON library. Only an application that uses this module gets http4k.
 
 The module is not in [`builtins`](../builtins/README.md), because it has no builtins. The `http.send` builtin on an
-http4k `HttpHandler` is [`rego4k-builtins-http4k-http-send`](../builtins/http4k-http-send/README.md). The two modules
+http4k `HttpHandler` is [`rego4k-builtins-http4k-send`](../builtins/http4k-send/README.md). The two modules
 are separate, because an application can convert JSON with http4k and not send requests, or the opposite.
 
 ## Dependencies
