@@ -18,12 +18,12 @@ import rego4k.optins.Rego4kVolatile
 @Rego4kVolatile fun alwaysDefined(rules: List<Rule>): Boolean {
     val first = rules.firstOrNull() ?: return false
     if (first.kind == RuleKind.FUNCTION) return false
-    return rules.any { it is Rule.Default } || first.kind == RuleKind.MULTI || (rules.size == 1 && isConstant(first))
+    return rules.any { it is Rule.Default } || first.kind == RuleKind.MULTI || (rules.size == 1 && isConstantRule(first))
 }
 
 /**
  * True if [rule] has no body, and only scalars in its head (`isConstantRule` in OPA). As in OPA, the body `true`
- * is no body.
+ * is no body. A default rule has no body.
  *
  * ```rego
  * r := 1          # constant
@@ -31,8 +31,8 @@ import rego4k.optins.Rego4kVolatile
  * r := [1]        # not constant: OPA counts only scalars
  * ```
  */
-private fun isConstant(rule: Rule): Boolean {
-    val body = (rule as Rule.Defined).body
+@Rego4kVolatile fun isConstantRule(rule: Rule): Boolean {
+    val body = (rule as? Rule.Defined)?.body.orEmpty()
     val noBody = body.isEmpty() || body.singleOrNull()?.let { it.with.isEmpty() && it.kind == TermExpr(Scalar(Bool.TRUE)) } == true
     val head = rule.head
     return noBody && isScalar(head.key) && isScalar(head.value) && head.ref.path.all { it is Scalar }

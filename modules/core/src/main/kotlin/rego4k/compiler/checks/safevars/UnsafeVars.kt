@@ -54,7 +54,7 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
         rule.body.forEach { e -> if (e.kind is Not || e.kind is Logic) e.with.forEach { withVars(it, known) } else safetyVars(e, known) }
         val headVars = mutableSetOf<String>().also { s -> (rule.head.ref.path + listOfNotNull(rule.head.key, rule.head.value)).forEach { headVars(it, s) } }
         rule.head.args?.forEach { refHeadVars(it, headVars) }
-        return (headVars - known - RESERVED).filterNot { isGenerated(it) }.sorted()
+        return (headVars - known - RESERVED).filterNot { isGeneratedVar(it) }.sorted()
             .map { RegoException(RegoException.UNSAFE_VAR, "var ${displayName(it)} is unsafe", rule.location) }
     }
 
@@ -206,8 +206,8 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
         val lhs = unsafe.keys.mapNotNull { (it.kind as? TermExpr)?.term as? Call }.filter { it.opName == "assign" }
             .flatMap { allVars(it.args[0]) }.toSet()
         val pairs = unsafe.flatMap { (e, vs) -> vs.map { e to it } }
-        val hasOther = pairs.any { (_, v) -> !isGenerated(v) && v !in lhs }
-        val named = pairs.filter { (_, v) -> !isGenerated(v) && !(hasOther && v in lhs) }
+        val hasOther = pairs.any { (_, v) -> !isGeneratedVar(v) && v !in lhs }
+        val named = pairs.filter { (_, v) -> !isGeneratedVar(v) && !(hasOther && v in lhs) }
             .map { (e, v) -> RegoException(RegoException.UNSAFE_VAR, "var ${displayName(v)} is unsafe", e.location) }
         if (named.isNotEmpty()) return named
         return unsafe.keys.map { RegoException(RegoException.UNSAFE_VAR, "expression is unsafe", it.location) }
@@ -261,7 +261,7 @@ private fun refHeadVars(t: Term, out: MutableSet<String>) = walk(t) { part ->
  * A var that the compiler made, for example a lifted function parameter (`$arg0`). A wildcard is not generated.
  * As in OPA (`Var.IsGenerated`), a var of the source whose name starts with `__local` is generated too.
  */
-private fun isGenerated(name: String) = (name.startsWith("$") && !isWildcard(name)) || displayName(name).startsWith("__local")
+@Rego4kVolatile fun isGeneratedVar(name: String) = (name.startsWith("$") && !isWildcard(name)) || displayName(name).startsWith("__local")
 
 /** The name of a var in an error: `_` for a wildcard, and the name without the unique suffix of a nested local (`x$3` is `x`). */
 @Rego4kVolatile fun displayName(name: String) = if (isWildcard(name)) "_" else name.substringBefore('$')

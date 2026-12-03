@@ -10,7 +10,7 @@ import rego4k.errors.RegoException
 @Rego4kVolatile fun recursion(graph: RuleGraph): List<RegoException> {
     val candidates = cycleCandidates(graph)
     return graph.rules.filter { it in candidates }.mapNotNull { start ->
-        cycle(start, graph)?.let { path ->
+        graph.cycle(start)?.let { path ->
             RegoException(RegoException.RECURSION, "rule $start is recursive: ${path.joinToString(" -> ")}", start.rule.location)
         }
     }
@@ -34,18 +34,4 @@ private fun cycleCandidates(graph: RuleGraph): Set<RulePath> {
         graph.usedBy(r).filter { it in remaining }.forEach { if (uses.merge(it, -1, Int::plus) == 0) removable += it }
     }
     return remaining
-}
-
-/** The shortest path from [start] back to [start], or null if there is none. */
-private fun cycle(start: RulePath, graph: RuleGraph): List<RulePath>? {
-    val previous = HashMap<RulePath, RulePath>()
-    val queue = ArrayDeque(listOf(start))
-    while (queue.isNotEmpty()) {
-        val r = queue.removeFirst()
-        for (next in graph.uses(r)) {
-            if (next === start) return generateSequence(r) { if (it === start) null else previous[it] }.toList().reversed() + start
-            if (next !in previous) { previous[next] = r; queue += next }
-        }
-    }
-    return null
 }

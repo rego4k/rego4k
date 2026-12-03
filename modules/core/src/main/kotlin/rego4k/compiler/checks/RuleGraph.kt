@@ -86,6 +86,39 @@ class RuleGraph(val rules: List<RulePath>) {
     }
 
     /**
+     * The rules in an order where a rule comes after the rules that it uses. A cycle stops at the rule where it starts.
+     * The depth-first walk uses a loop with a stack, so a long chain of rules does not overflow the stack.
+     */
+    fun dependencyOrder(): List<RulePath> {
+        val out = LinkedHashSet<RulePath>()
+        val visited = HashSet<RulePath>()
+        for (start in rules) {
+            if (!visited.add(start)) continue
+            val stack = ArrayDeque(listOf(start to uses(start).iterator()))
+            while (stack.isNotEmpty()) {
+                val (rule, used) = stack.last()
+                val next = used.asSequence().firstOrNull { visited.add(it) }
+                if (next != null) stack.addLast(next to uses(next).iterator()) else { stack.removeLast(); out += rule }
+            }
+        }
+        return out.toList()
+    }
+
+    /** The shortest path of uses from [start] back to [start], or null if [start] is not recursive. */
+    fun cycle(start: RulePath): List<RulePath>? {
+        val previous = HashMap<RulePath, RulePath>()
+        val queue = ArrayDeque(listOf(start))
+        while (queue.isNotEmpty()) {
+            val r = queue.removeFirst()
+            for (next in uses(r)) {
+                if (next === start) return generateSequence(r) { if (it === start) null else previous[it] }.toList().reversed() + start
+                if (next !in previous) { previous[next] = r; queue += next }
+            }
+        }
+        return null
+    }
+
+    /**
      * The indexes of the rules that the path [use] selects: the rules whose path is a prefix of [use], and the rules
      * whose path starts with [use]. A null key of [use] selects each key.
      */

@@ -52,7 +52,7 @@ import rego4k.optins.Rego4kVolatile
     }
 
     /** The paths below this node to the leaves, with their types. */
-    private fun leaves(): List<Pair<List<Term>, Type>> = children.flatMap { (k, c) ->
+    fun leaves(): List<Pair<List<Term>, Type>> = children.flatMap { (k, c) ->
         if (c.isLeaf) listOf(listOf<Term>(Scalar(k)) to c.type!!) else c.leaves().map { (p, t) -> (listOf<Term>(Scalar(k)) + p) to t }
     }
 }

@@ -6,7 +6,6 @@ import rego4k.ast.Rule
 import rego4k.ast.RuleKind
 import rego4k.ast.terms.*
 import rego4k.compiler.checks.RuleGraph
-import rego4k.compiler.checks.RulePath
 import rego4k.errors.RegoException
 import rego4k.ast.traversals.exprs
 import rego4k.optins.Rego4kVolatile
@@ -123,7 +122,7 @@ private class RuleTypes(builtins: TypeTree, private val subjects: Map<String, Te
         val targets = rules.flatMap { r -> r.rule.exprs().flatMap { it.with }.map { it.target }.filter { it.headVar?.name == "data" } }
             .map { t -> t.path.map { (it as? Scalar)?.value } }
         replaced = targets.flatMap(graph::selectedBy).map(typed::getValue).toSet()
-        dependencyOrder(graph).map(typed::getValue).forEach { Trampoline.run { check(it) } }
+        graph.dependencyOrder().map(typed::getValue).forEach { Trampoline.run { check(it) } }
     }
 
     /** Puts the [types] of the rules of a policy into [env], for the type check of a query. */
@@ -195,24 +194,4 @@ private class RuleTypes(builtins: TypeTree, private val subjects: Map<String, Te
     /** The type errors of a query. */
     fun checkQuery(query: Body): List<RegoException> = Trampoline.run { BodyChecker(subjects, equalsAsUnification = false, dependents).checkBody(env, query).second }
 
-    companion object {
-        /**
-         * The rules of [graph] in an order where a rule comes after the rules that it uses. A cycle stops at the rule where
-         * it starts. The depth-first walk uses a loop with a stack, so a long chain of rules does not overflow the stack.
-         */
-        private fun dependencyOrder(graph: RuleGraph): List<RulePath> {
-            val out = LinkedHashSet<RulePath>()
-            val visited = HashSet<RulePath>()
-            for (start in graph.rules) {
-                if (!visited.add(start)) continue
-                val stack = ArrayDeque(listOf(start to graph.uses(start).iterator()))
-                while (stack.isNotEmpty()) {
-                    val (rule, uses) = stack.last()
-                    val next = uses.asSequence().firstOrNull { visited.add(it) }
-                    if (next != null) stack.addLast(next to graph.uses(next).iterator()) else { stack.removeLast(); out += rule }
-                }
-            }
-            return out.toList()
-        }
-    }
 }
