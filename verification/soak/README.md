@@ -99,7 +99,7 @@ module in `modules` with a main source set, with its classes, sources, test clas
   (core, stdlib, provided and impure, and the fuzz gate), in the directory of impure.
 - For each other module, PIT runs the tests of the module in the directory of the module, because the tests read
   files by a path from that directory.
-- PIT does not run the ArchUnit tests and the README tests, as in `./gradlew pitest`.
+- PIT does not run the ArchUnit tests, as in `./gradlew pitest`.
 
 The run makes the batches from the class files, so a new package needs no change. Each batch is one run of PIT:
 - A package with more than 64 KB of bytecode has parts of 64 KB at most, so that a stop loses at most one part.
@@ -143,11 +143,11 @@ At the end, the run prints the status (`complete`, `stopped` or `failed: ...`) a
   again with `./gradlew fuzz -Pseed=<seed> -Pcase=<n>`.
   - If rego4k is wrong, correct it, and add the case to `modules/builtins/stdlib-impure/src/test/kotlin/rego4k/cases/`.
   - If the difference is on purpose (a fault of OPA, or a documented divergence), add it to
-    [Divergences from OPA](../../README.md#divergences-from-opa) with its reason.
+    [Divergences from OPA](../../site/pages/divergences.md) with its reason.
 - A surviving mutant: examine the line in the report of PIT.
   - If a test can find the change, add the test.
   - If the change does not change the behaviour (an equivalent mutant), write it in `HANDOFF.md` with the reason, as
-    for the earlier runs (see "Mutation testing" in the [README](../../README.md#mutation-testing)).
+    for the earlier runs (see [Mutation testing](https://rego4k.dev/verification/#mutation-testing)).
 - A batch with run errors or `failed`: examine its `pit.log`. Run errors often mean that a minion did not have enough
   memory.
 

@@ -1,5 +1,5 @@
 # The build of each push and pull request. The three jobs run in parallel, each on its own runner.
-# Thus the benchmark does not share its machine with the other jobs. See "Verification" in README.md.
+# Thus the benchmark does not share its machine with the other jobs. See site/pages/verification.md.
 name: build
 
 on:

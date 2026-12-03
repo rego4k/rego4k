@@ -47,7 +47,7 @@ The gate is deterministic: the same code gives the same list. A run of rego4k th
 gate fail on a slow machine. The pools of the gate do not have the regex patterns of `-Pslow` for this reason.
 
 The fuzzer flag `--gate=FILE` runs the gate: `Gate.kt` holds its seed and its number of programs. The mutation testing
-runs the same gate as a JUnit test (`FuzzGateTest` in `verification/mutation`). See "Mutation testing" in the README of the root.
+runs the same gate as a JUnit test (`FuzzGateTest` in `verification/mutation`). See [Mutation testing](https://rego4k.dev/verification/#mutation-testing).
 
 ## The nightly run
 
@@ -60,7 +60,7 @@ night again, give its seed: `./gradlew fuzzNightly -Pseed=20261130`. To examine 
 ## Another version of OPA
 
 `known-differences.txt` belongs to the pinned version of OPA (`opaVersion` in `gradle.properties`). The workflow
-`opa-latest` (see "The latest release of OPA" in the README of the root) runs the gate and `fuzzNightly` with
+`opa-latest` (see [The latest release of OPA](https://rego4k.dev/verification/#the-latest-release-of-opa)) runs the gate and `fuzzNightly` with
 `OPA_BIN` set to the binary of the latest release of OPA. Then the gate compares the differences of that release with
 the list of the pinned version:
 - A known difference does not fail the gate.

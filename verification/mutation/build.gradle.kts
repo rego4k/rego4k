@@ -1,5 +1,5 @@
 // This module runs PIT on the main code of rego4k-core and rego4k-builtins-stdlib-pure. See "Mutation testing" in
-// the root README.md. `./gradlew pitest` writes the report to verification/mutation/build/reports/pitest/.
+// site/pages/verification.md. `./gradlew pitest` writes the report to verification/mutation/build/reports/pitest/.
 // `-Pmutate=rego4k.values.*` mutates only the classes that match the pattern. `-Pshard=3/50` mutates one shard (see [shard]).
 //
 // PIT runs these tests against each mutant: the tests of core, stdlib, provided and impure (rego4k-builtins-stdlib-impure
@@ -37,9 +37,8 @@ configure<PitestPluginExtension> {
     // Without this line, PIT runs only the tests in the packages of the mutated classes.
     targetTests.set(listOf("rego4k.*"))
     additionalMutableCodePaths.set(mutated.flatMap { it.sourceSet("main").output.classesDirs.files })
-    // The ArchUnit tests read the bytecode. They do not run the code, so they cannot find a mutant. A README test reads
-    // only texts, by paths from the directory of its own module, and PIT runs in the directory of impure.
-    excludedTestClasses.set(listOf("*PackageDependenciesTest", "*ReadmeTest"))
+    // The ArchUnit tests read the bytecode. They do not run the code, so they cannot find a mutant.
+    excludedTestClasses.set(listOf("*PackageDependenciesTest"))
     // Each thread runs a JVM for the tests, and the fuzz gate in it runs 2 OPA servers. 2 threads fit a runner with 4 cores.
     threads.set(2)
     outputFormats.set(listOf("HTML", "XML"))

@@ -159,7 +159,7 @@ signature. A changed output, input, principal or timestamp gives a `DecisionExce
 ## The provided values of a decision
 
 A query can read provided values: the time, the version of the time zone data, the local zone and the runtime (see
-"A builtin is pure, provided or impure" in the [README](../../../README.md)). The server sets them, so a caller does not
+[A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)). The server sets them, so a caller does not
 know them before the query. To reproduce the output, a caller needs them. A caller gets them in two ways.
 
 **From a signed decision (always).** The predicate of each signed decision has `provided`. The signature covers it.

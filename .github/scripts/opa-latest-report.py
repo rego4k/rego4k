@@ -131,7 +131,7 @@ def main(version, tests_outcome, gate_outcome, fuzz_outcome):
     pinned = pinned_version()
     compatible = tests_outcome == gate_outcome == fuzz_outcome == "success"
     verdict = "rego4k is compatible with it." if compatible else (
-        "rego4k is **not** compatible with it. See \"Update the pinned version of OPA\" in `README.md`.")
+        "rego4k is **not** compatible with it. See \"Update the pinned version of OPA\" in `site/pages/verification.md`.")
     print(f"# OPA {version}\n\nrego4k uses OPA {pinned}. OPA {version} is the latest release. {verdict}\n")
     print(f"## The conformance suite of OPA {version}\n\n{conformance(version, pinned)}\n")
     print(f"## The other tests, with the opa binary of OPA {version}\n\n{tests(tests_outcome)}\n")

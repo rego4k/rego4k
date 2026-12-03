@@ -58,6 +58,7 @@ just demo-image        # the image of the demo for Heroku, with Jib
 just demo-debugger     # the debugger with its example policy, in your browser
 just server ./bundle   # rego4k run --server on a bundle, with the debugger and without signed decisions
 just lsp               # install the language server, and print the path of its start script
+just cli               # build rego4k's command line, and print the path of its start script
 just test-rego ./policies  # the Rego tests of the policies, as `opa test ./policies` runs them
 just check             # ./gradlew check
 just fuzz              # the fuzz gate; it downloads opa if .bench-tools has none

@@ -144,7 +144,7 @@ Some resolutions have no lock:
   `verification/benchmark` and `verification/fuzz`.
 - The convention plugins are `library` and `published`.
 - `library` applies `published` to each module in `modules`: the Maven publication, the POM and the signing. The
-  module `modules/bom` (`bom`) is the BOM, with a constraint for each module in `modules`. See "Publishing" in `README.md`.
+  module `modules/bom` (`bom`) is the BOM, with a constraint for each module in `modules`. See "Publishing" in `site/pages/project.md`.
 - `gradle/libs.versions.toml` holds the versions.
 - The task classes are in `gradle/plugins/src/main/kotlin/rego4k/gradle`: `checks`, `conformance`, `bench`, `fuzz`,
   `signer` and `publishing`. `arguments` holds `DirectoryArgument`, which gives a test or an application an input
@@ -155,7 +155,7 @@ The modules are:
 - `modules/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
   - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `Builtins.stdlib + Builtin.Pure(...)`.
   - Each builtin is `Builtin.Pure`, `Builtin.Provided` or `Builtin.Impure` (see "A builtin is pure, provided or impure"
-    in `README.md`). The contexts are in `builtins/contexts/`:
+    in `site/pages/builtins.md`). The contexts are in `builtins/contexts/`:
     - A pure builtin gets a `PureBuiltinContext`: only `call` for pure builtins.
     - A provided builtin gets a `ProvidedBuiltinContext`: `time`, `zoneData` (`ZoneData`, the tz database of the JVM),
       `localZone` and `runtime`, and `call` for pure and provided builtins. Each getter records the value in the record
@@ -168,7 +168,7 @@ The modules are:
     `RegoEngine`, with the parts by constructor injection: `Parser()`, `Compiler(types, generative)`, `Evaluator()` and
     `RegoCache.NONE` by default. Each part is an interface with a default from `Companion.invoke` (AGENTS.md, rule 7).
     The `TypeChecker` of the compiler is volatile (`@Rego4kVolatile`, package `optins`). `ReplaceablePartsTest` (in
-    `rego4k-builtins-stdlib-pure`) runs the example of the README, and decorates a `Rego` and an `Evaluator`.
+    `rego4k-builtins-stdlib-pure`) runs the example of "Hackable, composable, pluggable" (`site/pages/why.md`), and decorates a `Rego` and an `Evaluator`.
     The interface calls do not cost measurable time. An A/B on 2026-12-03 (`benchJvmHotspot`, each third case, 757
     cases, runs B, A, B, A one after the other, at a load of 1 to 4) gave a geometric mean of B/A of 0.933, 0.998, 0.961
     and 1.028. The two runs of A differed by 2.9%, and the two runs of B by 7.0%.
@@ -256,7 +256,7 @@ The modules are:
   - This module holds the conformance tests (`OpaConformanceTest`, `cases/`), the tracer tests, the parser mutations,
     `ShakenBuiltinsConformanceTest` and the tests of the kinds (package `rego4k.kinds`), because its tests have the
     full library (they depend on `rego4k-builtins-stdlib-provided`). `BuiltinKindsTest` checks the provided and the
-    impure builtins against the lists in `README.md`, and the pure examples.
+    impure builtins against the lists in `site/pages/builtins.md`, and the pure examples.
   - `AdversarialOperandsTest` calls each builtin with the operands of `operands/operands.txt`, also of the wrong
     type. A builtin must give a value, be undefined, or give a builtin error. An exception that escapes it fails the
     test. `numbers.range`, `numbers.range_step` and `net.cidr_expand` are not in the test: as in OPA, a large operand
@@ -303,7 +303,7 @@ The modules are:
     reader and writer), `files` (the kinds of file), `bundles` (`Bundle`), and `shaking` (tree shaking) and `hashing` at the top.
   - `Bundle.read` reads a `.tar.gz` or a directory.
   - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
-  - It does not support v0 Rego or delta bundles (see "Gaps" in `README.md`). These cause a `BundleException`.
+  - It does not support v0 Rego or delta bundles (see `site/pages/gaps.md`). These cause a `BundleException`.
   - `Bundle.read` rejects a signed bundle. `rego4k-bundles-signing` verifies it.
 - `modules/signing/utils` (`rego4k-signing-utils`): the cryptography that bundle signing and decision signing share: `Jws`,
   `SignatureAlgorithm` (the 13 algorithms of OPA), `Pem` (the PEM keys), `CanonicalJson` and `SigningException`. It uses
@@ -440,6 +440,9 @@ The modules are:
     `z`, `{`, `|`, `}`), in each font, also on a page with no styles. The screenshots of the debugger have the same
     fault. The layout checks still work, but read the text of the screenshots on the Mac.
 - `site` (`:site`, at the top of the repository, not published): the website https://rego4k.dev. See its README.
+  - The pages of `site/pages/` hold the reference: why rego4k, the builtins, signed decisions, the modules, the
+    divergences from OPA, the gaps, the verification, the build and the publishing. The root `README.md` is short. It
+    links to these pages. Change a page, not the README, when the reference changes.
   - A Kotlin generator writes the pages: the home page (`HomePage`, kotlinx.html, with the prose of each band in
     `home/<band>.md`), and the Markdown pages of `pages/` (commonmark-java) in the layout of `Layout`. `Contents` gives
     the order of the pages. The design system is `site/design-system/`. The styles of the site are `site.css`.
@@ -630,7 +633,7 @@ The modules are:
   - The margins find large changes only, about 1.6 times slower on a machine with a low load. Before `benchGate` can
     run, `./gradlew benchPrepare` must write the cases to `build/bench/`.
   - Finding (2026-12-01): rego4k on HotSpot took 0.51 to 0.87 of the time of native OPA, not 0.27 as in the last full
-    run of the README. A bisect found commit `4e0921c` ("Exclude the rules that OPA's rule index excludes"): it made
+    run ("Performance" in `site/pages/verification.md`). A bisect found commit `4e0921c` ("Exclude the rules that OPA's rule index excludes"): it made
     rego4k 2.5 times slower than its parent. On 2026-12-02, `benchGate` still gave 0.667 after the port of OPA's trie.
   - Fix (2026-12-02): a profile with JFR of the benchmark found these causes. An interleaved A/B (each third case, 757
     cases, 2 passes) measured the gain of each fix as the geometric mean of the ratio of the times:
@@ -673,15 +676,16 @@ The modules are:
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
 - `verification/mutation`: The mutation testing with PIT (`./gradlew pitest`). See "Mutation testing"
-  in `README.md`.
+  in `site/pages/verification.md`.
   - PIT mutates the main classes of core and stdlib. It runs the tests of core, stdlib, provided and impure (without the ArchUnit
     tests) and `FuzzGateTest`, the fuzz gate as a JUnit test. The tests of impure read files by a relative path, so the
     `pitest` task runs in the directory of impure.
   - `check` does not run `FuzzGateTest` (`tasks.test` is disabled in this module), because it needs the opa binary.
   - `-Pmutate=rego4k.values.*` mutates one package. `targetTests` stays `rego4k.*`: else PIT runs only the tests in
     the mutated packages.
-  - PIT excludes each `*ReadmeTest`. Such a test reads texts by paths from the directory of its own module, and
-    PIT runs in the directory of impure. Thus `ReplaceablePartsReadmeTest` failed without a mutant, and PIT stopped.
+  - A test that reads a text by a path from the directory of its own module fails in PIT, unless the module is impure,
+    because PIT runs in the directory of impure. `ReplaceablePartsReadmeTest` failed in this way, and PIT stopped.
+    That test is gone, because the root README no longer shows the example.
   - The first run (`-Pmutate=rego4k.values.*`, 2026-12-02) killed 292 of 322 mutants. The tests of its gaps came
     after it, for example `NumTest` and `HashCodeTest`.
   - The runs of 2026-12-03 had 2 threads, and 6 GB to 9 GB of memory was available at the start. The tests of the
@@ -717,12 +721,12 @@ The modules are:
     shutdown hook did not help. Now `sh` runs each server of `OpaServer`, and stops it when the standard input of `sh`
     closes (`STOP_WITH_STDIN`). The operating system closes it when the JVM stops in any way, also with `kill -9`.
     On 2026-12-01, the machine had 13 OPA servers from earlier runs with no parent process.
-- `.github/`: The GitHub Actions build. See "The GitHub Actions build" in `README.md`.
+- `.github/`: The GitHub Actions build. See "The GitHub Actions build" in `site/pages/verification.md`.
   - `workflows/build.yml`: for each push and pull request, the jobs `check`, `fuzz-gate` and `benchmark` (`benchGate`).
   - `workflows/nightly.yml`: each night, `benchNightly`, `fuzzNightly` and `pitest`.
   - `workflows/opa-latest.yml`: each day, the tests, the fuzz gate and `fuzzNightly` against the latest release of
     OPA, if it is not the pinned version. `scripts/opa-latest-report.py` writes the job summary. See "The latest
-    release of OPA" and "Update the pinned version of OPA" in `README.md`.
+    release of OPA" and "Update the pinned version of OPA" in `site/pages/verification.md`.
   - `workflows/demo.yml`: on each push to `main`, the tests of the demo, the image of the demo, and its release on
     Heroku. If the variable `HEROKU_APP` is not set, the job does not run. Its actions have full commit SHAs, because
     the job holds the secret `HEROKU_API_KEY`. See the comments of `.github/workflows/demo.yml`.
@@ -1307,7 +1311,7 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     form `full` for each case of OPA's suite (about 10 s, in parallel). It renames the vars of the compilers in the order
     of their first use, because the two compilers number them in other ways. On 2026-12-03, 2045 of the 2193 cases
     without an expected error gave the same text. `tracers/explanations/differences.txt` lists the others by reason,
-    and "Divergences from OPA" in `README.md` explains them. The test fails if a listed case becomes the same.
+    and `site/pages/divergences.md` explains them. The test fails if a listed case becomes the same.
     `TracerTest` has golden traces with the events of rego4k too (`tracers/traces/`).
   - The cost without a tracer: an A/B on 2026-12-03 (`benchJvmHotspot`, each third case, 757 cases, 2 passes, runs B,
     A, B, A at a load of 1 to 3 after the first run) compared `main` at 4b894fee (A) with the branch of OPA's events (B).
@@ -1378,7 +1382,7 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
 
 ## Backlog
 
-The work that is planned, in order. The README's "Ideas to specify" has the ideas that need a specification first.
+The work that is planned, in order. "Ideas to specify" in `site/pages/project.md` has the ideas that need a specification first.
 
 1. **Done: the capabilities of OPA, as interfaces** (`modules/opa`, see "Layout"). The interfaces follow OPA's APIs, because OPA is the
    reference. `opa/command-line` implements each capability with the `opa` binary. `opa/server` implements the

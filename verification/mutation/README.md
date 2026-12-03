@@ -6,5 +6,5 @@ the tests.
 
 This module holds `FuzzGateTest`, the fuzz gate as a JUnit test, so that PIT runs the gate against each mutant that the
 faster tests do not find. It is a separate module because the gate needs the OPA binary, and `./gradlew check` must not
-need it. `./gradlew pitest` is not part of `check`, because it takes hours. See "Mutation testing" in the
-[README](../../README.md) of the root for the options and the first scores.
+need it. `./gradlew pitest` is not part of `check`, because it takes hours. See [Mutation testing](https://rego4k.dev/verification/#mutation-testing)
+for the options and the first scores.

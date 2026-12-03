@@ -7,7 +7,8 @@ the impure builtins and the `yaml.*` builtins.
 
 `Builtins.stdlib` holds the pure builtins. Examples are the operators (`==`, `+`, ...), aggregates, strings, regex,
 collections, encoding, time, net, URLs, JWTs, AWS signatures, X.509, JSON Schema and GraphQL. A pure builtin depends
-only on its arguments (see "A builtin is pure, provided or impure" in the [README of rego4k](../../../README.md)).
+only on its arguments (see
+[A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)).
 
 ```kotlin
 import rego4k.stdlib.stdlib

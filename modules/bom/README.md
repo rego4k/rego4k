@@ -8,7 +8,7 @@ The build makes the list of modules from the directories in `modules`. Thus a ne
 to the BOM. The check `bomModules` fails if the BOM does not name exactly the published modules.
 
 The coordinates are `dev.rego4k:rego4k-bom:<version>`. `gradle.properties` holds the group and the version.
-Nothing is in Maven Central yet. See "Publishing" in the [README](../../README.md#publishing) of the repository.
+Nothing is in Maven Central yet. See [Publishing](https://rego4k.dev/project/#publishing).
 
 ## Maven
 

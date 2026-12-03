@@ -30,9 +30,14 @@ READMEs of [`rego4k-signing-signer`](modules/signing/signer/README.md) and
 [`rego4k-signing-verifier`](modules/signing/verifier/README.md). A system that only receives decisions
 needs only [`rego4k-signing-verifier`](modules/signing/verifier/README.md).
 
+An upstream system can also sign the input that it sends, with its own key (`InputSigner`). Then the signed decision
+holds the signed input, and one verifier checks the whole chain: the upstream signed this input, and this policy gave
+this output for it. See "The chain of authority" in the README of
+[`rego4k-signing-verifier`](modules/signing/verifier/README.md#the-chain-of-authority).
+
 ## Signed decisions on the server
 
 [`rego4k-server-signing`](modules/server/signing/README.md) adds to the decision server, like OPA's, a route that signs
 each decision for the principal of the caller: `POST /v1/signed/data/{path}`. Another system verifies it with only the
 certificate of an authority. The caller does not know the provided values before the query, so each signed decision
-gives them, and the signature covers them. See [Build a decision server](/guides/server/).
+gives them, and the signature covers them. The plain Data API of the server gives them with `provided=true`. See [Build a decision server](/guides/server/).

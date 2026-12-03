@@ -6,8 +6,8 @@
 
 A provided builtin reads a value that the runtime provides: the time of the query, the time zone data, the local zone
 or the runtime. The query records each value that it reads, and the runtime can give the value again. Thus a query
-that calls a provided builtin can be reproduced (see "A builtin is pure, provided or impure" in the
-[README of rego4k](../../../README.md)). `Builtins.provided` holds these builtins:
+that calls a provided builtin can be reproduced (see
+[A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)). `Builtins.provided` holds these builtins:
 - **The time of the query:** `time.now_ns`. Also `io.jwt.decode_verify` without the constraint `time`, and
   `crypto.x509.parse_and_verify_certificates` and `crypto.x509.parse_and_verify_certificates_with_options` without
   the option `CurrentTime`. They check the expiry at the time of the query.

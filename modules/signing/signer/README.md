@@ -63,8 +63,8 @@ The format of a signed input, and how to make one in another language or with co
 
 ## Provided values and impure queries
 
-A decision records the provided values that the query read (see "A builtin is pure, provided or impure" in the
-[README](../../../README.md)). `Decision.reproduce` gives the recorded time, local zone and runtime to the query again.
+A decision records the provided values that the query read (see
+[A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)). `Decision.reproduce` gives the recorded time, local zone and runtime to the query again.
 The time zone data cannot be given again. Thus `reproduce` refuses a decision that read another version of the data:
 
 ```text

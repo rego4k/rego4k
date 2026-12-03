@@ -86,6 +86,7 @@ rego4k must give the same results as OPA, and it must not get much slower withou
 | The long fuzz run: 50000 programs with the date as the seed | `./gradlew fuzzNightly` | each night |
 | The mutation testing of core and stdlib, against the tests and the fuzz gate | `./gradlew pitest` | each night |
 | The tests and the fuzz gate against the latest release of OPA, if it is not the pinned version | the workflow `opa-latest` | each day |
+| The soak run: new seeds against `opa eval` and `opa run --server`, and PIT on every package of the library | `./gradlew soak -Phours=48` | by hand, on a machine with no other work |
 
 ### Benchmark thresholds
 
@@ -213,5 +214,6 @@ When the workflow `opa-latest` fails for a new release, do these steps:
 5. Run `./gradlew fuzzGate`. Examine each new, changed and gone difference. Correct rego4k, or document the
    difference in [Divergences from OPA](/divergences/). Then run `./gradlew fuzzGate -Pupdate`.
 6. Run `./gradlew benchGate`. A new release of OPA can be faster or slower.
-7. Change the version in the text of `README.md` and `HANDOFF.md`, for example "2538 cases (OPA v1.23.0)".
+7. Change the version in the text of `README.md`, the pages and the home page of `site`, and `HANDOFF.md`, for
+   example "2538 cases (OPA v1.23.0)".
 8. Add a note about the update to the status in `HANDOFF.md`: the version, and what changed for rego4k.

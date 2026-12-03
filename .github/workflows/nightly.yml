@@ -1,5 +1,5 @@
 # The slow checks, each night: the full benchmark with its thresholds, the long fuzz run with a new seed, and the
-# mutation testing. The jobs run in parallel, each on its own runner. See "Verification" in README.md.
+# mutation testing. The jobs run in parallel, each on its own runner. See site/pages/verification.md.
 name: nightly
 
 on:

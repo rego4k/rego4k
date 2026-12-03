@@ -2,7 +2,7 @@
 
 The modules that check the library in `modules`. They are not part of the library, and no application uses them.
 Coding agents wrote most of the engine code, so these modules give the evidence that it is correct, with the OPA
-binary as the oracle. See "Verification" in the [README](../README.md) of the root.
+binary as the oracle. See [Testing and verification](https://rego4k.dev/verification/).
 - [`fuzz`](fuzz/README.md): differential testing against native OPA, with generated programs and their transformations.
   `./gradlew fuzzGate` runs before each commit.
 - [`benchmark`](benchmark/README.md): the benchmark against native OPA and OPA's WebAssembly build, and the thresholds

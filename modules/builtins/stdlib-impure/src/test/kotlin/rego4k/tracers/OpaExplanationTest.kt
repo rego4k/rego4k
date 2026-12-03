@@ -147,7 +147,7 @@ class OpaExplanationTest {
     companion object {
         /**
          * The explanations that the test compares. The `debug` explanation of OPA has a `Unify` event for each step of
-         * OPA's unification, and rego4k gives only some of them (see "Divergences from OPA" in `README.md`).
+         * OPA's unification, and rego4k gives only some of them (see `site/pages/divergences.md`).
          */
         private val COMPARED = listOf(Explanation.FULL, Explanation.NOTES, Explanation.FAILS)
 

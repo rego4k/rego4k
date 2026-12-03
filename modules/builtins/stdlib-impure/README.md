@@ -5,7 +5,7 @@
 ## Contents
 
 An impure builtin depends on something that the runtime cannot give again: randomness or the network. A query that
-calls it cannot be reproduced (see "A builtin is pure, provided or impure" in the [README of rego4k](../../../README.md)).
+calls it cannot be reproduced (see [A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)).
 `Builtins.impure` holds these builtins:
 - **The network:** `http.send`, with `java.net.http`, and `net.lookup_ip_addr`, with the DNS of the host.
 - **Randomness:** `rand.intn` and `uuid.rfc4122`. One query gives the same value for the same arguments.

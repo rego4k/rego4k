@@ -78,8 +78,8 @@ statement is the input. The predicate is the decision:
 - `principal`: the security principal of the system that sent the input, if the signer names one. See
   [The principal](#the-principal).
 - `rego4kVersion`: the version of rego4k. A fix in rego4k can change an output.
-- `calledImpureBuiltin`: true if the query called an impure builtin (see "A builtin is pure, provided or impure" in the
-  [README](../../../README.md)). Nobody can reproduce such an output.
+- `calledImpureBuiltin`: true if the query called an impure builtin (see
+  [A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)). Nobody can reproduce such an output.
 - `signedInput`: the DSSE envelope of the input as an upstream system signed it, if the request had one. This field is
   optional. See [The chain of authority](#the-chain-of-authority).
 

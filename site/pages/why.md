@@ -135,6 +135,10 @@ them gives a `WasmBuilding`, for example `Opa.cli()`, and OPA builds new wasm mo
 cannot call a builtin that its entrypoints do not use, for example `http.send`. See
 [`rego4k-bundles-core`](modules/bundles/core/README.md).
 
+To see what tree shaking does before you deploy, `Bundle.shakeDryRun` lists the lines of each file that the shaken
+bundle keeps, deletes and adds. The module [`rego4k-server-shaking`](modules/server/shaking/README.md) shows it as JSON
+and as a page, with each deleted line struck through. The demo opens that page from the page of each policy.
+
 ## A choice of deterministic policies
 
 An application can choose to allow only policies whose results are deterministic and can be reproduced. Each builtin
@@ -187,9 +191,37 @@ each Rego test is a JUnit test, so Gradle and the IDE show it next to the Kotlin
 ```kotlin junit-policies
 ```
 
-`just test-rego <path>` runs the tests on the command line, with the text and the exit codes of `opa test`. A test
-compares the two on 26 directories of policies. The bundles `default`, `expenses` and `orders` of the
+`just test-rego <path>` runs the tests on the command line, with the text and the exit codes of `opa test`. It runs
+`rego4k test`, the `test` command of [rego4k's command line](modules/cli/opa/README.md). A test compares the two on 26
+directories of policies. The bundles `default`, `expenses` and `orders` of the
 [demo](demo/README.md) have tests.
+
+## A command line like `opa`
+
+`rego4k` is the command line of `opa` with rego4k in place of OPA: `eval`, `check`, `fmt`, `parse`, `test` and `build`,
+with OPA's flags, output and exit codes. It is one jar, so it runs on each platform that has a JVM, with no Go binary.
+Scripts, CI steps and pre-commit hooks that call `opa fmt` or `opa check` can call it with no other change.
+
+```sh
+just cli
+rego4k eval -d policies -i input.json -f pretty data.authz.allow
+```
+
+A test runs the same command lines through `opa` and `rego4k`, and compares the output and the exit codes. Thus a
+capability that rego4k does not have shows as a failed command. See [`modules/cli`](modules/cli/README.md) and
+[`modules/cli/opa`](modules/cli/opa/README.md).
+
+The jar also has the commands of rego4k's other areas:
+
+```sh
+rego4k run --server -b bundle.tar.gz --with-debugger --with-shaking      # the decision server, as `opa run --server`
+rego4k shake -e authz/allow --wasm -o shaken.tar.gz bundle.tar.gz         # tree shaking, then `opa build -t wasm`
+rego4k sign-decision -b bundle.tar.gz -i input.json --signing-key leaf.key --signing-algorithm ES256 authz/allow
+rego4k verify-decision --trusted-authority root.pem --trusted-algorithm ES256 decision.json
+```
+
+See [`modules/cli/server`](modules/cli/server/README.md), [`modules/cli/shaking`](modules/cli/shaking/README.md) and
+[`modules/cli/decision-signing`](modules/cli/decision-signing/README.md).
 
 ## No limits from the stack
 

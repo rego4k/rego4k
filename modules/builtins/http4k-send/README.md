@@ -28,7 +28,7 @@ val rego = Rego(Builtins.stdlib + Builtins.yaml + Builtins.httpSend(client))
 ```
 
 `http.send` is impure: its result depends on the handler, not only on its arguments. Thus a query that calls it cannot
-be reproduced from its input and data. See "A query result can be reproduced" in the [README of rego4k](../../../README.md).
+be reproduced from its input and data. See [A query result can be reproduced](https://rego4k.dev/builtins/#a-query-result-can-be-reproduced).
 
 ## The same results as OPA
 

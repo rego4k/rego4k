@@ -15,14 +15,13 @@ import rego4k.stdlib.stdlib
 import rego4k.values.Bool
 import rego4k.values.Value
 
-/** The example of "Hackable, composable, pluggable" in `README.md`. The test runs it. `ReplaceablePartsReadmeTest` compares it with the README. */
+/** A `Rego` with parts that the application decorates, as "Hackable, composable, pluggable" on the site shows. */
 class ReplaceablePartsTest {
     private val timed = mutableListOf<String>()
 
     private fun <T> logTime(name: String, block: () -> T): T = block().also { timed += name }
 
     private fun example(): Rego {
-        // README start
         val parser = Parser(Builtins.stdlib)
         val rego = Rego(
             builtins = Builtins.stdlib,
@@ -31,7 +30,6 @@ class ReplaceablePartsTest {
             },
             cache = RegoCache(maxBytes = 64_000_000),
         )
-        // README end
         return rego
     }
 
