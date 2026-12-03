@@ -24,8 +24,9 @@ gives one solution.
 
 ## What rego4k adds for a JVM codebase
 
-- [A step-through debugger for policies](https://rego4k.dev/why/#a-step-through-debugger-for-policies): the browser
-  shows the part of the input that each step of the Rego reads.
+- [A step-through debugger for your web app](https://rego4k.dev/why/#a-step-through-debugger-for-policies): Datastar
+  routes that you mount in your own http4k application, or run as a server of their own. The browser shows the part of
+  the input that each step of the Rego reads.
 - [A small attack surface](https://rego4k.dev/why/#a-small-attack-surface): `rego4k-core` depends only on parser4k
   and tuples4k, and each external library is in a module that you choose.
 - [The AST in Kotlin](https://rego4k.dev/why/#the-ast-in-kotlin): the parser and the compiler give typed Kotlin data

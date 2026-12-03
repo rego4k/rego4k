@@ -106,7 +106,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
             h2 { id = "tour-title"; +"What changes when the engine is in your process" }
             p("muted") { +"Each band starts from a situation that a JVM team has with OPA today, and shows a real example from the repository." }
         }
-        band("debugger", "band band-wide", { +"A step-through debugger for policies" }, wide = true) {
+        band("debugger", "band band-wide", { +"A step-through debugger: Datastar routes for your web app, or a server of its own" }, wide = true) {
             figure("screenshot band-example") {
                 img(src = "/images/debugger.png", alt = "The debugger of the demo paused at a breakpoint on line 12 of approval.rego, not money.within_limit(...), for an order of 2500 over the limit. The code view marks the line, and the Input panel marks the part of the input that the line reads.") {
                     width = "1400"
@@ -261,7 +261,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
     private companion object {
         /** The stops of the tour: the id of each band, and its name in the tour index. */
         val stops = listOf(
-            "debugger" to "A step-through debugger for policies",
+            "debugger" to "A step-through debugger for your web app",
             "surface" to "Fewer CVE alerts in your image",
             "ast" to "The AST as Kotlin data",
             "shaking" to "Tree shaking",
