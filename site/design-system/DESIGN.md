@@ -41,6 +41,7 @@ and confident: solid blocks, a large radius and no decoration that moves.
 - Use `--font-display` at `--weight-display` (800) for headings and for the numbers of the facts only. Use `--font-body` for all other text. Use `--font-mono` for code, module names and file names.
 - The wordmark is one word, "rego4k", with "4k" in the accent. Keep "rego" and "4k" in one element (`<span class="wordmark">rego<span>4k</span></span>`): in a flex or grid container, two elements get a gap between them, and the word reads "rego 4k".
 - Use `--color-accent` for the primary call to action, links and the mark. Put one primary button in each section.
+- A `mark` paints its amber as a band across the middle of each line (16% to 88% of the font's height), not as a solid background. The display type has a line height under 1, so a solid background of a `mark` that wraps would cover the line above it.
 - Use amber sparingly. A page has at most one `mark`, and amber does not fill a button or a large area.
 - Put a code example on `--color-block`, with a file name in the caption. Do not draw window controls.
 - Show proof as measured facts on the ruled strip (`.facts`): a number in the display font and one sentence that says what was measured.
@@ -72,3 +73,4 @@ and confident: solid blocks, a large radius and no decoration that moves.
   current line on the block), `--color-code-error` (an error in code on the block) and `--color-error` (an error
   message). The demo maps the colours of the debugger to the tokens (`demo/src/main/kotlin/rego4k/demo/pages/demo.css`).
 - 2026-12-03: The wordmark of `logo.svg` is outlines of Cabinet Grotesk Extrabold, so it looks the same where the font is not installed. The logo is 114 units wide, the width of the word.
+- 2026-12-03: A `mark` is a band across the middle of each line, so that a highlight that wraps in the hero no longer overlaps itself.

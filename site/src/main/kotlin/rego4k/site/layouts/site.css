@@ -41,7 +41,7 @@ p { max-width: var(--measure); margin: 0 0 var(--space-4); }
 /* Hero: what rego4k is, the call to action, and the stops of the tour */
 .hero { display: grid; gap: var(--space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-min)), 1fr)); align-items: center; padding-block: var(--space-8) var(--space-16); }
 .hero h1 { font-size: var(--text-3xl); line-height: var(--leading-display); margin-bottom: var(--space-6); }
-mark { background: var(--color-highlight); color: var(--color-highlight-text); padding-inline: var(--space-2); border-radius: var(--radius-sm); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+mark { background: linear-gradient(transparent 16%, var(--color-highlight) 16%, var(--color-highlight) 88%, transparent 88%); color: var(--color-highlight-text); padding-inline: var(--space-2); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .lede { font-size: var(--text-lg); margin-bottom: var(--space-8); }
 .lede code { font-size: var(--text-base); }
 .tour-index { background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-6) var(--space-8); }
