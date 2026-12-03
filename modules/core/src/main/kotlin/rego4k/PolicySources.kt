@@ -22,14 +22,14 @@ fun Rego.compile(vararg paths: Path): Rego.Policy =
     compile(paths.flatMap(::regoFiles).associate { RegoFileName(it.toString()) to RegoFile(it.readText()) })
 
 /**
- * Compiles [modules]: the name of each module to its source text.
+ * Compiles [modules]: the name of each module to its source text. The two types keep a call from the exchange of the
+ * name and the source.
  *
  * ```
- * val policy = Rego.standard().compile("authz.rego" to "package authz\n\nallow if input.user == \"alice\"\n")
+ * val policy = Rego.standard().compile(RegoFileName("authz.rego") to RegoFile(source))
  * ```
  */
-fun Rego.compile(vararg modules: Pair<String, String>): Rego.Policy =
-    compile(modules.associate { (name, source) -> RegoFileName(name) to RegoFile(source) })
+fun Rego.compile(vararg modules: Pair<RegoFileName, RegoFile>): Rego.Policy = compile(modules.toMap())
 
 /** The module files at [path]: [path] itself if it is a file, or each `.rego` file below the directory, in order. */
 private fun regoFiles(path: Path): List<Path> =

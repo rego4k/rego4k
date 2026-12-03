@@ -16,8 +16,8 @@ class PolicySourcesTest {
 
     @Test
     fun `a module has its name and its source text`() {
-        assertEquals("broken.rego", assertThrows<RegoException> { rego.compile("broken.rego" to "package broken\n\nallow if\n") }.location?.file)
-        val policy = rego.compile("authz.rego" to "package authz\n\nallow if input.admin\n", "lib.rego" to "package lib\n\nx := 1\n")
+        assertEquals("broken.rego", assertThrows<RegoException> { rego.compile(RegoFileName("broken.rego") to RegoFile("package broken\n\nallow if\n")) }.location?.file)
+        val policy = rego.compile(RegoFileName("authz.rego") to RegoFile("package authz\n\nallow if input.admin\n"), RegoFileName("lib.rego") to RegoFile("package lib\n\nx := 1\n"))
         assertEquals(listOf(listOf("authz"), listOf("lib")), policy.compiled.packages)
         assertEquals(true, policy.allowed("data.authz.allow", Obj.of("admin" to Bool.TRUE)))
     }
