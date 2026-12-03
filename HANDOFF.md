@@ -1485,6 +1485,26 @@ compiler made) and the vars of the head of a support rule stay.
 `PartialResult` has the residual queries (each a body) and the support modules. `rego4k-opa-embedded` writes them as
 OPA's AST JSON. The command line names the support modules `modules`, and the Compile API names them `support`.
 
+### The cost for a normal evaluation
+The partial evaluator is a separate package, and the normal evaluator does not call it. The changes on the path of a
+normal query are small: `Expr` has the flag `generated`, and the compiler sets it on a few expressions. An A/B on
+2026-12-03 (`benchJvmHotspot --every=3 --passes=2`, 757 cases, A is `main` at 31fa573f, B is the branch) ran in the
+order B1, A1, B2, A2, A3, B3, at a load of 1 to 11. The geometric means of the ratio of the medians were:
+
+| first run | second run | geometric mean |
+|---|---|---|
+| A1 | B1 | 1.047 |
+| A2 | B2 | 1.219 (load 11 during B2) |
+| A3 | B3 | 0.888 |
+| A1 | B3 | 0.994 |
+| A2 | B3 | 1.016 |
+| A1 | A2 (the noise) | 0.978 |
+| A1 | A3 (the noise) | 1.120 |
+| B1 | B3 (the noise) | 0.949 |
+
+The two runs of one commit differed by up to 14.5%, and the ratios B/A are on both sides of 1. Thus the cost is inside
+the noise of this machine. A quieter machine can measure it with more precision.
+
 ### The comparison with OPA
 `OpaPartialEvaluationTest` (in `rego4k-builtins-stdlib-impure`) runs each case through `opa eval --partial --format
 json` and through rego4k, and compares the JSON. Before the comparison it gives each var a name in the order of its
