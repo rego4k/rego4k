@@ -25,7 +25,7 @@ that we control, in a language and runtime that we know, also gives a Kotlin cod
 ### A debugger for policies
 
 We want to see how a policy makes its decision: to step through the Rego, and to see which part of the input each
-step examines. OPA's evaluator is not built for that. [`rego4k-server-debugger`](packages/server/debugger/README.md) steps through
+step examines. OPA's evaluator is not built for that. [`rego4k-server-debugger`](modules/server/debugger/README.md) steps through
 the Rego in the browser, shows the part of the input that each step reads, and shows the output document as the rules
 make it.
 
@@ -89,7 +89,7 @@ minimum, so that it causes few alerts:
 
 The parser and the compiler give typed Kotlin data, not text. An application can do any static analysis that it
 needs, for example to find the rules that read a part of the input, or to check a policy against the rules of a team.
-[`rego4k-server-lsp`](packages/server/lsp/README.md) is a language server that is built on it.
+[`rego4k-server-lsp`](modules/server/lsp/README.md) is a language server that is built on it.
 
 ### Each part can be replaced
 
@@ -117,7 +117,7 @@ so that you know that you depend on it. Thus you can build what we did not expec
 ### Tree shaking
 
 `Bundle.shake` keeps only the rules that an entrypoint can reach, and lists the builtins that they call. Then an
-engine gets only those builtins. See [`rego4k-bundles-core`](packages/bundles/core/README.md).
+engine gets only those builtins. See [`rego4k-bundles-core`](modules/bundles/core/README.md).
 
 ### A choice of deterministic policies
 
@@ -135,16 +135,16 @@ A pure `Rego` accepts pure and provided builtins, and rejects each impure builti
 
 ### Signed decisions
 
-[`rego4k-signing-signer`](packages/signing/signer/README.md) signs the output of a query with the hashes of the
+[`rego4k-signing-signer`](modules/signing/signer/README.md) signs the output of a query with the hashes of the
 policy, the input and the data, as an in-toto statement that cosign can verify. A verifier can evaluate the query again
-with the same provided values. [`rego4k-server-signing`](packages/server/signing/README.md) adds to the server, like OPA's, a route that signs each decision
+with the same provided values. [`rego4k-server-signing`](modules/server/signing/README.md) adds to the server, like OPA's, a route that signs each decision
 for the principal of the caller. Another system verifies it with only the certificate of an authority. The caller
 does not know the provided values before the query, so each signed decision gives them, and the signature covers them.
 The plain Data API of the server gives them with `provided=true`.
 
 ### `http.send` in memory
 
-[`rego4k-builtins-http4k-send`](packages/builtins/http4k-send/README.md) sends each request to an http4k `HttpHandler`. A test gives an in-memory
+[`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md) sends each request to an http4k `HttpHandler`. A test gives an in-memory
 handler, and production gives a client with its own filters.
 
 ### Deterministic bundles
@@ -161,27 +161,27 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 
 | Module | Artifact | Contents |
 |---|---|---|
-| [`packages/core`](packages/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
-| [`packages/builtins/stdlib-pure`](packages/builtins/stdlib-pure/README.md) | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library: `Builtins.stdlib`. No dependencies except core. |
-| [`packages/builtins/stdlib-provided`](packages/builtins/stdlib-provided/README.md) | `rego4k-builtins-stdlib-provided` | The provided builtins of OPA's standard library: `Builtins.provided`. `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and x509 certificates, and `opa.runtime`. |
-| [`packages/builtins/stdlib-impure`](packages/builtins/stdlib-impure/README.md) | `rego4k-builtins-stdlib-impure` | The impure builtins of OPA's standard library: `Builtins.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122` and the `ES*` and `PS*` signatures of a JWT. |
-| [`packages/builtins/yaml`](packages/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
-| [`packages/builtins/re2`](packages/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
-| [`packages/builtins/http4k-send`](packages/builtins/http4k-send/README.md) | `rego4k-builtins-http4k-send` | `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`, with the results of OPA. |
-| [`packages/http4k-json`](packages/http4k-json/README.md) | `rego4k-http4k-json` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
-| [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
-| [`packages/signing/utils`](packages/signing/utils/README.md) | `rego4k-signing-utils` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing and decision signing use them. |
-| [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
-| [`packages/signing/verifier`](packages/signing/verifier/README.md) | `rego4k-signing-verifier` | The verification of a signed decision by its signature, for a system that receives decisions. No engine, bundles or builtins. |
-| [`packages/signing/signer`](packages/signing/signer/README.md) | `rego4k-signing-signer` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by a new evaluation. |
-| [`packages/server/core`](packages/server/core/README.md) | `rego4k-server-core` | The base of the decision server on http4k: `DecisionServer` and its modules, the hosted bundles, and the plumbing of OPA's REST API. See [`packages/server`](packages/server/README.md). |
-| [`packages/server/policies`](packages/server/policies/README.md) | `rego4k-server-policies` | OPA's Data API, Query API and health check for the bundles of the server. |
-| [`packages/formatter`](packages/formatter/README.md) | `rego4k-formatter` | A formatter for Rego v1 modules. Its output is the output of `opa fmt` of OPA 1.23.0, byte for byte. |
-| [`packages/server/lsp`](packages/server/lsp/README.md) | `rego4k-server-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover, the outline and formatting. |
-| [`packages/server/debugger`](packages/server/debugger/README.md) | `rego4k-server-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :server-debugger:run`. It can also run on the decision server, below a path such as `/debugger`, behind its authentication filter, with the bundles of the server. |
-| [`packages/server/signing`](packages/server/signing/README.md) | `rego4k-server-signing` | The signed decisions of the decision server, with a key and its certificate chain. Each signed decision names the principal that the authentication filter of the application gives. |
-| [`packages/server/all`](packages/server/all/README.md) | `rego4k-server-all` | The default decision server: its `main` runs all the modules of the server. |
-| [`packages/bom`](packages/bom/README.md) | `rego4k-bom` | A Maven BOM that names the same version for each module in `packages`. The build makes the list from the modules. |
+| [`modules/core`](modules/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
+| [`modules/builtins/stdlib-pure`](modules/builtins/stdlib-pure/README.md) | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library: `Builtins.stdlib`. No dependencies except core. |
+| [`modules/builtins/stdlib-provided`](modules/builtins/stdlib-provided/README.md) | `rego4k-builtins-stdlib-provided` | The provided builtins of OPA's standard library: `Builtins.provided`. `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and x509 certificates, and `opa.runtime`. |
+| [`modules/builtins/stdlib-impure`](modules/builtins/stdlib-impure/README.md) | `rego4k-builtins-stdlib-impure` | The impure builtins of OPA's standard library: `Builtins.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122` and the `ES*` and `PS*` signatures of a JWT. |
+| [`modules/builtins/yaml`](modules/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
+| [`modules/builtins/re2`](modules/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
+| [`modules/builtins/http4k-send`](modules/builtins/http4k-send/README.md) | `rego4k-builtins-http4k-send` | `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`, with the results of OPA. |
+| [`modules/http4k-json`](modules/http4k-json/README.md) | `rego4k-http4k-json` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
+| [`modules/bundles/core`](modules/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
+| [`modules/signing/utils`](modules/signing/utils/README.md) | `rego4k-signing-utils` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing and decision signing use them. |
+| [`modules/bundles/signing`](modules/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
+| [`modules/signing/verifier`](modules/signing/verifier/README.md) | `rego4k-signing-verifier` | The verification of a signed decision by its signature, for a system that receives decisions. No engine, bundles or builtins. |
+| [`modules/signing/signer`](modules/signing/signer/README.md) | `rego4k-signing-signer` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by a new evaluation. |
+| [`modules/server/core`](modules/server/core/README.md) | `rego4k-server-core` | The base of the decision server on http4k: `DecisionServer` and its modules, the hosted bundles, and the plumbing of OPA's REST API. See [`modules/server`](modules/server/README.md). |
+| [`modules/server/policies`](modules/server/policies/README.md) | `rego4k-server-policies` | OPA's Data API, Query API and health check for the bundles of the server. |
+| [`modules/formatter`](modules/formatter/README.md) | `rego4k-formatter` | A formatter for Rego v1 modules. Its output is the output of `opa fmt` of OPA 1.23.0, byte for byte. |
+| [`modules/server/lsp`](modules/server/lsp/README.md) | `rego4k-server-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover, the outline and formatting. |
+| [`modules/server/debugger`](modules/server/debugger/README.md) | `rego4k-server-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :server-debugger:run`. It can also run on the decision server, below a path such as `/debugger`, behind its authentication filter, with the bundles of the server. |
+| [`modules/server/signing`](modules/server/signing/README.md) | `rego4k-server-signing` | The signed decisions of the decision server, with a key and its certificate chain. Each signed decision names the principal that the authentication filter of the application gives. |
+| [`modules/server/all`](modules/server/all/README.md) | `rego4k-server-all` | The default decision server: its `main` runs all the modules of the server. |
+| [`modules/bom`](modules/bom/README.md) | `rego4k-bom` | A Maven BOM that names the same version for each module in `modules`. The build makes the list from the modules. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | [`verification/fuzz`](verification/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
 | `verification/unused-code` | | The check that fails the build if a declaration has no use. |
@@ -202,7 +202,7 @@ Rego(Builtins.of(Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] els
 ```
 
 An engine can also get fewer builtins. `Builtins.only` keeps the builtins with the given names. For example, a
-shaken bundle lists the builtins that its rules can call (see [`rego4k-bundles-core`](packages/bundles/core/README.md)):
+shaken bundle lists the builtins that its rules can call (see [`rego4k-bundles-core`](modules/bundles/core/README.md)):
 
 ```kotlin
 val shaken = bundle.shake(Rego(Builtins.stdlib + Builtins.yaml), "authz/allow")
@@ -395,8 +395,8 @@ as in a JWS). Thus a verifier needs only the certificate of an authority that it
 timestamp of the decision. Only the output of a query that called no impure builtin can be reproduced. A
 `DecisionSigner` with `pure = true` does not sign an impure decision, and `Decision.reproduce` refuses one.
 `Decision.reproduce` also refuses a decision that read another version of the time zone data. See the
-READMEs of [`rego4k-signing-signer`](packages/signing/signer/README.md) and
-[`rego4k-signing-verifier`](packages/signing/verifier/README.md). A system that only receives decisions
+READMEs of [`rego4k-signing-signer`](modules/signing/signer/README.md) and
+[`rego4k-signing-verifier`](modules/signing/verifier/README.md). A system that only receives decisions
 needs only `rego4k-signing-verifier`.
 
 ### Documents are Values. JSON is at the edge
@@ -451,7 +451,7 @@ Rego(Builtins.stdlib + Builtins.httpSend(ClientFilters.BearerAuth(token).then(Ja
 A test then runs a policy that calls `http.send` in the same process, with no network. A production engine gives an
 http4k client with its own filters, for example for authentication, time-outs and metrics. The builtin gives the same
 results as OPA's `http.send`. The handler has the TLS configuration and the time-outs. See the
-[README of `rego4k-builtins-http4k-send`](packages/builtins/http4k-send/README.md).
+[README of `rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md).
 
 ### The parser uses parser4k
 
@@ -707,11 +707,11 @@ module build files hold only dependencies. Configuration that only one module ne
 
 Nothing publishes today. The build can make the Maven artifacts, but it has no repository to upload them to.
 
-Each module in `packages` has the coordinates `io.github.savagematt:rego4k-<module>:<version>`. `gradle.properties` holds
+Each module in `modules` has the coordinates `io.github.savagematt:rego4k-<module>:<version>`. `gradle.properties` holds
 the group (`group`) and the version (`version`). Maven Central gives the namespace `io.github.<user>` to the owner of the
 GitHub account, so the namespace needs no domain. A module publishes its jar, a sources jar, an empty Javadoc jar, a POM
 and the Gradle module metadata. Maven Central accepts an empty Javadoc jar. The BOM
-[`rego4k-bom`](packages/bom/README.md) names each module. The convention plugin `published` makes the publications.
+[`rego4k-bom`](modules/bom/README.md) names each module. The convention plugin `published` makes the publications.
 
 To make the artifacts in a local Maven repository, run this command:
 
@@ -794,7 +794,7 @@ regex.match("^(.*a){12}$", x)    # x of 53 characters: OPA takes 10 ms, java.uti
 ```
 
 For OPA's behaviour, use `rego4k-builtins-re2`: `Rego(Builtins.stdlib + Builtins.re2)`. See its
-[README](packages/builtins/re2/README.md).
+[README](modules/builtins/re2/README.md).
 
 ### A rule and base data at the same path
 

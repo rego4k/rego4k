@@ -1,10 +1,10 @@
 # rego4k-bom
 
 `rego4k-bom` is a Maven BOM (a bill of materials) for the modules of rego4k. It names the same version for each module
-in `packages`. Import it, and then declare the rego4k modules without a version. The modules then always have the same
+in `modules`. Import it, and then declare the rego4k modules without a version. The modules then always have the same
 version.
 
-The build makes the list of modules from the directories in `packages`. Thus a new module is in the BOM with no change
+The build makes the list of modules from the directories in `modules`. Thus a new module is in the BOM with no change
 to the BOM. The check `bomModules` fails if the BOM does not name exactly the published modules.
 
 The coordinates are `io.github.savagematt:rego4k-bom:<version>`. `gradle.properties` holds the group and the version.

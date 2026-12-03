@@ -1,6 +1,6 @@
 # verification
 
-The modules that check the library in `packages`. They are not part of the library, and no application uses them.
+The modules that check the library in `modules`. They are not part of the library, and no application uses them.
 Coding agents wrote most of the engine code, so these modules give the evidence that it is correct, with the OPA
 binary as the oracle. See "Verification" in the [README](../README.md) of the root.
 - [`fuzz`](fuzz/README.md): differential testing against native OPA, with generated programs and their transformations.

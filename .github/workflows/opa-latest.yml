@@ -79,6 +79,6 @@ jobs:
           path: |
             build/opa-latest/
             build/fuzz-nightly/
-            packages/builtins/stdlib-impure/build/opa-report.tsv
-            packages/**/build/test-results/test/
+            modules/builtins/stdlib-impure/build/opa-report.tsv
+            modules/**/build/test-results/test/
             verification/**/build/test-results/test/

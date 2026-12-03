@@ -11,9 +11,9 @@ import re
 import sys
 import xml.etree.ElementTree as ElementTree
 
-SUITES = pathlib.Path("packages/builtins/stdlib-impure/build/opa-tests")
-CONFORMANCE_REPORT = pathlib.Path("packages/builtins/stdlib-impure/build/opa-report.tsv")
-TEST_RESULTS = ["packages/**/build/test-results/test/*.xml", "verification/**/build/test-results/test/*.xml"]
+SUITES = pathlib.Path("modules/builtins/stdlib-impure/build/opa-tests")
+CONFORMANCE_REPORT = pathlib.Path("modules/builtins/stdlib-impure/build/opa-report.tsv")
+TEST_RESULTS = ["modules/**/build/test-results/test/*.xml", "verification/**/build/test-results/test/*.xml"]
 FUZZ_GATE_LOG = pathlib.Path("build/opa-latest/fuzz-gate.txt")
 FUZZ_REPORT = pathlib.Path("build/fuzz-nightly")
 MAX_LINES = 100

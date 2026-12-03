@@ -1,5 +1,5 @@
 // The conventions for each rego4k module: Kotlin on JVM 21, names, JUnit, the OPA conformance suite for tests, and
-// the Maven publication of each module in `packages`. Thus most module build files hold only dependencies.
+// the Maven publication of each module in `modules`. Thus most module build files hold only dependencies.
 
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import rego4k.gradle.checks.PackageSize
@@ -86,13 +86,13 @@ val readmes = tasks.register<Readmes>("readmes") {
 val unusedImports = tasks.register<UnusedImports>("unusedImports")
 tasks.check { dependsOn(unusedCode, packageSize, readmes, unusedImports) }
 
-// packages/README.md shows a tree of the main packages of each module in `packages`.
-val packagesDir = rootDir.resolve("packages")
-if (projectDir.startsWith(packagesDir)) {
+// modules/README.md shows a tree of the main packages of each module in `modules`.
+val modulesDir = rootDir.resolve("modules")
+if (projectDir.startsWith(modulesDir)) {
     val packageTree = tasks.register<PackageTree>("packageTree") {
-        readme.set(rootProject.layout.projectDirectory.file("packages/README.md"))
-        module.set(projectDir.relativeTo(packagesDir).invariantSeparatorsPath)
-        modules.set(rootProject.subprojects.map { it.projectDir }.filter { it.startsWith(packagesDir) }.map { it.relativeTo(packagesDir).invariantSeparatorsPath })
+        readme.set(rootProject.layout.projectDirectory.file("modules/README.md"))
+        module.set(projectDir.relativeTo(modulesDir).invariantSeparatorsPath)
+        modules.set(rootProject.subprojects.map { it.projectDir }.filter { it.startsWith(modulesDir) }.map { it.relativeTo(modulesDir).invariantSeparatorsPath })
     }
     tasks.check { dependsOn(packageTree) }
     apply(plugin = "published")

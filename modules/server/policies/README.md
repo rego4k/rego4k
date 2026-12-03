@@ -1,7 +1,7 @@
 # rego4k-server-policies
 
 `rego4k-server-policies` holds the module `OpaApi`: OPA's REST API for the bundles that a decision server of
-[`packages/server`](../README.md) hosts. The server, the hosted bundles and the plumbing of the API are in
+[`modules/server`](../README.md) hosts. The server, the hosted bundles and the plumbing of the API are in
 [`rego4k-server-core`](../core/README.md). The signed decisions and the debugger are other modules.
 
 ## An example

@@ -32,7 +32,7 @@ reader can see that it is correct. We care about these qualities:
    - Each directory with a `build.gradle.kts`, and each directory above it, has a `README.md` that explains its
      bounded context: the problem that it solves, its concepts, and why it is separate. `./gradlew check` fails
      without one (task `readmes`). Below the directory of a module, the packages and the KDoc explain the code.
-   - `packages/README.md` shows a tree of the main packages of each module. If you add, move or remove a package,
+   - `modules/README.md` shows a tree of the main packages of each module. If you add, move or remove a package,
      change its line in the tree. `./gradlew check` fails if a tree is not correct (task `packageTree`).
    - Put all the build configuration that two or more modules share in a convention plugin in `gradle/plugins`.
      Thus most module build files hold only dependencies. Put configuration that only one module needs in the

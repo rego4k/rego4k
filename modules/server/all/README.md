@@ -1,6 +1,6 @@
 # rego4k-server-all
 
-`rego4k-server-all` is the default decision server. It depends on all the modules of [`packages/server`](../README.md),
+`rego4k-server-all` is the default decision server. It depends on all the modules of [`modules/server`](../README.md),
 and its `main` runs them all in one server. An application that needs all the modules depends on this module.
 
 ## Run it

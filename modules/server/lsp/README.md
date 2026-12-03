@@ -36,7 +36,7 @@ The server is a JVM program. It reads the protocol on its standard input and wri
    ```sh
    ./gradlew :server-lsp:installDist
    ```
-2. Configure your editor to start `packages/server/lsp/build/install/rego4k-lsp/bin/rego4k-lsp` for Rego files.
+2. Configure your editor to start `modules/server/lsp/build/install/rego4k-lsp/bin/rego4k-lsp` for Rego files.
    In the examples below, `/path/to/rego4k-lsp` is the full path of this script.
 
 ### Neovim (0.11 or later)

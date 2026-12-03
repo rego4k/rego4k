@@ -1,6 +1,6 @@
 # rego4k-server-signing
 
-`rego4k-server-signing` adds signed decisions to the decision server of [`packages/server`](../README.md). Another
+`rego4k-server-signing` adds signed decisions to the decision server of [`modules/server`](../README.md). Another
 system then verifies a signed decision with only the certificate of an authority that it trusts, with no call back to
 the server. The signed decision names the security principal of the caller.
 

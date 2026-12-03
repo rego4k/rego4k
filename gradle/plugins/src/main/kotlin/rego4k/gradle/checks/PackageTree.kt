@@ -12,7 +12,7 @@ import org.gradle.api.tasks.PathSensitivity
 import java.io.File
 
 /**
- * Fails if the tree of the [module] in the [readme] (`packages/README.md`) does not name exactly the packages of its main
+ * Fails if the tree of the [module] in the [readme] (`modules/README.md`) does not name exactly the packages of its main
  * source set, or if a tree is for a directory that is not a module. The line before each tree is the link to the README
  * of its module, for example [`core`](core/README.md). In a tree, a name below a parent continues the name of the parent:
  * `ast` below `rego4k` is `rego4k.ast`.
@@ -23,16 +23,16 @@ abstract class PackageTree : KotlinSourceCheck() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val readme: RegularFileProperty
 
-    /** The path of this module below `packages`, for example `bundles/core`. */
+    /** The path of this module below `modules`, for example `bundles/core`. */
     @get:Input
     abstract val module: Property<String>
 
-    /** The paths below `packages` of all the modules in `packages`. */
+    /** The paths below `modules` of all the modules in `modules`. */
     @get:Input
     abstract val modules: SetProperty<String>
 
     init {
-        description = "Fails if the tree of this module in packages/README.md does not name exactly its main packages"
+        description = "Fails if the tree of this module in modules/README.md does not name exactly its main packages"
     }
 
     override fun verify() {
@@ -40,7 +40,7 @@ abstract class PackageTree : KotlinSourceCheck() {
         val trees = packageTrees(readme.get().asFile)
         val packages = packages()["main"].orEmpty().keys
         val tree = trees[module].orEmpty()
-        val errors = (trees.keys - modules.get()).map { "$README has a tree for $it, but packages/$it is not a module. Remove the tree." } +
+        val errors = (trees.keys - modules.get()).map { "$README has a tree for $it, but modules/$it is not a module. Remove the tree." } +
             (if (module !in trees) listOf("$README has no tree for the module $module. Add the link to its README, and a tree below it.") else emptyList()) +
             (packages - tree).sorted().map { "The tree of $module in $README has no line for the package $it. Add a line that tells what it holds." } +
             (tree - packages).sorted().map { "The tree of $module in $README names $it, but $module has no such package. Remove the line, or correct the name." }
@@ -49,9 +49,9 @@ abstract class PackageTree : KotlinSourceCheck() {
 }
 
 /** The path of the README with the trees, below the root directory. */
-private const val README = "packages/README.md"
+private const val README = "modules/README.md"
 
-/** The full name of each package in each tree of the [readme], by the path of the module below `packages`. */
+/** The full name of each package in each tree of the [readme], by the path of the module below `modules`. */
 private fun packageTrees(readme: File): Map<String, Set<String>> {
     val lines = readme.readLines()
     val moduleLink = Regex("""^\[`([\w/-]+)`]\(\1/README\.md\)""")

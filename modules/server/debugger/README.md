@@ -103,7 +103,7 @@ directory. This file convention is rego4k's. OPA ignores these files in a bundle
 
 ### On the decision server
 
-The decision server of [`packages/server`](../README.md) has a module for the debugger. `DebuggerModule.module(bundles)`
+The decision server of [`modules/server`](../README.md) has a module for the debugger. `DebuggerModule.module(bundles)`
 puts the debugger below `/debugger`, with the hosted bundles as its catalog (`ServerCatalog`). The debugger then uses
 the `Rego` of the server, and the authentication filter of the server checks each request to the debugger too.
 

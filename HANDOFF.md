@@ -42,7 +42,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - `OpaConformanceTest` runs all the cases two times: with `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`, and with
     `Builtins.re2` added. The cases in `cases/re2/` run only with RE2. The report puts `re2:` before the id of a case of the second run.
   - `RegoApiTest` passes. It has round trips with Jackson, Gson and Moshi, and a custom builtin.
-  - Each run writes `packages/builtins/stdlib-impure/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
+  - Each run writes `modules/builtins/stdlib-impure/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
 - Debug helpers:
   - `./gradlew -q opaCase -Pnote='<regex on note>'` shows the compiled rules and the failure for each case whose note matches the regex.
   - `./gradlew -q regoEval -Pq='<query>'` evaluates a query with strict errors.
@@ -113,15 +113,15 @@ change, without the caches. The load average was 9 to 34, because other agents u
 - Configuration that only one module needs is in the `build.gradle.kts` of that module, for example the tasks of
   `verification/benchmark` and `verification/fuzz`.
 - The convention plugins are `library` and `published`.
-- `library` applies `published` to each module in `packages`: the Maven publication, the POM and the signing. The
-  module `packages/bom` (`bom`) is the BOM, with a constraint for each module in `packages`. See "Publishing" in `README.md`.
+- `library` applies `published` to each module in `modules`: the Maven publication, the POM and the signing. The
+  module `modules/bom` (`bom`) is the BOM, with a constraint for each module in `modules`. See "Publishing" in `README.md`.
 - `gradle/libs.versions.toml` holds the versions.
 - The task classes are in `gradle/plugins/src/main/kotlin/rego4k/gradle`: `checks`, `conformance`, `bench`, `fuzz`,
   `signer` and `publishing`. A module build file can use them, because it applies `library` or `published` from the
   same build. A script only registers and configures the tasks.
 
 The modules are:
-- `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
+- `modules/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
   - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `Builtins.stdlib + Builtin.Pure(...)`.
   - Each builtin is `Builtin.Pure`, `Builtin.Provided` or `Builtin.Impure` (see "A builtin is pure, provided or impure"
     in `README.md`). The contexts are in `builtins/contexts/`:
@@ -169,7 +169,7 @@ The modules are:
     - The debugger is the first user: it compiles the same modules on each request.
     - `Bundle.compile` checks the roots of the manifest against `CompiledPolicy.packages`, so a hit does not parse.
       If the compile fails, it parses and checks each module, so the errors are in the order of the modules.
-- `packages/builtins/stdlib-pure` (`rego4k-builtins-stdlib-pure`): The pure builtins of the OPA standard library, in `Builtins.stdlib`.
+- `modules/builtins/stdlib-pure` (`rego4k-builtins-stdlib-pure`): The pure builtins of the OPA standard library, in `Builtins.stdlib`.
   - `Builtins.stdlib` is an extension property in `Stdlib.kt`. To use it, `import rego4k.stdlib.stdlib`.
   - The builtins that read the clock (`clockBuiltins` in `ClockBuiltins.kt`: `time.now_ns`, the 7 time builtins that
     read a zone, `io.jwt.decode_verify` and the 2 x509 verifications) get a `time.Clock`: the time of the query and the
@@ -193,7 +193,7 @@ The modules are:
       pure builtins.
     - `http.send` reads a text `timeout` with the builtin `time.parse_duration_ns` (`PureBuiltinContext.call`), so
       `go/time` stays internal.
-- `packages/builtins/stdlib-provided` (`rego4k-builtins-stdlib-provided`): The provided builtins of the OPA standard
+- `modules/builtins/stdlib-provided` (`rego4k-builtins-stdlib-provided`): The provided builtins of the OPA standard
   library, in `Builtins.provided`. It depends on `rego4k-builtins-stdlib-pure` (`api`).
   - `Builtins.provided` is an extension property in `Provided.kt`. To use it, `import rego4k.provided.provided`.
   - `Builtins.provided` holds the clock builtins of stdlib with `ProvidedClock` (the time and the zones of the
@@ -213,7 +213,7 @@ The modules are:
   - `PackageDependenciesTest` fails if the module uses `Builtin.Pure` or `Builtin.Impure`.
   - `QueryTimestampTest` tests the time of a query and its record. `PureTimeTest` compares the pure time builtins of
     stdlib with OPA in 5 time zones of the host (`TZ`).
-- `packages/builtins/stdlib-impure` (`rego4k-builtins-stdlib-impure`): The impure builtins of the OPA standard library, in `Builtins.impure`.
+- `modules/builtins/stdlib-impure` (`rego4k-builtins-stdlib-impure`): The impure builtins of the OPA standard library, in `Builtins.impure`.
   It depends on `rego4k-builtins-stdlib-pure` (`api`).
   - `Builtins.impure` is an extension property in `Impure.kt`. To use it, `import rego4k.impure.impure`.
   - `Builtins.impure` holds `rand.intn`, `uuid.rfc4122`, `http.send` (with `java.net.http`) and `net.lookup_ip_addr`.
@@ -228,9 +228,9 @@ The modules are:
     type. A builtin must give a value, be undefined, or give a builtin error. An exception that escapes it fails the
     test. `numbers.range`, `numbers.range_step` and `net.cidr_expand` are not in the test: as in OPA, a large operand
     uses all the memory.
-- `packages/http4k-json` (`rego4k-http4k-json`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
+- `modules/http4k-json` (`rego4k-http4k-json`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
   documents of an application that uses an http4k `Json`. It holds the Jackson, Gson, Moshi and Kondor round-trip tests.
-- `packages/builtins/http4k-send` (`rego4k-builtins-http4k-send`): `Builtins.httpSend(handler)` (`HttpSend.kt`,
+- `modules/builtins/http4k-send` (`rego4k-builtins-http4k-send`): `Builtins.httpSend(handler)` (`HttpSend.kt`,
   package `rego4k.httpsend`) is an `http.send` that sends each request to an http4k `HttpHandler`.
   Add it after `Builtins.impure`. It copies OPA: the request object, the checks and messages, the response object,
   the decode of the body, `raise_error: false`, the redirects, the retries and the cache of a query. The handler has the
@@ -246,18 +246,18 @@ The modules are:
   - OPA puts the location of the call in some errors with `raise_error: false`. `BuiltinContext.location` gives it.
   - `http-send.yaml` holds the cases with OPA's results. `HttpSendOpaTest` compares them with OPA on a local server (it
     needs `OPA_BIN` or `.bench-tools/opa`). `HttpSendTest` compares them with rego4k and an in-memory handler.
-- `packages/builtins/yaml` (`rego4k-builtins-yaml`): `Builtins.yaml` (`yaml.unmarshal`, `yaml.marshal`, `yaml.is_valid`), with snakeyaml.
+- `modules/builtins/yaml` (`rego4k-builtins-yaml`): `Builtins.yaml` (`yaml.unmarshal`, `yaml.marshal`, `yaml.is_valid`), with snakeyaml.
   - Other code uses `yaml.unmarshal` through `PureBuiltinContext.call` if the engine has it: the parser for `# METADATA`
     (without it, a block is a parse error, unless `MetadataBlocks.COMMENTS`), and `http.send` for YAML responses (without it, no decode).
     `rego.parse_module` does not read annotations, so it does not call `yaml.unmarshal`.
   - The full OPA library is `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. The conformance tests, the fuzz tests and the bench use it.
-- `packages/builtins/re2` (`rego4k-builtins-re2`): `Builtins.re2`, the builtins that compile a regex, with re2j (RE2) as the engine.
+- `modules/builtins/re2` (`rego4k-builtins-re2`): `Builtins.re2`, the builtins that compile a regex, with re2j (RE2) as the engine.
   - `Builtins.stdlib` uses `java.util.regex`. Its syntax, its semantics and its running time are not Go's. With
     `Builtins.stdlib + Builtins.re2`, the regex builtins behave as in OPA.
   - `Re2Engine.kt` is the engine. `GoParserLimits.kt` applies the limits of Go's parser, which re2j does not have.
     Without them, a short pattern can use all the memory or overflow the stack.
   - The remaining differences from OPA are in its README.
-- `packages/bundles/core` (`rego4k-bundles-core`): OPA bundles. `Bundle` holds the original text of the files of a bundle, with a type
+- `modules/bundles/core` (`rego4k-bundles-core`): OPA bundles. `Bundle` holds the original text of the files of a bundle, with a type
   for each kind of file: `modules` (`RegoFileName` to `RegoFile`), `dataFiles` (`DataFileName` to a list of `DataFile`s), `manifest`
   and `wasmModules` (the bytes of each `policy.wasm`, by its path in the archive). As in OPA, a path can have two wasm modules.
   - `BundleArchive` gives each path as OPA's loader gives it: the name of the tar entry, or `/` and the path in a directory.
@@ -272,16 +272,16 @@ The modules are:
   - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
   - It does not support v0 Rego or delta bundles (see "Gaps" in `README.md`). These cause a `BundleException`.
   - `Bundle.read` rejects a signed bundle. `rego4k-bundles-signing` verifies it.
-- `packages/signing/utils` (`rego4k-signing-utils`): the cryptography that bundle signing and decision signing share: `Jws`,
+- `modules/signing/utils` (`rego4k-signing-utils`): the cryptography that bundle signing and decision signing share: `Jws`,
   `SignatureAlgorithm` (the 13 algorithms of OPA), `Pem` (the PEM keys), `CanonicalJson` and `SigningException`. It uses
   only the values and the JSON text of core, and the JDK.
-- `packages/signing/verifier` (`rego4k-signing-verifier`) and `packages/signing/signer`
+- `modules/signing/verifier` (`rego4k-signing-verifier`) and `modules/signing/signer`
   (`rego4k-signing-signer`): signed decisions. `DecisionSigner` (signer) evaluates a `Query` (`Entrypoint` or
   `Text`) of a bundle and signs the `Decision`. `DecisionVerifier.verify` (verifier) checks the signature.
   `Decision.reproduce` (signer) evaluates the query again with the provided values of the decision (`Prepared.result`)
   and compares the output and the provided values. It refuses a decision that read another version of the zone data.
   - The verifier has no engine, bundles, builtins or http4k, so that a system that receives decisions gets little
-    code. Its tests use the signer. The packages start with `rego4k.signing`. See `packages/signing/README.md`.
+    code. Its tests use the signer. The packages start with `rego4k.signing`. See `modules/signing/README.md`.
   - The format is an in-toto Statement v1 (`statements/`) in a DSSE envelope (`envelopes/`). The subject is the input.
     The predicate type is `https://github.com/savagematt/rego4k/decision/v2`. Version 2 added `provided`, the
     provided values that the query read. Each version rejects the statements of the other version. The README compares it with a JWS.
@@ -302,8 +302,8 @@ The modules are:
   - A decision can name its bundle (`BundleName`, in `rego4k.signing.verifier.bundles`): `"policy": {"sha256": ..., "bundle":
     "billing"}`. `DecisionSigner(..., bundleName = ...)` sets it. The key is optional, so the predicate stays version 2.
   - Not done: the Sigstore bundle format of cosign v3, and a timestamp from a third party.
-- `packages/server`: the decision server, a group of modules. Its README tells how to choose the modules.
-- `packages/server/core` (`rego4k-server-core`): the base, with no routes.
+- `modules/server`: the decision server, a group of modules. Its README tells how to choose the modules.
+- `modules/server/core` (`rego4k-server-core`): the base, with no routes.
   - A `DecisionServer(authentication, modules)` has a list of `ServerModule`s: a name, contract routes, and a filter
     before the contract. All the routes are in one http4k contract, behind the authentication filter, with one
     `GET /openapi.json`. A filter in front of a `RoutingHttpHandler` runs only after the routing matched, so the
@@ -322,7 +322,7 @@ The modules are:
   - A contract route matches a fixed number of path segments. Thus the filter `DocumentPaths.joined(routes)` of a
     module joins the path of a document into one segment (`authz%2Fallow`) before the contract.
   - `Mount(prefix, handler)` serves a handler below a path of a host application (`route` for the host's `routes`).
-- `packages/server/policies` (`rego4k-server-policies`): `OpaApi.module(bundles)` (module `policies`) serves
+- `modules/server/policies` (`rego4k-server-policies`): `OpaApi.module(bundles)` (module `policies`) serves
   `GET /health`, `GET /bundles`, the Data API and the Query API (`GET` and `POST`), and the Policy API (read only:
   a write gets OPA's 400 "all paths owned by bundle"). It reads `pretty`, `metrics`, `instrument`, `provenance` and
   `strict-builtin-errors`, and accepts `explain` and ignores it (a later task writes OPA's `--explain` form).
@@ -337,21 +337,21 @@ The modules are:
   - Not done: `explain`, the `ast` of the Policy API, the writes of data, YAML bodies, and signed decisions of the
     Query API. Decision logs are out of scope.
   - `HostedBundles.reloadEvery(period, scheduler, failed)` reloads each bundle on an interval.
-- `packages/server/signing` (`rego4k-server-signing`): `SignedDecisions.module(bundles, signingKey, signImpure)`
+- `modules/server/signing` (`rego4k-server-signing`): `SignedDecisions.module(bundles, signingKey, signImpure)`
   (module `signing`) serves `POST /v1/signed/data/{path}` (the DSSE envelope), also below `/bundles/{name}`.
   - The authentication filter sets `SignedDecisions.principal` (a `RequestKey`). The module does not sign an impure
     decision unless `signImpure` is true. It signs a decision that read only pure and provided builtins.
   - `Signers` keeps one `DecisionSigner` for each bundle, for the policy that `HostedBundles` gives now.
-- `packages/server/debugger` (`rego4k-server-debugger`) also holds `DebuggerModule.module(bundles, path)` (module
+- `modules/server/debugger` (`rego4k-server-debugger`) also holds `DebuggerModule.module(bundles, path)` (module
   `debugger`): the debugger below a path, with the `Rego` of the hosted bundles and `ServerCatalog` as its catalog.
   The page sends each action to a relative path (`api/edit`), so the URL of the page must end with `/`.
   `DatastarWebDriver` does not resolve a relative URL, so `DebuggerModuleTest` resolves it as a browser does.
   - A host application gives the debugger its `BundleCatalog`, a `DebuggerFrame` (its page around the debugger: the
     frame calls `head` and `content` of `DebuggerElements`), and a path with `Mount`. The signals are on a `div` in the
     content, and each action patches only elements inside it. `HostApplicationTest` tests this below a deep prefix.
-- `packages/server/all` (`rego4k-server-all`): `main` runs all the modules, with OPA's builtins and the principal
+- `modules/server/all` (`rego4k-server-all`): `main` runs all the modules, with OPA's builtins and the principal
   `rego4k-server`/`unauthenticated`, and reloads each bundle each 30 s. `--without=<module>` turns a module off.
-- `packages/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
+- `modules/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
   the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.
   - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing-utils`. They throw a `SigningException`.
     `bundleErrors` (in `jwt/`) gives it as a `BundleException` with the same message.
@@ -375,12 +375,12 @@ The modules are:
   - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
     A golden test fixes the hash of one bundle, because users keep these hashes.
-- `packages/formatter` (`rego4k-formatter`): `Formatter.format(source)`, a port of OPA's `v1/format/format.go`. See its README.
+- `modules/formatter` (`rego4k-formatter`): `Formatter.format(source)`, a port of OPA's `v1/format/format.go`. See its README.
   - The output is the output of `opa fmt` of OPA 1.23.0, byte for byte. `OpaFormatTest` compares the two on the modules
     of the conformance suite and on a mutation of the layout of each module. It needs `OPA_BIN` or `.bench-tools/opa`.
   - OPA's formatter reads the locations of OPA's AST. The formatter gives the same locations to the nodes of rego4k's
     AST (`Locations.kt`). If the parser changes a location, run `OpaFormatTest`.
-- `packages/server/lsp` (`rego4k-server-lsp`): A language server for Rego v1 files, with Eclipse lsp4j. See its README.
+- `modules/server/lsp` (`rego4k-server-lsp`): A language server for Rego v1 files, with Eclipse lsp4j. See its README.
   - `RegoLanguageServer(builtins, debounce)` is an lsp4j `LanguageServer`. `main` starts it on stdio with
     `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. `./gradlew :server-lsp:installDist` writes the start script.
   - Diagnostics: the server compiles all the files of the workspace (the workspace folders and the open documents)
@@ -395,7 +395,7 @@ The modules are:
     alias for an import without one). The server rejects a builtin, `input`, `data`, a keyword and a package.
   - `OpaModulesTest` opens the modules of each OPA case. Each case must have no diagnostics, and no request may fail. A
     module whose tests have a name that starts with `Opa` (`Opa*Test.kt`) downloads the suite (`fetchOpaTests`).
-- `packages/server/debugger` (`rego4k-server-debugger`): A policy debugger in the browser. See its README.
+- `modules/server/debugger` (`rego4k-server-debugger`): A policy debugger in the browser. See its README.
   `./gradlew :server-debugger:run` starts it on http://localhost:8181.
   `./gradlew :server-debugger:runExample` opens the example.
   - **No state in the server (user decision, 2026-12-02):** sessions do not work with a server that scales
@@ -481,7 +481,7 @@ The modules are:
   - `./gradlew fuzz -Pmode=index` generates programs for the rule index. The gate seldom reaches its conditions.
     `./gradlew check` does not run these two tasks, because they need the opa binary.
   - The pre-commit hook (`.githooks`, set with `git config core.hooksPath .githooks`) runs `./gradlew check fuzzGate`.
-    A fixed difference needs a case in `packages/builtins/stdlib-impure/src/test/kotlin/rego4k/cases/`.
+    A fixed difference needs a case in `modules/builtins/stdlib-impure/src/test/kotlin/rego4k/cases/`.
 - `verification/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
@@ -531,7 +531,7 @@ Each module has a `PackageDependenciesTest` (ArchUnit). It is the documentation 
 - The test of each other module lists the packages of core that the module may use.
 - If you add a dependency between packages, change the test and tell why in its KDoc.
 
-These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins/stdlib-pure/src/main/kotlin/rego4k`:
+These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/stdlib-pure/src/main/kotlin/rego4k`:
 - `values/`: The Rego values. `Value.kt` holds the sealed class, the OPA order and `index`. Each subclass
   (`Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj`, `SetV`) has its own file. `RegoText.kt` writes values as Rego source text.
   - `Num.text` is the text of a number, as OPA writes it. A number from source or JSON keeps its literal text

@@ -73,6 +73,6 @@ private const val HEADER = """# The known differences between rego4k and OPA, fo
 # Each line is `<case name><tab><kind><tab><digest>`. The digest is a hash of the outcomes of both engines.
 # The gate fails for a difference that is not here (a regression), for a difference with another kind or digest, and
 # for a line here that is no longer a difference. After a fix, add a regression case to
-# packages/builtins/stdlib-impure/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
+# modules/builtins/stdlib-impure/src/test/kotlin/rego4k/cases, then run `./gradlew fuzzGate -Pupdate` to write this file again.
 # See verification/fuzz/README.md.
 """

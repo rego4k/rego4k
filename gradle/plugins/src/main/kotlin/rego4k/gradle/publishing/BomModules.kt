@@ -13,8 +13,8 @@ import rego4k.gradle.checks.Check
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Fails if the [pom] of the BOM does not name exactly the [published] modules. The BOM names each module in `packages`.
- * Thus the check fails for a module in `packages` that has no publication, and for a publication outside `packages`.
+ * Fails if the [pom] of the BOM does not name exactly the [published] modules. The BOM names each module in `modules`.
+ * Thus the check fails for a module in `modules` that has no publication, and for a publication outside `modules`.
  */
 @CacheableTask
 abstract class BomModules : Check() {
