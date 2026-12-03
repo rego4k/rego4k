@@ -58,7 +58,7 @@ class OpaFaultsTest {
     fun `a var that an object key of its own pattern binds gets no value`() {
         val query = """
             # example divergences-object-key-pattern
-            v = {v: 1}   # a solution in both engines; a later read of v crashes OPA
+            v = {v: 1}   # rego4k: a solution without v; opa eval crashes when it writes v
             # example end
         """.trimIndent()
         assertEquals(listOf(emptyMap<String, Value>()), solutions(query))

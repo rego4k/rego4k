@@ -207,8 +207,10 @@ a set has no duplicates.
 
 ### A var that an object key of its own pattern binds
 
-If OPA reads a var that an object key of its own pattern binds, OPA crashes. In both engines, the expression has a
-solution, and the var gets no value. If a later expression reads the var, rego4k gives an error: `var v is unbound`.
+If OPA reads a var that an object key of its own pattern binds, OPA crashes. In a rule body, the expression has a
+solution in both engines, and the var gets no value. If a later expression reads the var, OPA crashes, and rego4k
+gives an error: `var v is unbound`. In a query, `opa eval` also crashes when it writes the binding of the var. rego4k
+gives a solution without a binding.
 
 ```rego divergences-object-key-pattern
 ```
