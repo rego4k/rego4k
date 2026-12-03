@@ -4,6 +4,27 @@ pluginManagement {
 
 rootProject.name = "rego4k"
 
+// Dependency locking: a lock file pins the version of each dependency, transitive dependencies included. A resolution
+// of a configuration without a lock state fails (`STRICT`). In each project, `buildscript-gradle.lockfile` locks the
+// plugins of the build file, and `gradle.lockfile` locks the other configurations. `just lock` writes the lock files again.
+// The classpath of this script is not locked: it is empty, because this script applies no plugin. Gradle 9.9.3 cannot
+// lock it: the lock state of the version catalog replaces its lock state in `settings-gradle.lockfile`.
+// The settings turn on the locks, not the `library` plugin: Gradle resolves the plugins of a build file before it applies them.
+gradle.beforeProject {
+    buildscript.dependencyLocking { lockAllConfigurations(); lockMode = LockMode.STRICT }
+    dependencyLocking { lockAllConfigurations(); lockMode = LockMode.STRICT }
+}
+// The task `dependencies` resolves the configurations of one project. This task resolves the configurations of all the
+// projects, and of the build of the convention plugins. `./gradlew allDependencies --write-locks` writes all the lock
+// files again.
+gradle.rootProject {
+    tasks.register("allDependencies") {
+        description = "Shows the dependencies of each project"
+        dependsOn(allprojects.map { "${it.path.removeSuffix(":")}:dependencies" })
+        dependsOn(gradle.includedBuild("plugins").task(":dependencies"))
+    }
+}
+
 // The devcontainer mounts the directory of the host. If the host and the devcontainer write to the same `build`
 // directories, the Kotlin compiler of each one finds the outputs of the other machine (other absolute paths, another
 // JDK) and compiles all the code again. Thus the devcontainer builds into its own Gradle home, at the path of the

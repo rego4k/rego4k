@@ -37,6 +37,10 @@ check:
 fuzz:
     ./gradlew fetchOpa fuzzGate
 
+# Write the dependency lock files again, for example after a change of gradle/libs.versions.toml. The trees go to /dev/null.
+lock:
+    ./gradlew allDependencies --write-locks > /dev/null
+
 # Run the benchmark of all the engines, and write build/bench/report.html. It takes a long time.
 bench:
     ./gradlew bench
