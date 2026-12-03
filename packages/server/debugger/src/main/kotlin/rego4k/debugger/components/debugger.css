@@ -72,6 +72,7 @@ body {
 .query .text-editor { flex: 1; }
 .query textarea.text { height: calc(1.4em + 12px); resize: none; }
 .query .text-errors { display: none; }
+.query-text { font-family: var(--mono); font-size: 13px; padding: 4px 6px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 4px; }
 :where(#debugger) button { font: inherit; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); cursor: pointer; }

@@ -32,6 +32,19 @@ class PageTest {
     }
 
     @Test
+    fun `the edit mode shows only the Debug button, and a run shows the query as text with the step buttons`() {
+        assertEquals(listOf("Debug"), page.texts(".controls button"))
+        assertEquals(1, page.texts(".query textarea").size)
+        page.debug(POLICY, "x := data.app.allow")
+        assertEquals(listOf("Step back", "Step into", "Step over", "Step out", "Continue", "Edit"), page.texts(".controls button"))
+        assertEquals(0, page.texts(".query textarea").size)
+        assertEquals("x := data.app.allow", page.text("query-text"))
+        page.click("edit")
+        assertEquals(listOf("Debug"), page.texts(".controls button"))
+        assertEquals(1, page.texts(".query textarea").size)
+    }
+
+    @Test
     fun `the page pauses at a breakpoint, and shows the line, the bindings and the read in the input`() {
         page.debug(POLICY, "x := data.app.allow")
         page.focus("policy.rego")

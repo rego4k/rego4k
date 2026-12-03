@@ -87,14 +87,14 @@ private fun toolbar(state: PageState, colours: Colours): Toolbar {
     }
     return Toolbar(
         query = colours.query(state.signals.query, readOnly = replaying),
-        buttons = listOf(
-            button(Command.START, "Debug", enabled = true),
-            button(Command.STEP_BACK, "Step back", enabled = replaying && state.signals.step > 1),
+        // Each mode shows only its own buttons: the edit mode starts a run, and a run steps or goes back to edit.
+        buttons = if (!replaying) listOf(button(Command.START, "Debug", enabled = true)) else listOf(
+            button(Command.STEP_BACK, "Step back", enabled = state.signals.step > 1),
             button(Command.STEP_INTO, "Step into", enabled = paused),
             button(Command.STEP_OVER, "Step over", enabled = paused),
             button(Command.STEP_OUT, "Step out", enabled = paused),
             button(Command.CONTINUE, "Continue", enabled = paused),
-            CommandButton("edit", "Edit", "Edit the files and the input", Action.edit, enabled = replaying),
+            CommandButton("edit", "Edit", "Edit the files and the input", Action.edit, enabled = true),
         ),
     )
 }

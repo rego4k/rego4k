@@ -93,7 +93,9 @@ open class DefaultComponents : DebuggerComponents {
     override fun FlowContent.toolbar(toolbar: Toolbar) {
         div("query") {
             span("label") { +"Query" }
-            textEditor(this@DefaultComponents, toolbar.query)
+            // A run cannot change its query, so a run shows the query as text, not as an editor.
+            if (toolbar.query.readOnly) div("query-text") { id = "query-text"; spans(toolbar.query.spans) }
+            else textEditor(this@DefaultComponents, toolbar.query)
         }
         div("controls") {
             for (command in toolbar.buttons) {
