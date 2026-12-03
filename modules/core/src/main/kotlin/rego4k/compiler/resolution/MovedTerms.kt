@@ -30,10 +30,13 @@ import rego4k.optins.Rego4kVolatile
     /**
      * Moves [t] into an expression of its own, and returns its new var. The expression has the location of [t], or the
      * [location] of the rule or the expression if [t] has none. Thus a trace shows the source text of [t].
+     * A call gives its value to the var as its output argument, as OPA does (`expandExprTerm`): `f(x)` becomes
+     * `f(x, $term0)`, not `$term0 = f(x)`.
      */
     fun move(t: Term): Var = Var("\$term${names.next()}").also { v ->
         val at = t.location ?: location
-        body += Expr(TermExpr(Call(Ref(Var("eq"), emptyList()), listOf(v, t), at)), location = at)
+        val term = if (t is Call) Call(t.op, t.args + v, at) else Call(Ref(Var("eq"), emptyList()), listOf(v, t), at)
+        body += Expr(TermExpr(term), location = at)
     }
 
     /** Moves [t] if it has a ref, a call, a comprehension or a template string. Returns the term to use in its place. */
