@@ -25,6 +25,9 @@ import java.math.BigInteger
  *
  * The [rego] engine evaluates the `input_term` of a case. The engines read the input and the data as JSON text. Thus the
  * function skips a case whose input has a value that JSON cannot hold, for example a set.
+ *
+ * The function also skips a case that calls a builtin of [UNSUPPORTED]: the `opa` binary cannot give the result that the
+ * suite expects.
  */
 fun suiteCases(root: File, rego: Rego): List<FuzzCase> = root.walkTopDown().filter { it.isFile && it.name.endsWith(".yaml") }
     .sortedBy { it.path }.flatMap { f -> cases(f).withIndex().flatMap { (i, c) -> mutations(c, "${f.parentFile.name}/${f.name}#$i", rego) } }.toList()
@@ -35,13 +38,15 @@ private fun cases(f: File): List<Map<String, Any?>> =
 
 @Suppress("UNCHECKED_CAST")
 private fun mutations(c: Map<String, Any?>, id: String, rego: Rego): List<FuzzCase> {
+    val modules = c["modules"] as List<String>? ?: emptyList()
+    if ((modules + c["query"] as String).any { UNSUPPORTED.containsMatchIn(it) }) return emptyList()
     val input = when {
         c["input_term"] != null -> runCatching { rego.evalTerm(c["input_term"] as String) }.getOrNull() ?: return emptyList()
         c.containsKey("input") -> value(c["input"])
         else -> null
     }?.let { json(it) ?: return emptyList() }
     val data = json(c["data"]?.let(::value) ?: Obj.EMPTY) ?: return emptyList()
-    val original = FuzzCase("$id/original", c["modules"] as List<String>? ?: emptyList(), c["query"] as String, input, data, c["strict_error"] == true)
+    val original = FuzzCase("$id/original", modules, c["query"] as String, input, data, c["strict_error"] == true)
     val expressions = expressions(original.query)
     val swapped = expressions.map { swapped(it) ?: it }
     return listOfNotNull(
@@ -50,6 +55,13 @@ private fun mutations(c: Map<String, Any?>, id: String, rego: Rego): List<FuzzCa
         if (swapped == expressions) null else original.copy(name = "$id/swapped", query = swapped.joinToString("; ")),
     )
 }
+
+/**
+ * The calls of the builtins that the `opa` binary cannot evaluate as the suite expects:
+ * - `test.sleep`: only the test runner of OPA has it. `opa eval` gives "undefined function test.sleep".
+ * - `opa.runtime`: its value in `opa eval` has the environment of the process. The suite expects the value of its test runner.
+ */
+private val UNSUPPORTED = Regex("\\b(test\\.sleep|opa\\.runtime)\\b")
 
 /** The JSON text of [v], or null if JSON cannot hold [v]. */
 private fun json(v: Value): String? = JsonWriter.write(v, escapeHtml = false).toString().takeIf { JsonReader.parse(it) == v }

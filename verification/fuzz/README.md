@@ -182,6 +182,9 @@ OPA evaluates each transformed program too. Thus a transformation can also chang
 - `reversed`: the query expressions in the opposite order.
 - `swapped`: `a = b` becomes `b = a` in the query.
 
+The fuzzer skips a case that calls `test.sleep` or `opa.runtime`. Only the test runner of OPA has `test.sleep`, and the
+value of `opa.runtime` in `opa eval` has the environment of the process.
+
 ### `index`
 
 `generation/indexes/IndexGenerator.kt` makes programs for OPA's rule index. The gate seldom reaches the conditions of
@@ -224,7 +227,8 @@ compares with a constant, the type checker of rego4k does not agree with OPA's (
 - The transformation `strict` runs a program with strict builtin errors: a builtin error stops the query, as with
   `strict_error` in the suite. In the other cases, a builtin error makes the call undefined.
 - If OPA cannot run a case (for example, a conflict of data and rules, or a time-out), the fuzzer counts the case as
-  unsupported. The fuzzer prints the number of unsupported cases for each reason.
+  unsupported. For a conflict of data and rules, the server rejects the data, and `opa eval` gives the compile error
+  "conflicting rule for data path". The fuzzer prints the number of unsupported cases for each reason.
 - An `eval_internal_error` of OPA is a fault of OPA, not of the policy (`engines/OpaFailure.kt`). For example, a lazy
   `with` value gets to a builtin, or the query compiler keeps `print` in the domain of `every`. rego4k does not copy
   these faults, so the fuzzer counts such a case as unsupported.

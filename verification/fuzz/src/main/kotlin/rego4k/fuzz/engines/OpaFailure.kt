@@ -15,13 +15,19 @@ import rego4k.fuzz.comparison.Outcome
  *   `print`: "unsupported built-in: print".
  *
  * rego4k does not copy these faults. It evaluates such a case as the language specifies.
+ *
+ * OPA could not run the case either if the base data and a rule are at the same path ("conflicting rule for data path").
+ * `opa eval` gives this compile error, and the server rejects the data. rego4k gets the data only when it evaluates a
+ * query, so the base data wins (see "A rule and base data at the same path" in the divergences of the site).
  */
 internal fun opaFailure(response: Json.Object): Outcome {
     val error = ((response["errors"] as Json.Array?)?.items?.firstOrNull() ?: response) as Json.Object
     val code = (error["code"] as Json.Text).value
     val message = (error["message"] as Json.Text).value
-    val regoCode = code != INTERNAL_ERROR && (code.startsWith("rego_") || code.startsWith("eval_"))
+    val regoCode = code != INTERNAL_ERROR && !message.startsWith(DATA_CONFLICT) && (code.startsWith("rego_") || code.startsWith("eval_"))
     return if (regoCode) Outcome.Failure(code, message) else Outcome.Unsupported("$code: $message")
 }
 
 private const val INTERNAL_ERROR = "eval_internal_error"
+
+private const val DATA_CONFLICT = "conflicting rule for data path"
