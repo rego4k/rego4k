@@ -493,6 +493,11 @@ The modules are:
     - `hashCode` of `Num`, `Obj`, `SetV`, `Bool` and `Arr` replaced with 0: correct, but much slower. Only a benchmark
       finds it.
     The other survivors are removed null checks that the Kotlin compiler adds (`checkNotNullExpressionValue`).
+  - The second run on `rego4k.values` (2026-12-02 and 2026-12-03, after the tests of these gaps) did not finish. It ran
+    for about 3 hours with 2 threads, and the other builds left 0 GB to 2 GB of free memory. One minion stopped with
+    `RUN_ERROR` (an `EOFException`, probably the kernel stopped it for lack of memory), and 10 minions stopped at the
+    time limit. The run was stopped before PIT wrote a report. Thus there is no new score for `rego4k.values`, and no
+    run on `rego4k.caches` and `rego4k.builtins.contexts`. Run them on a machine with at least 6 GB of free memory.
   - PIT stops the JVM of a test at its time limit. Before, each stopped fuzz gate left its OPA servers running. A
     shutdown hook did not help. Now `sh` runs each server of `OpaServer`, and stops it when the standard input of `sh`
     closes (`STOP_WITH_STDIN`). The operating system closes it when the JVM stops in any way, also with `kill -9`.
@@ -1054,6 +1059,25 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     that the hot functions keep their tail calls (see "Deep evaluations").
   - Before (until 2026-12-02), `Evaluator.tracing` was null without a tracer, and each hook examined it. A first A/B
     gave a cost of 3% (1.032 and 1.028; 757 cases, 2 passes, at a load of 2.2).
+  - The A/Bs of 2026-12-02 after the change (HotSpot, each third case, 757 cases, 2 passes, two workers interleaved)
+    could not resolve a cost of 1% to 3%. Other builds gave a load of 10 to 40, and 1 GB to 5 GB of free memory.
+    The table gives the geometric mean of the ratio B/A for each pass. "nochecks" is `main` with the checks of
+    `tracing` removed by hand, as a reference without hooks.
+
+    | A | B | pass 1 | pass 2 |
+    |---|---|---|---|
+    | `main` | `main` (the noise) | 1.002 | 1.082 |
+    | `main` | nochecks | 0.993 | 0.982 |
+    | `main` | the subclass | 1.041 | 0.959 |
+    | `main` | the subclass (again) | 0.951 | 1.100 |
+    | nochecks | the subclass | 1.017 | 0.975 |
+    | `main` | the subclass (2026-12-03, load 7 to 15) | 0.959 | 0.983 |
+    | `main` | `main` (2026-12-03, load 8 to 15) | 1.063 | 0.754 |
+
+    In the third A/B of the subclass, 572 of the 757 cases were faster with the subclass in the first pass. But the
+    A/A runs of one commit differed by up to 25%, and the canary of the driver changed by a factor of 12. Thus these
+    runs cannot show the cost, or its removal. Run the A/B again on a machine with a low load. `-XX:+PrintInlining` shows that HotSpot inlines `Evaluator.evalExpr`, `evalBodyNode`, `unified`, `read` and
+    `ruleValue` with no check of the class (`inline (hot)`, with no type guard).
   - No change of the evaluation: `OpaConformanceTest.traced` runs the whole suite with a `TraceChecker`. The depth is
     0 at the end of each query. If an exception goes out of a node, `Tracing.node` sets the depth back, because a caller
     can catch it (a lazy `with` value). The key of a read that is a ref (`data.roles[input.user]`) is evaluated again,
