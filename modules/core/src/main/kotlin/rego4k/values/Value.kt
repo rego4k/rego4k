@@ -1,6 +1,8 @@
 package rego4k.values
 
 import rego4k.optins.Rego4kVolatile
+import java.math.BigDecimal
+import java.math.BigInteger
 
 /**
  * A Rego value. Values are immutable. They have a total order, which is the same as the OPA order:
@@ -56,6 +58,48 @@ sealed class Value : Comparable<Value> {
     abstract val typeName: String
 
     override fun toString(): String = RegoText.format(this)
+
+    /**
+     * The Kotlin data of this value: `null`, a `Boolean`, a `BigDecimal`, a `String`, a `List`, a `Map` or a `Set`. The
+     * items, the keys and the values of a collection are Kotlin data too. A map keeps the order of the keys of the object.
+     * A number is an exact `BigDecimal`, so compare it with `compareTo`, not with an `Int`.
+     */
+    fun toKotlin(): Any? = when (this) {
+        is Null -> null
+        is Bool -> value
+        is Num -> value
+        is Str -> value
+        is Arr -> items.map { it.toKotlin() }
+        is Obj -> entries.associate { (key, value) -> key.toKotlin() to value.toKotlin() }
+        is SetV -> mapTo(LinkedHashSet()) { it.toKotlin() }
+    }
+
+    companion object {
+        /**
+         * The value of the Kotlin data [kotlin]. A [Value] stays the same. `null` is [Null], a `Boolean` is a [Bool], a
+         * number is a [Num], a `String` is a [Str], a `Map` is an [Obj], a `Set` is a [SetV], and another `Iterable`, for
+         * example a `List`, is an [Arr]. The items, the keys and the values of a collection can be any of these. Other
+         * data gives an [IllegalArgumentException].
+         *
+         * ```
+         * val input = Value.of(mapOf("user" to mapOf("name" to "alice", "roles" to listOf("viewer"))))
+         * ```
+         */
+        fun of(kotlin: Any?): Value = when (kotlin) {
+            null -> Null
+            is Value -> kotlin
+            is Boolean -> Bool(kotlin)
+            is Int, is Long, is Short, is Byte -> Num(kotlin.toLong())
+            is Double, is Float -> Num(BigDecimal(kotlin.toString()))
+            is BigDecimal -> Num(kotlin)
+            is BigInteger -> Num(kotlin)
+            is String -> Str(kotlin)
+            is Map<*, *> -> Obj(kotlin.map { (key, value) -> of(key) to of(value) })
+            is Set<*> -> SetV(kotlin.map(::of))
+            is Iterable<*> -> Arr(kotlin.map(::of))
+            else -> throw IllegalArgumentException("a ${kotlin::class.qualifiedName} is not Kotlin data of a Value")
+        }
+    }
 }
 
 /**

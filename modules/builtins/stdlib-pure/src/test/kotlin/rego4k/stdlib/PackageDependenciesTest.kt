@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test
 import rego4k.builtins.Builtin
 
 class PackageDependenciesTest {
-    private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.stdlib")
+    private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.stdlib", "rego4k.engines")
 
     /**
      * The standard library uses the API of core that a builtin of a user can use. It does not use the compiler or the evaluator.
@@ -26,6 +26,18 @@ class PackageDependenciesTest {
         classes().that().resideInAPackage("rego4k.stdlib..")
             .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.stdlib..", "rego4k.builtins..", "rego4k.types..", "rego4k.errors..", "rego4k.values..", "rego4k.encodings..", "rego4k.parser..", "rego4k.ast..", "rego4k.optins..")))
             .check(module)
+    }
+
+    /**
+     * `engines` composes an engine from the builtins: `Rego.standard()` is a `Rego` with `Builtins.stdlib`. Thus it uses
+     * `Rego` and `RegoCache` of core, and the builtins. No builtin uses it.
+     */
+    @Test
+    fun `only engines uses the engine of core`() {
+        classes().that().resideInAPackage("rego4k.engines..")
+            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k", "rego4k.caches..", "rego4k.builtins..", "rego4k.stdlib")))
+            .check(module)
+        noClasses().that().resideInAPackage("rego4k.stdlib..").should().dependOnClassesThat().resideInAPackage("rego4k.engines..").check(module)
     }
 
     /**

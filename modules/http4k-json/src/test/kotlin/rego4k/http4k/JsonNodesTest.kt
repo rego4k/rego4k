@@ -19,7 +19,7 @@ class JsonNodesTest {
     )
 
     private fun <NODE> roundTrip(json: Json<NODE>) {
-        val input = json.toValue(json.parse("""{"user": "alice"}"""))
+        val input = json.parseValue("""{"user": "alice"}""")
         val data = json.toValue(json.parse("""{"admins": ["alice"]}"""))
         val result = policy.eval("data.example", input, data)!!
         // as text, because the formats make different node types for the same number

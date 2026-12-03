@@ -25,7 +25,7 @@ module.
 
 [`core`](core/README.md): the Rego engine. It parses, compiles and evaluates Rego, with no builtins of its own.
 ```text
-rego4k                      `Rego`, the entry point, with `RegoFile` and `RegoFileName`
+rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileName` and `Rego.compile` of paths and texts
 ├── caches                  `RegoCache`: compiled policies by the hash of their modules, the parser and the compiler
 │   └── lru                 `LruCache`: the cache that evicts the policy with the earliest last use
 ├── partial                 `PartialEvaluator` and `PartialResult`: OPA's partial evaluation, with residual queries
@@ -73,13 +73,14 @@ rego4k                      `Rego`, the entry point, with `RegoFile` and `RegoFi
 │   ├── traversals          The walks of the AST: nodes, vars, scopes, equality and the order of terms
 │   └── encodings           `AstJson`: a module or a node as OPA's AST JSON
 ├── encodings               `JsonReader` and `JsonWriter`, with the results of Go's `encoding/json`
-├── values                  The Rego values: `Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj` and `SetV`
+├── values                  The Rego values: `Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj` and `SetV`, and `Value.of` of Kotlin data
 ├── optins                  `@Rego4kVolatile`: a declaration that can change in any release needs an opt-in
 └── trampolines             `Trampoline`: it moves a deep recursion from the stack of the JVM to the heap
 ```
 
 [`builtins/stdlib-pure`](builtins/stdlib-pure/README.md): the pure builtins of OPA's library.
 ```text
+rego4k.engines              `Rego.standard()`: a new engine with `Builtins.stdlib`
 rego4k.stdlib               `Builtins.stdlib`, `Builtins.regex` for another regex engine, and `clockBuiltins`
 ├── comparisons             `==`, `!=`, `<`, `<=`, `>` and `>=`, in the order of Rego values
 ├── numbers                 Arithmetic, rounding, ranges and OPA's limit on a number from a string
@@ -354,7 +355,7 @@ rego4k.server.docs          `ApiDocs`: the module with the page, and a link to t
 
 [`http4k-json`](http4k-json/README.md): the values of http4k JSON nodes.
 ```text
-rego4k.http4k               `Json<NODE>.toValue` and `Json<NODE>.fromValue`
+rego4k.http4k               `Json<NODE>.toValue`, `Json<NODE>.parseValue` and `Json<NODE>.fromValue`
 ```
 
 [`formatter`](formatter/README.md): a formatter for Rego v1, with the output of `opa fmt`.

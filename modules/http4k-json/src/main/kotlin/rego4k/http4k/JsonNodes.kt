@@ -10,7 +10,7 @@ import rego4k.values.*
 // Use it at the edge of the application: convert the input and data to Values for [Rego], and the results back.
 // The application's JSON library reads and writes the JSON text. Rego never sees it.
 //
-//     val input = Jackson.toValue(Jackson.parse(body))
+//     val input = Jackson.parseValue(body)
 //     val result = policy.eval("data.authz.allow", input)?.let { Jackson.fromValue(it) }
 
 /** The [Value] of [node]. A string with an unpaired surrogate gets U+FFFD in its place, as in Go. */
@@ -22,6 +22,9 @@ fun <NODE> Json<NODE>.toValue(node: NODE): Value = when (typeOf(node)) {
     JsonType.Boolean -> Bool(bool(node))
     JsonType.Null -> Null
 }
+
+/** The [Value] of the JSON text [text], as this [Json] parses it. See [toValue]. */
+fun <NODE> Json<NODE>.parseValue(text: String): Value = toValue(parse(text))
 
 /**
  * The node of [v]. Sets become arrays. An object key that is not a string becomes its compact JSON text.
