@@ -1,6 +1,10 @@
 /* The styles of the sources: the colours of the page, the classes of the tokens of Rego and JSON, the explorer of the
    files, the code view, the editors and the IDE layout. The debugger uses them with debugger.css. A host page that
-   shows these parts uses only this stylesheet (see sourceStyles in DefaultComponents.kt). */
+   shows these parts uses only this stylesheet (see sourceStyles in DefaultComponents.kt).
+
+   The rules take each colour and font from the custom properties below. A host gives the parts its own look when it
+   sets these properties on an element around them, for example on its body: an element gets the value of its
+   nearest ancestor, so the values of the host win over the values of :root. The demo of rego4k does this (demo.css). */
 :root {
   --bg: #fbfbfa;
   --panel: #ffffff;
@@ -8,6 +12,7 @@
   --muted: #6e7781;
   --border: #d8dee4;
   --accent: #0969da;
+  --accent-text: #ffffff;
   --current: #fff3bf;
   --current-text: #ffd33d;
   --read: #ddf4ff;
@@ -24,6 +29,7 @@
   --tok-var: #1f2328;
   --tok-operator: #8250df;
   --tok-punctuation: #57606a;
+  --sans: system-ui, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -97,7 +103,7 @@ body.alone { margin: 0; background: var(--bg); }
 .line.deleted { background: var(--deleted); }
 .line.deleted .text, .line.deleted .text span { color: var(--muted); text-decoration: line-through; }
 .line.added { background: var(--added); }
-.line .note { color: var(--muted); font-family: system-ui, sans-serif; font-size: 11px; font-style: italic; padding-left: 8px; }
+.line .note { color: var(--muted); font-family: var(--sans); font-size: 11px; font-style: italic; padding-left: 8px; }
 
 /* An editor: a textarea with transparent text over the coloured text. Both have the same font, size, padding and line
    height, so that each character of the textarea is over its coloured character. */

@@ -7,7 +7,7 @@ package rego4k.server.shaking.pages
  */
 const val STYLES = """
 html, body { height: 100%; }
-.shaking-signals { height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+.shaking-signals { height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 var(--sans); }
 #shaking { height: 100%; display: flex; flex-direction: column; box-sizing: border-box; }
 #shaking > header { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--border); }
 #shaking h1 { font-size: 16px; margin: 0; }
@@ -16,7 +16,7 @@ html, body { height: 100%; }
 #shaking input, #shaking select, #shaking button { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); }
 #shaking input { font-family: var(--mono); min-width: 280px; }
 #shaking button { cursor: pointer; }
-#shaking button.shake, #shaking .views button.chosen { background: var(--accent); color: #fff; border-color: var(--accent); }
+#shaking button.shake, #shaking .views button.chosen { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 #shaking .views { display: flex; gap: 4px; }
 #shaking .status { flex: 0 0 auto; padding: 6px 16px; font-family: var(--mono); font-size: 12px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }
 #shaking .status.error { color: var(--error); }
