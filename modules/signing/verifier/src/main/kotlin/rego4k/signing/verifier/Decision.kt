@@ -28,7 +28,7 @@ import java.time.Instant
  * ```
  * {"_type": "https://in-toto.io/Statement/v1",
  *  "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
- *  "predicateType": "https://github.com/rego4k/rego4k/decision/v2",
+ *  "predicateType": "https://rego4k.dev/decision/v1",
  *  "predicate": {"entrypoint": "authz/allow", "output": true, "timestamp": "2026-12-01T10:00:00Z",
  *                "provided": {"time": "2026-12-01T10:00:00Z", "zoneData": "2026e"},
  *                "policy": {"sha256": "9a1c...", "bundle": "billing"}, "data": {"sha256": "44136..."},
@@ -39,8 +39,8 @@ import java.time.Instant
  * with no principal has no key `principal`, and a decision with no bundle name has no key `bundle` in `policy`. The
  * object `provided` has a key only for each value that the query read.
  *
- * Version 1 of the predicate had no `provided`. This verifier rejects a statement of version 1, because its predicate
- * type is not [PREDICATE_TYPE]. A verifier of version 1 rejects a statement of version 2 for the same reason.
+ * The predicate type ends with the version of the format. A change that a verifier of the old version cannot read gets
+ * a new version. This verifier rejects a statement whose predicate type is not [PREDICATE_TYPE].
  */
 data class Decision(
     val query: Query,
@@ -76,7 +76,7 @@ data class Decision(
 
     companion object {
         /** The type of the predicate of a decision in an in-toto Statement. */
-        const val PREDICATE_TYPE = "https://github.com/rego4k/rego4k/decision/v2"
+        const val PREDICATE_TYPE = "https://rego4k.dev/decision/v1"
 
         /** The name of the subject of a decision: the input. */
         private const val INPUT = "input"

@@ -10,7 +10,7 @@ import rego4k.values.*
  * ```
  * {"_type": "https://in-toto.io/Statement/v1",
  *  "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
- *  "predicateType": "https://github.com/rego4k/rego4k/decision/v2",
+ *  "predicateType": "https://rego4k.dev/decision/v1",
  *  "predicate": {...}}
  * ```
  */

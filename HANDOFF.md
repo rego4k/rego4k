@@ -311,7 +311,7 @@ The modules are:
   - The verifier has no engine, bundles, builtins or http4k, so that a system that receives decisions gets little
     code. Its tests use the signer. The packages start with `rego4k.signing`. See `modules/signing/README.md`.
   - The format is an in-toto Statement v1 (`statements/`) in a DSSE envelope (`envelopes/`). The subject is the input.
-    The predicate type is `https://github.com/rego4k/rego4k/decision/v2`. Version 2 added `provided`, the
+    The predicate type is `https://rego4k.dev/decision/v1`. Version 2 added `provided`, the
     provided values that the query read. Each version rejects the statements of the other version. The README compares it with a JWS.
   - The input and the data are hashed with `CanonicalJson`. The policy is `Bundle.hash(RevisionHashTreatment.INCLUDED)`.
   - An ECDSA signature has the DER form (`SignatureEncoding.DER`), as cosign uses. Bundles use the JWS form.

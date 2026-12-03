@@ -44,7 +44,7 @@ statement is the input. The predicate is the decision:
 {
   "_type": "https://in-toto.io/Statement/v1",
   "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
-  "predicateType": "https://github.com/rego4k/rego4k/decision/v2",
+  "predicateType": "https://rego4k.dev/decision/v1",
   "predicate": {
     "entrypoint": "authz/allow",
     "output": true,
@@ -168,7 +168,7 @@ in files (`CosignTest` in `rego4k-signing-signer`):
 cosign verify-blob-attestation --certificate leaf.pem --certificate-chain intermediate-and-root.pem \
   --certificate-identity https://decisions.example.com --certificate-oidc-issuer-regexp '.*' \
   --insecure-ignore-sct=true --insecure-ignore-tlog=true \
-  --signature decision.json --type https://github.com/rego4k/rego4k/decision/v2 input.json
+  --signature decision.json --type https://rego4k.dev/decision/v1 input.json
 ```
 
 cosign needs a chain that ends with the root. `Trust.Authorities` can also trust an intermediate.
@@ -192,7 +192,7 @@ cosign v2 verifies a signed decision with a key (`CosignTest` in `rego4k-signing
 
 ```sh
 cosign verify-blob-attestation --key public_key.pem --signature decision.json \
-  --type https://github.com/rego4k/rego4k/decision/v2 --insecure-ignore-tlog=true input.json
+  --type https://rego4k.dev/decision/v1 --insecure-ignore-tlog=true input.json
 ```
 
 `input.json` must hold the canonical JSON form of the input, because cosign compares its SHA-256 with the subject.
