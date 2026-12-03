@@ -201,7 +201,7 @@ as fast as any other unit test and needs nothing to be running:
 
 ```kotlin
 val staffDirectory: HttpHandler = routes(
-    "/staff/{id}" bind GET to { Response(OK).body("""{"manager": "bob"}""") },
+    "/staff/{id}" bind GET to { Response(OK).header("Content-Type", "application/json").body("""{"manager": "bob"}""") },
 )
 val rego = Rego(Builtins.stdlib + Builtins.httpSend(staffDirectory))
 ```
