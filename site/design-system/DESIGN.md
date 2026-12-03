@@ -54,7 +54,7 @@ and confident: solid blocks, a large radius and no decoration that moves.
   forbids their distribution through a public repository. Load JetBrains Mono from `fonts/fonts.css`. Its licence (SIL
   OFL 1.1) is `fonts/jetbrains-mono-OFL.txt`, and it must stay next to the font files. A page loads nothing else from
   another host. The tests of the site (`site/`) check this.
-- An SVG in an `<img>` cannot load a web font. Until the wordmark is outlined, `logo.svg` shows a fallback font when Cabinet Grotesk is not installed.
+- An SVG in an `<img>` cannot load a web font, so the wordmark in `logo.svg` is outlines of Cabinet Grotesk Extrabold (23 px, letter spacing -0.5), not text. To change the word, make the outlines again from the font, with the same size and spacing.
 
 ## Change log
 
@@ -71,3 +71,4 @@ and confident: solid blocks, a large radius and no decoration that moves.
 - 2026-12-03: Three colours for the debugger and the tree shaking page in the demo: `--color-block-line` (the
   current line on the block), `--color-code-error` (an error in code on the block) and `--color-error` (an error
   message). The demo maps the colours of the debugger to the tokens (`demo/src/main/kotlin/rego4k/demo/pages/demo.css`).
+- 2026-12-03: The wordmark of `logo.svg` is outlines of Cabinet Grotesk Extrabold, so it looks the same where the font is not installed. The logo is 114 units wide, the width of the word.
