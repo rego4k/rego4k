@@ -82,7 +82,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 mark { +"running in your process" }
                 +"."
             }
-            p("lede") { +"A JVM application runs OPA as a sidecar, a server or a WebAssembly build. rego4k is a Kotlin library that evaluates Rego on the JVM, with the same results as OPA, and it adds eight things." }
+            p("lede") { +"A JVM application runs OPA as a sidecar, a server or a WebAssembly build. rego4k is a Kotlin library that evaluates Rego with the same results as OPA. It also adds helpful new capabilities beyond what is possible with OPA." }
             div("actions") {
                 a("#start", classes = "btn btn-primary") { +"Add rego4k to your application" }
                 a(Layout.DEMO, classes = "btn btn-secondary") { +"Debug a policy in the demo" }
