@@ -1,7 +1,9 @@
-# The release to Maven Central. It runs on a pushed tag `v<version>`, for example `v0.1.0`, and by hand with a version.
-# The job runs the checks, then builds and signs each module and the BOM with the version of the tag. It uploads them
-# to the Central Portal as one deployment. The Portal validates the deployment, but does not publish it. Examine the
-# deployment at https://central.sonatype.com/publishing/deployments, and then click "Publish". See "Publishing" in
+# The release to Maven Central. Start it by hand: Actions > release > Run workflow, and choose the part of the version to
+# increment (`patch`, `minor` or `major`). The job finds the highest tag `v<major>.<minor>.<patch>` and increments it.
+# Without a tag, the first release is `0.1.0`. The job runs the checks, then builds and signs each module and the BOM
+# with the new version, and uploads them to the Central Portal as one deployment. If the upload succeeds, the job
+# pushes the tag `v<version>`. The Portal validates the deployment, but does not publish it. Examine the deployment at
+# https://central.sonatype.com/publishing/deployments, and then click "Publish". See "Publishing" in
 # site/pages/project.md.
 #
 # The job needs four secrets: `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a user token of the Central Portal),
@@ -10,41 +12,28 @@
 name: release
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
-      version:
-        description: The version to release, without the `v`, for example 0.1.0
-        required: true
+      increment:
+        description: The part of the version to increment
+        type: choice
+        options: [patch, minor, major]
+        default: minor
 
 # A release does not stop an earlier release. The next release waits for it.
 concurrency:
   group: release
   cancel-in-progress: false
 
+# The job pushes the tag of the release.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      # A release version has no `-SNAPSHOT`. `gradle.properties` keeps `<next>-SNAPSHOT` for the other builds.
-      - name: Get the version from the tag
-        id: version
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then version="$INPUT_VERSION"; else version="${GITHUB_REF_NAME#v}"; fi
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || [[ "$version" == *SNAPSHOT* ]]; then
-            echo "::error::The version '$version' is not a release version, for example 0.1.0."
-            exit 1
-          fi
-          echo "The version: $version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
       # The job stops before the checks if a secret is missing.
       - name: Check the secrets
         env:
@@ -62,7 +51,38 @@ jobs:
           done
           exit "$missing"
 
+      # A release comes only from `main`.
+      - name: Check the branch
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Run the release on main, not on $GITHUB_REF."
+            exit 1
+          fi
+
+      # All the history, so that the job sees all the tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # `gradle.properties` keeps `<version>-SNAPSHOT` for the other builds. A release version has no `-SNAPSHOT`.
+      - name: Increment the version of the highest tag
+        id: version
+        env:
+          INCREMENT: ${{ inputs.increment }}
+        run: |
+          latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ -z "$latest" ]; then
+            version=0.1.0
+          else
+            IFS=. read -r major minor patch <<< "${latest#v}"
+            case "$INCREMENT" in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              patch) version="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          echo "The highest tag: ${latest:-none}. The new version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -83,3 +103,12 @@ jobs:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
         run: ./gradlew "-Pversion=$VERSION" :bom:nmcpPublishAggregationToCentralPortal
+
+      # The tag records what the deployment holds. A tag that GITHUB_TOKEN pushes starts no workflow.
+      - name: Push the tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+          echo "### Uploaded $VERSION. Publish it at https://central.sonatype.com/publishing/deployments" >> "$GITHUB_STEP_SUMMARY"

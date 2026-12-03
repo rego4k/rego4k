@@ -74,7 +74,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - The parser4k upstream branches. See the list at the end of this file.
   - The README and the docs.
   - The first release to Maven Central. The build and the workflow `release` are ready (see "Release" below). The
-    owner must push the tag `v0.1.0` and publish the deployment in the Central Portal.
+    owner must run the workflow by hand and publish the deployment in the Central Portal.
 
 ## The build caches
 `gradle.properties` turns on the build cache and the configuration cache.
@@ -114,13 +114,15 @@ change, without the caches. The load average was 9 to 34, because other agents u
 ## Release
 The workflow `release` (`.github/workflows/release.yml`) releases to Maven Central. See "Publishing" in
 `site/pages/project.md` for the details. To release, do these steps:
-1. Push a tag `v<version>`, for example `git tag v0.1.0` and `git push origin v0.1.0`.
+1. In GitHub, open Actions > release > Run workflow, and choose `patch`, `minor` or `major`. The workflow increments
+   the highest tag `v<major>.<minor>.<patch>`. Without a tag, it gives `0.1.0`.
 2. Wait for the workflow. It runs `check fuzzGate`. Then it builds and signs each module and the BOM with
-   `-Pversion=0.1.0`, and uploads them with `:bom:nmcpPublishAggregationToCentralPortal` as one deployment.
+   `-Pversion=<version>`, and uploads them with `:bom:nmcpPublishAggregationToCentralPortal` as one deployment. If the
+   upload succeeds, it pushes the tag `v<version>`.
 3. At https://central.sonatype.com, open "Publish". Examine the deployment, and click "Publish".
 4. Change `site/home/release.md` and "Get started" in `README.md`: they tell that nothing is on Maven Central yet.
-   Change the start of "Publishing" in `site/pages/project.md` and the sentence in `modules/bom/README.md` too.
-5. Change `version` in `gradle.properties` to the next version, for example `0.2.0-SNAPSHOT`.
+   Change the start of "Publishing" in `site/pages/project.md` and the sentence in `modules/bom/README.md` too. Do this
+   only after the first release. The `0.1.0-SNAPSHOT` in `gradle.properties` stays: only the other builds use it.
 
 The secrets of the repository are `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a user token of the Portal),
 `SIGNING_KEY` (the ASCII-armored PGP secret key) and `SIGNING_KEY_PASSWORD`. If a secret is missing, the job fails

@@ -103,28 +103,32 @@ in the Portal and publishes it. If nobody publishes a deployment, a person can d
 
 ### The version of a release
 
-`gradle.properties` holds the next version with `-SNAPSHOT`, for example `0.1.0-SNAPSHOT`. A release gives the
-version on the command line, for example `-Pversion=0.1.0`. The workflow `release` gets the version from the tag:
-`v0.1.0` gives `0.1.0`.
+Each release has a tag `v<major>.<minor>.<patch>`, for example `v0.1.0`. The workflow `release` finds the highest tag
+and increments the part that you choose: `patch`, `minor` or `major`. Without a tag, the first release is `0.1.0`. The
+build gets the version on the command line, for example `-Pversion=0.1.0`. The other builds use `0.1.0-SNAPSHOT` from
+`gradle.properties`, and nobody changes it after a release.
 
 ### Release
 
-The workflow `release` (`.github/workflows/release.yml`) runs on a pushed tag `v<version>`. It also runs by hand with a
-version. It runs `./gradlew check fuzzGate`. Then it builds, signs and uploads the modules with the version of the tag.
-It needs these secrets of the repository:
+The workflow `release` (`.github/workflows/release.yml`) runs only by hand, on `main`. It runs
+`./gradlew check fuzzGate`. Then it builds, signs and uploads the modules with the new version. If the upload succeeds,
+it pushes the tag of the version. It needs these secrets of the repository:
 - `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD`: a user token of the Central Portal.
 - `SIGNING_KEY`: the ASCII-armored PGP secret key. Its public key is on `keys.openpgp.org`, because Maven Central
   verifies the signatures with it.
 - `SIGNING_KEY_PASSWORD`: the password of the key.
 
 If a secret is missing, the job fails before the checks. To release, do these steps:
-1. Push a tag with the version, for example `git tag v0.1.0` and `git push origin v0.1.0`.
-2. Wait for the workflow `release`. The upload task waits until the Portal validates the deployment.
+1. In GitHub, open Actions > release > Run workflow. Choose `patch`, `minor` or `major`, and click "Run workflow".
+2. Wait for the workflow `release`. The upload task waits until the Portal validates the deployment. The summary of
+   the run gives the version.
 3. In the Central Portal, open "Publish" (the deployments). Examine the files and the checks of the new deployment.
 4. Click "Publish". The files are on Maven Central after approximately 10 to 30 minutes.
 5. Change the text that tells that nothing is on Maven Central: `site/home/release.md`, "Get started" in the root
-   `README.md`, `modules/bom/README.md` and the start of this section. Give the real version.
-6. Change `version` in `gradle.properties` to the next version, for example `0.2.0-SNAPSHOT`.
+   `README.md`, `modules/bom/README.md` and the start of this section. Give the real version. Do this only after the
+   first release.
+
+If you drop a deployment in the Portal, its tag stays. The next release then increments that tag.
 
 ## Licence
 
