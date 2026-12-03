@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.CsvSource
 import rego4k.*
 import rego4k.builtins.*
 import rego4k.errors.RegoException
+import rego4k.optins.Rego4kVolatile
 import rego4k.values.*
 
 class YamlBuiltinsTest {
@@ -29,6 +30,13 @@ class YamlBuiltinsTest {
     fun `without yaml unmarshal, METADATA is a parse error that names the module to add`() {
         val e = assertThrows<RegoException> { Rego(Builtins.of(Builtin.Pure("equal", 2) { args -> Bool(args[0] == args[1]) })).compile(mapOf(RegoFileName("p.rego") to RegoFile(module))) }
         assertEquals("p.rego:3: rego_parse_error: METADATA needs the yaml.unmarshal builtin (rego4k-builtins-yaml), or MetadataBlocks.COMMENTS", e.fullMessage.lines().first())
+    }
+
+    @OptIn(Rego4kVolatile::class)
+    @Test
+    fun `unmarshal gives the value of the first document without the engine`() {
+        assertEquals(Obj.of("a" to Arr(listOf(Num(1), Str("b")))), unmarshal(Str("a: [1, b]\n---\nc: 2")))
+        assertEquals(Null, unmarshal(Str("")))
     }
 
     @Test

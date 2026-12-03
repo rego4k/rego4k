@@ -36,7 +36,7 @@ import rego4k.optins.Rego4kVolatile
  *   (`rego4k-builtins-yaml`), the body is null.
  */
 private fun BuiltinContext.decode(raw: Str, contentType: String, forceJsonDecode: Boolean, forceYamlDecode: Boolean): Value = when {
-    forceJsonDecode || isJson(contentType) -> try {
+    forceJsonDecode || isJsonContentType(contentType) -> try {
         JsonReader.parseFirst(raw)
     } catch (e: JsonReader.JsonError) {
         Null
@@ -49,8 +49,11 @@ private fun BuiltinContext.decode(raw: Str, contentType: String, forceJsonDecode
     else -> Null
 }
 
-/** OPA's `isJSONType`. */
-private fun isJson(contentType: String): Boolean {
+/**
+ * OPA's `isJSONType`: true if the media type of the `Content-Type` value [contentType] is `application/json`, or
+ * `application/` with a subtype that ends with `+json`. For example, `application/problem+json; charset=utf-8` is JSON.
+ */
+@Rego4kVolatile fun isJsonContentType(contentType: String): Boolean {
     val (type, subtype) = GoMime.mediaType(contentType)?.split('/')?.takeIf { it.size == 2 } ?: return false
     return type == "application" && (subtype == "json" || subtype.endsWith("+json"))
 }

@@ -18,13 +18,14 @@ class PackageDependenciesTest {
      * - `stdlib.http`: the check of the request object of `http.send`, which `providers.aws.sign_req` also uses.
      * - `stdlib.go.net`: Go's IP addresses, which the `net.*` builtins of the standard library also use.
      * - `stdlib.tokens`: the builtins that sign a token, with the random signatures.
+     * - `optins` of core: `Rego4kVolatile` marks the volatile parts of the module.
      */
     @Test
     fun `the module uses only these packages of core and the standard library`() {
         classes().that().resideInAPackage("rego4k.impure..")
             .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage(
                 "rego4k.impure..", "rego4k.builtins..", "rego4k.types..", "rego4k.values..", "rego4k.encodings..",
-                "rego4k.stdlib.http", "rego4k.stdlib.go.net", "rego4k.stdlib.tokens",
+                "rego4k.stdlib.http", "rego4k.stdlib.go.net", "rego4k.stdlib.tokens", "rego4k.optins..",
             )))
             .check(module)
     }

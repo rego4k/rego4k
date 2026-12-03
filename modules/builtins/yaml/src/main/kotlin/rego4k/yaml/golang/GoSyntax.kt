@@ -1,5 +1,7 @@
 package rego4k.yaml.golang
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * The text of [value] in Go syntax, as Go's `fmt` writes it with `%#v`, for example `[]interface {}{1, "a"}`.
  * In a slice or a map, a nil value is `interface {}(nil)`. go-yaml and OPA put this text in some error messages.
@@ -18,6 +20,7 @@ fun goSyntax(value: GoValue, nested: Boolean = false): String = when (value) {
 }
 
 /** Go's `strconv.Quote`: a double-quoted string, with escapes for the characters that Go does not print. */
+@OptIn(Rego4kVolatile::class)
 fun goQuote(s: String): String {
     val sb = StringBuilder("\"")
     s.codePoints().forEach { c ->
@@ -36,7 +39,7 @@ fun goQuote(s: String): String {
 private val ESCAPES = mapOf(7 to 'a', 8 to 'b', 12 to 'f', 10 to 'n', 13 to 'r', 9 to 't', 11 to 'v')
 
 /** Go's `unicode.IsPrint`: letters, marks, numbers, punctuation, symbols and the ASCII space. */
-private fun isPrint(c: Int): Boolean = c == ' '.code || when (Character.getType(c).toByte()) {
+@Rego4kVolatile fun isPrint(c: Int): Boolean = c == ' '.code || when (Character.getType(c).toByte()) {
     Character.CONTROL, Character.FORMAT, Character.SURROGATE, Character.PRIVATE_USE, Character.UNASSIGNED,
     Character.SPACE_SEPARATOR, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR -> false
     else -> true

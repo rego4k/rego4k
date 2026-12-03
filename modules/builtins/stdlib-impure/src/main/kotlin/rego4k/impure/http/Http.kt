@@ -15,6 +15,7 @@ import rego4k.stdlib.http.InvalidRequestException
 import rego4k.stdlib.http.RequestUrl
 import rego4k.stdlib.http.requestMethod
 import rego4k.stdlib.http.validateHttpRequestOperand
+import rego4k.optins.Rego4kVolatile
 
 /**
  * `http.send`, with `java.net.http`. It supports the common request options. It accepts the caching options but ignores them.
@@ -26,6 +27,7 @@ import rego4k.stdlib.http.validateHttpRequestOperand
  * message of Java.
  */
 object Http {
+    @OptIn(Rego4kVolatile::class)
     val all = listOf(
         // A text `timeout` is a Go duration. `time.parse_duration_ns` reads it as OPA does.
         Builtin.Impure("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal", "time.parse_duration_ns"), description = "Returns a HTTP response to the given HTTP request.") { args ->
@@ -84,6 +86,6 @@ object Http {
     )
 
     /** The result of `http.send` with `raise_error: false` for an error with [code] and [message]. */
-    private fun errorResult(code: String, message: String) =
+    @Rego4kVolatile fun errorResult(code: String, message: String): Obj =
         Obj.of("status_code" to Num(0), "error" to Obj.of("code" to Str(code), "message" to Str(message)))
 }

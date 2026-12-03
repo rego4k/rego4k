@@ -12,6 +12,7 @@ import rego4k.yaml.nodes.checkUtf8
 import rego4k.yaml.nodes.firstDocument
 import rego4k.optins.Rego4kVolatile
 
+@OptIn(Rego4kVolatile::class)
 private val yamlBuiltins = Builtins.of(
     Builtin.Pure("yaml.unmarshal", Type.function("x" to ScalarType.STRING, result = "y" to Type.ANY), description = "Deserializes the input string.") { args -> unmarshal(args.strValue(0)) },
     Builtin.Pure("yaml.marshal", Type.function("x" to Type.ANY, result = "y" to ScalarType.STRING), description = "Serializes the input term to YAML.") { args -> Str(marshal(args[0])) },
@@ -26,7 +27,7 @@ private val yamlBuiltins = Builtins.of(
  * converts the result to JSON text and decodes the text. The other documents must be well-formed too.
  */
 @OptIn(Rego4kVolatile::class)
-private fun unmarshal(text: Str): Value {
+@Rego4kVolatile fun unmarshal(text: Str): Value {
     checkUtf8(text)
     val document = firstDocument(text.value) ?: return Null
     normalize(document)
