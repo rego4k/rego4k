@@ -5,7 +5,7 @@ In these cases, rego4k gives a different result from OPA, on purpose.
 ## Precision of numbers
 
 OPA computes `round`, `floor`, `ceil` and `abs` of a number outside the int32 range, and some divisions of large
-numbers, with a Go `big.Float` (`arithmetic.go`). `SetString` gives this `big.Float` a mantissa of 64 bits, so OPA loses
+numbers, with a Go `big.Float` (`arithmetic.go`). `format_int` and `product` also use a `big.Float`. `SetString` gives this `big.Float` a mantissa of 64 bits, so OPA loses
 precision. rego4k computes these numbers exactly:
 
 ```rego divergences-precision
@@ -265,6 +265,22 @@ the `every` ("closure-self"), so it never adds the `every`. rego4k accepts the b
 follows the call.
 
 ```rego divergences-every-before-call
+```
+
+If another expression reads the var between the `every` and the last call, OPA adds the `every` after that expression.
+rego4k adds the `every` after the call, as OPA does if a further expression follows the call. Thus an error in the
+`every` can stop the query in rego4k, and the other expression can fail first in OPA:
+
+```rego divergences-every-after-read
+```
+
+### A template string after `some ... in` with a ref
+
+OPA checks the vars of a template string before it moves the refs out of the collection of `some ... in`. If the
+collection is a composite with a ref that binds a var, for example `[input.b[_]]`, the var of `some` is not bound yet. OPA
+gives "var x is undeclared", with the name of a var of the compiler in a query. rego4k gives the result of the query.
+
+```rego divergences-template-some-in
 ```
 
 ### An unsafe var with a closure

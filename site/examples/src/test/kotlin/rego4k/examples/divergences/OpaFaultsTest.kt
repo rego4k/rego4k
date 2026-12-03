@@ -136,6 +136,32 @@ class OpaFaultsTest {
     }
 
     @Test
+    fun `every before a read of the output of the last call comes after the call`() {
+        val module = """
+            package p
+
+            r := x if { x := [1, 2][_] }
+        """.trimIndent()
+        val query = """
+            # example divergences-every-after-read
+            every v in [1] { not k; data.p.r == v }; k; is_string(1, k)   # OPA: no solution   rego4k: a conflict error
+            # example end
+        """.trimIndent()
+        val error = assertThrows<RegoException> { policy(module).query(query) }
+        assertEquals(RegoException.CONFLICT, error.code)
+    }
+
+    @Test
+    fun `a template string after some in with a ref has its var`() {
+        val query = """
+            # example divergences-template-some-in
+            some x in [input.b[_]]; y := $"{x[0]}"   # OPA: "var __localq2__ is undeclared"   rego4k: y == "1"
+            # example end
+        """.trimIndent()
+        assertEquals(Value.of("1"), solutions(query, input = Value.of(mapOf("b" to mapOf("c" to listOf(1))))).single()["y"])
+    }
+
+    @Test
     fun `rego4k finds the unsafe var of an expression with a closure`() {
         val module = """
             package p
