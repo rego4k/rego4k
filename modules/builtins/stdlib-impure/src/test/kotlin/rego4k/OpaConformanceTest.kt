@@ -11,8 +11,6 @@ import org.junit.jupiter.api.DynamicNode
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.TestInstance
-import org.snakeyaml.engine.v2.api.Load
-import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
 import rego4k.impure.impure
@@ -20,8 +18,6 @@ import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.tracers.TraceChecker
 import java.io.File
-import java.math.BigDecimal
-import java.math.BigInteger
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -73,7 +69,7 @@ class OpaConformanceTest {
      * Each case runs [runs] times.
      */
     private fun suite(prefix: String, engine: Rego, traced: Boolean = false, runs: Int = 1): List<DynamicNode> {
-        val root = File(System.getProperty("opa.tests.dir") ?: "build/opa-tests/v1.23.0")
+        val root = OPA_TESTS
         require(root.isDirectory) { "OPA test cases not found at $root; run ./gradlew fetchOpaTests" }
         val only = System.getProperty("opa.only")?.takeIf { it.isNotBlank() }
         return root.listFiles()!!.filter { it.isDirectory }.sortedBy { it.name }
@@ -97,12 +93,6 @@ class OpaConformanceTest {
         out.writeText(results.joinToString("\n") { (n, s, d) -> "$s\t$n\t${d.replace('\n', ' ').take(400)}" } + "\n")
         val byStatus = results.groupingBy { it.second }.eachCount()
         println("OPA conformance: $byStatus (report: $out)")
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun loadCases(f: File): List<Map<String, Any?>> {
-        val doc = Load(LoadSettings.builder().build()).loadFromString(f.readText()) as Map<String, Any?>
-        return ((doc["cases"] as List<Map<String, Any?>>?) ?: emptyList()).mapIndexed { i, c -> c + ("__id" to "${f.parentFile.name}/${f.name}#$i") }
     }
 
     private fun runCase(prefix: String, c: Map<String, Any?>, engine: Rego, traced: Boolean, runs: Int) {
@@ -173,20 +163,6 @@ class OpaConformanceTest {
         else -> v
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun toValue(o: Any?): Value = when (o) {
-        null -> Null
-        is Boolean -> Bool(o)
-        is Int -> Num(o)
-        is Long -> Num(o)
-        is BigInteger -> Num(o)
-        is Double -> Num(BigDecimal(o.toString()))
-        is Float -> Num(BigDecimal(o.toString()))
-        is String -> Str(rego4k.encodings.JsonReader.sanitize(o))
-        is List<*> -> Arr(o.map { toValue(it) })
-        is Map<*, *> -> Obj(o.map { (k, v) -> Str(k.toString()) to toValue(v) })
-        else -> throw IllegalArgumentException("unsupported YAML value ${o.javaClass}")
-    }
 }
 
 /** The cases of rego4k. Gradle runs the tests in the directory of the module. */

@@ -1,0 +1,171 @@
+# The cases of OPA's conformance suite whose `full` explanation is different from OPA's (see OpaExplanationTest).
+# Each group has its reason. See "Divergences from OPA" in README.md.
+
+# Template strings: OPA's compiler makes a template string a call of `internal.template_string`, with a set
+# comprehension for each placeholder. rego4k evaluates the template string as one term.
+stringinterpolation/test-string_interpolation.yaml#0
+stringinterpolation/test-string_interpolation.yaml#1
+stringinterpolation/test-string_interpolation.yaml#10
+stringinterpolation/test-string_interpolation.yaml#11
+stringinterpolation/test-string_interpolation.yaml#12
+stringinterpolation/test-string_interpolation.yaml#13
+stringinterpolation/test-string_interpolation.yaml#14
+stringinterpolation/test-string_interpolation.yaml#15
+stringinterpolation/test-string_interpolation.yaml#16
+stringinterpolation/test-string_interpolation.yaml#17
+stringinterpolation/test-string_interpolation.yaml#18
+stringinterpolation/test-string_interpolation.yaml#19
+stringinterpolation/test-string_interpolation.yaml#2
+stringinterpolation/test-string_interpolation.yaml#20
+stringinterpolation/test-string_interpolation.yaml#21
+stringinterpolation/test-string_interpolation.yaml#22
+stringinterpolation/test-string_interpolation.yaml#23
+stringinterpolation/test-string_interpolation.yaml#24
+stringinterpolation/test-string_interpolation.yaml#25
+stringinterpolation/test-string_interpolation.yaml#3
+stringinterpolation/test-string_interpolation.yaml#4
+stringinterpolation/test-string_interpolation.yaml#5
+stringinterpolation/test-string_interpolation.yaml#6
+stringinterpolation/test-string_interpolation.yaml#7
+stringinterpolation/test-string_interpolation.yaml#8
+stringinterpolation/test-string_interpolation.yaml#9
+stringinterpolation/test-string_interpolation_multi-line.yaml#0
+stringinterpolation/test-string_interpolation_multi-line.yaml#1
+stringinterpolation/test-string_interpolation_multi-line.yaml#10
+stringinterpolation/test-string_interpolation_multi-line.yaml#11
+stringinterpolation/test-string_interpolation_multi-line.yaml#12
+stringinterpolation/test-string_interpolation_multi-line.yaml#13
+stringinterpolation/test-string_interpolation_multi-line.yaml#14
+stringinterpolation/test-string_interpolation_multi-line.yaml#15
+stringinterpolation/test-string_interpolation_multi-line.yaml#16
+stringinterpolation/test-string_interpolation_multi-line.yaml#17
+stringinterpolation/test-string_interpolation_multi-line.yaml#18
+stringinterpolation/test-string_interpolation_multi-line.yaml#19
+stringinterpolation/test-string_interpolation_multi-line.yaml#2
+stringinterpolation/test-string_interpolation_multi-line.yaml#20
+stringinterpolation/test-string_interpolation_multi-line.yaml#21
+stringinterpolation/test-string_interpolation_multi-line.yaml#22
+stringinterpolation/test-string_interpolation_multi-line.yaml#23
+stringinterpolation/test-string_interpolation_multi-line.yaml#3
+stringinterpolation/test-string_interpolation_multi-line.yaml#4
+stringinterpolation/test-string_interpolation_multi-line.yaml#5
+stringinterpolation/test-string_interpolation_multi-line.yaml#6
+stringinterpolation/test-string_interpolation_multi-line.yaml#7
+stringinterpolation/test-string_interpolation_multi-line.yaml#8
+stringinterpolation/test-string_interpolation_multi-line.yaml#9
+stringinterpolation/test-string_interpolation_queries.yaml#0
+stringinterpolation/test-string_interpolation_queries.yaml#1
+stringinterpolation/test-string_interpolation_queries.yaml#2
+stringinterpolation/test-string_interpolation_queries.yaml#3
+stringinterpolation/test-string_interpolation_queries.yaml#4
+stringinterpolation/test-string_interpolation_queries.yaml#5
+stringinterpolation/test-string_interpolation_queries.yaml#6
+
+# The source has vars with the names of the vars of a compiler, for example `__local3__`. The comparison renames
+# them too, so the two explanations differ.
+compositereferences/test-compositereferences-0746.yaml#0
+compositereferences/test-compositereferences-0747.yaml#0
+compositereferences/test-compositereferences-0748.yaml#0
+compositereferences/test-compositereferences-0750.yaml#0
+functions/test-functions-0993.yaml#0
+sets/test-sets-0874.yaml#0
+sets/test-sets-0875.yaml#0
+sets/test-sets-0876.yaml#0
+time/test-time-0951.yaml#0
+time/test-time-0952.yaml#0
+time/test-time-0953.yaml#0
+time/test-time-0954.yaml#0
+time/test-time-0956.yaml#0
+time/test-time-0957.yaml#0
+time/test-time-0958.yaml#0
+
+# A collection with calls in the head of a rule, for example `p := [count(a), count(b)]`: rego4k evaluates the
+# collection in an expression of its own. OPA keeps the collection in the head.
+aggregates/test-aggregates-count-runes.yaml#0
+arithmetic/test-arithmetic-ceil-floor-negative.yaml#0
+arithmetic/test-arithmetic-ceil-floor-negative.yaml#1
+arithmetic/test-arithmetic-edges.yaml#0
+arithmetic/test-arithmetic-edges.yaml#1
+arithmetic/test-arithmetic-edges.yaml#2
+arithmetic/test-arithmetic-edges.yaml#4
+arithmetic/test-arithmetic-edges.yaml#5
+arithmetic/test-arithmetic-edges.yaml#6
+comparisonexpr/test-comparisonexpr-type-order.yaml#14
+jsonbuiltins/test-jsonbuiltins-lone-surrogates.yaml#0
+netcidrintersects/test-netcidrintersects-contains-host-bits.yaml#0
+netcidrintersects/test-netcidrintersects-contains-host-bits.yaml#1
+netcidrintersects/test-netcidrintersects-host-bits.yaml#0
+netcidrintersects/test-netcidrintersects-mixed-families.yaml#0
+netcidrintersects/test-netcidrintersects-mixed-families.yaml#1
+sprintf/test-sprintf-multibyte.yaml#0
+sprintf/test-sprintf-multibyte.yaml#1
+time/test-time-add-date-go-semantics.yaml#0
+time/test-time-parse-duration.yaml#0
+time/test-time-parse-ns-exact.yaml#0
+
+# `not` with calls in its expression: OPA's compiler makes a body of `not` with the calls in it. A call of
+# `rego.metadata.chain()` or `rego.metadata.rule()`: OPA gives its value in an expression of its own.
+logic_operators/grouping.yaml#9
+negation/test-not-body.yaml#0
+negation/test-not-body.yaml#1
+negation/test-not-body.yaml#2
+negation/test-not-body.yaml#3
+negation/test-not-body.yaml#4
+negation/test-not-body.yaml#5
+negation/test-not-body.yaml#6
+negation/test-not-body.yaml#7
+negation/test-not-body.yaml#8
+regometadatachain/test-regometadatachain-1.yaml#0
+regometadatachain/test-regometadatachain-1.yaml#1
+regometadatarule/test-regometadatarule-1.yaml#0
+regometadatarule/test-regometadatarule-1.yaml#1
+
+# `with` that replaces a builtin or a function with a rule: rego4k evaluates the rule at the `with`, OPA at the
+# call.
+negation/test-not-body.yaml#10
+negation/test-not-body.yaml#9
+withkeyword/test-with-builtin-mock.yaml#10
+withkeyword/test-with-builtin-mock.yaml#3
+withkeyword/test-with-builtin-mock.yaml#4
+withkeyword/test-with-builtin-mock.yaml#5
+withkeyword/test-with-builtin-mock.yaml#6
+withkeyword/test-with-builtin-mock.yaml#7
+withkeyword/test-with-builtin-mock.yaml#8
+withkeyword/test-with-builtin-mock.yaml#9
+withkeyword/test-with-function-mocks-issue-5299.yaml#4
+
+# Rules at constant keys of a ref head, for example `q[1] := 1`, and a ref with a key: OPA looks up the rules of
+# each key, and its `Index` has the key (`data.test.q[1]`).
+partialiter/test-partialiter-001.yaml#1
+refheads/test-refs-as-rule-heads.yaml#12
+refheads/test-refs-as-rule-heads.yaml#13
+refheads/test-regressions.yaml#10
+refheads/test-regressions.yaml#11
+refheads/test-regressions.yaml#12
+refheads/test-regressions.yaml#4
+refheads/test-regressions.yaml#5
+refheads/test-regressions.yaml#6
+refheads/test-regressions.yaml#9
+
+# Other differences in the order of the steps, for example the value of a `default` rule with a comprehension,
+# a set with equal numbers (`{3.5, 3.50}`) in a call, and `with` in a nested body.
+comparisonexpr/test-comparisonexpr-decimals.yaml#1
+comprehensions/test-comprehensions-indexed-object-conflict.yaml#1
+defaultkeyword/test-defaultkeyword-0807.yaml#0
+defaultkeyword/test-defaultkeyword-0808.yaml#0
+defaultkeyword/test-defaultkeyword-0809.yaml#0
+negation/test-not-body.yaml#14
+negation/test-not-body.yaml#15
+refheads/test-regressions.yaml#7
+regometadatachain/test-regometadatachain-1.yaml#2
+time/test-time-0947.yaml#0
+virtualdocs/test-virtualdocs-0689.yaml#0
+withkeyword/test-with-builtin-mock.yaml#0
+withkeyword/test-with-builtin-mock.yaml#27
+withkeyword/test-with-builtin-mock.yaml#28
+withkeyword/test-with-function-mock.yaml#8
+withkeyword/test-with-function-mock.yaml#9
+withkeyword/test-with-function-mocks-issue-5299.yaml#0
+withkeyword/test-with-function-mocks-issue-5299.yaml#2
+withkeyword/test-with-function-mocks-issue-5299.yaml#3
+withkeyword/test-withkeyword-1053.yaml#0

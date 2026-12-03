@@ -1107,8 +1107,11 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     of the compiler as `__localN__`. A var of the rewrites of the trace has a number from 1000000.
   - `Explanation` (`explanations/`) gives OPA's forms `full`, `notes`, `fails` and `debug` (`lineage` in OPA), and
     `PrettyTrace` gives OPA's text with locations (`PrettyTraceWithLocation`). `OpaExplanationTest` compares the
-    forms `full`, `notes` and `fails` with `opa eval --explain` for each policy in `tracers/explanations/`. It renames
-    the vars of the compilers in the order of their first use, because the two compilers number them in other ways.
+    forms `full`, `notes` and `fails` with `opa eval --explain` for each policy in `tracers/explanations/`, and the
+    form `full` for each case of OPA's suite (about 10 s, in parallel). It renames the vars of the compilers in the order
+    of their first use, because the two compilers number them in other ways. On 2026-12-03, 2045 of the 2193 cases
+    without an expected error gave the same text. `tracers/explanations/differences.txt` lists the others by reason,
+    and "Divergences from OPA" in `README.md` explains them. The test fails if a listed case becomes the same.
     `TracerTest` has golden traces with the events of rego4k too (`tracers/traces/`).
   - No checks without a tracer: the open members of `Evaluation` are the steps that a trace shows (`evalExpr`,
     `evalBodyNode`, `unified`, `read`, `ruleIndex`, `functionIndex`, `ruleValue`, `ruleMember`). In `Evaluation` they

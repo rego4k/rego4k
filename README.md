@@ -847,6 +847,104 @@ iterates a set in the order of values. The solutions are the same. Only the orde
 which of two operand errors comes first in strict mode. To copy OPA, a set value would need a second order that each
 cache and builtin removes.
 
+### The trace and the explanations
+
+The tracer gives the events of OPA's trace, and `Explanation` gives OPA's text of `opa eval --explain` (see
+[`rego4k-core`](modules/core/README.md)). `OpaExplanationTest` compares the forms `full`, `notes` and `fails` with OPA
+on its own policies, and the form `full` on each case of OPA's conformance suite. In 2045 of the 2193 cases without an
+expected error, the text is the same. `explanations/differences.txt` lists the other cases. These are the differences.
+
+#### The numbers of the vars of the compiler
+
+OPA's compiler gives each var that it makes the name `__localN__`, or `__localqN__` in a query. rego4k's compiler
+gives other numbers, and the vars of the traced evaluation have numbers from 1000000. The comparison renames the vars
+in the order of their first use.
+
+```rego
+count(input.xs) > 1   # OPA: __local0__ = input.xs; count(__local0__, __local1__); gt(__local1__, 1)
+                      # rego4k: __local1000000__ = input.xs; count(__local1000000__, __local3__); gt(__local3__, 1)
+```
+
+#### Template strings
+
+OPA's compiler makes a template string a call of `internal.template_string`, with a set comprehension for each
+placeholder. rego4k evaluates the template string as one term, so its trace has fewer steps.
+
+```rego
+x := $"{input.a} {input.b}"   # OPA: Eval internal.template_string([__localq0__, " ", __localq2__], __localq4__)
+                              # rego4k: Eval __localq0__ = $"{{...}} {{...}}"
+```
+
+#### A collection with calls in the head of a rule
+
+OPA keeps the collection in the head, and evaluates only the calls in the body. rego4k evaluates the collection in an
+expression of its own, so its trace has one more `Eval` and `Redo`.
+
+```rego
+p := [count(a), count(b)] if { a := "x"; b := "yz" }   # rego4k: Eval __local4__ = [__local2__, __local3__]
+```
+
+#### `not` with calls, and `rego.metadata`
+
+For `not` with calls in its expression, OPA's compiler makes a body of `not` with the calls in it. rego4k keeps the
+expression. OPA gives the value of `rego.metadata.chain()` and `rego.metadata.rule()` in an expression of its own,
+and rego4k puts the value in the expression of the call.
+
+```rego
+not plus(input.x, input.y) = input.z   # OPA: Eval not {__local0__ = input.x; __local1__ = input.y; ...}
+```
+
+#### `with` that replaces a builtin or a function with a rule
+
+rego4k evaluates the rule when it applies the `with`. OPA evaluates the rule when the expression calls the builtin.
+Thus the steps of the rule come at another place.
+
+```rego
+p if q with time.now_ns as f   # rego4k: the steps of f before q. OPA: the steps of f in q.
+```
+
+#### Rules at constant keys of a ref head
+
+For a ref with a key into rules at constant keys, OPA looks up the rules of each key, and its `Index` has the key.
+rego4k looks up all the rules of the ref one time.
+
+```rego
+q[1] := 1
+q[2] := 1
+p := count([x | q[x]])   # OPA: Index data.test.q[1] (matched 1 rule)   rego4k: Index data.test.q (matched 2 rules)
+```
+
+#### Unifications in the `debug` explanation
+
+OPA gives a `Unify` event at each step of its unification, also for the keys and the values of a ref with vars. rego4k
+gives a `Unify` event for each unification of an expression (`=` and `:=`), and for the args of a function. Thus the
+`debug` explanation of rego4k has fewer lines. The other forms have no `Unify` events.
+
+```rego
+x := input.xs[i]   # OPA: Unify x = input.xs[i], Unify 0 = i, Unify 1 = x, ...   rego4k: Unify x = input.xs[i]
+```
+
+#### An error stops the trace
+
+With `strict-builtin-errors`, OPA keeps an error of a builtin and continues the evaluation as if the call were
+undefined. At the end, it gives the first error. rego4k stops at the error, so its trace ends there. After any error,
+`opa eval` evaluates the query a second time, and its explanation has the steps of both evaluations. The REST API
+gives no explanation with an error, as OPA's.
+
+```rego
+p if 1 / 0 == 1   # strict: OPA: Fail div(1, 0, __local0__), then more steps   rego4k: the trace ends at the call
+```
+
+#### The JSON form of an explanation
+
+Without `pretty`, the REST API gives the events as JSON objects with the AST of each node. The node of a rule has the
+ref of the rule from `data`, and the `index` of each expression is 0. OPA gives the ref in the package and the index in
+the body. The names of the vars in a node are the names of the trace, not the names of OPA's compiler.
+
+```rego
+allow if input.user == "alice"   # OPA: {"head": {"name": "allow", "ref": [allow], ...}}   rego4k: the ref data.app.allow
+```
+
 ### Faults in OPA
 
 rego4k does not copy these faults of OPA 1.23.0:
