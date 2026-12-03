@@ -1,4 +1,4 @@
-package rego4k.parser.grammar
+package rego4k.parser.annotations
 
 import rego4k.values.*
 

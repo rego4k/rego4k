@@ -44,7 +44,8 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 ├── parser                  The parsers of a module: package, imports, rules, heads, bodies and `with` modifiers
 │   ├── exprkinds           The parsers of the kinds of expressions: `some`, `every`, `and`, `or` and `not`
 │   ├── terms               The parsers of terms: scalars, refs, calls, collections, comprehensions and operators
-│   └── grammar             `RegoParser`, `RegoTokens`, the state of one parse, the lexical rules and `# METADATA`
+│   ├── annotations         The `# METADATA` blocks: their YAML, their fields, their scope and their statement
+│   └── grammar             `RegoParser`, `RegoTokens`, the state of one parse, OPA's scanner and the lexical rules
 ├── builtins                `Builtin` and `Builtins`: the API of builtins, with their errors
 │   └── contexts            The context of each kind of builtin, the provided values and their record, and `ZoneData`
 ├── errors                  `RegoException`: an error with an OPA error code
