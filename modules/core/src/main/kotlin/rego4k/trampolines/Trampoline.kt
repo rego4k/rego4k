@@ -39,6 +39,8 @@ import rego4k.optins.Rego4kVolatile
  * # After 20 levels, the trampoline bounces. The 20 levels move to the heap, and the next level starts on an empty
  * # JVM stack. When r9999 gives 1, each level gets the value from the level below it through the frame objects.
  * ```
+ *
+ * The constructor is private, because only `Trampoline.run` can install a trampoline in the coroutine context.
  */
 @Rego4kVolatile class Trampoline private constructor() : AbstractCoroutineContextElement(Trampoline) {
     /** The number of checkpoints since the last bounce. */

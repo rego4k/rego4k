@@ -2,7 +2,12 @@ package rego4k.values
 
 import java.util.TreeMap
 
-/** A Rego object. A key can be any value. Iteration uses the key order. */
+/**
+ * A Rego object. A key can be any value. Iteration uses the key order.
+ *
+ * The constructor is private, because the object must own its map. If a caller kept the map and changed it, the object
+ * would change.
+ */
 class Obj private constructor(private val map: TreeMap<Value, Value>) : Value() {
     override val sortOrder = 8
     override val typeName = "object"

@@ -34,6 +34,8 @@ import rego4k.types.FunctionType
  * A pure builtin can call only pure builtins, and another builtin can call only pure and provided builtins (see
  * [Builtin.calls] and [PureBuiltinContext.call]). Thus the builtins cannot have a builtin that calls an impure builtin of
  * the same `Builtins`, or a pure builtin that calls a provided builtin.
+ *
+ * The constructor is private, because the key of each builtin must be its name. Use `Builtins.of`.
  */
 @ConsistentCopyVisibility
 data class Builtins private constructor(private val byName: Map<String, Builtin>) {

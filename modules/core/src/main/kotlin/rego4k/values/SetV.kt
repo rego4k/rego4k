@@ -2,6 +2,10 @@ package rego4k.values
 
 import java.util.TreeSet
 
+/**
+ * A Rego set. Iteration uses the value order. The constructor is private, because the set must own its `TreeSet`. If a
+ * caller kept the `TreeSet` and changed it, the set would change.
+ */
 class SetV private constructor(private val set: TreeSet<Value>) : Value(), Iterable<Value> {
     override val sortOrder = 9
     override val typeName = "set"

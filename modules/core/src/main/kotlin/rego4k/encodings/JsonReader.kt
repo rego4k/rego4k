@@ -22,6 +22,9 @@ import rego4k.values.*
  *   errors. [parse], [unmarshal], [isValid] and [parseFirst] read the text as different functions of Go and OPA do.
  * - **Strings are valid Unicode.** An unpaired surrogate (in an escape such as `\ud800`, or in the text) becomes
  *   U+FFFD, because a Go string cannot hold it. [sanitize] does the same for strings that come from other sources.
+ *
+ * The constructor is private, because a reader reads one text one time. The functions of the companion make a reader
+ * for each text, and the members of a reader are private.
  */
 class JsonReader private constructor(private val s: String, private val invalidBytes: Map<Int, Int> = emptyMap()) {
     private var i = 0

@@ -58,6 +58,9 @@ sealed class Builtin(
      * [PureBuiltinContext]: the context can call only pure builtins.
      *
      * A pure builtin can write output or wait, for example `trace` and `test.sleep`, because these do not change a result.
+     *
+     * The constructor is private, because a builtin that is not generative must give at most one value. The functions
+     * of the companion make the implementation of each kind.
      */
     class Pure private constructor(
         name: String,
@@ -101,6 +104,9 @@ sealed class Builtin(
      * zone data, the local zone or the runtime. It gets a [ProvidedBuiltinContext], which gives these values and
      * records each value that the builtin reads. The runtime can give a recorded value again, so a query that calls a
      * provided builtin can be reproduced. A pure `Rego` accepts a provided builtin.
+     *
+     * The constructor is private, because the builtin must give at most one value. The function of the companion makes
+     * the implementation.
      */
     class Provided private constructor(
         name: String,
@@ -124,6 +130,9 @@ sealed class Builtin(
      * A builtin that depends on something that the runtime cannot give again: randomness or the network. A query that
      * calls it cannot be reproduced. It gets a [BuiltinContext], which has a memo for the query. A pure `Rego` rejects
      * an impure builtin.
+     *
+     * The constructor is private, because the builtin must give at most one value. The function of the companion makes
+     * the implementation.
      */
     class Impure private constructor(
         name: String,

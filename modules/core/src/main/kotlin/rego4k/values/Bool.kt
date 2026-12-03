@@ -1,5 +1,9 @@
 package rego4k.values
 
+/**
+ * A Rego boolean. The constructor is private, so that `Bool(value)` gives one of the two shared values, `TRUE` and
+ * `FALSE`.
+ */
 class Bool private constructor(val value: Boolean) : Value() {
     override val sortOrder = 1
     override val typeName = "boolean"

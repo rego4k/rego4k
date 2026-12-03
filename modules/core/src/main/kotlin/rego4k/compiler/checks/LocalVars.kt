@@ -32,6 +32,9 @@ import rego4k.optins.Rego4kVolatile
  * Each body has a scope. A comprehension, a `not { }` body, an `every` body and a block operand of `and` or `or`
  * have their own scopes. A var that a body uses, but that no scope declares, is "seen" in the scope of that body.
  * After the check of a block body, its seen vars are seen in the enclosing body too, as in OPA.
+ *
+ * The constructor is private, because one instance checks one rule. The companion makes it, and its members are
+ * private.
  */
 @Rego4kVolatile class LocalVars private constructor() {
 
