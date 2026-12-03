@@ -186,8 +186,8 @@ A policy that calls `http.send` is hard to test with OPA. Each test needs a serv
 the tests are slow and can fail for reasons that have nothing to do with the policy.
 
 [`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md) sends each request to an http4k `HttpHandler`,
-not to the network. In a test, the handler is a function in memory. Thus a test of a policy that calls `http.send`
-is as fast as any other unit test, with no server, no port and no network:
+not to the network. In a test, the handler is a function in memory, so a test of a policy that calls `http.send` is
+as fast as any other unit test and needs nothing to be running:
 
 ```kotlin
 val staffDirectory: HttpHandler = routes(
@@ -228,7 +228,7 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 
 | Module | Artifact | Contents |
 |---|---|---|
-| [`modules/core`](modules/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. **No builtins.** No dependencies except parser4k. |
+| [`modules/core`](modules/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. It has no builtins, and its only dependency is parser4k. |
 | [`modules/builtins/stdlib-pure`](modules/builtins/stdlib-pure/README.md) | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library: `Builtins.stdlib`. No dependencies except core. |
 | [`modules/builtins/stdlib-provided`](modules/builtins/stdlib-provided/README.md) | `rego4k-builtins-stdlib-provided` | The provided builtins of OPA's standard library: `Builtins.provided`. `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and x509 certificates, and `opa.runtime`. |
 | [`modules/builtins/stdlib-impure`](modules/builtins/stdlib-impure/README.md) | `rego4k-builtins-stdlib-impure` | The impure builtins of OPA's standard library: `Builtins.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122` and the `ES*` and `PS*` signatures of a JWT. |
@@ -364,7 +364,8 @@ The version of the time zone data is the version that the JVM gives (`ZoneRulesP
 `2026e`. We chose it because the JVM supplies the rules of each zone, so its version names exactly the rules that the
 query used. The zone abbreviations come from the files of the host, as in Go, and this version does not cover them.
 
-The kinds prevent mistakes, not malice. A pure builtin gets a `PureBuiltinContext`: it has no time, and it can call
+The kinds protect you from mistakes. They cannot stop a builtin that is written to break them. A pure builtin gets a
+`PureBuiltinContext`: it has no time, and it can call
 only pure builtins. `Builtins` rejects a pure builtin that declares a call of `time.now_ns` (`Builtin.calls`). But
 nothing can stop a pure builtin that reads the clock of the JVM on purpose.
 

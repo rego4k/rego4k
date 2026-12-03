@@ -116,6 +116,12 @@ Code, identifiers, Rego and command lines are not prose. Do not change them to o
     "even when", not "also when". The rules above make the text clear. A restricted dictionary only makes it odd.
 15. Use "will" for an action in the future. Write "The README will explain it", not "The README explains it" for a
     README that does not exist yet.
+16. Do not write like a language model. These are its tells:
+    - lists of negatives, such as "with no server, no port and no network";
+    - reframes, such as "X, not Y" used as a slogan;
+    - the words "load-bearing", "unlock", "seamless" and "blazing";
+    - selling: state the facts, and let the reader judge them;
+    - staccato runs of short fragments, and em dashes.
 
 ### Examples
 
