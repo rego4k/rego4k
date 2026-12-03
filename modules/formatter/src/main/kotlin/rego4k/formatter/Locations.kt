@@ -1,6 +1,7 @@
 package rego4k.formatter
 
 import rego4k.ast.sources.Location
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A location in the form of OPA's AST: the 1-based [row] and [col], the [offset] in the source, and the source [text] of
@@ -9,7 +10,7 @@ import rego4k.ast.sources.Location
  * A node that OPA's parser makes without a location gets a default location in OPA's formatter ([isDefault]): row 1,
  * column 1. A location that has only a row, for example the row of a closing bracket, has the offset -1 and no text.
  */
-internal class Loc(val row: Int, val col: Int, val offset: Int, val text: String, val isDefault: Boolean = false) {
+@Rego4kVolatile class Loc(val row: Int, val col: Int, val offset: Int, val text: String, val isDefault: Boolean = false) {
     /** The row of the last line of [text] (OPA's `location.EndOf`). */
     val endRow: Int get() = row + text.count { it == '\n' }
 
@@ -22,7 +23,7 @@ internal class Loc(val row: Int, val col: Int, val offset: Int, val text: String
 }
 
 /** The source text of a module. It converts the locations of rego4k to [Loc]s. */
-internal class Source(val text: String) {
+@Rego4kVolatile class Source(val text: String) {
     private val lineStarts: IntArray = buildList {
         add(0)
         text.forEachIndexed { i, c -> if (c == '\n') add(i + 1) }
@@ -80,7 +81,7 @@ internal class Source(val text: String) {
  * not 0, the search starts after the [skipClose] that closes the first [skipOpen], for example after the arguments of a
  * function head. If no character closes it, the row is -1.
  */
-internal fun closingLoc(skipOpen: Char, skipClose: Char, openChar: Char, closeChar: Char, loc: Loc): Loc {
+@Rego4kVolatile fun closingLoc(skipOpen: Char, skipClose: Char, openChar: Char, closeChar: Char, loc: Loc): Loc {
     val text = loc.text
     var i = 0
     var offset = 0
@@ -105,7 +106,7 @@ internal fun closingLoc(skipOpen: Char, skipClose: Char, openChar: Char, closeCh
 }
 
 /** The character that means "no character" for [closingLoc]. */
-internal const val NO_CHAR = '\u0000'
+@Rego4kVolatile const val NO_CHAR = '\u0000'
 
 /** The index after the [closeChar] that closes the first [openChar] of [text], and the number of line breaks before it. */
 private fun skipPast(openChar: Char, closeChar: Char, text: String): Pair<Int, Int> {

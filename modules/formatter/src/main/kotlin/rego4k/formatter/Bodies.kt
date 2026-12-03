@@ -11,9 +11,10 @@ import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.Call
+import rego4k.optins.Rego4kVolatile
 
 /** Writes a body, one expression on each line. A blank line in the source between two expressions stays. */
-internal fun Layout.writeBody(body: List<Expr>, allComments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeBody(body: List<Expr>, allComments: Comments): Comments {
     var comments = insertComments(allComments, loc(body[0]))
     body.forEachIndexed { i, expr ->
         if (i > 0) {
@@ -39,7 +40,7 @@ private fun Layout.opaKind(expr: Expr): ExprKind {
 /** True if [expr] is `not ...` in a module without `not` bodies (OPA's `Negated`). */
 private fun Layout.isNegated(expr: Expr) = expr.kind is Not && !options.notBodies
 
-internal fun Layout.writeExpr(expr: Expr, allComments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeExpr(expr: Expr, allComments: Comments): Comments {
     val parenTerms = parenExpr === expr
     if (parenTerms) parenExpr = null
     var comments = insertComments(allComments, loc(expr))
@@ -95,7 +96,7 @@ private fun Layout.exprTermsEndRow(expr: Expr): Int {
 }
 
 /** The location of [with] in OPA's AST: from the keyword `with` to the end of its value. */
-internal fun Layout.withLoc(with: With): Loc {
+@Rego4kVolatile fun Layout.withLoc(with: With): Loc {
     overrideLoc?.let { return it }
     val target = loc(with.target.head)
     val start = source.text.lastIndexOf("with", target.offset)
@@ -104,7 +105,7 @@ internal fun Layout.withLoc(with: With): Loc {
 }
 
 /** True if [expr] is a set literal that is not negated. */
-internal fun isSetTerm(expr: Expr): Boolean = expr.kind is TermExpr && (expr.kind as TermExpr).term is rego4k.ast.terms.SetTerm
+@Rego4kVolatile fun isSetTerm(expr: Expr): Boolean = expr.kind is TermExpr && (expr.kind as TermExpr).term is rego4k.ast.terms.SetTerm
 
 private fun Layout.writeSomeDecl(kind: ExprKind, declLoc: Loc, allComments: Comments): Comments {
     var comments = insertComments(allComments, declLoc)
@@ -296,13 +297,13 @@ private fun Layout.operandBraceLoc(node: Loc, b: List<Expr>): Loc {
 }
 
 /** True if [expr] is a call of the set union `x | y` (OPA's `isUnionExpr`). */
-internal fun isUnionExpr(expr: Expr): Boolean {
+@Rego4kVolatile fun isUnionExpr(expr: Expr): Boolean {
     val term = (expr.kind as? TermExpr)?.term as? Call ?: return false
     return term.args.size == 2 && term.opName == "or"
 }
 
 /** Marks the set union that would come first after the `{` of a rule body, so that it gets parentheses. */
-internal fun Layout.markUnionLead(expr: Expr) {
+@Rego4kVolatile fun Layout.markUnionLead(expr: Expr) {
     if (isNegated(expr)) return
     if (opaKind(expr) is Logic) {
         val (lhs, _) = flattenLogical(expr)
@@ -324,7 +325,7 @@ internal fun Layout.markUnionLead(expr: Expr) {
 }
 
 /** True if [expr] starts with `{` when the formatter writes it. Such an expression needs parentheses as an operand. */
-internal fun exprRendersBraceLead(expr: Expr): Boolean {
+@Rego4kVolatile fun exprRendersBraceLead(expr: Expr): Boolean {
     val term = (expr.kind as? TermExpr)?.term ?: return false
     if (term !is Call) return termRendersBraceLead(term)
     val operator = INFIX[term.opName] ?: return false

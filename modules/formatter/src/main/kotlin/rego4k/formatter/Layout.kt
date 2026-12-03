@@ -3,26 +3,27 @@ package rego4k.formatter
 import rego4k.ast.Expr
 import rego4k.ast.sources.Comment
 import rego4k.ast.terms.Term
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The comments that a writer has not written yet, in the order of the source. Each function of the writer takes these
  * comments and gives the comments that remain, as in OPA's formatter.
  */
-internal typealias Comments = List<Comment>
+@Rego4kVolatile typealias Comments = List<Comment>
 
 /**
  * OPA's `unexpectedCommentError`: a comment at a place where the formatter cannot keep it, for example inside a
  * collection on one line. A caller can catch it and write the source text of the node as it is. [comments] are the
  * comments that remain, as the function that failed gives them.
  */
-internal class UnexpectedComment(val comments: Comments) : RuntimeException(null, null, false, false)
+@Rego4kVolatile class UnexpectedComment(val comments: Comments) : RuntimeException(null, null, false, false)
 
 /**
  * The output of the formatter and the state of its layout: the indentation [level], whether a line is open ([inline]),
  * and the comment that must come at the end of the current line ([beforeEnd]). The writers of the nodes are extension
  * functions in the other files of this package. They have the names of the functions of OPA's `format.go`.
  */
-internal class Layout(val source: Source, val options: ModuleOptions) {
+@Rego4kVolatile class Layout(val source: Source, val options: ModuleOptions) {
     private val buf = StringBuilder()
     var level = 0
     var inline = false
@@ -120,10 +121,10 @@ internal class Layout(val source: Source, val options: ModuleOptions) {
 }
 
 /** The comment as OPA writes it: `#` and its text. */
-internal val Comment.string: String get() = "#$text"
+@Rego4kVolatile val Comment.string: String get() = "#$text"
 
 /** The comments before the [row], the comment on the row, and the comments after the row (OPA's `partitionComments`). */
-internal fun partitionComments(comments: Comments, row: Int): Triple<Comments, Comment?, Comments> {
+@Rego4kVolatile fun partitionComments(comments: Comments, row: Int): Triple<Comments, Comment?, Comments> {
     val before = comments.filter { it.location.row < row }
     val at = comments.lastOrNull { it.location.row == row }
     val after = comments.filter { it.location.row > row }
@@ -131,7 +132,7 @@ internal fun partitionComments(comments: Comments, row: Int): Triple<Comments, C
 }
 
 /** Writes the comments before the row of [loc], and registers the comment on that row for the end of the line. */
-internal fun Layout.insertComments(comments: Comments, loc: Loc): Comments {
+@Rego4kVolatile fun Layout.insertComments(comments: Comments, loc: Loc): Comments {
     val (before, at, after) = partitionComments(comments, loc.row)
     writeComments(before)
     if (before.isNotEmpty() && loc.row - before.last().location.row > 1) blankLine()
@@ -140,7 +141,7 @@ internal fun Layout.insertComments(comments: Comments, loc: Loc): Comments {
 }
 
 /** Writes [comments], each on its own line. A blank line separates two comments that have a blank line between them. */
-internal fun Layout.writeComments(comments: Comments) {
+@Rego4kVolatile fun Layout.writeComments(comments: Comments) {
     var inMetadataBlock = false
     comments.forEachIndexed { i, c ->
         if (i > 0) {

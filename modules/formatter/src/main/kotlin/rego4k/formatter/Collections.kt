@@ -19,11 +19,12 @@ import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
+import rego4k.optins.Rego4kVolatile
 
 /** Writes one element of a collection: a term, or a key and a value of an object. */
-internal typealias ElementWriter = Layout.(Any, Comments) -> Comments
+@Rego4kVolatile typealias ElementWriter = Layout.(Any, Comments) -> Comments
 
-internal fun Layout.writeObject(obj: ObjectTerm, loc: Loc, comments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeObject(obj: ObjectTerm, loc: Loc, comments: Comments): Comments {
     write("{")
     try {
         return writeIterable(obj.entries, loc, closingLoc(NO_CHAR, NO_CHAR, '{', '}', loc), comments, objectWriter)
@@ -32,7 +33,7 @@ internal fun Layout.writeObject(obj: ObjectTerm, loc: Loc, comments: Comments): 
     }
 }
 
-internal fun Layout.writeArray(arr: ArrayTerm, loc: Loc, comments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeArray(arr: ArrayTerm, loc: Loc, comments: Comments): Comments {
     write("[")
     try {
         return droppingComments { writeIterable(arr.items, loc, closingLoc(NO_CHAR, NO_CHAR, '[', ']', loc), comments, listWriter(true)) }
@@ -42,7 +43,7 @@ internal fun Layout.writeArray(arr: ArrayTerm, loc: Loc, comments: Comments): Co
 }
 
 /** Writes a set. The empty set is `set()`. As in OPA's AST, the set has each item one time. */
-internal fun Layout.writeSet(set: SetTerm, loc: Loc, comments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeSet(set: SetTerm, loc: Loc, comments: Comments): Comments {
     if (set.items.isEmpty()) {
         write("set()")
         return droppingComments { insertComments(comments, closingLoc(NO_CHAR, NO_CHAR, '(', ')', loc)) }
@@ -55,7 +56,7 @@ internal fun Layout.writeSet(set: SetTerm, loc: Loc, comments: Comments): Commen
     }
 }
 
-internal fun Layout.writeArrayComprehension(arr: ArrayCompr, loc: Loc, comments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeArrayComprehension(arr: ArrayCompr, loc: Loc, comments: Comments): Comments {
     write("[")
     try {
         return writeComprehension('[', ']', arr.head, null, arr.body, loc, comments)
@@ -64,7 +65,7 @@ internal fun Layout.writeArrayComprehension(arr: ArrayCompr, loc: Loc, comments:
     }
 }
 
-internal fun Layout.writeSetComprehension(set: SetCompr, loc: Loc, comments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeSetComprehension(set: SetCompr, loc: Loc, comments: Comments): Comments {
     write("{")
     try {
         return writeComprehension('{', '}', set.head, null, set.body, loc, comments)
@@ -77,7 +78,7 @@ internal fun Layout.writeSetComprehension(set: SetCompr, loc: Loc, comments: Com
  * Writes an object comprehension. As in OPA, the value gets the row of the comprehension, so that the formatter does not
  * start a new line before it.
  */
-internal fun Layout.writeObjectComprehension(obj: ObjectCompr, loc: Loc, allComments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeObjectComprehension(obj: ObjectCompr, loc: Loc, allComments: Comments): Comments {
     write("{")
     try {
         val valueLoc = loc(obj.value).let { Loc(loc.row, it.col, it.offset, it.text, it.isDefault) }
@@ -108,7 +109,7 @@ private fun Layout.writeComprehension(openChar: Char, closeChar: Char, term: Ter
  * Writes the body of a comprehension, of `every` or of `not { ... }`: on its own lines if the source has it on more lines
  * than the term before it, else on one line with `;` between the expressions.
  */
-internal fun Layout.writeComprehensionBody(openChar: Char, closeChar: Char, body: List<Expr>, term: Loc, compr: Loc, allComments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeComprehensionBody(openChar: Char, closeChar: Char, body: List<Expr>, term: Loc, compr: Loc, allComments: Comments): Comments {
     var comments = allComments
     val lines = groupIterable(body, term)
     if (loc(body[0]).row - term.row > 0 || lines.size > 1) {
@@ -135,7 +136,7 @@ internal fun Layout.writeComprehensionBody(openChar: Char, closeChar: Char, body
  * Writes the elements of a collection, of the args of a call or of a function head. The elements on one row of the
  * source stay on one line. If the elements are on more rows, each row becomes a line with a `,` at its end.
  */
-internal fun Layout.writeIterable(elements: List<Any>, last: Loc, close: Loc, allComments: Comments, fn: ElementWriter): Comments {
+@Rego4kVolatile fun Layout.writeIterable(elements: List<Any>, last: Loc, close: Loc, allComments: Comments, fn: ElementWriter): Comments {
     var comments = allComments
     val lines = groupIterable(elements, last)
     var newlinePrecedesItem = false
@@ -224,7 +225,7 @@ private val objectWriter: ElementWriter = { x, allComments ->
 }
 
 /** Writes an item of a list. A set union gets parentheses if [parenUnionCalls] is true, or if it has them in the source. */
-internal fun listWriter(parenUnionCalls: Boolean): ElementWriter = { x, comments ->
+@Rego4kVolatile fun listWriter(parenUnionCalls: Boolean): ElementWriter = { x, comments ->
     val t = x as Term
     val parens = isUnionCall(t) && (parenUnionCalls || loc(t).text.startsWith("("))
     if (parens) write("(")

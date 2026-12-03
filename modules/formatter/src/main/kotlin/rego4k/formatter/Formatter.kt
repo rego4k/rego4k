@@ -21,6 +21,7 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.errors.RegoException
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The formatter of Rego v1 modules. It gives the text of `opa fmt` of OPA 1.23.0, byte for byte: it is a port of OPA's
@@ -48,7 +49,7 @@ object Formatter {
 }
 
 /** The text of [module], which the parser read from [source]. */
-internal fun layout(module: Module, source: String): String {
+@Rego4kVolatile fun layout(module: Module, source: String): String {
     val src = Source(source)
     val layout = Layout(src, moduleOptions(module))
     // OPA's comment has no carriage returns and no whitespace at its end. The text of its location is the source text.
@@ -67,7 +68,7 @@ class FormatException(message: String) : RuntimeException(message)
  * - [notBodies]: the module has `not` bodies (see `Import.enablesNotBodies`).
  * - [keywords]: the keywords of the module. A key with the name of a keyword keeps its brackets.
  */
-internal class ModuleOptions(val refHeads: Boolean, val notBodies: Boolean, val keywords: Set<String>)
+@Rego4kVolatile class ModuleOptions(val refHeads: Boolean, val notBodies: Boolean, val keywords: Set<String>)
 
 private val KEYWORDS_V1 = setOf("not", "package", "import", "as", "default", "else", "with", "null", "true", "false", "some", "if", "contains", "in", "every")
 

@@ -17,12 +17,13 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.values.RegoText
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /** An infix operator of OPA: its text and the number of its operands. */
-internal class Infix(val text: String, val arity: Int)
+@Rego4kVolatile class Infix(val text: String, val arity: Int)
 
 /** The builtins that OPA writes as infix operators, by their names. */
-internal val INFIX = mapOf(
+@Rego4kVolatile val INFIX = mapOf(
     "eq" to Infix("=", 2), "assign" to Infix(":=", 2),
     "equal" to Infix("==", 2), "neq" to Infix("!=", 2),
     "lt" to Infix("<", 2), "lte" to Infix("<=", 2), "gt" to Infix(">", 2), "gte" to Infix(">=", 2),
@@ -35,10 +36,10 @@ internal val INFIX = mapOf(
 private val RELATIONS = setOf("==", "!=", "<", ">", "<=", ">=", "in")
 
 /** True if [t] is a call of the set union `|`. */
-internal fun isUnionCall(t: Term): Boolean = t is Call && t.opName == "or"
+@Rego4kVolatile fun isUnionCall(t: Term): Boolean = t is Call && t.opName == "or"
 
 /** True if [t] starts with `{` when the formatter writes it. */
-internal fun termRendersBraceLead(t: Term): Boolean = when (t) {
+@Rego4kVolatile fun termRendersBraceLead(t: Term): Boolean = when (t) {
     is SetTerm -> t.items.isNotEmpty()
     is ObjectTerm, is SetCompr, is ObjectCompr -> true
     is Ref -> termRendersBraceLead(t.head)
@@ -47,7 +48,7 @@ internal fun termRendersBraceLead(t: Term): Boolean = when (t) {
 }
 
 /** Writes a call that is an expression of a body: an infix operator, `in`, or a call of a function. */
-internal fun Layout.writeFunctionCall(call: Call, allComments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeFunctionCall(call: Call, allComments: Comments): Comments {
     var comments = allComments
     val name = call.opName
     val operator = INFIX[name] ?: return writeFunctionCallPlain(call, comments)
@@ -94,7 +95,7 @@ private fun Layout.operatorLoc(call: Call): Loc {
 }
 
 /** Writes `x in xs` or `k, x in xs`. */
-internal fun Layout.writeInOperator(parens: Boolean, operands: List<Term>, allComments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeInOperator(parens: Boolean, operands: List<Term>, allComments: Comments): Comments {
     var comments = allComments
     if (parens) write("(")
     try {
@@ -117,7 +118,7 @@ private fun Layout.writeRelationOperand(t: Term, comments: Comments): Comments {
     return writeTerm(t, comments)
 }
 
-internal fun Layout.writeWith(with: With, allComments: Comments, indented: Boolean): Comments {
+@Rego4kVolatile fun Layout.writeWith(with: With, allComments: Comments, indented: Boolean): Comments {
     var comments = droppingComments { insertComments(allComments, withLoc(with)) }
     if (!indented) write(" ")
     write("with ")
@@ -127,13 +128,13 @@ internal fun Layout.writeWith(with: With, allComments: Comments, indented: Boole
 }
 
 /** Writes [term]. [at] replaces the location of the term, as OPA's formatter changes the location of some values. */
-internal fun Layout.writeTerm(term: Term, comments: Comments, at: Loc? = null): Comments = writeTermWithParens(false, term, comments, at)
+@Rego4kVolatile fun Layout.writeTerm(term: Term, comments: Comments, at: Loc? = null): Comments = writeTermWithParens(false, term, comments, at)
 
 /**
  * Writes [term]. If a comment is inside the term at a place where the formatter cannot keep it, writes the source text
  * of the term as it is.
  */
-internal fun Layout.writeTermWithParens(parens: Boolean, term: Term, comments: Comments, at: Loc? = null): Comments {
+@Rego4kVolatile fun Layout.writeTermWithParens(parens: Boolean, term: Term, comments: Comments, at: Loc? = null): Comments {
     if (comments.isEmpty()) return writeTermParens(parens, term, comments, at)
     val length = length
     val level = level
@@ -149,7 +150,7 @@ internal fun Layout.writeTermWithParens(parens: Boolean, term: Term, comments: C
     }
 }
 
-internal fun Layout.writeTermParens(parens: Boolean, term: Term, allComments: Comments, at: Loc? = null): Comments {
+@Rego4kVolatile fun Layout.writeTermParens(parens: Boolean, term: Term, allComments: Comments, at: Loc? = null): Comments {
     var withParens = parens
     if (parenTerm === term) {
         parenTerm = null
@@ -194,7 +195,7 @@ private fun Layout.writeScalar(term: Scalar, loc: Loc) {
 private fun formatVar(v: Var): String = if (v.isWildcard) "_" else v.name
 
 /** Writes a ref. A call at its head that has parentheses in the source keeps them. */
-internal fun Layout.writeRef(x: List<Term>, allComments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeRef(x: List<Term>, allComments: Comments): Comments {
     val head = x[0]
     val parens = head is Call && loc(head).text.startsWith("(")
     var comments = droppingComments { writeTermParens(parens, head, allComments) }
@@ -203,7 +204,7 @@ internal fun Layout.writeRef(x: List<Term>, allComments: Comments): Comments {
 }
 
 /** Writes the keys of a ref: `.name` for a string that can be a var, and brackets for the other keys. */
-internal fun Layout.writeRefPath(path: List<Term>, allComments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeRefPath(path: List<Term>, allComments: Comments): Comments {
     var comments = allComments
     for (t in path) {
         val value = (t as? Scalar)?.value

@@ -12,9 +12,10 @@ import rego4k.ast.terms.Var
 import rego4k.ast.terms.text
 import rego4k.values.Bool
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /** An import as OPA's formatter writes it. An import that the formatter [added] has a location that it computed. */
-internal class ModuleImport(val path: Ref, val alias: String?, val loc: Loc, val added: Boolean)
+@Rego4kVolatile class ModuleImport(val path: Ref, val alias: String?, val loc: Loc, val added: Boolean)
 
 /**
  * A rule in the form of OPA's AST. OPA's parser gives these locations:
@@ -24,7 +25,7 @@ internal class ModuleImport(val path: Ref, val alias: String?, val loc: Loc, val
  *   location of the body. The head of an `else` branch starts at `else`.
  * - [bodyAtRuleLoc]: true for an `else` branch with a body without braces. Each node of that body has the location of the branch.
  */
-internal class RuleView(
+@Rego4kVolatile class RuleView(
     val rule: Rule,
     val loc: Loc,
     val headLoc: Loc,
@@ -73,10 +74,10 @@ internal class RuleView(
 }
 
 /** True if this term is the literal `true`. */
-internal val Term?.isTrue: Boolean get() = this is Scalar && value == Bool.TRUE
+@Rego4kVolatile val Term?.isTrue: Boolean get() = this is Scalar && value == Bool.TRUE
 
 /** True if the term has no var (OPA's `IsGround`). */
-internal val Term.isGround: Boolean get() = when (this) {
+@Rego4kVolatile val Term.isGround: Boolean get() = when (this) {
     is Var -> false
     is Scalar -> true
     is Ref -> head.isGround && path.all { it.isGround }
@@ -87,7 +88,7 @@ internal val Term.isGround: Boolean get() = when (this) {
 }
 
 /** Writes the module (OPA's `writeModule`). */
-internal fun Layout.writeModule(module: Module, imports: List<ModuleImport>, rules: List<RuleView>, allComments: Comments) {
+@Rego4kVolatile fun Layout.writeModule(module: Module, imports: List<ModuleImport>, rules: List<RuleView>, allComments: Comments) {
     var comments = allComments.sortedWith(compareBy({ it.location.row }, { it.location.col }))
     var others: List<Any> = (imports + rules).sortedWith(compareBy({ locOf(it).row }, { locOf(it).col }))
     var added = emptyList<ModuleImport>()
@@ -136,7 +137,7 @@ private fun Layout.writePackage(module: Module, comments: Comments): Comments {
 }
 
 /** Writes the groups of imports. Each group is sorted. A comment on the row of an import comes after the import. */
-internal fun Layout.writeImports(imports: List<ModuleImport>, allComments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeImports(imports: List<ModuleImport>, allComments: Comments): Comments {
     val onRow = HashMap<ModuleImport, Comment>()
     var comments = allComments.filter { c ->
         val i = imports.firstOrNull { it.loc.row == c.location.row } ?: return@filter true
@@ -195,7 +196,7 @@ private fun groupableOneLiner(rule: RuleView): Boolean {
 }
 
 /** Writes a rule, or an `else` branch if [isElse] is true. */
-internal fun Layout.writeRule(rule: RuleView, isElse: Boolean, allComments: Comments): Comments {
+@Rego4kVolatile fun Layout.writeRule(rule: RuleView, isElse: Boolean, allComments: Comments): Comments {
     if (!isElse) startLine()
     if (rule.isDefault) write("default ")
     val isExpandedConst = rule.isExpandedConst
@@ -319,7 +320,7 @@ private fun Layout.writeHeadParts(rule: RuleView, isExpandedConst: Boolean, allC
 }
 
 /** Writes the source text at [location], and gives the comments after it (OPA's `writeUnformatted`). */
-internal fun Layout.writeUnformatted(location: Loc, current: Comments): Comments {
+@Rego4kVolatile fun Layout.writeUnformatted(location: Loc, current: Comments): Comments {
     if (location.text.isEmpty()) throw FormatException("original unformatted text is empty")
     val rowNum = location.text.count { it == '\n' } + 1
     write(location.text)
@@ -337,7 +338,7 @@ internal fun Layout.writeUnformatted(location: Loc, current: Comments): Comments
 }
 
 /** Runs [write]. If it finds an unexpected comment, gives the comments that remain after it, and continues. */
-internal inline fun ignoringUnexpected(write: () -> Comments): Comments =
+@Rego4kVolatile inline fun ignoringUnexpected(write: () -> Comments): Comments =
     try {
         write()
     } catch (e: UnexpectedComment) {
@@ -345,7 +346,7 @@ internal inline fun ignoringUnexpected(write: () -> Comments): Comments =
     }
 
 /** Runs [write]. If it finds an unexpected comment, the comments that remain are lost, as OPA's `return nil, err` does. */
-internal inline fun droppingComments(write: () -> Comments): Comments =
+@Rego4kVolatile inline fun droppingComments(write: () -> Comments): Comments =
     try {
         write()
     } catch (_: UnexpectedComment) {
