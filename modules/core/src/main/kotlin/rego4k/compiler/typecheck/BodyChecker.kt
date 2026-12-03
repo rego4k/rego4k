@@ -29,6 +29,7 @@ import rego4k.values.Value
 import java.util.IdentityHashMap
 import rego4k.trampolines.checkpoint
 import rego4k.optins.Rego4kVolatile
+import rego4k.compiler.typecheck.environments.TypeEnv
 
 /**
  * The type checker of bodies (`typeChecker` in `check.go` of OPA). It examines each expression of a body in order:

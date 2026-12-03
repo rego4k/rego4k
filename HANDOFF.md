@@ -738,8 +738,11 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
       and it does not examine the calls and the unifications of an operand of `and` or `or`. It examines the refs and
       the comprehensions of an operand. Thus `y == true or ...` does not give `y` a type.
     - `Dependents.kt`: the rules that a `with` modifier on `data` can change. They have any type in the expression.
-    - `TypeEnv.kt`: the types of vars and refs. `RefChecker.kt`: the keys of refs. `Unification.kt`: OPA's `unify1`
-      and `unify2`. `unifies` is in `rego4k.types`.
+    - `RefChecker.kt`: the keys of refs. `Unification.kt`: OPA's `unify1` and `unify2`. `unifies` is in `rego4k.types`.
+    - `environments/`: the types of vars and refs (`env.go` in OPA).
+      - `TypeEnv.kt`: the types of the vars and the refs of one body, and the type at the end of a ref path.
+      - `TypeTree.kt`: a tree of types by the path of a ref, and `mergeTypes`.
+      - `ConstantKeys.kt`: the JSON value of a constant term, which is a static key of the type of an object.
     - `errors/`: the messages of type errors, as OPA writes them. `TypeErrors.kt` has the errors of calls and of `=`.
       `RefErrors.kt` has the errors of refs, with a `^` below the key that fails. `Elision.kt` writes the types with
       less detail if a line is longer than 80 characters (`check_elide.go` in OPA).

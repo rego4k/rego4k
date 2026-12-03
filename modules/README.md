@@ -43,6 +43,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile` and `RegoFi
 │   │       └── vars        The vars that an expression reads and binds, as OPA's safety check sees them
 │   ├── safety              The order of a body for safety: an expression after the expressions that bind its vars
 │   ├── typecheck           The `TypeChecker`: the types of rules, refs, calls and unifications
+│   │   ├── environments    `TypeEnv` and `TypeTree`: the types of the vars and the refs of a body
 │   │   └── errors          The type errors, with OPA's messages and OPA's elided types
 │   └── compiled            The output of the compiler: `CompiledPolicy` with its rule tree, and `CompiledQuery`
 ├── parser                  The parsers of a module: package, imports, rules, heads, bodies and `with` modifiers

@@ -21,6 +21,9 @@ import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.trampolines.checkpoint
 import rego4k.optins.Rego4kVolatile
+import rego4k.compiler.typecheck.environments.TypeEnv
+import rego4k.compiler.typecheck.environments.TypeTree
+import rego4k.compiler.typecheck.environments.isEmptyCollection
 
 /**
  * Examines the refs of one expression (`refChecker` in OPA): each key of a ref must be a key that the value can have.

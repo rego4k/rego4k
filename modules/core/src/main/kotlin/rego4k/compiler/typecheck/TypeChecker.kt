@@ -21,6 +21,9 @@ import rego4k.types.Type
 import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.trampolines.Trampoline
+import rego4k.compiler.typecheck.environments.TypeEnv
+import rego4k.compiler.typecheck.environments.TypeTree
+import rego4k.compiler.typecheck.environments.isEmptyCollection
 
 /**
  * The type checker of the compiler (`CheckTypes` in OPA). It examines the rules of a policy in the order of their

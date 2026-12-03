@@ -12,6 +12,8 @@ import rego4k.types.unifies
 import rego4k.types.values
 import rego4k.trampolines.checkpoint
 import rego4k.optins.Rego4kVolatile
+import rego4k.compiler.typecheck.environments.TypeEnv
+import rego4k.compiler.typecheck.environments.constantKey
 
 // The unification of terms with types, as in `check.go` of OPA: `unify1` and `unify2`. `unifies` is in `rego4k.types`.
 

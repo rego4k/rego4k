@@ -1,4 +1,4 @@
-package rego4k.compiler.typecheck
+package rego4k.compiler.typecheck.environments
 
 import rego4k.ast.traversals.compareTerms
 import rego4k.ast.terms.*
@@ -10,85 +10,12 @@ import rego4k.types.Type
 import rego4k.types.or
 import rego4k.types.select
 import rego4k.types.values
-import rego4k.values.Arr
 import rego4k.values.Bool
 import rego4k.values.Num
-import rego4k.values.Obj
 import rego4k.values.Str
-import rego4k.values.Value
 import rego4k.trampolines.checkpoint
 import rego4k.optins.Rego4kVolatile
-
-/**
- * A tree of types, by the path of a ref (`TypeTree` in OPA). The children of the root have the names of the root vars:
- * `data`, `input`, the first part of the name of each builtin, and the local vars. A node with a type is a leaf.
- */
-@Rego4kVolatile class TypeTree {
-    var type: Type? = null
-    val children = LinkedHashMap<Value, TypeTree>()
-
-    /** The number of changes below this node with [put], [insert] and [TypeEnv.putVar]. See [TypeEnv.version]. */
-    var changes = 0L
-
-    val isLeaf get() = type != null
-
-    fun childOrNew(key: Value): TypeTree = children.getOrPut(key) { TypeTree() }
-
-    fun put(path: List<Value>, t: Type?) {
-        changes++
-        path.fold(this) { node, key -> node.childOrNew(key) }.type = t
-    }
-
-    /**
-     * Puts [t] at [path], and merges it with the types that are there. If a node on the path is an object type,
-     * [t] goes into the dynamic part of that object type (OPA's `Insert`).
-     */
-    suspend fun insert(path: List<Term>, t: Type, env: TypeEnv) {
-        changes++
-        var node = this
-        path.forEachIndexed { i, term ->
-            val key = (term as Scalar).value
-            val child = node.children[key]
-            if (child == null) node = node.childOrNew(key) else {
-                val cv = child.type
-                if (cv is ObjectType && i + 1 < path.size) child.type = insertIntoObject(cv, path.drop(i + 1), t, env)
-                node = child
-            }
-        }
-        node.type = mergeTypes(node.type, t)
-        val merged = node.type
-        if (t is ObjectType && node.children.isNotEmpty() && merged is ObjectType) {
-            node.type = node.leaves().fold(merged) { o, (p, lt) -> insertIntoObject(o, p, lt, env) }
-        }
-    }
-
-    /** The paths below this node to the leaves, with their types. */
-    private fun leaves(): List<Pair<List<Term>, Type>> = children.flatMap { (k, c) ->
-        if (c.isLeaf) listOf(listOf<Term>(Scalar(k)) to c.type!!) else c.leaves().map { (p, t) -> (listOf<Term>(Scalar(k)) + p) to t }
-    }
-}
-
-private suspend fun insertIntoObject(o: ObjectType, path: List<Term>, t: Type, env: TypeEnv): ObjectType {
-    if (path.isEmpty()) return o
-    val key = env.type(path[0])
-    val value: Type = if (path.size == 1) t else insertIntoObject(ObjectType(emptyList(), null), path.drop(1), t, env)
-    val dynamic = o.dynamic?.let { (k, v) -> or(k, key) to or(v, value) } ?: (key to value)
-    return ObjectType(o.static, dynamic)
-}
-
-/** The union of the types of two rules at one path (`mergeTypes` in OPA). */
-@Rego4kVolatile fun mergeTypes(a: Type?, b: Type?): Type? {
-    if (a == null) return b
-    if (b == null) return a
-    if (a is ObjectType && b is ObjectType && a.static.isEmpty() && b.static.isEmpty()) {
-        val ad = a.dynamic ?: return b
-        val bd = b.dynamic ?: return a
-        return ObjectType(emptyList(), or(ad.first, bd.first) to mergeTypes(ad.second, bd.second))
-    }
-    if (a is SetType && b is SetType) return SetType(or(a.of, b.of))
-    if (a is rego4k.types.AnyType && b !is rego4k.types.AnyType) return mergeTypes(b, a)
-    return or(a, b)
-}
+import rego4k.compiler.typecheck.BodyChecker
 
 /**
  * The types of the vars and the refs in one body (`TypeEnv` in OPA). A body of a closure wraps the environment of the
@@ -197,26 +124,6 @@ private suspend fun insertIntoObject(o: ObjectType, path: List<Term>, t: Type, e
 }
 
 /**
- * The JSON value of the constant term [t] (`ast.JSON` in OPA), or null if [t] is not a constant. OPA uses this value as
- * a static key of the type of an object. A set is an array, and a key of an object that is not a string is its JSON text.
- */
-@Rego4kVolatile fun constantKey(t: Term): Value? = constantKeys(t)
-
-/** The function of [constantKey]. It is deep-recursive, so a deep term does not overflow the stack. */
-private val constantKeys = DeepRecursiveFunction<Term, Value?> { t ->
-    when (t) {
-        is Scalar -> t.value
-        is ArrayTerm -> Arr(t.items.map { callRecursive(it) ?: return@DeepRecursiveFunction null })
-        is SetTerm -> Arr(t.items.sortedWith(::compareTerms).map { callRecursive(it) ?: return@DeepRecursiveFunction null })
-        is ObjectTerm -> Obj(t.entries.map { (k, v) ->
-            (callRecursive(k)?.let { if (it is Str) it else Str(jsonText(it)) } ?: return@DeepRecursiveFunction null) to
-                (callRecursive(v) ?: return@DeepRecursiveFunction null)
-        })
-        else -> null
-    }
-}
-
-/**
  * OPA's order of two keys of an object term in the type checker. OPA gives each var that its compiler makes or declares
  * the name `__localN__`, with N in the order of the rewrites. `Expansion` and `DynamicTerms` give such a var a name that
  * ends with `$eN` or `$dN`, with N in the same order. Thus two such vars come in the order of N. Such a var comes
@@ -236,31 +143,3 @@ private fun localNumber(v: Var): Int? = LOCAL_NAME.find(v.name)?.groupValues?.ge
 
 private val LOCAL_NAME = Regex("""\$[ed](\d+)$""")
 
-/** [v] as Go's `encoding/json` writes it:without spaces, with sorted keys, and with `<`, `>` and `&` escaped. */
-private fun jsonText(v: Value): String = jsonTexts(v)
-
-/** The function of [jsonText]. It is deep-recursive, so a deep value does not overflow the stack. */
-private val jsonTexts = DeepRecursiveFunction<Value, String> { v ->
-    when (v) {
-        is Str -> buildString {
-            append('"')
-            for (c in v.value) when {
-                c == '"' -> append("\\\"")
-                c == '\\' -> append("\\\\")
-                c == '\n' -> append("\\n")
-                c == '\r' -> append("\\r")
-                c == '\t' -> append("\\t")
-                c == '\b' -> append("\\b")
-                c == '\u000c' -> append("\\f")
-                c < ' ' || c in "<>&\u2028\u2029" -> append("\\u%04x".format(c.code))
-                else -> append(c)
-            }
-            append('"')
-        }
-        is Arr -> v.items.map { callRecursive(it) }.joinToString(",", "[", "]")
-        is Obj -> v.entries.map { (k, x) -> callRecursive(k) + ":" + callRecursive(x) }.joinToString(",", "{", "}")
-        is Num -> v.text
-        // `null` and the booleans. The constant key has no sets.
-        else -> v.toString()
-    }
-}
