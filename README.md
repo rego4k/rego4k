@@ -26,7 +26,7 @@ OPA is the standard engine for Rego, and it is written in Go. A JVM application 
 rego4k is a third choice: a library that evaluates Rego in the same process, with the same results as OPA. An engine
 that we control, in a language and runtime that we know, also gives a Kotlin codebase these things that OPA does not.
 
-### A debugger for policies
+### A step-through debugger for policies
 
 We want to see how a policy makes its decision: to step through the Rego, and to see which part of the input each
 step examines. OPA's evaluator is not built for that. [`rego4k-server-debugger`](modules/server/debugger/README.md) steps through
