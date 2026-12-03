@@ -88,6 +88,11 @@ minimum, so that it causes few alerts:
     Protocol for Java. It reads and writes the JSON-RPC messages between the editor and the language server, so that
     [`rego4k-server-lsp`](modules/server/lsp/README.md) holds only the Rego part.
 
+The build locks its dependencies. A lock file (`gradle.lockfile` in each module) pins the version of each dependency,
+transitive dependencies included. Thus a build cannot use a new version of a dependency without a commit. If a
+dependency has no lock state, the build fails. The lock files also pin the Gradle plugins of the build and the tools of
+the build, for example the Kotlin compiler and PIT.
+
 ### The AST in Kotlin
 
 The parser and the compiler give typed Kotlin data, not text. An application can do any static analysis that it

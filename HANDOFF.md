@@ -108,10 +108,31 @@ change, without the caches. The load average was 9 to 34, because other agents u
 
 ## Commands
 The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-debugger`, `just server
-<bundle> [port]`, `just lsp`, `just check`, `just fuzz` and `just bench`. Each recipe runs `./gradlew` from the root.
+<bundle> [port]`, `just lsp`, `just check`, `just fuzz`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
 They need no `OPA_BIN`: `just fuzz` runs `fetchOpa`, which downloads opa for the platform into `.bench-tools`. The user
 runs them on the Mac host, so a recipe must not use a path of the devcontainer. `just lsp` finds the start script in
 the build directory of the devcontainer if `DEVCONTAINER` is `true`.
+
+## Dependency locks
+Each project has a `gradle.lockfile` for its configurations and a `buildscript-gradle.lockfile` for the plugins of its
+build file. The lock mode is `STRICT`: if a configuration has no lock state, its resolution fails. `settings.gradle.kts`
+and `gradle/plugins/settings.gradle.kts` turn on the locks for each project. To change the version of a dependency:
+1. Change the version in `gradle/libs.versions.toml`.
+2. Run `just lock` (`./gradlew allDependencies --write-locks`). It writes all the lock files again, also in `gradle/plugins`.
+3. Examine the changes of the lock files with `git diff`. Then commit them with the change of `libs.versions.toml`.
+
+The lock of a version is a `strictly` constraint. If you increase a version and do not run `just lock`, the build fails
+with "Cannot find a version of ... that satisfies the version constraints" and "Dependency version enforced by
+Dependency Locking". If you decrease a version and do not run `just lock`, the build uses the locked version. A new
+dependency or a new configuration also needs `just lock`.
+
+Some resolutions have no lock:
+- The classpaths of the two settings scripts. They are empty, because the settings scripts apply no plugin. Gradle
+  9.9.3 cannot lock them: the lock state of the version catalog replaces their lock state in `settings-gradle.lockfile`.
+- The detached configurations. Gradle cannot lock them. The Kotlin plugin makes some that hold only files of the build.
+  `kotlin-dsl` resolves its plugin marker in one, and `gradle/plugins/buildscript-gradle.lockfile` locks the same
+  marker. The PIT plugin copies `testImplementation` to find the version of `junit-platform-launcher`, and the locked
+  configuration `pitest` holds that version.
 
 ## Layout
 `settings.gradle.kts` finds the Gradle modules. Each directory that has a `build.gradle.kts` is a module. The module has the name of the directory.
