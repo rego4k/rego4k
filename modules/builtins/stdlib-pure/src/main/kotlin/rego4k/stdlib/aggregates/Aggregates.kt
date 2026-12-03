@@ -5,6 +5,7 @@ import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.stdlib.numbers.Numbers
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The aggregate builtins: `count`, `sum`, `product`, `max`, `min` and `sort`.
@@ -20,11 +21,13 @@ object Aggregates {
         return items.map { it as? Num ?: throw elementError(1, args[0], it, "number") }
     }
 
-    private fun sumOf(nums: List<Num>): Num {
+    /** The result of `sum`: the sum of [nums], with the arithmetic of OPA. */
+    @Rego4kVolatile fun sumOf(nums: List<Num>): Num {
         return nums.fold(Num.ZERO, Numbers.plus)
     }
 
-    private fun productOf(nums: List<Num>): Num {
+    /** The result of `product`: the product of [nums], with the arithmetic of OPA. */
+    @Rego4kVolatile fun productOf(nums: List<Num>): Num {
         return nums.fold(Num.ONE, Numbers.times)
     }
 
@@ -34,7 +37,8 @@ object Aggregates {
         else -> throw typeError(i + 1, c, "set", "array")
     }
 
-    private fun memberOf(x: Value, coll: Value): Boolean = when (coll) {
+    /** The result of `x in coll`: tells if [x] is an element of an array or a set, or a value of an object. Another [coll] gives false. */
+    @Rego4kVolatile fun memberOf(x: Value, coll: Value): Boolean = when (coll) {
         is Arr -> coll.items.contains(x)
         is SetV -> x in coll
         is Obj -> coll.entries.any { it.value == x }

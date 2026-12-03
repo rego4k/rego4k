@@ -8,6 +8,7 @@ import rego4k.encodings.*
 import rego4k.values.*
 import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.GoUrl
+import rego4k.optins.Rego4kVolatile
 
 /** The encoding builtins: base64, hex, URL query and JSON. The `rego4k-builtins-yaml` module has the YAML builtins. */
 object Encodings {
@@ -18,7 +19,7 @@ object Encodings {
     private const val ENCODE_OBJECT_VALUES = "operand 1 values must be string, array[string], or set[string]"
 
     /** The string of the bytes that [s] encodes. The bytes need not be UTF-8. */
-    private fun decodeBase64(base64: Base64, s: ByteArray): Str =
+    @Rego4kVolatile fun decodeBase64(base64: Base64, s: ByteArray): Str =
         try { Str(base64.decode(s)) } catch (e: Base64.CorruptInputException) { throw BuiltinException(e.message!!) }
 
     /** OPA adds the padding that some base64url encoders omit (RFC 7515, Appendix C). */
@@ -30,7 +31,7 @@ object Encodings {
     }
 
     /** Go's `hex.DecodeString`. It reads bytes, so an error shows the first byte of a character that is not ASCII. */
-    private fun hexDecode(src: ByteArray): Str {
+    @Rego4kVolatile fun hexDecode(src: ByteArray): Str {
         fun value(i: Int): Int {
             val b = src[i].toInt() and 0xFF
             val v = if (b < 0x80) Character.digit(b, 16) else -1
@@ -46,7 +47,7 @@ object Encodings {
     }
 
     /** Go's `url.QueryEscape`: each byte that is not a letter, a digit or one of `-_.~` becomes `%XX`, and a space becomes `+`. */
-    private fun queryEscape(s: ByteArray): String = buildString {
+    @Rego4kVolatile fun queryEscape(s: ByteArray): String = buildString {
         for (b in s) {
             val c = (b.toInt() and 0xFF).toChar()
             when (c) {

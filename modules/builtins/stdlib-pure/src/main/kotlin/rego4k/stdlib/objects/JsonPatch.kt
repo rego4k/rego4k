@@ -5,13 +5,14 @@ import rego4k.types.Type
 import rego4k.types.ObjectType
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /** The builtins `json.patch` (RFC 6902, a port of `applyPatches` in OPA's `json.go`) and `json.pointer_escape`. */
 object JsonPatch {
     private fun Obj.attribute(name: String): Value = this[name] ?: throw BuiltinException("missing required attribute '$name'")
 
     /** Applies the [patches] to [doc]. If a patch deletes the root, the result is undefined (OPA crashes). */
-    private fun apply(doc: Value, patches: List<Value>): Value? {
+    @Rego4kVolatile fun apply(doc: Value, patches: List<Value>): Value? {
         val tree = EditTree(doc)
         for (patch in patches) {
             if (patch !is Obj) throw BuiltinException("must be an array of JSON-Patch objects, but at least one element is not an object")

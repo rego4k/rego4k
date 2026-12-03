@@ -13,10 +13,10 @@ import rego4k.optins.Rego4kVolatile
 /** The number builtins: arithmetic, rounding and ranges. `minus` also gives the difference of two sets, as in OPA. */
 object Numbers {
     /** The `big.Float` that OPA reads from the text of [n]. The text `-0` or `-0.0` gives a negative zero. */
-    private fun float(n: Num): GoFloat.F = GoFloat.of(n.value).copy(neg = n.text.startsWith('-'))
+    @Rego4kVolatile fun float(n: Num): GoFloat.F = GoFloat.of(n.value).copy(neg = n.text.startsWith('-'))
 
     /** The number that OPA makes of a `big.Float` (`FloatToNumber`). A negative zero has the text `-0`. */
-    private fun number(f: GoFloat.F): Num = if (f.neg && f.m.signum() == 0) Num(BigDecimal.ZERO, "-0") else Num(GoFloat.toDecimal(f))
+    @Rego4kVolatile fun number(f: GoFloat.F): Num = if (f.neg && f.m.signum() == 0) Num(BigDecimal.ZERO, "-0") else Num(GoFloat.toDecimal(f))
 
     /** OPA's `smallInt`: the int64 of the text of [n], if it is in the int32 window. */
     private fun smallInt(n: Num): Long? = n.toInt64OrNull()?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }

@@ -69,8 +69,10 @@ import rego4k.optins.Rego4kVolatile
     /** The body of an operand of `not`, `and` or `or`: the expressions of a block, or else the operand. */
     private fun operand(e: Expr): Value = body((e.kind as? Block)?.body ?: listOf(e))
 
+    /** The OPA AST JSON of the body [b]: an array with the JSON of each expression and its index. */
     fun body(b: Body): Value = Arr(b.mapIndexed { i, e -> expr(e, i) })
 
+    /** The OPA AST JSON of the rule [r]. */
     fun rule(r: Rule): Value {
         val h = r.head
         val head = mutableListOf<Pair<Value, Value>>(

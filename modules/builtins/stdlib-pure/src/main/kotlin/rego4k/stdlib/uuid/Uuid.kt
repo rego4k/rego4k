@@ -4,13 +4,14 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /** The UUID builtin `uuid.parse`. */
 object Uuid {
     private fun hexVal(c: Char) = Character.digit(c, 16)
 
-    /** Like `Parse` in google/uuid. */
-    private fun parseUuid(s0: String): ByteArray? {
+    /** The 16 bytes of the UUID [s0], as `Parse` in google/uuid reads it, or null if [s0] is not a UUID. */
+    @Rego4kVolatile fun parse(s0: String): ByteArray? {
         var s = s0
         when (s.length) {
             36 -> {}
@@ -35,7 +36,8 @@ object Uuid {
 
     private fun u(b: Byte) = b.toInt() and 0xff
 
-    private fun uuidProperties(id: ByteArray): Obj {
+    /** The result of `uuid.parse` for the 16 bytes [id]: the version and the variant. A version 1 or 2 UUID also has its time, clock sequence and node. */
+    @Rego4kVolatile fun properties(id: ByteArray): Obj {
         val props = ArrayList<Pair<Value, Value>>()
         val version = u(id[6]) shr 4
         val v8 = u(id[8])
@@ -69,7 +71,7 @@ object Uuid {
     val all = listOf(
         Builtin.Pure("uuid.parse", Type.function("uuid" to ScalarType.STRING, result = "result" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Parses the string value as an UUID and returns an object with the well-defined fields of the UUID if valid.") { args ->
             val s = args[0] as? Str ?: throw typeError(1, args[0], "string")
-            parseUuid(s.value)?.let { uuidProperties(it) } // As in OPA, a string that is not a UUID gives no result, also with strict errors.
+            parse(s.value)?.let { properties(it) } // As in OPA, a string that is not a UUID gives no result, also with strict errors.
         },
     )
 }

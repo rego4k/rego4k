@@ -5,13 +5,14 @@ import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.values.RegoText
+import rego4k.optins.Rego4kVolatile
 
 /** The semantic version builtins: `semver.is_valid` and `semver.compare`, with a port of OPA's `internal/semver`. */
 object Semver {
     private val metaIdentifier = Regex("^[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*$")
 
     /** A version of OPA's `semver.Version`. The numbers are int64. */
-    private class Version(val major: Long, val minor: Long, val patch: Long, val preRelease: String)
+    @Rego4kVolatile class Version(val major: Long, val minor: Long, val patch: Long, val preRelease: String)
 
     private fun isAllDecimals(s: String) = s.isNotEmpty() && s.all { it in '0'..'9' }
 
@@ -20,7 +21,7 @@ object Semver {
         if (s.isEmpty() || (s.length > 1 && s[0] == '0') || !isAllDecimals(s)) null else s.toLongOrNull()
 
     /** OPA's `semver.Parse`: an optional `v`, then major.minor.patch, an optional pre-release and optional metadata. */
-    private fun parse(text: String): Version? {
+    @Rego4kVolatile fun parse(text: String): Version? {
         val noV = text.removePrefix("v")
         val metadata = noV.substringAfter('+', "")
         if (noV.contains('+') && !metaIdentifier.matches(metadata)) return null
@@ -35,7 +36,7 @@ object Semver {
     }
 
     /** OPA's `Version.Compare`. A numeric pre-release identifier that is too big for an int is the largest int, as Go's `Atoi` gives it. */
-    private fun compare(a: Version, b: Version): Int {
+    @Rego4kVolatile fun compare(a: Version, b: Version): Int {
         compareValues(a.major, b.major).let { if (it != 0) return it.coerceIn(-1, 1) }
         compareValues(a.minor, b.minor).let { if (it != 0) return it.coerceIn(-1, 1) }
         compareValues(a.patch, b.patch).let { if (it != 0) return it.coerceIn(-1, 1) }

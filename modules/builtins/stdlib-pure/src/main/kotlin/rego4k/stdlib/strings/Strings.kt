@@ -37,7 +37,8 @@ object Strings {
         else -> throw typeError(i + 1, v, "string", "set", "array")
     }
 
-    private fun indexOfCp(s: String, sub: String, fromCp: Int = 0): Int {
+    /** The index in code points of the first [sub] in [s] at or after the code point [fromCp], or -1. It is the result of `indexof`. */
+    @Rego4kVolatile fun codePointIndexOf(s: String, sub: String, fromCp: Int = 0): Int {
         val sc = s.cps()
         val tc = sub.cps()
         outer@ for (i in fromCp..sc.size - tc.size) {
@@ -51,7 +52,7 @@ object Strings {
      * Go's `strings.Trim`, `strings.TrimLeft` and `strings.TrimRight`: [s] without the runes of [cut] at the [left]
      * and at the [right]. A byte that is not UTF-8 is the rune U+FFFD. The result keeps the bytes of [s].
      */
-    private fun trimCut(s: Str, cut: Str, left: Boolean, right: Boolean): Str {
+    @Rego4kVolatile fun trim(s: Str, cut: Str, left: Boolean, right: Boolean): Str {
         val set = cut.value.cps().toSet()
         val c = s.value.cps()
         var i = 0
@@ -62,10 +63,11 @@ object Strings {
     }
 
     /** Go's `strings.Split`. An empty separator gives each rune, and keeps each byte that is not UTF-8. */
-    private fun split(s: Str, separator: Str): List<Str> =
+    @Rego4kVolatile fun split(s: Str, separator: Str): List<Str> =
         if (separator.value.isEmpty()) s.runes() else withBytes(listOf(s, separator)) { text(s).split(text(separator)).map { str(it) } }
 
-    private fun isGoSpace(c: Int) = c == ' '.code || c in 0x09..0x0d || c == 0x85 || c == 0xA0 || Character.isSpaceChar(c)
+    /** Go's `unicode.IsSpace`: tells if the code point [c] is white space. */
+    @Rego4kVolatile fun isGoSpace(c: Int) = c == ' '.code || c in 0x09..0x0d || c == 0x85 || c == 0xA0 || Character.isSpaceChar(c)
 
     @Rego4kVolatile fun formatInt(n: Num, base: Int): String {
         val i = n.value.setScale(0, java.math.RoundingMode.DOWN).toBigInteger()
@@ -78,7 +80,7 @@ object Strings {
      * As in Go, the algorithm works on the bytes. Thus an empty pattern inserts its replacement before each byte,
      * also inside a character of more than one byte.
      */
-    private fun goReplace(s: Str, pairs: List<Pair<Str, Str>>): Str {
+    @Rego4kVolatile fun goReplace(s: Str, pairs: List<Pair<Str, Str>>): Str {
         val src = s.bytes()
         val patterns = pairs.map { (old, new) -> old.bytes() to new.bytes() }
         val out = java.io.ByteArrayOutputStream()
@@ -124,14 +126,14 @@ object Strings {
         Builtin.Pure("indexof", Type.function("haystack" to ScalarType.STRING, "needle" to ScalarType.STRING, result = "output" to ScalarType.NUMBER), description = "Returns the index of a substring contained inside a string.") { args ->
             val s = args.str(0); val sub = args.str(1)
             if (sub.isEmpty()) throw BuiltinException("empty search character")
-            Num(indexOfCp(s, sub))
+            Num(codePointIndexOf(s, sub))
         },
         Builtin.Pure("indexof_n", Type.function("haystack" to ScalarType.STRING, "needle" to ScalarType.STRING, result = "output" to Type.arrayOf(ScalarType.NUMBER)), description = "Returns a list of all the indexes of a substring contained inside a string.") { args ->
             val s = args.str(0); val sub = args.str(1)
             if (sub.isEmpty()) throw BuiltinException("empty search character")
             val out = ArrayList<Value>()
-            var i = indexOfCp(s, sub)
-            while (i >= 0) { out += Num(i); i = indexOfCp(s, sub, i + 1) }
+            var i = codePointIndexOf(s, sub)
+            while (i >= 0) { out += Num(i); i = codePointIndexOf(s, sub, i + 1) }
             Arr(out)
         },
         Builtin.Pure("replace", Type.function("x" to ScalarType.STRING, "old" to ScalarType.STRING, "new" to ScalarType.STRING, result = "y" to ScalarType.STRING), description = "Replace replaces all instances of a sub-string.") { args ->
@@ -167,9 +169,9 @@ object Strings {
             else if (len < 0) Str(s.str(start.toInt()))
             else Str(s.str(start.toInt(), (start + minOf(len, s.size - start)).toInt()))
         },
-        Builtin.Pure("trim", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` with all leading or trailing instances of the `cutset` characters removed.") { args -> trimCut(args.strValue(0), args.strValue(1), left = true, right = true) },
-        Builtin.Pure("trim_left", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` with all leading instances of the `cutset` characters removed.") { args -> trimCut(args.strValue(0), args.strValue(1), left = true, right = false) },
-        Builtin.Pure("trim_right", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` with all trailing instances of the `cutset` characters removed.") { args -> trimCut(args.strValue(0), args.strValue(1), left = false, right = true) },
+        Builtin.Pure("trim", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` with all leading or trailing instances of the `cutset` characters removed.") { args -> trim(args.strValue(0), args.strValue(1), left = true, right = true) },
+        Builtin.Pure("trim_left", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` with all leading instances of the `cutset` characters removed.") { args -> trim(args.strValue(0), args.strValue(1), left = true, right = false) },
+        Builtin.Pure("trim_right", Type.function("value" to ScalarType.STRING, "cutset" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` with all trailing instances of the `cutset` characters removed.") { args -> trim(args.strValue(0), args.strValue(1), left = false, right = true) },
         Builtin.Pure("trim_prefix", Type.function("value" to ScalarType.STRING, "prefix" to ScalarType.STRING, result = "output" to ScalarType.STRING), description = "Returns `value` without the prefix. If `value` doesn't start with `prefix`, it is returned unchanged.") { args ->
             val s = args.strValue(0); val prefix = args.strValue(1)
             withBytes(listOf(s, prefix)) { str(text(s).removePrefix(text(prefix))) }

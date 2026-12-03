@@ -17,7 +17,8 @@ object Objects {
         return out
     }
 
-    private fun isSubset(sup: Value, sub: Value): Boolean = when {
+    /** The result of `object.subset`. Objects and sets compare recursively. An array [sub] must be a contiguous slice of an array [sup]. */
+    @Rego4kVolatile fun isSubset(sup: Value, sub: Value): Boolean = when {
         sup is Obj && sub is Obj -> sub.entries.all { (k, v) ->
             val sv = sup[k] ?: return@all false
             if (sv is Obj && v is Obj) isSubset(sv, v)

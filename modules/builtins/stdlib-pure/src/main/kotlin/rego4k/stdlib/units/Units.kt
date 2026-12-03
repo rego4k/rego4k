@@ -10,6 +10,7 @@ import rego4k.stdlib.codepoints.mapCodePoints
 import rego4k.stdlib.go.GoFloat
 import rego4k.stdlib.numbers.isInOpaRange
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The unit builtins: `units.parse` and `units.parse_bytes`, ports of `parse_units.go` and `parse_bytes.go` in OPA.
@@ -85,7 +86,7 @@ object Units {
         Str(unit.copyOf(1)).value + Str(unit.copyOfRange(1, unit.size)).value.mapCodePoints(Character::toLowerCase)
 
     /** OPA's `units.parse`. As in Go, it reads bytes: here each char of the work strings is one byte of [raw]. */
-    private fun parse(raw: Str): Num {
+    @Rego4kVolatile fun parse(raw: Str): Num {
         val s = String(raw.bytes(), Charsets.ISO_8859_1).replace("\"", "")
         if (s.contains(' ')) throw BuiltinException("units.parse: spaces not allowed in resource strings")
         val (num, unit) = try { numAndUnit(s) } catch (e: ExponentTooLarge) { throw BuiltinException("units.parse: exponent too large") }
@@ -101,7 +102,8 @@ object Units {
         return Num(rounded, (if (product.signum() < 0 && rounded.signum() == 0) "-" else "") + rounded.toPlainString())
     }
 
-    private fun parseBytes(raw: String): Num {
+    /** OPA's `units.parse_bytes`: the number of bytes of [raw], for example 1024 for "1KiB". The result is an integer. */
+    @Rego4kVolatile fun parseBytes(raw: String): Num {
         val s = raw.mapCodePoints(Character::toLowerCase).replace("\"", "")
         if (s.contains(' ')) throw BuiltinException("units.parse_bytes: spaces not allowed in resource strings")
         val (num, unit) = try { numAndUnit(s) } catch (e: ExponentTooLarge) { throw BuiltinException("units.parse_bytes: exponent too large") }
