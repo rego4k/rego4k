@@ -1353,3 +1353,12 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
      directory should listen only on `localhost` unless a flag says otherwise, because it can change files.
    - How the built-in bundles move to the same layout, so that the demo has one way to read bundles.
 
+7. **Command lines for each area, in `modules/cli/`.** Each module is the command line of one area: `cli/opa` (OPA's
+   shared commands, item 3), `cli/decision-signing` (sign and verify decisions), the server's functions as command line
+   options (as `opa run --server`: serve bundles with the modules of `modules/server`, signed decisions, the debugger),
+   and so on. `cli/full` combines all their commands into the one `rego4k` jar. A command for tree shaking takes a
+   bundle and entrypoints and writes the shaken bundle (`Bundle.shake`); with a flag, it then gives the shaken bundle to
+   `opa build -t wasm` (`Opa.cli()`, `WasmModules.rebuiltBy`) to compile the wasm bundle. Questions to answer first:
+   which flags of `opa run` the server command copies, and how a command of one module reaches the options that it
+   shares with others (for example the bundle and the builtins).
+
