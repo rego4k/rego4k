@@ -80,6 +80,8 @@ statement is the input. The predicate is the decision:
 - `rego4kVersion`: the version of rego4k. A fix in rego4k can change an output.
 - `calledImpureBuiltin`: true if the query called an impure builtin (see "A builtin is pure, provided or impure" in the
   [README](../../../README.md)). Nobody can reproduce such an output.
+- `signedInput`: the DSSE envelope of the input as an upstream system signed it, if the request had one. This field is
+  optional. See [The chain of authority](#the-chain-of-authority).
 
 ## The signature covers the provided values
 
@@ -103,7 +105,7 @@ The predicate type ends with the version of the format: `https://rego4k.dev/deci
 the old version cannot read, for example a new required field, gets a new version. A verifier rejects a statement of
 another version, with the message `the predicate type is not https://rego4k.dev/decision/v<n>`.
 
-An optional field can come without a new version, as the name of the bundle in `policy` did. A verifier that does not
+An optional field can come without a new version, as the name of the bundle in `policy` and `signedInput` did. A verifier that does not
 know it ignores it. The signature covers it, as it covers all the statement.
 
 ## The principal
@@ -227,6 +229,38 @@ the signed input is for the digest of an input and for an entrypoint.
 
 A reader also accepts the `_type` `https://in-toto.io/Statement/v0.1`, because `cosign attest-blob` of cosign v2 writes it.
 Version 1 has the same fields.
+
+## The chain of authority
+
+A signed decision with a signed input proves two facts, and the facts are for the same input:
+1. The upstream system signed this input for this entrypoint, at its timestamp. The signature of the signed input proves it.
+2. The decision server evaluated this policy (by the hash of its bundle) on this input, and got this output. The
+   signature of the decision proves it.
+
+The decision holds the whole envelope of the signed input in `signedInput`. Its subject digest is the subject digest of the
+decision, and its `entrypoint` is the `entrypoint` of the decision. Thus one verifier can check the chain with no call
+to the server or to the upstream. It needs the trust of the server and the trust of the upstreams:
+
+```kotlin
+val verifier = DecisionVerifier(
+    Trust.Authorities(File("decisions-root.pem").readText(), SignatureAlgorithm.ES256),
+    upstreams = Trust.Keys(mapOf("billing-2026" to Key(File("billing.pub").readText(), SignatureAlgorithm.ES256))),
+)
+val decision = verifier.verify(envelope)
+val input = decision.signedInput ?: reject()   // the server did not get a signed input
+input.signer.keyId                              // billing-2026: the upstream that signed the input
+decision.principal                              // the caller, as the server's authentication found it
+```
+
+The verifier checks the signature of the decision, then the signature of the signed input at its own timestamp, then
+the digest and the entrypoint. If one check fails, `verify` throws a `DecisionException`. A verifier with no
+`upstreams` ignores `signedInput`, as a verifier of an older version does. Then `decision.signedInput` is null.
+
+The verifier does not check the time or the id of the signed input. The server did that when it got the request. A
+verifier can compare `input.claim.timestamp` with `decision.timestamp` itself.
+
+The principal and the signer of the input can be different systems. The principal is the system that sent the
+request, for example a gateway. The signer is the system that made the input. A decision names both.
 
 ## Why it is a separate module
 

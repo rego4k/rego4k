@@ -4,8 +4,10 @@ import rego4k.Rego
 import rego4k.bundles.Bundle
 import rego4k.signing.verifier.Principal
 import rego4k.signing.verifier.Query
+import rego4k.signing.verifier.Sha256
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.signing.verifier.errors.DecisionException
+import rego4k.signing.verifier.inputs.SignedInput
 import rego4k.values.Value
 
 /**
@@ -38,10 +40,15 @@ class DecisionSigner(
 
     /**
      * Evaluates [query] with [input] and [data] at the time of [rego], and signs the decision. The decision names
-     * the [principal] that sent the input, or no principal if it is null.
+     * the [principal] that sent the input, or no principal if it is null. It holds the [signedInput], if it is not null.
+     * The caller verifies the signed input first (see `SignedInput.verify`). If the signed input is not for [input] and
+     * [query], this function throws a [DecisionException].
      */
-    fun sign(query: Query, input: Value, data: Value, principal: Principal?): SignedDecision {
+    @JvmOverloads
+    fun sign(query: Query, input: Value, data: Value, principal: Principal?, signedInput: SignedInput? = null): SignedDecision {
+        signedInput?.checkFor(Sha256.of(input), query)
         val decision = compiled.decide(policy, bundleName, query, input, data, principal, rego.clock.instant(), rego.localZone, rego.runtime)
+            .copy(signedInput = signedInput)
         if (pure && decision.calledImpureBuiltin) {
             throw DecisionException("the query called an impure builtin, and a pure signer does not sign its decision")
         }

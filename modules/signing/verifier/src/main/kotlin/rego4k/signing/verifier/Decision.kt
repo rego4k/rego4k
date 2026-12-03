@@ -3,7 +3,9 @@ package rego4k.signing.verifier
 import rego4k.builtins.contexts.ProvidedValues
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.signing.verifier.encodings.ProvidedJson
+import rego4k.encodings.JsonReader
 import rego4k.signing.verifier.errors.DecisionException
+import rego4k.signing.verifier.inputs.SignedInput
 import rego4k.signing.verifier.statements.Statement
 import rego4k.values.*
 import java.time.DateTimeException
@@ -22,6 +24,8 @@ import java.time.Instant
  * - [rego4kVersion]: the version of rego4k that evaluated the query. A fix in rego4k can change an output.
  * - [calledImpureBuiltin]: true if the query called an impure builtin (see `Builtin.Impure`). Then nobody can
  *   reproduce the output from the policy, the input, the data and the provided values.
+ * - [signedInput]: the input as an upstream system signed it, or null. The signed input is for the same input digest and
+ *   the same entrypoint. [of] does not read it: only a [DecisionVerifier] that trusts the upstreams verifies it.
  *
  * A signed decision is an in-toto Statement v1 (see [Statement]). Its subject is the input, and its predicate has the
  * type [PREDICATE_TYPE]:
@@ -33,11 +37,13 @@ import java.time.Instant
  *                "provided": {"time": "2026-12-01T10:00:00Z", "zoneData": "2026e"},
  *                "policy": {"sha256": "9a1c...", "bundle": "billing"}, "data": {"sha256": "44136..."},
  *                "principal": {"issuer": "https://login.example.com", "subject": "billing"},
- *                "rego4kVersion": "0.1.0", "calledImpureBuiltin": false}}
+ *                "rego4kVersion": "0.1.0", "calledImpureBuiltin": false,
+ *                "signedInput": {"payloadType": "application/vnd.in-toto+json", "payload": "eyJfdHlwZSI6...", "signatures": [...]}}}
  * ```
  * A [Query.Text] has the key `query` in place of `entrypoint`. An undefined output has no key `output`. A decision
- * with no principal has no key `principal`, and a decision with no bundle name has no key `bundle` in `policy`. The
- * object `provided` has a key only for each value that the query read.
+ * with no principal has no key `principal`, a decision with no signed input has no key `signedInput`, and a decision
+ * with no bundle name has no key `bundle` in `policy`. The object `provided` has a key only for each value that the
+ * query read.
  *
  * The predicate type ends with the version of the format. A change that a verifier of the old version cannot read gets
  * a new version. This verifier rejects a statement whose predicate type is not [PREDICATE_TYPE].
@@ -54,6 +60,7 @@ data class Decision(
     val principal: Principal?,
     val rego4kVersion: String,
     val calledImpureBuiltin: Boolean,
+    val signedInput: SignedInput? = null,
 ) {
     /** The in-toto Statement of the decision. A signer signs it. */
     fun statement(): Statement {
@@ -70,6 +77,7 @@ data class Decision(
             principal?.let { "principal" to Obj.of("issuer" to Str(it.issuer), "subject" to Str(it.subject)) },
             "rego4kVersion" to Str(rego4kVersion),
             "calledImpureBuiltin" to Bool(calledImpureBuiltin),
+            signedInput?.let { SIGNED_INPUT to JsonReader.parse(it.envelope) },
         )
         return Statement(listOf(Statement.Subject(INPUT, input.hex)), PREDICATE_TYPE, Obj.of(*predicate.toTypedArray()))
     }
@@ -80,6 +88,9 @@ data class Decision(
 
         /** The name of the subject of a decision: the input. */
         private const val INPUT = "input"
+
+        /** The key of the predicate that holds the DSSE envelope of the signed input. */
+        internal const val SIGNED_INPUT = "signedInput"
 
         /** The decision in [statement]. If the statement does not hold a decision, this function throws a [DecisionException]. */
         fun of(statement: Statement): Decision {
