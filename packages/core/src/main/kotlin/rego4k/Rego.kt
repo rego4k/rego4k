@@ -1,24 +1,26 @@
 package rego4k
 
 import rego4k.ast.Module
-import rego4k.builtins.*
+import rego4k.builtins.Builtin
+import rego4k.builtins.BuiltinException
+import rego4k.builtins.Builtins
 import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.contexts.ImpureCalls
 import rego4k.caches.CachedPolicy
 import rego4k.caches.CanonicalForm
 import rego4k.caches.PolicyKey
 import rego4k.caches.RegoCache
+import rego4k.compiler.Compiler
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
-import rego4k.compiler.Compiler
 import rego4k.evaluator.Evaluator
 import rego4k.evaluator.QueryResult
 import rego4k.evaluator.rules.RuleIndexes
 import rego4k.evaluator.tracers.Tracer
-import rego4k.values.*
 import rego4k.parser.grammar.RegoParser
-import rego4k.parser.parseModule
 import rego4k.types.Type
+import rego4k.values.Obj
+import rego4k.values.Value
 import java.time.Instant
 import java.time.InstantSource
 import java.time.ZoneId
@@ -79,18 +81,28 @@ class Rego(
      * Thus these two builtins run only in a query, where they give an error, as in OPA.
      */
     val builtins = builtins + Builtins.of(
-        Builtin.Pure("rego.metadata.chain", Type.function(result = "chain" to Type.arrayOf(Type.ANY)),
+        Builtin.Pure(
+            "rego.metadata.chain",
+            Type.function(result = "chain" to Type.arrayOf(Type.ANY)),
             description = "Returns the chain of metadata for the active rule.\n" +
-                "Ordered starting at the active rule, going outward to the most distant node in its package ancestry.\n" +
-                "A chain entry is a JSON document with two members: \"path\", an array representing the path of the node; and \"annotations\", a JSON document containing the annotations declared for the node.\n" +
-                "The first entry in the chain always points to the active rule, even if it has no declared annotations (in which case the \"annotations\" member is not present).",
+                    "Ordered starting at the active rule, going outward to the most distant node in its package ancestry.\n" +
+                    "A chain entry is a JSON document with two members: \"path\", an array representing the path of the node; and \"annotations\", a JSON document containing the annotations declared for the node.\n" +
+                    "The first entry in the chain always points to the active rule, even if it has no declared annotations (in which case the \"annotations\" member is not present).",
         ) { outsideRule("rego.metadata.chain") },
-        Builtin.Pure("rego.metadata.rule", Type.function(result = "output" to Type.ANY), description = "Returns annotations declared for the active rule and using the _rule_ scope.") { outsideRule("rego.metadata.rule") },
+        Builtin.Pure(
+            "rego.metadata.rule",
+            Type.function(result = "output" to Type.ANY),
+            description = "Returns annotations declared for the active rule and using the _rule_ scope."
+        ) { outsideRule("rego.metadata.rule") },
     )
 
     init {
         val impure = this.builtins.impure
-        require(!pure || impure.isEmpty()) { "a pure Rego cannot have impure builtins: ${impure.sorted().joinToString(", ")}" }
+        require(!pure || impure.isEmpty()) {
+            "a pure Rego cannot have impure builtins: ${
+                impure.sorted().joinToString(", ")
+            }"
+        }
     }
 
     private fun outsideRule(name: String): Nothing =
@@ -109,7 +121,11 @@ class Rego(
      */
     fun compile(modules: Map<RegoFileName, RegoFile>): Policy {
         val parse = { modules.map { (name, file) -> parse(name, file) } }
-        return if (cache == null) compileModules(parse()) else Policy(cache.policy(cacheKey(modules)) { compiler.compile(parse()) })
+        return if (cache == null) compileModules(parse()) else Policy(cache.policy(cacheKey(modules)) {
+            compiler.compile(
+                parse()
+            )
+        })
     }
 
     /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile, and the [parserBuiltins]. See [compile]. */
@@ -211,7 +227,12 @@ class Rego(
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
             /** Evaluates the query. See [Policy.query]. */
-            fun eval(input: Value? = null, data: Value = Obj.EMPTY, strictBuiltinErrors: Boolean = false, tracer: Tracer? = null): List<Map<String, Value>> =
+            fun eval(
+                input: Value? = null,
+                data: Value = Obj.EMPTY,
+                strictBuiltinErrors: Boolean = false,
+                tracer: Tracer? = null
+            ): List<Map<String, Value>> =
                 result(input, data, strictBuiltinErrors, tracer = tracer).solutions
 
             /**
@@ -233,7 +254,12 @@ class Rego(
             ): QueryResult {
                 cached?.used()
                 val context = BuiltinContext(builtins, timestamp, localZone, runtime, impureCalls)
-                return Evaluator(compiled, builtins, data, ruleIndexes, tracer).query(query, input, context, strictBuiltinErrors)
+                return Evaluator(compiled, builtins, data, ruleIndexes, tracer).query(
+                    query,
+                    input,
+                    context,
+                    strictBuiltinErrors
+                )
             }
         }
     }
