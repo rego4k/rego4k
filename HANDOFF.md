@@ -110,7 +110,7 @@ change, without the caches. The load average was 9 to 34, because other agents u
 
 ## Commands
 The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-image`, `just demo-debugger`, `just server
-<bundle> [port]`, `just lsp`, `just test-rego <path>`, `just check`, `just fuzz`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
+<bundle> [port]`, `just lsp`, `just test-rego <path>`, `just site`, `just check`, `just fuzz`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
 They need no `OPA_BIN`: `just fuzz` runs `fetchOpa`, which downloads opa for the platform into `.bench-tools`. The user
 runs them on the Mac host, so a recipe must not use a path of the devcontainer. `just lsp` finds the start script in
 the build directory of the devcontainer if `DEVCONTAINER` is `true`.
@@ -422,6 +422,20 @@ The modules are:
     with one `PAGE_FRAME`. The page of each policy links to the tree shaking page, with its decision as the entrypoint.
     The bundle `orders` has a shared library of which the decision uses a few rules, so tree shaking shows an effect.
     `DemoTest` drives all of it with `DatastarWebDriver`.
+- `site` (`:site`, at the top of the repository, not published): the website https://rego4k.dev. See its README.
+  - A Kotlin generator writes the pages: the home page (`HomePage`, kotlinx.html, with the prose of each band in
+    `home/<band>.md`), and the Markdown pages of `pages/` (commonmark-java) in the layout of `Layout`. `Contents` gives
+    the order of the pages. The design system is `site/design-system/`. The styles of the site are `site.css`.
+  - Each code block of a page that is Kotlin or a Gradle build file shows an example: the lines between
+    `// example <name>` and `// example end` in a test of the module. The test compiles and runs it. A Rego block is an
+    example or a fragment that `SiteTest` parses. `SiteTest` also checks the `h1` of each page, each link in the site,
+    each link to a file of the repository, and that a page loads nothing from another host except Fontshare.
+  - `./gradlew :site:site` writes the site to `site/build/site`. `just site` writes it and serves it with
+    `java -m jdk.httpserver`. The workflow `site` runs the tests of the site, writes the site and publishes the output
+    to GitHub Pages. The repository holds no generated HTML.
+  - Fonts (owner's decision, 2026-12-03): Cabinet Grotesk and Satoshi load from Fontshare, because their licence (ITF
+    FFL) forbids their distribution through a public repository. JetBrains Mono is self-hosted in
+    `design-system/fonts/` under the SIL OFL, with its licence.
 - `modules/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
   the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.
   - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing-utils`. They throw a `SigningException`.
@@ -656,6 +670,9 @@ The modules are:
   - `workflows/demo.yml`: on each push to `main`, the tests of the demo, the image of the demo, and its release on
     Heroku. If the variable `HEROKU_APP` is not set, the job does not run. Its actions have full commit SHAs, because
     the job holds the secret `HEROKU_API_KEY`. See the comments of `.github/workflows/demo.yml`.
+  - `workflows/site.yml`: on a push to `main` that changes the site, the tests of the site, `./gradlew :site:site`, and
+    the deployment of `site/build/site` to GitHub Pages. The owner sets the source "GitHub Actions" and the domain
+    `rego4k.dev` in the settings of Pages.
   - `actions/setup` installs JDK 21 and Gradle with its caches. `actions/bench-tools` runs `fetchBenchTools` and keeps
     `.bench-tools` in a cache, with a key from the files that give the versions.
   - Nobody can push from the devcontainer, so the workflows did not run on GitHub yet. `actionlint` 1.7.12 found no

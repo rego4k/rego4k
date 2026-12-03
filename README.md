@@ -4,6 +4,8 @@ rego4k is an implementation of [Rego](https://www.openpolicyagent.org/docs/lates
 language of the Open Policy Agent (OPA), in Kotlin. It runs Rego (v1 syntax) in the JVM, without a Go binary,
 sidecar process or WebAssembly runtime. It passes all 2538 cases of OPA's v1 conformance suite (OPA v1.23.0).
 
+The website is https://rego4k.dev, with the guides to get started. The demo is https://demo.rego4k.dev.
+
 ```kotlin
 val rego = Rego(Builtins.stdlib + Builtins.yaml)                // the pure builtins of OPA's library
 val policy = rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(source)))
