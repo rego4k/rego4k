@@ -4,7 +4,7 @@ import rego4k.Rego
 import rego4k.bundles.Bundle
 import rego4k.bundles.hashing.RevisionHashTreatment
 import rego4k.bundles.hashing.hash
-import rego4k.decisions.bundles.BundleName
+import rego4k.signing.verifier.bundles.BundleName
 import rego4k.values.Value
 
 /**

@@ -6,7 +6,7 @@ import org.http4k.lens.Path
 import org.http4k.lens.string
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
-import rego4k.decisions.bundles.BundleName
+import rego4k.signing.verifier.bundles.BundleName
 
 // The typed lenses of the API of the server. The bodies that hold a Rego document are rego4k `Value`s, with the JSON
 // of core, as OPA reads and writes them with Go's `encoding/json`. The body of an error is in `errors.ErrorBody`.

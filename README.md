@@ -132,7 +132,7 @@ A pure `Rego` accepts pure and provided builtins, and rejects each impure builti
 
 ### Signed decisions
 
-[`rego4k-decisions-signing`](packages/decisions/signing/README.md) signs the output of a query with the hashes of the
+[`rego4k-signing-signer`](packages/signing/signer/README.md) signs the output of a query with the hashes of the
 policy, the input and the data, as an in-toto statement that cosign can verify. A verifier can evaluate the query again
 with the same provided values. [`rego4k-server-signing`](packages/server/signing/README.md) adds to the server, like OPA's, a route that signs each decision
 for the principal of the caller. Another system verifies it with only the certificate of an authority. The caller
@@ -167,10 +167,10 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`packages/builtins/http4k-http-send`](packages/builtins/http4k-http-send/README.md) | `rego4k-builtins-http4k-http-send` | `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`, with the results of OPA. |
 | [`packages/http4k-json`](packages/http4k-json/README.md) | `rego4k-http4k-json` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
 | [`packages/bundles/core`](packages/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
-| [`packages/signing`](packages/signing/README.md) | `rego4k-signing` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing and decision signing use them. |
+| [`packages/signing/utils`](packages/signing/utils/README.md) | `rego4k-signing-utils` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing and decision signing use them. |
 | [`packages/bundles/signing`](packages/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
-| [`packages/decisions/verification`](packages/decisions/verification/README.md) | `rego4k-decisions-verification` | The verification of a signed decision by its signature, for a system that receives decisions. No engine, bundles or builtins. |
-| [`packages/decisions/signing`](packages/decisions/signing/README.md) | `rego4k-decisions-signing` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by a new evaluation. |
+| [`packages/signing/verifier`](packages/signing/verifier/README.md) | `rego4k-signing-verifier` | The verification of a signed decision by its signature, for a system that receives decisions. No engine, bundles or builtins. |
+| [`packages/signing/signer`](packages/signing/signer/README.md) | `rego4k-signing-signer` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by a new evaluation. |
 | [`packages/server/core`](packages/server/core/README.md) | `rego4k-server-core` | The base of the decision server on http4k: `DecisionServer` and its modules, the hosted bundles, and the plumbing of OPA's REST API. See [`packages/server`](packages/server/README.md). |
 | [`packages/server/policies`](packages/server/policies/README.md) | `rego4k-server-policies` | OPA's Data API, Query API and health check for the bundles of the server. |
 | [`packages/formatter`](packages/formatter/README.md) | `rego4k-formatter` | A formatter for Rego v1 modules. Its output is the output of `opa fmt` of OPA 1.23.0, byte for byte. |
@@ -367,7 +367,7 @@ decisions](#a-decision-can-be-signed) store these items for you, and sign them.
 
 ### A decision can be signed
 
-A reader must be able to prove which policy gave which output for which input, and when. `rego4k-decisions-signing` signs the
+A reader must be able to prove which policy gave which output for which input, and when. `rego4k-signing-signer` signs the
 output of a query. A signed decision holds the output, the timestamp, the provided values that the query read, the
 hash of the bundle (`Bundle.hash`), the SHA-256 of the input and of the data, the query or the entrypoint, the
 principal that sent the input, the version of rego4k, and whether the query called an impure builtin:
@@ -380,7 +380,7 @@ decision.reproduce(bundle, rego, input, data)      // evaluates the query again 
 ```
 
 The input and the data are hashed in the canonical JSON form that bundle signing hashes for a structured file. A
-decision uses the same keys and the same 13 algorithms as bundle signing (`rego4k-signing`).
+decision uses the same keys and the same 13 algorithms as bundle signing (`rego4k-signing-utils`).
 
 We compared a JWS (as in bundle signing), a DSSE envelope, and an in-toto Statement in a DSSE envelope. We chose the
 in-toto Statement in a DSSE envelope. It is the format of software attestations, so a team can verify and store
@@ -391,9 +391,9 @@ as in a JWS). Thus a verifier needs only the certificate of an authority that it
 timestamp of the decision. Only the output of a query that called no impure builtin can be reproduced. A
 `DecisionSigner` with `pure = true` does not sign an impure decision, and `Decision.reproduce` refuses one.
 `Decision.reproduce` also refuses a decision that read another version of the time zone data. See the
-READMEs of [`rego4k-decisions-signing`](packages/decisions/signing/README.md) and
-[`rego4k-decisions-verification`](packages/decisions/verification/README.md). A system that only receives decisions
-needs only `rego4k-decisions-verification`.
+READMEs of [`rego4k-signing-signer`](packages/signing/signer/README.md) and
+[`rego4k-signing-verifier`](packages/signing/verifier/README.md). A system that only receives decisions
+needs only `rego4k-signing-verifier`.
 
 ### Documents are Values. JSON is at the edge
 
@@ -527,7 +527,7 @@ below is the OPA 1.23.0 binary, or a published specification, not a test that th
    the code before it, on tens of thousands of inputs, including inputs that fail. For example, the trampolined
    evaluator ran about 68000 fuzz cases on both versions, and the parser changes ran up to 192000 inputs.
 6. **External tools.** OPA loads, runs and verifies the bundles that rego4k writes and signs. cosign verifies the
-   decisions that `rego4k-decisions-signing` signs.
+   decisions that `rego4k-signing-signer` signs.
 7. **Long and large inputs.** Tests run bodies of 20000 expressions, chains of 10000 rules, 10000 nested brackets and
    collections of 100000 elements on a 512 KB stack. A test fails if the time of size n is more than 30 times the time
    of size n / 10, so a quadratic or exponential step fails it on any machine.

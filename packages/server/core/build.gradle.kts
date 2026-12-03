@@ -2,7 +2,7 @@ plugins { id("library") }
 
 dependencies {
     api(project(":core"))
-    api(project(":decisions-verification"))
+    api(project(":signing-verifier"))
     api(project(":bundles-core"))
     api(libs.http4k.core)
     api(libs.http4k.api.openapi)

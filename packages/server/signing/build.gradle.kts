@@ -2,7 +2,7 @@ plugins { id("library") }
 
 dependencies {
     api(project(":server-core"))
-    api(project(":decisions-signing"))
+    api(project(":signing-signer"))
 
     testImplementation(project(":server-policies"))
     testImplementation(project(":builtins-stdlib-pure"))

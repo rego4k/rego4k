@@ -2,7 +2,7 @@ package rego4k.server.bundles
 
 import rego4k.Rego
 import rego4k.bundles.Bundle
-import rego4k.decisions.bundles.BundleName
+import rego4k.signing.verifier.bundles.BundleName
 
 /**
  * A bundle that a [HostedBundles] hosts under its [name]. [read] reads the bundle: one time now, and again at each

@@ -1,0 +1,89 @@
+# rego4k-signing-signer
+
+`rego4k-signing-signer` signs the output of a query, so that a reader can prove which policy gave which output for
+which input, and when. A verifier checks the signature with
+[`rego4k-signing-verifier`](../verifier/README.md). If it has the policy, the input and the data, it can also
+evaluate the query again and compare the output.
+
+## Contents
+
+- `DecisionSigner` evaluates a query of the policy in a bundle, and signs the decision with a `SigningKey`.
+- `SigningKey` is the private `Key`, its key ID, and the certificate chain of its public key.
+- `Decision.reproduce` evaluates the query again at the timestamp of the decision, and compares the output.
+- `SignedDecision` holds a decision and the DSSE envelope that signs it.
+
+```kotlin
+val rego = Rego(Builtins.stdlib, timestamps = InstantSource.system())
+val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
+val data = bundle.data(rego)
+
+// The service that decides
+val key = SigningKey("decisions-2026", Key(File("leaf.key").readText(), SignatureAlgorithm.ES256), File("chain.pem").readText())
+val signer = DecisionSigner(bundle, rego, key)
+val signed = signer.sign(Query.Entrypoint("authz/allow"), input, data, Principal("https://login.example.com", "billing"))
+if (signed.decision.output == Bool.TRUE) allow()
+auditLog.write(signed.envelope)
+
+// The auditor
+val verifier = DecisionVerifier(Trust.Authorities(File("root.pem").readText(), SignatureAlgorithm.ES256))
+val decision = verifier.verify(envelope)          // the certificate chain and the signature
+decision.reproduce(bundle, rego, input, data)     // the output, if the auditor has the bundle, the input and the data
+```
+
+`chain.pem` holds the certificate of the key first, then the certificates of the intermediate authorities. The root
+can be left out. Each signature holds the chain (`x5c`), so that a verifier needs only the certificate of an authority.
+If the first certificate does not have the public key of the key, `SigningKey` throws a `DecisionException`. Give
+`null` for no chain. Then a verifier needs the public key (`Trust.Keys`).
+
+The last argument of `sign` is the security principal of the system that sent the input, or `null`. The application
+authenticates the caller. The signer names the principal in the decision, and does not examine it.
+
+A signer can also name its bundle: `DecisionSigner(bundle, rego, key, bundleName = BundleName("billing"))`. Then each
+decision has the name of the bundle with its hash. A server that hosts more than one bundle does this, so that a
+verifier knows which policy decided.
+
+The format of a signed decision is in the [README of `rego4k-signing-verifier`](../verifier/README.md).
+
+## Provided values and impure queries
+
+A decision records the provided values that the query read (see "A builtin is pure, provided or impure" in the
+[README](../../../README.md)). `Decision.reproduce` gives the recorded time, local zone and runtime to the query again.
+The time zone data cannot be given again. Thus `reproduce` refuses a decision that read another version of the data:
+
+```text
+the query read the time zone data 2025b, but this JVM has the time zone data 2026e
+```
+
+The signer sets the provided values, so the caller does not know them before the query. The caller gets them from
+the decision. `SignedDecision.decision.provided` gives them to the service that decides. The envelope gives them to
+each other system, in the predicate (`"provided"`), and the signature covers them:
+
+```kotlin
+val signed = signer.sign(Query.Entrypoint("authz/token_valid"), input, data, principal)
+signed.decision.provided                          // ProvidedValues(time = 2026-12-01T10:00:00Z)
+ProvidedJson.write(signed.decision.provided)      // {"time": "2026-12-01T10:00:00Z"}, as in the predicate
+
+// The auditor, a year later
+val decision = verifier.verify(envelope)
+decision.provided                                 // the same values, proved by the signature
+decision.reproduce(bundle, rego, input, data)     // evaluates the query again at 2026-12-01T10:00:00Z
+```
+
+[`rego4k-server-policies`](../../server/policies/README.md) gives the same values in each signed decision. Its plain Data API and
+Query API give them with `provided=true`, with no signature.
+
+Only the output of a query that called no impure builtin can be reproduced. The decision records
+`calledImpureBuiltin`. A `DecisionSigner` with `pure = true` does not sign an impure decision, and
+`Decision.reproduce` refuses one. A `Rego` with `pure = true` has no impure builtins.
+
+## Why it is a separate module
+
+Most applications do not sign their decisions. Signing needs the engine, bundles and the cryptography of
+`rego4k-signing-utils`, so its code is not in core. A system that only receives decisions uses
+`rego4k-signing-verifier`, which has no engine.
+
+## Dependencies
+
+- [`rego4k-signing-verifier`](../verifier/README.md) (`api`), for the decision, the envelope and the keys.
+- [`rego4k-bundles-core`](../../bundles/core/README.md) (`api`), for the policy and its hash.
+- No third-party libraries. The module uses the cryptography of the JDK.

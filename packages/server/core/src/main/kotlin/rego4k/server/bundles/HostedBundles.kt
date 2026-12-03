@@ -2,7 +2,7 @@ package rego4k.server.bundles
 
 import rego4k.Rego
 import rego4k.bundles.Bundle
-import rego4k.decisions.bundles.BundleName
+import rego4k.signing.verifier.bundles.BundleName
 import java.time.Duration
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit

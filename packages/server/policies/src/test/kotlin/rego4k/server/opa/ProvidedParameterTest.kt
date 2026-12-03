@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import rego4k.builtins.contexts.ProvidedValues
 import rego4k.builtins.contexts.ZoneData
-import rego4k.decisions.encodings.ProvidedJson
+import rego4k.signing.verifier.encodings.ProvidedJson
 import rego4k.encodings.JsonReader
 import rego4k.server.TestServers
 import rego4k.values.*

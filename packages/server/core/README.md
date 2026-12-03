@@ -57,7 +57,7 @@ The host can put its own filters around it.
 ## Dependencies
 
 - [`rego4k-core`](../../core/README.md) and [`rego4k-bundles-core`](../../bundles/core/README.md) (`api`).
-- [`rego4k-decisions-verification`](../../decisions/verification/README.md) (`api`), for `BundleName` and `Query`. It
+- [`rego4k-signing-verifier`](../../signing/verifier/README.md) (`api`), for `BundleName` and `Query`. It
   has no engine and no signer.
 - http4k-core (`org.http4k:http4k-core`, `api`) and http4k-api-openapi (`org.http4k:http4k-api-openapi`, `api`), for
   the routes, the contract and the OpenAPI description.

@@ -3,7 +3,7 @@ package rego4k.server.opa
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import rego4k.builtins.contexts.ProvidedValues
-import rego4k.decisions.encodings.ProvidedJson
+import rego4k.signing.verifier.encodings.ProvidedJson
 import rego4k.encodings.JsonWriter
 import rego4k.server.bundles.HostedPolicy
 import rego4k.values.*

@@ -8,7 +8,7 @@ import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
 import org.http4k.core.with
 import org.http4k.lens.LensFailure
-import rego4k.decisions.bundles.BundleName
+import rego4k.signing.verifier.bundles.BundleName
 import rego4k.errors.RegoException
 
 /**

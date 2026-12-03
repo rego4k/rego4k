@@ -1,6 +1,6 @@
 package rego4k.server.all
 
-import rego4k.decisions.bundles.BundleName
+import rego4k.signing.verifier.bundles.BundleName
 import java.io.File
 
 /**

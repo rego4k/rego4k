@@ -11,7 +11,7 @@ import org.junit.jupiter.api.assertThrows
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
-import rego4k.decisions.bundles.BundleName
+import rego4k.signing.verifier.bundles.BundleName
 import rego4k.server.bundles.HostedBundles
 import rego4k.impure.impure
 import rego4k.provided.provided
@@ -22,7 +22,7 @@ import java.nio.file.Path
 /** The default server runs all the modules, and its command line turns a module off. */
 class ServerTest {
     private val bundle = "../policies/src/test/kotlin/rego4k/server/bundle"
-    private val certificates = "../../decisions/verification/src/test/kotlin/rego4k/decisions/certificates"
+    private val certificates = "../../signing/verifier/src/test/kotlin/rego4k/signing/verifier/certificates"
     private val signing = listOf("--key=$certificates/leaf.key", "--chain=$certificates/leaf.pem", "--algorithm=ES256")
     private val bundles = HostedBundles(Rego(Builtins.stdlib + Builtins.provided + Builtins.impure), { Bundle.read(Path.of(bundle)) })
 

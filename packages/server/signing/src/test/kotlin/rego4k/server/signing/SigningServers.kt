@@ -8,10 +8,10 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.caches.RegoCache
-import rego4k.decisions.Key
-import rego4k.decisions.Principal
-import rego4k.decisions.bundles.BundleName
-import rego4k.decisions.signing.SigningKey
+import rego4k.signing.verifier.Key
+import rego4k.signing.verifier.Principal
+import rego4k.signing.verifier.bundles.BundleName
+import rego4k.signing.signer.SigningKey
 import rego4k.impure.impure
 import rego4k.provided.provided
 import rego4k.server.DecisionServer
@@ -47,10 +47,10 @@ object SigningServers {
     }
 
     /**
-     * The text of a certificate or a key that `make-certificates.sh` of `rego4k-decisions-verification` made with
+     * The text of a certificate or a key that `make-certificates.sh` of `rego4k-signing-verifier` made with
      * openssl. `root.pem` issued `intermediate.pem`, and `intermediate.pem` issued the leaf certificates.
      */
-    fun certificate(name: String): String = File("../../decisions/verification/src/test/kotlin/rego4k/decisions/certificates/$name").readText()
+    fun certificate(name: String): String = File("../../signing/verifier/src/test/kotlin/rego4k/signing/verifier/certificates/$name").readText()
 
     /** The signing key of the leaf certificate [leaf], with its chain. */
     fun signingKey(leaf: String = "leaf") =

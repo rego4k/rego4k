@@ -17,7 +17,7 @@ class PackageDependenciesTest {
      * - `bundles`, `bundles.archives` and `bundles.errors`: the bundle, its raw files, and `BundleException`.
      * - `bundles.gojson`: `GoStruct`, to read `.signatures.json` and the JWT payload as OPA reads them into Go structs.
      * - `bundles.files`: `isRootFile`, to find `.signatures.json` at the root of the bundle, as OPA does.
-     * - `signing`: the module `rego4k-signing`, with the JWS, the signature algorithms, the PEM keys and the canonical JSON.
+     * - `signing`: the module `rego4k-signing-utils`, with the JWS, the signature algorithms, the PEM keys and the canonical JSON.
      */
     @Test
     fun `the module uses only these packages of rego4k`() {

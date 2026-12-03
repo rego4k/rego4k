@@ -11,7 +11,7 @@ import org.junit.jupiter.api.io.TempDir
 import rego4k.bundles.Bundle
 import rego4k.bundles.hashing.RevisionHashTreatment
 import rego4k.bundles.hashing.hash
-import rego4k.decisions.bundles.BundleName
+import rego4k.signing.verifier.bundles.BundleName
 import rego4k.encodings.JsonReader
 import rego4k.errors.RegoException
 import rego4k.server.bundles.HostedBundles

@@ -110,7 +110,7 @@ module also has the external dependencies of the modules that it depends on.
 |---|---|
 | `core` | parser4k and tuples4k (`dev.forkhandles`, through `rego4k-core`), `http4k-core`, `http4k-api-openapi` (with `http4k-api-jsonschema`, `http4k-format-core`, `http4k-realtime-core` and `http4k-security-core`), `http4k-format-kondor-json` (with `kondor-core` and `kondor-outcome`), and the Kotlin standard library. |
 | `policies` | No other external dependencies. |
-| `signing` | No other external dependencies. `rego4k-decisions-signing` uses only the JDK. |
+| `signing` | No other external dependencies. `rego4k-signing-signer` uses only the JDK. |
 | `debugger` | `kotlinx-html-jvm`, `http4k-web-datastar` (with `values4k`), and `snakeyaml-engine` (through `rego4k-builtins-yaml`, for the builtins of its `main`). |
 | `all` | No other external dependencies. |
 | `lsp` | `org.eclipse.lsp4j` (with `org.eclipse.lsp4j.jsonrpc` and gson), and `snakeyaml-engine` (through `rego4k-builtins-yaml`, for the builtins of its `main`). It does not depend on `core` of the server or on http4k. |

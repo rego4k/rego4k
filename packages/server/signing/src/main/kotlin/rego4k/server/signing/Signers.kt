@@ -1,11 +1,11 @@
 package rego4k.server.signing
 
-import rego4k.decisions.Principal
-import rego4k.decisions.Query
-import rego4k.decisions.bundles.BundleName
-import rego4k.decisions.signing.DecisionSigner
-import rego4k.decisions.signing.SignedDecision
-import rego4k.decisions.signing.SigningKey
+import rego4k.signing.verifier.Principal
+import rego4k.signing.verifier.Query
+import rego4k.signing.verifier.bundles.BundleName
+import rego4k.signing.signer.DecisionSigner
+import rego4k.signing.signer.SignedDecision
+import rego4k.signing.signer.SigningKey
 import rego4k.server.api.errors.ApiError
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.bundles.HostedPolicy

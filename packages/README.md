@@ -3,7 +3,7 @@
 The modules of the rego4k library. Each directory with a `build.gradle.kts` is one module, and it is published as
 `rego4k-<path>`, with `-` between the parts of its path. The modules that check the library (the fuzz gate, the
 benchmark, mutation testing) are in `verification/`, not here. The directories [`builtins`](builtins/README.md),
-[`bundles`](bundles/README.md), [`decisions`](decisions/README.md) and [`server`](server/README.md) are groups of
+[`bundles`](bundles/README.md), [`signing`](signing/README.md) and [`server`](server/README.md) are groups of
 modules. Their READMEs tell why the modules of the group are separate.
 
 A module depends only on the modules that it needs, so that an application gets only the code and the dependencies
@@ -181,7 +181,7 @@ rego4k.bundles.signing      `SignedBundle.read` and `Bundle.writeSigned`: verify
 └── files                   The digest of each file, the hash algorithms and the patterns of `exclude_files`
 ```
 
-[`signing`](signing/README.md): the cryptography that bundle signing and decision signing share.
+[`signing/utils`](signing/utils/README.md): the cryptography that bundle signing and decision signing share.
 ```text
 rego4k.signing.jws          `Jws`: a JWS in compact form
 rego4k.signing.algorithms   `SignatureAlgorithm`: the 13 JWS algorithms of OPA, and the forms of ECDSA signatures
@@ -190,9 +190,9 @@ rego4k.signing.encodings    `CanonicalJson`: the JSON form that the digest of a 
 rego4k.signing.errors       `SigningException`
 ```
 
-[`decisions/verification`](decisions/verification/README.md): verify a signed decision, with no engine.
+[`signing/verifier`](signing/verifier/README.md): verify a signed decision, with no engine.
 ```text
-rego4k.decisions            `Decision`, `DecisionVerifier`, `Trust`, `Key`, `Principal` and `Query`
+rego4k.signing.verifier     `Decision`, `DecisionVerifier`, `Trust`, `Key`, `Principal` and `Query`
 ├── certificates            `CertificateChain`: the certificate of a key, then the certificates of its authorities
 ├── envelopes               `Envelope`: a DSSE envelope that signs a payload
 ├── statements              `Statement`: an in-toto Statement v1 about subjects with SHA-256 digests
@@ -201,9 +201,9 @@ rego4k.decisions            `Decision`, `DecisionVerifier`, `Trust`, `Key`, `Pri
 └── errors                  `DecisionException`
 ```
 
-[`decisions/signing`](decisions/signing/README.md): sign a decision, and reproduce it.
+[`signing/signer`](signing/signer/README.md): sign a decision, and reproduce it.
 ```text
-rego4k.decisions.signing    `DecisionSigner`, `SigningKey`, `SignedDecision` and `Decision.reproduce`
+rego4k.signing.signer       `DecisionSigner`, `SigningKey`, `SignedDecision` and `Decision.reproduce`
 ```
 
 [`server/core`](server/core/README.md): the base of the decision server: its modules, its bundles and the plumbing of the API.

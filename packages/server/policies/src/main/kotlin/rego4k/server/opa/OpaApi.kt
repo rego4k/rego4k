@@ -14,8 +14,8 @@ import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.with
-import rego4k.decisions.Query
-import rego4k.decisions.bundles.BundleName
+import rego4k.signing.verifier.Query
+import rego4k.signing.verifier.bundles.BundleName
 import rego4k.server.ServerModule
 import rego4k.server.api.DocumentPaths
 import rego4k.server.api.bundleName

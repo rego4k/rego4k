@@ -19,7 +19,7 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.caches.RegoCache
-import rego4k.decisions.bundles.BundleName
+import rego4k.signing.verifier.bundles.BundleName
 import rego4k.server.DecisionServer
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.opa.OpaApi

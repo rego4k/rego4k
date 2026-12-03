@@ -8,9 +8,9 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.caches.RegoCache
-import rego4k.decisions.Key
-import rego4k.decisions.Principal
-import rego4k.decisions.signing.SigningKey
+import rego4k.signing.verifier.Key
+import rego4k.signing.verifier.Principal
+import rego4k.signing.signer.SigningKey
 import rego4k.impure.impure
 import rego4k.provided.provided
 import rego4k.server.DecisionServer

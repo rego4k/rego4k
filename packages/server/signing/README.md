@@ -39,7 +39,7 @@ The API: see the approved OpenAPI description, [`OpenApiApprovalTest.description
 
 To get a signed decision, send the request of the Data API to `/v1/signed/data/{path}`, or to
 `/bundles/{name}/v1/signed/data/{path}` for a named bundle. The response is the JSON text
-of a DSSE envelope with an in-toto Statement, as `rego4k-decisions-signing` makes it. The decision has these facts:
+of a DSSE envelope with an in-toto Statement, as `rego4k-signing-signer` makes it. The decision has these facts:
 - the entrypoint (the path), the output, and the timestamp of the query;
 - the provided values that the query read, for example the version of the time zone data (see
   [The provided values of a decision](#the-provided-values-of-a-decision));
@@ -48,7 +48,7 @@ of a DSSE envelope with an in-toto Statement, as `rego4k-decisions-signing` make
 - whether the query called an impure builtin.
 
 The signature holds the certificate chain of the key (`x5c`). The format is in the
-[README of `rego4k-decisions-verification`](../../decisions/verification/README.md).
+[README of `rego4k-signing-verifier`](../../signing/verifier/README.md).
 
 A signed decision needs an input, because its subject is the digest of the input. A request with no input gives 400.
 If the authentication filter gives a request no principal, the server gives 500.
@@ -66,7 +66,7 @@ If the authentication filter gives a request no principal, the server gives 500.
 
 ## How another system verifies a decision
 
-The other system uses [`rego4k-decisions-verification`](../../decisions/verification/README.md). It needs only the
+The other system uses [`rego4k-signing-verifier`](../../signing/verifier/README.md). It needs only the
 certificate of the authority and the envelope. It does not need the policy, the engine or http4k:
 
 ```kotlin
@@ -117,12 +117,12 @@ caller that must prove the values to another system uses a signed decision.
 
 The keys are `time` (the time of the query), `zoneData` (the version of the time zone data of the JVM), `localZone`
 (the zone of `"Local"`) and `runtime` (the value of `opa.runtime`). `ProvidedJson` of
-[`rego4k-decisions-verification`](../../decisions/verification/README.md) writes and reads this form.
+[`rego4k-signing-verifier`](../../signing/verifier/README.md) writes and reads this form.
 
 To reproduce a decision, a verifier does these steps:
 1. It verifies the envelope with `DecisionVerifier`. `Decision.provided` gives the provided values.
 2. It calls `Decision.reproduce(bundle, rego, input, data)` of
-   [`rego4k-decisions-signing`](../../decisions/signing/README.md). This evaluates the query again with the recorded
+   [`rego4k-signing-signer`](../../signing/signer/README.md). This evaluates the query again with the recorded
    time, local zone and runtime. If the JVM has other time zone data, `reproduce` refuses.
 
 With the plain API, a caller reads the values with `ProvidedJson.read`. Then it gives them to `Prepared.result` of
@@ -136,10 +136,10 @@ core: `result(input, data, timestamp = time, localZone = localZone, runtime = ru
   of a signed decision with `provided=true` of the Data API, and examines the OpenAPI description.
 
 The tests use the bundle of the tests of `rego4k-server-policies`. The certificates of the tests are in
-`rego4k-decisions-verification`, with the script that made them.
+`rego4k-signing-verifier`, with the script that made them.
 
 ## Dependencies
 
 - [`rego4k-server-policies`](../policies/README.md) (`api`), for the server, the catalog and the plumbing of the contract.
-- [`rego4k-decisions-signing`](../../decisions/signing/README.md) (`api`), for the signer. It uses only the JDK.
+- [`rego4k-signing-signer`](../../signing/signer/README.md) (`api`), for the signer. It uses only the JDK.
 - For the tests only: the builtins of OPA, okeydoke (`com.oneeyedmen:okeydoke`) for the approval test, and ArchUnit.

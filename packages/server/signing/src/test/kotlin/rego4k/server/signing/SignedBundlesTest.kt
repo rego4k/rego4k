@@ -11,10 +11,10 @@ import org.junit.jupiter.api.io.TempDir
 import rego4k.bundles.Bundle
 import rego4k.bundles.hashing.RevisionHashTreatment
 import rego4k.bundles.hashing.hash
-import rego4k.decisions.DecisionVerifier
-import rego4k.decisions.Trust
-import rego4k.decisions.bundles.BundleName
-import rego4k.decisions.encodings.ProvidedJson
+import rego4k.signing.verifier.DecisionVerifier
+import rego4k.signing.verifier.Trust
+import rego4k.signing.verifier.bundles.BundleName
+import rego4k.signing.verifier.encodings.ProvidedJson
 import rego4k.encodings.JsonReader
 import rego4k.server.bundles.HostedBundles
 import rego4k.signing.algorithms.SignatureAlgorithm

@@ -112,7 +112,7 @@ change, without the caches. The load average was 9 to 34, because other agents u
 - The convention plugins in `gradle/plugins` supply the plugins, the names and the tasks. The plugins are `library`, and `bench` for the benchmark.
 - `gradle/libs.versions.toml` holds the versions.
 - The task classes of the convention plugins are in `gradle/plugins/src/main/kotlin/rego4k/gradle`: `checks`,
-  `conformance`, `bench`, `fuzz` and `decisions`. A script only registers and configures the tasks.
+  `conformance`, `bench`, `fuzz` and `signer`. A script only registers and configures the tasks.
 
 The modules are:
 - `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
@@ -256,22 +256,22 @@ The modules are:
   - `Bundle.write` writes a `.tar.gz`. The same bundle always gives the same bytes.
   - It does not support v0 Rego or delta bundles (see "Gaps" in `README.md`). These cause a `BundleException`.
   - `Bundle.read` rejects a signed bundle. `rego4k-bundles-signing` verifies it.
-- `packages/signing` (`rego4k-signing`): the cryptography that bundle signing and decision signing share: `Jws`,
+- `packages/signing/utils` (`rego4k-signing-utils`): the cryptography that bundle signing and decision signing share: `Jws`,
   `SignatureAlgorithm` (the 13 algorithms of OPA), `Pem` (the PEM keys), `CanonicalJson` and `SigningException`. It uses
   only the values and the JSON text of core, and the JDK.
-- `packages/decisions/verification` (`rego4k-decisions-verification`) and `packages/decisions/signing`
-  (`rego4k-decisions-signing`): signed decisions. `DecisionSigner` (signing) evaluates a `Query` (`Entrypoint` or
-  `Text`) of a bundle and signs the `Decision`. `DecisionVerifier.verify` (verification) checks the signature.
-  `Decision.reproduce` (signing) evaluates the query again with the provided values of the decision (`Prepared.result`)
+- `packages/signing/verifier` (`rego4k-signing-verifier`) and `packages/signing/signer`
+  (`rego4k-signing-signer`): signed decisions. `DecisionSigner` (signer) evaluates a `Query` (`Entrypoint` or
+  `Text`) of a bundle and signs the `Decision`. `DecisionVerifier.verify` (verifier) checks the signature.
+  `Decision.reproduce` (signer) evaluates the query again with the provided values of the decision (`Prepared.result`)
   and compares the output and the provided values. It refuses a decision that read another version of the zone data.
-  - The verification module has no engine, bundles or builtins, so that a system that receives decisions gets little
-    code. Its tests use the signing module.
+  - The verifier has no engine, bundles, builtins or http4k, so that a system that receives decisions gets little
+    code. Its tests use the signer. The packages start with `rego4k.signing`. See `packages/signing/README.md`.
   - The format is an in-toto Statement v1 (`statements/`) in a DSSE envelope (`envelopes/`). The subject is the input.
     The predicate type is `https://github.com/savagematt/rego4k/decision/v2`. Version 2 added `provided`, the
     provided values that the query read. Each version rejects the statements of the other version. The README compares it with a JWS.
   - The input and the data are hashed with `CanonicalJson`. The policy is `Bundle.hash(RevisionHashTreatment.INCLUDED)`.
   - An ECDSA signature has the DER form (`SignatureEncoding.DER`), as cosign uses. Bundles use the JWS form.
-  - The convention plugin `decisions` writes the version of the build into `REGO4K_VERSION` (a generated source file).
+  - The convention plugin `signer` writes the version of the build into `REGO4K_VERSION` (a generated source file).
   - `CosignTest` runs only if `COSIGN_BIN` names a cosign v2 binary. cosign v3 reads only Sigstore bundles. cosign
     v2.5.3 verified the RS256, ES256 and EdDSA decisions, and rejected an other input.
   - Each signature of the envelope holds the certificate chain of its key in the field `x5c` (the form of the JWS
@@ -283,7 +283,7 @@ The modules are:
   - cosign v2.5.3 verifies a decision with `--certificate` and `--certificate-chain`, and ignores `x5c`.
   - A decision can name the `Principal` (an issuer and a subject) that sent the input. It is in the predicate as
     `principal`. The signer gets it from the application, and does not examine it.
-  - A decision can name its bundle (`BundleName`, in `rego4k.decisions.bundles`): `"policy": {"sha256": ..., "bundle":
+  - A decision can name its bundle (`BundleName`, in `rego4k.signing.verifier.bundles`): `"policy": {"sha256": ..., "bundle":
     "billing"}`. `DecisionSigner(..., bundleName = ...)` sets it. The key is optional, so the predicate stays version 2.
   - Not done: the Sigstore bundle format of cosign v3, and a timestamp from a third party.
 - `packages/server`: the decision server, a group of modules. Its README tells how to choose the modules.
@@ -337,7 +337,7 @@ The modules are:
   `rego4k-server`/`unauthenticated`, and reloads each bundle each 30 s. `--without=<module>` turns a module off.
 - `packages/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
   the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.
-  - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing`. They throw a `SigningException`.
+  - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing-utils`. They throw a `SigningException`.
     `bundleErrors` (in `jwt/`) gives it as a `BundleException` with the same message.
   - The tests verify bundles that `opa build` signed. OPA 1.23.0 verifies bundles that `writeSigned` signs.
   - `Bundle.compile(rego)` and `Bundle.data(rego)` check the manifest `roots` as OPA does (`files/Roots.kt`).
