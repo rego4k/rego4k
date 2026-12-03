@@ -9,4 +9,6 @@ binary as the oracle. See "Verification" in the [README](../README.md) of the ro
   that fail the build when rego4k gets much slower.
 - [`mutation`](mutation/README.md): mutation testing with PIT, to find the gaps in the tests.
 - [`capabilities`](capabilities/README.md): the contract tests of the capabilities of OPA, against each engine.
+- [`soak`](soak/README.md): the long run of fuzzing and mutation testing on one machine (`./gradlew soak -Phours=48`),
+  with a report of new differences and surviving mutants. It continues after a stop.
 - [`unused-code`](unused-code/README.md): the check that fails the build if a declaration has no use.

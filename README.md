@@ -693,6 +693,7 @@ rego4k must give the same results as OPA, and it must not get much slower withou
 | The long fuzz run: 50000 programs with the date as the seed | `./gradlew fuzzNightly` | each night |
 | The mutation testing of core and stdlib, against the tests and the fuzz gate | `./gradlew pitest` | each night |
 | The tests and the fuzz gate against the latest release of OPA, if it is not the pinned version | the workflow `opa-latest` | each day |
+| The soak run: new seeds against `opa eval` and `opa run --server`, and PIT on every package of the library | `./gradlew soak -Phours=48` | by hand, on a machine with no other work |
 
 ### Benchmark thresholds
 

@@ -110,7 +110,7 @@ change, without the caches. The load average was 9 to 34, because other agents u
 
 ## Commands
 The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-image`, `just demo-debugger`, `just server
-<bundle> [port]`, `just lsp`, `just cli`, `just test-rego <path>`, `just site`, `just check`, `just fuzz`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
+<bundle> [port]`, `just lsp`, `just cli`, `just test-rego <path>`, `just site`, `just check`, `just fuzz`, `just soak [hours]`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
 They need no `OPA_BIN`: `just fuzz` runs `fetchOpa`, which downloads opa for the platform into `.bench-tools`. The user
 runs them on the Mac host, so a recipe must not use a path of the devcontainer. `just lsp` finds the start script in
 the build directory of the devcontainer if `DEVCONTAINER` is `true`.
@@ -660,6 +660,15 @@ The modules are:
     `./gradlew check` does not run these two tasks, because they need the opa binary.
   - The pre-commit hook (`.githooks`, set with `git config core.hooksPath .githooks`) runs `./gradlew check fuzzGate`.
     A fixed difference needs a case in `modules/builtins/stdlib-impure/src/test/kotlin/rego4k/cases/`.
+- `verification/soak`: The long run of fuzzing and mutation testing (`./gradlew soak -Phours=48`, `just soak 48`). See
+  `verification/soak/README.md`.
+  - The fuzzing runs first (a quarter of the time), then PIT. Each round and each batch is a child JVM. The state and
+    the report are in `verification/soak/state/`, so the same command continues after a stop. `STOP` in that directory,
+    or Ctrl-C, stops the run.
+  - A round compares rego4k with `opa eval` and with `opa run --server` apart. A difference is a finding only if its key
+    (the signature, and the builtins of the shrunk case if rego4k gives no error) is not a key of `known-differences.txt`.
+  - PIT runs on each package of each module in `modules`, the smallest first. `core` and `stdlib-pure` use the tests of
+    `verification/mutation` and the fuzz gate. Each other module uses its own tests in its own directory.
 - `verification/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
@@ -1482,4 +1491,13 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
    runs PIT on every package of the library, not only `values`, `caches` and `builtins.contexts`. The fixtures that
    start it, limit its CPU and memory, save its progress so that it can resume after a stop, and write a report of
    new differences and surviving mutants are built first (in `verification/`), and tested with a short run.
+   - Done (2026-12-03): the fixtures are in `verification/soak` (see its README). `just soak 48` starts the run. It
+     fuzzes for 12 h, then runs PIT for 36 h, and continues from `verification/soak/state/` after a stop. Short runs
+     on this machine worked: rounds against `opa eval` and `opa run --server`, PIT on `http4k-json` and on a package of
+     core with the fuzz gate, the stop file, Ctrl-C, the wait for memory and the continuation of a run.
+   - Not done: the 48-hour run itself. Start it when the other items are on `main`, with no other work on the machine.
+   - The short runs found new keys of differences in each round, for example `DUPLICATES` for `some z in {data.p.r0[y], null}`.
+     Examine them in the report of the full run.
+   - PIT cannot finish all the packages in 36 h (see "Resources" in the README of the module). A second run with the
+     same state continues with the batches that are left.
 
