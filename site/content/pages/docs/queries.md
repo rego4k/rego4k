@@ -29,7 +29,7 @@ too. Thus a query that read the time can be evaluated again with the same time, 
 ```
 
 See [A builtin is pure, provided or impure](/builtins/#a-builtin-is-pure-provided-or-impure) for the provided values,
-and [Signed decisions](/signed-decisions/) for a result that an auditor can reproduce.
+and [Signed decisions and inputs](/docs/signing/) for a result that an auditor can reproduce.
 
 ## Errors
 
@@ -54,4 +54,4 @@ Other events are of rego4k only: each read of the input with its exact path, and
 For a viewer who deletes, the explanation shows `Index data.authz.allow (matched 0 rules, early exit)`: the rule index
 of OPA finds that no rule of `allow` can match the input, so only the default rule gives a value, `false`.
 
-The [debugger](/guides/debugger/) uses the events of rego4k to show the part of the input that each step reads.
+The [debugger](/docs/debugger/) uses the events of rego4k to show the part of the input that each step reads.

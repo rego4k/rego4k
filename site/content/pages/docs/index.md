@@ -28,6 +28,9 @@ The programs read the policy of the guides, `authz.rego`. An admin can do anythi
 | [Builtins](/docs/builtins/) | The sets of builtins, the three kinds, and builtins of your own. |
 | [Bundles](/docs/bundles/) | Read, compile and write a bundle, tree shaking, and signed bundles. |
 | [Tests of Rego](/docs/testing/) | `TestRunner`, the report of `opa test`, JUnit, and `http.send` in a test. |
+| [The decision server](/docs/server/) | `DecisionServer`, its modules, the hosted bundles and `Mount`. |
+| [Signed decisions and inputs](/docs/signing/) | Sign a decision, verify it, reproduce it, and sign an input. |
+| [The debugger](/docs/debugger/) | The debugger alone, on your pages, and on the decision server. |
 
 The README of each module has the details of the module, for example its packages, its tests and its dependencies.
 [Modules](/modules/) lists them.

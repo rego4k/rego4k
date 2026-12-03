@@ -16,7 +16,7 @@ to each query.
 
 `Bundle.read` checks the paths, the manifest, the `wasm` entries and the modules at duplicate paths, as OPA does, with
 the messages of OPA. A bundle can also have example inputs, the files `examples/<name>.input.json` in any directory.
-OPA ignores these files. The [debugger](/guides/debugger/) offers them as inputs.
+OPA ignores these files. The [debugger](/docs/debugger/) offers them as inputs.
 
 ## Write a bundle
 
@@ -31,7 +31,7 @@ this hash.
 
 `shake` keeps only the rules and the data that the entrypoints can reach, and lists the builtins that the shaken
 bundle needs. `shakeDryRun` shows the lines that tree shaking keeps, deletes and adds in each file, with no change to
-the bundle. The decision server shows the dry run as a page (see [The decision server](/guides/server/)).
+the bundle. The decision server shows the dry run as a page (see [The decision server](/docs/server/)).
 
 ```kotlin docs-bundles-shake
 ```

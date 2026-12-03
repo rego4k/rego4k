@@ -47,6 +47,14 @@ object Contents {
             ),
         ),
         Section("Policies", listOf(Entry("/docs/bundles/", "Bundles"), Entry("/docs/testing/", "Tests of Rego"))),
+        Section(
+            "Servers",
+            listOf(
+                Entry("/docs/server/", "The decision server"),
+                Entry("/docs/signing/", "Signed decisions and inputs"),
+                Entry("/docs/debugger/", "The debugger"),
+            ),
+        ),
     )
 
     /** True if the page at [path] is a page of the docs. */
