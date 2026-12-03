@@ -47,21 +47,25 @@ curl -X POST localhost:8181/v1/data/httpapi/authz/decision -d '{"input": {"user"
 curl localhost:8181/bundles
 ```
 
-Gradle runs the demo in the directory of the module. The demo reads its built-in bundles, its styles and its signing key
-from `src/main/kotlin/rego4k/demo` (`DemoFiles`), so start `main` in that directory, also from an IDE. If the arguments
-give no port, the demo uses the environment variable `PORT`, and then 8181.
+The demo reads its built-in bundles, its styles, its signing key and the design system from one directory
+(`DemoFiles`). The task `demoFiles` writes that directory, and the system property `rego4k.demo.files` gives it to the
+demo. `./gradlew :demo:run` and the tests set the property. To start `main` from an IDE, run
+`./gradlew :demo:demoFiles`, and give the directory in `build/demo-files` with
+`-Drego4k.demo.files=<path>`. If the arguments give no port, the demo uses the environment variable `PORT`, and then
+8181.
 
 ## The distribution
 
-`./gradlew :demo:installDist` writes the demo to `build/install/rego4k-demo`. The directory `files` holds a
-copy of the files that the demo reads, without the Kotlin sources. The system property `rego4k.demo.files` tells the
-demo to read them there, so the installed demo does not need the source tree:
+`./gradlew :demo:installDist` writes the demo to `build/install/rego4k-demo`. The directory `files` holds the
+files that the demo reads: the files of `src/main/kotlin/rego4k/demo` without the Kotlin sources, and the design system
+in `files/design-system`. The system property `rego4k.demo.files` tells the demo to read them there, so the installed
+demo does not need the source tree:
 
 ```sh
 REGO4K_DEMO_OPTS=-Drego4k.demo.files=build/install/rego4k-demo/files PORT=9000 build/install/rego4k-demo/bin/rego4k-demo
 ```
 
-The task `demoFiles` copies these files. The distribution and the image use its output.
+The task `demoFiles` copies these files. `run`, the tests, the distribution and the image use its output.
 
 ## The image
 
@@ -237,6 +241,24 @@ examples, and the JSON editor (`textEditor`) of the input. The input is in the D
 no state on the server. The link to the debugger is a form with the field `input`, which has the signal `input`. Thus
 the debugger opens with the input as it is on the page.
 
+## The look
+
+The demo has the look of https://rego4k.dev: the design system "Workshop" of
+[`site/design-system`](../site/design-system/DESIGN.md). The demo has no copy of it. The task `demoFiles` copies
+`tokens.css`, `assets/` and `fonts/` of the design system into `design-system/` of the files of the demo, and the demo
+serves them at `/design-system/`. Each page loads the tokens, `fonts/fonts.css` (JetBrains Mono, self-hosted) and the CSS
+of Fontshare for Cabinet Grotesk and Satoshi. The favicon is `assets/favicon.svg`. The navigation has the mark of
+the same file, inline, so that the tokens give its colours. The URL of Fontshare is in `Layout.kt` of the demo and of
+the site, because the demo does not depend on the module of the site.
+
+`demo.css` uses only the tokens. It also gives the debugger, the tree shaking page and the page of the decisions the
+look of the site. The stylesheets of the debugger take each colour and font from a custom property, for example
+`--panel` and `--mono` (see `sources.css` of [`rego4k-server-debugger`](../modules/server/debugger/README.md)).
+`demo.css` sets each property to a token on the `body`. Code is on the green block (`--color-block`): the code view,
+the editors and each `pre`. On the block, the keywords and the strings have the colours of the code of the site, and
+the current line is `--color-block-line`. `DESIGN.md` gives the contrast of each colour. The debugger keeps its own
+look when it runs alone or in another host, because only the demo loads `demo.css`.
+
 The demo authenticates nobody. Each signed decision names the principal `{"issuer": "rego4k-demo", "subject": "visitor"}`.
 The signing key in `src/main/kotlin/rego4k/demo/keys` is the test key of `rego4k-signing-verifier`. It is not a secret.
 Its root certificate is `root.pem` of the tests of `rego4k-signing-verifier`.
@@ -256,5 +278,11 @@ that is not safe, and an input that the page of the decisions saves as an exampl
 save writes each file, the refusals (a changed file, a path that leaves the bundle, a YAML data file, a read-only
 bundle), the reload of the server and the watch. `BundleDirectoryTest` and `InsidePathsTest` test each rule of the
 layout and each path that can escape the directory. `OptionsTest` tests the command line.
+
+`DemoTest` also checks that each page loads the tokens and the fonts of the design system, and nothing from another
+host except Fontshare, and that the demo serves the same files as `site/design-system`. `BrowserTest` loads each page in
+the headless browser of the debugger at 390 and 1440 px, in both themes: no page scrolls sideways, and no element goes
+past the right edge. `./gradlew :demo:shots` also saves a screenshot of each page to `.scratch/demo-shots/`. Look at
+them after a change of the styles.
 
 `DemoBundlesTest` runs the Rego tests of the bundles as JUnit tests, with [`rego4k-testing-junit`](../modules/testing/junit/README.md).

@@ -2,6 +2,7 @@ package rego4k.demo.pages
 
 import kotlinx.html.FlowContent
 import kotlinx.html.HEAD
+import kotlinx.html.HTML
 import kotlinx.html.MAIN
 import kotlinx.html.a
 import kotlinx.html.body
@@ -14,6 +15,7 @@ import kotlinx.html.main
 import kotlinx.html.meta
 import kotlinx.html.nav
 import kotlinx.html.script
+import kotlinx.html.span
 import kotlinx.html.stream.createHTML
 import kotlinx.html.style
 import kotlinx.html.title
@@ -23,7 +25,6 @@ import rego4k.debugger.components.sourceStyles
 import rego4k.demo.files.DemoFiles
 import rego4k.optins.Rego4kVolatile
 import rego4k.server.docs.pages.DocsFrame
-import java.util.Base64
 
 // The layout of each page of the demo: the navigation at the top, and the content below it. The debugger has the same
 // navigation (see PAGE_FRAME), and so has the page of the OpenAPI descriptions (see DOCS_FRAME).
@@ -37,9 +38,8 @@ import java.util.Base64
 @OptIn(Rego4kVolatile::class)
 internal fun document(title: String, classes: String, content: MAIN.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
     lang = "en"
-    head {
+    demoHead(title) {
         sourceStyles()
-        common(title)
         script(type = "module", src = "/debugger/datastar.js") {}
         script(type = "module", src = "/debugger/colours.js") {}
     }
@@ -52,10 +52,7 @@ internal fun document(title: String, classes: String, content: MAIN.() -> Unit):
 /** The frame of the pages of the components, for example the debugger: the navigation of the demo above the page. */
 val PAGE_FRAME = PageFrame { page ->
     lang = "en"
-    head {
-        common(page.title)
-        page.head(this)
-    }
+    demoHead(page.title) { page.head(this) }
     body(classes = "window") {
         navigation()
         main { page.content(this) }
@@ -65,32 +62,52 @@ val PAGE_FRAME = PageFrame { page ->
 /** The frame of the page of the OpenAPI descriptions: the navigation of the demo above the descriptions. */
 val DOCS_FRAME = DocsFrame { docs ->
     lang = "en"
-    head {
-        common("OpenAPI")
-        docs.head(this)
-    }
+    demoHead("OpenAPI") { docs.head(this) }
     body {
         navigation()
         main { docs.content(this) }
     }
 }
 
-/** The parts of the `head` of each page: the character set, the [title] and the styles of the demo. */
-private fun HEAD.common(title: String) {
+/**
+ * The `head` of each page: the character set, the [title], the favicon, the fonts and the tokens of the design system
+ * of rego4k.dev, then the scripts and the styles of the [page], and last the styles of the demo. Thus a rule of
+ * `demo.css` wins over a rule of the page with the same specificity. The demo serves the files of the design system at
+ * `/design-system/` (see `DemoFiles`).
+ */
+private fun HTML.demoHead(title: String, page: HEAD.() -> Unit) = head {
     meta(charset = "utf-8")
     meta(name = "viewport", content = "width=device-width, initial-scale=1")
     title("$title - rego4k demo")
-    link(rel = "icon", type = "image/svg+xml", href = FAVICON)
+    link(rel = "icon", type = "image/svg+xml", href = "/design-system/assets/favicon.svg")
+    link(rel = "preconnect", href = "https://api.fontshare.com")
+    link(rel = "preconnect", href = "https://cdn.fontshare.com") { attributes["crossorigin"] = "" }
+    link(rel = "stylesheet", href = FONTSHARE)
+    link(rel = "stylesheet", href = "/design-system/fonts/fonts.css")
+    link(rel = "stylesheet", href = "/design-system/tokens.css")
+    page()
     style { unsafe { +STYLESHEET } }
 }
 
-/** The navigation at the top of each page: the pages of the demo, then the site and the code of rego4k on the right. */
+/**
+ * The stylesheet of the fonts from Fontshare: Cabinet Grotesk and Satoshi. Their licence forbids their distribution
+ * through a public repository, so they load from Fontshare (see `DESIGN.md` of the design system). The site has the
+ * same URL in its `Layout`, because the demo does not depend on the module of the site.
+ */
+internal const val FONTSHARE = "https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800&f[]=satoshi@400,500,700&display=swap"
+
+/**
+ * The navigation at the top of each page, in the look of rego4k.dev: the mark and the wordmark, the pages of the demo,
+ * then the site and the code of rego4k on the right.
+ */
 private fun FlowContent.navigation() {
     nav {
         id = "navigation"
         a("/", classes = "home") {
             unsafe { +MARK }
-            +"rego4k demo"
+            span("wordmark") { +"rego"; span { +"4k" } }
+            +" "
+            span("product") { +"demo" }
         }
         a("/") { +"Policies" }
         a("/debugger/") { +"Debugger" }
@@ -102,14 +119,12 @@ private fun FlowContent.navigation() {
 }
 
 /**
- * The favicon of each page: the braces mark of rego4k, `favicon.svg` next to this file, as a data URL. It switches its
- * colours with the colour scheme of the browser, because a tab can be light or dark.
+ * The braces mark in the navigation: `assets/favicon.svg` of the design system, inline and without its own styles.
+ * Thus the tokens give its colours, also when a page sets the theme with `data-theme` (see `demo.css`).
  */
-private val FAVICON = "data:image/svg+xml;base64," +
-    Base64.getEncoder().encodeToString(DemoFiles.file("pages/favicon.svg").readBytes())
-
-/** The braces mark in the navigation, `mark-dark.svg` next to this file. The navigation is always dark. */
-private val MARK = DemoFiles.file("pages/mark-dark.svg").readText().trim()
+private val MARK = DemoFiles.file("design-system/assets/favicon.svg").readText().trim()
+    .replace(Regex("<style>.*</style>\\s*", RegexOption.DOT_MATCHES_ALL), "")
+    .replace("<svg ", """<svg aria-hidden="true" """)
 
 /** The styles of the demo: `demo.css`, next to this file. */
 private val STYLESHEET = DemoFiles.file("pages/demo.css").readText()

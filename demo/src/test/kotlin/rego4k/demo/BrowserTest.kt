@@ -1,0 +1,95 @@
+package rego4k.demo
+
+import com.sun.net.httpserver.HttpServer
+import org.http4k.server.HttpExchangeHandler
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import rego4k.debugger.browser.Browser
+import java.io.File
+import java.net.InetSocketAddress
+
+/**
+ * Each page of the demo in a headless browser (see [Browser]), at each width of [WIDTHS] and in each colour scheme:
+ * the page does not scroll sideways, no element goes past the right edge, and the console has no messages. The pages
+ * of the debugger and of tree shaking show a bundle, so that the code, the editors and the panels have content.
+ *
+ * If the system property `rego4k.demo.shots` names a directory, the test also saves a screenshot of each page into it,
+ * as `<page>-<width>-<scheme>.png`. The task `shots` sets it.
+ */
+class BrowserTest {
+    private val server = HttpServer.create(InetSocketAddress("localhost", 0), 0).apply {
+        createContext("/", HttpExchangeHandler(Demo()))
+        start()
+    }
+    private val shots = System.getProperty("rego4k.demo.shots")?.let(::File)
+
+    @AfterEach
+    fun stop() = server.stop(0)
+
+    @Test
+    fun `each page fits each width in each colour scheme`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        val failures = PAGES.flatMap { (name, show) ->
+            WIDTHS.flatMap { width ->
+                SCHEMES.flatMap { scheme ->
+                    browser.resize(width, HEIGHT)
+                    show(browser, "http://localhost:${server.address.port}")
+                    browser.eval("document.documentElement.dataset.theme = '$scheme'")
+                    val fails = browser.layoutFailures() + console(browser)
+                    shots?.let { browser.pageScreenshot(it.resolve("$name-$width-$scheme.png")) }
+                    fails.map { "$name at $width px, $scheme: $it" }
+                }
+            }
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    /**
+     * The messages of the console. A message about Fontshare does not count: the tests can run where a firewall blocks
+     * Fontshare, and the page then shows the fallback fonts of the tokens.
+     */
+    private fun console(browser: Browser) = browser.console().split('\n').filter { it.isNotEmpty() && "fontshare.com" !in it }
+
+    private companion object {
+        val WIDTHS = listOf(390, 1440)
+        val SCHEMES = listOf("light", "dark")
+        const val HEIGHT = 900
+
+        /** Loads the page at the [path] of the demo at [base], and waits until Datastar runs it. */
+        fun Browser.open(base: String, path: String) {
+            load(base + path)
+            eval("const probe = document.createElement('div'); probe.hidden = true; probe.setAttribute('data-init', \"el.dataset.started = 'true'\"); probe.id = 'datastar-probe'; document.body.append(probe)")
+            waitUntil("document.getElementById('datastar-probe').dataset.started === 'true'")
+        }
+
+        /** Clicks the element with the [id], and waits until the JavaScript [condition] is true. */
+        fun Browser.click(id: String, condition: String) {
+            eval("document.getElementById('$id').click()")
+            waitUntil(condition)
+        }
+
+        /** The name of each page, and how to show it in a browser, from the URL of the demo. */
+        val PAGES: List<Pair<String, (Browser, String) -> Unit>> = listOf(
+            "policies" to { browser, base -> browser.open(base, "/") },
+            "policy" to { browser, base -> browser.open(base, "/policies/kubernetes") },
+            "decisions" to { browser, base ->
+                browser.open(base, "/policies/default/decisions?example=carol-deletes-a-user")
+                browser.click("decide", "document.querySelectorAll('#decision pre').length > 0")
+            },
+            "debugger" to { browser, base ->
+                browser.open(base, "/policies/documents")
+                browser.open(base, browser.text("document.getElementById('open-debugger').getAttribute('href')"))
+                browser.click("start", "document.getElementById('status').textContent.startsWith('Paused')")
+                // The first steps are in the query. Step until the code view shows the module of the policy.
+                while (browser.eval("document.querySelectorAll('#code .line').length > 1") != true) {
+                    browser.eval("window.testStatus = document.getElementById('status').textContent")
+                    browser.click("step_into", "document.getElementById('status').textContent !== window.testStatus")
+                }
+            },
+            "shaking" to { browser, base -> browser.open(base, "/shaking/?bundle=orders&entrypoint=orders%2Fapproval%2Fdecision") },
+            "openapi" to { browser, base -> browser.load("$base/openapi") },
+        )
+    }
+}

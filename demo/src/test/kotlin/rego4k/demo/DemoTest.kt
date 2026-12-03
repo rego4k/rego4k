@@ -14,10 +14,12 @@ import org.openqa.selenium.By
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Field
 import rego4k.demo.files.DemoFiles
+import rego4k.demo.pages.FONTSHARE
 import rego4k.encodings.JsonReader
 import rego4k.values.Arr
 import rego4k.values.Obj
 import rego4k.values.Str
+import java.io.File
 import java.net.URI
 
 /** The pages of the demo in the Datastar web driver: a user browses the policies, chooses examples and opens the debugger. */
@@ -84,7 +86,7 @@ class DemoTest {
         driver.findElement(By.id("open-debugger")).click()
         assertEquals("Debugger - rego4k demo", driver.title)
         assertEquals(listOf("rego4k demo", "Policies", "Debugger", "Tree shaking", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
-        assertTrue(driver.findElement(By.cssSelector("link[rel=icon]")).getAttribute("href")!!.startsWith("data:image/svg+xml;base64,"))
+        assertEquals("/design-system/assets/favicon.svg", driver.findElement(By.cssSelector("link[rel=icon]")).getAttribute("href"))
         assertEquals(1, driver.findElements(By.cssSelector("#navigation .home svg")).size)
         val files = driver.findElements(By.cssSelector("#explorer li.file")).map { it.text }
         assertTrue(files.containsAll(listOf("filter.rego", "data.json", "auditor.input.json"))) { files.toString() }
@@ -222,6 +224,36 @@ class DemoTest {
         }
         val dryRun = JsonReader.parse(demo(Request(GET, "/bundles/orders/v1/shaking?entrypoint=orders/approval/decision")).bodyString()) as Obj
         assertEquals(listOf("orders/approval_test.rego", "lib/strings.rego"), (dryRun["removedFiles"] as Arr).map { (it as Str).value }.sortedDescending())
+    }
+
+    @Test
+    fun `each page loads the fonts and the tokens of the design system, and nothing from another host except Fontshare`() {
+        val pages = listOf("/", "/policies/kubernetes", "/policies/default/decisions", "/debugger/", "/shaking/", "/openapi")
+        for (page in pages) {
+            driver.get(page)
+            val stylesheets = driver.findElements(By.cssSelector("link[rel=stylesheet]")).map { it.getAttribute("href") }
+            assertEquals(listOf(FONTSHARE, "/design-system/fonts/fonts.css", "/design-system/tokens.css"), stylesheets) { page }
+            val loads: List<String> = driver.findElements(By.cssSelector("link[href], script[src], img[src], iframe[src]")).map { it.getAttribute("href") ?: it.getAttribute("src")!! }
+            val hosts = loads.mapNotNull { Regex("^(?:https?:)?//([^/]+)").find(it)?.groupValues?.get(1) }.toSet()
+            assertEquals(setOf("api.fontshare.com", "cdn.fontshare.com"), hosts) { page }
+        }
+    }
+
+    @Test
+    fun `the demo serves the tokens, the fonts and the assets of the design system of the site`() {
+        val files = mapOf(
+            "tokens.css" to "text/css",
+            "fonts/fonts.css" to "text/css",
+            "fonts/jetbrains-mono-latin.woff2" to "application/x-font-woff2",
+            "fonts/jetbrains-mono-OFL.txt" to "text/plain",
+            "assets/favicon.svg" to "image/svg+xml",
+        )
+        for ((path, type) in files) {
+            val response = demo(Request(GET, "/design-system/$path"))
+            assertEquals(OK, response.status) { path }
+            assertTrue(response.header("content-type")!!.startsWith(type)) { "$path: ${response.header("content-type")}" }
+            assertTrue(response.body.payload.array().contentEquals(File("../site/design-system/$path").readBytes())) { path }
+        }
     }
 
     @Test

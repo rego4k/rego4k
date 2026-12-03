@@ -147,7 +147,8 @@ Some resolutions have no lock:
   module `modules/bom` (`bom`) is the BOM, with a constraint for each module in `modules`. See "Publishing" in `README.md`.
 - `gradle/libs.versions.toml` holds the versions.
 - The task classes are in `gradle/plugins/src/main/kotlin/rego4k/gradle`: `checks`, `conformance`, `bench`, `fuzz`,
-  `signer` and `publishing`. A module build file can use them, because it applies `library` or `published` from the
+  `signer` and `publishing`. `arguments` holds `DirectoryArgument`, which gives a test or an application an input
+  directory in a system property. A module build file can use them, because it applies `library` or `published` from the
   same build. A script only registers and configures the tasks.
 
 The modules are:
@@ -417,9 +418,10 @@ The modules are:
     (`DemoCatalog`, a `WritableCatalog`), the pages make new bundles and examples, and `DirectoryWatch` reloads a
     bundle that another editor changed. With a directory, the demo listens only on `localhost`, unless `--host` says
     otherwise. See "Your own bundles" in the README of the demo.
-  - `DemoFiles` gives the directory of the files that the demo reads: `src/main/kotlin/rego4k/demo`, or the system
-    property `rego4k.demo.files`. The task `demoFiles` copies the files. The distribution holds them in `files/`, and
-    the image holds them in `/app/files`. The Jib plugin makes the image for the container stack of Heroku, without
+  - `DemoFiles` gives the directory of the files that the demo reads, from the system property `rego4k.demo.files`.
+    The task `demoFiles` writes it: the files of `src/main/kotlin/rego4k/demo` and, in `design-system/`, the tokens,
+    the assets and the fonts of `site/design-system`. `run` and the tests read it in the build directory. The
+    distribution holds it in `files/`, and the image holds it in `/app/files`. The Jib plugin makes the image for the container stack of Heroku, without
     Docker. `just demo-image` builds it. The demo takes its port from `--port`, then from `PORT`. See "The image"
     in the README of the demo.
   - The owner set up the app on Heroku. The workflow `demo` deploys it. The devcontainer has no Docker and cannot
@@ -430,6 +432,13 @@ The modules are:
     with one `PAGE_FRAME`. The page of each policy links to the tree shaking page, with its decision as the entrypoint.
     The bundle `orders` has a shared library of which the decision uses a few rules, so tree shaking shows an effect.
     `DemoTest` drives all of it with `DatastarWebDriver`.
+  - The demo has the look of the site (2026-12-03). `demo.css` uses only the tokens, and it maps the custom properties
+    of the debugger (`--bg`, `--panel`, `--tok-keyword`, `--mono` and so on) to the tokens on the `body`. Code is on
+    the green block. `BrowserTest` checks each page at 390 and 1440 px in both themes, and `./gradlew :demo:shots`
+    saves the screenshots to `.scratch/demo-shots/`. See "The look" in the README of the demo.
+  - On 2026-12-03, the WebKit of JavaFX in the devcontainer drew no glyph for the characters U+0070 to U+007F (`p` to
+    `z`, `{`, `|`, `}`), in each font, also on a page with no styles. The screenshots of the debugger have the same
+    fault. The layout checks still work, but read the text of the screenshots on the Mac.
 - `site` (`:site`, at the top of the repository, not published): the website https://rego4k.dev. See its README.
   - A Kotlin generator writes the pages: the home page (`HomePage`, kotlinx.html, with the prose of each band in
     `home/<band>.md`), and the Markdown pages of `pages/` (commonmark-java) in the layout of `Layout`. `Contents` gives

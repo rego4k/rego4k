@@ -6,8 +6,10 @@ import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.with
 import org.http4k.routing.bind
+import org.http4k.routing.ResourceLoader
 import org.http4k.routing.orElse
 import org.http4k.routing.routes
+import org.http4k.routing.static
 import rego4k.demo.bundles.DemoBundles
 import rego4k.demo.catalogs.DemoCatalog
 import rego4k.demo.directories.DemoDirectory
@@ -35,6 +37,8 @@ import rego4k.signing.verifier.Principal
  * - `/shaking/` is the tree shaking page: what tree shaking does to each file of a bundle, for an entrypoint. It has
  *   the navigation of the demo around it, as the debugger has.
  * - `GET /openapi` shows the OpenAPI descriptions of the server and of the debugger, with the navigation of the demo.
+ * - `GET /design-system/...` gives the tokens, the assets and the fonts of the design system of rego4k.dev, which
+ *   the pages load (see `DemoFiles`).
  * - All the other paths go to the decision server: OPA's REST API, for example `POST /v1/data/httpapi/authz/decision`
  *   and `POST /bundles/kubernetes/v1/data/kubernetes/admission/review`, the signed decisions below
  *   `/v1/signed/data`, the dry run of tree shaking at `/v1/shaking`, and `GET /openapi.json`.
@@ -59,7 +63,11 @@ class Demo(directory: DemoDirectory = DemoBundles.BUILT_IN) : HttpHandler {
         ),
     )
 
-    private val routes = routes(PolicyPages(directory, catalog, bundles, server).routes, orElse bind server)
+    private val routes = routes(
+        PolicyPages(directory, catalog, bundles, server).routes,
+        "/design-system" bind static(ResourceLoader.Directory(DemoFiles.file("design-system").path)),
+        orElse bind server,
+    )
 
     override fun invoke(request: Request): Response = routes(request)
 }

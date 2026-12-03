@@ -4,6 +4,8 @@
 
 import com.google.cloud.tools.jib.api.buildplan.ImageFormat
 import com.google.cloud.tools.jib.gradle.JibTask
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import rego4k.gradle.arguments.DirectoryArgument
 
 plugins {
     id("library")
@@ -16,14 +18,39 @@ application {
     mainClass.set("rego4k.demo.MainKt")
 }
 
-// The demo reads its bundles, its key, its styles and its images from `src/main/kotlin/rego4k/demo` (see `DemoFiles`).
-// This task copies these files without the Kotlin sources. The distribution holds them in `files/`, and the image holds
-// them in `/app/files`, so the installed demo does not need the source tree. The system property `rego4k.demo.files`
-// gives the directory to the demo.
+// The demo reads its files from one directory (see `DemoFiles`). This task makes it: the bundles, the key and the styles
+// of `src/main/kotlin/rego4k/demo` without the Kotlin sources, and in `design-system/` the tokens, the assets and the
+// fonts of the design system of the site (`site/design-system`). Thus the demo has no copy of the design system in its
+// sources. The system property `rego4k.demo.files` gives the directory to the demo. `run` and the tests read it in the
+// build directory. The distribution holds it in `files/`, and the image holds it in `/app/files`.
+val demoFilesDirectory = layout.buildDirectory.dir("demo-files")
 val demoFiles = tasks.register<Sync>("demoFiles") {
     from("src/main/kotlin/rego4k/demo") { exclude("**/*.kt") }
+    from("../site/design-system") {
+        include("tokens.css", "assets/**", "fonts/**")
+        into("design-system")
+    }
     includeEmptyDirs = false
-    into(layout.buildDirectory.dir("demo-files"))
+    into(demoFilesDirectory)
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(demoFiles)
+    jvmArgumentProviders.add(DirectoryArgument("rego4k.demo.files", demoFilesDirectory))
+}
+
+// The checks of each page in a headless browser (`BrowserTest`), with a screenshot of each page, width and colour scheme
+// in `.scratch/demo-shots/` of the repository. Look at the screenshots after a change of the styles.
+tasks.register<Test>("shots") {
+    description = "Checks each page in a headless browser, and saves its screenshots to .scratch/demo-shots"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching("rego4k.demo.BrowserTest") }
+    systemProperty("rego4k.demo.shots", rootDir.resolve(".scratch/demo-shots").absolutePath)
+    outputs.upToDateWhen { false }
+    maxHeapSize = "2g"
+    testLogging { events("failed"); exceptionFormat = TestExceptionFormat.FULL }
 }
 
 distributions {
@@ -80,6 +107,8 @@ tasks.withType<JibTask>().configureEach {
 // `-Pport=<port>` gives the port. `--args="<dir> --port <port> --host <host>"` gives all the options (see `Options`). Gradle
 // runs the demo in the directory of the module, so give an absolute path of a directory.
 tasks.named<JavaExec>("run") {
+    dependsOn(demoFiles)
+    jvmArgumentProviders.add(DirectoryArgument("rego4k.demo.files", demoFilesDirectory))
     args(findProperty("port")?.let { listOf("--port", it.toString()) }.orEmpty())
 }
 
@@ -98,5 +127,6 @@ dependencies {
     implementation(libs.kotlinx.html)
 
     testImplementation(libs.http4k.testing.webdriver.datastar)
+    testImplementation(testFixtures(project(":server-debugger")))
     testImplementation(project(":testing-junit"))
 }
