@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit
  *
  * The engine writes the data, the input and the modules to files in its own directory, and runs OPA in that directory,
  * so that a message names a module only by its file name, for example `m0.rego:4`. OPA reads the query from stdin,
- * because a command line cannot hold every text, for example a query that starts with `-`. The engine adds the expression
- * `true` to the end of the query, as [OpaServer] does. `print` writes to stderr, and the engine ignores it.
+ * because a command line cannot hold every text, for example a query that starts with `-`. As [OpaServer], the engine
+ * does not change the query. `print` writes to stderr, and the engine ignores it.
  * If OPA writes no result, the outcome is [Outcome.Unsupported] with the first line of stderr.
  * If OPA gives no result after 15 s, the outcome is [Outcome.Unsupported].
  */
@@ -31,7 +31,7 @@ class OpaEval(private val opa: File) : Engine, AutoCloseable {
         val input = case.input?.let { File(dir, "input.json").apply { writeText(it) } }
         val command = listOf(opa.absolutePath, "eval", "--format", "json") + (if (case.strict) listOf("--strict-builtin-errors") else emptyList()) + files.flatMap { listOf("--data", it.name) } +
             (input?.let { listOf("--input", it.name) } ?: emptyList()) + "--stdin"
-        val query = File(dir, "query.txt").apply { writeText(case.query + "\ntrue") }
+        val query = File(dir, "query.txt").apply { writeText(case.query) }
         val result = File(dir, "result.json")
         val errors = File(dir, "stderr.txt")
         val process = ProcessBuilder(command).directory(dir).redirectInput(query).redirectError(errors).redirectOutput(result).start()

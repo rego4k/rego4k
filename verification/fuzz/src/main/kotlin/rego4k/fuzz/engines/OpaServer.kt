@@ -20,9 +20,9 @@ import java.util.concurrent.TimeUnit
  * 1. It replaces the data document (`PUT /v1/data`).
  * 2. It adds the modules (`PUT /v1/policies/mN`). If a module needs a later module, it tries that module again
  *    after the others. If two modules need each other, OPA cannot add them one at a time. Then the outcome is [NEEDS_EACH_OTHER].
- * 3. It evaluates the query (`POST /v1/query`). The engine adds the expression `true` to the end of the query, as
- *    each engine does. Thus each query has more than one expression, and a `false` expression has no solution. The
- *    gate found its differences with this form of the queries.
+ * 3. It evaluates the query (`POST /v1/query`) as the generator wrote it. Each engine evaluates the query with no
+ *    change. If a query has one expression and no iteration, a `false` value of the expression is a solution in OPA
+ *    (`rewriteQueryToCaptureValue`) and in rego4k.
  *    The server parses the query also as rules, but the `rego` package and `opa eval` do not (`SkipRules`). Thus the
  *    server rejects `not contains(x, "a")`: "not keyword cannot be used for rule name". For a parse error of the
  *    query, the outcome is [QUERY_REJECTED].
@@ -108,7 +108,7 @@ class OpaServer(private val opa: File) : Engine, AutoCloseable {
                 }
                 pending = rejected.keys.toList()
             }
-            val request = "{\"query\":${Json.Text(case.query + "\ntrue").text()}" + (case.input?.let { ",\"input\":$it" } ?: "") + "}"
+            val request = "{\"query\":${Json.Text(case.query).text()}" + (case.input?.let { ",\"input\":$it" } ?: "") + "}"
             val response = send("POST", "/v1/query", request)
             if (!response.ok) return opaFailure(Json.parse(response.body) as Json.Object).let { if (it is Outcome.Failure && it.code == "rego_parse_error") QUERY_REJECTED else it }
             val rows = (Json.parse(response.body) as Json.Object)["result"] as Json.Array?
