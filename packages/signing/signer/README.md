@@ -13,7 +13,7 @@ evaluate the query again and compare the output.
 - `SignedDecision` holds a decision and the DSSE envelope that signs it.
 
 ```kotlin
-val rego = Rego(Builtins.stdlib, timestamps = InstantSource.system())
+val rego = Rego(Builtins.stdlib, clock = InstantSource.system())
 val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
 val data = bundle.data(rego)
 

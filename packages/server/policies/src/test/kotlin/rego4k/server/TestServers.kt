@@ -31,7 +31,7 @@ object TestServers {
     val authentication = Filter { next -> { request -> if (request.header("Authorization") == null) Response(UNAUTHORIZED) else next(request) } }
 
     /** A `Rego` with OPA's builtins, the [timestamp] and a cache. */
-    fun rego() = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, timestamps = InstantSource.fixed(timestamp), cache = RegoCache())
+    fun rego() = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, clock = InstantSource.fixed(timestamp), cache = RegoCache())
 
     /** A bundles with the [bundle] as the default bundle. */
     fun bundles(bundle: () -> Bundle = { Bundle.read(this.bundle) }) = HostedBundles(rego(), bundle)

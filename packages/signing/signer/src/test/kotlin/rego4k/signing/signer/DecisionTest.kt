@@ -30,7 +30,7 @@ class DecisionTest {
     private val timestamp = Instant.parse("2026-12-01T10:00:00.123456789Z")
     private val tokyo = ZoneId.of("Asia/Tokyo")
     private val runtime = Obj.of("version" to Str("test"))
-    private val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, timestamps = InstantSource.fixed(timestamp), localZone = tokyo, runtime = runtime)
+    private val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, clock = InstantSource.fixed(timestamp), localZone = tokyo, runtime = runtime)
     private val bundle = Bundle.of(
         listOf(
             "authz/policy.rego" to """
@@ -206,7 +206,7 @@ class DecisionTest {
     fun `a decision is reproduced at its timestamp, and a different output fails`() {
         val decision = signer.sign(Query.Entrypoint("authz/hour"), alice, data, null).decision
         assertEquals(Num(10), decision.output)
-        val later = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, timestamps = InstantSource.fixed(timestamp.plusSeconds(3600)))
+        val later = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, clock = InstantSource.fixed(timestamp.plusSeconds(3600)))
         decision.reproduce(bundle, later, alice, data)
         val e = assertThrows<DecisionException> { decision.copy(provided = ProvidedValues(time = timestamp.plusSeconds(3600))).reproduce(bundle, rego, alice, data) }
         assertEquals("the output of the query is not the output of the decision", e.message)

@@ -16,7 +16,7 @@
     zone data of the JVM (`ZoneData`), the local zone and the runtime. It records each value that the builtin reads.
   - An impure builtin gets a `BuiltinContext`, with a memo and the location of the call.
 
-  `Rego` takes the providers: `timestamps`, `localZone` and `runtime`. With `pure = true`, `Rego` rejects each impure
+  `Rego` takes the providers: `clock`, `localZone` and `runtime`. With `pure = true`, `Rego` rejects each impure
   builtin and accepts the provided builtins.
 - `ast/`, `parser/`, `compiler/` and `evaluator/`: the AST, the parser, the compiler and the evaluator.
 - `evaluator/tracers/`: a `Tracer` gets each step of an evaluation as a `TraceEvent`: the ports of each node

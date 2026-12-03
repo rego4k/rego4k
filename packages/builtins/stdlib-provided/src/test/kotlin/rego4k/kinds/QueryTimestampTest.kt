@@ -20,7 +20,7 @@ import java.time.InstantSource
 class QueryTimestampTest {
     private val timestamp = Instant.parse("2026-12-01T10:15:30.123456789Z")
 
-    private fun rego(timestamp: Instant) = Rego(Builtins.stdlib + Builtins.provided, timestamps = InstantSource.fixed(timestamp), pure = true).compile(emptyMap())
+    private fun rego(timestamp: Instant) = Rego(Builtins.stdlib + Builtins.provided, clock = InstantSource.fixed(timestamp), pure = true).compile(emptyMap())
 
     @Test
     fun `the same query with a fixed timestamp gives the same result each time`() {
@@ -33,7 +33,7 @@ class QueryTimestampTest {
     fun `all calls in one query give the same timestamp`() {
         var reads = 0L
         val ticks = InstantSource { Instant.ofEpochSecond(++reads) }
-        val policy = Rego(Builtins.stdlib + Builtins.provided, timestamps = ticks).compile(emptyMap())
+        val policy = Rego(Builtins.stdlib + Builtins.provided, clock = ticks).compile(emptyMap())
         assertEquals(Bool.TRUE, policy.eval("time.now_ns() == time.now_ns()"))
         assertEquals(Num(2_000_000_000L), policy.eval("time.now_ns()"))
     }

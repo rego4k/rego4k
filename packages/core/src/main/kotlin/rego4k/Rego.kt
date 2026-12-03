@@ -15,7 +15,6 @@ import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.evaluator.Evaluator
 import rego4k.evaluator.QueryResult
-import rego4k.evaluator.rules.RuleIndexes
 import rego4k.evaluator.tracers.Tracer
 import rego4k.parser.grammar.Parser
 import rego4k.types.Type
@@ -30,11 +29,12 @@ import java.time.ZoneId
  * To use the nodes of a JSON library, convert them at the edge: the `rego4k-http4k-json` module does this for any
  * http4k `Json` (Jackson, Gson, Moshi, ...).
  *
- * The engine has only the [builtins] that you give it. Operators such as `==` and `+` are builtins too.
- * The pure builtins of the OPA standard library are one set of builtins (`Builtins.stdlib`, in the `rego4k-builtins-stdlib-pure`
- * module). Its provided builtins are another set (`Builtins.provided`, in the `rego4k-builtins-stdlib-provided` module),
- * and its impure builtins are a third set (`Builtins.impure`, in the `rego4k-builtins-stdlib-impure` module).
- * Your own builtins are the same as the standard ones. You can use them together with the standard library or in its place.
+ * `Rego(...)` gives the engine of rego4k (see [Companion.invoke]). The engine has only the [builtins] that you give it.
+ * Operators such as `==` and `+` are builtins too. The pure builtins of the OPA standard library are one set of builtins
+ * (`Builtins.stdlib`, in the `rego4k-builtins-stdlib-pure` module). Its provided builtins are another set
+ * (`Builtins.provided`, in the `rego4k-builtins-stdlib-provided` module), and its impure builtins are a third set
+ * (`Builtins.impure`, in the `rego4k-builtins-stdlib-impure` module). Your own builtins are the same as the standard
+ * ones. You can use them together with the standard library or in its place.
  *
  * ```
  * val rego = Rego(Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })
@@ -42,91 +42,53 @@ import java.time.ZoneId
  * val allowed = policy.eval("data.example.allow", input = Obj.of("user" to Str("bob")))
  * ```
  *
- * The [parser] parses the modules and the queries. By default, it reads each `# METADATA` block with the `yaml.unmarshal`
- * builtin of [builtins]. With `Parser(metadataBlocks = MetadataBlocks.COMMENTS)`, the blocks stay comments and the engine
- * needs no YAML. A user can replace the parser or decorate it.
- *
- * The runtime provides values to the provided builtins (see [Builtin.Provided]). A test can fix each value:
- * - [timestamps] gives the time of each query, for example for `time.now_ns`. The engine reads it one time when the
- *   query starts.
- * - [localZone] is the zone of `"Local"` in the `time.*` builtins. By default, it is the zone of the JVM.
- * - [runtime] is the value of `opa.runtime`. By default, it is an empty object.
- * ```
- * val rego = Rego(Builtins.stdlib + Builtins.provided, timestamps = InstantSource.fixed(Instant.parse("2026-01-01T00:00:00Z")))
- * ```
- * The time zone data comes from the JVM (see `ZoneData`), so a `Rego` cannot replace it.
- *
- * If [pure] is true, the engine rejects each impure builtin (see [Builtin.Impure]). Then the result of each query
- * depends only on the policy, the input, the data and the provided values that it read, so a reader can reproduce it.
- *
- * [compile] keeps each compiled policy in the [cache], so it compiles the same modules only one time. By default, the
- * cache is [RegoCache.NONE], and each compile is new. See [RegoCache].
- * ```
- * val rego = Rego(Builtins.stdlib, cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100))
- * ```
+ * `Rego` is an interface, and its parts are interfaces: the [parser], the [compiler], the [evaluator] and the [cache].
+ * `Rego(...)` gets them by constructor injection, so an application can replace or decorate each part, or `Rego` itself.
  */
-class Rego(
-    builtins: Builtins = Builtins.NONE,
+interface Rego {
+    /** The builtins of the engine. The evaluator calls them, and each query gets them in its [BuiltinContext]. */
+    val builtins: Builtins
+
     /** Parses the modules of [compile], and each query. */
-    val parser: Parser = Parser(builtins),
-    /** Compiles the modules and the queries. By default, it knows the types of the [builtins] and of `rego.metadata.*`. */
-    val compiler: Compiler = Compiler((builtins + metadataBuiltins).types, builtins.generative),
+    val parser: Parser
+
+    /** Compiles the modules and the queries. */
+    val compiler: Compiler
+
     /** Evaluates the queries. */
-    val evaluator: Evaluator = Evaluator(),
-    val timestamps: InstantSource = InstantSource.system(),
-    val localZone: ZoneId = ZoneId.systemDefault(),
-    val runtime: Value = Obj.EMPTY,
-    pure: Boolean = false,
-    /** The cache of compiled policies. */
-    val cache: RegoCache = RegoCache.NONE,
-) {
+    val evaluator: Evaluator
 
-    /** The builtins of the engine: the [builtins] that you give, and `rego.metadata.chain` and `rego.metadata.rule`. */
-    val builtins = builtins + metadataBuiltins
+    /** Keeps the compiled policies of [compile]. */
+    val cache: RegoCache
 
-    init {
-        val impure = this.builtins.impure
-        require(!pure || impure.isEmpty()) {
-            "a pure Rego cannot have impure builtins: ${
-                impure.sorted().joinToString(", ")
-            }"
-        }
-    }
+    /** Gives the time of each query, for example for `time.now_ns`. The engine reads it one time when the query starts. */
+    val clock: InstantSource
+
+    /** The zone of `"Local"` in the `time.*` builtins. */
+    val localZone: ZoneId
+
+    /** The value of `opa.runtime`. */
+    val runtime: Value
 
     /**
-     * Parses and compiles [modules] with the [parser] and the compiler.
-     *
-     * The key of the compiled policy in the [cache] holds a SHA-256 hash of the name and the text of each
-     * module, in the order of [modules]. It also holds the [parser] and the [compiler]: two `Rego`s share a policy only if
-     * their parsers are equal and their compilers are equal (see [PolicyKey]).
+     * Parses and compiles [modules] with the [parser] and the [compiler], or gets the compiled policy from the [cache].
+     * The key of the policy holds a SHA-256 hash of the name and the text of each module, in the order of [modules]. It
+     * also holds the [parser] and the [compiler]: two `Rego`s share a policy only if their parsers are equal and their
+     * compilers are equal (see [PolicyKey]).
      */
-    fun compile(modules: Map<RegoFileName, RegoFile>): Policy {
-        val parse = { modules.map { (name, file) -> parser.parseModule(file.source, name.value) } }
-        return Policy(cache.policy({ cacheKey(modules) }) { compiler.compile(parse()) })
-    }
+    fun compile(modules: Map<RegoFileName, RegoFile>): Policy
 
-    /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile, the [parser] and the [compiler]. See [compile]. */
-    private fun cacheKey(modules: Map<RegoFileName, RegoFile>): PolicyKey = CanonicalForm().run {
-        size(modules.size)
-        for ((name, file) in modules) {
-            text(name.value)
-            text(file.source)
-        }
-        PolicyKey(sha256(), parser, compiler)
-    }
-
-    /** Compiles parsed [modules], without the [cache]. */
-    fun compileModules(modules: List<Module>): Policy = Policy(CachedPolicy(compiler.compile(modules)))
+    /** Compiles parsed [modules] with the [compiler], without the [cache]. */
+    fun compileModules(modules: List<Module>): Policy
 
     /** Evaluates a constant term, for example an `input_term`. */
     fun evalTerm(source: String): Value? = compileModules(emptyList()).eval(source)
 
     /**
-     * Compiled modules. Run queries against them with [query], [eval] or [prepare].
-     * All the queries share the rule indexes of the [cached] policy (see [RuleIndexes]). Each evaluation is a use of the
-     * [cached] policy (see [CachedPolicy.used]).
+     * A compiled policy of [rego]. Run queries against it with [query], [eval] or [prepare]. All the queries share the rule
+     * indexes of the [cached] policy. Each evaluation is a use of the [cached] policy (see [CachedPolicy.used]).
      */
-    inner class Policy internal constructor(val cached: CachedPolicy) {
+    class Policy(val rego: Rego, val cached: CachedPolicy) {
         val compiled: CompiledPolicy get() = cached.compiled
 
         /**
@@ -147,7 +109,7 @@ class Rego(
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
 
         /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
-        fun prepare(query: String): Prepared = Prepared(compiler.compileQuery(parser.parseQuery(query), compiled))
+        fun prepare(query: String): Prepared = Prepared(rego.compiler.compileQuery(rego.parser.parseQuery(query), compiled))
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
             /** Evaluates the query. See [Policy.query]. */
@@ -170,18 +132,93 @@ class Rego(
                 input: Value? = null,
                 data: Value = Obj.EMPTY,
                 strictBuiltinErrors: Boolean = false,
-                timestamp: Instant = timestamps.instant(),
-                localZone: ZoneId = this@Rego.localZone,
-                runtime: Value = this@Rego.runtime,
+                timestamp: Instant = rego.clock.instant(),
+                localZone: ZoneId = rego.localZone,
+                runtime: Value = rego.runtime,
                 tracer: Tracer? = null,
                 impureCalls: ImpureCalls = ImpureCalls.LIVE,
             ): QueryResult {
                 cached.used()
-                val context = BuiltinContext(builtins, timestamp, localZone, runtime, impureCalls)
-                return evaluator.query(compiled, cached.ruleIndexes, query, input, data, context, strictBuiltinErrors, tracer)
+                val context = BuiltinContext(rego.builtins, timestamp, localZone, runtime, impureCalls)
+                return rego.evaluator.query(compiled, cached.ruleIndexes, query, input, data, context, strictBuiltinErrors, tracer)
             }
         }
     }
+
+    companion object {
+        /**
+         * The engine of rego4k ([RegoEngine]), with its parts:
+         * - [builtins]: the builtins. The engine adds `rego.metadata.chain` and `rego.metadata.rule`. In a rule, the
+         *   compiler replaces their calls with the metadata of the rule. In a query, a call gives an error, as in OPA.
+         * - [parser]: by default, it reads each `# METADATA` block with the `yaml.unmarshal` builtin of [builtins]. With
+         *   `Parser(metadataBlocks = MetadataBlocks.COMMENTS)`, the blocks stay comments and the engine needs no YAML.
+         * - [compiler]: by default, it knows the types of the [builtins] and of `rego.metadata.*`.
+         * - [evaluator]: the evaluator of rego4k.
+         * - [cache]: by default, [RegoCache.NONE], and each compile is new. See [RegoCache].
+         * - [clock], [localZone] and [runtime]: the values of the provided builtins (see [Builtin.Provided]). A test can
+         *   fix each value. By default, they are the system clock, the zone of the JVM and an empty object. The time zone
+         *   data comes from the JVM (see `ZoneData`), so a `Rego` cannot replace it.
+         * - [pure]: if it is true, the engine rejects each impure builtin (see [Builtin.Impure]). Then the result of each
+         *   query depends only on the policy, the input, the data and the provided values that it read.
+         *
+         * ```
+         * val rego = Rego(Builtins.stdlib + Builtins.provided, clock = InstantSource.fixed(Instant.parse("2026-01-01T00:00:00Z")))
+         * val cached = Rego(Builtins.stdlib, cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100))
+         * ```
+         */
+        operator fun invoke(
+            builtins: Builtins = Builtins.NONE,
+            parser: Parser = Parser(builtins),
+            compiler: Compiler = Compiler((builtins + metadataBuiltins).types, builtins.generative),
+            evaluator: Evaluator = Evaluator(),
+            cache: RegoCache = RegoCache.NONE,
+            clock: InstantSource = InstantSource.system(),
+            localZone: ZoneId = ZoneId.systemDefault(),
+            runtime: Value = Obj.EMPTY,
+            pure: Boolean = false,
+        ): Rego = RegoEngine(builtins + metadataBuiltins, parser, compiler, evaluator, cache, clock, localZone, runtime, pure)
+    }
+}
+
+/**
+ * The engine of rego4k: a [Rego] with the parts that it gets (see [Rego.Companion.invoke]). If [pure] is true, it
+ * rejects each impure builtin.
+ */
+class RegoEngine(
+    override val builtins: Builtins,
+    override val parser: Parser,
+    override val compiler: Compiler,
+    override val evaluator: Evaluator,
+    override val cache: RegoCache,
+    override val clock: InstantSource,
+    override val localZone: ZoneId,
+    override val runtime: Value,
+    pure: Boolean,
+) : Rego {
+    init {
+        val impure = builtins.impure
+        require(!pure || impure.isEmpty()) { "a pure Rego cannot have impure builtins: ${impure.sorted().joinToString(", ")}" }
+    }
+
+    override fun compile(modules: Map<RegoFileName, RegoFile>): Rego.Policy {
+        val cached = cache.policy({ key(modules) }) { compiler.compile(modules.map { (name, file) -> parser.parseModule(file.source, name.value) }) }
+        return Rego.Policy(this, cached)
+    }
+
+    /** The key of [modules] in the [cache]: the SHA-256 hash of the modules, with the [parser] and the [compiler]. */
+    private fun key(modules: Map<RegoFileName, RegoFile>): PolicyKey {
+        val hash = CanonicalForm().run {
+            size(modules.size)
+            for ((name, file) in modules) {
+                text(name.value)
+                text(file.source)
+            }
+            sha256()
+        }
+        return PolicyKey(hash, parser, compiler)
+    }
+
+    override fun compileModules(modules: List<Module>): Rego.Policy = Rego.Policy(this, CachedPolicy(compiler.compile(modules)))
 }
 
 /**

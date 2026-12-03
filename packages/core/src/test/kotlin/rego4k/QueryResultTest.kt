@@ -27,7 +27,7 @@ class QueryResultTest {
             Builtin.Impure("dice", Type.anyFunction(0)) { Num(4) },
             Builtin.Impure("broken", Type.anyFunction(0)) { throw BuiltinException("no value") },
         ),
-        timestamps = InstantSource.fixed(start),
+        clock = InstantSource.fixed(start),
         localZone = ZoneId.of("Europe/Paris"),
         runtime = Obj.of("version" to Str("test")),
     )

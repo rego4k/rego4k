@@ -44,7 +44,7 @@ class DecisionSigner(
      * the [principal] that sent the input, or no principal if it is null.
      */
     fun sign(query: Query, input: Value, data: Value, principal: Principal?): SignedDecision {
-        val decision = compiled.decide(policy, bundleName, query, input, data, principal, rego.timestamps.instant(), rego.localZone, rego.runtime)
+        val decision = compiled.decide(policy, bundleName, query, input, data, principal, rego.clock.instant(), rego.localZone, rego.runtime)
         if (pure && decision.calledImpureBuiltin) {
             throw DecisionException("the query called an impure builtin, and a pure signer does not sign its decision")
         }

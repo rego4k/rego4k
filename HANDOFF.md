@@ -133,7 +133,12 @@ The modules are:
   - A builtin can have a `description`. Each builtin of rego4k has the description of OPA, or none if OPA has none.
     The evaluator does not use it. The hover of `rego4k-server-lsp` shows it. `BuiltinDescriptionsTest` in
     `rego4k-builtins-stdlib-impure` compares the descriptions with `opa capabilities --current`.
-  - `Rego` has the providers: `timestamps` (an `InstantSource`), `localZone` (default: the zone of the JVM) and
+  - `Rego` is an interface. `Rego(builtins, parser, compiler, evaluator, cache, clock, localZone, runtime, pure)` gives
+    `RegoEngine`, with the parts by constructor injection: `Parser()`, `Compiler(types, generative)`, `Evaluator()` and
+    `RegoCache.NONE` by default. Each part is an interface with a default from `Companion.invoke` (AGENTS.md, rule 7).
+    The `TypeChecker` of the compiler is volatile (`@Rego4kVolatile`, package `optins`). `ReplaceablePartsTest` (in
+    `rego4k-builtins-stdlib-pure`) runs the example of the README, and decorates a `Rego` and an `Evaluator`.
+  - `Rego` has the providers: `clock` (an `InstantSource`: `java.time.Clock` would add a zone, and `localZone` gives it), `localZone` (default: the zone of the JVM) and
     `runtime` (default: an empty object). The time zone data is `ZoneData`, the data of the JVM. Its version is
     `ZoneRulesProvider.getVersions("UTC").lastKey()`. A `Rego` cannot replace it, because the JVM supplies the rules.
     With `pure = true`, `Rego` rejects each impure builtin and accepts the provided builtins.

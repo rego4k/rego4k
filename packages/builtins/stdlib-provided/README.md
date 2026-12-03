@@ -23,7 +23,7 @@ These builtins replace the pure builtins with the same names in `Builtins.stdlib
 import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 
-val rego = Rego(Builtins.stdlib + Builtins.provided, timestamps = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")))
+val rego = Rego(Builtins.stdlib + Builtins.provided, clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")))
 val result = rego.compile(modules).prepare("data.authz.allow").result(input)
 result.provided           // for example ProvidedValues(time = 2026-01-15T09:00:00Z, zoneData = "2026e")
 ```

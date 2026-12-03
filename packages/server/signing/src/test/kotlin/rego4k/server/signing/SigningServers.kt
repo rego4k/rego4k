@@ -58,7 +58,7 @@ object SigningServers {
 
     /** A bundles with the [bundle] as the default bundle and the [others], with OPA's builtins and the [timestamp]. */
     fun bundles(others: Map<BundleName, () -> Bundle> = emptyMap()) = HostedBundles(
-        Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, timestamps = InstantSource.fixed(timestamp), cache = RegoCache()),
+        Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, clock = InstantSource.fixed(timestamp), cache = RegoCache()),
         { Bundle.read(bundle) },
         others,
     )

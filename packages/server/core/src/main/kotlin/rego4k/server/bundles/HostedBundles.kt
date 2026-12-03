@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 /**
  * The named bundles that a server hosts. [default] reads the default bundle, with the name [DEFAULT], and [others] read
  * the other bundles, each under its name. It reads each bundle one time now, and again at each [reload] of its
- * name. [rego] compiles all the bundles, and has the builtins and the `InstantSource` of the timestamps. Give it a
+ * name. [rego] compiles all the bundles, and has the builtins and the clock (an `InstantSource`). Give it a
  * `RegoCache`, so that a bundle that did not change compiles only one time. The modules of a server use the same
  * bundles and the same [rego].
  */

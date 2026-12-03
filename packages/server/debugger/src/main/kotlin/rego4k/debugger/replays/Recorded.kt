@@ -53,7 +53,7 @@ data class Recorded(
         fun record(rego: Rego, query: Rego.Policy.Prepared, input: Value?, data: Value): Recorded {
             val calls = ArrayList<RecordedCall>()
             val record = ImpureCalls { builtin, _, call -> call(builtin.name, call).also(calls::add).replay() }
-            val time = rego.timestamps.instant()
+            val time = rego.clock.instant()
             var steps = 0
             var lastSolution: Int? = null
             val tracer = { event: TraceEvent ->

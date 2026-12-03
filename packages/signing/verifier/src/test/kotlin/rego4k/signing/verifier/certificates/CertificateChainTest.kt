@@ -37,7 +37,7 @@ class CertificateChainTest {
     /** The envelope of a decision at [timestamp], signed with the key and the chain of the leaf [leaf]. */
     private fun signed(leaf: String, timestamp: Instant = Instant.parse("2026-12-01T10:00:00Z")): String {
         val key = SigningKey("decisions", Key(file("$leaf.key"), SignatureAlgorithm.ES256), file("$leaf.pem") + file("intermediate.pem"))
-        val rego = Rego(Builtins.stdlib, timestamps = InstantSource.fixed(timestamp))
+        val rego = Rego(Builtins.stdlib, clock = InstantSource.fixed(timestamp))
         return DecisionSigner(bundle, rego, key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, null).envelope
     }
 

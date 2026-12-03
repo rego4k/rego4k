@@ -96,13 +96,16 @@ needs, for example to find the rules that read a part of the input, or to check 
 Each component of rego4k is an interface, also when it has only one implementation: `Rego`, the `Parser`, the
 `Compiler`, the `TypeChecker`, the `Evaluator` and the `RegoCache`, and so on. The default of each comes from a
 function that reads like a constructor, for example `Parser()`. `Rego` gets its parts by constructor injection, so
-an application can replace or decorate any part and still compose a working system:
+an application can replace or decorate any part and still compose a working system. `ReplaceablePartsTest` runs this
+example:
 
 ```kotlin
-val parser = Parser()
+val parser = Parser(Builtins.stdlib)
 val rego = Rego(
     builtins = Builtins.stdlib,
-    parser = { source -> logTime("parse") { parser.parse(source) } },   // a decorator of the default parser
+    parser = object : Parser by parser {   // a decorator of the default parser
+        override fun parseModule(source: String, file: String) = logTime("parse") { parser.parseModule(source, file) }
+    },
     cache = RegoCache(maxBytes = 64_000_000),
 )
 ```
@@ -273,7 +276,7 @@ need no time zone data. But `time.date([0, "Europe/Paris"])` fails with the mess
 ```kotlin
 val rego = Rego(
     Builtins.stdlib + Builtins.provided,
-    timestamps = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")),   // the time of each query
+    clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")),   // the time of each query
     localZone = ZoneId.of("Europe/London"),                                     // the zone of "Local"
     runtime = Obj.of("env" to Obj.EMPTY),                                       // the value of opa.runtime
 )
@@ -350,7 +353,7 @@ val again = policy.prepare("data.authz.token_valid").result(input, data, timesta
 // the same solutions, on any day
 ```
 
-A test of `token_valid` gives a `Rego` with a fixed time (`timestamps = InstantSource.fixed(...)`), and passes on any
+A test of `token_valid` gives a `Rego` with a fixed time (`clock = InstantSource.fixed(...)`), and passes on any
 day. The x509 builtins also verify a certificate at that time.
 
 #### The conclusion: what to store
