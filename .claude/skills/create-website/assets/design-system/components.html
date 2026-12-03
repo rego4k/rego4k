@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design system specimen</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--color-bg); color: var(--color-text); font: var(--text-base)/var(--leading-body) var(--font-body); }
+  .wrap { max-width: var(--page-max); margin: 0 auto; padding: var(--space-12) var(--gutter) var(--space-24); }
+  h1, h2, h3 { font-family: var(--font-display); line-height: var(--leading-tight); margin: 0 0 var(--space-4); }
+  h1 { font-size: var(--text-3xl); }
+  h2 { font-size: var(--text-xl); margin-top: var(--space-16); padding-top: var(--space-6); border-top: 1px solid var(--color-border); }
+  p { max-width: var(--measure); margin: 0 0 var(--space-4); }
+  .muted { color: var(--color-muted); }
+  .bar { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; justify-content: space-between; margin-bottom: var(--space-8); }
+  .logo { height: 32px; color: var(--color-text); }
+  .theme { display: flex; gap: var(--space-2); }
+
+  .grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+  .swatch { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface); }
+  .swatch div { height: 4.5rem; }
+  .swatch code { display: block; padding: var(--space-2) var(--space-3); font: var(--text-xs)/1.4 var(--font-mono); overflow-wrap: anywhere; }
+
+  .type-row { display: grid; grid-template-columns: 7rem 1fr; gap: var(--space-4); align-items: baseline; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+  .type-row code, .space-row code { font: var(--text-xs)/1.4 var(--font-mono); color: var(--color-muted); }
+  .type-row span { font-family: var(--font-display); line-height: var(--leading-tight); overflow-wrap: anywhere; }
+  .space-row { display: grid; grid-template-columns: 7rem 1fr; gap: var(--space-4); align-items: center; padding: var(--space-1) 0; }
+  .space-row div { height: var(--space-3); background: var(--color-accent); border-radius: 2px; }
+
+  .btn { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-6); border-radius: var(--radius-sm); border: 1px solid transparent; font: 600 var(--text-sm)/1 var(--font-body); cursor: pointer; text-decoration: none; }
+  .btn-primary { background: var(--color-accent); color: var(--color-accent-text); }
+  .btn-secondary { background: transparent; color: var(--color-text); border-color: var(--color-border); }
+  .btn-ghost { background: transparent; color: var(--color-accent); padding-inline: 0; }
+  .btn:focus-visible, input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
+
+  .cards { display: grid; gap: var(--space-6); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+  .card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-6); box-shadow: var(--shadow-card); }
+  .card h3 { font-size: var(--text-lg); }
+  .eyebrow { display: inline-block; font: 600 var(--text-xs)/1 var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-accent); background: var(--color-accent-soft); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); margin-bottom: var(--space-3); }
+
+  .nav { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: center; justify-content: space-between; padding: var(--space-4) var(--space-6); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+  .nav ul { display: flex; flex-wrap: wrap; gap: var(--space-6); list-style: none; margin: 0; padding: 0; }
+  .nav a { color: var(--color-text); text-decoration: none; font-size: var(--text-sm); }
+
+  form { display: grid; gap: var(--space-3); max-width: 28rem; }
+  label { font-size: var(--text-sm); font-weight: 600; }
+  input { font: inherit; padding: var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); }
+
+  .section-head { max-width: var(--measure); }
+  .section-head h3 { font-size: var(--text-2xl); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <img class="logo" src="assets/logo.svg" alt="Logo">
+    <div class="theme" role="group" aria-label="Theme">
+      <button class="btn btn-secondary" data-theme-set="light">Light</button>
+      <button class="btn btn-secondary" data-theme-set="dark">Dark</button>
+      <button class="btn btn-secondary" data-theme-set="">System</button>
+    </div>
+  </div>
+
+  <h1>Design system</h1>
+  <p class="muted">Every token and component, drawn only from <code>tokens.css</code>. Change a token there, and this page and every site page change with it.</p>
+
+  <h2>Colour</h2>
+  <div class="grid" id="swatches"></div>
+
+  <h2>Type</h2>
+  <div id="type"></div>
+
+  <h2>Space</h2>
+  <div id="space"></div>
+
+  <h2>Buttons</h2>
+  <div class="row">
+    <a class="btn btn-primary" href="#">Start free trial</a>
+    <a class="btn btn-secondary" href="#">Book a demo</a>
+    <a class="btn btn-ghost" href="#">See pricing →</a>
+  </div>
+
+  <h2>Navigation</h2>
+  <nav class="nav" aria-label="Example">
+    <img class="logo" src="assets/logo.svg" alt="">
+    <ul><li><a href="#">Product</a></li><li><a href="#">Pricing</a></li><li><a href="#">Customers</a></li></ul>
+    <a class="btn btn-primary" href="#">Get started</a>
+  </nav>
+
+  <h2>Section header</h2>
+  <div class="section-head">
+    <span class="eyebrow">How it works</span>
+    <h3>Three steps from sign-up to your first report</h3>
+    <p class="muted">A section header sets up what follows in one heading and one short line.</p>
+  </div>
+
+  <h2>Cards</h2>
+  <div class="cards">
+    <article class="card"><span class="eyebrow">Feature</span><h3>Shared context</h3><p class="muted">Each card carries one idea, a heading and two lines at most.</p></article>
+    <article class="card"><span class="eyebrow">Proof</span><h3>“Cut our reporting from a day to an hour.”</h3><p class="muted">Name, role, company</p></article>
+    <article class="card"><span class="eyebrow">Plan</span><h3>£24 a month</h3><p class="muted">Up to five people. Cancel at any time.</p></article>
+  </div>
+
+  <h2>Form</h2>
+  <form onsubmit="return false">
+    <label for="email">Work email</label>
+    <input id="email" type="email" placeholder="you@company.com">
+    <button class="btn btn-primary" type="submit">Join the waitlist</button>
+  </form>
+</div>
+
+<script>
+  const tokens = () => [...document.styleSheets]
+    .flatMap(sheet => { try { return [...sheet.cssRules]; } catch { return []; } })
+    .filter(rule => rule.selectorText === ':root')
+    .flatMap(rule => [...rule.style])
+    .filter(name => name.startsWith('--'));
+
+  const value = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  const row = (cls, name, child) => {
+    const el = document.createElement('div');
+    el.className = cls;
+    const label = document.createElement('code');
+    label.textContent = name;
+    el.append(label, child);
+    return el;
+  };
+
+  const render = () => {
+    const names = [...new Set(tokens())];
+
+    document.getElementById('swatches').replaceChildren(...names.filter(n => n.startsWith('--color-')).map(name => {
+      const el = document.createElement('div');
+      el.className = 'swatch';
+      const chip = document.createElement('div');
+      chip.style.background = `var(${name})`;
+      const label = document.createElement('code');
+      label.textContent = `${name} ${value(name)}`;
+      el.append(chip, label);
+      return el;
+    }));
+
+    document.getElementById('type').replaceChildren(...names.filter(n => n.startsWith('--text-')).map(name => {
+      const sample = document.createElement('span');
+      sample.style.fontSize = `var(${name})`;
+      sample.textContent = 'The quick brown fox jumps over the lazy dog';
+      return row('type-row', name, sample);
+    }));
+
+    document.getElementById('space').replaceChildren(...names.filter(n => n.startsWith('--space-')).map(name => {
+      const bar = document.createElement('div');
+      bar.style.width = `var(${name})`;
+      return row('space-row', name, bar);
+    }));
+  };
+
+  document.querySelectorAll('[data-theme-set]').forEach(button => button.addEventListener('click', () => {
+    const theme = button.dataset.themeSet;
+    theme ? document.documentElement.setAttribute('data-theme', theme) : document.documentElement.removeAttribute('data-theme');
+    render();
+  }));
+
+  render();
+</script>
+</body>
+</html>

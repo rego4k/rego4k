@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Variation board</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f6f5f2; --surface: #ffffff; --text: #1b1a18; --muted: #66625b; --border: #dedad3;
+    --accent: #2f5bd3; --accent-text: #ffffff; --keep: #1f7a4a; --maybe: #9a6a00; --drop: #b23b3b;
+    --chip: #ecebe7; --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 6px 20px rgb(0 0 0 / .06);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #131312; --surface: #1d1c1b; --text: #f1efea; --muted: #a39f97; --border: #33312e;
+      --accent: #8aa6ff; --accent-text: #0c1433; --keep: #6fd39d; --maybe: #e8b74a; --drop: #ff8a8a;
+      --chip: #2a2927; --shadow: 0 1px 2px rgb(0 0 0 / .5), 0 6px 20px rgb(0 0 0 / .35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #131312; --surface: #1d1c1b; --text: #f1efea; --muted: #a39f97; --border: #33312e;
+    --accent: #8aa6ff; --accent-text: #0c1433; --keep: #6fd39d; --maybe: #e8b74a; --drop: #ff8a8a;
+    --chip: #2a2927; --shadow: 0 1px 2px rgb(0 0 0 / .5), 0 6px 20px rgb(0 0 0 / .35);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1600px; margin: 0 auto; padding: 24px 16px 64px; }
+  @media (min-width: 720px) { .wrap { padding: 32px 32px 80px; } }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; margin-bottom: 24px; }
+  .kicker { font: 600 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  h1 { font-size: clamp(22px, 3vw, 30px); line-height: 1.15; margin: 0; max-width: 40ch; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 3px; background: var(--surface); }
+  .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--chip); color: var(--text); font-weight: 600; }
+
+  .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+  .phone .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; min-width: 0; }
+  .card[data-mark="keep"] { border-color: var(--keep); }
+  .card[data-mark="drop"] { opacity: .6; }
+  .card-head { display: flex; gap: 12px; align-items: baseline; padding: 14px 16px 10px; }
+  .vid { font: 700 13px/1 ui-monospace, Menlo, monospace; background: var(--chip); padding: 5px 8px; border-radius: 6px; }
+  .card-head h2 { font-size: 16px; margin: 0; line-height: 1.3; }
+  .idea { margin: 0 16px 12px; color: var(--muted); font-size: 14px; }
+
+  .frame { position: relative; overflow: hidden; background: var(--chip); border-block: 1px solid var(--border); aspect-ratio: 1440 / 900; }
+  .phone .frame { aspect-ratio: 390 / 844; }
+  .frame iframe { position: absolute; top: 0; left: 0; width: 1440px; height: 900px; border: 0; transform-origin: 0 0; transform: scale(var(--scale, .3)); background: #fff; }
+  .phone .frame iframe { width: 390px; height: 844px; }
+  .open { position: absolute; right: 8px; bottom: 8px; font-size: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; text-decoration: none; }
+
+  .controls { padding: 12px 16px 16px; display: grid; gap: 10px; }
+  .marks { display: flex; gap: 6px; flex-wrap: wrap; }
+  .marks label { flex: 1; min-width: 70px; text-align: center; border: 1px solid var(--border); border-radius: 8px; padding: 7px 0; font-size: 13px; cursor: pointer; }
+  .marks input { position: absolute; opacity: 0; pointer-events: none; }
+  .marks input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+  .marks label:has(input[value="keep"]:checked) { border-color: var(--keep); color: var(--keep); font-weight: 600; }
+  .marks label:has(input[value="maybe"]:checked) { border-color: var(--maybe); color: var(--maybe); font-weight: 600; }
+  .marks label:has(input[value="drop"]:checked) { border-color: var(--drop); color: var(--drop); font-weight: 600; }
+  textarea, select { width: 100%; font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  textarea { resize: vertical; min-height: 2.6em; }
+  textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .decide { margin-top: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 16px; display: grid; gap: 14px; box-shadow: var(--shadow); }
+  @media (min-width: 720px) { .decide { padding: 24px; } }
+  .decide h2 { margin: 0; font-size: 18px; }
+  .kinds { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+  .kinds label { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: grid; gap: 2px; }
+  .kinds label:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .kinds strong { font-size: 14px; }
+  .kinds span { font-size: 13px; color: var(--muted); }
+  .kinds input { position: absolute; opacity: 0; pointer-events: none; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btn { font: 600 14px/1 system-ui, sans-serif; padding: 11px 18px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  .btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+  .btn[hidden] { display: none; }
+  .status { font-size: 13px; color: var(--muted); }
+  pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+</style>
+</head>
+<body>
+<!-- The skill fills this block for each round. Each variant's id is its file name without .html. -->
+<script type="application/json" id="round">
+{
+  "ticket": "04-layout",
+  "round": 1,
+  "question": "Which page layout?",
+  "variants": [
+    { "id": "v1", "title": "Proof first", "idea": "Customer numbers and logos sit straight under a short hero." },
+    { "id": "v2", "title": "Product as hero", "idea": "A large product view carries the hero, and the copy sits beside it." },
+    { "id": "v3", "title": "Story in four steps", "idea": "The page walks the reader through the problem, the fix, the proof and the call to action." }
+  ]
+}
+</script>
+
+<div class="wrap" id="app">
+  <header>
+    <div>
+      <p class="kicker" id="kicker"></p>
+      <h1 id="question"></h1>
+    </div>
+    <div class="seg" role="group" aria-label="Preview size">
+      <button type="button" data-view="desktop" aria-pressed="true">Desktop</button>
+      <button type="button" data-view="phone" aria-pressed="false">Phone</button>
+    </div>
+  </header>
+
+  <div class="grid" id="grid"></div>
+
+  <section class="decide" aria-labelledby="decide-title">
+    <h2 id="decide-title">Decision</h2>
+    <div class="kinds" role="radiogroup" aria-label="Kind of decision">
+      <label><input type="radio" name="kind" value="pick"><strong>Pick one</strong><span>One variation wins as it is.</span></label>
+      <label><input type="radio" name="kind" value="mix"><strong>Mix</strong><span>Combine parts, such as the hero from v1 and the sections from v3.</span></label>
+      <label><input type="radio" name="kind" value="another"><strong>Another round</strong><span>None is right yet. Say what is closest and why.</span></label>
+    </div>
+    <div id="pick-row" hidden>
+      <label for="pick">Winning variation</label>
+      <select id="pick"></select>
+    </div>
+    <div>
+      <label for="note" id="note-label">Why</label>
+      <textarea id="note" rows="3"></textarea>
+    </div>
+    <div class="actions">
+      <button class="btn primary" type="button" id="save" hidden>Save decision</button>
+      <button class="btn" type="button" id="copy">Copy decision</button>
+      <span class="status" id="status" role="status"></span>
+    </div>
+    <pre id="summary" aria-label="Decision summary"></pre>
+  </section>
+</div>
+
+<script>
+  const round = JSON.parse(document.getElementById('round').textContent);
+  const storeKey = `board:${round.ticket}:${round.round}`;
+  const emptyState = () => ({ marks: {}, decision: { kind: null, variant: null, note: '' } });
+
+  const store = {
+    read(area) { try { return JSON.parse(area.getItem(storeKey) || 'null'); } catch { return null; } },
+    write(area, value) { try { area.setItem(storeKey, JSON.stringify(value)); } catch {} },
+  };
+
+  let state = store.read(sessionStorage) || store.read(localStorage) || emptyState();
+  let artifact = null;
+
+  const byId = id => document.getElementById(id);
+  const variantTitle = id => round.variants.find(v => v.id === id)?.title ?? id;
+
+  const picksJson = () => JSON.stringify({
+    ticket: round.ticket,
+    round: round.round,
+    question: round.question,
+    marks: state.marks,
+    decision: state.decision,
+    savedAt: new Date().toISOString(),
+  }, null, 2);
+
+  const summary = () => {
+    const lines = round.variants.map(v => {
+      const m = state.marks[v.id] || {};
+      return `${v.id} ${v.title}: ${m.mark || 'unmarked'}${m.note ? ` - ${m.note}` : ''}`;
+    });
+    const d = state.decision;
+    const decision = !d.kind ? 'Decision: none yet'
+      : d.kind === 'pick' ? `Decision: pick ${d.variant || '?'} (${variantTitle(d.variant)})${d.note ? ` - ${d.note}` : ''}`
+      : d.kind === 'mix' ? `Decision: mix - ${d.note || '(say which parts)'}`
+      : `Decision: another round - ${d.note || '(say what is closest)'}`;
+    return [`Round ${round.round} of ${round.ticket}: ${round.question}`, ...lines, decision].join('\n');
+  };
+
+  const persist = () => {
+    store.write(localStorage, state);
+    byId('summary').textContent = summary();
+  };
+
+  const card = v => {
+    const el = document.createElement('article');
+    el.className = 'card';
+    el.dataset.mark = state.marks[v.id]?.mark || '';
+
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const vid = document.createElement('span');
+    vid.className = 'vid';
+    vid.textContent = v.id;
+    const title = document.createElement('h2');
+    title.textContent = v.title;
+    head.append(vid, title);
+
+    const idea = document.createElement('p');
+    idea.className = 'idea';
+    idea.textContent = v.idea;
+
+    const frame = document.createElement('div');
+    frame.className = 'frame';
+    const iframe = document.createElement('iframe');
+    iframe.src = `${v.id}.html`;
+    iframe.title = `${v.id}: ${v.title}`;
+    iframe.loading = 'lazy';
+    iframe.tabIndex = -1;
+    const open = document.createElement('a');
+    open.className = 'open';
+    open.href = `${v.id}.html`;
+    open.target = '_blank';
+    open.rel = 'noopener';
+    open.textContent = 'Open full size';
+    frame.append(iframe, open);
+
+    const controls = document.createElement('div');
+    controls.className = 'controls';
+    const marks = document.createElement('div');
+    marks.className = 'marks';
+    marks.setAttribute('role', 'radiogroup');
+    marks.setAttribute('aria-label', `Mark ${v.id}`);
+    ['keep', 'maybe', 'drop'].forEach(mark => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = `mark-${v.id}`;
+      input.value = mark;
+      input.checked = state.marks[v.id]?.mark === mark;
+      input.addEventListener('change', () => {
+        state.marks[v.id] = { ...(state.marks[v.id] || {}), mark };
+        el.dataset.mark = mark;
+        persist();
+      });
+      const text = document.createElement('span');
+      text.textContent = mark[0].toUpperCase() + mark.slice(1);
+      label.append(input, text);
+      marks.append(label);
+    });
+    const note = document.createElement('textarea');
+    note.rows = 2;
+    note.placeholder = 'What works, what doesn’t';
+    note.setAttribute('aria-label', `Note on ${v.id}`);
+    note.value = state.marks[v.id]?.note || '';
+    note.addEventListener('input', () => {
+      state.marks[v.id] = { ...(state.marks[v.id] || {}), note: note.value };
+      persist();
+    });
+    controls.append(marks, note);
+
+    el.append(head, idea, frame, controls);
+    return el;
+  };
+
+  const fitFrames = () => document.querySelectorAll('.frame').forEach(frame => {
+    const iframe = frame.querySelector('iframe');
+    frame.style.setProperty('--scale', frame.clientWidth / iframe.offsetWidth);
+  });
+
+  const renderDecision = () => {
+    const d = state.decision;
+    document.querySelectorAll('input[name="kind"]').forEach(input => { input.checked = input.value === d.kind; });
+    byId('pick-row').hidden = d.kind !== 'pick';
+    byId('note-label').textContent = d.kind === 'mix' ? 'Which parts from which variations' : d.kind === 'another' ? 'What is closest, and what to change' : 'Why';
+    byId('note').value = d.note || '';
+    byId('pick').value = d.variant || '';
+  };
+
+  const render = () => {
+    byId('kicker').textContent = `${round.ticket} · round ${round.round}`;
+    byId('question').textContent = round.question;
+    byId('grid').replaceChildren(...round.variants.map(card));
+    byId('pick').replaceChildren(
+      Object.assign(document.createElement('option'), { value: '', textContent: 'Choose a variation' }),
+      ...round.variants.map(v => Object.assign(document.createElement('option'), { value: v.id, textContent: `${v.id}: ${v.title}` })),
+    );
+    renderDecision();
+    persist();
+    requestAnimationFrame(fitFrames);
+  };
+
+  document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    byId('app').classList.toggle('phone', button.dataset.view === 'phone');
+    requestAnimationFrame(fitFrames);
+  }));
+
+  document.querySelectorAll('input[name="kind"]').forEach(input => input.addEventListener('change', () => {
+    state.decision = { ...state.decision, kind: input.value };
+    renderDecision();
+    persist();
+  }));
+  byId('pick').addEventListener('change', e => { state.decision = { ...state.decision, variant: e.target.value || null }; persist(); });
+  byId('note').addEventListener('input', e => { state.decision = { ...state.decision, note: e.target.value }; persist(); });
+
+  byId('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(summary());
+      byId('status').textContent = 'Copied. Paste it into the chat.';
+    } catch {
+      byId('status').textContent = 'Copy is blocked here. Select the summary below and copy it.';
+    }
+  });
+
+  const readOnly = message => {
+    artifact = null;
+    byId('save').hidden = true;
+    byId('status').textContent = message;
+  };
+
+  byId('save').addEventListener('click', async () => {
+    if (!state.decision.kind) { byId('status').textContent = 'Choose a kind of decision first.'; return; }
+    store.write(sessionStorage, state);
+    byId('save').disabled = true;
+    byId('status').textContent = 'Saving…';
+    try {
+      await artifact.publish({ 'picks.json': { content: picksJson(), contentType: 'application/json' } });
+      byId('status').textContent = 'Saved. Tell Claude that the decision is in.';
+    } catch (error) {
+      const code = error?.code;
+      if (code === 'conflict') byId('status').textContent = 'Someone saved first. The page is reloading to their version.';
+      else if (['not_writer', 'not_granted', 'capability_disabled', 'capability_removed', 'not_declared', 'consent_required'].includes(code)) readOnly('This view can’t save. Use Copy decision and paste it into the chat.');
+      else byId('status').textContent = 'Saving failed. Try once more, or use Copy decision.';
+    } finally {
+      byId('save').disabled = false;
+    }
+  });
+
+  new ResizeObserver(fitFrames).observe(byId('grid'));
+  render();
+
+  // Inside Claude, saved picks load from picks.json and Save becomes available.
+  (async () => {
+    if (typeof window.claude?.use !== 'function') return;
+    try {
+      const response = await fetch('picks.json', { cache: 'no-store' });
+      if (response.ok && !store.read(sessionStorage)) {
+        const saved = await response.json();
+        state = { marks: saved.marks || {}, decision: saved.decision || emptyState().decision };
+        render();
+      }
+    } catch {}
+    try { sessionStorage.removeItem(storeKey); } catch {}
+    artifact = await window.claude.use('artifact');
+    if (artifact) byId('save').hidden = false;
+  })();
+</script>
+</body>
+</html>

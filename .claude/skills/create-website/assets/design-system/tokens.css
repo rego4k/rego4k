@@ -1,0 +1,76 @@
+/* Design tokens: the single source of truth for the site's look.
+   Pages use these custom properties and no raw values. DESIGN.md records where each value came from. */
+
+:root {
+  /* Colour: light */
+  --color-bg: #faf9f7;
+  --color-surface: #ffffff;
+  --color-text: #1c1b19;
+  --color-muted: #5f5c57;
+  --color-border: #e4e1dc;
+  --color-accent: #3b5bdb;
+  --color-accent-text: #ffffff;
+  --color-accent-soft: #e7ecfd;
+
+  /* Type */
+  --font-display: system-ui, sans-serif; /* placeholder: replace with the chosen display font */
+  --font-body: system-ui, sans-serif; /* placeholder: replace with the chosen body font */
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --text-2xl: 2.25rem;
+  --text-3xl: clamp(2.5rem, 5vw + 1rem, 4.5rem);
+  --leading-tight: 1.1;
+  --leading-body: 1.6;
+
+  /* Space */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+  --measure: 65ch;
+  --page-max: 72rem;
+  --gutter: clamp(1rem, 4vw, 2rem);
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.06);
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #121211;
+    --color-surface: #1c1b1a;
+    --color-text: #f2f0ec;
+    --color-muted: #a8a49d;
+    --color-border: #2f2e2b;
+    --color-accent: #8ea4f5;
+    --color-accent-text: #0e1430;
+    --color-accent-soft: #1d2547;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #121211;
+  --color-surface: #1c1b1a;
+  --color-text: #f2f0ec;
+  --color-muted: #a8a49d;
+  --color-border: #2f2e2b;
+  --color-accent: #8ea4f5;
+  --color-accent-text: #0e1430;
+  --color-accent-soft: #1d2547;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
+}
