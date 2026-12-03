@@ -14,6 +14,7 @@ import rego4k.opa.capabilities.PartialEvaluation
 import rego4k.opa.capabilities.WasmBuilding
 import rego4k.opa.commandline.cli
 import rego4k.opa.embedded.embedded
+import rego4k.opa.server.OpaServer
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import java.io.File
@@ -26,6 +27,12 @@ object Engines {
     /** The name of the engine `Toolchain.embedded`, for the differences of a case. */
     const val EMBEDDED = "rego4k embedded"
 
+    /** The name of the engine `OpaServer` against `opa run --server`, for the differences of a case. */
+    const val OPA_SERVER = "opa server"
+
+    /** The name of the engine `OpaServer` against rego4k's server, for the differences of a case. */
+    const val REGO4K_SERVER = "rego4k server"
+
     private val binary = File(System.getenv("OPA_BIN") ?: "../../.bench-tools/opa")
 
     /** The path of the opa binary. Without a binary, the test does not run. */
@@ -37,14 +44,20 @@ object Engines {
     /** `Opa.cli()`: the reference. */
     private val commandLine = Engine("opa command line") { Opa.cli(opaBinary()) }
 
+    /** `OpaServer` against `opa run --server`, with the command line for [WasmBuilding]. */
+    private val opaServer = Engine(OPA_SERVER) { OpaServer(OpaProcess.server(opaBinary())).withWasm(Opa.cli(opaBinary())) }
+
+    /** `OpaServer` against the REST API of rego4k's server, in the process. */
+    private val rego4kServer = Engine(REGO4K_SERVER) { Rego4kServer.opaServer(Rego(Builtins.stdlib + Builtins.yaml)) }
+
     /** `Toolchain.embedded`: rego4k in the process, with the pure builtins of OPA and the YAML builtins. */
     private val embedded = Engine(EMBEDDED) { Toolchain.embedded(Rego(Builtins.stdlib + Builtins.yaml)) }
 
-    val evaluation: List<Engine<Evaluation>> = listOf(commandLine, embedded)
+    val evaluation: List<Engine<Evaluation>> = listOf(commandLine, opaServer, rego4kServer, embedded)
     val checking: List<Engine<Checking>> = listOf(commandLine, embedded)
     val formatting: List<Engine<Formatting>> = listOf(commandLine, embedded)
     val parsing: List<Engine<Parsing>> = listOf(commandLine, embedded)
     val bundleBuilding: List<Engine<BundleBuilding>> = listOf(commandLine, embedded)
-    val wasmBuilding: List<Engine<WasmBuilding>> = listOf(commandLine)
-    val partialEvaluation: List<Engine<PartialEvaluation>> = listOf(commandLine)
+    val wasmBuilding: List<Engine<WasmBuilding>> = listOf(commandLine, opaServer)
+    val partialEvaluation: List<Engine<PartialEvaluation>> = listOf(commandLine, opaServer)
 }

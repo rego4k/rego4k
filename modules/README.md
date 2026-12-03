@@ -204,6 +204,11 @@ rego4k.opa                  `Toolchain`, `Opa`, `OpaException`, and `WasmModules
 rego4k.opa.commandline      `Opa.cli()` and `CommandLineOpa`: each capability with one `opa` command in a temporary directory
 ```
 
+[`opa/server`](opa/server/README.md): the capabilities of OPA's REST API, through an http4k `HttpHandler`.
+```text
+rego4k.opa.server           `OpaServer`, `BundleActivation`, `PolicyApiActivation` and `OpaHttp`: the Query, Data, Compile and Policy APIs
+```
+
 [`opa/embedded`](opa/embedded/README.md): the `Toolchain` with rego4k in the process.
 ```text
 rego4k.opa.embedded         `Toolchain.embedded(rego)` and `EmbeddedToolchain`: evaluation, checking, formatting, parsing and bundle building

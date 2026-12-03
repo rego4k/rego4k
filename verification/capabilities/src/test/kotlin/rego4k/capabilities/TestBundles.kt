@@ -20,6 +20,8 @@ object TestBundles {
             conflict := 2 if input.conflict
 
             traced if trace("hi")
+
+            division := 1 / 0
         """.trimIndent() + "\n",
         "data.json" to """{"users": ["alice", "bob"]}""",
     )

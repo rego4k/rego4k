@@ -5,6 +5,9 @@ plugins { id("library") }
 dependencies {
     testImplementation(project(":opa-command-line"))
     testImplementation(project(":opa-embedded"))
+    testImplementation(project(":opa-server"))
+    testImplementation(project(":server-policies"))
+    testImplementation(libs.http4k.client.okhttp)
     testImplementation(project(":builtins-stdlib-pure"))
     testImplementation(project(":builtins-yaml"))
 }
