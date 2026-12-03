@@ -1520,6 +1520,47 @@ OPA's order depends on these names. Thus the support rules of a module are compa
 A file lists the cases that are different, with the reasons. The test fails if a case that is not in the list is
 different, and if a case in the list is the same.
 
+## The API that users call
+
+A person designs this API (see "Humans design the API" in `site/content/pages/verification.md`). On 2026-12-03, the
+owner asked for less ceremony in the examples. The branch `api-sugar` is a proposal for the owner to review. Each
+addition is a function, not a new type:
+
+| Before | After | Where |
+|---|---|---|
+| `Rego(Builtins.stdlib)` | `Rego.standard()` | `rego4k.engines`, `rego4k-builtins-stdlib-pure` |
+| `Rego(Builtins.stdlib, cache = c)` | `Rego.standard(cache = c)` | the same |
+| `rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(File(dir, "authz.rego").readText())))` | `rego.compile(Path.of("policies"))` | `rego4k`, core |
+| `rego.compile(mapOf(RegoFileName("a.rego") to RegoFile(source)))` | `rego.compile(RegoFileName("a.rego") to RegoFile(source))` | `rego4k`, core |
+| `Jackson.toValue(Jackson.parse(body))` | `Jackson.parseValue(body)` | `rego4k.http4k` |
+| `Obj.of("user" to Obj.of("roles" to Arr(listOf(Str("viewer")))))` | `Value.of(mapOf("user" to mapOf("roles" to listOf("viewer"))))` | `rego4k.values`, core |
+| `policy.eval(q, input)?.let { Jackson.fromValue(it) }` | `policy.eval(q, input)?.toKotlin()` | `rego4k.values`, core |
+| `Bundle.read(File("bundle.tar.gz").inputStream())` | `Bundle.read(Path.of("bundle.tar.gz"))` (this function was there before) | `rego4k-bundles-core` |
+
+- `Rego.standard()` gives a new engine at each call (owner's decision). It is in the package `rego4k.engines`,
+  because the package rules do not let a builtin use the engine.
+- `Rego.compile(vararg paths: Path)` reads each `.rego` file below a directory, in order. The name of a module is its
+  path, as `opa eval -d` names it. It takes `Path`, as `Bundle.read` and `PolicyFiles.read` do. It does not take a `File`.
+- `Rego.compile(vararg Pair<RegoFileName, RegoFile>)` keeps the two types. A pair of two strings is shorter, but a
+  call can exchange the name and the source, and the owner decided against that.
+- `Value.of` takes a `Value`, `null`, a `Boolean`, a number, a `String`, a `Map`, a `Set` or another `Iterable`.
+  Other data gives an `IllegalArgumentException`. `Value.toKotlin()` gives a `BigDecimal` for a number.
+
+These are not in the proposal:
+- A builder for the engine, for example `Rego { builtins = stdlib + yaml }`. The named arguments of `Rego(...)`
+  already show each choice, and a builder is a second way to do the same thing.
+- A builder for objects, for example `obj { "user" to "alice" }`. It must hide `kotlin.to`, and `Value.of(mapOf(...))`
+  reads as well.
+- An infix form of a decision, for example `policy["data.authz.allow"] allows input`, or `invoke` on a prepared
+  query. `policy.allowed(query, input)` and `prepare(query).allowed(input)` are already one call. `invoke` cannot show
+  if it gives `allowed` or the value.
+- Typed getters, for example `evalAs<List<String>>(...)`. They need an unchecked cast.
+- `allowed` and `eval` with `Any?` as the input. A typing error then becomes a conversion at run time.
+- An overload of `RegoTests.junit` with `Path`, and a way to read keys from files for signing. The examples still use
+  `File` there.
+- `Prepared.eval` gives the solutions, but `Policy.eval` gives the value. The names do not agree. A change breaks the
+  API, so the owner must decide.
+
 ## Backlog
 
 The work that is planned, in order. "Ideas to specify" in `site/content/pages/project.md` has the ideas that need a specification first.
