@@ -80,7 +80,7 @@ class DemoTest {
         driver.findElement(By.id("example-auditor")).click()
         driver.findElement(By.id("open-debugger")).click()
         assertEquals("Debugger - rego4k demo", driver.title)
-        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
+        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
         assertTrue(driver.findElement(By.cssSelector("link[rel=icon]")).getAttribute("href")!!.startsWith("data:image/svg+xml;base64,"))
         assertEquals(1, driver.findElements(By.cssSelector("#navigation .home svg")).size)
         val files = driver.findElements(By.cssSelector("#explorer li.file")).map { it.text }
@@ -186,7 +186,7 @@ class DemoTest {
         driver.get("/")
         driver.findElement(By.linkText("OpenAPI")).click()
         assertEquals("OpenAPI - rego4k demo", driver.title)
-        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
+        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
         assertEquals(listOf("/openapi.json", "/debugger/openapi.json"), driver.findElements(By.cssSelector(".json a")).map { it.text })
         val operations = driver.findElements(By.cssSelector(".operations a")).map { it.text }
         assertTrue(operations.containsAll(listOf("POST /v1/data/{path}", "POST /v1/signed/data/{path}", "POST /api/format"))) { operations.toString() }

@@ -84,7 +84,7 @@ private fun HEAD.common(title: String) {
     style { unsafe { +STYLESHEET } }
 }
 
-/** The navigation at the top of each page. */
+/** The navigation at the top of each page: the pages of the demo, then the site and the code of rego4k on the right. */
 private fun FlowContent.navigation() {
     nav {
         id = "navigation"
@@ -95,6 +95,8 @@ private fun FlowContent.navigation() {
         a("/") { +"Policies" }
         a("/debugger/") { +"Debugger" }
         a("/openapi") { +"OpenAPI" }
+        a("https://rego4k.dev", classes = "outside") { +"rego4k.dev" }
+        a("https://github.com/rego4k/rego4k") { +"GitHub" }
     }
 }
 
