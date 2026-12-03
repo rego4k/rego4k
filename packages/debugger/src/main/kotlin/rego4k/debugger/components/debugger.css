@@ -91,7 +91,12 @@ html, body { height: 100%; }
 main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
 main > * { min-height: 0; overflow: auto; }
 main.editing { grid-template-columns: 200px minmax(0, 1fr); }
-@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } #debugger { height: auto; } main > * { overflow: visible; } }
+/* A narrow window stacks the parts, and each part still scrolls in its own box, so the page does not grow. */
+@media (max-width: 900px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
+  main.editing { grid-template-rows: auto minmax(0, 1fr); }
+  main > nav { max-height: 120px; }
+}
 
 input, textarea { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
 
