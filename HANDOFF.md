@@ -1207,24 +1207,24 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     that the hot functions keep their tail calls (see "Deep evaluations").
   - Before (until 2026-12-02), `Evaluator.tracing` (now `Evaluation`) was null without a tracer, and each hook examined it. A first A/B
     gave a cost of 3% (1.032 and 1.028; 757 cases, 2 passes, at a load of 2.2).
-  - The A/Bs of 2026-12-02 after the change (HotSpot, each third case, 757 cases, 2 passes, two workers interleaved)
-    could not resolve a cost of 1% to 3%. Other builds gave a load of 10 to 40, and 1 GB to 5 GB of free memory.
-    The table gives the geometric mean of the ratio B/A for each pass. "nochecks" is `main` with the checks of
-    `tracing` removed by hand, as a reference without hooks.
+  - The A/B of the change on a quiet machine (2026-12-03): A is `e2e21a56` (the parent), B is `1abced8d` (the
+    subclass). Each ran `benchJvmHotspot --every=3 --passes=2` (757 cases) on the same prepared cases, in the order B,
+    A, B, A. The load was 0.8 to 1.6, and 6 GB of memory was free (7 GB available) during all four runs. The table
+    gives the geometric mean of the ratio of the medians, and the number of cases that were faster in the second run.
 
-    | A | B | pass 1 | pass 2 |
+    | first run | second run | geometric mean | cases faster |
     |---|---|---|---|
-    | `main` | `main` (the noise) | 1.002 | 1.082 |
-    | `main` | nochecks | 0.993 | 0.982 |
-    | `main` | the subclass | 1.041 | 0.959 |
-    | `main` | the subclass (again) | 0.951 | 1.100 |
-    | nochecks | the subclass | 1.017 | 0.975 |
-    | `main` | the subclass (2026-12-03, load 7 to 15) | 0.959 | 0.983 |
-    | `main` | `main` (2026-12-03, load 8 to 15) | 1.063 | 0.754 |
+    | A1 | B1 | 0.997 | 431 of 757 |
+    | A2 | B2 | 0.962 | 653 of 757 |
+    | A1 | B2 | 0.983 | 548 of 757 |
+    | A2 | B1 | 0.976 | 565 of 757 |
+    | A1 | A2 (the noise) | 1.022 | 193 of 757 |
+    | B1 | B2 (the noise) | 0.986 | 510 of 757 |
 
-    In the third A/B of the subclass, 572 of the 757 cases were faster with the subclass in the first pass. But the
-    A/A runs of one commit differed by up to 25%, and the canary of the driver changed by a factor of 12. Thus these
-    runs cannot show the cost, or its removal. Run the A/B again on a machine with a low load. `-XX:+PrintInlining` shows that HotSpot inlines `Evaluator.evalExpr`, `evalBodyNode`, `unified`, `read` and
+    All four ratios B/A are less than 1 (0.962 to 0.997). The two runs of one commit differ by 1.4% to 2.2%. Thus the
+    subclass is not slower, and it is possibly 1% to 3% faster. This agrees with the cost of 3% of the checks before.
+    The earlier A/Bs (2026-12-02 and 2026-12-03) ran at a load of 7 to 40, and their A/A runs differed by up to 25%.
+    `-XX:+PrintInlining` shows that HotSpot inlines `Evaluator.evalExpr`, `evalBodyNode`, `unified`, `read` and
     `ruleValue` with no check of the class (`inline (hot)`, with no type guard).
   - No change of the evaluation: `OpaConformanceTest.traced` runs the whole suite with a `TraceChecker`. The depth is
     0 at the end of each query. If an exception goes out of a node, `Tracing.node` sets the depth back, because a caller
