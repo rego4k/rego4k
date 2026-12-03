@@ -11,6 +11,16 @@ default:
 demo port="8181":
     ./gradlew :server-demo:run -Pport={{port}}
 
+# Build the image of the demo for Heroku, with Docker. Run it with `docker run --rm -p 8181:8181 rego4k-demo`.
+demo-image tag="rego4k-demo":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ./gradlew :server-demo:installDist
+    # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
+    build="modules/server/demo/build"
+    if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
+    docker build --file modules/server/demo/Dockerfile --tag {{tag}} "$build/install/rego4k-demo"
+
 # Start the debugger with its example policy on a free port, and open it in the browser.
 demo-debugger:
     ./gradlew :server-debugger:runExample
