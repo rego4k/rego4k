@@ -1,9 +1,7 @@
 /* The styles of the debugger, after sources.css. */
 * { box-sizing: border-box; }
 
-/* The page of a host keeps its own font and colours: the debugger styles only its own box. The default frame, where
-   the debugger is the whole page, gives its body the class debugger. */
-body.debugger { margin: 0; background: var(--bg); }
+/* The page of a host keeps its own font and colours: the debugger styles only its own box. */
 .debugger-signals {
   background: var(--bg);
   color: var(--text);

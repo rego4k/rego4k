@@ -26,7 +26,7 @@ val server = DecisionServer(
   first. If a description is not there, the page fails with the status of the description.
 - The page is behind the authentication filter of the server, as the descriptions are.
 - The links to the JSON are relative, so the page also works below a `Mount`.
-- `DocsFrame` writes the document around the page, for example the navigation of a host application, as `DebuggerFrame`
+- `DocsFrame` writes the document around the page, for example the navigation of a host application, as `PageFrame`
   does for the debugger. `DocsFrame.DEFAULT` is a page with only the descriptions.
 
 ## Why a page of our own

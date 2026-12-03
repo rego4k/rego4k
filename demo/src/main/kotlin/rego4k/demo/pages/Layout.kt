@@ -18,7 +18,7 @@ import kotlinx.html.stream.createHTML
 import kotlinx.html.style
 import kotlinx.html.title
 import kotlinx.html.unsafe
-import rego4k.debugger.components.DebuggerFrame
+import rego4k.debugger.components.PageFrame
 import rego4k.debugger.components.sourceStyles
 import rego4k.demo.files.DemoFiles
 import rego4k.optins.Rego4kVolatile
@@ -26,7 +26,7 @@ import rego4k.server.docs.pages.DocsFrame
 import java.util.Base64
 
 // The layout of each page of the demo: the navigation at the top, and the content below it. The debugger has the same
-// navigation (see DEBUGGER_FRAME), and so has the page of the OpenAPI descriptions (see DOCS_FRAME).
+// navigation (see PAGE_FRAME), and so has the page of the OpenAPI descriptions (see DOCS_FRAME).
 
 /**
  * A page of the demo with the [title], the [classes] of its `body` and the [content]. The page has the Datastar client
@@ -49,16 +49,16 @@ internal fun document(title: String, classes: String, content: MAIN.() -> Unit):
     }
 }
 
-/** The frame of the debugger of the demo: the navigation of the demo above the debugger. */
-val DEBUGGER_FRAME = DebuggerFrame { debugger ->
+/** The frame of the pages of the components, for example the debugger: the navigation of the demo above the page. */
+val PAGE_FRAME = PageFrame { page ->
     lang = "en"
     head {
-        common("Debugger")
-        debugger.head(this)
+        common(page.title)
+        page.head(this)
     }
     body(classes = "window") {
         navigation()
-        main { debugger.content(this) }
+        main { page.content(this) }
     }
 }
 

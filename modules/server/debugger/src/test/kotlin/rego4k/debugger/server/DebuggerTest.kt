@@ -147,7 +147,7 @@ class DebuggerTest {
     fun `the server serves the page with the signals, Datastar 1_0_5 and the OpenAPI description`() {
         val page = debugger(Request(GET, "/"))
         assertEquals(OK, page.status)
-        assertTrue(page.bodyString().contains("<title>rego4k debugger</title>"))
+        assertTrue(page.bodyString().contains("<title>Debugger - rego4k</title>"))
         assertTrue(page.bodyString().contains("data-signals="))
         val datastar = debugger(Request(GET, "/datastar.js"))
         assertEquals(OK, datastar.status)

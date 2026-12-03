@@ -8,8 +8,8 @@ import kotlinx.html.stream.createHTML
 import kotlinx.html.unsafe
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.DebuggerComponents
-import rego4k.debugger.components.DebuggerElements
-import rego4k.debugger.components.DebuggerFrame
+import rego4k.debugger.components.PageElements
+import rego4k.debugger.components.PageFrame
 import rego4k.debugger.components.Part
 import rego4k.debugger.components.Parts
 import rego4k.debugger.components.errors
@@ -31,11 +31,12 @@ import rego4k.optins.Rego4kVolatile
     private val components: DebuggerComponents,
     private val colours: Colours,
     private val catalog: BundleCatalog?,
-    private val frame: DebuggerFrame,
+    private val frame: PageFrame,
 ) {
     /** The whole page in the [state]. */
     fun document(state: PageState): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
-        val elements = DebuggerElements(
+        val elements = PageElements(
+            title = "Debugger",
             head = {
                 script(type = "module", src = "datastar.js") {}
                 script(type = "module", src = "colours.js") {}

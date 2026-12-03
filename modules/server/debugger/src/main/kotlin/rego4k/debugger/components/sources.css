@@ -50,6 +50,9 @@
   }
 }
 
+/* The default frame of a page (PageFrame.DEFAULT), where the page is the whole document, gives its body the class alone. */
+body.alone { margin: 0; background: var(--bg); }
+
 .tok-keyword { color: var(--tok-keyword); }
 .tok-string { color: var(--tok-string); }
 .tok-number { color: var(--tok-number); }

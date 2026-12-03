@@ -25,7 +25,7 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.caches.RegoCache
-import rego4k.debugger.components.DebuggerFrame
+import rego4k.debugger.components.PageFrame
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.server.DecisionServer
 import rego4k.server.bundles.HostedBundles
@@ -70,7 +70,7 @@ class DebuggerModuleTest {
         assertEquals("/debugger/", redirect.header("Location"))
         val page = handler(get("/debugger/"))
         assertEquals(OK, page.status)
-        assertTrue(page.bodyString().contains("<title>rego4k debugger</title>"))
+        assertTrue(page.bodyString().contains("<title>Debugger - rego4k</title>"))
         assertTrue(handler(get("/debugger/datastar.js")).bodyString().startsWith("// Datastar v1.0.5"))
         val data = handler(Request(POST, "/v1/data/authz/allow").header("Authorization", "Bearer alice").body("""{"input": {}}"""))
         assertEquals("""{"result":true}""", data.bodyString())
@@ -103,7 +103,7 @@ class DebuggerModuleTest {
     @Test
     fun `the frame of the application is around the debugger`(@TempDir dir: Path) {
         val bundles = HostedBundles(Rego(Builtins.stdlib, cache = RegoCache()), { Bundle.read(dir) })
-        val frame = DebuggerFrame { debugger ->
+        val frame = PageFrame { debugger ->
             head { title("Policies"); debugger.head(this) }
             body { nav { +"Home" }; main { debugger.content(this) } }
         }

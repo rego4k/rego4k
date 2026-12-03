@@ -34,7 +34,7 @@ import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.catalogs.CatalogBundle
-import rego4k.debugger.components.DebuggerFrame
+import rego4k.debugger.components.PageFrame
 import rego4k.debugger.server.Debugger
 import rego4k.debugger.signals.SourceFile
 import rego4k.server.mounts.Mount
@@ -59,7 +59,7 @@ class HostApplicationTest {
     }
 
     /** The frame of the host: a navigation, breadcrumbs, and the debugger in the main element. */
-    private val frame = DebuggerFrame { debugger ->
+    private val frame = PageFrame { debugger ->
         head {
             title("Host: policies")
             style { unsafe { +"nav { background: navy; }" } }

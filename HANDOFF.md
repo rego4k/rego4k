@@ -383,8 +383,8 @@ The modules are:
   `debugger`): the debugger below a path, with the `Rego` of the hosted bundles and `ServerCatalog` as its catalog.
   The page sends each action to a relative path (`api/edit`), so the URL of the page must end with `/`.
   `DatastarWebDriver` does not resolve a relative URL, so `DebuggerModuleTest` resolves it as a browser does.
-  - A host application gives the debugger its `BundleCatalog`, a `DebuggerFrame` (its page around the debugger: the
-    frame calls `head` and `content` of `DebuggerElements`), and a path with `Mount`. The signals are on a `div` in the
+  - A host application gives the debugger its `BundleCatalog`, a `PageFrame` (its page around the debugger: the
+    frame calls `head` and `content` of `PageElements`), and a path with `Mount`. The signals are on a `div` in the
     content, and each action patches only elements inside it. `HostApplicationTest` tests this below a deep prefix.
 - `modules/server/all` (`rego4k-server-all`): `main` runs all the modules, with OPA's builtins and the principal
   `rego4k-server`/`unauthenticated`, and reloads each bundle each 30 s. `--without=<module>` turns a module off.

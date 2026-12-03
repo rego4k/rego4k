@@ -283,7 +283,7 @@ rego4k.server.signing       `SignedDecisions`: the module with the signed decisi
 rego4k.debugger             `main`: it starts the debugger with the builtins of OPA and a `RegoCache`
 ├── server                  `Debugger`: the actions of the page, with typed lenses, OpenAPI and the Datastar client
 ├── pages                   `Pages`: the page from the signals and a replay, as models of its parts
-├── components              `DebuggerComponents` and `DefaultComponents`: the HTML of each part, and the `DebuggerFrame` around them
+├── components              `DebuggerComponents` and `DefaultComponents`: the HTML of each part, and the `PageFrame` around them
 ├── colours                 `Colours`: the tokens and the parse errors of the Rego and the JSON in the editors
 ├── models                  The typed models of the parts of the page, with their actions and fields
 ├── inputs                  `exampleInputs`: the example inputs of the files, from the test rules and the example files

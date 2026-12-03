@@ -12,6 +12,6 @@ class StylesheetTest {
             .map { File("src/main/kotlin/rego4k/debugger/components/$it").readText().replace(Regex("""/\*[\s\S]*?\*/"""), "") }
             .flatMap { css -> Regex("""([^{}]+)\{""").findAll(css).map { it.groupValues[1].trim() } }
             .filter { Regex("""(^|[\s,>])body\b""").containsMatchIn(it) }
-        assertEquals(listOf("body.debugger", "html, body"), selectors)
+        assertEquals(listOf("html, body", "body.alone"), selectors)
     }
 }

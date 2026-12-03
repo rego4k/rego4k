@@ -26,7 +26,7 @@ import org.http4k.routing.routes
 import rego4k.Rego
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.DebuggerComponents
-import rego4k.debugger.components.DebuggerFrame
+import rego4k.debugger.components.PageFrame
 import rego4k.debugger.components.Part
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.components.DefaultComponents
@@ -67,13 +67,13 @@ import rego4k.debugger.signals.writeSignals
  * time. The [components] render the page (see [DebuggerComponents]). The [catalog] gives the bundles of the application
  * that the page can open, for example the bundles of a decision server. Without a catalog, the page shows no bundles.
  * The [frame] writes the document around the debugger, for example the navigation of a host application (see
- * [DebuggerFrame]).
+ * [PageFrame]).
  */
 class Debugger(
     rego: Rego,
     components: DebuggerComponents = DefaultComponents(),
     catalog: BundleCatalog? = null,
-    frame: DebuggerFrame = DebuggerFrame.DEFAULT,
+    frame: PageFrame = PageFrame.DEFAULT,
 ) : HttpHandler {
     private val requests = Requests(rego, catalog)
     private val pages = Pages(components, Colours(rego), catalog, frame)

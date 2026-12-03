@@ -61,7 +61,7 @@ below `/admin/policies/opa`, and the debugger below `/admin/policies/debug` insi
 ```kotlin
 val bundles = HostedBundles(rego, { Bundle.read(Path.of("bundle")) })
 val opa = DecisionServer(Filter.NoOp, listOf(OpaApi.module(bundles)))
-val debugger = Debugger(rego, catalog = myCatalog, frame = DebuggerFrame { debugger ->
+val debugger = Debugger(rego, catalog = myCatalog, frame = PageFrame { debugger ->
     head { title("Admin: policies"); link(rel = "stylesheet", href = "/assets/admin.css"); debugger.head(this) }
     body {
         nav { a("/admin") { +"Admin" } }
@@ -80,7 +80,7 @@ val application = adminLogin.then(
 
 - `myCatalog` is a `BundleCatalog` of the application: its bundles, with their modules, data files and example inputs.
   `ServerCatalog` of `rego4k-server-debugger` is the catalog of a `HostedBundles`.
-- `DebuggerFrame` writes the page around the debugger. Each action of the debugger patches only its own elements, so
+- `PageFrame` writes the page around the debugger. Each action of the debugger patches only its own elements, so
   the navigation and the breadcrumbs stay. See the [README of the debugger](debugger/README.md#put-it-in-your-application).
 - `Mount` removes the prefix from each request. The modules and the debugger use no absolute URLs and no global state.
 

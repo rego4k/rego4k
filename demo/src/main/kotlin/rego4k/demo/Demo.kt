@@ -10,7 +10,7 @@ import org.http4k.routing.orElse
 import org.http4k.routing.routes
 import rego4k.demo.bundles.DemoBundles
 import rego4k.demo.files.DemoFiles
-import rego4k.demo.pages.DEBUGGER_FRAME
+import rego4k.demo.pages.PAGE_FRAME
 import rego4k.demo.pages.DOCS_FRAME
 import rego4k.demo.pages.PolicyPages
 import rego4k.server.DecisionServer
@@ -44,7 +44,7 @@ class Demo : HttpHandler {
             ApiDocs.module(listOf("/openapi.json", "/debugger/openapi.json"), frame = DOCS_FRAME),
             OpaApi.module(bundles),
             SignedDecisions.module(bundles, SigningKey("rego4k-demo", Key(key("demo.key"), SignatureAlgorithm.ES256), key("demo-chain.pem"))),
-            DebuggerModule.module(bundles, "/debugger", DEBUGGER_FRAME),
+            DebuggerModule.module(bundles, "/debugger", PAGE_FRAME),
         ),
     )
 

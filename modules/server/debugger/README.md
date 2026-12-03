@@ -37,7 +37,7 @@ Debugger(rego).asServer(SunHttp(8181)).start()
 Most applications have more than Rego, and want the debugger on one of their own pages. Give the debugger three things:
 
 - a `BundleCatalog`: your bundles, with their modules, data files and example inputs;
-- a `DebuggerFrame`: your page around the debugger, with your navigation, breadcrumbs and stylesheets;
+- a `PageFrame`: your page around the debugger, with your navigation, breadcrumbs and stylesheets;
 - a path: `Mount` of [`rego4k-server-core`](../core/README.md) serves the debugger below any path that you choose.
 
 This host application shows the debugger at `/admin/policies/debug/`, inside its own admin layout, behind its own login:
@@ -52,7 +52,7 @@ val catalog = object : BundleCatalog {
     )
 }
 
-val frame = DebuggerFrame { debugger ->
+val frame = PageFrame { debugger ->
     head {
         title("Admin: policies")
         link(rel = "stylesheet", href = "/assets/admin.css")
@@ -75,7 +75,9 @@ val application = routes(
 The frame must call `debugger.head` in the `head` and `debugger.content` in the `body`. The head adds the Datastar
 client, the script that colours the editors, and the styles of the debugger. The content is one `div`. Each action of
 the page patches only elements inside it, so your navigation and breadcrumbs never change. Without a frame, the
-debugger uses `DebuggerFrame.DEFAULT`, a page with only the debugger.
+debugger uses `PageFrame.DEFAULT`, a page with only the debugger. `debugger.title` is the name of the page, `Debugger`,
+for the `title` of your document. A `PageFrame` is not only for the debugger: other pages of the components can use the
+same frame.
 
 The debugger fills the height of its box, and the page itself does not scroll: each column of the debugger scrolls in
 its own box, so the toolbar stays in view while you step. Give the element around `debugger.content` a height, for
@@ -137,7 +139,7 @@ To put the debugger in the navigation of your application, give the module a fra
 
 ### Your own look
 
-`DebuggerFrame` changes the page around the debugger. `DebuggerComponents` changes the debugger itself. It has one
+`PageFrame` changes the page around the debugger. `DebuggerComponents` changes the debugger itself. It has one
 kotlinx.html function for each part of the page, and each part gets a typed model. `DefaultComponents` is the look of
 the screenshot. A subclass can change one part:
 
