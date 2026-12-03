@@ -6,6 +6,7 @@ plugins { id("library") }
 dependencies {
     implementation(project(":cli-opa"))
     implementation(project(":cli-decision-signing"))
+    implementation(project(":cli-shaking"))
     implementation(project(":builtins-stdlib-pure"))
     implementation(project(":builtins-stdlib-provided"))
     implementation(project(":builtins-stdlib-impure"))

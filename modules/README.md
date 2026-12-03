@@ -254,6 +254,11 @@ rego4k.cli.decisionsigning  `decisionSigningCommands(rego)`: `sign-decision`, `v
 └── keys                    `SigningKeyFlags` and `TrustFlags`: the flags of a signing key and of a trust, which commands share
 ```
 
+[`cli/shaking`](cli/shaking/README.md): the command of tree shaking.
+```text
+rego4k.cli.shaking          `shakingCommands(rego)`: `shake`, with its dry run as text and as JSON, and `--wasm` with `opa build`
+```
+
 [`cli/full`](cli/full/README.md): `rego4k`, the command line with the commands of each module of `cli`, in one jar.
 ```text
 rego4k.cli.full             `main`: the commands of each module of `cli`, with OPA's builtins

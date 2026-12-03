@@ -61,7 +61,7 @@ rego4k does not have stops, and does not get another result. The flags are:
   `--explain`, `-f` (`--format`), `--ignore`, `-m`, `-p`, `-s`, `--sort`, `-t`, `--threshold`, `--timeout`,
   `--v0-compatible`, `--var-values` and `-w`. `-b` with more than one path is also an error: rego4k reads one bundle.
 - `build`: each flag of `opa build` except `-b`, `-o` and `-r`. `-O` is OPA's optimization by partial evaluation. It is
-  not the tree shaking of rego4k (`Bundle.shake`), so `rego4k build` rejects it. `-t wasm` and `-t plan` need a compiler
+  not the tree shaking of rego4k (`rego4k shake`), so `rego4k build` rejects it. `-t wasm` and `-t plan` need a compiler
   that rego4k does not have, and the signing flags need `rego4k-bundles-signing`.
 
 The other commands of `opa`, for example `run` and `bench`, are unknown commands, with the exit code 1.

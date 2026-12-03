@@ -2,7 +2,8 @@
 
 `rego4k-cli-full` is the command `rego4k`: the commands of each module in `modules/cli`, with OPA's builtins
 (`Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`). Today these are the commands of
-[`rego4k-cli-opa`](../opa/README.md) and [`rego4k-cli-decision-signing`](../decision-signing/README.md).
+[`rego4k-cli-opa`](../opa/README.md), [`rego4k-cli-decision-signing`](../decision-signing/README.md) and
+[`rego4k-cli-shaking`](../shaking/README.md).
 
 ## Run it
 
@@ -32,6 +33,7 @@ because they would not be valid for the new jar.
 
 - [`rego4k-cli-opa`](../opa/README.md): the commands of `opa`.
 - [`rego4k-cli-decision-signing`](../decision-signing/README.md): the commands of signed decisions.
+- [`rego4k-cli-shaking`](../shaking/README.md): the command of tree shaking.
 - `rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-provided`, `rego4k-builtins-stdlib-impure` and
   `rego4k-builtins-yaml`: OPA's builtins. A command line cannot know the builtins that a policy needs, so it has all
   of them.
