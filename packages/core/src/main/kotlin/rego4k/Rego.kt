@@ -17,6 +17,7 @@ import rego4k.evaluator.Evaluator
 import rego4k.evaluator.QueryResult
 import rego4k.evaluator.rules.RuleIndexes
 import rego4k.evaluator.tracers.Tracer
+import rego4k.evaluator.tracers.TracingEvaluator
 import rego4k.parser.grammar.RegoParser
 import rego4k.types.Type
 import rego4k.values.Obj
@@ -254,12 +255,11 @@ class Rego(
             ): QueryResult {
                 cached?.used()
                 val context = BuiltinContext(builtins, timestamp, localZone, runtime, impureCalls)
-                return Evaluator(compiled, builtins, data, ruleIndexes, tracer).query(
-                    query,
-                    input,
-                    context,
-                    strictBuiltinErrors
-                )
+                // Each branch calls `query` on its own class. If the branches gave one `Evaluator`, the JVM would load
+                // `TracingEvaluator` to verify this function. Then the JIT compiler must examine the class of the
+                // evaluator at each step of the trace (see `Evaluator`).
+                if (tracer == null) return Evaluator(compiled, builtins, data, ruleIndexes).query(query, input, context, strictBuiltinErrors)
+                return TracingEvaluator(compiled, builtins, data, ruleIndexes, tracer).query(query, input, context, strictBuiltinErrors)
             }
         }
     }

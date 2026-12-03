@@ -8,7 +8,6 @@ import rego4k.evaluator.Evaluator
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.RuleEvaluation
-import rego4k.evaluator.evalBodyNode
 import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.evalList
 import rego4k.evaluator.evalTerm
@@ -55,7 +54,7 @@ private suspend fun Evaluator.evalPartialRules(node: RuleNode, prefix: List<Valu
     val rules = ruleIndexes.nodeRules(node)
     val builder = PartialDocBuilder(prefix, isSet = rules.all { it.rule.kind == RuleKind.MULTI && it.ref.isEmpty() })
     val candidates = candidates(node, null, ctx).candidates
-    if (tracing != null) traceIndex(tracing, node, prefix, candidates)
+    ruleIndex(node, prefix, candidates)
     for (r in candidates.map { rules[it.group] }) {
         val env = Env()
         unifyKeys(r, keys, 0, ctx, env) {
@@ -63,11 +62,11 @@ private suspend fun Evaluator.evalPartialRules(node: RuleNode, prefix: List<Valu
                 evalList(r.ref, ctx, env) { path ->
                     if (r.rule.kind == RuleKind.MULTI) evalTerm(r.branch.head.key!!, ctx, env) {
                         builder.add(path, it)
-                        tracing?.ruleMember(r.branch.location, prefix + path, it)
+                        ruleMember(r.branch.location, prefix, path, it)
                         true
                     } else evalTerm(r.branch.head.value ?: Scalar(Bool.TRUE), ctx, env) {
                         builder.put(path, it)
-                        tracing?.ruleValue(r.branch.location, prefix + path, it)
+                        ruleValue(r.branch.location, prefix, path, it)
                         true
                     }
                 }

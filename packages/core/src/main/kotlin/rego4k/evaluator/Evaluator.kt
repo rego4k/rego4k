@@ -1,19 +1,23 @@
 package rego4k.evaluator
 
+import rego4k.ast.Body
+import rego4k.ast.Expr
+import rego4k.ast.sources.Location
+import rego4k.ast.terms.Call
+import rego4k.ast.terms.Term
 import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.Builtins
 import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.compiled.RuleNode
-import rego4k.errors.RegoException
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.QueryState
 import rego4k.evaluator.rules.RuleIndexes
+import rego4k.evaluator.rules.indexes.Candidate
 import rego4k.trampolines.Trampoline
 import rego4k.evaluator.tracers.NodeKind
-import rego4k.evaluator.tracers.Tracer
-import rego4k.evaluator.tracers.Tracing
+import rego4k.evaluator.tracers.TracingEvaluator
 import rego4k.values.Value
 import java.util.IdentityHashMap
 
@@ -80,21 +84,18 @@ internal fun interface ValueContinuation<in V> {
  * # on an empty stack. When it returns, its caller continues, in a loop of the coroutine library.
  * ```
  *
- * A [Tracer] gets each step of the evaluation (see [rego4k.evaluator.tracers.TraceEvent]). Without a tracer, [tracing]
- * is null, and each place that makes an event only examines it. A traced step runs in a function of its own, so that
- * the functions without a tracer keep their tail calls.
+ * The open members of this class are the steps that a trace shows. Here they only evaluate, or they do nothing.
+ * [TracingEvaluator] overrides them, and gives each step to a tracer (see [rego4k.evaluator.tracers.TraceEvent]).
+ * `Rego` chooses the class one time for each query. Thus the evaluation without a tracer has no checks for the trace.
+ * If the JVM did not load [TracingEvaluator], the JIT compiler calls these members with no checks of the class.
  */
-class Evaluator internal constructor(
+open class Evaluator internal constructor(
     internal val policy: CompiledPolicy,
     internal val builtins: Builtins,
     internal val baseData: Value,
     /** The rule indexes of the [policy]. All the evaluators of a policy share them. */
     internal val ruleIndexes: RuleIndexes,
-    tracer: Tracer?,
 ) {
-    /** The trace of the evaluation, or null if it has no [Tracer]. See [Tracing]. */
-    internal val tracing = tracer?.let(::Tracing)
-
     internal val root: RuleNode get() = policy.root
 
     /** The memo for [rego4k.evaluator.documents.appearsInData]. It does not depend on a [Ctx], so the evaluator keeps it for all queries. */
@@ -111,7 +112,7 @@ class Evaluator internal constructor(
      * # The solutions are {x: 1}, {x: 2} and {x: 2}. The result is [{x: 1}, {x: 2}, {x: 2}].
      * ```
      */
-    fun query(query: CompiledQuery, input: Value?, context: BuiltinContext, strict: Boolean): QueryResult {
+    open fun query(query: CompiledQuery, input: Value?, context: BuiltinContext, strict: Boolean): QueryResult {
         val state = QueryState(strict, context)
         val ctx = Ctx(
             input = input,
@@ -121,19 +122,45 @@ class Evaluator internal constructor(
         )
         val env = Env()
         val results = ArrayList<Map<String, Value>>()
-        try {
-            Trampoline.run {
-                evalBodyNode(NodeKind.QUERY, null, query.body, ctx, env) {
-                    val row = LinkedHashMap<String, Value>()
-                    for (v in query.resultVars) env[v]?.let { row[v] = it }
-                    results += row
-                    true
-                }
+        Trampoline.run {
+            evalBodyNode(NodeKind.QUERY, null, query.body, ctx, env) {
+                val row = LinkedHashMap<String, Value>()
+                for (v in query.resultVars) env[v]?.let { row[v] = it }
+                results += row
+                true
             }
-        } catch (e: RegoException) {
-            tracing?.error(e)
-            throw e
         }
         return QueryResult(results, context.provided, state.calledImpureBuiltin)
     }
+
+    /** Evaluates one expression. If it has `with` modifiers, the expression runs in a child context. See [applyWiths]. */
+    internal open suspend fun evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
+        if (e.with.isNotEmpty()) return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalExprKind(e, c, env, k) }
+        return evalExprKind(e, ctx, env, k)
+    }
+
+    /** Evaluates a nested [body] at [location]: the body of a query, a rule, a function, a comprehension or `every`. */
+    internal open suspend fun evalBodyNode(node: NodeKind, location: Location?, body: Body, ctx: Ctx, env: Env, k: Continuation): Boolean =
+        evalBody(body, 0, ctx, env, k)
+
+    /** The continuation of the unification [eq] (`=` or `:=`) in [env], which then calls [k]. */
+    internal open fun unified(eq: Call, env: Env, k: Continuation): Continuation = k
+
+    /**
+     * The continuation of each value of a ref at [location], which then calls [k]. The ref has the head var [root]
+     * and the [path]. The [base] is the value of [root] if it is a local var, or null for `input` and `data`.
+     */
+    internal open fun read(location: Location?, root: String, base: Value?, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): ValueContinuation<Value> = k
+
+    /** The [candidates] that the rule index of the rules of [node] at the data path [prefix] keeps. */
+    internal open fun ruleIndex(node: RuleNode, prefix: List<Value>, candidates: List<Candidate>) {}
+
+    /** The [candidates] that the rule index of the function [node] at the data path [path] keeps. */
+    internal open fun functionIndex(node: RuleNode, path: List<String>, candidates: List<Candidate>) {}
+
+    /** The rule at [location] gives the [value] at the data path [prefix] and then [path]. */
+    internal open fun ruleValue(location: Location?, prefix: List<Value>, path: List<Value>, value: Value) {}
+
+    /** The rule at [location] gives the [member] of the set at the data path [prefix] and then [path]. */
+    internal open fun ruleMember(location: Location?, prefix: List<Value>, path: List<Value>, member: Value) {}
 }

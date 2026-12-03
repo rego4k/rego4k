@@ -1038,19 +1038,22 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `LongInputsTest` runs these cases on a stack of 512 KB: a chain of 10000 rules from its start, 10000 rule reads in a
     rule body and in a query, a chain of 10000 functions, and chains of 10000 rules through `every`, comprehensions,
     partial sets and `not`. OPA 1.23.0 gives the same results.
-- **The tracer** (`evaluator/tracers/`): a `Tracer` gets each step as a `TraceEvent`. `Tracing` holds the tracer and the
-  depth of one evaluation.
+- **The tracer** (`evaluator/tracers/`): a `Tracer` gets each step as a `TraceEvent`. `TracingEvaluator` makes the
+  events. `Tracing` holds the tracer and the depth of one evaluation.
   - Events: the ports of the nodes (`Enter`, `Exit`, `Redo`, `Fail`, the box model of a Prolog debugger and of OPA's
     trace; as in OPA, only a node with no solution has a `Fail`), `Unify`, `Read` (with the exact path, and the value of a local var as its `base`), `RuleValue`,
     `RuleMember`, `Index` and `Error`. `Index` gives the rules and `else` branches that OPA's rule index keeps and the
-    ones that it skips, at each lookup of the index (`traceIndex` in `rules/Candidates.kt`). The nodes are the query, rule and function bodies, expressions, `not`, `with`, the body
+    ones that it skips, at each lookup of the index (`TracingEvaluator.traceIndex`). The nodes are the query, rule and function bodies, expressions, `not`, `with`, the body
     of `every` for each element, and comprehension bodies. `TracerTest` has golden traces (`tracers/traces/`).
-  - A small cost without a tracer: `Evaluator.tracing` is null, and each hook only examines it. A traced step runs in a
-    function of its own (`traceExpr`, `evalBodyNode`, `traceReads`, `Tracing.unifies`), so that the hot functions
-    keep their tail calls (see "Deep evaluations"). An interleaved A/B on 2026-12-02 compared the commit before the
-    tracer with the commit after it (both with the first three fixes of "Fix (2026-12-02)"; each third case, 757 cases,
-    2 passes, at a load of 2.2 and with 5.4 GB of free memory): the tracer makes rego4k 3% slower (1.032 and 1.028 for
-    the two passes; 589 of the 757 cases were slower).
+  - No checks without a tracer: the open members of `Evaluator` are the steps that a trace shows (`evalExpr`,
+    `evalBodyNode`, `unified`, `read`, `ruleIndex`, `functionIndex`, `ruleValue`, `ruleMember`). In `Evaluator` they
+    only evaluate, or do nothing. `TracingEvaluator` overrides them. `Rego` makes a `TracingEvaluator` only for a query
+    with a tracer. If the JVM did not load `TracingEvaluator`, the JIT compiler binds each call with no check of the
+    class (class hierarchy analysis), and inlines the empty members. `Rego` calls `query` on each class in its own
+    branch, so that the verifier does not load `TracingEvaluator`. A traced step runs in a function of its own, so
+    that the hot functions keep their tail calls (see "Deep evaluations").
+  - Before (until 2026-12-02), `Evaluator.tracing` was null without a tracer, and each hook examined it. A first A/B
+    gave a cost of 3% (1.032 and 1.028; 757 cases, 2 passes, at a load of 2.2).
   - No change of the evaluation: `OpaConformanceTest.traced` runs the whole suite with a `TraceChecker`. The depth is
     0 at the end of each query. If an exception goes out of a node, `Tracing.node` sets the depth back, because a caller
     can catch it (a lazy `with` value). The key of a read that is a ref (`data.roles[input.user]`) is evaluated again,

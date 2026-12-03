@@ -17,9 +17,6 @@ import rego4k.evaluator.rules.hasValueRules
 import rego4k.evaluator.rules.partialValue
 import rego4k.ast.RuleKind
 import rego4k.ast.sources.Location
-import rego4k.evaluator.constantValue
-import rego4k.evaluator.tracers.TraceEvent
-import rego4k.evaluator.tracers.Tracing
 import rego4k.trampolines.checkpoint
 
 // Refs: a walk along the path of a ref, in a value, in the input, or in the data document.
@@ -39,7 +36,7 @@ internal suspend fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueCon
     val head = ref.head
     if (head is Var) {
         val bound = env[head.name]
-        if (bound != null) return walkPath(bound, ref.path, 0, ctx, env, if (tracing == null) k else traceReads(tracing, ref.location, head.name, bound, ref.path, ctx, env, k), false)
+        if (bound != null) return walkPath(bound, ref.path, 0, ctx, env, read(ref.location, head.name, bound, ref.path, ctx, env, k), false)
         return evalRootRef(ref.location, head.name, ref.path, ctx, env, k)
     }
     return evalTerm(head, ctx, env) { walkPath(it, ref.path, 0, ctx, env, k, false) }
@@ -47,52 +44,12 @@ internal suspend fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueCon
 
 /**
  * Evaluates a ref at [location] whose head is the unbound var [root]: `input` or `data`. If the context has lazy
- * `with` values of [root], the read meets them first (see [evalLazyRootRef]). With a tracer, each value is a read of
- * the trace (see [traceReads]).
+ * `with` values of [root], the read meets them first (see [evalLazyRootRef]). Each value goes through [Evaluator.read].
  */
 internal suspend fun Evaluator.evalRootRef(location: Location?, root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
-    val read = if (tracing == null) k else traceReads(tracing, location, root, null, path, ctx, env, k)
-    if (ctx.lazyOverrides.any { it.root == root }) return evalLazyRootRef(root, path, ctx, env, read)
-    return readRootRef(root, path, ctx, env, read)
-}
-
-/**
- * A continuation that gives the [TraceEvent.Read] of each value of a ref, and then calls [k]. The ref has the head var
- * [root] and the [path]. The [base] is the value of [root] if it is a local var, or null for `input` and `data`.
- */
-private fun Evaluator.traceReads(tracing: Tracing, location: Location?, root: String, base: Value?, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>) =
-    ValueContinuation<Value> { value ->
-        tracing.read(location, root, base, readKeys(tracing, path, ctx, env), value)
-        k(value)
-    }
-
-/**
- * The keys of the ref [path] at a read, for the trace. At the read, each var of the path is bound. A key that is a
- * ref into `input` or `data` with known keys is evaluated again, with no events. It gives the same value again,
- * because a ref with known keys reads one value, and the values of rules are cached. The keys end before any other key.
- *
- * ```rego
- * input.users[i].name        # ["users", 1, "name"] at the read with i = 1
- * data.roles[input.user]     # ["roles", "bob"] with input.user = "bob"
- * ```
- */
-private suspend fun Evaluator.readKeys(tracing: Tracing, path: List<Term>, ctx: Ctx, env: Env): List<Value> {
-    val keys = ArrayList<Value>(path.size)
-    for (p in path) {
-        keys += constantValue(p, env) ?: (if (isDocumentRef(p, env)) tracing.muted { firstValue(p, ctx, env) } else null) ?: break
-    }
-    return keys
-}
-
-/** True if [t] is a ref into `input` or `data` whose keys are known. */
-private fun isDocumentRef(t: Term, env: Env) =
-    t is Ref && t.headVar?.name.let { it == "input" || it == "data" } && t.path.all { constantValue(it, env) != null }
-
-/** The first value of [t], or null if it is undefined. */
-private suspend fun Evaluator.firstValue(t: Term, ctx: Ctx, env: Env): Value? {
-    var first: Value? = null
-    evalTerm(t, ctx, env) { first = it; false }
-    return first
+    val each = read(location, root, null, path, ctx, env, k)
+    if (ctx.lazyOverrides.any { it.root == root }) return evalLazyRootRef(root, path, ctx, env, each)
+    return readRootRef(root, path, ctx, env, each)
 }
 
 /**

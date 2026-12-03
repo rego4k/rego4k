@@ -13,7 +13,6 @@ import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.rules.evaluateOnce
 import rego4k.evaluator.rules.candidates
-import rego4k.evaluator.rules.traceIndex
 import rego4k.evaluator.contexts.RuleEvaluation
 import rego4k.ast.sources.Location
 import rego4k.evaluator.tracers.NodeKind
@@ -177,7 +176,7 @@ internal suspend fun Evaluator.callUserFunction(path: List<String>, node: RuleNo
     ctx.ruleValues[evaluation]?.let { return k(it) }
     return evaluateOnce(evaluation, ctx, { "function data.${path.joinToString(".")}" }) {
         val lookup = candidates(node, args, ctx)
-        if (tracing != null) traceIndex(tracing, node, path.map(::Str), lookup.candidates)
+        functionIndex(node, path, lookup.candidates)
         val rules = lookup.candidates.map { it.branches }
         val stopAtFirst = lookup.earlyExit
         var first: Value? = null

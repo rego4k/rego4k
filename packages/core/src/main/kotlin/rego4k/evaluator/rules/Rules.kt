@@ -11,7 +11,6 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.trampolines.checkpoint
 import rego4k.evaluator.contexts.RuleEvaluation
-import rego4k.evaluator.evalBodyNode
 import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.evalTerm
 import rego4k.parser.body
@@ -47,7 +46,7 @@ internal suspend fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Va
     if (evaluation in ctx.ruleValues) return ctx.ruleValues[evaluation]?.let { k(it) } ?: true
     return evaluateOnce(evaluation, ctx, { "rule ${ruleName(prefix)}" }) {
         val lookup = candidates(node, null, ctx)
-        if (tracing != null) traceIndex(tracing, node, prefix, lookup.candidates)
+        ruleIndex(node, prefix, lookup.candidates)
         val rules = lookup.candidates.map { it.branches }
         val stopAtFirst = lookup.earlyExit
         var first: Value? = null
@@ -57,7 +56,7 @@ internal suspend fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Va
                 if (first == null) {
                     first = v
                     ctx.ruleValues.put(evaluation, v)
-                    tracing?.ruleValue(branches.first().location, prefix, v)
+                    ruleValue(branches.first().location, prefix, emptyList(), v)
                     checkpoint()
                     more = k(v)
                 } else if (first != v) {
@@ -72,7 +71,7 @@ internal suspend fun Evaluator.evalCompleteRules(node: RuleNode, prefix: List<Va
                 evalTerm(d.rule.head.value!!, ctx, Env()) { v ->
                     first = v
                     ctx.ruleValues.put(evaluation, v)
-                    tracing?.ruleValue(d.rule.location, prefix, v)
+                    ruleValue(d.rule.location, prefix, emptyList(), v)
                     more = k(v)
                     false
                 }

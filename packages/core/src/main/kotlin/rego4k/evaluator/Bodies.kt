@@ -10,8 +10,6 @@ import rego4k.trampolines.checkpoint
 import rego4k.evaluator.documents.forEachKeyValue
 import rego4k.ast.sources.Location
 import rego4k.evaluator.tracers.NodeKind
-import rego4k.evaluator.tracers.Tracing
-import rego4k.evaluator.tracers.withText
 import rego4k.parser.body
 
 // Bodies and expressions: the order of evaluation, `not`, `some ... in`, `every`, blocks, `and` and `or`.
@@ -31,38 +29,6 @@ internal suspend fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, 
     checkpoint()
     if (i == body.size) return k()
     return evalExpr(body[i], ctx, env) { evalBody(body, i + 1, ctx, env, k) }
-}
-
-/** Evaluates one expression. If it has `with` modifiers, the expression runs in a child context. See [applyWiths]. */
-internal suspend fun Evaluator.evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    if (tracing != null) return traceExpr(tracing, e, ctx, env, k)
-    if (e.with.isNotEmpty()) return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalExprKind(e, c, env, k) }
-    return evalExprKind(e, ctx, env, k)
-}
-
-/**
- * [evalExpr] with a tracer: the expression is a node of the trace, of the kind [NodeKind.NOT] for a `not` expression
- * and [NodeKind.EXPR] for other expressions. If it has `with` modifiers, the evaluation in the context of the
- * modifiers is a [NodeKind.WITH] node in it.
- */
-private suspend fun Evaluator.traceExpr(tracing: Tracing, e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean =
-    traceLocation(e).let { location ->
-        tracing.node(if (e.kind is Not) NodeKind.NOT else NodeKind.EXPR, location, env, k) { exit ->
-            if (e.with.isEmpty()) evalExprKind(e, ctx, env, exit)
-            else applyWiths(e.with, 0, ctx, ctx, env) { c -> tracing.node(NodeKind.WITH, location, env, exit) { kk -> evalExprKind(e, c, env, kk) } }
-        }
-    }
-
-/** The location of [e] for the trace. If the compiler made the expression, the text is the text of its term (see [withText]). */
-private fun traceLocation(e: Expr): Location? = (e.kind as? TermExpr)?.let { e.location.withText(it.term) } ?: e.location
-
-/**
- * Evaluates a nested [body]: the body of a query, a rule, a function, a comprehension or `every`. With a tracer, the
- * body is a [node] of the trace at [location].
- */
-internal suspend fun Evaluator.evalBodyNode(node: NodeKind, location: Location?, body: Body, ctx: Ctx, env: Env, k: Continuation): Boolean {
-    if (tracing == null) return evalBody(body, 0, ctx, env, k)
-    return tracing.node(node, location, env, k) { exit -> evalBody(body, 0, ctx, env, exit) }
 }
 
 /**
@@ -171,7 +137,7 @@ internal suspend fun Evaluator.evalEvery(every: Every, location: Location?, ctx:
 internal suspend fun Evaluator.evalTermExpr(t: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (t is Call) {
         when (t.opName) {
-            "eq", "assign" -> return unify(t.args[0], t.args[1], ctx, env, if (tracing == null) k else tracing.unifies(t.location.withText(t), env, k))
+            "eq", "assign" -> return unify(t.args[0], t.args[1], ctx, env, unified(t, env, k))
         }
         val arity = arityOf(t.opName)
         if (arity != null && t.args.size == arity + 1) {
