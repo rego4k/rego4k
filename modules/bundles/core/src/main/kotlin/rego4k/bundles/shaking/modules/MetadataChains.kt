@@ -54,7 +54,7 @@ import rego4k.optins.Rego4kVolatile
 private fun Rule.callsMetadataChain() = terms().any { it is Call && it.opName == "rego.metadata.chain" }
 
 /** The path of the rule in its package, up to the first key that is not a string: `a.b[x]` gives `["a", "b"]`. */
-private fun Rule.groundPath(): List<String> =
+@Rego4kVolatile fun Rule.groundPath(): List<String> =
     listOf((head.ref.head as Var).name) + head.ref.path.map { ((it as? Scalar)?.value as? Str)?.value }.takeWhile { it != null }.requireNoNulls()
 
 private fun List<String>.startsWith(prefix: List<String>) = size >= prefix.size && subList(0, prefix.size) == prefix

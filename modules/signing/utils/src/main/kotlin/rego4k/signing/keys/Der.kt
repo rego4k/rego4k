@@ -23,7 +23,8 @@ import rego4k.optins.Rego4kVolatile
 
     fun read(bytes: ByteArray): Element = readAll(bytes).single()
 
-    private fun readAll(bytes: ByteArray): List<Element> {
+    /** The DER values in [bytes], one after the other. */
+    fun readAll(bytes: ByteArray): List<Element> {
         val out = mutableListOf<Element>()
         var i = 0
         while (i < bytes.size) {

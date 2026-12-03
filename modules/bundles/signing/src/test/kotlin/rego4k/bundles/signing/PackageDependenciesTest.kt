@@ -18,6 +18,7 @@ class PackageDependenciesTest {
      * - `bundles.gojson`: `GoStruct`, to read `.signatures.json` and the JWT payload as OPA reads them into Go structs.
      * - `bundles.files`: `isRootFile`, to find `.signatures.json` at the root of the bundle, as OPA does.
      * - `signing`: the module `rego4k-signing-utils`, with the JWS, the signature algorithms, the PEM keys and the canonical JSON.
+     * - `optins`: `Rego4kVolatile` marks the volatile parts of the module.
      */
     @Test
     fun `the module uses only these packages of rego4k`() {
@@ -27,7 +28,7 @@ class PackageDependenciesTest {
                     resideInAnyPackage(
                         "rego4k.bundles.signing..", "rego4k", "rego4k.values..", "rego4k.encodings..",
                         "rego4k.bundles", "rego4k.bundles.archives..", "rego4k.bundles.errors..", "rego4k.bundles.gojson..", "rego4k.bundles.files..",
-                        "rego4k.signing..",
+                        "rego4k.signing..", "rego4k.optins..",
                     ),
                 ),
             )

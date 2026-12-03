@@ -13,6 +13,7 @@ import java.security.spec.MGF1ParameterSpec
 import java.security.spec.PSSParameterSpec
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The JWS algorithms that OPA supports for bundle signatures. Decision signing uses them too. Each one uses the JDK:
@@ -38,7 +39,7 @@ enum class SignatureAlgorithm(private val bits: Int, private val family: Char, p
             initSign(checkSize(Pem.privateKey(key), "failed to sign payload with $name"))
             update(data)
             val bytes = sign()
-            if (family == 'E' && encoding == SignatureEncoding.JWS) derToRaw(bytes) else bytes
+            if (family == 'E' && encoding == SignatureEncoding.JWS) jwsSignature(bytes) else bytes
         }
     }
 
@@ -50,7 +51,7 @@ enum class SignatureAlgorithm(private val bits: Int, private val family: Char, p
     fun verify(key: String, data: ByteArray, signature: ByteArray, encoding: SignatureEncoding): Boolean = when (family) {
         'H' -> MessageDigest.isEqual(hmac(key, data), signature)
         'E' -> when (encoding) {
-            SignatureEncoding.JWS -> signature.size == 2 * ecSize && jdkVerify(key, data, rawToDer(signature))
+            SignatureEncoding.JWS -> signature.size == 2 * ecSize && jdkVerify(key, data, derSignature(signature))
             SignatureEncoding.DER -> jdkVerify(key, data, signature)
         }
         else -> jdkVerify(key, data, signature)
@@ -85,13 +86,13 @@ enum class SignatureAlgorithm(private val bits: Int, private val family: Char, p
         return key
     }
 
-    /** The JWS form of an ECDSA signature: `r` and `s`, each with [ecSize] bytes. */
-    private fun derToRaw(der: ByteArray): ByteArray =
+    /** The JWS form of the DER ECDSA signature [der] of this algorithm: `r` and `s`, each with [ecSize] bytes. */
+    @Rego4kVolatile fun jwsSignature(der: ByteArray): ByteArray =
         Der.read(der).children().map { fixed(BigInteger(1, it.content).toByteArray()) }.reduce { r, s -> r + s }
 
-    /** The DER form of an ECDSA signature: a SEQUENCE of the INTEGERs `r` and `s`. */
-    private fun rawToDer(raw: ByteArray): ByteArray {
-        val (r, s) = listOf(raw.copyOfRange(0, ecSize), raw.copyOfRange(ecSize, raw.size)).map { BigInteger(1, it).toByteArray() }
+    /** The DER form of the JWS ECDSA signature [jws] of this algorithm: a SEQUENCE of the INTEGERs `r` and `s`. */
+    @Rego4kVolatile fun derSignature(jws: ByteArray): ByteArray {
+        val (r, s) = listOf(jws.copyOfRange(0, ecSize), jws.copyOfRange(ecSize, jws.size)).map { BigInteger(1, it).toByteArray() }
         return Der.sequence(Der.encode(Der.INTEGER, r), Der.encode(Der.INTEGER, s))
     }
 

@@ -74,8 +74,11 @@ import rego4k.optins.Rego4kVolatile
 
     private fun hasRulesBelow(node: RuleNode): Boolean = node.rules.isNotEmpty() || node.children.values.any { hasRulesBelow(it) }
 
-    /** The rules that [path] depends on (see [reach]). */
-    private fun rulesOf(path: List<String>): Sequence<CompiledRule> = sequence {
+    /**
+     * The rules that [path] depends on directly (see [reach]): the rules at each node from the root to [path], and all
+     * the rules below [path]. It does not follow the refs of the rules.
+     */
+    fun rulesOf(path: List<String>): Sequence<CompiledRule> = sequence {
         var node = root
         for (name in path) {
             yieldAll(node.rules)

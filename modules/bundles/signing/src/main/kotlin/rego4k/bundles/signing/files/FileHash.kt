@@ -5,6 +5,7 @@ import rego4k.bundles.errors.BundleException
 import rego4k.encodings.JsonReader
 import rego4k.signing.encodings.CanonicalJson
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The digest of a file of a bundle, as OPA computes it for a signature.
@@ -17,15 +18,20 @@ import rego4k.values.*
  * ```
  * A YAML file needs the `yaml.unmarshal` builtin in [rego].
  */
+@OptIn(Rego4kVolatile::class)
 fun fileDigest(path: String, content: ByteArray, algorithm: HashAlgorithm, rego: Rego): ByteArray {
-    val bytes = if (isStructured(path)) CanonicalJson.write(parse(path, String(content), rego)).toByteArray() else content
+    val bytes = if (isStructuredFile(path)) CanonicalJson.write(parse(path, String(content), rego)).toByteArray() else content
     return algorithm.digest().digest(bytes)
 }
 
 /** The hex form of a digest, with lowercase digits. */
 fun ByteArray.hex(): String = joinToString("") { "%02x".format(it) }
 
-private fun isStructured(path: String) = path.substringAfterLast('/') in setOf("data.json", "data.yaml", "data.yml", ".manifest")
+/**
+ * True if OPA hashes the file at [path] in its canonical JSON form: `data.json`, `data.yaml`, `data.yml` or `.manifest`
+ * in any directory. Else OPA hashes the bytes of the file.
+ */
+@Rego4kVolatile fun isStructuredFile(path: String): Boolean = path.substringAfterLast('/') in setOf("data.json", "data.yaml", "data.yml", ".manifest")
 
 private fun parse(path: String, text: String, rego: Rego): Value = try {
     if (path.endsWith(".yaml") || path.endsWith(".yml")) {

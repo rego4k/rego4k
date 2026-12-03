@@ -51,4 +51,14 @@ class SignatureAlgorithmTest {
         assertFalse(SignatureAlgorithm.ES256.verify(public, data, der, SignatureEncoding.JWS))
         assertFalse(SignatureAlgorithm.ES256.verify(public, data, jws, SignatureEncoding.DER))
     }
+
+    @Test
+    fun `the JWS form and the DER form of an ECDSA signature convert to each other`() {
+        val (private, public) = keys(SignatureAlgorithm.ES384)
+        val der = SignatureAlgorithm.ES384.sign(private, data, SignatureEncoding.DER)
+        val jws = SignatureAlgorithm.ES384.jwsSignature(der)
+        assertEquals(96, jws.size)
+        assertTrue(SignatureAlgorithm.ES384.verify(public, data, jws, SignatureEncoding.JWS))
+        assertTrue(SignatureAlgorithm.ES384.verify(public, data, SignatureAlgorithm.ES384.derSignature(jws), SignatureEncoding.DER))
+    }
 }

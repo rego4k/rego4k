@@ -3,9 +3,7 @@ package rego4k.bundles.shaking.modules
 import rego4k.RegoFile
 import rego4k.ast.Import
 import rego4k.ast.Module
-import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
-import rego4k.values.Str
 import rego4k.ast.sources.Span
 import rego4k.ast.traversals.terms
 import rego4k.optins.Rego4kVolatile
@@ -29,7 +27,7 @@ import rego4k.optins.Rego4kVolatile
     val rules = module.rules.filter { it.span in kept }
     if (rules.isEmpty() && !keepPackage) return null
     val names = rules.flatMap { rule -> rule.terms().filterIsInstance<Var>().map { it.name } }.toSet()
-    val imports = module.imports.filter { it.changesLanguage() || it.name() in names }
+    val imports = module.imports.filter { it.changesLanguage() || it.name in names }
     val blocks = MetadataBlocksInBodies(source, module, kept)
     val parts = listOf(source.substring(0, module.packageSpan!!.end)) +
         listOfNotNull(imports.joinToString("\n") { source.substring(it.span!!) }.ifEmpty { null }) +
@@ -39,11 +37,8 @@ import rego4k.optins.Rego4kVolatile
 
 private fun String.substring(span: Span) = substring(span.start, span.end)
 
-/** `import future.keywords...` and `import rego.v1` change the language of the module. */
-private fun Import.changesLanguage() = (path.head as? Var)?.name in setOf("future", "rego")
-
-/** The name that the module uses for the import: the alias, or the last part of the path. */
-private fun Import.name(): String? = alias ?: ((path.path.lastOrNull() as? Scalar)?.value as? Str)?.value ?: (path.head as? Var)?.name
+/** True for `import future.keywords...` and `import rego.v1`: they change the language of the module. */
+@Rego4kVolatile fun Import.changesLanguage(): Boolean = (path.head as? Var)?.name in setOf("future", "rego")
 
 /**
  * The start of the line of the first comment above the statement at [start], or [start] if there is none.
