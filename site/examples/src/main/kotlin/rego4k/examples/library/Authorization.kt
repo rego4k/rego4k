@@ -12,8 +12,8 @@ import rego4k.values.Value
 data class Answer(val allowed: Boolean, val reasons: Any?)
 
 /**
- * The authorization of a service that asked an OPA sidecar before. It compiles the policies one time, when the service
- * starts, and asks them about each request.
+ * The authorization of a service that called an OPA sidecar before. It compiles the policies one time, when the service
+ * starts, and evaluates them for each request.
  */
 class Authorization {
     // example library-compile

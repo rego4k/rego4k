@@ -4,8 +4,8 @@ This guide puts rego4k in a JVM service that calls OPA today, for example an OPA
 the same policies in its own process. The policies, the input and the results stay the same: rego4k passes all 2538
 cases of OPA's v1 conformance suite (OPA v1.23.0).
 
-Each block of Kotlin on this page is a part of a complete program in [`site/examples`](site/examples/src/main/kotlin/rego4k/examples/library), and the test
-`LibraryGuideTest` runs it.
+Each block of Kotlin on this page is a part of a complete program in
+[`site/examples`](site/examples/src/main/kotlin/rego4k/examples/library), and the test `LibraryGuideTest` runs it.
 
 ## Add the dependencies
 
