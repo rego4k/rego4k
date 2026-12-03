@@ -21,9 +21,10 @@ cases:
   query: "not 2 = \"p\""
   want_error_code: rego_type_error
   want_error: "match error"
+# The query has one expression, so OPA's `rego` package gives a solution with the value false and no bindings.
 - note: "types/equal in a query is not unification"
   query: "1 == \"a\""
-  want_result: []
+  want_result: [{}]
 - note: "types/equal in a rule is unification"
   modules:
   - |

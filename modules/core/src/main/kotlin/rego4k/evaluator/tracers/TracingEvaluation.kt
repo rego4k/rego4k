@@ -36,7 +36,6 @@ import rego4k.evaluator.rules.RuleIndexes
 import rego4k.evaluator.rules.candidates
 import rego4k.evaluator.rules.indexes.Lookup
 import rego4k.evaluator.rules.indexes.OpaRewrites
-import rego4k.evaluator.arityOf
 import rego4k.evaluator.rules.unifyKeys
 import rego4k.evaluator.succeeds
 import rego4k.evaluator.unifyItems
@@ -85,30 +84,12 @@ import rego4k.optins.Rego4kVolatile
             throw e
         }
 
-    /**
-     * The query of the evaluation is a query of the trace with the id 0. As in OPA, it has no [Op.FAIL].
-     *
-     * As OPA's `rego` package does, a query of one expression captures the value of the expression in a var (see
-     * `QueryCaptures`). Thus a value `false` is a solution in OPA's trace. The evaluator of rego4k gives no result for
-     * it, as OPA's `topdown` package: the traced evaluation does not give that solution to [k].
-     */
+    /** The query of the evaluation is a query of the trace with the id 0. As in OPA, it has no [Op.FAIL]. */
     override suspend fun evalQueryBody(body: Body, ctx: Ctx, env: Env, k: Continuation): Boolean {
-        val captured = if (body.size == 1) captured(body[0]) else body
-        val traced = opa(captured, module = false)
-        return tracing.query(TraceNode.Query(traced, false), module = false, early = false, rule = false, env, Continuation { if (env[CAPTURE.name] == Bool.FALSE) true else k() }) { exit ->
+        val traced = opa(body, module = false)
+        return tracing.query(TraceNode.Query(traced, false), module = false, early = false, rule = false, env, k) { exit ->
             evalBody(traced, 0, ctx, env, exit)
         }
-    }
-
-    /** [e] with a var that captures its value, as OPA's `rewriteQueryToCaptureValue`, if it needs one. */
-    private fun captured(e: Expr): Body {
-        val t = (e.kind as? TermExpr)?.term ?: return listOf(e)
-        val term = when {
-            t !is Call -> Call(Ref(Var("eq"), emptyList()), listOf(t, CAPTURE))
-            t.opName != "eq" && t.opName != "assign" && arityOf(t.opName) == t.args.size -> t.copy(args = t.args + CAPTURE)
-            else -> t
-        }
-        return listOf(e.copy(kind = TermExpr(term)))
     }
 
     /**
@@ -340,7 +321,6 @@ private fun generator(e: Expr, every: Every, local: Var): Expr {
 }
 
 /** The var that captures the value of a query of one expression (see [TracingEvaluation.evalQueryBody]). */
-private val CAPTURE = Var("\$_capture")
 
 /** [t] with the value of a var that has one, as OPA's `bindings.apply`. */
 private fun applied(t: Term, env: Env): Term = if (t is Var) env[t.name]?.let(::Scalar) ?: t else t

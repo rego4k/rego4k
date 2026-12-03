@@ -34,7 +34,6 @@ The engines that need the opa binary use `OPA_BIN` or `.bench-tools/opa`. Withou
 
 | Case | Engines | Reason |
 |---|---|---|
-| One expression with the value `false` | `rego4k server`, `rego4k embedded` | A query with one expression, for example `1 == 2`, has no solution in rego4k. OPA's `rego` package captures the value of the expression, and gives one solution with no bindings. |
 | A strict builtin error in a query | `opa server` | OPA's Query API ignores the parameter `strict-builtin-errors`. The command line and rego4k obey it. |
 | The explanation of a document | `rego4k embedded` | The explanation shows the query of rego4k, `__result__ = data.authz.traced`. OPA shows `data.authz.traced = _`. |
 

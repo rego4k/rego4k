@@ -39,7 +39,7 @@ class ProvidedParameterTest {
         val body = """{"query": "t := time.now_ns(); c := time.clock([t, \"Local\"]); r := opa.runtime()"}"""
         val response = json("/v1/query?provided=true", body) as Obj
         assertEquals(ProvidedJson.write(ProvidedValues(TestServers.timestamp, ZoneData.version, bundles.rego.localZone, bundles.rego.runtime)), response["provided"])
-        assertEquals(JsonReader.parse("""{"provided": {}}"""), json("/v1/query?provided=true", """{"query": "false"}"""))
+        assertEquals(JsonReader.parse("""{"provided": {}, "result": [{}]}"""), json("/v1/query?provided=true", """{"query": "false"}"""))
     }
 
     @Test

@@ -72,16 +72,12 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
     }
 
     /**
-     * Resolves the names of the query, and reorders it for safety. An error of this stage comes after the errors of the
-     * stages of OPA, so the result holds it. Without checks, a captured false gives a result in OPA's `rego` package. The
-     * evaluator gives none, as OPA's `topdown` package and its conformance suite do. Thus it evaluates such a query
-     * without captures.
+     * Resolves the names of the query with its captures (see [QueryCaptures]), and reorders it for safety. An error of
+     * this stage comes after the errors of the stages of OPA, so the result holds it. As in OPA's `rego` package, a
+     * query with one expression and no iteration has no check: a captured `false` gives a solution.
      */
-    private fun resolve(): Result<Body> {
-        val evaluated = if (captures.checks(body)) captures.captured(body) else body
-        return runCatching {
-            Resolver(emptyMap(), arity, names, { path -> alwaysDefined(policy.root.find(path)?.rules.orEmpty().map { it.rule }) }).resolveQuery(evaluated)
-        }
+    private fun resolve(): Result<Body> = runCatching {
+        Resolver(emptyMap(), arity, names, { path -> alwaysDefined(policy.root.find(path)?.rules.orEmpty().map { it.rule }) }).resolveQuery(captures.captured(body))
     }
 
     /** Examines each call of an unknown function, or with the wrong number of arguments (`checks/FunctionCalls.kt`). */

@@ -95,6 +95,8 @@ interface Rego {
 
         /**
          * Runs [query]. Returns one map of variable bindings for each solution.
+         * As in OPA's `rego` package, a query with one expression and no iteration has a solution if the value of the
+         * expression is `false`: `1 == 2` gives one solution with no bindings. Use [eval] to get the value.
          * If [strictBuiltinErrors] is true, an error in a builtin stops the query. If it is false, the call is undefined.
          * The [tracer] gets each step of the evaluation. See [Tracer].
          */

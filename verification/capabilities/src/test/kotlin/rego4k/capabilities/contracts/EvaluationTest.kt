@@ -5,7 +5,6 @@ import rego4k.capabilities.Case
 import rego4k.capabilities.Engines
 import rego4k.capabilities.Engines.EMBEDDED
 import rego4k.capabilities.Engines.OPA_SERVER
-import rego4k.capabilities.Engines.REGO4K_SERVER
 import rego4k.capabilities.Outcome.Errors
 import rego4k.capabilities.Outcome.Result
 import rego4k.capabilities.TestBundles.authz
@@ -40,7 +39,7 @@ class EvaluationTest {
         Case("a query with an input", Result(listOf(mapOf("x" to Str("alice"))))) { it.query(authz, "x := input.user", alice).result },
         Case("a query with no solution", Result(emptyList<Any>())) { it.query(authz, "x := data.nothing").result },
         Case("a solution with no bindings", Result(listOf(emptyMap<String, Any>()))) { it.query(authz, "data.authz.allow", alice).result },
-        Case("one expression with the value false", Result(listOf(emptyMap<String, Any>())), mapOf(EMBEDDED to CAPTURE, REGO4K_SERVER to CAPTURE)) { it.query(authz, "1 == 2").result },
+        Case("one expression with the value false", Result(listOf(emptyMap<String, Any>()))) { it.query(authz, "1 == 2").result },
         Case("two expressions, the first false", Result(emptyList<Any>())) { it.query(authz, "1 == 2; true").result },
         Case("an unsafe var in the query", Errors("1:1: rego_unsafe_var_error: var y is unsafe")) { it.query(authz, "x := y") },
         Case("an unsafe var in a module", Errors("bad/policy.rego:3: rego_unsafe_var_error: var y is unsafe")) { it.query(unsafe, "x := 1") },
@@ -64,7 +63,6 @@ class EvaluationTest {
     )
 
     private companion object {
-        const val CAPTURE = "rego4k does not capture the value of a query with one expression, as OPA's rego package does"
         const val NO_STRICT_QUERY = "OPA's Query API ignores the parameter strict-builtin-errors"
         const val DATA_QUERY = "the explanation of a document shows the query of rego4k: __result__ = data.authz.traced"
     }

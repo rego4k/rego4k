@@ -920,6 +920,8 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
   - Each `Ctx` has its own recursion check. A function mock runs with no mocks, but with the caches of its `with`, as in OPA.
   - A query gives one result for each solution, also for equal bindings. The compiler adds the captures of OPA's `rego`
     package to a query (`compiler/QueryCaptures.kt`), so a `false` value stops the query at the check of its capture.
+    As in the `rego` package, a query with one expression and no iteration has no check: `1 == 2` gives one solution
+    with no bindings.
   - A set term and an object term evaluate their items in OPA's order of terms, not in the order of the source.
   - If base data and rules have the same path, the base data wins. OPA rejects such a policy.
   - Packages and the parents of functions exist as `{}`.
@@ -1269,8 +1271,8 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
    OPA-compatible routes of rego4k's server.
    The contract tests found three differences of rego4k from OPA. Each one is a case for later work:
    - Fixed: the message of a conflict has no values and no locations. OPA 1.23.0 adds them.
-   - A query with one expression, for example `1 == 2`, has no solution in rego4k. OPA's `rego` package gives one
-     solution with no bindings. This is also a difference of rego4k's Query API from OPA's.
+   - Fixed: a query with one expression, for example `1 == 2`, has no solution in rego4k. OPA's `rego` package gives
+     one solution with no bindings. This is also a difference of rego4k's Query API from OPA's.
    - The explanation of `Toolchain.embedded`'s `data` shows the query `__result__ = data.x`. OPA shows `data.x = _`.
 2. **`opa test`**: a runner of the `test_` rules, with OPA's output, and a JUnit 5 bridge. It can be a capability
    `Testing` in `rego4k-opa-core`, with an implementation in `Opa.cli()` and one in `Toolchain.embedded`.

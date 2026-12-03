@@ -24,7 +24,8 @@ import java.util.concurrent.TimeoutException
 /**
  * Evaluates a case in rego4k, with the full OPA library. The engine reads the input and the data with `JsonReader`, and
  * writes each solution with `JsonWriter`, as an application does. Thus the comparison also examines the JSON code of
- * rego4k. If the case is strict, a builtin error stops the query. An exception that is not a [RegoException] is a bug
+ * rego4k. As the engines of OPA do, the engine adds the expression `true` to the end of the query (see [OpaServer]).
+ * If the case is strict, a builtin error stops the query. An exception that is not a [RegoException] is a bug
  * in rego4k. Its outcome is a [Outcome.Failure] with the code `rego4k_crash`.
  *
  * The evaluator does not stop when the thread is interrupted. Thus, if an evaluation takes more than
@@ -50,7 +51,7 @@ class Rego4kEngine : Engine {
 
     private fun evalNow(case: FuzzCase): Outcome = try {
         val policy = rego.compile(case.modules.withIndex().associate { (i, m) -> RegoFileName("m$i.rego") to RegoFile(m) })
-        val rows = policy.query(case.query, case.input?.let(JsonReader::parse), JsonReader.parse(case.data), case.strict).map { row ->
+        val rows = policy.query(case.query + "\ntrue", case.input?.let(JsonReader::parse), JsonReader.parse(case.data), case.strict).map { row ->
             val bindings = Obj(row.filterKeys { !it.startsWith("$") && !it.startsWith("__localq") }.map { (k, v) -> Str(k) to v })
             Json.parse(JsonWriter.write(bindings).toString()).text()
         }

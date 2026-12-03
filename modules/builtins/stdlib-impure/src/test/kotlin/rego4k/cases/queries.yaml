@@ -29,3 +29,37 @@ cases:
   # it: "not keyword cannot be used for rule name".
   query: "not contains(\"a\", n); n = json.unmarshal(\"[1, -0]\")"
   want_result: [{"n": [1, -0]}]
+# OPA's `rego` package does not check the captured value of a query with one expression and no iteration. Thus a
+# value `false` gives one solution with no bindings. OPA's `topdown` package gives no solution.
+- note: "queries/one expression with the value false"
+  query: "1 == 2"
+  want_result: [{}]
+- note: "queries/the term false"
+  query: "false"
+  want_result: [{}]
+- note: "queries/a rule with the value false"
+  modules:
+  - |
+    package p
+    r := false
+  query: "data.p.r"
+  want_result: [{}]
+- note: "queries/a function with the value false"
+  modules:
+  - |
+    package p
+    f(_) := false
+  query: "data.p.f(1)"
+  want_result: [{}]
+- note: "queries/one false expression with a with modifier"
+  query: "1 == 2 with input as 1"
+  want_result: [{}]
+- note: "queries/one false expression that iterates"
+  query: "[1][_] == 2"
+  want_result: []
+- note: "queries/one undefined expression"
+  query: "input.nope"
+  want_result: []
+- note: "queries/one negated expression"
+  query: "not true"
+  want_result: []
