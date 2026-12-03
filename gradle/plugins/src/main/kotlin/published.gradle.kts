@@ -1,6 +1,6 @@
 // The Maven publication of a module in `packages`: `<group>:rego4k-<module>:<version>`, with the POM that Maven
 // Central needs. `gradle.properties` holds the group, the version and the licence. "Publishing" in README.md tells how
-// to publish. The `library` plugin applies this plugin to each module in `packages`.
+// to publish. The `library` plugin applies this plugin to each module in `packages`, and the `bom` plugin to the BOM.
 
 import rego4k.gradle.publishing.readmeSummary
 
@@ -44,6 +44,9 @@ pluginManager.withPlugin("java-library") {
         withJavadocJar()
     }
     publication.configure { from(components["java"]) }
+}
+pluginManager.withPlugin("java-platform") {
+    publication.configure { from(components["javaPlatform"]) }
 }
 
 // The build signs the publications only if it has a key, for example from the environment variable

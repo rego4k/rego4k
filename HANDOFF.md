@@ -110,8 +110,8 @@ change, without the caches. The load average was 9 to 34, because other agents u
 `settings.gradle.kts` finds the Gradle modules. Each directory that has a `build.gradle.kts` is a module. The module has the name of the directory.
 - A module build file holds only dependencies.
 - The convention plugins in `gradle/plugins` supply the plugins, the names and the tasks. The plugins are `library`, and `bench` for the benchmark.
-- `library` applies `published` to each module in `packages`: the Maven publication, the POM and the signing. See
-  "Publishing" in `README.md`.
+- `library` applies `published` to each module in `packages`: the Maven publication, the POM and the signing. The
+  module `packages/bom` (`bom`) is the BOM, with a constraint for each module in `packages`. See "Publishing" in `README.md`.
 - `gradle/libs.versions.toml` holds the versions.
 - The task classes of the convention plugins are in `gradle/plugins/src/main/kotlin/rego4k/gradle`: `checks`,
   `conformance`, `bench`, `fuzz`, `signer` and `publishing`. A script only registers and configures the tasks.

@@ -4,7 +4,8 @@ The modules of the rego4k library. Each directory with a `build.gradle.kts` is o
 `rego4k-<path>`, with `-` between the parts of its path. The modules that check the library (the fuzz gate, the
 benchmark, mutation testing) are in `verification/`, not here. The directories [`builtins`](builtins/README.md),
 [`bundles`](bundles/README.md), [`signing`](signing/README.md) and [`server`](server/README.md) are groups of
-modules. Their READMEs tell why the modules of the group are separate.
+modules. Their READMEs tell why the modules of the group are separate. The module [`bom`](bom/README.md) is a Maven
+BOM. It has no code, and it names the version of each module.
 
 A module depends only on the modules that it needs, so that an application gets only the code and the dependencies
 that it uses.
