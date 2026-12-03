@@ -59,5 +59,5 @@ before re2j compiles a pattern.
 
 ## Dependencies
 
-- [`rego4k-builtins-stdlib-pure`](../stdlib/README.md) (`api`): `Builtins.regex(engine)` and the API of a regex engine.
+- [`rego4k-builtins-stdlib-pure`](../stdlib-pure/README.md) (`api`): `Builtins.regex(engine)` and the API of a regex engine.
 - re2j (`com.google.re2j:re2j`).
