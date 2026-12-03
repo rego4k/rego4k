@@ -20,11 +20,11 @@
 :where(#debugger) h1 { font-size: 16px; margin: 0; }
 :where(#debugger) h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
 
-.query { display: flex; gap: 6px; align-items: center; flex: 1 1 280px; }
+.query { display: flex; gap: 6px; align-items: center; flex: 1 1 280px; min-width: 0; }
 .query .text-editor { flex: 1; }
 .query textarea.text { height: calc(1.4em + 12px); resize: none; }
 .query .text-errors { display: none; }
-.query-text { font-family: var(--mono); font-size: 13px; padding: 4px 6px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.query-text { font-family: var(--mono); font-size: 13px; padding: 4px 6px; min-width: 0; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 4px; }
 :where(#debugger) button { font: inherit; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); cursor: pointer; }

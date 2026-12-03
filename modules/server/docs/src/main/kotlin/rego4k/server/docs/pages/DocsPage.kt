@@ -128,7 +128,7 @@ private val STYLESHEET = """
     .api-docs .operation { border-top: 1px solid #d0d7de; margin-top: 24px; }
     .api-docs .method { display: inline-block; min-width: 56px; font-weight: 600; font-size: 13px; }
     .api-docs .status { font-weight: 600; }
-    .api-docs table { border-collapse: collapse; }
+    .api-docs table { display: block; overflow-x: auto; border-collapse: collapse; }
     .api-docs th, .api-docs td { text-align: left; vertical-align: top; padding: 4px 12px 4px 0; border-bottom: 1px solid #eaeef2; }
     .api-docs .schema { margin: 0; }
 """.trimIndent()

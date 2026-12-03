@@ -12,9 +12,9 @@ html, body { height: 100%; }
 #shaking > header { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--border); }
 #shaking h1 { font-size: 16px; margin: 0; }
 #shaking h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
-#shaking label { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+#shaking label { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
 #shaking input, #shaking select, #shaking button { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); }
-#shaking input { font-family: var(--mono); min-width: 280px; }
+#shaking input { font-family: var(--mono); width: 280px; max-width: 100%; }
 #shaking button { cursor: pointer; }
 #shaking button.shake, #shaking .views button.chosen { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 #shaking .views { display: flex; gap: 4px; }
