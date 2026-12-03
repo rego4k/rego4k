@@ -70,6 +70,10 @@ value class Manifest(val text: String) {
         for ((entrypoint, _) in entries) checkEscapes(entrypoint)
     }
 
+    /** The `entrypoint` of each `wasm` entry, for example `authz/allow`. */
+    val wasmEntrypoints: List<String>
+        get() = read { structs("wasm", "bundle.WasmResolver")?.map { it.string("entrypoint").orEmpty() } }.orEmpty()
+
     /** The `wasm` member of the manifest, or null if it has none. As in OPA, the key can have any case, for example `Wasm`. */
     val wasm: Value? get() = value.entries.lastOrNull { isWasm(it.key) }?.value
 

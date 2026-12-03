@@ -45,6 +45,9 @@ import rego4k.bundles.shaking.modules.shakenSource
  * Give an engine only these builtins, with `Builtins.only`. See [ShakenBundle].
  *
  * If an entrypoint has no rules and no data, this function throws a [BundleException].
+ * If an entrypoint has no rules and the manifest has a `wasm` entry for it, this function also throws a [BundleException].
+ * `opa build -t wasm` writes such a bundle: it removes the rules of each entrypoint, because the wasm module holds them.
+ * Shake the bundle before `opa build -t wasm`, or shake a bundle that has the Rego and the wasm modules.
  * The function compiles the shaken bundle before it returns it. If it does not compile, the function throws a [BundleException].
  *
  * Use the builtins of [rego] for the bundle: the parser needs `yaml.unmarshal` for `# METADATA` blocks,
@@ -62,6 +65,9 @@ fun Bundle.shake(rego: Rego, vararg entrypoints: String, wasm: WasmModules = Was
     val reachability = Reachability(rego.compileModules(parsed.values.toList()).compiled.root)
     for (entrypoint in entrypoints) {
         val path = entrypoint.split('/').filter { it.isNotEmpty() }
+        if (!reachability.hasRules(path) && manifest?.wasmEntrypoints.orEmpty().any { it.split('/').filter(String::isNotEmpty) == path }) {
+            throw BundleException("the bundle has no Rego for the wasm entrypoint $entrypoint. `opa build -t wasm` removes the rules of each entrypoint. Shake the bundle before `opa build -t wasm`")
+        }
         if (!reachability.hasRules(path) && dataFiles.keys.none { it.dataPath.startsWith(path) || path.startsWith(it.dataPath) }) {
             throw BundleException("the bundle has no rules and no data at the entrypoint $entrypoint")
         }

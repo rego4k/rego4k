@@ -2,10 +2,12 @@ package rego4k.bundles.shaking
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.bundles.bundleOf
+import rego4k.bundles.errors.BundleException
 import rego4k.bundles.files.Manifest
 import rego4k.bundles.files.WasmModule
 import rego4k.stdlib.stdlib
@@ -59,6 +61,21 @@ class WasmModulesTest {
     fun `a wasm key in any case is a wasm entry, as in OPA`() {
         val shaken = withWasm("""{"Wasm": [{"entrypoint": "authz/allow", "module": "/policy.wasm"}], "roots": ["authz"]}""").shake(rego, "authz/allow").bundle
         assertEquals("""{"roots":["authz"]}""", shaken.manifest?.text)
+    }
+
+    /** `opa build -t wasm` removes the rules of each entrypoint from the Rego, because the wasm module holds them. */
+    @Test
+    fun `a bundle with no Rego for a wasm entrypoint is an error, because the shaken bundle would not have the decision`() {
+        val built = bundleOf(mapOf(
+            "authz/policy.rego" to "package authz\n\nimport data.authz.allow\n",
+            "data.json" to "{}",
+            ".manifest" to wasmManifest,
+            "/policy.wasm" to "\u0000asm",
+        ))
+        assertEquals(
+            "the bundle has no Rego for the wasm entrypoint authz/allow. `opa build -t wasm` removes the rules of each entrypoint. Shake the bundle before `opa build -t wasm`",
+            assertThrows<BundleException> { built.shake(rego, "authz/allow") }.message,
+        )
     }
 
     @Test
