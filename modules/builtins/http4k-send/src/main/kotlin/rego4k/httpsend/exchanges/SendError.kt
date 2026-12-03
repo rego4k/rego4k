@@ -14,6 +14,9 @@ import rego4k.optins.Rego4kVolatile
  * - Else, the call raises [raised]. In non-strict mode, the call is then undefined.
  *
  * The [code] is `eval_http_send_network_error` if the handler failed, and `eval_http_send_internal_error` for all other errors.
+ *
+ * The constructor is private, because the [code] must be one of these two codes. The functions of the companion make an
+ * error.
  */
 @Rego4kVolatile class SendError private constructor(
     val code: String,

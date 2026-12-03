@@ -24,6 +24,8 @@ import rego4k.values.*
  *     strings("roots")     // a type error: json: cannot unmarshal string into Go struct field Manifest.roots of type []string
  * }
  * ```
+ *
+ * The constructor is private, because the struct collects the type errors of [read] in a mutable list. `read` makes it.
  */
 class GoStruct private constructor(
     private val members: List<Pair<String, GoJson>>,

@@ -30,6 +30,8 @@ enum class Field(val signal: String) {
  *
  * Only the server makes actions, so that each action has a route. A component gives an action to an element with
  * `on`, and `textEditor` gives [text] to an editor (see `rego4k.debugger.components`).
+ *
+ * The constructor is private, because only the server makes actions.
  */
 class Action private constructor(val path: String, val key: Key? = null) {
     companion object {

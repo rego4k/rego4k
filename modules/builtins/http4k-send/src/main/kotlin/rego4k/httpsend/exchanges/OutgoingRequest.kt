@@ -30,6 +30,8 @@ import rego4k.optins.Rego4kVolatile
 /**
  * A request object of `http.send`, after the checks of OPA and of Go's `http.NewRequest`: the [method] in upper case, the
  * [url], the [headers], the [body], and whether the builtin follows redirects.
+ *
+ * The constructor is private, because a request must pass the checks. `of` makes it.
  */
 @Rego4kVolatile class OutgoingRequest private constructor(
     val method: String,
