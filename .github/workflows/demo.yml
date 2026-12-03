@@ -1,7 +1,8 @@
 # The deployment of the demo to Heroku, at https://demo.rego4k.dev. It runs on each push to `main`, and by hand.
-# The job runs the tests of the demo, builds the image of `demo/Dockerfile`, pushes it to the container
-# registry of Heroku, and releases it with the Platform API. "Deploy to Heroku" in `demo/README.md`
-# gives the steps to set up the app, the secret `HEROKU_API_KEY` and the variable `HEROKU_APP`.
+# The job runs the tests of the demo. Then Jib (see `demo/build.gradle.kts`) builds the image and pushes it to the
+# container registry of Heroku, and the Platform API releases it. The job needs the secret `HEROKU_API_KEY`, an API key
+# of a member of the Heroku team `rego4k` (`heroku authorizations:create`), and the variable `HEROKU_APP`, the name of
+# the app on the container stack.
 name: demo
 
 on:
@@ -35,20 +36,17 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - name: Test the demo and install its distribution
-        run: ./gradlew :demo:test :demo:installDist
+      - name: Test the demo
+        run: ./gradlew :demo:test
 
-      # The registry of Heroku accepts only a Docker v2 manifest of one image. BuildKit adds an attestation of provenance
-      # by default, which makes an OCI index that the registry refuses ("error from registry: unsupported"). Thus the
-      # build has no attestations, one platform and the media types of Docker.
+      # Jib builds the image without Docker, and pushes a Docker v2.2 manifest of one image for linux/amd64. The
+      # registry of Heroku accepts only that format. The build file reads the password of the registry from
+      # HEROKU_API_KEY, so the key is not on the command line. Jib writes the ID of the image, the digest of its
+      # configuration, to `demo/build/jib-image.id`.
       - name: Build the image and push it to the registry of Heroku
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
-        run: |
-          echo "$HEROKU_API_KEY" | docker login --username=_ --password-stdin registry.heroku.com
-          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
-            --output "type=image,name=$IMAGE,push=true,oci-mediatypes=false" \
-            --file demo/Dockerfile demo/build/install/rego4k-demo
+        run: ./gradlew :demo:jib "-Djib.to.image=$IMAGE"
 
       # The Platform API releases the image that the registry holds: the formation `web` gets the ID of the image.
       - name: Release the image
@@ -56,14 +54,7 @@ jobs:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
           HEROKU_APP: ${{ vars.HEROKU_APP }}
         run: |
-          # The ID of the image is the digest of its configuration, from the manifest that the registry holds.
-          echo "$HEROKU_API_KEY" | docker login --username=_ --password-stdin registry.heroku.com
-          image_id=$(docker buildx imagetools inspect --raw "$IMAGE" | jq -r '.config.digest // empty')
-          if [ -z "$image_id" ]; then
-            echo "The registry has no single image for $IMAGE:"
-            docker buildx imagetools inspect --raw "$IMAGE"
-            exit 1
-          fi
+          image_id=$(cat demo/build/jib-image.id)
           echo "The ID of the image: $image_id"
           curl --fail-with-body --silent --show-error -X PATCH "https://api.heroku.com/apps/$HEROKU_APP/formation" \
             -H "Authorization: Bearer $HEROKU_API_KEY" \
