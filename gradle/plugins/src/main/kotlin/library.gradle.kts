@@ -3,13 +3,13 @@
 // files hold only dependencies.
 
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import rego4k.gradle.arguments.DirectoryArgument
 import rego4k.gradle.checks.PackageSize
 import rego4k.gradle.checks.PackageTree
 import rego4k.gradle.checks.Readmes
 import rego4k.gradle.checks.UnusedCode
 import rego4k.gradle.checks.UnusedImports
 import rego4k.gradle.conformance.FetchOpaTests
-import rego4k.gradle.conformance.OpaTestsDirectory
 import java.util.concurrent.Callable
 
 plugins {
@@ -61,7 +61,7 @@ tasks.test {
         .withPropertyName("opa").withPathSensitivity(PathSensitivity.NONE)
     // Only the modules whose tests read the suite need it. The names of these tests start with `Opa`, for example `OpaConformanceTest`.
     if (!fileTree("src/test/kotlin") { include("**/Opa*Test.kt") }.isEmpty) {
-        jvmArgumentProviders.add(OpaTestsDirectory(fetchOpaTests.flatMap { it.directory }))
+        jvmArgumentProviders.add(DirectoryArgument("opa.tests.dir", fetchOpaTests.flatMap { it.directory }))
     }
     maxHeapSize = "2g"
     testLogging { events("failed"); exceptionFormat = TestExceptionFormat.SHORT }
