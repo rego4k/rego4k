@@ -96,13 +96,12 @@ We do not add a digest of the provided values to the subject or to the predicate
 
 ## The version of the predicate
 
-The predicate type ends with the version of the format. Version 2 added `provided`. A verifier of version 2 rejects a
-statement of version 1, and a verifier of version 1 rejects a statement of version 2. In each case, the message is
-`the predicate type is not https://github.com/rego4k/rego4k/decision/v<n>`. rego4k has no release yet, so this
-verifier does not read version 1.
+The predicate type ends with the version of the format: `https://rego4k.dev/decision/v1`. A change that a verifier of
+the old version cannot read, for example a new required field, gets a new version. A verifier rejects a statement of
+another version, with the message `the predicate type is not https://rego4k.dev/decision/v<n>`.
 
-The name of the bundle in `policy` came after version 2, with no new version. It is optional, and a verifier that does
-not know it ignores it. The signature covers it, as it covers all the statement.
+An optional field can come without a new version, as the name of the bundle in `policy` did. A verifier that does not
+know it ignores it. The signature covers it, as it covers all the statement.
 
 ## The principal
 
