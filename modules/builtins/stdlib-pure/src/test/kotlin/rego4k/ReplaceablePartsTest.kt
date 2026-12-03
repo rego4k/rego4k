@@ -16,7 +16,7 @@ import rego4k.values.Bool
 import rego4k.values.Value
 import java.io.File
 
-/** The example of "Each part can be replaced" in `README.md`. The test runs it, and the README shows the same code. */
+/** The example of "Hackable, composable, pluggable" in `README.md`. The test runs it, and the README shows the same code. */
 class ReplaceablePartsTest {
     private val timed = mutableListOf<String>()
 
@@ -67,7 +67,7 @@ class ReplaceablePartsTest {
     fun `the README shows the code of the example`() {
         val source = File("src/test/kotlin/rego4k/ReplaceablePartsTest.kt").readText()
         val code = source.substringAfter("// README start\n").substringBefore("        // README end").trimIndent()
-        val readme = File("../../../README.md").readText().substringAfter("### Each part can be replaced").substringAfter("```kotlin\n").substringBefore("```")
+        val readme = File("../../../README.md").readText().substringAfter("### Hackable, composable, pluggable").substringAfter("```kotlin\n").substringBefore("```")
         assertEquals(code + "\n", readme)
     }
 }

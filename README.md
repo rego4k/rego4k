@@ -99,7 +99,7 @@ The parser and the compiler give typed Kotlin data, not text. An application can
 needs, for example to find the rules that read a part of the input, or to check a policy against the rules of a team.
 [`rego4k-server-lsp`](modules/server/lsp/README.md) is a language server that is built on it.
 
-### Each part can be replaced
+### Hackable, composable, pluggable
 
 Each component of rego4k is an interface, even when it has only one implementation: `Rego`, the `Parser`, the
 `Compiler`, the `TypeChecker`, the `Evaluator` and the `RegoCache`, and so on. `Rego` gets its parts by constructor
