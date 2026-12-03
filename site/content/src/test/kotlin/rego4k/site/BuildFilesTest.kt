@@ -1,14 +1,29 @@
-package rego4k.site.guides
+package rego4k.site
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import rego4k.site.Artifacts
 
 /**
- * The build files of the guides. The programs of the guides are in `site/examples`, and its build file names the
- * projects of the repository. A user names the artifacts, so each build file of a guide must name modules that exist.
+ * The build files of the home page and of the guides. The programs of the pages are in `site/examples`, and its build
+ * file names the projects of the repository. A user names the artifacts, so each build file of a page must name modules
+ * that exist.
  */
 class BuildFilesTest {
+    @Test
+    fun `the build file of the home page names modules of the repository`() {
+        val buildFile = $$"""
+            // example home-build-file
+            dependencies {
+                implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
+                implementation("dev.rego4k:rego4k-core")
+                implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
+                testImplementation("dev.rego4k:rego4k-testing-junit")
+            }
+            // example end
+        """
+        assertEquals(emptyList<String>(), Artifacts.unknown(buildFile))
+    }
+
     @Test
     fun `the build file of the library guide names modules of the repository`() {
         val buildFile = $$"""

@@ -44,7 +44,8 @@ import java.io.File
  * The home page: a hero, a tour of eight properties of rego4k (one band for each), the facts that we
  * measured, and the paths to get started. The layout and the copy are the owner's choice from the rounds of the site
  * (layout v3, copy v1). The prose of each band is the Markdown file `<id>.md` in [prose], and the state of the release
- * of the modules is `release.md`. The code of each band is an example of the test sources.
+ * of the modules is `release.md`. The code of each band is an example of a program of `site/examples`. The build file
+ * is an example of `BuildFilesTest`.
  */
 class HomePage(private val examples: Examples, private val markdown: Markdown, private val prose: File) {
     private val someIn = CodeBlock.example("rego", "home-some-in", examples)
@@ -153,7 +154,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
             }
         }
         band("parts", "band band-split flip", "Hackable, composable, pluggable") {
-            unsafe { +parts.html("ReplaceablePartsTest.kt", "rego4k-core", "band-example") }
+            unsafe { +parts.html("ReplaceableParts.kt", "rego4k-core", "band-example") }
         }
         band("http4k", "band band-split", "http4k + Datastar integrations") {
             unsafe { +http4k.html("AdminApplication.kt", "rego4k-server-core, rego4k-server-debugger", "band-example") }

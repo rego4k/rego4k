@@ -8,6 +8,8 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":builtins-stdlib-pure"))
     implementation(project(":builtins-stdlib-provided"))
+    implementation(project(":builtins-stdlib-impure"))
+    implementation(project(":builtins-yaml"))
     implementation(project(":http4k-json"))
     implementation(project(":bundles-core"))
     implementation(project(":signing-signer"))

@@ -13,6 +13,7 @@ fragment.
 | `rego4k.examples.server` | [Build a custom decision server](https://rego4k.dev/guides/server/) | The decision server, its authentication filter, its modules, a module of the application, and a host application. `main` starts the server on port 8181. |
 | `rego4k.examples.debugger` | [The debugger and the demo](https://rego4k.dev/guides/debugger/) | The debugger alone, on the pages of a host application, and on the decision server. `main` starts the debugger on port 8182. |
 | `rego4k.examples.junit` (tests) | [Test your Rego with JUnit](https://rego4k.dev/guides/junit/) | `PolicyTests`: the Rego tests of the policies as JUnit tests. |
+| `rego4k.examples.home` | [The home page](https://rego4k.dev/) | The code of each band: the parsed expression, the shaken bundle of `bundle/`, the pure engine, the decorator of the parser, the admin application and the decision for the JSON of a request. |
 | `rego4k.examples.docs.*` | [The docs](https://rego4k.dev/docs/) | One package for each page of the docs, for example `docs.engine` for "Rego and its parts". A test of each package runs its programs. |
 
 Each code block of a guide is the lines of a program between `// example <name>` and `// example end` (`#` in Rego).
