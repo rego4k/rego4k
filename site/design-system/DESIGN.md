@@ -32,6 +32,9 @@ and confident: solid blocks, a large radius and no decoration that moves.
 | `--color-block-muted` | `#a9c2ab` | `#9db7a3` | Comments and the file name on the block. 5.28:1 and 6.15:1. |
 | `--color-code-keyword` | `#f2bf55` | `#f0bb4e` | Keywords on the block. 5.93:1 and 7.53:1. |
 | `--color-code-string` | `#bfe0b4` | `#a9d9b4` | Strings on the block. 6.98:1 and 8.39:1. |
+| `--color-block-line` | `#2b543d` | `#274031` | A line of code that the reader must find on the block, for example the current line of the debugger. Each colour of the block keeps 4.5:1 or more on it: `--color-block-text` 7.18:1 and 9.05:1, `--color-block-muted` 4.51:1 and 5.22:1, `--color-code-keyword` 5.07:1 and 6.40:1, `--color-code-string` 5.96:1 and 7.12:1. |
+| `--color-code-error` | `#ffa79c` | `#ff9a8f` | An error in code on the block, and the breakpoint of a line. 5.41:1 and 6.49:1 on `--color-block`, 4.62:1 and 5.51:1 on `--color-block-line`. |
+| `--color-error` | `#b3261e` | `#ff8a80` | An error message. 5.60:1 and 7.88:1 on `--color-bg`, 6.16:1 and 7.08:1 on `--color-surface`. |
 
 ## Rules
 
@@ -65,3 +68,6 @@ and confident: solid blocks, a large radius and no decoration that moves.
   through a public repository. JetBrains Mono is self-hosted in `fonts/` under the SIL OFL 1.1, with its licence next
   to the files. The link to Google Fonts is gone. The family names of `tokens.css` are the names of `fonts/fonts.css`
   and of Fontshare's CSS.
+- 2026-12-03: Three colours for the debugger and the tree shaking page in the demo: `--color-block-line` (the
+  current line on the block), `--color-code-error` (an error in code on the block) and `--color-error` (an error
+  message). The demo maps the colours of the debugger to the tokens (`demo/src/main/kotlin/rego4k/demo/pages/demo.css`).
