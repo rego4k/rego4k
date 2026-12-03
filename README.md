@@ -725,10 +725,10 @@ just bench             # the benchmark
 
 Nothing publishes today. The build can make the Maven artifacts, but it has no repository to upload them to.
 
-Each module in `modules` has the coordinates `io.github.savagematt:rego4k-<module>:<version>`. The exception is the
+Each module in `modules` has the coordinates `io.github.rego4k:rego4k-<module>:<version>`. The exception is the
 demo of the server (`modules/server/demo`), which has `published=false` in its `gradle.properties`. `gradle.properties` holds
-the group (`group`) and the version (`version`). Maven Central gives the namespace `io.github.<user>` to the owner of the
-GitHub account, so the namespace needs no domain. A module publishes its jar, a sources jar, an empty Javadoc jar, a POM
+the group (`group`) and the version (`version`). The group is the namespace of the GitHub organisation `rego4k`, so
+the namespace needs no domain. A module publishes its jar, a sources jar, an empty Javadoc jar, a POM
 and the Gradle module metadata. Maven Central accepts an empty Javadoc jar. The BOM
 [`rego4k-bom`](modules/bom/README.md) names each module. The convention plugin `published` makes the publications.
 
@@ -745,17 +745,20 @@ Without a key, the build does not sign.
 
 Use the Central Portal (`central.sonatype.com`). Do not use OSSRH: Sonatype stopped OSSRH on 30 June 2025, and the
 Central Portal replaced it. To publish to Maven Central, do these steps:
-1. Choose a licence and add a `LICENSE` file. Set `licenceName` and `licenceUrl` in `gradle.properties`. They are
-   placeholders now, and Maven Central rejects a POM without a licence.
-2. Sign in to the Central Portal with the GitHub account `savagematt`. The Portal then verifies the namespace
-   `io.github.savagematt`.
-3. Make a user token in the Portal. Keep its user name and its password as secrets of the CI.
-4. Make a PGP key. Send its public key to `keys.openpgp.org`, because Maven Central verifies the signatures with it.
+1. Sign in to the Central Portal and add the namespace `io.github.rego4k`. The Portal gives a verification key. Make a
+   temporary public repository with the name of that key in the GitHub organisation `rego4k`, so that the Portal can
+   verify the namespace. Then delete the repository.
+2. Make a user token in the Portal. Keep its user name and its password as secrets of the CI.
+3. Make a PGP key. Send its public key to `keys.openpgp.org`, because Maven Central verifies the signatures with it.
    Keep the secret key and its password as the secrets `ORG_GRADLE_PROJECT_signingInMemoryKey` and
    `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword`.
-5. Add an upload to the Central Portal to the plugin `published`, for example with the Gradle plugin
+4. Add an upload to the Central Portal to the plugin `published`, for example with the Gradle plugin
    `com.gradleup.nmcp`. Give it the user token.
-6. Set `version` to a release version, without `-SNAPSHOT`. Then run the upload, and publish the deployment in the Portal.
+5. Set `version` to a release version, without `-SNAPSHOT`. Then run the upload, and publish the deployment in the Portal.
+
+## Licence
+
+rego4k is under the Apache License, Version 2.0. See [`LICENSE`](LICENSE).
 
 ## Gaps
 
