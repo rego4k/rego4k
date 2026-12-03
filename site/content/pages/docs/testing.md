@@ -1,0 +1,37 @@
+# Tests of Rego
+
+A Rego test is a rule whose name starts with `test_`. `opa test` runs the tests of a directory. In rego4k,
+`rego4k-testing-core` runs them with the outcomes and the text of `opa test` of OPA 1.23.0, and
+`rego4k-testing-junit` makes each Rego test a JUnit test.
+
+## Run the tests
+
+`PolicyFiles.read` reads the files of `opa test <path>...`: each `.rego` file is a module, and each `.json` or `.yaml`
+file is data at the path of its directory. `TestRunner` runs the tests, and gives a `TestResult` for each test rule:
+its outcome (`PASS`, `FAIL`, `SKIPPED` or `ERROR`), its duration, its error, its `print` output and its test cases.
+`PrettyReport` gives the text of `opa test`, or of `opa test -v`.
+
+```kotlin docs-testing-runner
+```
+
+The engine gives the builtins of the tests. A test rule with test cases (`test_sums[tc.note] if { ... }`) needs
+`internal.test_case`, and `Builtins.stdlib` has it. The README of
+[`rego4k-testing-core`](modules/testing/core/README.md#the-behaviour-of-opa-test) tells each rule of `opa test` that
+the runner copies, and the differences, for example the flags `--coverage` and `--bench`, which rego4k does not have.
+
+## In JUnit
+
+`RegoTests.junit` gives the tests as JUnit 5 dynamic tests for a `@TestFactory`. Each package is a container. The
+source of each test is the file and the line of its rule, so an IDE goes to the rule from the test. A failure shows
+the text of `opa test -v` for the test. See [Test your Rego with JUnit](/guides/junit/).
+
+## `http.send` in a test
+
+A policy that calls `http.send` needs the network in production. In a test, give the engine `Builtins.httpSend` with
+an http4k handler in memory. The handler gets each request of the policy, and the test needs no network or server:
+
+```kotlin docs-testing-http-send
+```
+
+The builtin gives the results of OPA: the same request object, the same response object, and the same errors. See
+[`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md).

@@ -15,6 +15,14 @@ dependencies {
     implementation(project(":server-signing"))
     implementation(project(":server-debugger"))
     implementation(project(":server-docs"))
+    implementation(project(":server-shaking"))
+    implementation(project(":bundles-signing"))
+    implementation(project(":builtins-http4k-send"))
+    implementation(project(":testing-core"))
+    implementation(project(":cli-core"))
+    implementation(project(":cli-opa"))
+    implementation(project(":opa-core"))
+    implementation(project(":opa-embedded"))
     implementation(libs.http4k.format.jackson)
 
     // The examples of the guide "Test your Rego with JUnit" are tests.

@@ -26,6 +26,8 @@ The programs read the policy of the guides, `authz.rego`. An admin can do anythi
 | [Values and conversion](/docs/values/) | The documents as `Value`s, and their conversion from Kotlin data and JSON. |
 | [Queries and results](/docs/queries/) | `allowed`, `eval`, `query`, `prepare` and `result`, errors, and the trace of a query. |
 | [Builtins](/docs/builtins/) | The sets of builtins, the three kinds, and builtins of your own. |
+| [Bundles](/docs/bundles/) | Read, compile and write a bundle, tree shaking, and signed bundles. |
+| [Tests of Rego](/docs/testing/) | `TestRunner`, the report of `opa test`, JUnit, and `http.send` in a test. |
 
 The README of each module has the details of the module, for example its packages, its tests and its dependencies.
 [Modules](/modules/) lists them.

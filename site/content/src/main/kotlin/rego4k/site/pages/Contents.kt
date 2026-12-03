@@ -46,6 +46,7 @@ object Contents {
                 Entry("/docs/builtins/", "Builtins"),
             ),
         ),
+        Section("Policies", listOf(Entry("/docs/bundles/", "Bundles"), Entry("/docs/testing/", "Tests of Rego"))),
     )
 
     /** True if the page at [path] is a page of the docs. */

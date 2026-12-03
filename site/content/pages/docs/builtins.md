@@ -58,7 +58,7 @@ the engine cannot call any other builtin, for example `http.send`:
 
 `Builtins.httpSend(handler)` sends each request of a policy to an http4k `HttpHandler`, with the results of OPA. In
 production, give an http4k client with your filters for authentication, time-outs and metrics. In a test, give a
-handler in memory.
+handler in memory. See [Tests of Rego](/docs/testing/#httpsend-in-a-test).
 
 The README of each builtins module has the details, for example the differences of `java.util.regex` from RE2 in
 [`rego4k-builtins-stdlib-pure`](modules/builtins/stdlib-pure/README.md), and the rules of `http.send` in
