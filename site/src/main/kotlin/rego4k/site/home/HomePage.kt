@@ -209,7 +209,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         ul("facts") {
             li { strong { +"2538 of 2538" }; p { +"cases of OPA's v1 conformance suite pass." } }
             li { strong { +"2045 of 2193" }; p { +"explanations match "; code { +"opa eval --explain full" }; +" exactly. "; a("/divergences/#the-trace-and-the-explanations") { +"Each difference is listed and explained" }; +"." } }
-            li { strong { +"0.23 to 0.25" }; p { +"of native OPA's time on the benchmark gate: 3.4 to 3.6 µs against 13.6 to 15.7 µs." } }
+            li { strong { +"4× faster" }; p { +"than native OPA on the benchmark's policies: 3.4 to 3.6 µs against 13.6 to 15.7 µs per evaluation." } }
             li { strong { +"45 command lines" }; p { +"of "; code { +"opa test" }; +" give the same output with rego4k." } }
         }
         p("facts-note") { +"To check a decision yourself, step through a policy in your browser at "; a(Layout.DEMO) { +"demo.rego4k.dev" }; +"." }

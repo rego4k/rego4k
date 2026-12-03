@@ -12,7 +12,7 @@ over the 732 cases that it supports without builtins from the host.
 
 That run was before commit `4e0921c` (2026-11-30), which made rego4k approximately 2.5 times slower: it built the
 rule index again for each evaluation. On 2026-12-02, after the fixes, three runs of `benchGate` gave a ratio of 0.23
-to 0.25 for rego4k on HotSpot (rego4k 3.4 µs to 3.6 µs, native OPA 13.6 µs to 15.7 µs). Before the fixes, the ratio
+to 0.25 for rego4k on HotSpot (rego4k 3.4 µs to 3.6 µs, native OPA 13.6 µs to 15.7 µs): rego4k is about 4 times as fast. Before the fixes, the ratio
 was 0.67. See "Finding" in [HANDOFF.md](HANDOFF.md).
 
 These policies are small (microseconds for each evaluation), so the fixed cost of each evaluation is the largest part
