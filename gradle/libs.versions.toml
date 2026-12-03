@@ -31,6 +31,7 @@ okeydoke = { module = "com.oneeyedmen:okeydoke", version = "2.0.3" }
 jol-core = { module = "org.openjdk.jol:jol-core", version = "0.17" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-jupiter-api = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 graal-polyglot = { module = "org.graalvm.polyglot:polyglot", version.ref = "graal" }
 graal-wasm = { module = "org.graalvm.polyglot:wasm", version.ref = "graal" }
