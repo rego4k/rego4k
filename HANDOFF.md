@@ -1113,6 +1113,11 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     without an expected error gave the same text. `tracers/explanations/differences.txt` lists the others by reason,
     and "Divergences from OPA" in `README.md` explains them. The test fails if a listed case becomes the same.
     `TracerTest` has golden traces with the events of rego4k too (`tracers/traces/`).
+  - The cost without a tracer: an A/B on 2026-12-03 (`benchJvmHotspot`, each third case, 757 cases, 2 passes, runs B,
+    A, B, A at a load of 1 to 3 after the first run) compared `main` at 4b894fee (A) with the branch of OPA's events (B).
+    The geometric means of B/A were 0.947, 0.946, 0.983 and 0.984. The two runs of A differed by 3.7%, and the two runs
+    of B by 0.1%. Thus the hooks cost no measurable time. B is a little faster, probably because a moved call gives its
+    value to its output argument, so a body has one expression less.
   - No checks without a tracer: the open members of `Evaluation` are the steps that a trace shows (`evalExpr`,
     `evalBodyNode`, `unified`, `read`, `ruleIndex`, `functionIndex`, `ruleValue`, `ruleMember`). In `Evaluation` they
     only evaluate, or do nothing. `TracingEvaluation` overrides them. `RegoEvaluator` makes a `TracingEvaluation` only for a query
