@@ -36,6 +36,7 @@ and confident: solid blocks, a large radius and no decoration that moves.
 ## Rules
 
 - Use `--font-display` at `--weight-display` (800) for headings and for the numbers of the facts only. Use `--font-body` for all other text. Use `--font-mono` for code, module names and file names.
+- The wordmark is one word, "rego4k", with "4k" in the accent. Keep "rego" and "4k" in one element (`<span class="wordmark">rego<span>4k</span></span>`): in a flex or grid container, two elements get a gap between them, and the word reads "rego 4k".
 - Use `--color-accent` for the primary call to action, links and the mark. Put one primary button in each section.
 - Use amber sparingly. A page has at most one `mark`, and amber does not fill a button or a large area.
 - Put a code example on `--color-block`, with a file name in the caption. Do not draw window controls.
@@ -53,3 +54,4 @@ and confident: solid blocks, a large radius and no decoration that moves.
 - 2026-12-03: The owner picked "Workshop" from four variations in round 1 (ticket "Which design system does the site
   use?"). The fonts still load from Fontshare and Google Fonts. Before the site goes live, put the font files in
   `fonts/` and load them from there, so that the site sends no request to another host.
+- 2026-12-03: The wordmark in the navigation is one element, so that no gap splits "rego" from "4k".
