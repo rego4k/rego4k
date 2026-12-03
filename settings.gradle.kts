@@ -1,5 +1,5 @@
 pluginManagement {
-    includeBuild("gradle/plugins") // the convention plugins: library, bench
+    includeBuild("gradle/plugins") // the convention plugins: library, published
 }
 
 rootProject.name = "rego4k"

@@ -1,5 +1,5 @@
 // The conventions for each rego4k module: Kotlin on JVM 21, names, JUnit, the OPA conformance suite for tests, and
-// the Maven publication of each module in `packages`. The build file of a module only lists its dependencies.
+// the Maven publication of each module in `packages`. Thus most module build files hold only dependencies.
 
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import rego4k.gradle.checks.PackageSize

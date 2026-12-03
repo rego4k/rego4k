@@ -34,6 +34,9 @@ reader can see that it is correct. We care about these qualities:
      without one (task `readmes`). Below the directory of a module, the packages and the KDoc explain the code.
    - `packages/README.md` shows a tree of the main packages of each module. If you add, move or remove a package,
      change its line in the tree. `./gradlew check` fails if a tree is not correct (task `packageTree`).
+   - Put all the build configuration that two or more modules share in a convention plugin in `gradle/plugins`.
+     Thus most module build files hold only dependencies. Put configuration that only one module needs in the
+     `build.gradle.kts` of that module.
    - Do not use a `resources` source set. Put a file that code or a test reads next to the Kotlin file that reads it,
      and read it by its path. Gradle runs tests and `JavaExec` tasks in the directory of the module.
 4. **No dead code.** Delete code that nothing uses. Do not keep code "in case". The git history keeps it.

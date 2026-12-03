@@ -108,13 +108,17 @@ change, without the caches. The load average was 9 to 34, because other agents u
 
 ## Layout
 `settings.gradle.kts` finds the Gradle modules. Each directory that has a `build.gradle.kts` is a module. The module has the name of the directory.
-- A module build file holds only dependencies.
-- The convention plugins in `gradle/plugins` supply the plugins, the names and the tasks. The plugins are `library`, and `bench` for the benchmark.
+- A convention plugin in `gradle/plugins` holds all the configuration that two or more modules share. Thus most module
+  build files hold only dependencies.
+- Configuration that only one module needs is in the `build.gradle.kts` of that module, for example the tasks of
+  `verification/benchmark` and `verification/fuzz`.
+- The convention plugins are `library` and `published`.
 - `library` applies `published` to each module in `packages`: the Maven publication, the POM and the signing. The
   module `packages/bom` (`bom`) is the BOM, with a constraint for each module in `packages`. See "Publishing" in `README.md`.
 - `gradle/libs.versions.toml` holds the versions.
-- The task classes of the convention plugins are in `gradle/plugins/src/main/kotlin/rego4k/gradle`: `checks`,
-  `conformance`, `bench`, `fuzz`, `signer` and `publishing`. A script only registers and configures the tasks.
+- The task classes are in `gradle/plugins/src/main/kotlin/rego4k/gradle`: `checks`, `conformance`, `bench`, `fuzz`,
+  `signer` and `publishing`. A module build file can use them, because it applies `library` or `published` from the
+  same build. A script only registers and configures the tasks.
 
 The modules are:
 - `packages/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
@@ -273,7 +277,7 @@ The modules are:
     provided values that the query read. Each version rejects the statements of the other version. The README compares it with a JWS.
   - The input and the data are hashed with `CanonicalJson`. The policy is `Bundle.hash(RevisionHashTreatment.INCLUDED)`.
   - An ECDSA signature has the DER form (`SignatureEncoding.DER`), as cosign uses. Bundles use the JWS form.
-  - The convention plugin `signer` writes the version of the build into `REGO4K_VERSION` (a generated source file).
+  - The task `writeVersion` writes the version of the build into `REGO4K_VERSION` (a generated source file).
   - `CosignTest` runs only if `COSIGN_BIN` names a cosign v2 binary. cosign v3 reads only Sigstore bundles. cosign
     v2.5.3 verified the RS256, ES256 and EdDSA decisions, and rejected an other input.
   - Each signature of the envelope holds the certificate chain of its key in the field `x5c` (the form of the JWS
@@ -368,7 +372,7 @@ The modules are:
     AST (`Locations.kt`). If the parser changes a location, run `OpaFormatTest`.
 - `packages/server/lsp` (`rego4k-server-lsp`): A language server for Rego v1 files, with Eclipse lsp4j. See its README.
   - `RegoLanguageServer(builtins, debounce)` is an lsp4j `LanguageServer`. `main` starts it on stdio with
-    `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. `./gradlew :server-lsp:installDist` writes the start script (convention plugin `lsp`).
+    `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. `./gradlew :server-lsp:installDist` writes the start script.
   - Diagnostics: the server compiles all the files of the workspace (the workspace folders and the open documents)
     together, after the changes stop for the `debounce` time. If a file does not parse, it publishes only the parse errors.
   - Names: `resolution/` resolves each name of a module to a `Target` (a data path, a local var of a `Scope`, or a builtin),
@@ -382,7 +386,7 @@ The modules are:
   - `OpaModulesTest` opens the modules of each OPA case. Each case must have no diagnostics, and no request may fail. A
     module whose tests have a name that starts with `Opa` (`Opa*Test.kt`) downloads the suite (`fetchOpaTests`).
 - `packages/server/debugger` (`rego4k-server-debugger`): A policy debugger in the browser. See its README.
-  `./gradlew :server-debugger:run` starts it on http://localhost:8181 (convention plugin `debugger`).
+  `./gradlew :server-debugger:run` starts it on http://localhost:8181.
   `./gradlew :server-debugger:runExample` opens the example.
   - **No state in the server (user decision, 2026-12-02):** sessions do not work with a server that scales
     horizontally. All the state is in the Datastar signals of the page (`signals/Signals.kt`): the files (the modules and
@@ -416,7 +420,7 @@ The modules are:
   - `server/`: an http4k contract with typed lenses (`Lenses.kt`) and `/openapi.json` (OpenAPI 3 with Kondor, the JSON
     library of http4k in rego4k). Each response is a stream of `datastar-patch-signals` and `datastar-patch-elements`. The server
     serves the Datastar client 1.0.5 (`server/datastar.js`, MIT licence, SHA-256 in `DebuggerTest`).
-  - The task `pageFiles` (`debugger.gradle.kts`) copies `datastar.js` and `debugger.css` to an output directory of the
+  - The task `pageFiles` (in the `build.gradle.kts` of the module) copies `datastar.js` and `debugger.css` to an output directory of the
     main source set, with no `resources` source set. The server reads them from the classpath, so it works in any
     working directory. `WorkingDirectoryTest` runs `main` in an empty directory.
   - `PageTest`, `ReplayTest` and `ComponentsTest` use `DatastarWebDriver` (`http4k-testing-webdriver-datastar`): the
@@ -471,7 +475,7 @@ The modules are:
 - `verification/unused-code`: The check for unused code. `./gradlew check` runs it in each module (task `unusedCode`).
   - It reads the bytecode of the whole build. A declaration of a module must have a use in main code, tests or the benchmark.
   - It does not examine overrides, `main` functions, constants and inline functions.
-- `verification/mutation`: The mutation testing with PIT (`./gradlew pitest`, plugin `mutation`). See "Mutation testing"
+- `verification/mutation`: The mutation testing with PIT (`./gradlew pitest`). See "Mutation testing"
   in `README.md`.
   - PIT mutates the main classes of core and stdlib. It runs the tests of core, stdlib, provided and impure (without the ArchUnit
     tests) and `FuzzGateTest`, the fuzz gate as a JUnit test. The tests of impure read files by a relative path, so the

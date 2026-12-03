@@ -697,7 +697,8 @@ When the workflow `opa-latest` fails for a new release, do these steps:
 ```
 
 The build needs JDK 21. `settings.gradle.kts` finds the modules: each directory with a `build.gradle.kts` is a module.
-A module build file has only its dependencies. The convention plugins in `gradle/plugins` supply the rest.
+The convention plugins in `gradle/plugins` hold all the configuration that two or more modules share. Thus most
+module build files hold only dependencies. Configuration that only one module needs is in the build file of that module.
 
 ## Publishing
 
