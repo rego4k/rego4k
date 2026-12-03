@@ -13,16 +13,20 @@ The engine works on `Value`s. It does not read the JSON of the application. Conv
 import rego4k.http4k.fromValue
 import rego4k.http4k.parseValue
 
-val input = Jackson.parseValue(requestBody)
-val result = policy.eval("data.authz", input)?.let { Jackson.fromValue(it) }
+val input = Moshi.parseValue(requestBody)
+val result = policy.eval("data.authz", input)?.let { Moshi.fromValue(it) }
 ```
 
-The functions work with each http4k `Json`, for example `Jackson`, `Gson` and `Moshi`.
+The functions work with each http4k `Json`, for example `Moshi`, `KondorJson()`, `Gson` and `Jackson`.
+
+Each number keeps the digits that the JSON library gives. Kondor, Gson and Jackson keep all the digits of a large
+integer. Moshi's parser reads an integer larger than a `Long` as a `Double`, so it loses the last digits, for example
+`12345678901234567890` becomes `12345678901234567000`. If your input has such integers, use another library.
 
 ## Why it is a separate module
 
 http4k already abstracts away the JSON implementations. This module takes advantage of that.
-Thus it supports all the JSON libraries that http4k supports (Jackson, Gson, Moshi, Kondor, ...), now and in the future.
+Thus it supports all the JSON libraries that http4k supports (Moshi, Kondor, Gson, Jackson, ...), now and in the future.
 We do not write the same adapter layer again ourselves.
 
 The application keeps its JSON library. Only an application that uses this module gets http4k.

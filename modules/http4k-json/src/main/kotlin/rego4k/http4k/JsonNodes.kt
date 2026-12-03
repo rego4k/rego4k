@@ -5,20 +5,26 @@ import org.http4k.format.JsonType
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.values.*
+import java.math.BigDecimal
 
 // The conversion between the nodes of an http4k [Json] (Jackson, Gson, Moshi, Kondor, ...) and [Value]s.
 // Use it at the edge of the application: convert the input and data to Values for [Rego], and the results back.
 // The application's JSON library reads and writes the JSON text. Rego never sees it.
 //
-//     val input = Jackson.parseValue(body)
-//     val result = policy.eval("data.authz.allow", input)?.let { Jackson.fromValue(it) }
+//     val input = Moshi.parseValue(body)
+//     val result = policy.eval("data.authz.allow", input)?.let { Moshi.fromValue(it) }
 
-/** The [Value] of [node]. A string with an unpaired surrogate gets U+FFFD in its place, as in Go. */
+/**
+ * The [Value] of [node]. A string with an unpaired surrogate gets U+FFFD in its place, as in Go. An integer comes from
+ * the JSON text of its node, because some formats cannot give an integer node as a decimal (Moshi throws an exception),
+ * and the text keeps all the digits of a large integer.
+ */
 fun <NODE> Json<NODE>.toValue(node: NODE): Value = when (typeOf(node)) {
     JsonType.Object -> Obj(fields(node).map { (k, v) -> Str(k) to toValue(v) })
     JsonType.Array -> Arr(elements(node).map { toValue(it) })
     JsonType.String -> Str(JsonReader.sanitize(text(node)))
-    JsonType.Integer, JsonType.Number -> Num(decimal(node))
+    JsonType.Integer -> Num(BigDecimal(compact(node)))
+    JsonType.Number -> Num(decimal(node))
     JsonType.Boolean -> Bool(bool(node))
     JsonType.Null -> Null
 }

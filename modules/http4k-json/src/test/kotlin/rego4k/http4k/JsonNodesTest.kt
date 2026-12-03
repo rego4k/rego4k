@@ -12,6 +12,9 @@ import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
 import rego4k.stdlib.stdlib
+import rego4k.values.Arr
+import rego4k.values.Num
+import java.math.BigDecimal
 
 class JsonNodesTest {
     private val policy = Rego(Builtins.stdlib).compile(
@@ -26,6 +29,19 @@ class JsonNodesTest {
         val expected = json.parse("""{"allow": true, "numbers": [1, 2.5, 12345678901234567890]}""")
         with(json) { assertEquals(expected.asCompactJsonString(), fromValue(result).asCompactJsonString()) }
     }
+
+    /** The format reads an integer and a decimal, and an integer larger than a `Long` as [large]. */
+    private fun <NODE> numbers(json: Json<NODE>, large: String = "12345678901234567890") {
+        val expected = Arr(listOf(Num(BigDecimal(1)), Num(BigDecimal("2.5")), Num(BigDecimal(large))))
+        assertEquals(expected, json.parseValue("[1, 2.5, 12345678901234567890]"))
+    }
+
+    @Test fun `Jackson reads numbers`() = numbers(Jackson)
+    @Test fun `Gson reads numbers`() = numbers(Gson)
+    @Test fun `Kondor reads numbers`() = numbers(KondorJson())
+
+    // Moshi's parser reads an integer larger than a Long as a Double, so the node has lost the last digits.
+    @Test fun `Moshi reads numbers, and a large integer as a Double`() = numbers(Moshi, large = "12345678901234567000")
 
     @Test fun jackson() = roundTrip(Jackson)
     @Test fun gson() = roundTrip(Gson)
