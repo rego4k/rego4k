@@ -51,6 +51,10 @@ mark { background: linear-gradient(transparent 16%, var(--color-highlight) 16%, 
 .tour-index a { display: flex; gap: var(--space-4); padding-block: var(--space-2); color: var(--color-text); text-decoration: none; font-weight: var(--weight-medium); }
 .tour-index a::before { content: counter(stop); font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-accent); min-width: var(--space-4); }
 .tour-index a:hover { color: var(--color-accent); }
+/* "…and more" after the numbered stops: no number, but the text lines up with the labels of the stops. */
+.tour-index .more { margin: 0; border-top: var(--line) solid var(--color-border); }
+.tour-index .more a { padding-inline-start: calc(var(--space-4) + var(--space-4)); color: var(--color-muted); }
+.tour-index .more a::before { content: none; }
 
 /* The tour: one band for each property */
 .tour-head { border-top: var(--line-strong) solid var(--color-text); padding-top: var(--space-8); }

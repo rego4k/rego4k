@@ -89,10 +89,11 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         }
         nav("tour-index") {
             attributes["aria-label"] = "The tour"
-            p("muted") { +"Eight problems that rego4k solves, in the order of this page:" }
+            p("muted") { +"More than just parity with OPA" }
             ol {
                 for ((id, label) in stops) li { a("#$id") { +label } }
             }
+            p("more") { a("/why/") { +"…and more" } }
         }
     }
 
