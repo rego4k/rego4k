@@ -46,6 +46,17 @@ class HostedBundlesTest {
     }
 
     @Test
+    fun `a new bundle is hosted after the others, and a bundle that fails is not hosted`(@TempDir dir: Path) {
+        val bundles = bundles(dir)
+        val payroll = BundleName("payroll")
+        assertThrows<RegoException> { bundles.host(payroll) { Bundle.of(listOf("p.rego" to "package payroll\n\nx := \n".toByteArray())) } }
+        assertNull(bundles.policy(payroll))
+        bundles.host(payroll) { Bundle.of(listOf("p.rego" to "package payroll\n\nx := 1\n".toByteArray())) }
+        assertEquals(listOf(HostedBundles.DEFAULT, billing, payroll), bundles.policies.map { it.name })
+        assertThrows<IllegalArgumentException> { bundles.host(billing) { authz } }
+    }
+
+    @Test
     fun `each bundle reloads on its own, and a bundle that fails keeps its policy`(@TempDir dir: Path) {
         val bundles = bundles(dir)
         dir.resolve("billing/policy.rego").writeText("package billing\n\nlimit := 1000\n")

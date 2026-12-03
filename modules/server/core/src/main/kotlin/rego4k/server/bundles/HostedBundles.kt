@@ -19,13 +19,27 @@ class HostedBundles(val rego: Rego, default: () -> Bundle, others: Map<BundleNam
         require(DEFAULT !in others) { "the name $DEFAULT is the name of the default bundle" }
     }
 
-    private val hosted = (mapOf(DEFAULT to default) + others).mapValues { (name, read) -> HostedBundle(name, read, rego) }
+    /** The hosted bundles. [host] replaces the map with a copy that has one more bundle, so a reader never sees a change. */
+    @Volatile
+    private var hosted = (mapOf(DEFAULT to default) + others).mapValues { (name, read) -> HostedBundle(name, read, rego) }
 
     /** The policy of each bundle that it read last: [DEFAULT] first, then the other bundles in the order of the map. */
     val policies: List<HostedPolicy> get() = hosted.values.map { it.policy }
 
     /** The policy of the bundle with the [name] that it read last, or null if it has no such bundle. */
     fun policy(name: BundleName): HostedPolicy? = hosted[name]?.policy
+
+    /**
+     * Reads a new bundle with [read], and hosts it under the [name], after the other bundles. If the bundle cannot be
+     * read or compiled, this function throws the error, and the server does not host it. If the server already has a
+     * bundle with the [name], this function throws an [IllegalArgumentException]. [reloadEvery] does not reload a bundle
+     * that this function hosts after it.
+     */
+    @Synchronized
+    fun host(name: BundleName, read: () -> Bundle) {
+        require(name !in hosted) { "the server already has a bundle $name" }
+        hosted = hosted + (name to HostedBundle(name, read, rego))
+    }
 
     /**
      * Reads the bundle with the [name] again and hosts its policy. If the bundle cannot be read or compiled, this
