@@ -117,6 +117,21 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "yaml.unmarshal: yaml: invalid Unicode character"
+- note: "bytes/yaml.unmarshal gives the error of a control character before an incomplete UTF-8 sequence"
+  query: 'yaml.unmarshal(hex.decode("2000f0"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: control characters are not allowed"
+- note: "bytes/yaml.unmarshal gives the error of U+0080 before an incomplete UTF-8 sequence"
+  query: 'yaml.unmarshal(hex.decode("c280f0"))'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: control characters are not allowed"
+- note: "bytes/yaml.unmarshal accepts a tab and U+00A0 before an incomplete UTF-8 sequence"
+  query: 'x := [yaml.unmarshal(hex.decode("09f0")), yaml.unmarshal(hex.decode("c2a0f0"))]'
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: incomplete UTF-8 octet sequence"
 - note: "bytes/a message of json.unmarshal shows a byte that is not UTF-8 as Go does"
   query: 'x := json.unmarshal(hex.decode("ff41"))'
   strict_error: true

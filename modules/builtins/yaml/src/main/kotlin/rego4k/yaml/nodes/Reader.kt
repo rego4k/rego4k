@@ -7,6 +7,8 @@ import rego4k.optins.Rego4kVolatile
 /**
  * The check of the bytes of the input in libyaml's reader (`yaml_parser_update_buffer`). A Rego string can hold
  * bytes that are not UTF-8, and libyaml rejects them with these messages. If [input] is valid UTF-8, the check passes.
+ * libyaml examines each character after its decoding. Thus a control character before the first byte that is not
+ * UTF-8 gives the error of the control character.
  */
 @Rego4kVolatile fun checkUtf8(input: Str) {
     if (input.isValidUtf8) return
@@ -36,8 +38,13 @@ import rego4k.optins.Rego4kVolatile
         val shortest = width == 1 || (width == 2 && value >= 0x80) || (width == 3 && value >= 0x800) || (width == 4 && value >= 0x10000)
         if (!shortest) fail("invalid length of a UTF-8 sequence")
         if (value in 0xD800..0xDFFF || value > 0x10FFFF) fail("invalid Unicode character")
+        if (!allowed(value)) fail("control characters are not allowed")
         i += width
     }
 }
+
+/** The characters that libyaml reads: YAML's `c-printable` without U+FFFE and U+FFFF. */
+private fun allowed(c: Int) = c == 0x09 || c == 0x0A || c == 0x0D || c in 0x20..0x7E || c == 0x85 || c in 0xA0..0xD7FF ||
+    c in 0xE000..0xFFFD || c in 0x10000..0x10FFFF
 
 private fun fail(message: String): Nothing = throw BuiltinException("yaml: $message")
