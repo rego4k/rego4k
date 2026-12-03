@@ -8,3 +8,4 @@ out/
 .bench-tools/
 .scratch/
 .claude/worktrees/
+.wayfinder/
