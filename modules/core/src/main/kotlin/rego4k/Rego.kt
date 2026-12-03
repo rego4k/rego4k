@@ -19,6 +19,7 @@ import rego4k.evaluator.QueryResult
 import rego4k.evaluator.tracers.Tracer
 import rego4k.parser.grammar.Parser
 import rego4k.types.Type
+import rego4k.values.Bool
 import rego4k.values.Obj
 import rego4k.values.Value
 import java.time.Instant
@@ -108,6 +109,14 @@ interface Rego {
             tracer: Tracer? = null,
         ): List<Map<String, Value>> = prepare(query).eval(input, data, strictBuiltinErrors, tracer)
 
+        /**
+         * Returns true if [query] allows: it has exactly one solution, with no bindings, and the value of its single
+         * expression is `true`. Each other result is false: no solution, `false`, another value, more than one
+         * solution, or bindings. This is `ResultSet.Allowed()` of OPA's `rego` package. Use it for a decision such as
+         * `data.authz.allow`. Do not count the solutions of [query] for a decision, because `false` gives a solution.
+         */
+        fun allowed(query: String, input: Value? = null, data: Value = Obj.EMPTY): Boolean = prepare(query).allowed(input, data)
+
         /** Evaluates [query] and returns the value of its single expression. If the value is undefined, returns null. */
         fun eval(query: String, input: Value? = null, data: Value = Obj.EMPTY): Value? =
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
@@ -124,6 +133,11 @@ interface Rego {
                 tracer: Tracer? = null
             ): List<Map<String, Value>> =
                 result(input, data, strictBuiltinErrors, tracer = tracer).solutions
+
+            /** Evaluates the query, and returns true if it allows. See [Policy.allowed]. */
+            fun allowed(input: Value? = null, data: Value = Obj.EMPTY): Boolean = result(input, data).let { result ->
+                result.solutions.singleOrNull()?.isEmpty() == true && result.values.singleOrNull() == Bool.TRUE
+            }
 
             /**
              * Evaluates the query at [timestamp], with the [localZone] and the [runtime], and returns the solutions with

@@ -48,6 +48,26 @@ class RegoApiTest {
     }
 
     @Test
+    fun `allowed is true only for exactly one solution whose single value is true`() {
+        val rules = Rego(Builtins.stdlib).compile(mapOf(RegoFileName("authz.rego") to RegoFile("""
+            package authz
+            allow if input.user == "admin"
+            deny := false
+            level := 1
+            roles := ["a", "b"]
+        """.trimIndent())))
+        val admin = Obj.of("user" to Str("admin"))
+        assertEquals(true, rules.allowed("data.authz.allow", admin))
+        assertEquals(false, rules.allowed("data.authz.allow", Obj.of("user" to Str("bob"))), "undefined")
+        assertEquals(false, rules.allowed("data.authz.deny"), "false")
+        assertEquals(1, rules.query("data.authz.deny").size, "false has a solution, so the count of solutions is no decision")
+        assertEquals(false, rules.allowed("data.authz.level"), "a value that is not true")
+        assertEquals(false, rules.allowed("data.authz.roles[_]"), "more than one solution")
+        assertEquals(false, rules.allowed("x := data.authz.allow", admin), "bindings")
+        assertEquals(true, rules.prepare("data.authz.allow").allowed(admin))
+    }
+
+    @Test
     fun `a prepared query is compiled one time and evaluated many times`() {
         val allow = policy.prepare("x = data.example.allow")
         assertEquals(Bool.TRUE, allow.eval(Obj.of("user" to Str("alice")), data).single()["x"])

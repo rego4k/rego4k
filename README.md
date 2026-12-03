@@ -9,8 +9,12 @@ val rego = Rego(Builtins.stdlib + Builtins.yaml)                // the pure buil
 val policy = rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(source)))
 
 val input = Jackson.toValue(Jackson.parse(requestBody))        // rego4k-http4k-json
-val allowed = policy.eval("data.authz.allow", input) == Bool.TRUE
+val allowed = policy.allowed("data.authz.allow", input)
 ```
+
+`allowed` is true only when the decision's value is `true`, as `ResultSet.Allowed()` is in OPA's Go API. Use it, or
+`eval` for any other value. Do not count the solutions of `query`: as in OPA, a decision whose value is `false` still
+gives one solution.
 
 ## Why rego4k exists
 
