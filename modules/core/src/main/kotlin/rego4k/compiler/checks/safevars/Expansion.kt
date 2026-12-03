@@ -24,6 +24,7 @@ import rego4k.compiler.isPrintCall
 import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.optins.Rego4kVolatile
+import rego4k.compiler.checks.safevars.vars.safetyVars
 
 /**
  * The rewrites that OPA does before its safety check, on a rule or a query as the parser gives it. The safety check

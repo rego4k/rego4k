@@ -17,6 +17,9 @@ import rego4k.ast.traversals.walk
 import rego4k.errors.RegoException
 import rego4k.ast.traversals.or
 import rego4k.optins.Rego4kVolatile
+import rego4k.compiler.checks.safevars.vars.allVars
+import rego4k.compiler.checks.safevars.vars.outputVars
+import rego4k.compiler.checks.safevars.vars.safetyVars
 
 /**
  * OPA's check of the arguments of `print` (`rewritePrintCalls`). Each var of an argument must be bound by an expression

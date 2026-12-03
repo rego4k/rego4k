@@ -17,6 +17,9 @@ import rego4k.compiler.TEMPLATE_STRING
 import rego4k.errors.RegoException
 import rego4k.ast.traversals.or
 import rego4k.optins.Rego4kVolatile
+import rego4k.compiler.checks.safevars.vars.outputVars
+import rego4k.compiler.checks.safevars.vars.safetyVars
+import rego4k.compiler.checks.safevars.vars.allVars
 
 /**
  * OPA's check of the parts of template strings (`rewriteTemplateStrings`). A part that is not a var becomes a closure.

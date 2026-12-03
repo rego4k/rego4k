@@ -718,7 +718,11 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
       - `UnsafeVars.kt`: the check of the heads and the bodies. It gives OPA's order of each body, for the type checker.
         It does not order the bodies that rego4k evaluates: the resolution orders them (`safety/`).
         If only the order of rego4k finds an unsafe var, that error comes in the last stage.
-      - `SafetyVars.kt`: the vars that an expression reads and binds, as OPA's safety check sees them.
+      - `vars/`: the vars that an expression reads and binds, as OPA's safety check sees them.
+        - `VarWalk.kt`: the walks that collect the vars of a term, an expression or a `with` modifier.
+        - `ExprVars.kt`: the vars of each expression of one check. It walks each expression only one time.
+        - `OutputVars.kt`: the vars that an expression binds (`outputVarsForExpr` in OPA).
+        - `Unifier.kt`: the vars that the unification of two terms binds (`Unify` in OPA).
       - `Expansion.kt`: the rewrites that OPA does before its safety check, on a rule as the parser gives it
         (for example, a nested call becomes an expression with an output var, and a declared var gets a unique name).
       - `PrintCalls.kt`: the vars of the arguments of `print` must be bound or declared before the call ("var x is undeclared").
@@ -991,7 +995,7 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     of a path only one time.
   - Chains of `and` and `or`, nested `not { }` bodies and patterns with unbound vars on both sides (`[x, [1, [y, ...]]]
     = [1, [z, [1, ...]]]`) use a checkpoint of the trampoline or a `DeepRecursiveFunction` in each step: `LocalVars`,
-    `FunctionCalls`, `SafetyVars`, `UnsafeVars`, `TemplateStrings`, `DynamicTerms`, the resolution, `unifySafe` of the
+    `FunctionCalls`, `ExprVars`, `Unifier`, `UnsafeVars`, `TemplateStrings`, `DynamicTerms`, the resolution, `unifySafe` of the
     safety order, the type checker, the rule index (`OpaBodies.kt`, `RefIndices.update`) and the evaluator (`evalCheck`,
     `unifyPairs`). `Evaluability.all` stops when the ready items bind no new vars. Before, the time of such a pattern
     doubled with each other level.
@@ -999,7 +1003,7 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     levels below it, as OPA does. Before, they also walked the levels below again each time, so their time grew with
     the square of the depth: 10000 levels of `or` took about 100 s to compile, and 3000 levels of the pattern 33 s.
     Now the checks keep what they found for each level:
-    - `ExprVars` (`SafetyVars.kt`) keeps the safety vars and all the vars of each expression for one check of
+    - `ExprVars` (`safevars/vars/ExprVars.kt`) keeps the safety vars and all the vars of each expression for one check of
       `UnsafeVars`. `Safety` keeps all the vars of each expression for the rule (the resolution orders a nested body
       before the body around it). `PrintCalls` collects the vars before a call of `print` only if the body has one.
     - `ExprTerms` keeps the terms of each `not` and each block for the type checker (`closures` and `RefChecker`).

@@ -19,6 +19,11 @@ import rego4k.errors.RegoException
 import java.util.IdentityHashMap
 import rego4k.ast.traversals.or
 import rego4k.optins.Rego4kVolatile
+import rego4k.compiler.checks.safevars.vars.ExprVars
+import rego4k.compiler.checks.safevars.vars.allVars
+import rego4k.compiler.checks.safevars.vars.outputVars
+import rego4k.compiler.checks.safevars.vars.withVars
+import rego4k.compiler.checks.safevars.vars.safetyVars
 
 /**
  * OPA's safety check of rules and queries (`reorderBodyForSafety` and `checkSafetyRuleHeads` in OPA's compiler).
