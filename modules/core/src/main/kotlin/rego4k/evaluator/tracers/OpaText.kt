@@ -49,15 +49,49 @@ import rego4k.values.Str
     fun expr(e: Expr): String {
         val text = when (val kind = e.kind) {
             is TermExpr -> exprTerm(kind.term)
-            is Not -> "not " + expr(kind.expr)
+            is Not -> not(kind.expr)
             is SomeDecl -> "some " + kind.vars.joinToString(", ") { term(it) }
             is SomeIn -> "some ${kind.key?.let { term(it) + ", " } ?: ""}${term(kind.value)} in ${term(kind.collection)}"
             is Every -> "every ${kind.key?.let { term(it) + ", " } ?: ""}${term(kind.value)} in ${term(kind.domain)} { ${body(kind.body)} }"
             is Block -> "{ ${body(kind.body)} }"
-            is Logic.And -> "${expr(kind.left)} and ${expr(kind.right)}"
-            is Logic.Or -> "${expr(kind.left)} or ${expr(kind.right)}"
+            is Logic.And -> "${operand(kind.left, "and", false)} and ${operand(kind.right, "and", true)}"
+            is Logic.Or -> "${operand(kind.left, "or", false)} or ${operand(kind.right, "or", true)}"
         }
         return text + e.with.joinToString("") { " with ${term(it.target)} as ${term(it.value)}" }
+    }
+
+    /**
+     * The text of `not e`, as OPA's `Not.String`: a block is in braces, and an operator or a `with` in parentheses.
+     * A negated expression of OPA has the `with` modifiers of the `not`, so they come after it.
+     */
+    private fun not(e: Expr): String {
+        val block = e.kind as? Block
+        if (block != null) return "not {${body(block.body)}}"
+        val parens = e.with.isNotEmpty() || e.kind is Logic || e.kind is Not || leadingBrace(e)
+        return if (parens) "not (${expr(e)})" else "not ${expr(e)}"
+    }
+
+    /**
+     * The text of the operand [e] of the operator [op] (`and` or `or`) on the right side if [right] is true, as OPA's
+     * `appendLogicalOperand`. A block is in braces. An operand that would change the order of the operators, has a
+     * `with`, or starts with a brace, is in parentheses.
+     */
+    private fun operand(e: Expr, op: String, right: Boolean): String {
+        val block = e.kind as? Block
+        if (block != null) return "{ ${body(block.body)} }"
+        val parens = e.with.isNotEmpty() || leadingBrace(e) || when (e.kind) {
+            is Logic.Or -> op == "and" || right
+            is Logic.And -> op == "and" && right
+            else -> false
+        }
+        return if (parens) "(${expr(e)})" else expr(e)
+    }
+
+    /** True if the text of [e] starts with a brace: a set, an object, or a set or object comprehension, as OPA's `rendersWithLeadingBrace`. */
+    private fun leadingBrace(e: Expr): Boolean {
+        var t = (e.kind as? TermExpr)?.term ?: return false
+        while (t is Ref) t = t.head
+        return (t is SetTerm && t.items.isNotEmpty()) || t is ObjectTerm || t is SetCompr || t is ObjectCompr
     }
 
     /** The text of the term of an expression: a unification is infix, as OPA's `Expr.String` gives it. */

@@ -154,6 +154,9 @@ open class Evaluation @Rego4kVolatile constructor(
     /** Evaluates the expression [e] of `not e`. */
     @Rego4kVolatile open suspend fun evalNotExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = evalExpr(e, ctx, env, k)
 
+    /** Evaluates the operand [e] of `and` or `or`. */
+    @Rego4kVolatile open suspend fun evalLogicOperand(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = evalExpr(e, ctx, env, k)
+
     /** Evaluates the [body] of a comprehension. */
     @Rego4kVolatile open suspend fun evalComprehensionBody(body: Body, ctx: Ctx, env: Env, k: Continuation): Boolean = evalBody(body, 0, ctx, env, k)
 

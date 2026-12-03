@@ -17,7 +17,8 @@ import rego4k.optins.Rego4kVolatile
  * The virtual document at [node], from the rules only, or null if it is undefined. It is one of these:
  * - If [node] has value rules, the value of the rules (see [completeValue] and [partialValue]).
  * - If not, an object with the virtual document of each child node. A child node that a `with` override replaces is
- *   not in it, because the override gives its value (see [docValue]). The value is cached in [ctx].
+ *   not in it, because the override gives its value (see [docValue]). The value is cached in [ctx]. As OPA does, the
+ *   evaluator looks up the rules of a child node with functions too (see [rulesRead]), but they are not in the value.
  * - A node that is not a part of the data document is undefined (see [appearsInData]).
  *
  * ```rego
@@ -37,6 +38,7 @@ import rego4k.optins.Rego4kVolatile
         val children = node.children.keys.map(::Str).sorted().mapNotNull { name ->
             val child = node.children.getValue(name.value)
             val path = prefix + name
+            if (child.hasFunctions) rulesRead(child, path, ctx)
             if (!appearsInData(child) || isOverridden(path, ctx)) null else virtualDoc(path, child, ctx)?.let { name to it }
         }
         if (appearsInData(node)) Obj(children) else null

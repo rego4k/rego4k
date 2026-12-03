@@ -28,11 +28,11 @@ import rego4k.optins.Rego4kVolatile
                 else -> resolveTerm(h, scope)
             }
             val path = t.path.map { resolveTerm(it, scope) }
-            if (head is Ref) Ref(head.head, head.path + path) else Ref(head, path)
+            if (head is Ref) Ref(head.head, head.path + path, t.location) else Ref(head, path, t.location)
         }
-        is ArrayTerm -> ArrayTerm(t.items.map { resolveTerm(it, scope) })
-        is SetTerm -> SetTerm(t.items.map { resolveTerm(it, scope) })
-        is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries) { resolveTerm(it, scope) }.map { (k, v) -> resolveTerm(k, scope) to resolveTerm(v, scope) })
+        is ArrayTerm -> ArrayTerm(t.items.map { resolveTerm(it, scope) }, t.location)
+        is SetTerm -> SetTerm(t.items.map { resolveTerm(it, scope) }, t.location)
+        is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries) { resolveTerm(it, scope) }.map { (k, v) -> resolveTerm(k, scope) to resolveTerm(v, scope) }, t.location)
         is ArrayCompr -> MovedTerms(names, t.location).let { moved ->
             val head = moved.moveIfEvaluated(t.head)
             comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ArrayCompr(resolveTerm(head, s), b, t.location) }

@@ -53,7 +53,7 @@ class PageTest {
 
         page.click("continue")
         assertEquals("7", page.texts("#code .current .number").single())
-        assertEquals("role in data.admins", page.texts("#code .mark").single())
+        assertEquals("data.admins", page.texts("#code .mark").single())
         assertEquals(listOf("role=\"dev\""), page.bindings())
         assertEquals("input[\"user\"][\"roles\"][0]", page.text("read"))
         assertEquals(listOf("\"dev\","), page.texts("#input-tree .hit"))
@@ -231,8 +231,8 @@ class PageTest {
         page.toggleBreakpoint(7)
         page.click("continue")
         assertEquals(listOf("package", "default", "false", "if", "some", "in", "in", "contains"), page.texts("#code .tok-keyword").take(8))
-        assertEquals("role in data.admins", page.texts("#code .mark").single())
-        assertEquals(listOf("role", "in", "data", ".", "admins"), page.texts("#code .mark span"))
+        assertEquals("data.admins", page.texts("#code .mark").single())
+        assertEquals(listOf("data", ".", "admins"), page.texts("#code .mark span"))
         assertEquals(listOf("7"), page.texts("#code .breakpoint .number"))
         assertEquals(listOf("\"item %s costs too much\""), page.texts("#code .tok-string"))
     }

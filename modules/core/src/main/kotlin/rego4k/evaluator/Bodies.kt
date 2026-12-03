@@ -68,8 +68,8 @@ private suspend fun Evaluation.evalCheck(kind: ExprKind, ctx: Ctx, env: Env, k: 
     val holds = when (kind) {
         is Not -> !succeeds { kk -> evalNotExpr(kind.expr, ctx, env, kk) }
         is Block -> succeeds { kk -> evalBody(kind.body, 0, ctx, env, kk) }
-        is Logic.And -> succeeds { kk -> evalExpr(kind.left, ctx, env, kk) } && succeeds { kk -> evalExpr(kind.right, ctx, env, kk) }
-        is Logic.Or -> succeeds { kk -> evalExpr(kind.left, ctx, env, kk) } || succeeds { kk -> evalExpr(kind.right, ctx, env, kk) }
+        is Logic.And -> succeeds { kk -> evalLogicOperand(kind.left, ctx, env, kk) } && succeeds { kk -> evalLogicOperand(kind.right, ctx, env, kk) }
+        is Logic.Or -> succeeds { kk -> evalLogicOperand(kind.left, ctx, env, kk) } || succeeds { kk -> evalLogicOperand(kind.right, ctx, env, kk) }
         is SomeDecl, is SomeIn, is Every, is TermExpr -> error("not a check: $kind")
     }
     return if (holds) k() else true

@@ -82,9 +82,15 @@ import rego4k.optins.Rego4kVolatile
             results[it] = it
         }
 
-    /** The operand [e] of `and` or `or`, with its body rewritten. */
-    private suspend fun DeepRecursiveScope<Expr, List<Expr>>.operand(e: Expr) =
-        Expr(Block(((e.kind as? Block)?.body ?: listOf(e)).flatMap { callRecursive(it) }))
+    /**
+     * The operand [e] of `and` or `or`, with its body rewritten. An operand that is not a block stays an expression, if
+     * the rewrites make one expression of it. Thus the trace shows the braces of the source, as OPA does.
+     */
+    private suspend fun DeepRecursiveScope<Expr, List<Expr>>.operand(e: Expr): Expr {
+        val block = e.kind as? Block
+        val body = (block?.body ?: listOf(e)).flatMap { callRecursive(it) }
+        return if (block == null && body.size == 1) body.single() else Expr(Block(body))
+    }
 
     /** The ref that `some k, v in xs` iterates: `xs[k]`. Without a key, k is a new local. */
     private fun iterated(k: SomeIn): Ref {

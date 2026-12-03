@@ -4,6 +4,7 @@ import rego4k.ast.Body
 import rego4k.ast.Expr
 import rego4k.ast.Head
 import rego4k.ast.Rule
+import rego4k.ast.exprkinds.Block
 import rego4k.ast.exprkinds.Every
 import rego4k.ast.exprkinds.Not
 import rego4k.ast.exprkinds.SomeDecl
@@ -120,24 +121,34 @@ import rego4k.optins.Rego4kVolatile
     private fun opa(body: Body, module: Boolean): Body = (if (module) moduleRewrites else queryRewrites).body(body)
 
     /**
-     * Gives the steps of the expression. As in OPA, `not` has no [Op.REDO], and the declaration `some x` has no steps:
-     * OPA's compiler removes it.
+     * Gives the steps of the expression. As in OPA, a negated expression (`not x`) has no [Op.REDO], but `not { }` has
+     * one. The declaration `some x` has no steps: OPA's compiler removes it.
      */
-    override suspend fun evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = when (e.kind) {
+    override suspend fun evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = when (val kind = e.kind) {
         is SomeDecl -> super.evalExpr(e, ctx, env, k)
-        is Not -> tracing.expression(e, env, redo = false, k) { kk -> super.evalExpr(e, ctx, env, kk) }
+        is Not -> tracing.expression(e, env, redo = kind.expr.kind is Block, k) { kk -> super.evalExpr(e, ctx, env, kk) }
         else -> tracing.expression(e, env, redo = true, k) { kk -> super.evalExpr(e, ctx, env, kk) }
     }
 
-    /** The expression of `not` is a query of the trace, as OPA's body of `not`. */
+    /** The expression of `not` is a query of the trace, as OPA's body of `not`. The body of `not { }` is the block. */
     override suspend fun evalNotExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
         val module = tracing.module
-        val body = opaNots.getOrPut(e) { opa(listOf(e), module) }
+        val body = (e.kind as? Block)?.body?.let { opa(it, module) } ?: opaNots.getOrPut(e) { opa(listOf(e), module) }
         return tracing.query(TraceNode.Query(body, module), module, early = false, rule = false, env, k) { exit -> evalBody(body, 0, ctx, env, exit) }
     }
 
     /** The body of each expression of `not` in OPA's form, by the identity of the expression. */
     private val opaNots = IdentityHashMap<Expr, Body>()
+
+    /** The operand of `and` or `or` is a query of the trace, which stops at its first solution, as OPA's `evalLogicalOperand`. */
+    override suspend fun evalLogicOperand(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
+        val module = tracing.module
+        val body = (e.kind as? Block)?.body ?: opaOperands.getOrPut(e) { listOf(e) }
+        return tracing.query(TraceNode.Query(body, module), module, early = true, rule = false, env, k) { exit -> evalBody(body, 0, ctx, env, exit) }
+    }
+
+    /** The body of each operand of `and` or `or` that is not a block, by the identity of the operand. */
+    private val opaOperands = IdentityHashMap<Expr, Body>()
 
     override suspend fun evalComprehensionBody(body: Body, ctx: Ctx, env: Env, k: Continuation): Boolean {
         val module = tracing.module

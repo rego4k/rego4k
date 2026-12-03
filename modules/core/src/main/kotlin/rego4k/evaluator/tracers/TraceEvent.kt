@@ -136,7 +136,7 @@ sealed interface TraceEvent {
             get() = "(matched ${if (matched == 1) "1 rule" else "$matched rules"}${if (earlyExit) ", early exit" else ""})"
 
         override fun toString() = text(depth)
-        override fun text(depth: Int) = line(depth, "Index ${ref("data", path)} $message")
+        override fun text(depth: Int) = line(depth, "Index ${OpaText(module = true).term(Ref(Var("data"), path.map { Scalar(it) }))} $message")
     }
 
     /** The builtin `trace` gives the [message]. */
