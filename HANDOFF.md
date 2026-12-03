@@ -1296,3 +1296,18 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
    take an unknown value, and how an application gives the unknown parts of the input. When it exists,
    `Toolchain.embedded` implements `PartialEvaluation`, and `PartialEvaluationTest` of `verification/capabilities` runs
    against it.
+5. **Signed input, for authority from end to end.** An upstream system signs the input that it sends to the decision
+   endpoint, with its own key. The server verifies that signature against the keys of the upstreams that it trusts,
+   and the signed decision carries the upstream's signed input. Then one verifier can check the whole chain: the
+   upstream said this input, and this policy (by its bundle hash) gave this decision on it. Today the decision names
+   the `Principal` that the application's authentication filter found, which shows who sent the request but cannot
+   be checked later by someone outside the system. Questions to answer first:
+   - The format of the signed input: a DSSE envelope as for decisions, or a JWS; and what the upstream signs besides
+     the input (the decision path, a time, a nonce or an ID, so that an old signed input cannot be sent again).
+   - What the decision carries: the whole envelope of the input, or its digest with the signer's key ID and the
+     signature. The whole envelope lets a verifier check it alone; a digest keeps decisions small.
+   - How the server learns which upstream keys to trust, and what it does with an input that has no signature, or a
+     signature that it cannot verify.
+   - Whether this is an optional field of the predicate (the version stays 1) or a new version.
+   - How it relates to the `Principal`: the signer of the input may replace the principal, or both may stay.
+
