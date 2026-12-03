@@ -7,12 +7,13 @@ import rego4k.signing.verifier.encodings.ProvidedJson
 import rego4k.encodings.JsonWriter
 import rego4k.server.bundles.HostedPolicy
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The documents in the responses of OPA's Data API and Query API, with the parts that the [options] of the request
  * ask for: the [Metrics], the provenance and the provided values that the query read. OPA has no provided values.
  */
-internal class Responses(val options: Options) {
+@Rego4kVolatile class Responses(val options: Options) {
     /** The timers of the evaluation, if the request asks for them. */
     val metrics = Metrics()
 
@@ -69,7 +70,7 @@ internal class Responses(val options: Options) {
 }
 
 /** The timers of the evaluation of a request, in nanoseconds, with OPA's names, for example `timer_rego_query_eval_ns`. */
-internal class Metrics {
+@Rego4kVolatile class Metrics {
     private val start = System.nanoTime()
     private val timers = LinkedHashMap<String, Long>()
 

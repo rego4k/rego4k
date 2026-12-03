@@ -8,9 +8,10 @@ import org.http4k.lens.Path
 import rego4k.server.api.errors.ApiError
 import rego4k.server.bundles.HostedPolicy
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /** The ID of a policy module in the path of the Policy API, for example `default/authz/policy.rego`. */
-internal val policyId = Path.of("id", "The ID of a policy module: the name of the bundle, then the path of the module in the bundle")
+@Rego4kVolatile val policyId = Path.of("id", "The ID of a policy module: the name of the bundle, then the path of the module in the bundle")
 
 /**
  * OPA's Policy API for the modules of a bundle, read only. The ID of a module is the name of its bundle, then its path
@@ -20,7 +21,7 @@ internal val policyId = Path.of("id", "The ID of a policy module: the name of th
  * - A bundle owns all its paths, so OPA refuses a write: `PUT` of any module, and `DELETE` of a module that exists, get
  *   400 with `all paths owned by bundle "default"`.
  */
-internal object Policies {
+@Rego4kVolatile object Policies {
     fun list(policy: HostedPolicy, request: Request): Response =
         Responses.write(Obj.of("result" to Arr(policy.bundle.modules.keys.map { module(policy, it.value) })), Options(request).pretty)
 

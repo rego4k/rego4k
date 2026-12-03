@@ -8,13 +8,13 @@ import com.ubertob.kondor.json.str
 import org.http4k.format.autoBody
 
 /** The body of the list of the bundles of a server: `{"bundles": [...]}`. */
-internal data class BundleList(val bundles: List<BundleSummary>)
+data class BundleList(val bundles: List<BundleSummary>)
 
 /** A bundle in a [BundleList]: its name, the revision of its manifest, if it has one, and its hash (see `Bundle.hash`). */
-internal data class BundleSummary(val name: String, val revision: String?, val sha256: String)
+data class BundleSummary(val name: String, val revision: String?, val sha256: String)
 
 /** The body of the list of the bundles, with a Kondor converter. */
-internal val bundleList = JBundleList.autoBody("The bundles of the server", renderStyle = JsonStyle.compact).toLens()
+val bundleList = JBundleList.autoBody("The bundles of the server", renderStyle = JsonStyle.compact).toLens()
 
 private object JBundleList : JAny<BundleList>() {
     private val bundles by array(JBundleSummary, BundleList::bundles)

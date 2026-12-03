@@ -10,11 +10,12 @@ import rego4k.server.api.document
 import rego4k.server.api.queryRequest
 import rego4k.server.api.receivingDataRequest
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 // The descriptions of the routes of OPA's REST API in the OpenAPI description, with an example of each body.
 
 /** The health check. */
-internal fun RouteMetaDsl.describeHealth() {
+@Rego4kVolatile fun RouteMetaDsl.describeHealth() {
     summary = "The health of the server: {}"
     description = "rego4k reads each bundle before it serves, so the server is always healthy. It accepts the parameters of OPA."
     queries += listOf(bundlesParameter, pluginsParameter, excludePluginParameter)
@@ -22,14 +23,14 @@ internal fun RouteMetaDsl.describeHealth() {
 }
 
 /** The list of the bundles. */
-internal fun RouteMetaDsl.describeBundles() {
+@Rego4kVolatile fun RouteMetaDsl.describeBundles() {
     summary = "The bundles of the server, with the revision and the hash of each bundle"
     description = "The hash is the policy of a signed decision. The default bundle is at the paths of OPA's API, and each bundle is at /bundles/{name}."
     returning(OK, bundleList to BundleList(listOf(BundleSummary("default", "r1", "9a1c..."), BundleSummary("billing", "2026-12-01", "4413..."))))
 }
 
 /** The `POST` form of the Data API. */
-internal fun RouteMetaDsl.describeDataPost() {
+@Rego4kVolatile fun RouteMetaDsl.describeDataPost() {
     summary = "Evaluate the document at the path, with the input of the body"
     description = "As OPA's Data API. The response is {} if the document is undefined. With no input, it has a warning. $PROVIDED"
     evaluationParameters()
@@ -40,7 +41,7 @@ internal fun RouteMetaDsl.describeDataPost() {
 }
 
 /** The `GET` form of the Data API. */
-internal fun RouteMetaDsl.describeDataGet() {
+@Rego4kVolatile fun RouteMetaDsl.describeDataGet() {
     summary = "Evaluate the document at the path, with the input of the parameter input"
     description = "As OPA's Data API. The response is {} if the document is undefined. $PROVIDED"
     queries += inputParameter
@@ -51,7 +52,7 @@ internal fun RouteMetaDsl.describeDataGet() {
 }
 
 /** The `POST` form of the Query API. */
-internal fun RouteMetaDsl.describeQueryPost() {
+@Rego4kVolatile fun RouteMetaDsl.describeQueryPost() {
     summary = "Evaluate a Rego query, with the input"
     description = "As OPA's Query API. The result has the bindings of the vars of each solution, or it is {} if there is none. $PROVIDED"
     evaluationParameters()
@@ -61,7 +62,7 @@ internal fun RouteMetaDsl.describeQueryPost() {
 }
 
 /** The `GET` form of the Query API. */
-internal fun RouteMetaDsl.describeQueryGet() {
+@Rego4kVolatile fun RouteMetaDsl.describeQueryGet() {
     summary = "Evaluate the Rego query of the parameter q"
     description = "As OPA's Query API. The query has no input. $PROVIDED"
     queries += queryParameter
@@ -71,7 +72,7 @@ internal fun RouteMetaDsl.describeQueryGet() {
 }
 
 /** The list of the modules of the Policy API. */
-internal fun RouteMetaDsl.describePolicies() {
+@Rego4kVolatile fun RouteMetaDsl.describePolicies() {
     summary = "The modules of the bundle"
     description = "As OPA's Policy API. The ID of a module is the name of the bundle and the path of the module. OPA also gives the AST."
     queries += prettyParameter
@@ -79,7 +80,7 @@ internal fun RouteMetaDsl.describePolicies() {
 }
 
 /** A module of the Policy API. */
-internal fun RouteMetaDsl.describePolicy() {
+@Rego4kVolatile fun RouteMetaDsl.describePolicy() {
     summary = "A module of the bundle"
     description = "As OPA's Policy API. The ID is the name of the bundle and the path of the module, for example default/authz/policy.rego."
     queries += prettyParameter
@@ -88,7 +89,7 @@ internal fun RouteMetaDsl.describePolicy() {
 }
 
 /** A new or changed module of the Policy API, which a server of bundles refuses. */
-internal fun RouteMetaDsl.describePolicyPut() {
+@Rego4kVolatile fun RouteMetaDsl.describePolicyPut() {
     summary = "Refused: a bundle owns all the paths"
     description = "As OPA with a bundle: each write gets 400."
     queries += prettyParameter
@@ -96,7 +97,7 @@ internal fun RouteMetaDsl.describePolicyPut() {
 }
 
 /** A delete of a module of the Policy API, which a server of bundles refuses. */
-internal fun RouteMetaDsl.describePolicyDelete() {
+@Rego4kVolatile fun RouteMetaDsl.describePolicyDelete() {
     summary = "Refused: a bundle owns all the paths"
     description = "As OPA with a bundle: a delete of a module gets 400, and a delete of a module that does not exist gets 404."
     queries += prettyParameter
