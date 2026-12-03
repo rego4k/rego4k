@@ -3,7 +3,8 @@ package rego4k.fuzz.generation
 /**
  * Makes a failing [Program] smaller. The shrinker removes one part at a time: a rule, an expression, a `with`
  * modifier, an `else` branch or the input. It keeps a change if [fails] is still true for the smaller program.
- * It stops when no single removal keeps the failure.
+ * It stops when no single removal keeps the failure. The query keeps one expression at least, because OPA rejects an
+ * empty query.
  */
 fun shrink(program: Program, fails: (Program) -> Boolean): Program {
     var p = program
@@ -13,7 +14,7 @@ fun shrink(program: Program, fails: (Program) -> Boolean): Program {
 private fun smaller(p: Program): Sequence<Program> = sequence {
     if (p.input != null) yield(p.copy(input = null))
     for (m in p.modules.indices) for (i in p.modules[m].rules.indices) yield(p.withRules(m, p.modules[m].rules.without(i)))
-    for (i in p.query.indices) yield(p.copy(query = p.query.without(i)))
+    if (p.query.size > 1) for (i in p.query.indices) yield(p.copy(query = p.query.without(i)))
     for (i in p.query.indices) for (w in p.query[i].withs.indices)
         yield(p.copy(query = p.query.replace(i, p.query[i].withWiths(p.query[i].withs.without(w)))))
     for (m in p.modules.indices) for ((i, r) in p.modules[m].rules.withIndex()) {
