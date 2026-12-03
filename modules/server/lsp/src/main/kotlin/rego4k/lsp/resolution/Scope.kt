@@ -1,6 +1,7 @@
 package rego4k.lsp.resolution
 
 import org.eclipse.lsp4j.Range
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A scope of local vars: the args of a rule, the head of a rule, a rule body, the body of a comprehension or the body
@@ -19,7 +20,7 @@ import org.eclipse.lsp4j.Range
  * The [range] is the source of the scope: the rule statement for the args, the head and the bodies of a rule, or the
  * comprehension or the `every` expression for a nested scope.
  */
-internal class Scope(private val parent: Scope?, val range: Range, private val isRuleBody: Boolean = false) {
+@Rego4kVolatile class Scope(private val parent: Scope?, val range: Range, private val isRuleBody: Boolean = false) {
     /** The names that the scope declares: with `:=`, with `some`, as args, or as the key and the value of `every`. */
     private val declared = HashSet<String>()
 

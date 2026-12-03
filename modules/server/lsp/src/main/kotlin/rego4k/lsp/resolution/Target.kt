@@ -28,7 +28,7 @@ sealed interface Target {
      * A local var with the [name] in one [Scope]. [Scope.localVar] gives the target, and two targets are equal only if they
      * are the same object. Thus two vars with the same name in different scopes are different targets.
      */
-    class LocalVar internal constructor(val name: String) : Target
+    class LocalVar constructor(val name: String) : Target
 
     /** A builtin function, by its [name], for example `count` or `time.now_ns`. */
     data class BuiltinFunction(val name: String) : Target

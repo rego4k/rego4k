@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test
  * - `formats` uses the formatter of `rego4k-formatter`.
  * - The `main` function uses the builtins of `rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-provided`,
  *   `rego4k-builtins-stdlib-impure` and `rego4k-builtins-yaml`.
+ * - `optins`: `Rego4kVolatile` marks the volatile parts of the module.
  *
  * Inside the module, the packages are layers, from the bottom up: `workspaces` (the files and their parses), `resolution`
  * (the names of one module), `indexes` (the names of the workspace), `keywords`, `diagnostics`, `hovers` and `outlines`,
@@ -33,7 +34,7 @@ class PackageDependenciesTest {
         classes().that().resideInAPackage("rego4k.lsp..")
             .should().onlyDependOnClassesThat(
                 resideOutsideOfPackage("rego4k..").or(
-                    resideInAnyPackage("rego4k", "rego4k.parser.grammar", "rego4k.lsp..", "rego4k.ast..", "rego4k.builtins..", "rego4k.errors..", "rego4k.values..", "rego4k.types..", "rego4k.formatter", "rego4k.stdlib", "rego4k.provided", "rego4k.impure", "rego4k.yaml"),
+                    resideInAnyPackage("rego4k", "rego4k.parser.grammar", "rego4k.lsp..", "rego4k.ast..", "rego4k.builtins..", "rego4k.errors..", "rego4k.values..", "rego4k.types..", "rego4k.formatter", "rego4k.stdlib", "rego4k.provided", "rego4k.impure", "rego4k.yaml", "rego4k.optins"),
                 ),
             )
             .check(module)

@@ -29,6 +29,7 @@ import rego4k.lsp.workspaces.SourceFile
 import rego4k.values.Str
 import java.util.Collections
 import java.util.IdentityHashMap
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The [Occurrence]s of the names in the head and in the bodies of one rule: its body, its [moreBodies]
@@ -39,7 +40,7 @@ import java.util.IdentityHashMap
  * 1. Walk the rule. Make the [Scope]s, collect their declarations, and record each use of a var.
  * 2. Resolve each use: a local var of a scope, a global with a data path, or a builtin.
  */
-internal class RuleOccurrences(
+@Rego4kVolatile class RuleOccurrences(
     private val file: SourceFile,
     private val globals: Globals,
     rule: Rule,

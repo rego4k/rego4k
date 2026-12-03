@@ -11,6 +11,10 @@ application {
     mainClass.set("rego4k.lsp.MainKt")
 }
 
+// The module declares volatile parts (`Rego4kVolatile`), and its packages use them. Thus the whole
+// module opts in.
+kotlin { compilerOptions { optIn.add("rego4k.optins.Rego4kVolatile") } }
+
 dependencies {
     api(project(":core"))
     api(libs.lsp4j)

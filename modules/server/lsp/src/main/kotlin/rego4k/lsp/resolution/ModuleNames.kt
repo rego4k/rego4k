@@ -10,6 +10,7 @@ import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.lsp.workspaces.SourceFile
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The names of one [module]: the [definitions] of its package and its rules, the [occurrences] of all its names, and the
@@ -23,7 +24,7 @@ import rego4k.values.Str
  * }
  * ```
  */
-internal class ModuleNames(val file: SourceFile, module: Module, val globals: Globals) {
+@Rego4kVolatile class ModuleNames(val file: SourceFile, module: Module, val globals: Globals) {
     val definitions = mutableListOf<Definition>()
     val occurrences = mutableListOf<Occurrence>()
 

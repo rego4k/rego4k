@@ -14,6 +14,7 @@ import rego4k.lsp.resolution.staticPath
 import rego4k.lsp.workspaces.ParsedFile
 import rego4k.lsp.workspaces.SourceFile
 import rego4k.lsp.workspaces.normalizedUri
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The names of all the modules of a workspace: the definitions of the rules and the packages, and each occurrence of a name.
@@ -54,7 +55,7 @@ class Index(files: List<ParsedFile>, builtins: Builtins) {
     fun source(uri: String): SourceFile? = namesByUri[normalizedUri(uri)]?.file
 
     /** The globals of the file at [uri], or null if the file does not parse. */
-    internal fun globals(uri: String): Globals? = namesByUri[normalizedUri(uri)]?.globals
+    @Rego4kVolatile fun globals(uri: String): Globals? = namesByUri[normalizedUri(uri)]?.globals
 
     /**
      * The names of the local vars in the scopes that hold [position] in the file at [uri]. The scope of the args, of the

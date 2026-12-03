@@ -6,12 +6,13 @@ import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Var
 import rego4k.builtins.Builtins
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The names that the rules of one module can use without a declaration, as in OPA: `data`, `input`, the [imports], and
  * the first name of the head of each rule of the package, in each module of the package ([ruleNames]).
  */
-internal class Globals(val packagePath: List<String>, val ruleNames: Set<String>, imports: List<Import>, val builtins: Builtins) {
+@Rego4kVolatile class Globals(val packagePath: List<String>, val ruleNames: Set<String>, imports: List<Import>, val builtins: Builtins) {
     /** The imports of `data` and `input`. The imports of `future` and `rego` do not give names. */
     val imports = imports.filter { (it.path.head as? Var)?.name in setOf("data", "input") }
 
@@ -37,7 +38,7 @@ internal class Globals(val packagePath: List<String>, val ruleNames: Set<String>
  * The names of the head and of the string keys at the start of [ref], up to its first key that is not a string. For
  * example, `data.users[x].name` gives `[data, users]`. If the head is not a var, the result is null.
  */
-internal fun staticPath(ref: Ref): List<String>? {
+@Rego4kVolatile fun staticPath(ref: Ref): List<String>? {
     val head = (ref.head as? Var)?.name ?: return null
     return listOf(head) + ref.path.asSequence().map { ((it as? Scalar)?.value as? Str)?.value }.takeWhile { it != null }.filterNotNull()
 }

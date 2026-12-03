@@ -35,12 +35,13 @@ import rego4k.lsp.renames.rename
 import rego4k.lsp.renames.renameRange
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletableFuture.completedFuture
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The requests and the notifications of the server about text documents. The editor sends the full text of a document
  * after each change (`TextDocumentSyncKind.Full`).
  */
-internal class RegoTextDocumentService(private val server: RegoLanguageServer) : TextDocumentService {
+@Rego4kVolatile class RegoTextDocumentService(private val server: RegoLanguageServer) : TextDocumentService {
     override fun didOpen(params: DidOpenTextDocumentParams) {
         server.workspace.edit(params.textDocument.uri, params.textDocument.text)
         server.diagnose()

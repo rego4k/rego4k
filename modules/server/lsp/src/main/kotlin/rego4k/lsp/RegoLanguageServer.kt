@@ -36,6 +36,7 @@ import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A language server for Rego v1 files. It gives the diagnostics of the parser and the compiler, the definitions and the
@@ -54,12 +55,12 @@ import kotlin.time.Duration.Companion.milliseconds
  * ```
  */
 class RegoLanguageServer(
-    internal val builtins: Builtins = Builtins.stdlib + Builtins.provided + Builtins.impure,
+    val builtins: Builtins = Builtins.stdlib + Builtins.provided + Builtins.impure,
     debounce: Duration = 200.milliseconds,
     private val onExit: () -> Unit = {},
 ) : LanguageServer, LanguageClientAware {
     private val rego = Rego(builtins)
-    internal val workspace = Workspace(rego)
+    @Rego4kVolatile val workspace = Workspace(rego)
     private val debouncer = Debouncer(debounce)
     private lateinit var client: LanguageClient
     private var watchFiles = false
@@ -108,10 +109,10 @@ class RegoLanguageServer(
     override fun getWorkspaceService(): WorkspaceService = workspaceService
 
     /** The index of the files of the workspace now. The server makes it again only after a file changes. */
-    internal fun index(): Index = indexOf(workspace.files())
+    @Rego4kVolatile fun index(): Index = indexOf(workspace.files())
 
     /** The index of the last parse of each file that gave a module, for the completions (see `Workspace.lastParsedFiles`). */
-    internal fun lastParsedIndex(): Index = indexOf(workspace.lastParsedFiles())
+    @Rego4kVolatile fun lastParsedIndex(): Index = indexOf(workspace.lastParsedFiles())
 
     /** The index of [files]. If all the files parse, [index] and [lastParsedIndex] have the same files, so they share the index. */
     @Synchronized
@@ -122,7 +123,7 @@ class RegoLanguageServer(
     }
 
     /** Compiles the workspace and publishes the diagnostics of each file, after the changes stop (see [Debouncer]). */
-    internal fun diagnose() = debouncer.submit {
+    @Rego4kVolatile fun diagnose() = debouncer.submit {
         try {
             val byUri = diagnostics(workspace.files(), rego)
             // A file that left the workspace gets an empty list, so that the editor removes its diagnostics.
