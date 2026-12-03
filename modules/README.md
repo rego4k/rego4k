@@ -170,7 +170,7 @@ rego4k.re2                  `Builtins.re2`: the regex builtins with re2j, and th
 ```text
 rego4k.httpsend             `Builtins.httpSend`: the `http.send` builtin on an `HttpHandler`
 ├── exchanges               `http.send` as OPA does it: the request, retries, redirects, the cache and errors
-└── go                      Ports of Go for `http.send`: durations, headers, media types, `fmt` and `strconv`
+└── go                      Ports of Go that only `http.send` uses: the names of headers and media types
 ```
 
 [`bundles/core`](bundles/core/README.md): OPA bundles: read, write, shake and hash.

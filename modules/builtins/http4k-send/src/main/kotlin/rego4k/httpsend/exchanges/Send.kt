@@ -3,8 +3,7 @@ package rego4k.httpsend.exchanges
 import org.http4k.core.HttpHandler
 import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.BuiltinException
-import rego4k.httpsend.go.GoError
-import rego4k.httpsend.go.GoStrconv
+import rego4k.stdlib.go.GoStrconv
 import rego4k.values.*
 import rego4k.optins.Rego4kVolatile
 
@@ -85,8 +84,8 @@ private fun checkCacheFields(request: Obj) {
     val seconds = request["force_cache_duration_seconds"]
         ?: throw RequestError("'force_cache' set but 'force_cache_duration_seconds' parameter is missing")
     try {
-        GoStrconv.checkInt32(RegoText.format(seconds))
-    } catch (e: GoError) {
+        GoStrconv.parseInt32(RegoText.format(seconds))
+    } catch (e: GoStrconv.NumError) {
         throw RequestError(e.message!!)
     }
 }

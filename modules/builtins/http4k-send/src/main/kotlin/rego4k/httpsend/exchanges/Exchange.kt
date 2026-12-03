@@ -5,7 +5,7 @@ import org.http4k.core.Method
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status
-import rego4k.httpsend.go.GoStrconv
+import rego4k.stdlib.go.GoStrconv
 import rego4k.stdlib.http.InvalidRequestException
 import rego4k.stdlib.http.RequestUrl
 import rego4k.values.*

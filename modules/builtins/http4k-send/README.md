@@ -109,6 +109,7 @@ requests with http4k and not convert JSON with it, or the opposite.
 ## Dependencies
 
 - [`rego4k-core`](../../core/README.md) (`api`).
-- [`rego4k-builtins-stdlib-pure`](../stdlib-pure/README.md) (`implementation`), for its port of Go's `url.Parse`. An
+- [`rego4k-builtins-stdlib-pure`](../stdlib-pure/README.md) (`implementation`), for its ports of Go: `url.Parse`, `fmt`,
+  `strconv` and `time.ParseDuration`. The module has no copy of a port of stdlib. An
   application that adds `Builtins.impure` already has it.
 - http4k-core (`org.http4k:http4k-core`, `api`), for `HttpHandler`.

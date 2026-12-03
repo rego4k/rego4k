@@ -1,12 +1,13 @@
 package rego4k.stdlib.go
 
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.math.MathContext
 import java.math.RoundingMode
 import rego4k.values.Str
 import rego4k.optins.Rego4kVolatile
 
-/** Ports of Go's `strconv` package: the text of a float64 and the quotes of strings and runes. */
+/** Ports of Go's `strconv` package: the text of a float64, the quotes of strings and runes, and the parse functions. */
 @Rego4kVolatile object GoStrconv {
 
     /** Like Go's `strconv.Quote`. */
@@ -72,8 +73,24 @@ import rego4k.optins.Rego4kVolatile
         }
     }
 
-    /** An error of [parseFloat], with Go's message, for example `strconv.ParseFloat: parsing "x": invalid syntax`. */
+    /** An error of a parse function, with Go's message, for example `strconv.ParseFloat: parsing "x": invalid syntax`. */
     class NumError(message: String) : Exception(message)
+
+    /** Like Go's `strconv.ParseBool`. */
+    fun parseBool(s: String): Boolean = when (s) {
+        "1", "t", "T", "TRUE", "true", "True" -> true
+        "0", "f", "F", "FALSE", "false", "False" -> false
+        else -> throw NumError("strconv.ParseBool: parsing ${quote(s)}: invalid syntax")
+    }
+
+    /** Like Go's `strconv.ParseInt(s, 10, 32)`: a decimal int32 with an optional sign. */
+    fun parseInt32(s: String): Int {
+        if (!s.matches(DECIMAL)) throw NumError("strconv.ParseInt: parsing ${quote(s)}: invalid syntax")
+        return BigInteger(s.removePrefix("+")).takeIf { it.bitLength() < 32 }?.toInt()
+            ?: throw NumError("strconv.ParseInt: parsing ${quote(s)}: value out of range")
+    }
+
+    private val DECIMAL = Regex("[+-]?[0-9]+")
 
     /**
      * Like Go's `strconv.ParseFloat(s, 64)` for decimal and hexadecimal numbers, without `inf` and `nan`.

@@ -76,6 +76,15 @@
 - note: a header value that is an object
   query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {"x": {"b": "c", "a": 1}}})'
   want_error: 'eval_builtin_error: http.send: invalid type for headers value map["a":"1" "b":"c"]'
+- note: a null in a header value that is an array or an object
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {"x": [null, {"b": null}]}})'
+  want_error: 'eval_builtin_error: http.send: invalid type for headers value [<nil> map["b":<nil>]]'
+- note: the keys of a header value that is an object, in the order of their bytes
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {"x": {"a": 1, [1]: 2, "B": 3}}})'
+  want_error: 'eval_builtin_error: http.send: invalid type for headers value map["B":"3" "[1]":"2" "a":"1"]'
+- note: a header value with a character that Go does not print
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": {"x": ["\u200b"]}})'
+  want_error: 'eval_builtin_error: http.send: invalid type for headers value ["\u200b"]'
 - note: headers that are not an object
   query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "headers": "x"})'
   want_error: 'eval_builtin_error: http.send: invalid type for headers key'
@@ -216,6 +225,9 @@
 - note: a timeout with a unit that is not known
   query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": "5d"})'
   want_error: 'eval_builtin_error: http.send: invalid timeout value "5d": time: unknown unit "d" in duration "5d"'
+- note: a timeout with a unit that is not ASCII
+  query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": "1é"})'
+  want_error: 'eval_builtin_error: http.send: invalid timeout value "1é": time: unknown unit "\xc3\xa9" in duration "1\xc3\xa9"'
 - note: a timeout that overflows
   query: 'x := http.send({"method": "get", "url": "http://{{host}}/echo", "timeout": "3000000h"})'
   want_error: 'eval_builtin_error: http.send: invalid timeout value "3000000h": time: invalid duration "3000000h"'

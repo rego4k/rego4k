@@ -7,23 +7,43 @@ import rego4k.stdlib.go.GoStrconv
 import rego4k.values.Str
 import rego4k.optins.Rego4kVolatile
 
-// Go's `time.ParseDuration`, with the units that OPA adds.
-
-/** The units `µs` (with U+00B5) and `μs` (with U+03BC), with one char for each UTF-8 byte, as [parseDuration] reads them. */
-private val MICRO_SIGN_US = String("\u00b5s".toByteArray(), Charsets.ISO_8859_1)
-private val GREEK_MU_US = String("\u03bcs".toByteArray(), Charsets.ISO_8859_1)
+// Go's `time.ParseDuration`, and OPA's parser of durations with the units that OPA adds.
 
 /**
- * Like Go's `time.ParseDuration`, with the added units d, w and y. As in Go, the parser reads bytes: here each char
- * of the work strings is one byte of [duration].
+ * The nanoseconds of each unit of Go's `time.ParseDuration`. The units with U+00B5 and U+03BC (micro) have one char
+ * for each UTF-8 byte, as [nanoseconds] reads them.
+ */
+private val GO_UNITS = mapOf(
+    "ns" to 1L, "us" to 1_000L, String("\u00b5s".toByteArray(), Charsets.ISO_8859_1) to 1_000L,
+    String("\u03bcs".toByteArray(), Charsets.ISO_8859_1) to 1_000L, "ms" to 1_000_000L, "s" to 1_000_000_000L,
+    "m" to 60_000_000_000L, "h" to 3_600_000_000_000L,
+)
+
+/** The units of Go, and the units d, w and y that OPA adds. */
+private val OPA_UNITS = GO_UNITS + mapOf("d" to 86_400_000_000_000L, "w" to 604_800_000_000_000L, "y" to 31_536_000_000_000_000L)
+
+/**
+ * Like Go's `time.ParseDuration`, with the added units d, w and y. OPA reads a duration with the units d, w or y with
+ * its own parser, and gives one message for each error. Go reads the other durations.
  */
 @Rego4kVolatile fun parseDuration(duration: Str): BigInteger {
-    val s0 = String(duration.bytes(), Charsets.ISO_8859_1)
-    // OPA reads a duration with the units d, w or y with its own parser, and gives one message for each error.
-    // Go's `time.ParseDuration` reads the other durations, and its messages quote with `time.quote`.
-    val extended = s0.isEmpty() || s0.any { it in "dwy" }
-    fun fail(goMessage: String): Nothing =
-        throw BuiltinException(if (extended) "time: invalid duration ${GoStrconv.quote(duration.bytes())}" else goMessage)
+    val s = String(duration.bytes(), Charsets.ISO_8859_1)
+    if (s.isNotEmpty() && s.none { it in "dwy" }) return parseGoDuration(duration)
+    return nanoseconds(s, OPA_UNITS) { throw BuiltinException("time: invalid duration ${GoStrconv.quote(duration.bytes())}") }
+}
+
+/**
+ * Like Go's `time.ParseDuration`: the nanoseconds of [duration], an int64. If Go gives an error, this function throws a
+ * [BuiltinException] with Go's message. The messages quote with Go's `time.quote`, for example `"1\xc3\xa9"`.
+ */
+@Rego4kVolatile fun parseGoDuration(duration: Str): BigInteger =
+    nanoseconds(String(duration.bytes(), Charsets.ISO_8859_1), GO_UNITS) { throw BuiltinException(it) }
+
+/**
+ * The nanoseconds of the duration [s0] with the [units]. As in Go, the parser reads bytes: here each char of [s0] is
+ * one byte of the duration. If the duration is not valid, this function calls [fail] with Go's message.
+ */
+private fun nanoseconds(s0: String, units: Map<String, Long>, fail: (String) -> Nothing): BigInteger {
     val invalid = "time: invalid duration ${timeQuote(s0)}"
     var s = s0
     if (s.isEmpty()) fail(invalid)
@@ -44,13 +64,8 @@ private val GREEK_MU_US = String("\u03bcs".toByteArray(), Charsets.ISO_8859_1)
         while (j < s.length && s[j] != '.' && s[j] !in '0'..'9') j++
         val unit = s.substring(0, j)
         s = s.substring(j)
-        val mult: Long = when (unit) {
-            "ns" -> 1L; "us", MICRO_SIGN_US, GREEK_MU_US -> 1_000L; "ms" -> 1_000_000L; "s" -> 1_000_000_000L
-            "m" -> 60_000_000_000L; "h" -> 3_600_000_000_000L; "d" -> 86_400_000_000_000L
-            "w" -> 604_800_000_000_000L; "y" -> 31_536_000_000_000_000L
-            "" -> fail("time: missing unit in duration ${timeQuote(s0)}")
-            else -> fail("time: unknown unit ${timeQuote(unit)} in duration ${timeQuote(s0)}")
-        }
+        if (unit.isEmpty()) fail("time: missing unit in duration ${timeQuote(s0)}")
+        val mult = units[unit] ?: fail("time: unknown unit ${timeQuote(unit)} in duration ${timeQuote(s0)}")
         total = total.add(BigDecimal(numStr).multiply(BigDecimal(mult)))
     }
     var r = total.setScale(0, java.math.RoundingMode.DOWN).toBigInteger()

@@ -4,12 +4,12 @@ import org.http4k.core.Body
 import org.http4k.core.Method
 import org.http4k.core.Request
 import org.http4k.core.Uri
+import rego4k.builtins.BuiltinException
 import rego4k.encodings.JsonWriter
-import rego4k.httpsend.go.GoDuration
-import rego4k.httpsend.go.GoError
-import rego4k.httpsend.go.GoFmt
+import rego4k.stdlib.go.time.parseGoDuration
+import rego4k.stdlib.go.GoFmt
 import rego4k.httpsend.go.GoHeaders
-import rego4k.httpsend.go.GoStrconv
+import rego4k.stdlib.go.GoStrconv
 import rego4k.stdlib.http.InvalidRequestException
 import rego4k.stdlib.http.RequestUrl
 import rego4k.stdlib.http.requestMethod
@@ -98,7 +98,7 @@ import rego4k.optins.Rego4kVolatile
                         "timeout" -> checkTimeout(v)
                     }
                 }
-            } catch (e: GoError) {
+            } catch (e: GoStrconv.NumError) {
                 throw RequestError(e.message!!)
             }
             // Go's `http.NewRequest` checks the method before the URL.
@@ -131,8 +131,8 @@ import rego4k.optins.Rego4kVolatile
                 is Num -> if (v.toInt64OrNull() == null) throw RequestError("invalid timeout number value ${v.text}, must be int64")
                 is Str -> if (v.value.toLongOrNull() == null) {
                     try {
-                        GoDuration.check(v.value)
-                    } catch (e: GoError) {
+                        parseGoDuration(v)
+                    } catch (e: BuiltinException) {
                         throw RequestError("invalid timeout value ${RegoText.format(v)}: ${e.message}")
                     }
                 }

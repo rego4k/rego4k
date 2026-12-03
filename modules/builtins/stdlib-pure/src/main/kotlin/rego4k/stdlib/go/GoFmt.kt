@@ -1,6 +1,8 @@
 package rego4k.stdlib.go
 
 import java.math.BigInteger
+import java.util.Arrays
+import rego4k.encodings.JsonWriter
 import rego4k.values.*
 import rego4k.stdlib.codepoints.textRange
 import rego4k.optins.Rego4kVolatile
@@ -47,6 +49,28 @@ import rego4k.optins.Rego4kVolatile
 
     /** Go's `strconv.Quote`. */
     fun goQuote(s: String): String = GoStrconv.quote(s)
+
+    /**
+     * The text of `fmt.Sprintf("%q", x)`, where `x` is the Go value of [v] that OPA's `ast.JSON` gives: a string for a
+     * string, a `json.Number` for a number, a slice for an array or a set, and a map for an object. For example `"1"`
+     * for the number 1, `%!q(bool=true)` for `true`, `%!q(<nil>)` for null, and `[<nil>]` for `[null]`. Go writes the
+     * keys of a map in the order of their bytes, for example `map["B":"3" "[1]":"2" "a":"1"]`.
+     */
+    fun quoteValue(v: Value): String = quoteValue(v, nested = false)
+
+    private fun quoteValue(v: Value, nested: Boolean): String = when (v) {
+        is Str -> GoStrconv.quote(v.value)
+        is Num -> GoStrconv.quote(v.text)
+        is Bool -> "%!q(bool=${v.value})"
+        is Null -> if (nested) "<nil>" else "%!q(<nil>)"
+        is Arr -> v.items.joinToString(" ", "[", "]") { quoteValue(it, nested = true) }
+        is SetV -> v.joinToString(" ", "[", "]") { quoteValue(it, nested = true) }
+        is Obj -> v.entries.map { (k, x) -> mapKey(k) to x }.sortedWith { a, b -> Arrays.compareUnsigned(a.first, b.first) }
+            .joinToString(" ", "map[", "]") { (k, x) -> "${GoStrconv.quote(k)}:${quoteValue(x, nested = true)}" }
+    }
+
+    /** The UTF-8 bytes of the key of a Go map for the object key [k]: the string, or the JSON text of a key that is not a string. */
+    private fun mapKey(k: Value): ByteArray = (k as? Str)?.bytes() ?: JsonWriter.write(k).toString().toByteArray()
 
     /** The state of one call: Go's `pp` and its `fmt`. */
     private class Printer(private val args: List<Arg>) {

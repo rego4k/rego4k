@@ -4,7 +4,7 @@ import rego4k.ast.sources.Location
 import rego4k.builtins.BuiltinException
 import rego4k.builtins.OperandTypeException
 import rego4k.errors.RegoException
-import rego4k.httpsend.go.GoStrconv
+import rego4k.stdlib.go.GoStrconv
 import rego4k.values.*
 import rego4k.optins.Rego4kVolatile
 
