@@ -47,7 +47,7 @@ fun differenceOf(rego4k: Outcome, opa: Outcome): Difference? {
         }
         rego4k is Outcome.Failure && opa is Outcome.Failure -> when {
             rego4k.code != opa.code -> DifferenceKind.ERROR_CODES
-            rego4k.code in BUILTIN_ERRORS && rego4k.message != opa.message -> DifferenceKind.MESSAGES
+            rego4k.code in BUILTIN_ERRORS && canonical(rego4k.message) != canonical(opa.message) -> DifferenceKind.MESSAGES
             else -> null
         }
         rego4k is Outcome.Failure -> DifferenceKind.REGO4K_ERROR
@@ -55,6 +55,15 @@ fun differenceOf(rego4k: Outcome, opa: Outcome): Difference? {
     }
     return kind?.let { Difference(it, rego4k, opa) }
 }
+
+/**
+ * The [message] with the fields of each Go struct type in the order of their text. jwx makes the struct type of its
+ * probe of a JWK from a Go map. Thus OPA names its fields in a random order, for example
+ * `struct { D jsontext.Value ...; Kty string ... }` in one run and `struct { Kty string ...; D jsontext.Value ... }` in the next run.
+ */
+private fun canonical(message: String) = GO_STRUCT.replace(message) { m -> "struct { ${m.groupValues[1].split("; ").sorted().joinToString("; ")} }" }
+
+private val GO_STRUCT = Regex("struct \\{ ([^{}]*) \\}")
 
 /** The codes of builtin errors. Only for these codes, the comparison also compares the messages. */
 val BUILTIN_ERRORS = setOf("eval_builtin_error", "eval_type_error")

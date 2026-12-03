@@ -209,6 +209,8 @@ compares with a constant, the type checker of rego4k does not agree with OPA's (
 - If both engines give an error with the same code, they agree. For a builtin error (`eval_builtin_error` or
   `eval_type_error`), the messages must also be the same. The messages of other errors have names of files and lines
   that the engines give differently.
+- jwx names the fields of a Go struct type in a random order in some messages of OPA, for example
+  `struct { D jsontext.Value ...; Kty string ... }`. The comparison sorts these fields before it compares the messages.
 - The fuzzer gives each difference one of these kinds:
   - `REGO4K_ERROR`: only rego4k gives an error.
   - `VALUES`: the values of the solutions are not the same.
