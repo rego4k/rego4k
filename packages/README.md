@@ -256,7 +256,7 @@ rego4k.http4k               `Json<NODE>.toValue` and `Json<NODE>.fromValue`
 rego4k.formatter            `Formatter`: a port of OPA's `format.go`, with the locations of OPA's AST
 ```
 
-[`lsp`](lsp/README.md): a language server for Rego.
+[`server/lsp`](server/lsp/README.md): a language server for Rego.
 ```text
 rego4k.lsp                  `RegoLanguageServer`, its services for text documents and the workspace, and `main`
 ├── completions             The completion items at a position: names, refs, keywords and builtins

@@ -1,8 +1,11 @@
 # server
 
-The decision server: an http4k server that hosts the policies of bundles, as OPA's server does. The server is a group
-of modules. An operator chooses the modules by the dependencies of the application, so the application gets only the
-code and the dependencies of the parts that it uses.
+The servers of rego4k. The servers are a group of modules:
+- The decision server: an http4k server that hosts the policies of bundles, as OPA's server does. An operator chooses
+  its modules by the dependencies of the application, so the application gets only the code and the dependencies of
+  the parts that it uses.
+- The language server (`lsp`): a server for the editors of Rego files. It uses the Language Server Protocol on its
+  standard input and output, not HTTP. It is not a module of the decision server.
 
 | Module | Artifact | What it holds |
 |---|---|---|
@@ -11,6 +14,7 @@ code and the dependencies of the parts that it uses.
 | [`signing`](signing/README.md) | `rego4k-server-signing` | The module `SignedDecisions`: `/v1/signed/data/...` and the same routes below `/bundles/{name}`. |
 | [`debugger`](debugger/README.md) | `rego4k-server-debugger` | The policy debugger in the browser. It runs alone, or as the module `DebuggerModule` below a path of the server. |
 | [`all`](all/README.md) | `rego4k-server-all` | The default server: its `main` runs all the modules. |
+| [`lsp`](lsp/README.md) | `rego4k-server-lsp` | The language server for Rego, with lsp4j. Its `main` starts it for an editor. `./gradlew :server-lsp:installDist` writes the start script. |
 
 ## The modules of a server
 
@@ -109,3 +113,4 @@ module also has the external dependencies of the modules that it depends on.
 | `signing` | No other external dependencies. `rego4k-decisions-signing` uses only the JDK. |
 | `debugger` | `kotlinx-html-jvm`, `http4k-web-datastar` (with `values4k`), and `snakeyaml-engine` (through `rego4k-builtins-yaml`, for the builtins of its `main`). |
 | `all` | No other external dependencies. |
+| `lsp` | `org.eclipse.lsp4j` (with `org.eclipse.lsp4j.jsonrpc` and gson), and `snakeyaml-engine` (through `rego4k-builtins-yaml`, for the builtins of its `main`). It does not depend on `core` of the server or on http4k. |

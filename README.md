@@ -81,15 +81,15 @@ minimum, so that it causes few alerts:
     `values4k`. The debugger renders its HTML with
     [kotlinx.html](https://github.com/Kotlin/kotlinx.html), which depends only on the Kotlin standard library. It
     serves the Datastar client (one JavaScript file, MIT licence) from its own module, and it has no other JavaScript.
-  - `rego4k-lsp`: [lsp4j](https://github.com/eclipse-lsp4j/lsp4j), the Eclipse implementation of the Language Server
+  - `rego4k-server-lsp`: [lsp4j](https://github.com/eclipse-lsp4j/lsp4j), the Eclipse implementation of the Language Server
     Protocol for Java. It reads and writes the JSON-RPC messages between the editor and the language server, so that
-    rego4k-lsp holds only the Rego part.
+    `rego4k-server-lsp` holds only the Rego part.
 
 ### The AST in Kotlin
 
 The parser and the compiler give typed Kotlin data, not text. An application can do any static analysis that it
 needs, for example to find the rules that read a part of the input, or to check a policy against the rules of a team.
-[`rego4k-lsp`](packages/lsp/README.md) is a language server that is built on it.
+[`rego4k-server-lsp`](packages/server/lsp/README.md) is a language server that is built on it.
 
 ### Each part can be replaced
 
@@ -174,7 +174,7 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`packages/server/core`](packages/server/core/README.md) | `rego4k-server-core` | The base of the decision server on http4k: `DecisionServer` and its modules, the hosted bundles, and the plumbing of OPA's REST API. See [`packages/server`](packages/server/README.md). |
 | [`packages/server/policies`](packages/server/policies/README.md) | `rego4k-server-policies` | OPA's Data API, Query API and health check for the bundles of the server. |
 | [`packages/formatter`](packages/formatter/README.md) | `rego4k-formatter` | A formatter for Rego v1 modules. Its output is the output of `opa fmt` of OPA 1.23.0, byte for byte. |
-| [`packages/lsp`](packages/lsp/README.md) | `rego4k-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover, the outline and formatting. |
+| [`packages/server/lsp`](packages/server/lsp/README.md) | `rego4k-server-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover, the outline and formatting. |
 | [`packages/server/debugger`](packages/server/debugger/README.md) | `rego4k-server-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :server-debugger:run`. It can also run on the decision server, below a path such as `/debugger`, behind its authentication filter, with the bundles of the server. |
 | [`packages/server/signing`](packages/server/signing/README.md) | `rego4k-server-signing` | The signed decisions of the decision server, with a key and its certificate chain. Each signed decision names the principal that the authentication filter of the application gives. |
 | [`packages/server/all`](packages/server/all/README.md) | `rego4k-server-all` | The default decision server: its `main` runs all the modules of the server. |

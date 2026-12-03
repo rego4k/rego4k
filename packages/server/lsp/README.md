@@ -1,6 +1,6 @@
-# rego4k-lsp
+# rego4k-server-lsp
 
-`rego4k-lsp` is a language server for Rego v1 files. Each editor with a client for the Language Server Protocol (LSP) can
+`rego4k-server-lsp` is a language server for Rego v1 files. Each editor with a client for the Language Server Protocol (LSP) can
 use it, for example VS Code, Neovim and Helix. It uses the parser, the compiler and the formatter of rego4k. Thus your
 editor shows the errors of OPA, the builtins of OPA and the format of `opa fmt`, but it does not need an `opa` binary.
 
@@ -34,9 +34,9 @@ The server is a JVM program. It reads the protocol on its standard input and wri
 
 1. Build the start script:
    ```sh
-   ./gradlew :lsp:installDist
+   ./gradlew :server-lsp:installDist
    ```
-2. Configure your editor to start `packages/lsp/build/install/rego4k-lsp/bin/rego4k-lsp` for Rego files.
+2. Configure your editor to start `packages/server/lsp/build/install/rego4k-lsp/bin/rego4k-lsp` for Rego files.
    In the examples below, `/path/to/rego4k-lsp` is the full path of this script.
 
 ### Neovim (0.11 or later)
@@ -285,6 +285,10 @@ block is a parse error. The `main` function adds `Builtins.yaml`.
 The server depends on [Eclipse lsp4j](https://github.com/eclipse-lsp4j/lsp4j) 1.0.0 (Eclipse Public License 2.0), and on
 gson through lsp4j. An application that only evaluates policies does not need them, so `rego4k-core` stays without them.
 The server uses only the public API of core. `PackageDependenciesTest` checks this.
+
+The module is in [`server`](../README.md), because it is a server that a client starts: an editor starts it and talks
+to it with the protocol. It is not a `ServerModule` of the decision server, and it does not use http4k. Its start script
+keeps the short name `rego4k-lsp`, because an editor configuration names the script.
 
 ### Structure
 

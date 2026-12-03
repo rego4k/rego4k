@@ -125,7 +125,7 @@ The modules are:
       of the query (`ProvidedValues`). `localZone` also records the version of the zone data.
     - An impure builtin gets a `BuiltinContext`, the subtype with the memo and the location of the call.
   - A builtin can have a `description`. Each builtin of rego4k has the description of OPA, or none if OPA has none.
-    The evaluator does not use it. The hover of `rego4k-lsp` shows it. `BuiltinDescriptionsTest` in
+    The evaluator does not use it. The hover of `rego4k-server-lsp` shows it. `BuiltinDescriptionsTest` in
     `rego4k-builtins-stdlib-impure` compares the descriptions with `opa capabilities --current`.
   - `Rego` has the providers: `timestamps` (an `InstantSource`), `localZone` (default: the zone of the JVM) and
     `runtime` (default: an empty object). The time zone data is `ZoneData`, the data of the JVM. Its version is
@@ -364,9 +364,9 @@ The modules are:
     of the conformance suite and on a mutation of the layout of each module. It needs `OPA_BIN` or `.bench-tools/opa`.
   - OPA's formatter reads the locations of OPA's AST. The formatter gives the same locations to the nodes of rego4k's
     AST (`Locations.kt`). If the parser changes a location, run `OpaFormatTest`.
-- `packages/lsp` (`rego4k-lsp`): A language server for Rego v1 files, with Eclipse lsp4j. See its README.
+- `packages/server/lsp` (`rego4k-server-lsp`): A language server for Rego v1 files, with Eclipse lsp4j. See its README.
   - `RegoLanguageServer(builtins, debounce)` is an lsp4j `LanguageServer`. `main` starts it on stdio with
-    `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. `./gradlew :lsp:installDist` writes the start script (convention plugin `lsp`).
+    `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. `./gradlew :server-lsp:installDist` writes the start script (convention plugin `lsp`).
   - Diagnostics: the server compiles all the files of the workspace (the workspace folders and the open documents)
     together, after the changes stop for the `debounce` time. If a file does not parse, it publishes only the parse errors.
   - Names: `resolution/` resolves each name of a module to a `Target` (a data path, a local var of a `Scope`, or a builtin),
@@ -896,18 +896,18 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   runs in the context of its modifiers, and the expressions after it run in the context of the body. `LongInputsTest`
   runs a rule body and a query of 20000 expressions on a stack of 512 KB. It fails if a step becomes quadratic.
 - **Linear time in the tests:** the tests of long inputs (`onSmallStackInLinearTime` in stdlib, and the
-  `LongInputsTest` of `rego4k-lsp`) run each case for the size n / 10 two times (the first run warms the JIT compiler),
+  `LongInputsTest` of `rego4k-server-lsp`) run each case for the size n / 10 two times (the first run warms the JIT compiler),
   then for the size n. A case fails if n takes more than 30 times as long as n / 10, and more than 1 s. A linear step
   gives a ratio of about 10, a quadratic step about 100. A busy machine makes both times longer, so it does not fail
   the tests. Before, a fixed limit of 5 s failed sometimes at a load of 19 to 36 on 12 cores.
   - Measured at a load of 23 to 34: the ratios were 2.5 to 13 for the runs of more than 1 s. With a deliberate
     quadratic loop over the source text in `RegoParser`, 18 cases of stdlib failed (for example 12912 ms for 100000
-    elements and 276 ms for 10000), and the `LongInputsTest` of `rego4k-lsp` failed (107419 ms and 1477 ms). The cases
+    elements and 276 ms for 10000), and the `LongInputsTest` of `rego4k-server-lsp` failed (107419 ms and 1477 ms). The cases
     where the quadratic loop was a small part of the time passed: the test finds a step that dominates the time.
 - **Deep terms:** The parser makes a tree of calls for a chain of operators: `1 + 1 + ... + 1` with 20000 operands is
   19999 levels deep. The compiler steps that read the terms of the source use `DeepRecursiveFunction` or a loop with a
   stack (`LocalVars`, `Expansion`, `FunctionCalls`, the resolution, `Nodes.kt` and `collectVars`). The walk over the names
-  of a rule in `rego4k-lsp` (`RuleOccurrences`) is also deep-recursive (its `LongInputsTest`). The resolution moves
+  of a rule in `rego4k-server-lsp` (`RuleOccurrences`) is also deep-recursive (its `LongInputsTest`). The resolution moves
   the nested calls into expressions of their own (`moveNestedCalls`), so the safety order and the evaluator get one
   expression for each call. As OPA does, the resolution makes each placeholder of a template string a set
   comprehension, so the calls of a placeholder move into its body. `LongInputsTest` has chains of 20000 operators,
@@ -916,7 +916,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   nested 10000 levels deep on a stack of 512 KB (see `Nesting` in the parser notes). It also parses each kind nested
   30 levels deep in less than 10 s (a parse that doubles its time with each level takes minutes). Thus it fails if
   the time of the parse grows exponentially with the depth again.
-  It also compiles and evaluates each of these nestings (`evaluatedNestings`), and the `LongInputsTest` of `rego4k-lsp`
+  It also compiles and evaluates each of these nestings (`evaluatedNestings`), and the `LongInputsTest` of `rego4k-server-lsp`
   has 10000 levels of nested collections. OPA 1.23.0 gives the same results.
   - Each node of the AST that holds other nodes computes its hash when it is made, and `equalNodes`
     (`ast/traversals/Equality.kt`) compares two nodes with a loop. The hash of an `Expr` leaves out its location.
