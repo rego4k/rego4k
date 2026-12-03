@@ -70,8 +70,12 @@ with one of them does not use the configuration cache.
 
 A basic dyno has 512 MB. The image sets `JAVA_TOOL_OPTIONS` to `-Xmx300m -Xss512k -XX:MaxMetaspaceSize=128m
 -XX:+UseSerialGC -XX:CICompilerCount=2`, so the heap gets 300 MB and the JVM uses the serial collector. The JVM reads
-`JAVA_TOOL_OPTIONS`, and the options on the command line of the entrypoint win over it. Thus the memory options are not
-in the `jvmFlags` of Jib. At the start, the JVM writes `Picked up JAVA_TOOL_OPTIONS: ...` to the log.
+`JAVA_TOOL_OPTIONS`, and the options on the java command line win over it. Thus the memory options are not on the
+command line. At the start, the JVM writes `Picked up JAVA_TOOL_OPTIONS: ...` to the log.
+
+The java command is the image's command (`CMD`), and the image keeps the entrypoint of the base image. Heroku runs the
+command of the image as the arguments of the entrypoint. With Jib's default, the java command is the entrypoint, so
+Heroku gave the demo `java ...` as its arguments, and the demo stopped because its port was "java".
 
 To change the options, set a config var with the same name. Its value replaces all the options, so give each option
 that you want to keep:

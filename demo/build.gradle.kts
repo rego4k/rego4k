@@ -50,15 +50,18 @@ jib {
         }
     }
     container {
-        mainClass = "rego4k.demo.MainKt"
         format = ImageFormat.Docker
+        // Heroku runs the image's command as the arguments of its entrypoint. With Jib's default, the command is the
+        // entrypoint itself, so the demo got `java ... rego4k.demo.MainKt` as its arguments and crashed on the port
+        // "java". Thus the image keeps the entrypoint of the base image, and the java command is the image's command.
+        entrypoint = listOf("INHERIT")
+        args = listOf("java", "-Drego4k.demo.files=/app/files", "-cp", "/app/resources:/app/classes:/app/libs/*", "rego4k.demo.MainKt")
         // A basic dyno has 512 MB. The heap gets 300 MB. The rest is for the metaspace, the code cache and the
         // threads. The serial collector uses the least memory. The JVM reads these options from `JAVA_TOOL_OPTIONS`,
-        // so a config var of Heroku with the same name replaces them. An option in `jvmFlags` would win over it.
+        // so a config var of Heroku with the same name replaces them. An option in the command would win over it.
         environment = mapOf(
             "JAVA_TOOL_OPTIONS" to "-Xmx300m -Xss512k -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -XX:CICompilerCount=2",
         )
-        jvmFlags = listOf("-Drego4k.demo.files=/app/files")
         // Heroku sets the environment variable PORT. Without it, the demo uses the port 8181.
         ports = listOf("8181")
     }
