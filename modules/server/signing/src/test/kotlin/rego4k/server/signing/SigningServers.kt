@@ -10,6 +10,7 @@ import rego4k.bundles.Bundle
 import rego4k.caches.RegoCache
 import rego4k.signing.verifier.Key
 import rego4k.signing.verifier.Principal
+import rego4k.signing.verifier.Trust
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.signing.signer.SigningKey
 import rego4k.impure.impure
@@ -17,6 +18,7 @@ import rego4k.provided.provided
 import rego4k.server.DecisionServer
 import rego4k.server.opa.OpaApi
 import rego4k.server.bundles.HostedBundles
+import rego4k.server.signing.inputs.SignedInputs
 import rego4k.signing.algorithms.SignatureAlgorithm
 import rego4k.stdlib.stdlib
 import java.io.File
@@ -56,6 +58,12 @@ object SigningServers {
     fun signingKey(leaf: String = "leaf") =
         SigningKey("decisions", Key(certificate("$leaf.key"), SignatureAlgorithm.ES256), certificate("$leaf.pem") + certificate("intermediate.pem"))
 
+    /** The signing key of an upstream system: the key of `tls-leaf`, with the key ID `billing` and no chain. */
+    val upstreamKey = SigningKey("billing", Key(certificate("tls-leaf.key"), SignatureAlgorithm.ES256), null)
+
+    /** The trust of the servers in the upstream of [upstreamKey]. */
+    val upstreams = Trust.Keys(mapOf("billing" to Key(certificate("tls-leaf.pem"), SignatureAlgorithm.ES256)))
+
     /** A bundles with the [bundle] as the default bundle and the [others], with OPA's builtins and the [timestamp]. */
     fun bundles(others: Map<BundleName, () -> Bundle> = emptyMap()) = HostedBundles(
         Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, clock = InstantSource.fixed(timestamp), cache = RegoCache()),
@@ -69,5 +77,6 @@ object SigningServers {
         signingKey: SigningKey = signingKey(),
         authentication: Filter = this.authentication,
         signImpure: Boolean = false,
-    ) = DecisionServer(authentication, listOf(OpaApi.module(bundles), SignedDecisions.module(bundles, signingKey, signImpure)))
+        signedInputs: SignedInputs? = null,
+    ) = DecisionServer(authentication, listOf(OpaApi.module(bundles), SignedDecisions.module(bundles, signingKey, signImpure, signedInputs)))
 }

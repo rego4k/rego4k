@@ -76,14 +76,6 @@
         },
         "type": "object"
       },
-      "object-730921335": {
-        "properties": {
-          "input": {
-            "$ref": "#/components/schemas/object2057387506"
-          }
-        },
-        "type": "object"
-      },
       "object-756161576": {
         "properties": {
           "col": {
@@ -117,6 +109,25 @@
         },
         "type": "object"
       },
+      "object13257650": {
+        "properties": {
+          "payload": {
+            "example": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEi...",
+            "type": "string"
+          },
+          "payloadType": {
+            "example": "application/vnd.in-toto+json",
+            "type": "string"
+          },
+          "signatures": {
+            "items": {
+              "$ref": "#/components/schemas/object775695190"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "object2057387506": {
         "properties": {
           "user": {
@@ -145,6 +156,17 @@
         },
         "type": "object"
       },
+      "object32636504": {
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/object2057387506"
+          },
+          "signedInput": {
+            "$ref": "#/components/schemas/object13257650"
+          }
+        },
+        "type": "object"
+      },
       "object462768186": {
         "properties": {
           "code": {
@@ -156,6 +178,19 @@
           },
           "message": {
             "example": "unexpected eof token",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object775695190": {
+        "properties": {
+          "keyid": {
+            "example": "billing-2026",
+            "type": "string"
+          },
+          "sig": {
+            "example": "MEUCIQC...",
             "type": "string"
           }
         },
@@ -175,7 +210,7 @@
     "/bundles/{name}/v1/signed/data": {
       "post": {
         "deprecated": false,
-        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin.",
+        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it.",
         "operationId": "postBundles_name_V1SignedData",
         "parameters": [
           {
@@ -194,10 +229,20 @@
               "example": {
                 "input": {
                   "user": "alice"
+                },
+                "signedInput": {
+                  "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEi...",
+                  "payloadType": "application/vnd.in-toto+json",
+                  "signatures": [
+                    {
+                      "keyid": "billing-2026",
+                      "sig": "MEUCIQC..."
+                    }
+                  ]
                 }
               },
               "schema": {
-                "$ref": "#/components/schemas/object-730921335"
+                "$ref": "#/components/schemas/object32636504"
               }
             }
           },
@@ -289,7 +334,7 @@
     "/bundles/{name}/v1/signed/data/{path}": {
       "post": {
         "deprecated": false,
-        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin.",
+        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it.",
         "operationId": "postBundles_name_V1SignedData_path",
         "parameters": [
           {
@@ -317,10 +362,20 @@
               "example": {
                 "input": {
                   "user": "alice"
+                },
+                "signedInput": {
+                  "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEi...",
+                  "payloadType": "application/vnd.in-toto+json",
+                  "signatures": [
+                    {
+                      "keyid": "billing-2026",
+                      "sig": "MEUCIQC..."
+                    }
+                  ]
                 }
               },
               "schema": {
-                "$ref": "#/components/schemas/object-730921335"
+                "$ref": "#/components/schemas/object32636504"
               }
             }
           },
@@ -412,7 +467,7 @@
     "/v1/signed/data": {
       "post": {
         "deprecated": false,
-        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin.",
+        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it.",
         "operationId": "postV1SignedData",
         "parameters": [],
         "requestBody": {
@@ -421,10 +476,20 @@
               "example": {
                 "input": {
                   "user": "alice"
+                },
+                "signedInput": {
+                  "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEi...",
+                  "payloadType": "application/vnd.in-toto+json",
+                  "signatures": [
+                    {
+                      "keyid": "billing-2026",
+                      "sig": "MEUCIQC..."
+                    }
+                  ]
                 }
               },
               "schema": {
-                "$ref": "#/components/schemas/object-730921335"
+                "$ref": "#/components/schemas/object32636504"
               }
             }
           },
@@ -516,7 +581,7 @@
     "/v1/signed/data/{path}": {
       "post": {
         "deprecated": false,
-        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin.",
+        "description": "The response is a DSSE envelope with an in-toto Statement v1 about the decision. It names the principal of the caller. A signed decision needs an input. The server does not sign the decision of a query that called an impure builtin. The optional signedInput is a DSSE envelope with an in-toto Statement about the input, of the predicate type https://rego4k.dev/input/v1. An upstream that the server trusts signs it. The decision then holds it. The server refuses a signed input with a signature that does not verify, or for another input or path (400). It also refuses a signed input outside the window of time, or with an id that it accepted before (400). The server can require a signed input, or ignore it.",
         "operationId": "postV1SignedData_path",
         "parameters": [
           {
@@ -535,10 +600,20 @@
               "example": {
                 "input": {
                   "user": "alice"
+                },
+                "signedInput": {
+                  "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEi...",
+                  "payloadType": "application/vnd.in-toto+json",
+                  "signatures": [
+                    {
+                      "keyid": "billing-2026",
+                      "sig": "MEUCIQC..."
+                    }
+                  ]
                 }
               },
               "schema": {
-                "$ref": "#/components/schemas/object-730921335"
+                "$ref": "#/components/schemas/object32636504"
               }
             }
           },

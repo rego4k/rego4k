@@ -296,6 +296,7 @@ rego4k.server.opa           `OpaApi`: the module with the Data, Query and Policy
 [`server/signing`](server/signing/README.md): the signed decisions of the decision server.
 ```text
 rego4k.server.signing       `SignedDecisions`: the module with the signed decisions, and the signer of each bundle
+└── inputs                  `SignedInputs` and `SeenIds`: the check of the signed input of a request, and the ids against a replay
 ```
 
 [`server/debugger`](server/debugger/README.md): a policy debugger in the browser, alone or on the decision server.

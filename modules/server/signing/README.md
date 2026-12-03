@@ -12,6 +12,9 @@ the server. The signed decision names the security principal of the caller.
   application sets it.
 - `Signers` keeps a `DecisionSigner` for the policy that the catalog gives now. After a reload, the next decision
   makes a new signer.
+- `SignedDataRequest` is the body of a request: the body of the Data API, with the optional `signedInput`.
+- `inputs/`: `SignedInputs`, how the module accepts the signed input of an upstream system, and `SeenIds`, the ids of
+  the signed inputs that the server accepted. See [Signed input from an upstream](#signed-input-from-an-upstream).
 
 ## An example
 
@@ -45,7 +48,9 @@ of a DSSE envelope with an in-toto Statement, as `rego4k-signing-signer` makes i
   [The provided values of a decision](#the-provided-values-of-a-decision));
 - the hash of the bundle and its name, and the SHA-256 of the input and of the data;
 - the principal of the caller, from the authentication filter: `{"issuer": ..., "subject": ...}`;
-- whether the query called an impure builtin.
+- whether the query called an impure builtin;
+- the signed input of an upstream, if the request had one (see
+  [Signed input from an upstream](#signed-input-from-an-upstream)).
 
 The signature holds the certificate chain of the key (`x5c`). The format is in the
 [README of `rego4k-signing-verifier`](../../signing/verifier/README.md).
@@ -63,6 +68,78 @@ If the authentication filter gives a request no principal, the server gives 500.
 - **The server trusts the filter.** It does not examine a token or a certificate. The filter is the only place that
   decides who the caller is.
 - **Each request goes through the filter**, also `/health`. The filter can let a health check through.
+
+## Signed input from an upstream
+
+Without a signed input, a decision proves what the policy decided, and the principal shows who sent the request. But
+nobody outside the system can check the principal later: only the server says it. A signed input closes this gap. The
+upstream system that makes the input signs it with its own key. The server verifies that signature, and the signed
+decision holds the whole signed input. Then one verifier with the two trusts can check the whole chain:
+1. The upstream with the key `billing-2026` signed this input for `authz/allow` at 10:00:00.
+2. The decision server, with the bundle of this hash, gave `true` for the same input at 10:00:01.
+
+To accept signed inputs, give `SignedInputs` to the module:
+
+```kotlin
+val upstreams = Trust.Keys(mapOf("billing-2026" to Key(File("billing.pub").readText(), SignatureAlgorithm.ES256)))
+SignedDecisions.module(catalog, signingKey, signedInputs = SignedInputs(upstreams))
+```
+
+`SignedInputs` has these options:
+- `upstreams`: the keys (`Trust.Keys`) or the authorities (`Trust.Authorities`) of the upstreams that the server trusts.
+  The application gives them, as it gives the signing key of the server.
+- `required`: if true (the default), the server refuses a request with no signed input. If false, the server signs a
+  decision with no signed input for such a request. With no `SignedInputs`, the module ignores `signedInput`.
+- `window`: the server accepts a signed input only if its timestamp is at most this time before or after the time of
+  the server. The default is 5 minutes.
+- `seenIds`: the ids of the signed inputs that the server accepted. The default keeps at most 100000 ids in memory.
+
+The upstream sends the input as before, and its signed input next to it in the body. The signed input is a JSON
+object, not a string:
+
+```sh
+curl -X POST localhost:8181/v1/signed/data/authz/allow -H 'Authorization: Bearer ...' \
+  -d '{"input": {"user": "alice"}, "signedInput": {"payloadType": "application/vnd.in-toto+json", "payload": "eyJfdHlwZSI6...", "signatures": [{"keyid": "billing-2026", "sig": "MEUCIQ..."}]}}'
+```
+
+We put the signed input in the body, not in a header. The body is JSON already, and an envelope can be larger than the
+limit of a header. The input stays in `input`, as in OPA's Data API, so that a client changes as little as possible. The
+signed input holds only the SHA-256 of the input. Thus a decision does not hold the input itself.
+
+The server refuses a request with 400 and the code `invalid_parameter` for each of these faults. The message starts
+with `the signed input is not valid:`, and then gives the reason:
+
+| Fault | The reason in the message |
+|---|---|
+| No signed input, and the server requires one | `the request has no signedInput, and the server requires one` |
+| The envelope or its statement is not valid | for example `the envelope is not a JSON object` |
+| No signature verifies with the upstreams (a wrong key, or a changed payload) | `no signature of the envelope verifies: ...` |
+| The input is not the input that the upstream signed | `the SHA-256 of the input is ..., but the signed input is for the input ...` |
+| The path is not the entrypoint that the upstream signed | `the signed input is for the entrypoint 'authz/allow', not for the entrypoint '...'` |
+| The timestamp is too early | `it expired: the upstream signed it at ..., and the server accepts it until ...` |
+| The timestamp is too late | `the upstream signed it at ..., after the time of the server, ...` |
+| The server accepted the same id before | `the server accepted a signed input with the id ... before` |
+
+### Replay protection is best effort
+
+The server keeps the id of each signed input that it accepted, until the signed input expires. It refuses a signed
+input whose id it has. The default store is in the memory of one process. Thus a second server process, or a restart,
+does not know the ids. A full store deletes the id that expires first. Thus give a `SeenIds(maxIds)` larger than the
+number of signed inputs that the server accepts in two windows (10 minutes by default).
+
+A deployment with many servers gives all of them one shared store. `SeenIds` is an interface with one function,
+`add(id, expires, now)`. It gives false if the store has the id. For example, a Redis store does
+`SET id 1 NX PXAT expires`.
+
+### The principal and the signer of the input
+
+The decision names both. The principal comes from the authentication filter of the application, as before. It is the
+system that sent the request, for example a gateway. The signer of the input is the upstream that made the input. The
+verifier gives its key ID, and its certificate chain if the trust has authorities. The two can be the same system, or
+different systems. The server does not compare them.
+
+The format of a signed input, how to make one in another language, and how a verifier checks the chain are in the
+[README of `rego4k-signing-verifier`](../../signing/verifier/README.md#a-signed-input).
 
 ## How another system verifies a decision
 
@@ -132,6 +209,10 @@ core: `result(input, data, timestamp = time, localZone = localZone, runtime = ru
 
 - `SignedDecisionTest` verifies the signed decisions with the certificate of the root only. A decision does not verify
   with an other authority, with a leaf that expired before the decision, or with a changed principal.
+- `SignedInputsTest` sends signed inputs to a server that requires them. A verifier checks the whole chain. The server
+  refuses a missing signed input, a replay, another input, another path, a wrong key, a changed envelope and a time
+  outside the window. A server with an optional signed input, and a server that ignores it, also sign.
+- `SeenIdsTest` examines the ids in memory: a replay, an id that expired, and a full store.
 - `SignedBundlesTest` signs the decisions of two bundles, and a decision after a reload. It compares the provided values
   of a signed decision with `provided=true` of the Data API, and examines the OpenAPI description.
 
