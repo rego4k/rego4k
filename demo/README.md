@@ -46,74 +46,43 @@ demo to read them there, so the installed demo does not need the source tree:
 REGO4K_DEMO_OPTS=-Drego4k.demo.files=build/install/rego4k-demo/files PORT=9000 build/install/rego4k-demo/bin/rego4k-demo
 ```
 
-## Deploy to Heroku
+The task `demoFiles` copies these files. The distribution and the image use its output.
 
-The demo is for the container stack of Heroku, at https://demo.rego4k.dev. The image holds a JRE and the installed
-distribution ([`Dockerfile`](Dockerfile)). The workflow [`demo`](../.github/workflows/demo.yml) deploys each push
-to `main`:
-1. It runs the tests of the demo and installs the distribution.
-2. It builds the image and pushes it to the container registry of Heroku.
-3. It releases the image with the Platform API of Heroku.
-4. It examines `/health` and one decision of the deployed app.
+## The image
 
-The app does not use `heroku.yml` or a buildpack. Heroku does not run Gradle. Thus the image holds the jars that the
-tests of the workflow used. To build the image on your computer, run `just demo-image`, then
-`docker run --rm -p 8181:8181 rego4k-demo`.
+The workflow [`demo`](../.github/workflows/demo.yml) deploys the demo to https://demo.rego4k.dev, on the container
+stack of Heroku. The Gradle plugin [Jib](https://github.com/GoogleContainerTools/jib) builds the image without Docker
+(see `build.gradle.kts`). The image is `eclipse-temurin:21-jre` with the jars of the runtime classpath in `/app/libs`,
+the classes in `/app/classes` and the files of `demoFiles` in `/app/files`. Its entrypoint runs `java` with
+`-Drego4k.demo.files=/app/files` and the main class `rego4k.demo.MainKt`.
 
-A basic dyno has 512 MB. `JAVA_OPTS` in the `Dockerfile` gives the heap 300 MB and uses the serial collector. On
-2026-12-03 the installed distribution, with these options, answered `GET /` 0.8 s to 2.6 s after the start, at a
-load average of 16. Heroku stops a dyno that does not bind to `PORT` in 60 s. The resident memory was 177 MB after the
-start and 213 MB after 400 requests to the pages and to the decision server.
+| Command | Result |
+|---|---|
+| `./gradlew :demo:jibBuildTar` | The image in `build/jib-image.tar`, for `docker load`. Docker is not necessary. |
+| `./gradlew :demo:jibDockerBuild` | The image `rego4k-demo` in the local Docker. Run it with `docker run --rm -p 8181:8181 rego4k-demo`. |
+| `./gradlew :demo:jib -Djib.to.image=<registry>/<repository>` | Jib pushes the image. The password of the registry is the environment variable `HEROKU_API_KEY`. |
+| `just demo-image` | `jibDockerBuild` if Docker is installed, otherwise `jibBuildTar`. |
 
-Do these steps one time. They need the Heroku CLI (`heroku login`) and the GitHub CLI (`gh auth login`). The app
-belongs to the Heroku team `rego4k`, so the team pays for its dyno and each member of the team can manage it. The name
-of the app here is `rego4k-demo`. If Heroku does not accept that name, use another name in each step.
-1. Make the app on the container stack, in the team:
-   ```sh
-   heroku create rego4k-demo --stack container --team rego4k
-   ```
-2. Make an API key for GitHub Actions. An authorization does not expire, but `heroku auth:token` does. Copy the
-   `Token` of the output:
-   ```sh
-   heroku authorizations:create --description "GitHub Actions: rego4k demo"
-   ```
-   The key acts as the user who makes it. That user must be a member of the team with the permissions `deploy` and
-   `operate` on the app (an admin of the team has them). If the user leaves the team, the key stops working: then
-   make a key as another member, and set the secret again (step 3).
-3. Give the key and the name of the app to the workflow:
-   ```sh
-   gh secret set HEROKU_API_KEY      # paste the token
-   gh variable set HEROKU_APP --body rego4k-demo
-   ```
-4. Start the workflow, and wait until it passes. Later pushes to `main` start it.
-   ```sh
-   gh workflow run demo.yml
-   gh run watch
-   ```
-5. Set the dyno type to basic. The memory options of the `Dockerfile` are for 512 MB.
-   ```sh
-   heroku ps:type web=basic -a rego4k-demo
-   ```
-6. Add the custom domain. The output gives the DNS target, for example `example-1234.herokudns.com`.
-   `heroku domains -a rego4k-demo` shows it again.
-   ```sh
-   heroku domains:add demo.rego4k.dev -a rego4k-demo
-   ```
-7. At the registrar of `rego4k.dev`, add a DNS record: the type `CNAME`, the name `demo`, and the DNS target of
-   step 6 as the value.
-8. Turn on Automated Certificate Management. Heroku gets a certificate from Let's Encrypt for the domain when the DNS
-   record of step 7 resolves. `heroku certs:auto -a rego4k-demo` shows the status.
-   ```sh
-   heroku certs:auto:enable -a rego4k-demo
-   ```
-9. Examine the demo:
-   ```sh
-   curl https://demo.rego4k.dev/health
-   curl -X POST https://demo.rego4k.dev/v1/data/httpapi/authz/decision -d '{"input": {"user": "alice", "method": "GET", "path": "/reports/q3"}}'
-   ```
+Each task also writes the ID of the image, which is the digest of its configuration, to `build/jib-image.id`. The
+workflow releases the image with this ID. Two builds of the same commit give the same image digest, because Jib gives the
+files and the image fixed times. The tasks of Jib 3.5.5 do not support the configuration cache, so a build
+with one of them does not use the configuration cache.
 
-To change the memory options, set `JAVA_OPTS` on the app, for example `heroku config:set JAVA_OPTS="-Xmx350m" -a
-rego4k-demo`. The value replaces the value of the `Dockerfile`.
+A basic dyno has 512 MB. The image sets `JAVA_TOOL_OPTIONS` to `-Xmx300m -Xss512k -XX:MaxMetaspaceSize=128m
+-XX:+UseSerialGC -XX:CICompilerCount=2`, so the heap gets 300 MB and the JVM uses the serial collector. The JVM reads
+`JAVA_TOOL_OPTIONS`, and the options on the command line of the entrypoint win over it. Thus the memory options are not
+in the `jvmFlags` of Jib. At the start, the JVM writes `Picked up JAVA_TOOL_OPTIONS: ...` to the log.
+
+To change the options, set a config var with the same name. Its value replaces all the options, so give each option
+that you want to keep:
+
+```sh
+heroku config:set JAVA_TOOL_OPTIONS="-Xmx350m -Xss512k -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -XX:CICompilerCount=2" -a rego4k-demo
+```
+
+On 2026-12-03 the layers of the image ran with a local JRE 21 and these options. The demo answered `/health` 0.55 s
+after the start, at a load average of 1.5. Its resident memory was 177 MB. Heroku stops a dyno that does not bind to
+`PORT` in 60 s. The layers of the demo have 8.7 MB, and the base image adds the JRE.
 
 ## The bundles
 

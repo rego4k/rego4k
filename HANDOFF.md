@@ -91,6 +91,8 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   it always runs.
 - `pitest` is not compatible with the configuration cache, because a shard needs the compiled classes. With
   `pitest`, Gradle does not use the configuration cache.
+- The tasks of Jib 3.5.5 (`:demo:jib`, `jibBuildTar`, `jibDockerBuild`) keep the project, so they are not compatible
+  with the configuration cache. With one of them, Gradle does not use the configuration cache. `check` does not use them.
 - `benchJvm` and `wasmProbe` are `GraalJavaExec` tasks. They find the GraalVM JDK when they run, because
   `fetchBenchTools` can install it in the same build.
 
@@ -394,12 +396,13 @@ The modules are:
     description and the path of the decision. The examples are `examples/<name>.input.json`, with sorted keys, because
     the debugger shows an input with sorted keys.
   - `DemoFiles` gives the directory of the files that the demo reads: `src/main/kotlin/rego4k/demo`, or the system
-    property `rego4k.demo.files`. The distribution copies the files to `files/`. The `Dockerfile` of the module makes
-    an image of the installed distribution for the container stack of Heroku. `just demo-image` builds it. The demo
-    takes its port from the argument, then from `PORT`.
-  - The deployment to https://demo.rego4k.dev is not done. The devcontainer has no Docker and cannot reach Heroku. The
-    installed distribution ran from a directory outside the repository with the options of the `Dockerfile`. The
-    owner must do the steps of "Deploy to Heroku" in the README of the demo.
+    property `rego4k.demo.files`. The task `demoFiles` copies the files. The distribution holds them in `files/`, and
+    the image holds them in `/app/files`. The Jib plugin makes the image for the container stack of Heroku, without
+    Docker. `just demo-image` builds it. The demo takes its port from the argument, then from `PORT`. See "The image"
+    in the README of the demo.
+  - The owner set up the app on Heroku. The workflow `demo` deploys it. The devcontainer has no Docker and cannot
+    reach a container registry. There, the layers of the image ran with a local JRE, and Jib pushed to a local test
+    registry.
   - The pages ask the `DecisionServer` in the same process. `DebuggerModule.module(bundles, path, frame)` puts the
     debugger in the navigation of the demo. `DemoTest` drives all of it with `DatastarWebDriver`.
 - `modules/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
@@ -629,7 +632,7 @@ The modules are:
     release of OPA" and "Update the pinned version of OPA" in `README.md`.
   - `workflows/demo.yml`: on each push to `main`, the tests of the demo, the image of the demo, and its release on
     Heroku. If the variable `HEROKU_APP` is not set, the job does not run. Its actions have full commit SHAs, because
-    the job holds the secret `HEROKU_API_KEY`. See "Deploy to Heroku" in `demo/README.md`.
+    the job holds the secret `HEROKU_API_KEY`. See the comments of `.github/workflows/demo.yml`.
   - `actions/setup` installs JDK 21 and Gradle with its caches. `actions/bench-tools` runs `fetchBenchTools` and keeps
     `.bench-tools` in a cache, with a key from the files that give the versions.
   - Nobody can push from the devcontainer, so the workflows did not run on GitHub yet. `actionlint` 1.7.12 found no

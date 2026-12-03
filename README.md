@@ -717,8 +717,8 @@ Thus the benchmark does not share its runner with the other jobs.
 fuzz run does not fail the job. Examine its report.
 [.github/workflows/opa-latest.yml](.github/workflows/opa-latest.yml) runs each day the checks against the latest
 release of OPA. See [The latest release of OPA](#the-latest-release-of-opa).
-[.github/workflows/demo.yml](.github/workflows/demo.yml) deploys the demo to Heroku on each push to `main`. See
-[Deploy to Heroku](demo/README.md#deploy-to-heroku).
+[.github/workflows/demo.yml](.github/workflows/demo.yml) deploys the demo to Heroku on each push to `main`. Its
+comments give the secret and the variable that it needs.
 
 The jobs get the tools with `./gradlew fetchBenchTools` (pinned versions, with checksums). They keep the Gradle caches
 and `.bench-tools` between runs.
@@ -799,7 +799,7 @@ example with `brew install just`, and run `just` to see the list. Each recipe ru
 
 ```sh
 just demo              # the demo server with 5 policies and their examples: http://localhost:8181
-just demo-image        # the Docker image of the demo for Heroku
+just demo-image        # the image of the demo for Heroku, with Jib
 just demo-debugger     # the debugger with its example policy, in your browser
 just server ./bundle   # the default server on a bundle, without signed decisions
 just lsp               # install the language server, and print the path of its start script
