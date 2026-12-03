@@ -14,7 +14,8 @@ import rego4k.optins.Rego4kVolatile
  * The block holds the annotations of the first statement (package, import or rule) below its first row.
  */
 @Rego4kVolatile object Annotations {
-    private val Comment.isMetadata: Boolean get() = location.col == 1 && text.trim().startsWith("METADATA")
+    /** True if the comment starts a `# METADATA` block: it is in column 1, and its text starts with `METADATA`. */
+    val Comment.isMetadata: Boolean get() = location.col == 1 && text.trim().startsWith("METADATA")
 
     /** A `# METADATA` block: the [location] of its first comment, and the parsed YAML of the block. */
     class Block(val location: Location, val annotations: Obj)

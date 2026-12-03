@@ -48,7 +48,7 @@ import rego4k.optins.Rego4kVolatile
 private val LOGIC_IMPORTS = setOf("future.keywords", "future.keywords.and", "future.keywords.or", "future.keywords.not", "rego.v2")
 
 /** The keywords that `import future.keywords.x` can import, as OPA lists them. */
-private val FUTURE_KEYWORDS = listOf("and", "contains", "every", "if", "in", "not", "or")
+@Rego4kVolatile val FUTURE_KEYWORDS = listOf("and", "contains", "every", "if", "in", "not", "or")
 
 /**
  * Throws OPA's parse error if [decl] is not a valid import. [at] is the offset of the path, [aliasAt] of the alias.
