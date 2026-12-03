@@ -22,8 +22,11 @@ fun RouteMetaDsl.describeErrors() {
     returning(BAD_REQUEST, errorBody to ErrorBody.of(ApiError.of(RegoException.parse(Location("", 1, 6), "unexpected eof token"))))
     returning(
         INTERNAL_SERVER_ERROR,
-        errorBody to ErrorBody.of(ApiError.of(RegoException(RegoException.CONFLICT, "complete rules must not produce multiple outputs", Location("authz/policy.rego", 7, 1)))),
+        errorBody to ErrorBody.of(ApiError.of(RegoException.conflict(Location("authz/policy.rego", 8, 1), CONFLICT))),
     )
 }
 
 private val EXAMPLE_INPUT = DataRequest(Obj.of("user" to Str("alice")))
+
+/** The message of a conflict, as OPA 1.23.0 gives it: a line for each value, with the location of its rule. */
+private const val CONFLICT = "rule data.authz.conflict produced conflicting values:\n  1 at authz/policy.rego:7\n  2 at authz/policy.rego:8"

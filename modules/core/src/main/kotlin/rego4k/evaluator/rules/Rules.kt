@@ -7,6 +7,7 @@ import rego4k.errors.RegoException
 import rego4k.values.*
 import rego4k.evaluator.Evaluation
 import rego4k.evaluator.ValueContinuation
+import rego4k.evaluator.rules.conflicts.Conflicts
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.trampolines.checkpoint
@@ -22,7 +23,8 @@ import rego4k.optins.Rego4kVolatile
  * undefined, [k] is not called. The value is cached in [ctx]. As in OPA (`evalVirtualComplete`):
  * - OPA's rule index excludes the rules that cannot hold (see [candidates]).
  * - The evaluator calls [k] at the first solution of the rules, and caches its value. Then it evaluates the other
- *   solutions. Each one must give the same value. If not, it is a conflict. Thus an error in [k] comes before a conflict.
+ *   solutions. Each one must give the same value. If not, it is a conflict at the rule or the `else` branch of the
+ *   value. Thus an error in [k] comes before a conflict. The message of a conflict lists the values (see [Conflicts]).
  *   The call of [k] is a nested call, so it does a [checkpoint] first: a chain of rules can be deep.
  * - If the rules can only give one value (see [headConstant]), the evaluator stops after the first solution.
  * - If there is no solution, the value comes from the `default` rule, if there is one.
@@ -32,7 +34,7 @@ import rego4k.optins.Rego4kVolatile
  * p := 2 if false       # p is 1: the second rule has no solution
  *
  * q := 1
- * q := 2                # conflict: "rule data.example.q produced conflicting values"
+ * q := 2                # conflict: "rule data.example.q produced conflicting values:" and a line for 1 and for 2
  *
  * allow if true
  * allow if 1 / 0 == 1   # allow is true: the evaluator stops after the first rule, so the error does not occur
@@ -51,20 +53,26 @@ import rego4k.optins.Rego4kVolatile
         val stopAtFirst = lookup.earlyExit
         var first: Value? = null
         var more = true
-        for (branches in rules) {
-            evalRuleChain(branches, stopAtFirst, ctx) { v ->
-                if (first == null) {
-                    first = v
-                    ctx.ruleValues.put(evaluation, v)
-                    ruleValue(branches.first().location, prefix, emptyList(), v)
-                    checkpoint()
-                    more = k(v)
-                } else if (first != v) {
-                    throw RegoException.conflict(branches.first().location, "rule ${ruleName(prefix)} produced conflicting values")
+        var conflict: RegoException? = null
+        try {
+            for (branches in rules) {
+                evalRuleChain(branches, stopAtFirst, ctx) { branch, v ->
+                    if (first == null) {
+                        first = v
+                        ctx.ruleValues.put(evaluation, v)
+                        ruleValue(branches.first().location, prefix, emptyList(), v)
+                        checkpoint()
+                        more = k(v)
+                    } else if (first != v) {
+                        throw RegoException.conflict(branch.location, "rule ${ruleName(prefix)} produced conflicting values").also { conflict = it }
+                    }
+                    !stopAtFirst
                 }
-                !stopAtFirst
+                if (stopAtFirst && first != null) break
             }
-            if (stopAtFirst && first != null) break
+        } catch (e: RegoException) {
+            if (e !== conflict) throw e
+            throw conflictingValues(e, rules, stopAtFirst, ctx)
         }
         if (first == null) {
             node.rules.firstOrNull { it.isDefault }?.let { d ->
@@ -128,11 +136,35 @@ import rego4k.optins.Rego4kVolatile
  * # The evaluator does not try the third branch.
  * ```
  */
-private suspend fun Evaluation.evalRuleChain(branches: List<Rule.Defined>, early: Boolean, ctx: Ctx, emit: ValueContinuation<Value>) {
+private suspend fun Evaluation.evalRuleChain(branches: List<Rule.Defined>, early: Boolean, ctx: Ctx, emit: suspend (Rule.Defined, Value) -> Boolean) {
     for (branch in branches) {
         var any = false
         val env = Env()
-        evalRuleBody(branch, branch.body, early, ctx, env) { any = true; evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env, emit) }
+        evalRuleBody(branch, branch.body, early, ctx, env) { any = true; evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env) { v -> emit(branch, v) } }
         if (any) return
     }
+}
+
+/**
+ * The [conflict] of the complete [rules], with a line for each value that conflicts (see [Conflicts]). As OPA does,
+ * the evaluator evaluates the [rules] again, and stops the evaluation of a rule at its first value that conflicts. If
+ * an error occurs, the message has the values before the error.
+ *
+ * ```rego
+ * allow := 1
+ * allow := x if some x in [2, 3]
+ * # "rule data.example.allow produced conflicting values:\n  1 at policy.rego:1\n  2 at policy.rego:2"
+ * ```
+ */
+private suspend fun Evaluation.conflictingValues(conflict: RegoException, rules: List<List<Rule.Defined>>, early: Boolean, ctx: Ctx): RegoException {
+    val conflicts = Conflicts()
+    try {
+        for (branches in rules) {
+            evalRuleChain(branches, early, ctx) { branch, v -> conflicts.add(branch.location, v) }
+            if (conflicts.full) break
+        }
+    } catch (_: RegoException) {
+        // The message has the values before the error.
+    }
+    return conflicts.error(conflict)
 }

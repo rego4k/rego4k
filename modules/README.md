@@ -30,8 +30,9 @@ rego4k                      `Rego`, the entry point, with `RegoFile` and `RegoFi
 │   └── lru                 `LruCache`: the cache that evicts the policy with the earliest last use
 ├── evaluator               `Evaluator`, `Evaluation` and `QueryResult`: bodies, terms, calls, unification and `with` modifiers
 │   ├── rules               The values of complete rules, partial rules and functions, and the early exit
-│   │   └── indexes         OPA's rule index: a trie that selects the candidate rules for the input
-│   │       └── conditions  The conditions of the rule index: equalities, memberships, globs, `and` and `or`
+│   │   ├── indexes         OPA's rule index: a trie that selects the candidate rules for the input
+│   │   │   └── conditions  The conditions of the rule index: equalities, memberships, globs, `and` and `or`
+│   │   └── conflicts       `Conflicts`: the values of the rules that conflict, for the message of a conflict
 │   ├── documents           The base and virtual documents of `data`, the walk of refs and the lazy `with` values
 │   ├── analysis            The analysis of terms without an evaluation: their constant values and their order of evaluation
 │   ├── contexts            The context of an evaluation: bindings, caches, `with` overrides and the query state

@@ -31,7 +31,7 @@ class EvaluationTest {
         Case("an undefined document", Result(null)) { it.data(authz, "authz/allow", Obj.of("user" to Str("bob"))).result },
         Case("a document with no input", Result(names)) { it.data(authz, "users").result },
         Case("a package", Result(Obj.of("conflict" to Num(1), "names" to names, "traced" to Bool.TRUE))) { it.data(authz, "authz").result },
-        Case("a conflict", differences = mapOf(EMBEDDED to CONFLICT, REGO4K_SERVER to CONFLICT), expected = Errors("authz/policy.rego:8: eval_conflict_error: rule data.authz.conflict produced conflicting values:\n  1 at authz/policy.rego:7\n  2 at authz/policy.rego:8")) {
+        Case("a conflict", Errors("authz/policy.rego:8: eval_conflict_error: rule data.authz.conflict produced conflicting values:\n  1 at authz/policy.rego:7\n  2 at authz/policy.rego:8")) {
             it.data(authz, "authz/conflict", Obj.of("conflict" to Bool.TRUE))
         },
         Case("the bindings of each solution", Result(listOf(mapOf("x" to Str("alice")), mapOf("x" to Str("bob"))))) {
@@ -64,7 +64,6 @@ class EvaluationTest {
     )
 
     private companion object {
-        const val CONFLICT = "the message of a conflict in rego4k has no values and no locations"
         const val CAPTURE = "rego4k does not capture the value of a query with one expression, as OPA's rego package does"
         const val NO_STRICT_QUERY = "OPA's Query API ignores the parameter strict-builtin-errors"
         const val DATA_QUERY = "the explanation of a document shows the query of rego4k: __result__ = data.authz.traced"

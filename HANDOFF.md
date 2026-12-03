@@ -1268,7 +1268,7 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
    implementation uses rego4k in the process. The tests run `opa/server` against `opa run --server` and against the
    OPA-compatible routes of rego4k's server.
    The contract tests found three differences of rego4k from OPA. Each one is a case for later work:
-   - The message of a conflict has no values and no locations. OPA 1.23.0 adds them.
+   - Fixed: the message of a conflict has no values and no locations. OPA 1.23.0 adds them.
    - A query with one expression, for example `1 == 2`, has no solution in rego4k. OPA's `rego` package gives one
      solution with no bindings. This is also a difference of rego4k's Query API from OPA's.
    - The explanation of `Toolchain.embedded`'s `data` shows the query `__result__ = data.x`. OPA shows `data.x = _`.

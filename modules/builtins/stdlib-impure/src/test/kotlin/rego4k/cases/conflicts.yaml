@@ -1,0 +1,315 @@
+# The message of a conflict lists the values of the rules that conflict, with their locations (`conflicts.go`).
+# The expected errors come from OPA 1.23.0.
+cases:
+- note: "conflicts/two complete rules"
+  modules:
+  - |
+    package p
+
+    allow := "one" if input.a
+
+    allow := "two" if input.b
+
+    allow := "three" if input.c
+  query: "data.p.allow"
+  input: {"a": true, "b": true}
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.allow produced conflicting values:\n  \"one\" at test-0.rego:3\n  \"two\" at test-0.rego:5"
+- note: "conflicts/all the complete rules that conflict"
+  modules:
+  - |
+    package p
+
+    allow := "one" if input.a
+
+    allow := "two" if input.b
+
+    allow := "three" if input.c
+  query: "data.p.allow"
+  input: {"a": true, "b": true, "c": true}
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.allow produced conflicting values:\n  \"one\" at test-0.rego:3\n  \"two\" at test-0.rego:5\n  \"three\" at test-0.rego:7"
+- note: "conflicts/a value equal to the first value"
+  modules:
+  - |
+    package p
+
+    allow := 1 if input.a
+
+    allow := 1 if input.b
+
+    allow := 2 if input.c
+  query: "data.p.allow"
+  input: {"a": true, "b": true, "c": true}
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:7: eval_conflict_error: rule data.p.allow produced conflicting values:\n  1 at test-0.rego:3\n  2 at test-0.rego:7"
+- note: "conflicts/two values equal to each other but not to the first value"
+  modules:
+  - |
+    package p
+
+    allow := 1
+
+    allow := 2
+
+    allow := 2
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.allow produced conflicting values:\n  1 at test-0.rego:3\n  2 at test-0.rego:5\n  2 at test-0.rego:7"
+- note: "conflicts/at most 10 values"
+  modules:
+  - |
+    package p
+
+    allow := 0
+
+    allow := 1
+
+    allow := 2
+
+    allow := 3
+
+    allow := 4
+
+    allow := 5
+
+    allow := 6
+
+    allow := 7
+
+    allow := 8
+
+    allow := 9
+
+    allow := 10
+
+    allow := 11
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.allow produced conflicting values:\n  0 at test-0.rego:3\n  1 at test-0.rego:5\n  2 at test-0.rego:7\n  3 at test-0.rego:9\n  4 at test-0.rego:11\n  5 at test-0.rego:13\n  6 at test-0.rego:15\n  7 at test-0.rego:17\n  8 at test-0.rego:19\n  9 at test-0.rego:21\n  ..."
+- note: "conflicts/an error after the conflict"
+  modules:
+  - |
+    package p
+
+    allow := 1
+
+    allow := 2
+
+    allow := 1 / 0
+  query: "data.p.allow"
+  strict_error: true
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.allow produced conflicting values:\n  1 at test-0.rego:3\n  2 at test-0.rego:5"
+- note: "conflicts/an error after the conflict that is not strict"
+  modules:
+  - |
+    package p
+
+    allow := 1
+
+    allow := 2
+
+    allow := 1 / 0
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.allow produced conflicting values:\n  1 at test-0.rego:3\n  2 at test-0.rego:5"
+- note: "conflicts/rules in two files"
+  modules:
+  - |
+    package p
+
+    allow := 1
+  - |
+    package p
+
+    allow := 2
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-1.rego:3: eval_conflict_error: rule data.p.allow produced conflicting values:\n  1 at test-0.rego:3\n  2 at test-1.rego:3"
+- note: "conflicts/the files in the order of their names"
+  modules:
+  - |
+    package p
+
+
+
+    allow := 1
+  - |
+    package p
+
+    allow := 2
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-1.rego:3: eval_conflict_error: rule data.p.allow produced conflicting values:\n  1 at test-0.rego:5\n  2 at test-1.rego:3"
+- note: "conflicts/an else branch before the conflict"
+  modules:
+  - |
+    package p
+
+    allow := 1 if input.a
+    else := 2
+
+    allow := 3 if input.b
+  query: "data.p.allow"
+  input: {"b": true}
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:6: eval_conflict_error: rule data.p.allow produced conflicting values:\n  2 at test-0.rego:4\n  3 at test-0.rego:6"
+- note: "conflicts/an else branch at the conflict"
+  modules:
+  - |
+    package p
+
+    allow := 3 if input.b
+
+    allow := 1 if input.a
+    else := 2
+  query: "data.p.allow"
+  input: {"b": true}
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:6: eval_conflict_error: rule data.p.allow produced conflicting values:\n  3 at test-0.rego:3\n  2 at test-0.rego:6"
+- note: "conflicts/a long value"
+  modules:
+  - |
+    package p
+
+    allow := "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+    allow := "y"
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.allow produced conflicting values:\n  \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx... at test-0.rego:3\n  \"y\" at test-0.rego:5"
+- note: "conflicts/a long value with multibyte characters"
+  modules:
+  - |
+    package p
+
+    allow := "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+
+    allow := "y"
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.allow produced conflicting values:\n  \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9... at test-0.rego:3\n  \"y\" at test-0.rego:5"
+- note: "conflicts/a value with runs of spaces"
+  modules:
+  - |
+    package p
+
+    allow := "a   b "
+
+    allow := {"c": set(), "d": [1, {2}]}
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.allow produced conflicting values:\n  \"a b \" at test-0.rego:3\n  {\"c\": set(), \"d\": [1, {2}]} at test-0.rego:5"
+- note: "conflicts/one rule with two values"
+  modules:
+  - |
+    package p
+
+    allow := x if some x in [1, 2]
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:3: eval_conflict_error: rule data.p.allow produced conflicting values:\n  1 at test-0.rego:3\n  2 at test-0.rego:3"
+- note: "conflicts/one rule with many values"
+  modules:
+  - |
+    package p
+
+    r := numbers.range(1, 3000)
+
+    allow := [a, b] if {
+    	some a in r
+    	some b in r
+    }
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.allow produced conflicting values:\n  [1, 1] at test-0.rego:5\n  [1, 2] at test-0.rego:5"
+- note: "conflicts/a ref head"
+  modules:
+  - |
+    package p
+
+    s.a.b := 1
+
+    s.a.b := 2
+  query: "data.p.s"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.s.a.b produced conflicting values:\n  1 at test-0.rego:3\n  2 at test-0.rego:5"
+- note: "conflicts/a conflict in a dependency"
+  modules:
+  - |
+    package p
+
+    q := 1
+
+    q := 2
+
+    allow := q
+  query: "data.p.allow"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: rule data.p.q produced conflicting values:\n  1 at test-0.rego:3\n  2 at test-0.rego:5"
+- note: "conflicts/two function rules"
+  modules:
+  - |
+    package p
+
+    f(x) := 1 if x > 0
+
+    f(x) := 2 if x > 1
+  query: "data.p.f(2)"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: function data.p.f produced conflicting values for the same inputs:\n  1 at test-0.rego:3\n  2 at test-0.rego:5"
+- note: "conflicts/all the function rules that conflict"
+  modules:
+  - |
+    package p
+
+    f(x) := 1 if x > 0
+
+    f(x) := 2 if x > 1
+
+    f(x) := 3 if x > 2
+  query: "data.p.f(3)"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: function data.p.f produced conflicting values for the same inputs:\n  1 at test-0.rego:3\n  2 at test-0.rego:5\n  3 at test-0.rego:7"
+- note: "conflicts/one function rule with two values"
+  modules:
+  - |
+    package p
+
+    f(_) := x if some x in [1, 2]
+  query: "data.p.f(2)"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:3: eval_conflict_error: function data.p.f produced conflicting values for the same inputs:\n  1 at test-0.rego:3\n  2 at test-0.rego:3"
+- note: "conflicts/a function with an output argument"
+  modules:
+  - |
+    package p
+
+    f(_) := x if some x in [1, 2]
+  query: "data.p.f(2, y)"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:3: eval_conflict_error: function data.p.f produced conflicting values for the same inputs:\n  1 at test-0.rego:3\n  2 at test-0.rego:3"
+- note: "conflicts/a function with an else branch"
+  modules:
+  - |
+    package p
+
+    g(x) := 1 if x > 5
+    else := 2
+
+    g(x) := 3
+  query: "data.p.g(1)"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:6: eval_conflict_error: function data.p.g produced conflicting values for the same inputs:\n  2 at test-0.rego:4\n  3 at test-0.rego:6"
+- note: "conflicts/a function with false values"
+  modules:
+  - |
+    package p
+
+    f(_) := false
+
+    f(_) := true
+  query: "data.p.f(1)"
+  want_error_code: eval_conflict_error
+  want_error: "1 error occurred: test-0.rego:5: eval_conflict_error: function data.p.f produced conflicting values for the same inputs:\n  false at test-0.rego:3\n  true at test-0.rego:5"

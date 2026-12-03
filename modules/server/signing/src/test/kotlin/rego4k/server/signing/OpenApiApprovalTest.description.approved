@@ -40,7 +40,7 @@
         },
         "type": "object"
       },
-      "object-1822326717": {
+      "object-1822326300": {
         "properties": {
           "col": {
             "example": 1,
@@ -51,43 +51,8 @@
             "type": "string"
           },
           "row": {
-            "example": 7,
+            "example": 8,
             "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "object-2124470157": {
-        "properties": {
-          "code": {
-            "example": "eval_conflict_error",
-            "type": "string"
-          },
-          "location": {
-            "$ref": "#/components/schemas/object-1822326717"
-          },
-          "message": {
-            "example": "complete rules must not produce multiple outputs",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "object-229696526": {
-        "properties": {
-          "code": {
-            "example": "internal_error",
-            "type": "string"
-          },
-          "errors": {
-            "items": {
-              "$ref": "#/components/schemas/object-2124470157"
-            },
-            "type": "array"
-          },
-          "message": {
-            "example": "error(s) occurred while evaluating query",
-            "type": "string"
           }
         },
         "type": "object"
@@ -136,10 +101,45 @@
         },
         "type": "object"
       },
+      "object1201846873": {
+        "properties": {
+          "code": {
+            "example": "eval_conflict_error",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/object-1822326300"
+          },
+          "message": {
+            "example": "rule data.authz.conflict produced conflicting values:\n  1 at authz/policy.rego:7\n  2 at authz/policy.rego:8",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "object2057387506": {
         "properties": {
           "user": {
             "example": "alice",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object261745936": {
+        "properties": {
+          "code": {
+            "example": "internal_error",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/object1201846873"
+            },
+            "type": "array"
+          },
+          "message": {
+            "example": "error(s) occurred while evaluating query",
             "type": "string"
           }
         },
@@ -264,15 +264,15 @@
                       "location": {
                         "col": 1,
                         "file": "authz/policy.rego",
-                        "row": 7
+                        "row": 8
                       },
-                      "message": "complete rules must not produce multiple outputs"
+                      "message": "rule data.authz.conflict produced conflicting values:\n  1 at authz/policy.rego:7\n  2 at authz/policy.rego:8"
                     }
                   ],
                   "message": "error(s) occurred while evaluating query"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/object-229696526"
+                  "$ref": "#/components/schemas/object261745936"
                 }
               }
             },
@@ -387,15 +387,15 @@
                       "location": {
                         "col": 1,
                         "file": "authz/policy.rego",
-                        "row": 7
+                        "row": 8
                       },
-                      "message": "complete rules must not produce multiple outputs"
+                      "message": "rule data.authz.conflict produced conflicting values:\n  1 at authz/policy.rego:7\n  2 at authz/policy.rego:8"
                     }
                   ],
                   "message": "error(s) occurred while evaluating query"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/object-229696526"
+                  "$ref": "#/components/schemas/object261745936"
                 }
               }
             },
@@ -491,15 +491,15 @@
                       "location": {
                         "col": 1,
                         "file": "authz/policy.rego",
-                        "row": 7
+                        "row": 8
                       },
-                      "message": "complete rules must not produce multiple outputs"
+                      "message": "rule data.authz.conflict produced conflicting values:\n  1 at authz/policy.rego:7\n  2 at authz/policy.rego:8"
                     }
                   ],
                   "message": "error(s) occurred while evaluating query"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/object-229696526"
+                  "$ref": "#/components/schemas/object261745936"
                 }
               }
             },
@@ -605,15 +605,15 @@
                       "location": {
                         "col": 1,
                         "file": "authz/policy.rego",
-                        "row": 7
+                        "row": 8
                       },
-                      "message": "complete rules must not produce multiple outputs"
+                      "message": "rule data.authz.conflict produced conflicting values:\n  1 at authz/policy.rego:7\n  2 at authz/policy.rego:8"
                     }
                   ],
                   "message": "error(s) occurred while evaluating query"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/object-229696526"
+                  "$ref": "#/components/schemas/object261745936"
                 }
               }
             },

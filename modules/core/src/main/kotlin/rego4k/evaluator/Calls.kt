@@ -15,6 +15,7 @@ import rego4k.evaluator.contexts.FunctionOverride
 import rego4k.evaluator.rules.hasFunctions
 import rego4k.evaluator.rules.evaluateOnce
 import rego4k.evaluator.rules.candidates
+import rego4k.evaluator.rules.conflicts.Conflicts
 import rego4k.evaluator.contexts.RuleEvaluation
 import rego4k.ast.sources.Location
 import rego4k.parser.body
@@ -167,6 +168,19 @@ private suspend fun Evaluation.callBuiltin(name: String, args: List<Value>, call
     return if (results.size == 1) k(results[0]) else giveEach(results, k)
 }
 
+/**
+ * Evaluates the function rule [branches], the rule and its `else` branches, for the [args] and the [output]. Calls
+ * [emit] with each value and the location of its branch. If [emit] returns false, the evaluation stops. The evaluator
+ * tries the next `else` branch only if the branch before it has no solution.
+ */
+private suspend fun Evaluation.evalFunctionRule(branches: List<Rule.Defined>, args: List<Value>, output: Value?, early: Boolean, ctx: Ctx, emit: suspend (Location?, Value) -> Boolean) {
+    for (branch in branches) {
+        var any = false
+        evalFunctionBranch(branch, branch.head, branch.body, args, output, early, ctx) { v -> any = true; emit(branch.location, v) }
+        if (any) return
+    }
+}
+
 /** Calls [k] with each of the [values], until [k] returns false. Returns false if [k] returned false. */
 private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): Boolean {
     for (v in values) if (!k(v)) return false
@@ -211,28 +225,39 @@ private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): 
         val stopAtFirst = lookup.earlyExit
         var first: Value? = null
         var more = true
-        suspend fun solution(v: Value, location: Location?): Boolean {
+        var conflict: RegoException? = null
+        suspend fun solution(location: Location?, v: Value): Boolean {
             ctx.ruleValues.put(evaluation, v)
             if (first == null) {
                 first = v
                 checkpoint()
                 more = k(v)
             } else if (first != v) {
-                throw RegoException.conflict(location, "function data.${path.joinToString(".")} produced conflicting values for the same inputs")
+                throw RegoException.conflict(location, "function data.${path.joinToString(".")} produced conflicting values for the same inputs").also { conflict = it }
             }
             return !stopAtFirst
         }
-        for (branches in rules) {
-            for (branch in branches) {
-                var any = false
-                evalFunctionBranch(branch, branch.head, branch.body, args, output, stopAtFirst, ctx) { v -> any = true; solution(v, branch.location) }
-                if (any) break
+        try {
+            for (branches in rules) {
+                evalFunctionRule(branches, args, output, stopAtFirst, ctx, ::solution)
+                if (stopAtFirst && first != null) break
             }
-            if (stopAtFirst && first != null) break
+        } catch (e: RegoException) {
+            if (e !== conflict) throw e
+            val conflicts = Conflicts()
+            try {
+                for (branches in rules) {
+                    evalFunctionRule(branches, args, output, stopAtFirst, ctx, conflicts::add)
+                    if (conflicts.full) break
+                }
+            } catch (_: RegoException) {
+                // The message has the values before the error, as in OPA.
+            }
+            throw conflicts.error(e)
         }
         if (first == null) {
             node.rules.firstOrNull { it.kind == RuleKind.FUNCTION && it.isDefault }?.let { d ->
-                evalFunctionBranch(d.rule, d.rule.head, emptyList(), args, output, stopAtFirst, ctx) { v -> solution(v, d.rule.location); false }
+                evalFunctionBranch(d.rule, d.rule.head, emptyList(), args, output, stopAtFirst, ctx) { v -> solution(d.rule.location, v); false }
             }
         }
         more
