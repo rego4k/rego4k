@@ -239,6 +239,7 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`modules/bom`](modules/bom/README.md) | `rego4k-bom` | A Maven BOM that names the same version for each module in `modules`. The build makes the list from the modules. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
 | [`verification/fuzz`](verification/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
+| [`verification/capabilities`](verification/capabilities/README.md) | | The contract tests of the capabilities of OPA: one suite of cases for each capability, against each engine. |
 | `verification/unused-code` | | The check that fails the build if a declaration has no use. |
 
 ## Decisions
@@ -712,7 +713,7 @@ runs each day at 04:00 UTC, and when you start it. It does not change the pinned
       `OPA_BIN` is this binary in all the later steps.
    2. `tests`: `./gradlew test -PopaVersion=<tag>` runs the conformance suite of the release, and all the other tests.
       These tests also compare rego4k with the new binary, for example `OpaContractTest` (`opa run --server`),
-      `OpaFormatTest` (`opa fmt`), `ParseModuleMessagesTest`, `BuiltinDescriptionsTest` (`opa capabilities`) and
+      the contract tests of `verification/capabilities`, `OpaFormatTest` (`opa fmt`), `ParseModuleMessagesTest`, `BuiltinDescriptionsTest` (`opa capabilities`) and
       `HttpSendOpaTest`.
    3. `fuzz-gate`: the fuzz gate with the new binary. It compares the differences with `known-differences.txt` of
       the pinned version. A known difference does not fail it. A new difference, a changed difference and a
