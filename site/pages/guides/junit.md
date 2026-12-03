@@ -62,6 +62,6 @@ See [A query result can be reproduced](/builtins/#a-query-result-can-be-reproduc
 just test-rego -v ./policies
 ```
 
-A test of rego4k compares the two on 45 command lines in 26 directories of policies. The README of
+A test of rego4k runs 45 `opa test` commands, with different flags, on 26 directories of policies, through both `opa` and `rego4k`, and compares their output and exit codes. The README of
 [`rego4k-testing-core`](modules/testing/core/README.md#differences-from-opa-test) lists the differences from
 `opa test`, for example the flags `--coverage` and `--bench`, which rego4k does not have.
