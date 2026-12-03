@@ -503,6 +503,11 @@ READMEs of [`rego4k-signing-signer`](modules/signing/signer/README.md) and
 [`rego4k-signing-verifier`](modules/signing/verifier/README.md). A system that only receives decisions
 needs only [`rego4k-signing-verifier`](modules/signing/verifier/README.md).
 
+An upstream system can also sign the input that it sends, with its own key (`InputSigner`). Then the signed decision
+holds the signed input, and one verifier checks the whole chain: the upstream signed this input, and this policy gave
+this output for it. See "The chain of authority" in the README of
+[`rego4k-signing-verifier`](modules/signing/verifier/README.md#the-chain-of-authority).
+
 ### Documents are Values. JSON is at the edge
 
 The engine works on `Value`s: `Null`, `Bool`, `Num` (an exact `BigDecimal`), `Str`, `Arr`, `Obj` and `SetV`.

@@ -40,6 +40,23 @@ class SignedInputTest {
         return Envelope(unsigned.payloadType, unsigned.payload, listOf(Envelope.Signature(keyId, key.sign(unsigned.pae()), der))).json()
     }
 
+    /** The worked example of the README of the verifier: the payload of a signed input in another language. */
+    @Test
+    fun `the payload of a signed input is the canonical JSON of the statement`() {
+        assertEquals(16, CanonicalJson.write(input).length)
+        val example = InputClaim(Sha256.of(input), Query.Entrypoint("authz/allow"), Instant.parse("2026-12-01T10:00:00Z"), "0f6c9d4e-5a1b-4f7e-9c2d-3b8a6e1f4d07")
+        val payload = CanonicalJson.write(example.statement().toValue())
+        assertEquals(
+            """{"_type":"https://in-toto.io/Statement/v1","predicate":{"entrypoint":"authz/allow","id":"0f6c9d4e-5a1b-4f7e-9c2d-3b8a6e1f4d07",""" +
+                """"timestamp":"2026-12-01T10:00:00Z"},"predicateType":"https://rego4k.dev/input/v1",""" +
+                """"subject":[{"digest":{"sha256":"a5cd97f8496e61268797de605913bd8a29ac3af68ec6af1bea67fdb50c2c0ebf"},"name":"input"}]}""",
+            payload,
+        )
+        assertEquals(325, payload.toByteArray().size)
+        val pae = Envelope(Statement.PAYLOAD_TYPE, payload.toByteArray(), emptyList()).pae()
+        assertEquals("DSSEv1 28 application/vnd.in-toto+json 325 {\"_type\"", String(pae).take(51))
+    }
+
     @Test
     fun `a signed input verifies with the key of the upstream, and names its key ID`() {
         val envelope = envelope()

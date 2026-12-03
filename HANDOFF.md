@@ -310,6 +310,8 @@ The modules are:
 - `modules/signing/verifier` (`rego4k-signing-verifier`) and `modules/signing/signer`
   (`rego4k-signing-signer`): signed decisions. `DecisionSigner` (signer) evaluates a `Query` (`Entrypoint` or
   `Text`) of a bundle and signs the `Decision`. `DecisionVerifier.verify` (verifier) checks the signature.
+  `InputSigner` (signer) signs the input of an upstream system. A `Decision` can hold the `SignedInput`, and
+  `DecisionVerifier(trust, upstreams)` checks it too (`rego4k.signing.verifier.inputs`).
   `Decision.reproduce` (signer) evaluates the query again with the provided values of the decision (`Prepared.result`)
   and compares the output and the provided values. It refuses a decision that read another version of the zone data.
   - The verifier has no engine, bundles, builtins or http4k, so that a system that receives decisions gets little
@@ -1375,20 +1377,28 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
    take an unknown value, and how an application gives the unknown parts of the input. When it exists,
    `Toolchain.embedded` implements `PartialEvaluation`, and `PartialEvaluationTest` of `verification/capabilities` runs
    against it.
-5. **Signed input, for authority from end to end.** An upstream system signs the input that it sends to the decision
-   endpoint, with its own key. The server verifies that signature against the keys of the upstreams that it trusts,
-   and the signed decision carries the upstream's signed input. Then one verifier can check the whole chain: the
-   upstream said this input, and this policy (by its bundle hash) gave this decision on it. Today the decision names
-   the `Principal` that the application's authentication filter found, which shows who sent the request but cannot
-   be checked later by someone outside the system. Questions to answer first:
-   - The format of the signed input: a DSSE envelope as for decisions, or a JWS; and what the upstream signs besides
-     the input (the decision path, a time, a nonce or an ID, so that an old signed input cannot be sent again).
-   - What the decision carries: the whole envelope of the input, or its digest with the signer's key ID and the
-     signature. The whole envelope lets a verifier check it alone; a digest keeps decisions small.
-   - How the server learns which upstream keys to trust, and what it does with an input that has no signature, or a
-     signature that it cannot verify.
-   - Whether this is an optional field of the predicate (the version stays 1) or a new version.
-   - How it relates to the `Principal`: the signer of the input may replace the principal, or both may stay.
+5. **Done: signed input, for authority from end to end.** An upstream system signs the input that it sends to the
+   signed-decision route, and the signed decision holds the signed input. One verifier checks the whole chain. See
+   "A signed input" and "The chain of authority" in `modules/signing/verifier/README.md`, and "Signed input from an
+   upstream" in `modules/server/signing/README.md`. The answers to the questions:
+   - The format: a DSSE envelope with an in-toto Statement, as for a decision. The subject is the SHA-256 of the
+     canonical JSON of the input. The predicate type is `https://rego4k.dev/input/v1`, with `entrypoint`, `timestamp`
+     and `id` (a random UUID). The input stays in the body, so a decision does not hold the input, and cosign can sign
+     and verify the envelope with the input as a file. A reader accepts the in-toto `_type` of version 0.1, because
+     `cosign attest-blob` of cosign v2 writes it.
+   - The decision holds the whole envelope in the optional field `signedInput`. The predicate type stays
+     `decision/v1`. `DecisionVerifier(trust, upstreams)` verifies it and checks the digest and the entrypoint. A
+     verifier with no `upstreams` ignores it.
+   - The application gives `SignedInputs(upstreams, required, window, seenIds)` to `SignedDecisions.module`. With no
+     `SignedInputs`, the module ignores a signed input. The body of the request holds `signedInput` next to `input`.
+     Each fault gives 400 with the code `invalid_parameter`.
+   - The protection against a replay is in the memory of one process, and best effort. `SeenIds` is an interface, so a
+     deployment with many servers can share a store.
+   - The principal and the signer of the input both stay. `SignedInput.signer` gives the key ID and the verified
+     certificate chain.
+   - `InputSigner` of `rego4k-signing-signer` signs an input on the JVM. The README of the verifier shows the steps for
+     another language, with openssl and with `cosign attest-blob`.
+   - Not done: the default server of `modules/server/all` and the demo have no option for the keys of upstreams.
 
 6. **The demo on a directory of the user's bundles.** `demo <dir>` serves the bundles of a directory instead of the
    built-in ones, so that a team can run the demo, the debugger and the decision pages on its own policies. Each

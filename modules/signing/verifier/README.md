@@ -230,6 +230,75 @@ the signed input is for the digest of an input and for an entrypoint.
 A reader also accepts the `_type` `https://in-toto.io/Statement/v0.1`, because `cosign attest-blob` of cosign v2 writes it.
 Version 1 has the same fields.
 
+## Make a signed input in another language
+
+An upstream on the JVM uses `InputSigner` of [`rego4k-signing-signer`](../signer/README.md#sign-an-input). An upstream in
+another language does these steps:
+1. Write the input in canonical JSON: the keys of each object in order, no whitespace, no HTML escapes, and each number
+   as in the input. Send these bytes, or the same value, as the input.
+2. Calculate the SHA-256 of these bytes, as 64 lowercase hex digits.
+3. Make the statement with the digest, the entrypoint, the time and a new UUID, in canonical JSON. This is the payload.
+4. Make the PAE of DSSE: `DSSEv1`, a space, the number of bytes of the payload type, a space, the payload type, a space,
+   the number of bytes of the payload, a space, and the payload.
+5. Sign the PAE with the key of the upstream. ECDSA gives the DER form, as in cosign. See `SignatureAlgorithm`.
+6. Write the envelope: the payload in standard base64, and each signature with its `keyid` and its `sig` in standard base64.
+   For `Trust.Authorities`, add the certificate chain in `x5c` (see
+   [The certificate chain in the envelope](#the-certificate-chain-in-the-envelope)).
+
+This shell script does the steps with openssl, for an ES256 key in `billing.key` and the canonical input in `input.json`:
+
+```sh
+entrypoint=authz/allow
+id=$(uuidgen | tr 'A-Z' 'a-z')
+timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+type=application/vnd.in-toto+json
+digest=$(openssl dgst -sha256 -r input.json | cut -d' ' -f1)
+printf '{"_type":"https://in-toto.io/Statement/v1","predicate":{"entrypoint":"%s","id":"%s","timestamp":"%s"},"predicateType":"https://rego4k.dev/input/v1","subject":[{"digest":{"sha256":"%s"},"name":"input"}]}' \
+  "$entrypoint" "$id" "$timestamp" "$digest" > statement.json
+printf 'DSSEv1 %d %s %d ' ${#type} "$type" "$(wc -c < statement.json)" | cat - statement.json > pae.bin
+sig=$(openssl dgst -sha256 -sign billing.key pae.bin | openssl base64 -A)
+printf '{"payloadType":"%s","payload":"%s","signatures":[{"keyid":"billing-2026","sig":"%s"}]}' \
+  "$type" "$(openssl base64 -A < statement.json)" "$sig" > signed-input.json
+```
+
+A worked example. The input `{"user":"alice"}` (16 bytes, with no newline) has the SHA-256
+`a5cd97f8496e61268797de605913bd8a29ac3af68ec6af1bea67fdb50c2c0ebf`. With the id
+`0f6c9d4e-5a1b-4f7e-9c2d-3b8a6e1f4d07` and the time `2026-12-01T10:00:00Z`, the payload has 325 bytes:
+
+```json
+{"_type":"https://in-toto.io/Statement/v1","predicate":{"entrypoint":"authz/allow","id":"0f6c9d4e-5a1b-4f7e-9c2d-3b8a6e1f4d07","timestamp":"2026-12-01T10:00:00Z"},"predicateType":"https://rego4k.dev/input/v1","subject":[{"digest":{"sha256":"a5cd97f8496e61268797de605913bd8a29ac3af68ec6af1bea67fdb50c2c0ebf"},"name":"input"}]}
+```
+
+The PAE starts with `DSSEv1 28 application/vnd.in-toto+json 325 {"_type":...`. The envelope has this form. An ECDSA
+signature is different each time:
+
+```json
+{"payloadType":"application/vnd.in-toto+json","payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsi...","signatures":[{"keyid":"billing-2026","sig":"MEUCIQCtVAaEGP1z..."}]}
+```
+
+`SignedInputTest` checks that `InputClaim` writes these exact bytes. cosign v2 verifies the envelope of the script:
+
+```sh
+cosign verify-blob-attestation --key billing.pub --signature signed-input.json \
+  --type https://rego4k.dev/input/v1 --insecure-ignore-tlog=true input.json
+```
+
+**With cosign.** `cosign attest-blob` of cosign v2 makes a compatible envelope. cosign reads only its own key format,
+so import the PEM key first. cosign writes an empty `keyid`. The key ID is not in the signed bytes, so `jq` can set it
+after the signature:
+
+```sh
+printf '{"entrypoint":"authz/allow","id":"%s","timestamp":"%s"}' "$(uuidgen | tr 'A-Z' 'a-z')" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > predicate.json
+cosign import-key-pair --key billing.pem --output-key-prefix billing
+cosign attest-blob --key billing.key --predicate predicate.json --type https://rego4k.dev/input/v1 \
+  --tlog-upload=false --yes --output-signature cosign.json input.json
+jq -c '.signatures[0].keyid = "billing-2026"' cosign.json > signed-input.json
+```
+
+cosign writes a statement of version 0.1, and gives the subject the name of the file. A verifier accepts both.
+`CosignTest` in `rego4k-signing-signer` runs `import-key-pair` and `attest-blob` if `COSIGN_BIN` names a cosign v2 binary.
+It sets the key ID in Kotlin, not with `jq`.
+
 ## The chain of authority
 
 A signed decision with a signed input proves two facts, and the facts are for the same input:
