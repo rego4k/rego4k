@@ -23,12 +23,13 @@ object Net {
     /** Go's `net.IPNet`: an IP address and a mask. Their lengths can differ, as in the networks of `net.cidr_merge`. */
     @Rego4kVolatile class IpNet(val ip: ByteArray, val mask: ByteArray)
 
-    private fun prefixMask(ones: Int, bytes: Int) = ByteArray(bytes) { i -> (0xff00 shr minOf(8, maxOf(0, ones - 8 * i))).toByte() }
+    /** The mask of [bytes] bytes whose first [ones] bits are 1, as Go's `net.CIDRMask` makes it. */
+    @Rego4kVolatile fun prefixMask(ones: Int, bytes: Int) = ByteArray(bytes) { i -> (0xff00 shr minOf(8, maxOf(0, ones - 8 * i))).toByte() }
 
     private fun onesOf(mask: ByteArray): Int = mask.sumOf { Integer.bitCount(it.toInt() and 0xff) }
 
     /** Go's `IP.Mask`. Returns null if the lengths of the address and the mask do not fit. */
-    private fun maskIp(ip0: ByteArray, mask0: ByteArray): ByteArray? {
+    @Rego4kVolatile fun maskIp(ip0: ByteArray, mask0: ByteArray): ByteArray? {
         var ip = ip0
         var mask = mask0
         if (mask.size == 16 && ip.size == 4 && mask.copyOfRange(0, 12).all { it == 0xff.toByte() }) mask = mask.copyOfRange(12, 16)
@@ -49,7 +50,7 @@ object Net {
     }
 
     /** Go's `IPNet.Contains`. */
-    private fun contains(n: IpNet, ip0: ByteArray): Boolean {
+    @Rego4kVolatile fun contains(n: IpNet, ip0: ByteArray): Boolean {
         val (nn, m) = networkNumberAndMask(n) ?: return false
         val ip = to4(ip0) ?: ip0
         if (ip.size != nn.size) return false
@@ -57,13 +58,13 @@ object Net {
     }
 
     /** Go's `IPNet.String`. */
-    private fun format(n: IpNet): String {
+    @Rego4kVolatile fun format(n: IpNet): String {
         val (nn, m) = networkNumberAndMask(n) ?: return "<nil>"
         return ipString(nn) + "/" + onesOf(m)
     }
 
     /** Go's `net.ParseCIDR`: the network, with its address masked. The prefix length has decimal digits. */
-    private fun parseCidr(s: String): IpNet? {
+    @Rego4kVolatile fun parseCidr(s: String): IpNet? {
         val slash = s.indexOf('/')
         if (slash < 0) return null
         val ip = parseAddrWithoutZone(s.substring(0, slash)) ?: return null
@@ -81,7 +82,7 @@ object Net {
     private fun netOperand(v: Value): IpNet = cidrOrFail((v as? Str)?.value ?: throw typeError(1, v, "string"))
 
     /** OPA's `getLastIP`: the last address of the network. */
-    private fun lastIp(n: IpNet): ByteArray =
+    @Rego4kVolatile fun lastIp(n: IpNet): ByteArray =
         ByteArray(n.ip.size) { (n.ip[it].toInt() or n.mask[it].toInt().inv()).toByte() }
 
     private fun isPlainIpv6(n: IpNet) = n.ip.size == 16 && n.mask.size == 16 && to4(n.ip) == null
@@ -122,7 +123,7 @@ object Net {
     }
 
     /** The first and the last address of [n] as 128-bit numbers, with IPv4 as IPv4-mapped IPv6 (OPA's `GetAddressRange`). */
-    private fun addressRange(n: IpNet): Pair<BigInteger, BigInteger> {
+    @Rego4kVolatile fun addressRange(n: IpNet): Pair<BigInteger, BigInteger> {
         val (nn, m) = networkNumberAndMask(n)!!
         val first = maskIp(nn, m)!!.let { if (it.size == 4) v4InV6Prefix + it else it }
         val last = ByteArray(16) { i -> (first[i].toInt() or (m.getOrNull(i - (16 - m.size))?.toInt()?.inv() ?: 0)).toByte() }
@@ -133,7 +134,7 @@ object Net {
      * OPA's `evalNetCIDRMerge`: the ranges of the networks that touch or overlap become one range. A range of one
      * network keeps that network. Another range becomes the fewest CIDR blocks that cover it.
      */
-    private fun merge(networks: List<IpNet>): List<String> {
+    @Rego4kVolatile fun merge(networks: List<IpNet>): List<String> {
         val merged = networks.map { addressRange(it).let { (first, last) -> Triple(first, last, it as IpNet?) } }
             .sortedWith(compareBy({ it.second }, { it.first })).toMutableList()
         // As OPA's `mergeCIDRs`: from the last range to the first, a range that starts at most 1 after the end of
@@ -161,7 +162,7 @@ object Net {
     }
 
     /** The fewest CIDR blocks that cover the range. A block of IPv4-mapped addresses is an IPv4 block. */
-    private fun rangeToCidrs(first: BigInteger, last: BigInteger): List<String> {
+    @Rego4kVolatile fun rangeToCidrs(first: BigInteger, last: BigInteger): List<String> {
         val out = ArrayList<String>()
         var start = first
         while (start <= last) {
