@@ -178,7 +178,7 @@ The modules are:
       `Builtin.Provided` or `Builtin.Impure`). Thus the code of these builtins is in one place, and stdlib has only
       pure builtins.
     - `http.send` reads a text `timeout` with the builtin `time.parse_duration_ns` (`PureBuiltinContext.call`), so
-      `GoTime` stays internal.
+      `go/time` stays internal.
 - `packages/builtins/stdlib-provided` (`rego4k-builtins-stdlib-provided`): The provided builtins of the OPA standard
   library, in `Builtins.provided`. It depends on `rego4k-builtins-stdlib-pure` (`api`).
   - `Builtins.provided` is an extension property in `Provided.kt`. To use it, `import rego4k.provided.provided`.
@@ -795,7 +795,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `go/` holds the ports of Go:
     - `GoFloat` emulates `big.Float` for arithmetic.
     - `GoFmt` implements `sprintf`.
-    - `GoTime` implements the Go time layouts.
+    - `go/time/` implements the Go time layouts, `time.Parse`, `Time.Format` and `time.ParseDuration`.
     - `GoUrl` is a port of `net/url.Parse`. It checks the IP address in the brackets of a host with `go/net/ParseAddr.kt`,
       a port of `netip.ParseAddr` with Go's messages. `net.*` also uses `ParseAddr.kt`.
     - `GoTemplate` implements the part of `text/template` that `strings.render_template` uses.

@@ -109,7 +109,7 @@ rego4k.stdlib               `Builtins.stdlib`, `Builtins.regex` for another rege
 ├── tracing                 `trace`, which has no effect
 ├── http                    The check of the request object of `http.send`, for the modules that send requests
 ├── keys                    PEM keys, JWKs as jwx reads them, and the keys of Go, for tokens and X.509
-├── go                      Ports of Go: `big.Float`, `fmt`, `strconv`, `text/template`, `time` and `net/url`
+├── go                      Ports of Go: `big.Float`, `fmt`, `strconv`, `text/template` and `net/url`
 │   ├── x509                Ports of crypto/x509: names, public keys, algorithms and certificate requests
 │   │   ├── certificates    Certificates as crypto/x509 parses them, with their extensions and policies
 │   │   └── verification    `Certificate.Verify`: the pool, the chains, the signatures, the host names and the policies
@@ -118,6 +118,7 @@ rego4k.stdlib               `Builtins.stdlib`, `Builtins.regex` for another rege
 │   ├── net                 IP addresses as Go's `net` package parses them
 │   ├── fastjson            A port of the parser of valyala/fastjson, which the JWT library of OPA uses
 │   ├── globintersection    A port of glob-intersection, for `regex.globs_match`
+│   ├── time                Go's `time`: the layouts, `Parse`, `Format`, `AddDate` and `ParseDuration`
 │   └── zoneinfo            `TimeZones`, and the zones that need no time zone data: UTC and fixed offsets
 └── codepoints              The code points of a string, to count and index a string as OPA does
 ```

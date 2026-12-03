@@ -7,7 +7,7 @@ import java.security.MessageDigest
 import java.util.Base64
 import rego4k.builtins.*
 import rego4k.encodings.*
-import rego4k.stdlib.go.GoTime
+import rego4k.stdlib.go.time.unixNano
 import rego4k.stdlib.time.Clock
 import rego4k.stdlib.time.ClockBuiltin
 import rego4k.stdlib.keys.GoKey
@@ -133,7 +133,7 @@ internal object Tokens {
         val nKeys = (if (keys != null) 1 else 0) + (if (secret.isNotEmpty()) 1 else 0)
         if (nKeys > 1) throw BuiltinException("duplicate key constraints")
         if (nKeys < 1) throw BuiltinException("no key constraint")
-        val now = time ?: GoTime.unixNano(clock.now()).toDouble()
+        val now = time ?: unixNano(clock.now()).toDouble()
 
         var jwt = jwt0
         var header: Obj
