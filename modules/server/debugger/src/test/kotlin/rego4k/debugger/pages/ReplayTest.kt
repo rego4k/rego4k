@@ -39,7 +39,7 @@ class ReplayTest {
 
         // Step back to the start, and step to the end again: each step is a new replay.
         repeat(steps.size + 1) { page.click("step_back") }
-        assertEquals("Paused at step 1: Enter query", page.status())
+        assertEquals("Paused at step 1: Enter x = data.app", page.status())
         assertEquals(steps, generateSequence { page.click("step_into"); page.status().takeIf { it.startsWith("Paused") } }.toList())
         page.click("continue")
         assertEquals(result, page.text("result"))

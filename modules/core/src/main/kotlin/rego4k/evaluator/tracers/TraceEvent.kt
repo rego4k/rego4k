@@ -3,6 +3,7 @@ package rego4k.evaluator.tracers
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.ast.terms.text
 import rego4k.errors.RegoException
@@ -10,58 +11,143 @@ import rego4k.values.RegoText
 import rego4k.values.Value
 
 /**
- * One step of an evaluation, for a [Tracer]. The string form of an event is one line of a trace, as OPA's
- * `--explain full` writes it: a `| ` for each level of [depth], then the step.
+ * One step of an evaluation, for a [Tracer]. The events with an [op] are the events of OPA's trace (`topdown.Event`),
+ * in the order that OPA gives them. [Read], [RuleValue], [RuleMember] and [Error] are events of rego4k only. They have
+ * no [op], and OPA's forms of the trace leave them out (see [rego4k.evaluator.tracers.explanations.Explanation]).
+ *
+ * Each event is in a query of the trace (see [TraceNode.Query]): the query of the evaluation, the body of a rule, the body
+ * of `not`, a comprehension or the body of `every`. [queryId] identifies the query, and [parentId] the query that
+ * started it. The query of the evaluation has the id 0 and the parent 0.
+ *
+ * The string form of an event is its line in OPA's trace, without the location: `| ` for each level, then the step.
  *
  * ```rego
  * allow if input.user == "alice"
  *
- * # Some lines of the trace of the query `data.app.allow` with the input {"user": "alice"}:
- * # | | Enter rule policy.rego:3 allow if input.user == "alice"
- * # | | | Enter expr policy.rego:3 input.user == "alice"
- * # | | | | Read input.user = "alice"
- * # | | | Exit expr policy.rego:3 input.user == "alice"
- * # | | Exit rule policy.rego:3 allow if input.user == "alice"
- * # | | Value data.app.allow = true
+ * # The trace of the query `data.app.allow` with the input {"user": "alice"}:
+ * # Enter data.app.allow = _
+ * # | Eval data.app.allow = _
+ * # | Index data.app.allow (matched 1 rule, early exit)
+ * # | Enter data.app.allow
+ * # | | Eval input.user = "alice"
+ * # | | Exit data.app.allow early
+ * # | Exit data.app.allow = _
+ * # Redo data.app.allow = _
+ * # | Redo data.app.allow = _
+ * # | Redo data.app.allow
+ * # | | Redo input.user = "alice"
  * ```
  */
 sealed interface TraceEvent {
-    /**
-     * The number of nodes that hold the step. A [Port] of a node has the depth of the steps around the node. The steps
-     * in the node have one more level.
-     */
+    /** OPA's operation of the event, or null for an event of rego4k only. */
+    val op: Op?
+
+    /** The id of the query of the event. */
+    val queryId: Int
+
+    /** The id of the query that started the query of the event. */
+    val parentId: Int
+
+    /** The number of queries that hold the event: 1 for the query of the evaluation, and 1 more for each nested query. */
     val depth: Int
 
     /** The location of the step in the source, or null if the step has no location. In a query, the file name is empty. */
     val location: Location?
 
-    /** A port of a node: its evaluation starts, gives a solution, goes back into the node, or ends. See [Op]. */
-    data class Port(
-        val op: Op,
-        val node: NodeKind,
+    /**
+     * The line of the event in OPA's trace, without the location, if the query of the event has the [depth]. A filtered
+     * trace can give a query a depth that is not its [TraceEvent.depth] (see [rego4k.evaluator.tracers.explanations.Explanation]).
+     */
+    fun text(depth: Int): String
+
+    /**
+     * A step of a query, a rule or an expression ([node]): [Op.ENTER], [Op.EXIT], [Op.EVAL], [Op.REDO], [Op.FAIL] or
+     * [Op.DUPLICATE]. If the rule or the query of an [Op.EXIT] needs only one solution, [early] is true. Then the next
+     * [Op.REDO] does not look for more solutions, and OPA's trace shows `Exit data.app.allow early`.
+     */
+    data class Step(
+        override val op: Op,
+        val node: TraceNode,
+        override val queryId: Int,
+        override val parentId: Int,
         override val depth: Int,
         override val location: Location?,
-        /** The vars that the body of the node binds at the port, in the order of their bindings. */
+        /** The bindings of the vars of the query, in the order of their bindings. */
         val bindings: Map<String, Value>,
+        val early: Boolean,
     ) : TraceEvent {
-        /** The string form shows the [bindings] at an [Op.EXIT]. */
-        override fun toString(): String {
-            val step = "${op.name.lowercase().replaceFirstChar(Char::uppercase)} ${node.name.lowercase()} ${source(location)}".trimEnd()
-            return line(depth, if (op == Op.EXIT && bindings.isNotEmpty()) "$step ${text(bindings)}" else step)
+        override fun toString() = text(depth)
+
+        /** As OPA's `formatEventSpaces`, a query starts one level to the left of its steps. */
+        override fun text(depth: Int): String {
+            val levels = if (op == Op.ENTER || (op == Op.REDO && node !is TraceNode.Expression)) depth - 1 else depth
+            return line(levels, "${op.text} $node${if (early) " early" else ""}")
         }
     }
 
     /**
-     * A unification (`=` or `:=`) succeeds. [bound] holds the vars that it binds, with their values. [bindings] holds
-     * all the vars of the body, in the order of their bindings.
+     * The evaluator unifies the terms [left] and [right] (`=` or `:=`). A var of a term that has a value shows the value.
+     * The [location] is the location of the expression.
      */
     data class Unify(
+        override val queryId: Int,
+        override val parentId: Int,
         override val depth: Int,
         override val location: Location?,
+        /** The bindings of the vars of the query, in the order of their bindings. */
         val bindings: Map<String, Value>,
-        val bound: Map<String, Value>,
+        val left: Term,
+        val right: Term,
+        val module: Boolean,
     ) : TraceEvent {
-        override fun toString() = line(depth, "Unify ${source(location)} ${text(bound)}")
+        override val op get() = Op.UNIFY
+        override fun toString() = text(depth)
+        override fun text(depth: Int) = line(depth, "Unify ${OpaText(module).term(left)} = ${OpaText(module).term(right)}")
+    }
+
+    /**
+     * OPA's rule index selects the rules at the [path] of the data document that the evaluator evaluates. The index
+     * examines the conditions of the rules on the input, the base data and the args of a function call. It keeps
+     * [matched] rules, and skips the rules whose conditions cannot hold. If each rule that it keeps gives the same
+     * constant value, the evaluator stops at the first solution: [earlyExit] is true. As in OPA, the event comes at
+     * each ref to the rules, also if the value of the rules is in the cache.
+     *
+     * [skipped] holds the locations of the rules and `else` branches that the index does not keep. The index has no `default` rule. The [location] is the location of the expression that has the ref.
+     *
+     * ```rego
+     * allow if input.role == "admin"     # Index data.app.allow (matched 1 rule, early exit)
+     * allow if input.role == "owner"     # with the input {"role": "admin"}
+     * ```
+     */
+    data class Index(
+        override val queryId: Int,
+        override val parentId: Int,
+        override val depth: Int,
+        override val location: Location?,
+        val path: List<Value>,
+        val matched: Int,
+        val earlyExit: Boolean,
+        val skipped: List<Location?>,
+    ) : TraceEvent {
+        override val op get() = Op.INDEX
+        override fun toString() = text(depth)
+        override fun text(depth: Int): String {
+            val rules = if (matched == 1) "1 rule" else "$matched rules"
+            return line(depth, "Index ${ref("data", path)} (matched $rules${if (earlyExit) ", early exit" else ""})")
+        }
+    }
+
+    /** The builtin `trace` gives the [message]. */
+    data class Note(
+        override val queryId: Int,
+        override val parentId: Int,
+        override val depth: Int,
+        override val location: Location?,
+        val message: String,
+    ) : TraceEvent {
+        override val op get() = Op.NOTE
+        override fun toString() = text(depth)
+        override fun text(depth: Int) = line(depth, "Note \"$message\"")
     }
 
     /**
@@ -83,6 +169,8 @@ sealed interface TraceEvent {
      * ```
      */
     data class Read(
+        override val queryId: Int,
+        override val parentId: Int,
         override val depth: Int,
         override val location: Location?,
         val root: String,
@@ -90,7 +178,9 @@ sealed interface TraceEvent {
         val path: List<Value>,
         val value: Value,
     ) : TraceEvent {
-        override fun toString() = line(depth, "Read ${ref(root, path)} = ${RegoText.format(value)}")
+        override val op get() = null
+        override fun toString() = text(depth)
+        override fun text(depth: Int) = line(depth, "Read ${ref(root, path)} = ${RegoText.format(value)}")
     }
 
     /**
@@ -99,69 +189,48 @@ sealed interface TraceEvent {
      * them. The [location] is the location of the rule.
      */
     data class RuleValue(
+        override val queryId: Int,
+        override val parentId: Int,
         override val depth: Int,
         override val location: Location?,
         val path: List<Value>,
         val value: Value,
     ) : TraceEvent {
-        override fun toString() = line(depth, "Value ${ref("data", path)} = ${RegoText.format(value)}")
+        override val op get() = null
+        override fun toString() = text(depth)
+        override fun text(depth: Int) = line(depth, "Value ${ref("data", path)} = ${RegoText.format(value)}")
     }
 
     /** A `contains` rule adds the [member] to the set at the [path] of the data document. See [RuleValue]. */
     data class RuleMember(
+        override val queryId: Int,
+        override val parentId: Int,
         override val depth: Int,
         override val location: Location?,
         val path: List<Value>,
         val member: Value,
     ) : TraceEvent {
-        override fun toString() = line(depth, "Member ${ref("data", path)} contains ${RegoText.format(member)}")
-    }
-
-    /**
-     * OPA's rule index selects the rules at the [path] of the data document that the evaluator evaluates. The index
-     * examines the conditions of the rules on the input, the base data and the args of a function call. It skips
-     * each rule whose conditions cannot hold, so the evaluator does not evaluate it. [evaluated] holds the locations of
-     * the rules and `else` branches that the index keeps, and [skipped] the locations of the others. The index has no
-     * `default` rule.
-     *
-     * ```rego
-     * allow if input.role == "admin"     # Index data.app.allow: evaluates 1 of 2 rules, skips policy.rego:4
-     * allow if input.role == "owner"     # with the input {"role": "admin"}
-     * ```
-     */
-    data class Index(
-        override val depth: Int,
-        val path: List<Value>,
-        val evaluated: List<Location?>,
-        val skipped: List<Location?>,
-    ) : TraceEvent {
-        override val location: Location? get() = null
-        override fun toString(): String {
-            val rules = evaluated.size + skipped.size
-            val skips = if (skipped.isEmpty()) "" else ", skips " + skipped.joinToString(", ")
-            return line(depth, "Index ${ref("data", path)}: evaluates ${evaluated.size} of $rules ${if (rules == 1) "rule" else "rules"}$skips")
-        }
+        override val op get() = null
+        override fun toString() = text(depth)
+        override fun text(depth: Int) = line(depth, "Member ${ref("data", path)} contains ${RegoText.format(member)}")
     }
 
     /** The evaluation stops with the [error]. It is the last event of the evaluation. */
-    data class Error(override val depth: Int, val error: RegoException) : TraceEvent {
+    data class Error(
+        override val queryId: Int,
+        override val parentId: Int,
+        override val depth: Int,
+        val error: RegoException,
+    ) : TraceEvent {
+        override val op get() = null
         override val location get() = error.location
-        override fun toString() = line(depth, "Error ${error.fullMessage}")
+        override fun toString() = text(depth)
+        override fun text(depth: Int) = line(depth, "Error ${error.fullMessage}")
     }
 }
 
-/** A line of a trace at [depth]. */
-private fun line(depth: Int, step: String) = "| ".repeat(depth) + step
-
-/** The location and the first line of the source text of a node, for example `policy.rego:3 allow if {`. */
-private fun source(location: Location?): String {
-    if (location == null) return ""
-    val text = location.text.lineSequence().first().trim()
-    return if (location.file.isEmpty()) text else "$location $text"
-}
+/** A line of a trace with [levels] levels, as OPA's `formatEventPadding`. */
+private fun line(levels: Int, step: String) = "| ".repeat(levels) + step
 
 /** The ref of [path] in the document [root] as Rego text, for example `input.users[0]`. */
 private fun ref(root: String, path: List<Value>) = Ref(Var(root), path.map { Scalar(it) }).text()
-
-/** Bindings as Rego text, for example `{x: 1, y: "a"}`. */
-private fun text(bindings: Map<String, Value>) = bindings.entries.joinToString(", ", "{", "}") { (name, v) -> "$name: ${RegoText.format(v)}" }

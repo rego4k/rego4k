@@ -15,7 +15,6 @@ import rego4k.evaluator.rules.evaluateOnce
 import rego4k.evaluator.rules.candidates
 import rego4k.evaluator.contexts.RuleEvaluation
 import rego4k.ast.sources.Location
-import rego4k.evaluator.tracers.NodeKind
 import rego4k.parser.body
 import rego4k.optins.Rego4kVolatile
 
@@ -135,6 +134,7 @@ private suspend fun Evaluation.callBuiltin(name: String, args: List<Value>, call
     } catch (e: RuntimeException) {
         throw RegoException(RegoException.INTERNAL, "$name: $e", call.location).apply { initCause(e) }
     }
+    builtinCalled(name, args, call.location)
     return if (results.size == 1) k(results[0]) else giveEach(results, k)
 }
 
@@ -174,10 +174,10 @@ private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): 
  */
 @Rego4kVolatile suspend fun Evaluation.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, output: Value?, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
     val evaluation: RuleEvaluation = node to args
+    functionCalled(node, path, args, ctx)
     ctx.ruleValues[evaluation]?.let { return k(it) }
     return evaluateOnce(evaluation, ctx, { "function data.${path.joinToString(".")}" }) {
         val lookup = candidates(node, args, ctx)
-        functionIndex(node, path, lookup.candidates)
         val rules = lookup.candidates.map { it.branches }
         val stopAtFirst = lookup.earlyExit
         var first: Value? = null
@@ -196,28 +196,16 @@ private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): 
         for (branches in rules) {
             for (branch in branches) {
                 var any = false
-                evalFunctionBranch(branch.location, branch.head, branch.body, args, output, ctx) { v -> any = true; solution(v, branch.location) }
+                evalFunctionBranch(branch, branch.head, branch.body, args, output, stopAtFirst, ctx) { v -> any = true; solution(v, branch.location) }
                 if (any) break
             }
             if (stopAtFirst && first != null) break
         }
         if (first == null) {
             node.rules.firstOrNull { it.kind == RuleKind.FUNCTION && it.isDefault }?.let { d ->
-                evalFunctionBranch(d.rule.location, d.rule.head, emptyList(), args, output, ctx) { v -> solution(v, d.rule.location); false }
+                evalFunctionBranch(d.rule, d.rule.head, emptyList(), args, output, stopAtFirst, ctx) { v -> solution(v, d.rule.location); false }
             }
         }
         more
     }
-}
-
-/**
- * Evaluates one branch of a function at [location] with [args]: unifies the arg terms of the [head] with [args], and
- * the value of the [head] with the [output], if the call has one. Then it evaluates the [body], and calls [emit] with
- * each value of the head.
- */
-private suspend fun Evaluation.evalFunctionBranch(location: Location?, head: Head, body: Body, args: List<Value>, output: Value?, ctx: Ctx, emit: ValueContinuation<Value>): Boolean {
-    val env = Env()
-    val value = head.value ?: Scalar(Bool.TRUE)
-    val evalBranch = Continuation { evalBodyNode(NodeKind.FUNCTION, location, body, ctx, env) { evalTerm(value, ctx, env, emit) } }
-    return unifyItems(head.args!!, args, 0, ctx, env) { if (output == null) evalBranch() else unifyValue(value, output, ctx, env, evalBranch) }
 }

@@ -1,14 +1,16 @@
-Enter query
-| Enter expr data.app.allow
-| | Index data.app.allow: evaluates 1 of 4 rules, skips rule-index.rego:8, rule-index.rego:10, rule-index.rego:11
-| | Enter rule rule-index.rego:6
-| | | Enter expr rule-index.rego:6 input.role == "admin"
-| | | | Read input.role = "admin"
-| | | Exit expr rule-index.rego:6 input.role == "admin"
-| | Exit rule rule-index.rego:6
-| | Value data.app.allow = true
-| | Read data.app.allow = true
-| Exit expr data.app.allow
-Exit query
-Redo query
-| Redo expr data.app.allow
+Enter data.app.allow = _
+| Eval data.app.allow = _
+| Unify data.app.allow = _
+| Index data.app.allow (matched 1 rule, early exit)
+| Enter data.app.allow
+| | Eval input.role = "admin"
+| | Unify input.role = "admin"
+| | Read input.role = "admin"
+| | Exit data.app.allow early
+| Value data.app.allow = true
+| Read data.app.allow = true
+| Exit data.app.allow = _
+Redo data.app.allow = _
+| Redo data.app.allow = _
+| Redo data.app.allow
+| | Redo input.role = "admin"

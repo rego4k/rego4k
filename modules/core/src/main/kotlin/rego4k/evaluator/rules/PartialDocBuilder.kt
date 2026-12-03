@@ -33,9 +33,10 @@ private typealias DocTree = Any
     /**
      * Puts the [value] at the [path] in the object. It makes objects for the missing parts of the path.
      * If the path has a different value already, or if it goes through a leaf, it is a conflict.
+     * Returns false if the path has the value already.
      */
     @Suppress("UNCHECKED_CAST") // Each map in the tree is a LinkedHashMap<Value, DocTree>.
-    fun put(path: List<Value>, value: Value) {
+    fun put(path: List<Value>, value: Value): Boolean {
         var m = root
         for (i in 0 until path.size - 1) {
             val existing = m[path[i]]
@@ -49,15 +50,17 @@ private typealias DocTree = Any
         val prev = m[last]
         if (prev == null) m[last] = value
         else if (prev != value) throw RegoException.conflict(null, if (path.size == 1) "object keys must be unique" else conflictMessage())
+        return prev == null
     }
 
     /**
      * Adds the [member] to the set at the [path]. An empty path is the set of the node itself.
      * If the path goes through a leaf, or ends at something that is not a set, it is a conflict.
+     * Returns false if the set has the member already.
      */
     @Suppress("UNCHECKED_CAST") // Each map in the tree is a LinkedHashMap<Value, DocTree>, and each set is a MutableSet<Value>.
-    fun add(path: List<Value>, member: Value) {
-        if (path.isEmpty()) { setRoot += member; return }
+    fun add(path: List<Value>, member: Value): Boolean {
+        if (path.isEmpty()) return setRoot.add(member)
         var m = root
         for (i in 0 until path.size - 1) {
             m = m.getOrPut(path[i]) { LinkedHashMap<Value, DocTree>() } as? LinkedHashMap<Value, DocTree>
@@ -65,7 +68,7 @@ private typealias DocTree = Any
         }
         val s = m.getOrPut(path.last()) { LinkedHashSet<Value>() } as? MutableSet<Value>
             ?: throw conflict()
-        s += member
+        return s.add(member)
     }
 
     private fun conflictMessage() = "rule ${ruleName(prefix)} produced conflicting values"

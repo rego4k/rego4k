@@ -8,8 +8,6 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.trampolines.checkpoint
 import rego4k.evaluator.documents.forEachKeyValue
-import rego4k.ast.sources.Location
-import rego4k.evaluator.tracers.NodeKind
 import rego4k.parser.body
 import rego4k.optins.Rego4kVolatile
 
@@ -56,7 +54,7 @@ import rego4k.optins.Rego4kVolatile
     is SomeIn -> evalTerm(kind.collection, ctx, env) { collection ->
         forEachKeyValue(collection) { key, value -> unifyKeyValue(kind.key, kind.value, key, value, ctx, env, k) }
     }
-    is Every -> evalEvery(kind, e.location, ctx, env, k)
+    is Every -> evalEvery(e, kind, ctx, env, k)
     is Not, is Block, is Logic -> evalCheck(kind, ctx, env, k)
     is TermExpr -> evalTermExpr(kind.term, ctx, env, k)
 }
@@ -68,7 +66,7 @@ import rego4k.optins.Rego4kVolatile
 private suspend fun Evaluation.evalCheck(kind: ExprKind, ctx: Ctx, env: Env, k: Continuation): Boolean {
     checkpoint()
     val holds = when (kind) {
-        is Not -> !succeeds { kk -> evalExpr(kind.expr, ctx, env, kk) }
+        is Not -> !succeeds { kk -> evalNotExpr(kind.expr, ctx, env, kk) }
         is Block -> succeeds { kk -> evalBody(kind.body, 0, ctx, env, kk) }
         is Logic.And -> succeeds { kk -> evalExpr(kind.left, ctx, env, kk) } && succeeds { kk -> evalExpr(kind.right, ctx, env, kk) }
         is Logic.Or -> succeeds { kk -> evalExpr(kind.left, ctx, env, kk) } || succeeds { kk -> evalExpr(kind.right, ctx, env, kk) }
@@ -81,7 +79,7 @@ private suspend fun Evaluation.evalCheck(kind: ExprKind, ctx: Ctx, env: Env, k: 
  * Unifies the [keyTerm] (if there is one) with [key], and the [valueTerm] with [value]. Then calls [k].
  * `some` and `every` use it for the entries of the collection.
  */
-private suspend fun Evaluation.unifyKeyValue(keyTerm: Term?, valueTerm: Term, key: Value, value: Value, ctx: Ctx, env: Env, k: Continuation): Boolean =
+@Rego4kVolatile suspend fun Evaluation.unifyKeyValue(keyTerm: Term?, valueTerm: Term, key: Value, value: Value, ctx: Ctx, env: Env, k: Continuation): Boolean =
     if (keyTerm != null) unifyValue(keyTerm, key, ctx, env) { unifyValue(valueTerm, value, ctx, env, k) }
     else unifyValue(valueTerm, value, ctx, env, k)
 
@@ -113,10 +111,10 @@ private suspend fun Evaluation.unifyKeyValue(keyTerm: Term?, valueTerm: Term, ke
  * # The domain has no entries, so `every` succeeds.
  * ```
  */
-@Rego4kVolatile suspend fun Evaluation.evalEvery(every: Every, location: Location?, ctx: Ctx, env: Env, k: Continuation): Boolean {
+@Rego4kVolatile suspend fun Evaluation.evalEveryDomain(every: Every, ctx: Ctx, env: Env, k: Continuation): Boolean {
     return evalTerm(every.domain, ctx, env) { d ->
         val holds = (d is Arr || d is Obj || d is SetV) && forEachKeyValue(d) { key, value ->
-            succeeds { kk -> unifyKeyValue(every.key, every.value, key, value, ctx, env) { evalBodyNode(NodeKind.EVERY, location, every.body, ctx, env, kk) } }
+            succeeds { kk -> unifyKeyValue(every.key, every.value, key, value, ctx, env) { evalBody(every.body, 0, ctx, env, kk) } }
         }
         if (holds) k() else true
     }
@@ -138,7 +136,10 @@ private suspend fun Evaluation.unifyKeyValue(keyTerm: Term?, valueTerm: Term, ke
 @Rego4kVolatile suspend fun Evaluation.evalTermExpr(t: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (t is Call) {
         when (t.opName) {
-            "eq", "assign" -> return unify(t.args[0], t.args[1], ctx, env, unified(t, env, k))
+            "eq", "assign" -> {
+                unifying(t.args[0], t.args[1], env)
+                return unify(t.args[0], t.args[1], ctx, env, k)
+            }
         }
         val arity = arityOf(t.opName)
         if (arity != null && t.args.size == arity + 1) {

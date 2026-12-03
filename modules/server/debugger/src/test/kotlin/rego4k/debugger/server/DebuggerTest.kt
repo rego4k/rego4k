@@ -40,7 +40,7 @@ class DebuggerTest {
         assertEquals(Signals.QUERY, signals.focus)
         assertNotNull(signals.recorded)
         assertTrue(html.startsWith("""<div id="debugger">""")) { html }
-        assertTrue(html.contains("Paused at step 1: Enter query")) { html }
+        assertTrue(html.contains("Paused at step 1: Enter data.app = _")) { html }
     }
 
     @Test
@@ -58,9 +58,9 @@ class DebuggerTest {
         val (started, layout) = post("/api/commands/start", Signals.EXAMPLE)
         assertTrue(layout.startsWith("""<div id="debugger">""")) { layout }
         assertEquals(setOf("source", "input", "data", "output", "result", "catalog"), started.views.keys)
-        // Step 2 reads no document, so the input, the data, the output and the result stay.
+        // Step 2 is in the query too, and reads no document. Thus the source, the input, the data, the output and the result stay.
         val (stepped, parts) = post("/api/commands/step_into", started)
-        assertEquals(listOf("toolbar", "messages", "explorer", "source", "step", "bindings", "trace"), Regex("id=\"part-([a-z]+)\"").findAll(parts).map { it.groupValues[1] }.toList())
+        assertEquals(listOf("toolbar", "messages", "explorer", "step", "bindings", "trace"), Regex("id=\"part-([a-z]+)\"").findAll(parts).map { it.groupValues[1] }.toList())
         assertEquals(started.views - "source", stepped.views - "source")
         assertTrue(post("/api/edit", stepped).second.startsWith("""<div id="debugger">"""))
     }

@@ -1,8 +1,15 @@
-Enter query
-| Enter expr data.app.ratio
-| | Index data.app.ratio: evaluates 1 of 1 rule
-| | Enter rule error.rego:6
-| | | Enter expr error.rego:6 input.a / input.b
-| | | | Read input.a = 1
-| | | | Read input.b = 0
-Error error.rego:6: eval_builtin_error: div: divide by zero
+Enter data.app.ratio = _
+| Eval data.app.ratio = _
+| Unify data.app.ratio = _
+| Index data.app.ratio (matched 1 rule)
+| Enter data.app.ratio
+| | Eval __local1000000__ = input.a
+| | Unify __local1000000__ = input.a
+| | Read input.a = 1
+| | Eval __local1000001__ = input.b
+| | Unify __local1000001__ = input.b
+| | Read input.b = 0
+| | Eval div(__local1000000__, __local1000001__, __local1__)
+| | Redo __local1000001__ = input.b
+| | Redo __local1000000__ = input.a
+| Error error.rego:6: eval_builtin_error: div: divide by zero

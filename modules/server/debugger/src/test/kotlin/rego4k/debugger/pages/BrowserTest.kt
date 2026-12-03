@@ -61,11 +61,15 @@ class BrowserTest {
     @Test
     fun `Datastar runs the page, and the keys step through the example`() {
         key("Enter", ctrl = true)
-        assertEquals("Paused at step 1: Enter query", status())
+        assertEquals("Paused at step 1: Enter data.app = _", status())
         key("F11")
-        assertTrue(status().startsWith("Paused at step 2: Enter expr")) { status() }
-        key("F10")
+        assertTrue(status().startsWith("Paused at step 2: Eval data.app = _")) { status() }
+        repeat(3) { key("F11") }
+        assertTrue(status().endsWith("Enter data.app.allow")) { status() }
         key("F11", shift = true)
+        assertTrue(status().endsWith("Exit data.app.allow early")) { status() }
+        key("F10")
+        assertTrue(status().endsWith("Redo data.app.allow")) { status() }
         key("F8")
         assertTrue(status().startsWith("Done after")) { status() }
     }
@@ -107,9 +111,9 @@ class BrowserTest {
         load("/debugger/")
         assertTrue(browser.text("[...document.scripts].map((s) => s.src).join(' ')").contains("/debugger/colours.js"))
         key("Enter", ctrl = true)
-        assertEquals("Paused at step 1: Enter query", status())
+        assertEquals("Paused at step 1: Enter data.app = _", status())
         key("F11")
-        assertTrue(status().startsWith("Paused at step 2: Enter expr")) { status() }
+        assertTrue(status().startsWith("Paused at step 2: Eval data.app = _")) { status() }
     }
 
     @Test

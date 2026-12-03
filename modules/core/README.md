@@ -19,10 +19,13 @@
   `Rego` takes the providers: `clock`, `localZone` and `runtime`. With `pure = true`, `Rego` rejects each impure
   builtin and accepts the provided builtins.
 - `ast/`, `parser/`, `compiler/` and `evaluator/`: the AST, the parser, the compiler and the evaluator.
-- `evaluator/tracers/`: a `Tracer` gets each step of an evaluation as a `TraceEvent`: the ports of each node
-  (`Enter`, `Exit`, `Redo` and `Fail`, as in OPA's trace: only a node with no solution has a `Fail`) with their bindings, each unification, each read with its
-  exact path, each value of the output document, and the error. Give it to `query` or to `Prepared.eval`. The
-  string form of an event is a line of a trace. [`rego4k-server-debugger`](../server/debugger/README.md) uses it.
+- `evaluator/tracers/`: a `Tracer` gets each step of an evaluation as a `TraceEvent`. The events are the events of
+  OPA's trace, in OPA's order: `Enter`, `Exit`, `Eval`, `Redo`, `Fail`, `Unify`, `Index` and `Note`, with the query of
+  each event and its bindings. Other events are of rego4k only: each read with its exact path, each value of the
+  output document, and the error. Give the tracer to `query` or to `Prepared.eval`. The string form of an event is its
+  line in OPA's trace. [`rego4k-server-debugger`](../server/debugger/README.md) uses the events.
+- `evaluator/tracers/explanations/`: `Explanation` gives OPA's forms of a trace (`full`, `notes`, `fails` and
+  `debug`, as `opa eval --explain`), in OPA's text with the location of each event.
 - `encodings/`: `JsonReader` and `JsonWriter`, for the JSON text that builtins read and write.
 - `caches/`: `RegoCache`, a cache of compiled policies by a hash of their inputs. See
   [The cache of compiled policies](#the-cache-of-compiled-policies).

@@ -1,27 +1,31 @@
-Enter query
-| Enter expr data.app.allow
-| | Index data.app.allow: evaluates 1 of 1 rule
-| | Enter rule complete-rule.rego:8
-| | | Enter expr complete-rule.rego:9 some u in input.users
-| | | | Read input.users = [{"admin": true, "name": "alice"}, {"admin": true, "name": "bob"}]
-| | | Exit expr complete-rule.rego:9 some u in input.users {u: {"admin": true, "name": "alice"}}
-| | | Enter expr complete-rule.rego:10 u.name == input.user
-| | | | Read u.name = "alice"
-| | | | Read input.user = "bob"
-| | | Fail expr complete-rule.rego:10 u.name == input.user
-| | | Redo expr complete-rule.rego:9 some u in input.users
-| | | Exit expr complete-rule.rego:9 some u in input.users {u: {"admin": true, "name": "bob"}}
-| | | Enter expr complete-rule.rego:10 u.name == input.user
-| | | | Read u.name = "bob"
-| | | | Read input.user = "bob"
-| | | Exit expr complete-rule.rego:10 u.name == input.user {u: {"admin": true, "name": "bob"}}
-| | | Enter expr complete-rule.rego:11 u.admin
-| | | | Read u.admin = true
-| | | Exit expr complete-rule.rego:11 u.admin {u: {"admin": true, "name": "bob"}}
-| | Exit rule complete-rule.rego:8 {u: {"admin": true, "name": "bob"}}
-| | Value data.app.allow = true
-| | Read data.app.allow = true
-| Exit expr data.app.allow
-Exit query
-Redo query
-| Redo expr data.app.allow
+Enter data.app.allow = _
+| Eval data.app.allow = _
+| Unify data.app.allow = _
+| Index data.app.allow (matched 1 rule, early exit)
+| Enter data.app.allow
+| | Eval u = input.users[__local1000000__]
+| | Unify u = input.users[__local1000000__]
+| | Read input.users[0] = {"admin": true, "name": "alice"}
+| | Eval u.name = input.user
+| | Unify u.name = input.user
+| | Read u.name = "alice"
+| | Read input.user = "bob"
+| | Fail u.name = input.user
+| | Redo u = input.users[__local1000000__]
+| | Read input.users[1] = {"admin": true, "name": "bob"}
+| | Eval u.name = input.user
+| | Unify u.name = input.user
+| | Read u.name = "bob"
+| | Read input.user = "bob"
+| | Eval u.admin
+| | Read u.admin = true
+| | Exit data.app.allow early
+| Value data.app.allow = true
+| Read data.app.allow = true
+| Exit data.app.allow = _
+Redo data.app.allow = _
+| Redo data.app.allow = _
+| Redo data.app.allow
+| | Redo u.admin
+| | Redo u.name = input.user
+| | Redo u = input.users[__local1000000__]

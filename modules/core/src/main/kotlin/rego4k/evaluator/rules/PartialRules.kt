@@ -8,7 +8,6 @@ import rego4k.evaluator.Evaluation
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.RuleEvaluation
-import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.evalList
 import rego4k.evaluator.evalTerm
 import rego4k.evaluator.unifyValue
@@ -42,6 +41,7 @@ import rego4k.optins.Rego4kVolatile
  * ```
  */
 @Rego4kVolatile suspend fun Evaluation.partialValue(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
+    rulesRead(node, prefix, ctx)
     val all: RuleEvaluation = node to emptyList()
     if (all in ctx.ruleValues) return ctx.ruleValues[all]!!
     val evaluation = node to keys
@@ -55,21 +55,18 @@ private suspend fun Evaluation.evalPartialRules(node: RuleNode, prefix: List<Val
     val rules = ruleIndexes.nodeRules(node)
     val builder = PartialDocBuilder(prefix, isSet = rules.all { it.rule.kind == RuleKind.MULTI && it.ref.isEmpty() })
     val candidates = candidates(node, null, ctx).candidates
-    ruleIndex(node, prefix, candidates)
     for (r in candidates.map { rules[it.group] }) {
         val env = Env()
-        unifyKeys(r, keys, 0, ctx, env) {
-            evalBodyNode(NodeKind.RULE, r.branch.location, r.branch.body, ctx, env) {
-                evalList(r.ref, ctx, env) { path ->
-                    if (r.rule.kind == RuleKind.MULTI) evalTerm(r.branch.head.key!!, ctx, env) {
-                        builder.add(path, it)
-                        ruleMember(r.branch.location, prefix, path, it)
-                        true
-                    } else evalTerm(r.branch.head.value ?: Scalar(Bool.TRUE), ctx, env) {
-                        builder.put(path, it)
-                        ruleValue(r.branch.location, prefix, path, it)
-                        true
-                    }
+        evalPartialRule(r, keys, ctx, env) {
+            evalList(r.ref, ctx, env) { path ->
+                if (r.rule.kind == RuleKind.MULTI) evalTerm(r.branch.head.key!!, ctx, env) {
+                    if (!builder.add(path, it)) partialDuplicate()
+                    ruleMember(r.branch.location, prefix, path, it)
+                    true
+                } else evalTerm(r.branch.head.value ?: Scalar(Bool.TRUE), ctx, env) {
+                    if (!builder.put(path, it)) partialDuplicate()
+                    ruleValue(r.branch.location, prefix, path, it)
+                    true
                 }
             }
         }
@@ -91,7 +88,7 @@ private suspend fun Evaluation.evalPartialRules(node: RuleNode, prefix: List<Val
  * # keys ["bob"]: u = "bob". This is the check of `"bob" in data.example.admins`.
  * ```
  */
-private suspend fun Evaluation.unifyKeys(r: NodeRule, keys: List<Value?>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+@Rego4kVolatile suspend fun Evaluation.unifyKeys(r: NodeRule, keys: List<Value?>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (i == keys.size) return k()
     val term = when {
         i < r.ref.size -> r.ref[i]

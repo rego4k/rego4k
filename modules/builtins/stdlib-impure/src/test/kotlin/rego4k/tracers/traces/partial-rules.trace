@@ -1,64 +1,64 @@
-Enter query
-| Enter expr data.app
-| | Index data.app.expensive: evaluates 1 of 1 rule
-| | Enter rule partial-rules.rego:6
-| | | Enter expr partial-rules.rego:7 some item in input.items
-| | | | Read input.items = [{"id": "a", "price": 5}, {"id": "b", "price": 50}]
-| | | Exit expr partial-rules.rego:7 some item in input.items {item: {"id": "a", "price": 5}}
-| | | Enter expr partial-rules.rego:8 item.price > 10
-| | | | Read item.price = 5
-| | | Fail expr partial-rules.rego:8 item.price > 10
-| | | Redo expr partial-rules.rego:7 some item in input.items
-| | | Exit expr partial-rules.rego:7 some item in input.items {item: {"id": "b", "price": 50}}
-| | | Enter expr partial-rules.rego:8 item.price > 10
-| | | | Read item.price = 50
-| | | Exit expr partial-rules.rego:8 item.price > 10 {item: {"id": "b", "price": 50}}
-| | | Enter expr partial-rules.rego:6 item.id
-| | | | Read item.id = "b"
-| | | | Unify partial-rules.rego:6 item.id {$term7: "b"}
-| | | Exit expr partial-rules.rego:6 item.id {item: {"id": "b", "price": 50}, $term7: "b"}
-| | Exit rule partial-rules.rego:6 {item: {"id": "b", "price": 50}, $term7: "b"}
-| | Member data.app.expensive contains "b"
-| | Redo rule partial-rules.rego:6
-| | | Redo expr partial-rules.rego:6 item.id
-| | | Redo expr partial-rules.rego:8 item.price > 10
-| | | Redo expr partial-rules.rego:7 some item in input.items
-| | Index data.app.prices: evaluates 1 of 1 rule
-| | Enter rule partial-rules.rego:11
-| | | Enter expr partial-rules.rego:11 some item in input.items
-| | | | Read input.items = [{"id": "a", "price": 5}, {"id": "b", "price": 50}]
-| | | Exit expr partial-rules.rego:11 some item in input.items {item: {"id": "a", "price": 5}}
-| | | Enter expr partial-rules.rego:11 item.id
-| | | | Read item.id = "a"
-| | | | Unify partial-rules.rego:11 item.id {$term8: "a"}
-| | | Exit expr partial-rules.rego:11 item.id {item: {"id": "a", "price": 5}, $term8: "a"}
-| | | Enter expr partial-rules.rego:11 item.price
-| | | | Read item.price = 5
-| | | | Unify partial-rules.rego:11 item.price {$term9: 5}
-| | | Exit expr partial-rules.rego:11 item.price {item: {"id": "a", "price": 5}, $term8: "a", $term9: 5}
-| | Exit rule partial-rules.rego:11 {item: {"id": "a", "price": 5}, $term8: "a", $term9: 5}
-| | Value data.app.prices.a = 5
-| | Redo rule partial-rules.rego:11
-| | | Redo expr partial-rules.rego:11 item.price
-| | | Redo expr partial-rules.rego:11 item.id
-| | | Redo expr partial-rules.rego:11 some item in input.items
-| | | Exit expr partial-rules.rego:11 some item in input.items {item: {"id": "b", "price": 50}}
-| | | Enter expr partial-rules.rego:11 item.id
-| | | | Read item.id = "b"
-| | | | Unify partial-rules.rego:11 item.id {$term8: "b"}
-| | | Exit expr partial-rules.rego:11 item.id {item: {"id": "b", "price": 50}, $term8: "b"}
-| | | Enter expr partial-rules.rego:11 item.price
-| | | | Read item.price = 50
-| | | | Unify partial-rules.rego:11 item.price {$term9: 50}
-| | | Exit expr partial-rules.rego:11 item.price {item: {"id": "b", "price": 50}, $term8: "b", $term9: 50}
-| | Exit rule partial-rules.rego:11 {item: {"id": "b", "price": 50}, $term8: "b", $term9: 50}
-| | Value data.app.prices.b = 50
-| | Redo rule partial-rules.rego:11
-| | | Redo expr partial-rules.rego:11 item.price
-| | | Redo expr partial-rules.rego:11 item.id
-| | | Redo expr partial-rules.rego:11 some item in input.items
-| | Read data.app = {"expensive": {"b"}, "prices": {"a": 5, "b": 50}}
-| Exit expr data.app
-Exit query
-Redo query
-| Redo expr data.app
+Enter data.app = _
+| Eval data.app = _
+| Unify data.app = _
+| Index data.app.expensive (matched 1 rule)
+| Enter data.app.expensive
+| | Eval item = input.items[__local1000000__]
+| | Unify item = input.items[__local1000000__]
+| | Read input.items[0] = {"id": "a", "price": 5}
+| | Eval __local1000001__ = item.price
+| | Unify __local1000001__ = item.price
+| | Read item.price = 5
+| | Eval gt(__local1000001__, 10)
+| | Fail gt(__local1000001__, 10)
+| | Redo __local1000001__ = item.price
+| | Redo item = input.items[__local1000000__]
+| | Read input.items[1] = {"id": "b", "price": 50}
+| | Eval __local1000001__ = item.price
+| | Unify __local1000001__ = item.price
+| | Read item.price = 50
+| | Eval gt(__local1000001__, 10)
+| | Eval __local7__ = item.id
+| | Unify __local7__ = item.id
+| | Read item.id = "b"
+| | Exit data.app.expensive
+| Member data.app.expensive contains "b"
+| Redo data.app.expensive
+| | Redo __local7__ = item.id
+| | Redo gt(__local1000001__, 10)
+| | Redo __local1000001__ = item.price
+| | Redo item = input.items[__local1000000__]
+| Index data.app.prices (matched 1 rule)
+| Enter data.app.prices
+| | Eval item = input.items[__local1000002__]
+| | Unify item = input.items[__local1000002__]
+| | Read input.items[0] = {"id": "a", "price": 5}
+| | Eval __local8__ = item.id
+| | Unify __local8__ = item.id
+| | Read item.id = "a"
+| | Eval __local9__ = item.price
+| | Unify __local9__ = item.price
+| | Read item.price = 5
+| | Exit data.app.prices
+| Value data.app.prices.a = 5
+| Redo data.app.prices
+| | Redo __local9__ = item.price
+| | Redo __local8__ = item.id
+| | Redo item = input.items[__local1000002__]
+| | Read input.items[1] = {"id": "b", "price": 50}
+| | Eval __local8__ = item.id
+| | Unify __local8__ = item.id
+| | Read item.id = "b"
+| | Eval __local9__ = item.price
+| | Unify __local9__ = item.price
+| | Read item.price = 50
+| | Exit data.app.prices
+| Value data.app.prices.b = 50
+| Redo data.app.prices
+| | Redo __local9__ = item.price
+| | Redo __local8__ = item.id
+| | Redo item = input.items[__local1000002__]
+| Read data.app = {"expensive": {"b"}, "prices": {"a": 5, "b": 50}}
+| Exit data.app = _
+Redo data.app = _
+| Redo data.app = _

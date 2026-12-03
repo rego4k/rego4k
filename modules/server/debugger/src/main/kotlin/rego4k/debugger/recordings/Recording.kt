@@ -1,9 +1,9 @@
 package rego4k.debugger.recordings
 
 import rego4k.ast.sources.Location
-import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.tracers.Op
 import rego4k.evaluator.tracers.TraceEvent
+import rego4k.evaluator.tracers.TraceNode
 import rego4k.values.Value
 
 /**
@@ -25,8 +25,9 @@ class Recording(input: Value?, data: Value) {
     private var location: Location? = null
 
     /**
-     * The depths of the `with` nodes that hold the current step, the deepest last. An event at a depth that is not more
-     * than the depth of a node is outside the node.
+     * The depths of the expressions with `with` modifiers that hold the current step, the deepest last. An expression
+     * holds the events from its [Op.EVAL] or [Op.REDO] until the next step of its query: the evaluation then continues
+     * after the expression, or goes back before it.
      */
     private val withDepths = ArrayDeque<Int>()
 
@@ -35,11 +36,13 @@ class Recording(input: Value?, data: Value) {
         event.location?.let { location = it }
         trace.addLast(event)
         if (trace.size > TRACE_LINES) trace.removeFirst()
-        while (withDepths.isNotEmpty() && withDepths.last() >= event.depth) withDepths.removeLast()
+        val leaves = event is TraceEvent.Step && event.op != Op.ENTER && event.op != Op.DUPLICATE
+        while (withDepths.isNotEmpty() && (withDepths.last() > event.depth || (leaves && withDepths.last() == event.depth))) withDepths.removeLast()
         when (event) {
-            is TraceEvent.Port -> {
+            is TraceEvent.Step -> {
                 bindings = event.bindings
-                if (event.node == NodeKind.WITH && (event.op == Op.ENTER || event.op == Op.REDO)) withDepths.addLast(event.depth)
+                val node = event.node
+                if (node is TraceNode.Expression && node.expr.with.isNotEmpty() && (event.op == Op.EVAL || event.op == Op.REDO)) withDepths.addLast(event.depth)
             }
             is TraceEvent.Unify -> bindings = event.bindings
             is TraceEvent.Read -> read = event
@@ -51,7 +54,7 @@ class Recording(input: Value?, data: Value) {
                 output.add(event.path, event.member)
                 changed = event.path
             }
-            is TraceEvent.Index, is TraceEvent.Error -> {}
+            is TraceEvent.Index, is TraceEvent.Note, is TraceEvent.Error -> {}
         }
     }
 

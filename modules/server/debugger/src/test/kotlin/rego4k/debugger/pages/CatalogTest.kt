@@ -62,7 +62,7 @@ class CatalogTest {
 
         page.type("query", "x := data.billing.allow")
         page.click("start")
-        page.clickUntil("step_into", "Enter rule billing/policy.rego")
+        page.clickUntil("step_into", "Enter data.billing.allow")
         assertEquals("policy.rego", page.texts("#explorer .focused").single())
         page.click("continue")
         assertTrue(page.status().startsWith("Done after")) { page.status() }

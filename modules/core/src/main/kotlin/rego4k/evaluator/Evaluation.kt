@@ -2,8 +2,12 @@ package rego4k.evaluator
 
 import rego4k.ast.Body
 import rego4k.ast.Expr
+import rego4k.ast.Head
+import rego4k.ast.Rule
+import rego4k.ast.exprkinds.Every
+import rego4k.ast.terms.Scalar
+import rego4k.values.Bool
 import rego4k.ast.sources.Location
-import rego4k.ast.terms.Call
 import rego4k.ast.terms.Term
 import rego4k.builtins.contexts.BuiltinContext
 import rego4k.builtins.Builtins
@@ -14,9 +18,9 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.QueryState
 import rego4k.evaluator.rules.RuleIndexes
-import rego4k.evaluator.rules.indexes.Candidate
+import rego4k.evaluator.rules.NodeRule
+import rego4k.evaluator.rules.unifyKeys
 import rego4k.trampolines.Trampoline
-import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.tracers.TracingEvaluation
 import rego4k.values.Value
 import java.util.IdentityHashMap
@@ -128,7 +132,7 @@ open class Evaluation @Rego4kVolatile constructor(
         val env = Env()
         val results = ArrayList<Map<String, Value>>()
         Trampoline.run {
-            evalBodyNode(NodeKind.QUERY, null, query.body, ctx, env) {
+            evalQueryBody(query.body, ctx, env) {
                 val row = LinkedHashMap<String, Value>()
                 for (v in query.resultVars) env[v]?.let { row[v] = it }
                 results += row
@@ -138,18 +142,52 @@ open class Evaluation @Rego4kVolatile constructor(
         return QueryResult(results, context.provided, state.calledImpureBuiltin)
     }
 
+    /** Evaluates the [body] of the query of the evaluation. */
+    @Rego4kVolatile open suspend fun evalQueryBody(body: Body, ctx: Ctx, env: Env, k: Continuation): Boolean = evalBody(body, 0, ctx, env, k)
+
     /** Evaluates one expression. If it has `with` modifiers, the expression runs in a child context. See [applyWiths]. */
     @Rego4kVolatile open suspend fun evalExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean {
         if (e.with.isNotEmpty()) return applyWiths(e.with, 0, ctx, ctx, env) { c -> evalExprKind(e, c, env, k) }
         return evalExprKind(e, ctx, env, k)
     }
 
-    /** Evaluates a nested [body] at [location]: the body of a query, a rule, a function, a comprehension or `every`. */
-    @Rego4kVolatile open suspend fun evalBodyNode(node: NodeKind, location: Location?, body: Body, ctx: Ctx, env: Env, k: Continuation): Boolean =
-        evalBody(body, 0, ctx, env, k)
+    /** Evaluates the expression [e] of `not e`. */
+    @Rego4kVolatile open suspend fun evalNotExpr(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = evalExpr(e, ctx, env, k)
 
-    /** The continuation of the unification [eq] (`=` or `:=`) in [env], which then calls [k]. */
-    @Rego4kVolatile open fun unified(eq: Call, env: Env, k: Continuation): Continuation = k
+    /** Evaluates the [body] of a comprehension. */
+    @Rego4kVolatile open suspend fun evalComprehensionBody(body: Body, ctx: Ctx, env: Env, k: Continuation): Boolean = evalBody(body, 0, ctx, env, k)
+
+    /**
+     * Evaluates the [body] of the [rule]: a rule, an `else` branch, or a `default` rule with no body. If the evaluation
+     * stops after the first solution of the rules, [early] is true.
+     */
+    @Rego4kVolatile open suspend fun evalRuleBody(rule: Rule, body: Body, early: Boolean, ctx: Ctx, env: Env, k: Continuation): Boolean = evalBody(body, 0, ctx, env, k)
+
+    /**
+     * Evaluates the partial rule [r] for the [keys] of a ref: unifies the keys with the head of the rule, then evaluates
+     * its body. See [rego4k.evaluator.rules.partialValue].
+     */
+    @Rego4kVolatile open suspend fun evalPartialRule(r: NodeRule, keys: List<Value?>, ctx: Ctx, env: Env, k: Continuation): Boolean =
+        unifyKeys(r, keys, 0, ctx, env) { evalBody(r.branch.body, 0, ctx, env, k) }
+
+    /**
+     * Evaluates one branch of a function, the [rule] with the [head] and the [body], for the [args]: unifies the arg
+     * terms of the head with [args], and the value of the head with the [output], if the call has one. Then it
+     * evaluates the body, and calls [emit] with each value of the head. If the evaluation stops after the first
+     * solution of the function, [early] is true.
+     */
+    @Rego4kVolatile open suspend fun evalFunctionBranch(rule: Rule, head: Head, body: Body, args: List<Value>, output: Value?, early: Boolean, ctx: Ctx, emit: ValueContinuation<Value>): Boolean {
+        val env = Env()
+        val value = head.value ?: Scalar(Bool.TRUE)
+        val evalBranch = Continuation { evalBody(body, 0, ctx, env) { evalTerm(value, ctx, env, emit) } }
+        return unifyItems(head.args!!, args, 0, ctx, env) { if (output == null) evalBranch() else unifyValue(value, output, ctx, env, evalBranch) }
+    }
+
+    /** Evaluates the expression [e], which is the `every` expression [every]. See [evalEveryDomain]. */
+    @Rego4kVolatile open suspend fun evalEvery(e: Expr, every: Every, ctx: Ctx, env: Env, k: Continuation): Boolean = evalEveryDomain(every, ctx, env, k)
+
+    /** The unification of [left] and [right] (`=` or `:=`) in [env] starts. */
+    @Rego4kVolatile open fun unifying(left: Term, right: Term, env: Env) {}
 
     /**
      * The continuation of each value of a ref at [location], which then calls [k]. The ref has the head var [root]
@@ -157,11 +195,17 @@ open class Evaluation @Rego4kVolatile constructor(
      */
     @Rego4kVolatile open fun read(location: Location?, root: String, base: Value?, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): ValueContinuation<Value> = k
 
-    /** The [candidates] that the rule index of the rules of [node] at the data path [prefix] keeps. */
-    @Rego4kVolatile open fun ruleIndex(node: RuleNode, prefix: List<Value>, candidates: List<Candidate>) {}
+    /** A ref reads the rules of [node] at the data path [prefix], in [ctx]. Their value can be in the cache. */
+    @Rego4kVolatile open fun rulesRead(node: RuleNode, prefix: List<Value>, ctx: Ctx) {}
 
-    /** The [candidates] that the rule index of the function [node] at the data path [path] keeps. */
-    @Rego4kVolatile open fun functionIndex(node: RuleNode, path: List<String>, candidates: List<Candidate>) {}
+    /** A call calls the function [node] at the data path [path] with [args], in [ctx]. Its value can be in the cache. */
+    @Rego4kVolatile open fun functionCalled(node: RuleNode, path: List<String>, args: List<Value>, ctx: Ctx) {}
+
+    /** The builtin [name] at [location] gave its results for the [args]. */
+    @Rego4kVolatile open fun builtinCalled(name: String, args: List<Value>, location: Location?) {}
+
+    /** A partial rule gives a value that the value of its rules has already. */
+    @Rego4kVolatile open fun partialDuplicate() {}
 
     /** The rule at [location] gives the [value] at the data path [prefix] and then [path]. */
     @Rego4kVolatile open fun ruleValue(location: Location?, prefix: List<Value>, path: List<Value>, value: Value) {}

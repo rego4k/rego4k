@@ -1089,12 +1089,23 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     rule body and in a query, a chain of 10000 functions, and chains of 10000 rules through `every`, comprehensions,
     partial sets and `not`. OPA 1.23.0 gives the same results.
 - **The tracer** (`evaluator/tracers/`): a `Tracer` gets each step as a `TraceEvent`. `TracingEvaluation` makes the
-  events. `Tracing` holds the tracer and the depth of one evaluation.
-  - Events: the ports of the nodes (`Enter`, `Exit`, `Redo`, `Fail`, the box model of a Prolog debugger and of OPA's
-    trace; as in OPA, only a node with no solution has a `Fail`), `Unify`, `Read` (with the exact path, and the value of a local var as its `base`), `RuleValue`,
-    `RuleMember`, `Index` and `Error`. `Index` gives the rules and `else` branches that OPA's rule index keeps and the
-    ones that it skips, at each lookup of the index (`TracingEvaluation.traceIndex`). The nodes are the query, rule and function bodies, expressions, `not`, `with`, the body
-    of `every` for each element, and comprehension bodies. `TracerTest` has golden traces (`tracers/traces/`).
+  events. `Tracing` holds the tracer and the current query of one evaluation.
+  - Events: the events of OPA's trace (`topdown.Event`), in OPA's order: `Step` (`Enter`, `Exit`, `Eval`, `Redo`,
+    `Fail`, `Duplicate` of a query, a rule or an expression), `Unify`, `Index` and `Note`. Each event has the id of its
+    query and of the parent query, as in OPA. A query is the query of the evaluation, a rule body, the body of `not`, a
+    comprehension or the body of `every`. The events of rego4k only are `Read` (with the exact path, and the value of a
+    local var as its `base`), `RuleValue`, `RuleMember` and `Error`. `Index` gives the rules and `else` branches that
+    OPA's rule index skips. As in OPA, it comes at each ref to the rules, also if their value is in the cache.
+  - OPA's trace shows the expressions of OPA's compiler. Thus the traced evaluation evaluates each body in OPA's form
+    (`OpaRewrites`, the rewrites that the rule index uses too): `some x in xs` is `x = xs[k]`, `:=` is `=`, in a
+    module `==` is `=`, and a ref in an operand of a call moves into an expression of its own. OPA evaluates these forms,
+    so the results stay the same. The text of a node (`OpaText`) is OPA's text: calls in the prefix form, and the vars
+    of the compiler as `__localN__`. A var of the rewrites of the trace has a number from 1000000.
+  - `Explanation` (`explanations/`) gives OPA's forms `full`, `notes`, `fails` and `debug` (`lineage` in OPA), and
+    `PrettyTrace` gives OPA's text with locations (`PrettyTraceWithLocation`). `OpaExplanationTest` compares the
+    forms `full`, `notes` and `fails` with `opa eval --explain` for each policy in `tracers/explanations/`. It renames
+    the vars of the compilers in the order of their first use, because the two compilers number them in other ways.
+    `TracerTest` has golden traces with the events of rego4k too (`tracers/traces/`).
   - No checks without a tracer: the open members of `Evaluation` are the steps that a trace shows (`evalExpr`,
     `evalBodyNode`, `unified`, `read`, `ruleIndex`, `functionIndex`, `ruleValue`, `ruleMember`). In `Evaluation` they
     only evaluate, or do nothing. `TracingEvaluation` overrides them. `RegoEvaluator` makes a `TracingEvaluation` only for a query

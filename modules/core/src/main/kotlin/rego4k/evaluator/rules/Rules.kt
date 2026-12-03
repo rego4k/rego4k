@@ -11,7 +11,6 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.trampolines.checkpoint
 import rego4k.evaluator.contexts.RuleEvaluation
-import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.evalTerm
 import rego4k.parser.body
 import rego4k.optins.Rego4kVolatile
@@ -44,16 +43,16 @@ import rego4k.optins.Rego4kVolatile
  */
 @Rego4kVolatile suspend fun Evaluation.evalCompleteRules(node: RuleNode, prefix: List<Value>, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
     val evaluation: RuleEvaluation = node to emptyList()
+    rulesRead(node, prefix, ctx)
     if (evaluation in ctx.ruleValues) return ctx.ruleValues[evaluation]?.let { k(it) } ?: true
     return evaluateOnce(evaluation, ctx, { "rule ${ruleName(prefix)}" }) {
         val lookup = candidates(node, null, ctx)
-        ruleIndex(node, prefix, lookup.candidates)
         val rules = lookup.candidates.map { it.branches }
         val stopAtFirst = lookup.earlyExit
         var first: Value? = null
         var more = true
         for (branches in rules) {
-            evalRuleChain(branches, ctx) { v ->
+            evalRuleChain(branches, stopAtFirst, ctx) { v ->
                 if (first == null) {
                     first = v
                     ctx.ruleValues.put(evaluation, v)
@@ -69,12 +68,15 @@ import rego4k.optins.Rego4kVolatile
         }
         if (first == null) {
             node.rules.firstOrNull { it.isDefault }?.let { d ->
-                evalTerm(d.rule.head.value!!, ctx, Env()) { v ->
-                    first = v
-                    ctx.ruleValues.put(evaluation, v)
-                    ruleValue(d.rule.location, prefix, emptyList(), v)
-                    more = k(v)
-                    false
+                val env = Env()
+                evalRuleBody(d.rule, emptyList(), stopAtFirst, ctx, env) {
+                    evalTerm(d.rule.head.value!!, ctx, env) { v ->
+                        first = v
+                        ctx.ruleValues.put(evaluation, v)
+                        ruleValue(d.rule.location, prefix, emptyList(), v)
+                        more = k(v)
+                        false
+                    }
                 }
             }
         }
@@ -114,6 +116,7 @@ import rego4k.optins.Rego4kVolatile
 
 /**
  * Evaluates the [branches] of a complete rule: the rule and its `else` branches. For each solution, calls [emit] with the value.
+ * If the evaluation stops after the first solution of the rules, [early] is true.
  * If [emit] returns false, the evaluation stops.
  * The evaluator tries the next `else` branch only if the branch before it has no solution.
  *
@@ -125,11 +128,11 @@ import rego4k.optins.Rego4kVolatile
  * # The evaluator does not try the third branch.
  * ```
  */
-private suspend fun Evaluation.evalRuleChain(branches: List<Rule.Defined>, ctx: Ctx, emit: ValueContinuation<Value>) {
+private suspend fun Evaluation.evalRuleChain(branches: List<Rule.Defined>, early: Boolean, ctx: Ctx, emit: ValueContinuation<Value>) {
     for (branch in branches) {
         var any = false
         val env = Env()
-        evalBodyNode(NodeKind.RULE, branch.location, branch.body, ctx, env) { any = true; evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env, emit) }
+        evalRuleBody(branch, branch.body, early, ctx, env) { any = true; evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env, emit) }
         if (any) return
     }
 }

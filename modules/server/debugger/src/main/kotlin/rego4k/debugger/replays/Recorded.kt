@@ -5,7 +5,6 @@ import rego4k.builtins.BuiltinException
 import rego4k.builtins.contexts.ImpureCalls
 import rego4k.builtins.contexts.ZoneData
 import rego4k.errors.RegoException
-import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.tracers.Op
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.values.Value
@@ -58,7 +57,7 @@ data class Recorded(
             var lastSolution: Int? = null
             val tracer = { event: TraceEvent ->
                 steps++
-                if (event is TraceEvent.Port && event.op == Op.EXIT && event.node == NodeKind.QUERY) lastSolution = steps
+                if (event is TraceEvent.Step && event.op == Op.EXIT && event.queryId == 0) lastSolution = steps
             }
             try {
                 query.result(input, data, timestamp = time, localZone = rego.localZone, runtime = rego.runtime, tracer = tracer, impureCalls = record)

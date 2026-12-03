@@ -1,32 +1,38 @@
-Enter query
-| Enter expr data.app.grade(input.score)
-| | Read input.score = 85
-| | Index data.app.grade: evaluates 3 of 3 rules
-| | Enter function functions.rego:6
-| | | Enter expr functions.rego:6 score >= 90
-| | | Fail expr functions.rego:6 score >= 90
-| | Fail function functions.rego:6
-| | Enter function functions.rego:7
-| | | Enter expr functions.rego:7 score >= 80
-| | | Exit expr functions.rego:7 score >= 80 {score: 85}
-| | Exit function functions.rego:7 {score: 85}
-| Exit expr data.app.grade(input.score) {$local7: "B"}
-| Enter expr x := data.app.grade(input.score)
-| | Unify x := data.app.grade(input.score) {x: "B"}
-| Exit expr x := data.app.grade(input.score) {$local7: "B", x: "B"}
-| Enter expr y := data.app.roles[input.user]
-| | Index data.app.roles: evaluates 1 of 1 rule
-| | Enter rule functions.rego:10
-| | Exit rule functions.rego:10
-| | Value data.app.roles = {"alice": "admin", "bob": "dev"}
-| | Read input.user = "bob"
-| | Read data.app.roles.bob = "dev"
-| | Unify y := data.app.roles[input.user] {y: "dev"}
-| Exit expr y := data.app.roles[input.user] {$local7: "B", x: "B", y: "dev"}
-Exit query {$local7: "B", x: "B", y: "dev"}
-Redo query
-| Redo expr y := data.app.roles[input.user]
-| Redo expr x := data.app.grade(input.score)
-| Redo expr data.app.grade(input.score)
-| | Redo function functions.rego:7
-| | | Redo expr functions.rego:7 score >= 80
+Enter __localq1000000__ = input.score; data.app.grade(__localq1000000__, __localq7__); x = __localq7__; __localq1000001__ = input.user; y = data.app.roles[__localq1000001__]
+| Eval __localq1000000__ = input.score
+| Unify __localq1000000__ = input.score
+| Read input.score = 85
+| Eval data.app.grade(__localq1000000__, __localq7__)
+| Index data.app.grade (matched 1 rule)
+| Enter data.app.grade
+| | Unify 85 = score
+| | Eval gte(score, 90)
+| | Fail gte(score, 90)
+| Enter data.app.grade
+| | Unify 85 = score
+| | Eval gte(score, 80)
+| | Exit data.app.grade
+| Eval x = __localq7__
+| Unify x = "B"
+| Eval __localq1000001__ = input.user
+| Unify __localq1000001__ = input.user
+| Read input.user = "bob"
+| Eval y = data.app.roles[__localq1000001__]
+| Unify y = data.app.roles[__localq1000001__]
+| Index data.app.roles (matched 1 rule, early exit)
+| Enter data.app.roles
+| | Eval true
+| | Exit data.app.roles early
+| Value data.app.roles = {"alice": "admin", "bob": "dev"}
+| Read data.app.roles.bob = "dev"
+| Exit __localq1000000__ = input.score; data.app.grade(__localq1000000__, __localq7__); x = __localq7__; __localq1000001__ = input.user; y = data.app.roles[__localq1000001__]
+Redo __localq1000000__ = input.score; data.app.grade(__localq1000000__, __localq7__); x = __localq7__; __localq1000001__ = input.user; y = data.app.roles[__localq1000001__]
+| Redo y = data.app.roles[__localq1000001__]
+| Redo data.app.roles
+| | Redo true
+| Redo __localq1000001__ = input.user
+| Redo x = __localq7__
+| Redo data.app.grade(__localq1000000__, __localq7__)
+| Redo data.app.grade
+| | Redo gte(score, 80)
+| Redo __localq1000000__ = input.score

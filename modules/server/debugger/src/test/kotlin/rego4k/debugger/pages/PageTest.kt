@@ -23,7 +23,7 @@ class PageTest {
         assertEquals("Write a policy, an input and a query. Then click Debug.", page.status())
         assertEquals(listOf("app", "policy.rego", "data.json"), page.texts("#explorer li"))
         page.debug(POLICY, "x := data.app.allow")
-        assertEquals("Paused at step 1: Enter query", page.status())
+        assertEquals("Paused at step 1: Enter x = data.app.allow", page.status())
         assertEquals("Query", page.texts("#explorer .focused").single())
         assertFalse(page.enabled("step_back"))
         page.click("step_into")
@@ -55,10 +55,10 @@ class PageTest {
         assertEquals("7", page.texts("#code .current .number").single())
         assertEquals("role in data.admins", page.texts("#code .mark").single())
         assertEquals(listOf("role=\"dev\""), page.bindings())
-        assertEquals("input[\"user\"][\"roles\"]", page.text("read"))
-        assertEquals(listOf("\"roles\": [", "\"dev\",", "\"admin\"", "]"), page.texts("#input-tree .hit"))
+        assertEquals("input[\"user\"][\"roles\"][0]", page.text("read"))
+        assertEquals(listOf("\"dev\","), page.texts("#input-tree .hit"))
 
-        page.click("step_into")
+        page.clickUntil("step_into", "Read data.admins")
         assertEquals("data[\"admins\"]", page.text("read"))
         assertEquals(listOf("\"admins\": [", "\"admin\"", "]"), page.texts("#data-tree .hit"))
     }
@@ -75,20 +75,20 @@ class PageTest {
     fun `step over runs a node, and step back goes back one step`() {
         page.debug(POLICY, "x := data.app.allow")
         page.click("step_into")
-        assertEquals("Paused at step 2: Enter expr x := data.app.allow", page.status())
+        assertEquals("Paused at step 2: Eval x = data.app.allow", page.status())
         page.click("step_over")
-        assertEquals("Paused at step 20: Exit expr x := data.app.allow {x: true}", page.status())
+        assertEquals("Paused at step 24: Exit x = data.app.allow", page.status())
         page.click("step_back")
-        assertTrue(page.status().startsWith("Paused at step 19:")) { page.status() }
+        assertTrue(page.status().startsWith("Paused at step 23:")) { page.status() }
 
     }
 
     @Test
     fun `step out pauses after the node that holds the step`() {
         page.debug(POLICY, "x := data.app.allow")
-        page.clickUntil("step_into", "Enter expr policy.rego:7")
+        page.clickUntil("step_into", "Eval internal.member_2")
         page.click("step_out")
-        assertTrue(page.status().contains("Exit rule policy.rego:5")) { page.status() }
+        assertTrue(page.status().contains("Exit data.app.allow early")) { page.status() }
     }
 
     @Test
@@ -119,15 +119,15 @@ class PageTest {
     @Test
     fun `after the last solution, a step goes to the end, and the trace has the search for more solutions`() {
         page.debug(POLICY, "x := data.app.allow")
-        page.clickUntil("step_into", "Exit query")
+        page.clickUntil("step_into", "Exit x = data.app.allow")
         page.click("step_into")
         assertTrue(page.status().matches(Regex("Done after \\d+ steps: 1 solution\\."))) { page.status() }
         assertTrue(page.text("result").contains("\"x\": true")) { page.text("result") }
         val trace = page.texts("#trace div")
-        assertTrue(trace.indexOf("Exit query") < trace.indexOf("Redo query")) { trace.toString() }
-        assertEquals(emptyList<String>(), trace.filter { it.trimStart('|', ' ').startsWith("Fail") && "query" in it })
+        assertTrue(trace.indexOf("| Exit x = data.app.allow") < trace.indexOf("Redo x = data.app.allow")) { trace.toString() }
+        assertEquals(emptyList<String>(), trace.filter { it.trimStart('|', ' ').startsWith("Fail") && "x = data.app.allow" in it })
         page.click("step_back")
-        assertTrue(page.status().contains(": Exit query")) { page.status() }
+        assertTrue(page.status().contains(": Exit x = data.app.allow")) { page.status() }
     }
 
     @Test
@@ -136,9 +136,9 @@ class PageTest {
         page.focus("policy.rego")
         page.toggleBreakpoint(7)
         while (page.status().startsWith("Paused")) page.click("continue")
-        val line = page.driver.findElements(By.cssSelector("#trace div")).first { it.text.trimStart('|', ' ').startsWith("Enter expr policy.rego:7") }
+        val line = page.driver.findElements(By.cssSelector("#trace div")).first { it.text.trimStart('|', ' ').startsWith("Eval internal.member_2") }
         line.click()
-        assertTrue(page.status().contains("Enter expr policy.rego:7 role in data.admins")) { page.status() }
+        assertTrue(page.status().contains("Eval internal.member_2(role, ")) { page.status() }
         assertEquals("policy.rego", page.texts("#explorer .focused").single())
         assertEquals("7", page.texts("#code .current .number").single())
         assertEquals(listOf("role=\"dev\""), page.bindings())
@@ -242,7 +242,7 @@ class PageTest {
         page.write(POLICY.replace("role in data.admins", "role == \"dev\""), "x := data.app.allow")
         page.focus("policy.rego")
         page.click("start")
-        page.clickUntil("step_into", "Enter expr policy.rego:7")
+        page.clickUntil("step_into", "Eval role = \"dev\"")
         assertEquals("role == \"dev\"", page.texts("#code .mark").single())
     }
 
@@ -260,7 +260,7 @@ class PageTest {
         assertEquals(listOf("app", "policy.rego", "lib", "data.json"), page.texts("#explorer li"))
         page.click("start")
         assertEquals(listOf("Query", "app", "policy.rego", "lib", "data.json"), page.texts("#explorer li"))
-        page.clickUntil("step_into", "Enter function lib/admins.rego")
+        page.clickUntil("step_into", "Enter data.lib.admin")
         assertEquals("admins.rego", page.texts("#explorer .focused").single())
         assertEquals(listOf("Query", "app", "policy.rego", "lib", "admins.rego", "data.json"), page.texts("#explorer li"))
         assertEquals("3", page.texts("#code .current .number").single())

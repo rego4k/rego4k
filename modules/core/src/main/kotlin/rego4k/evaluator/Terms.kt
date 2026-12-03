@@ -15,8 +15,6 @@ import rego4k.trampolines.STACK_LEVELS
 import rego4k.trampolines.checkpoint
 import rego4k.evaluator.documents.evalRef
 import rego4k.evaluator.documents.evalRootRef
-import rego4k.ast.sources.Location
-import rego4k.evaluator.tracers.NodeKind
 import rego4k.parser.body
 import rego4k.ast.traversals.walk
 import rego4k.optins.Rego4kVolatile
@@ -51,8 +49,8 @@ import rego4k.optins.Rego4kVolatile
         val entries = t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }
         evalList(entries.flatMap { listOf(it.first, it.second) }, ctx, env) { vs -> k(Obj(entries.indices.map { vs[2 * it] to vs[2 * it + 1] })) }
     }
-    is ArrayCompr -> evalCollection(t.location, t.head, t.body, ctx, env) { k(Arr(it)) }
-    is SetCompr -> evalCollection(t.location, t.head, t.body, ctx, env) { k(SetV(it)) }
+    is ArrayCompr -> evalCollection(t.head, t.body, ctx, env) { k(Arr(it)) }
+    is SetCompr -> evalCollection(t.head, t.body, ctx, env) { k(SetV(it)) }
     is ObjectCompr -> evalObjectCompr(t, ctx, env, k)
     is Call -> {
         val arity = arityOf(t.opName) ?: t.args.size
@@ -62,12 +60,12 @@ import rego4k.optins.Rego4kVolatile
 }
 
 /**
- * Evaluates the [head] of an array or set comprehension at [location] for each solution of its [body], and calls [k] with
+ * Evaluates the [head] of an array or set comprehension for each solution of its [body], and calls [k] with
  * all the values.
  */
-private suspend fun Evaluation.evalCollection(location: Location?, head: Term, body: Body, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
+private suspend fun Evaluation.evalCollection(head: Term, body: Body, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
     val out = ArrayList<Value>()
-    evalBodyNode(NodeKind.COMPREHENSION, location, body, ctx, env) { evalTerm(head, ctx, env) { out += it; true } }
+    evalComprehensionBody(body, ctx, env) { evalTerm(head, ctx, env) { out += it; true } }
     return k(out)
 }
 
@@ -93,7 +91,7 @@ private suspend fun Evaluation.evalTemplateString(t: TemplateString, ctx: Ctx, e
  */
 private suspend fun Evaluation.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val out = LinkedHashMap<Value, Value>()
-    evalBodyNode(NodeKind.COMPREHENSION, t.location, t.body, ctx, env) {
+    evalComprehensionBody(t.body, ctx, env) {
         evalTerm(t.key, ctx, env) { key ->
             evalTerm(t.value, ctx, env) { value ->
                 val prev = out.put(key, value)

@@ -7,6 +7,7 @@ import rego4k.debugger.recordings.Status
 import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.Op
 import rego4k.evaluator.tracers.TraceEvent
+import rego4k.evaluator.tracers.TraceNode
 import rego4k.values.Value
 
 /**
@@ -16,7 +17,7 @@ import rego4k.values.Value
  *
  * ```
  * val replay = Replay(query, input, data, Recorded.record(rego, query, input, data), setOf(Breakpoint("policy.rego", 7)))
- * replay.pause(current = 0, Command.START)       // the snapshot at step 1: Enter query
+ * replay.pause(current = 0, Command.START)       // the snapshot at step 1: the Enter of the query
  * replay.pause(current = 1, Command.CONTINUE)    // at the first expression on line 7 of policy.rego
  * ```
  */
@@ -41,11 +42,11 @@ class Replay(
     fun pause(current: Int, command: Command): Snapshot {
         val recording = Recording(input, data)
         var step = 0
-        var from = 0
+        var from: TraceEvent? = null
         val tracer = { event: TraceEvent ->
             step++
             recording.record(event)
-            if (step == current) from = event.depth
+            if (step == current) from = event
             if (step <= (recorded.lastSolution ?: Int.MAX_VALUE) && pausesAt(event, step, current, from, command)) throw Paused(event)
         }
         return try {
@@ -61,25 +62,35 @@ class Replay(
         }
     }
 
-    /** True if the replay pauses at the [event] of the [step], after the [current] step at the depth [from]. */
-    private fun pausesAt(event: TraceEvent, step: Int, current: Int, from: Int, command: Command): Boolean {
+    /**
+     * True if the replay pauses at the [event] of the [step], after the [current] step with the event [from]. A step over
+     * pauses at the next step of a query or an expression in the query of [from], or in a query that holds it. A step
+     * out pauses at the next step in a query that holds the query of [from], or at the [Op.EXIT] of that query.
+     */
+    private fun pausesAt(event: TraceEvent, step: Int, current: Int, from: TraceEvent?, command: Command): Boolean {
         val after = step > current
         val limit = step >= current + STEP_LIMIT
+        val depth = from?.depth ?: 0
         return when (command) {
             Command.START -> step == 1
             Command.STEP_INTO -> step == current + 1
             Command.STEP_BACK -> step == maxOf(minOf(current - 1, recorded.lastSolution ?: Int.MAX_VALUE), 1)
             Command.SHOW -> step == current
-            Command.STEP_OVER -> after && (event.depth <= from || atBreakpoint(event) || limit)
-            Command.STEP_OUT -> after && (event.depth < from || atBreakpoint(event) || limit)
+            Command.STEP_OVER -> after && ((event is TraceEvent.Step && event.depth <= depth) || atBreakpoint(event) || limit)
+            Command.STEP_OUT -> after && (outOf(from, event) || atBreakpoint(event) || limit)
             Command.CONTINUE -> after && (atBreakpoint(event) || limit)
         }
     }
 
-    /** True if a node starts at [event] on the line of a breakpoint. */
+    /** True if [event] is a step outside the query of [from], or the [Op.EXIT] of that query. */
+    private fun outOf(from: TraceEvent?, event: TraceEvent): Boolean =
+        event is TraceEvent.Step && (event.depth < (from?.depth ?: 0) || (event.op == Op.EXIT && event.queryId == from?.queryId))
+
+    /** True if a rule or an expression starts at [event] on the line of a breakpoint. */
     private fun atBreakpoint(event: TraceEvent): Boolean {
         val location = event.location ?: return false
-        return event is TraceEvent.Port && event.op == Op.ENTER && Breakpoint(location.file, location.row) in breakpoints
+        val starts = event is TraceEvent.Step && (event.op == Op.EVAL || (event.op == Op.ENTER && event.node is TraceNode.Rule))
+        return starts && Breakpoint(location.file, location.row) in breakpoints
     }
 
     companion object {

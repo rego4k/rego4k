@@ -19,8 +19,8 @@ import rego4k.debugger.signals.dataDocument
 import rego4k.debugger.signals.prettyJson
 import rego4k.encodings.JsonReader
 import rego4k.errors.RegoException
-import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.tracers.TraceEvent
+import rego4k.evaluator.tracers.TraceNode
 import rego4k.values.Value
 import rego4k.optins.Rego4kVolatile
 
@@ -141,9 +141,9 @@ private fun editing(signals: Signals) = signals.copy(step = 0, recorded = null).
  */
 private fun focusOf(signals: Signals, snapshot: Snapshot): Int? {
     val event = snapshot.event ?: return null
-    val file = event.location?.file
-        ?: (event as? TraceEvent.Index)?.skipped?.firstNotNullOfOrNull { it?.file }
-        ?: return Signals.QUERY.takeIf { event is TraceEvent.Port && event.node == NodeKind.QUERY }
+    val file = (event as? TraceEvent.Index)?.skipped?.firstNotNullOfOrNull { it?.file }
+        ?: event.location?.file
+        ?: return Signals.QUERY.takeIf { event is TraceEvent.Step && event.node is TraceNode.Query }
     return if (file == "") Signals.QUERY else signals.files.indexOfFirst { it.name == file }.takeIf { it >= 0 }
 }
 

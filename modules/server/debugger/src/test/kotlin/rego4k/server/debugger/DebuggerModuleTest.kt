@@ -83,7 +83,7 @@ class DebuggerModuleTest {
         driver.get("/debugger/?bundle=billing&query=x%20%3A%3D%20data.billing.allow&input=%7B%22amount%22%3A%205%7D")
         assertTrue(driver.pageSource.contains("package billing"))
         driver.findElement(By.id("start")).click()
-        assertEquals("Paused at step 1: Enter query", driver.findElement(By.id("status")).text)
+        assertEquals("Paused at step 1: Enter x = data.billing.allow", driver.findElement(By.id("status")).text)
         driver.findElement(By.id("continue")).click()
         assertTrue(driver.findElement(By.id("status")).text.startsWith("Done after")) { driver.findElement(By.id("status")).text }
         assertTrue(driver.findElement(By.id("result")).text.contains("\"x\": true")) { driver.findElement(By.id("result")).text }
