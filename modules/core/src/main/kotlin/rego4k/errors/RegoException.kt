@@ -4,7 +4,8 @@ import rego4k.ast.sources.Location
 
 /**
  * An error that occurs when rego4k parses, compiles or evaluates Rego. [code] uses the OPA error codes.
- * [details] are the lines that OPA prints after the message, for example the types of a type error.
+ * [details] are the lines that OPA prints after the message, for example the types of a type error. A parse error also
+ * has its [parserDetail]: OPA's JSON of the error gives it.
  */
 open class RegoException(
     val code: String,
@@ -12,6 +13,7 @@ open class RegoException(
     val location: Location? = null,
     val details: String? = null,
     private val following: List<RegoException> = emptyList(),
+    val parserDetail: ParserErrorDetail? = null,
 ) : RuntimeException(format(code, message, location, details)) {
 
     /** All the errors, as OPA reports them: this error, then the errors after it. A parse or a compile can give more than one error. */
@@ -22,7 +24,7 @@ open class RegoException(
         if (following.isEmpty()) "1 error occurred: $fullMessage" else "${errors.size} errors occurred:\n" + errors.joinToString("\n") { it.fullMessage }
 
     /** This error, with the [following] errors after it. */
-    fun with(following: List<RegoException>) = RegoException(code, message, location, details, following)
+    fun with(following: List<RegoException>) = RegoException(code, message, location, details, following, parserDetail)
 
     /** The error in the format `file:row: code: message`, and the [details] on the next lines. OPA prints errors in this format. */
     val fullMessage: String get() = format(code, message, location, details)
@@ -50,6 +52,10 @@ open class RegoException(
         }
 
         fun parse(location: Location?, message: String) = RegoException(PARSE, message, location)
+
+        /** A parse error with OPA's [detail]: the line of the error, with a `^` below the error in [details]. */
+        fun parse(location: Location?, message: String, detail: ParserErrorDetail) =
+            RegoException(PARSE, message, location, detail.lines, parserDetail = detail)
         fun conflict(location: Location?, message: String) = RegoException(CONFLICT, message, location)
     }
 }

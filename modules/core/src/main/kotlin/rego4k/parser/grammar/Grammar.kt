@@ -5,6 +5,7 @@ import parser4k.Output
 import parser4k.OutputCache
 import parser4k.Parser
 import parser4k.inOrder
+import rego4k.errors.ParserErrorDetail
 import rego4k.errors.RegoException
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
@@ -383,7 +384,6 @@ import rego4k.optins.Rego4kVolatile
     /**
      * A parse error at [offset], as OPA's parser gives it. Its details are the line of the source, and a `^` below the error.
      * As in OPA, the `^` is below the last character at or before [offset] that is not whitespace.
-     * Its column counts the UTF-8 bytes of the line, without the tabs at the start of the line.
      */
     fun error(offset: Int, message: String): RegoException {
         val bytes = source.toByteArray(Charsets.UTF_8)
@@ -396,10 +396,7 @@ import rego4k.optins.Rego4kVolatile
         var end = at
         while (end < bytes.size && !isNewline(bytes[end])) end++
         begin = minOf(begin, end)
-        val line = String(bytes, begin, end - begin, Charsets.UTF_8)
-        val text = line.trimStart('\t')
-        val caret = " ".repeat(maxOf(at - begin - (line.length - text.length), 0)) + "^"
-        return RegoException(RegoException.PARSE, message, errorLocation(offset), "\t$text\n\t$caret")
+        return RegoException.parse(errorLocation(offset), message, ParserErrorDetail(String(bytes, begin, end - begin, Charsets.UTF_8), at - begin))
     }
 
     /**

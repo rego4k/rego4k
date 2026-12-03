@@ -3,11 +3,14 @@ package rego4k.parser
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
+import rego4k.errors.ParserErrorDetail
+import rego4k.errors.RegoException
 import rego4k.parser.grammar.MetadataBlocks
 import rego4k.parser.grammar.Parser
 import rego4k.values.Bool
@@ -34,5 +37,13 @@ class ParserTest {
         assertEquals(Parser(yaml), Parser(yaml))
         assertNotEquals(Parser(yaml), Parser(other))
         assertEquals(Parser(yaml, MetadataBlocks.COMMENTS), Parser(other, MetadataBlocks.COMMENTS))
+    }
+
+    /** As in `opa parse`: the line of a parse error has its tabs, and the index counts the bytes. The details have no tabs. */
+    @Test
+    fun `a parse error has the line of the error and the index of the error in the line`() {
+        val error = assertThrows<RegoException> { Parser().parseModule("package p\n\nallow if {\n\tx := \"é\" ]\n}\n", "p.rego") }
+        assertEquals(ParserErrorDetail("\tx := \"é\" ]", 11), error.parserDetail)
+        assertEquals("\tx := \"é\" ]\n\t          ^", error.details)
     }
 }
