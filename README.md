@@ -775,10 +775,10 @@ just bench             # the benchmark
 
 Nothing publishes today. The build can make the Maven artifacts, but it has no repository to upload them to.
 
-Each module in `modules` has the coordinates `io.github.rego4k:rego4k-<module>:<version>`. The exception is the
+Each module in `modules` has the coordinates `dev.rego4k:rego4k-<module>:<version>`. The exception is the
 demo of the server (`modules/server/demo`), which has `published=false` in its `gradle.properties`. `gradle.properties` holds
-the group (`group`) and the version (`version`). The group is the namespace of the GitHub organisation `rego4k`, so
-the namespace needs no domain. A module publishes its jar, a sources jar, an empty Javadoc jar, a POM
+the group (`group`) and the version (`version`). The group is the domain `rego4k.dev`, in reverse
+order. A module publishes its jar, a sources jar, an empty Javadoc jar, a POM
 and the Gradle module metadata. Maven Central accepts an empty Javadoc jar. The BOM
 [`rego4k-bom`](modules/bom/README.md) names each module. The convention plugin `published` makes the publications.
 
@@ -795,9 +795,8 @@ Without a key, the build does not sign.
 
 Use the Central Portal (`central.sonatype.com`). Do not use OSSRH: Sonatype stopped OSSRH on 30 June 2025, and the
 Central Portal replaced it. To publish to Maven Central, do these steps:
-1. Sign in to the Central Portal and add the namespace `io.github.rego4k`. The Portal gives a verification key. Make a
-   temporary public repository with the name of that key in the GitHub organisation `rego4k`, so that the Portal can
-   verify the namespace. Then delete the repository.
+1. Sign in to the Central Portal and add the namespace `dev.rego4k`. The Portal gives a verification key. Add it as a
+   DNS TXT record of the domain `rego4k.dev`, so that the Portal can verify the namespace. Then remove the record.
 2. Make a user token in the Portal. Keep its user name and its password as secrets of the CI.
 3. Make a PGP key. Send its public key to `keys.openpgp.org`, because Maven Central verifies the signatures with it.
    Keep the secret key and its password as the secrets `ORG_GRADLE_PROJECT_signingInMemoryKey` and

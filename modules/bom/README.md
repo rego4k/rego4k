@@ -8,7 +8,7 @@ The build makes the list of modules from the directories in `modules`. Thus a ne
 to the BOM. A module with `published=false` in its `gradle.properties`, for example the demo of the server, is
 not in the BOM. The check `bomModules` fails if the BOM does not name exactly the published modules.
 
-The coordinates are `io.github.rego4k:rego4k-bom:<version>`. `gradle.properties` holds the group and the version.
+The coordinates are `dev.rego4k:rego4k-bom:<version>`. `gradle.properties` holds the group and the version.
 Nothing is in Maven Central yet. See "Publishing" in the [README](../../README.md#publishing) of the repository.
 
 ## Maven
@@ -19,7 +19,7 @@ Import the BOM in `dependencyManagement`, and then declare the modules without a
 <dependencyManagement>
   <dependencies>
     <dependency>
-      <groupId>io.github.rego4k</groupId>
+      <groupId>dev.rego4k</groupId>
       <artifactId>rego4k-bom</artifactId>
       <version>0.1.0-SNAPSHOT</version>
       <type>pom</type>
@@ -30,11 +30,11 @@ Import the BOM in `dependencyManagement`, and then declare the modules without a
 
 <dependencies>
   <dependency>
-    <groupId>io.github.rego4k</groupId>
+    <groupId>dev.rego4k</groupId>
     <artifactId>rego4k-core</artifactId>
   </dependency>
   <dependency>
-    <groupId>io.github.rego4k</groupId>
+    <groupId>dev.rego4k</groupId>
     <artifactId>rego4k-builtins-stdlib-pure</artifactId>
   </dependency>
 </dependencies>
@@ -46,8 +46,8 @@ Give the BOM to `platform`, and then declare the modules without a version:
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.rego4k:rego4k-bom:0.1.0-SNAPSHOT"))
-    implementation("io.github.rego4k:rego4k-core")
-    implementation("io.github.rego4k:rego4k-builtins-stdlib-pure")
+    implementation(platform("dev.rego4k:rego4k-bom:0.1.0-SNAPSHOT"))
+    implementation("dev.rego4k:rego4k-core")
+    implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
 }
 ```
