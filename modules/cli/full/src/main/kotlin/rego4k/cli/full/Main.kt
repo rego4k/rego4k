@@ -4,6 +4,7 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.cli.Cli
 import rego4k.cli.Console
+import rego4k.cli.decisionsigning.decisionSigningCommands
 import rego4k.cli.opa.opaCommands
 import rego4k.impure.impure
 import rego4k.provided.provided
@@ -17,5 +18,5 @@ import kotlin.system.exitProcess
  */
 fun main(args: Array<String>) {
     val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)
-    exitProcess(Console.standard().use { Cli(opaCommands(rego)).run(args.toList(), it) })
+    exitProcess(Console.standard().use { Cli(opaCommands(rego) + decisionSigningCommands(rego)).run(args.toList(), it) })
 }

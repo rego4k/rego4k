@@ -248,6 +248,12 @@ rego4k.cli.opa              `opaCommands(rego)`: the commands of `opa` that rego
 └── outputs                 `OutputError` and `JsonStruct`: OPA's errors in text and in JSON, and JSON in the order of a struct
 ```
 
+[`cli/decision-signing`](cli/decision-signing/README.md): the commands that sign, verify and reproduce decisions, and sign inputs.
+```text
+rego4k.cli.decisionsigning  `decisionSigningCommands(rego)`: `sign-decision`, `verify-decision`, `reproduce-decision` and `sign-input`
+└── keys                    `SigningKeyFlags` and `TrustFlags`: the flags of a signing key and of a trust, which commands share
+```
+
 [`cli/full`](cli/full/README.md): `rego4k`, the command line with the commands of each module of `cli`, in one jar.
 ```text
 rego4k.cli.full             `main`: the commands of each module of `cli`, with OPA's builtins
