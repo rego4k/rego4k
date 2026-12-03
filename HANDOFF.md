@@ -386,9 +386,23 @@ The modules are:
   - A host application gives the debugger its `BundleCatalog`, a `PageFrame` (its page around the debugger: the
     frame calls `head` and `content` of `PageElements`), and a path with `Mount`. The signals are on a `div` in the
     content, and each action patches only elements inside it. `HostApplicationTest` tests this below a deep prefix.
+    `PageElements.title` names the page (`Debugger`), so one `PageFrame` of a host can hold the debugger and the tree shaking page.
+  - `CodeLine` has `deleted` and `added`, and `FileRow` has `removed`. `sources.css` strikes through and mutes a deleted line and
+    a removed file, and colours an added line green. The tree shaking page uses them.
+- `modules/server/shaking` (`rego4k-server-shaking`): `TreeShaking.module(bundles, path, frame)` (module `shaking`).
+  - `GET /v1/shaking?entrypoint=...` and `GET /bundles/{name}/v1/shaking?entrypoint=...` (package `api`) give
+    `Bundle.shakeDryRun` as JSON (`DryRunBody`, Kondor). `entrypoint` can occur more than one time. An unknown bundle gives
+    404, and no entrypoint or a `BundleException` of `Bundle.shake` gives 400 `invalid_parameter`. The routes are in the
+    contract of the server, so `/openapi.json` and the page of `ApiDocs` show them. `OpenApiApprovalTest` approves them.
+  - The page below `/shaking/` (package `pages`, `ShakingPage`) uses the explorer, the code view, `sources.css` and the
+    `PageFrame` of the debugger. Its signals are the bundle, the entrypoints, the index of the file and the view
+    (`dry-run` or `shaken`). Each action shakes again, and the response replaces the element `shaking`.
+  - The name is the name of the package `rego4k.bundles.shaking`. It is not in the debugger, because it does not step
+    through a policy, and an application can have one without the other.
 - `modules/server/all` (`rego4k-server-all`): `main` runs all the modules, with OPA's builtins and the principal
   `rego4k-server`/`unauthenticated`, and reloads each bundle each 30 s. `--without=<module>` turns a module off.
-- `demo` (`:demo`, at the top of the repository, not published): the server with all its modules, 5 bundles and pages
+  The modules are `docs`, `policies`, `signing`, `debugger` and `shaking`.
+- `demo` (`:demo`, at the top of the repository, not published): the server with all its modules, 6 bundles and pages
   to try them. See its README. `./gradlew :demo:run` starts it on http://localhost:8181. It is outside `modules`,
   because it is an application, not a library: the build does not publish it, the BOM does not name it, and the
   package tree of `modules/README.md` does not list it.
@@ -403,8 +417,11 @@ The modules are:
   - The owner set up the app on Heroku. The workflow `demo` deploys it. The devcontainer has no Docker and cannot
     reach a container registry. There, the layers of the image ran with a local JRE, and Jib pushed to a local test
     registry.
-  - The pages ask the `DecisionServer` in the same process. `DebuggerModule.module(bundles, path, frame)` puts the
-    debugger in the navigation of the demo. `DemoTest` drives all of it with `DatastarWebDriver`.
+  - The pages ask the `DecisionServer` in the same process. `DebuggerModule.module(bundles, path, frame)` and
+    `TreeShaking.module(bundles, path, frame)` put the debugger and the tree shaking page in the navigation of the demo,
+    with one `PAGE_FRAME`. The page of each policy links to the tree shaking page, with its decision as the entrypoint.
+    The bundle `orders` has a shared library of which the decision uses a few rules, so tree shaking shows an effect.
+    `DemoTest` drives all of it with `DatastarWebDriver`.
 - `modules/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
   the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.
   - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing-utils`. They throw a `SigningException`.
@@ -431,6 +448,12 @@ The modules are:
       from the shaken Rego. If the bundle has no wasm modules, `Bundle.shake` does not use the option.
     - `opa build -t wasm` removes the rules of each entrypoint from the Rego of its bundle. Thus `Bundle.shake` throws a
       `BundleException` for a wasm entrypoint with no rules.
+    - `dryruns/`: `Bundle.shakeDryRun(rego, entrypoints)` gives a `DryRun`: each module and data file with its original and
+      shaken text, and its lines as `KEPT`, `DELETED` or `ADDED`. The shaken text is not a pure deletion (blank lines between
+      the parts of a module, moved `# METADATA` blocks, JSON objects written again, YAML written again), so `lineChanges`
+      compares the texts with a longest common subsequence of lines (Hirschberg, with the common start and end first).
+      `LineChangesTest` checks it against a full dynamic program on 500 random pairs.
+    - `Entrypoints.kt`: `Bundle.entrypoints(rego)` lists the paths of the packages and the rules, as `opa build -e` takes them.
   - `Bundle.hash(RevisionHashTreatment.INCLUDED | EXCLUDED)` (in `hashing`) gives the SHA-256 of the uncompressed tar, not of the
     `.tar.gz`, because zlib versions can compress the same tar differently. `EXCLUDED` removes only `revision` from the manifest.
     A golden test fixes the hash of one bundle, because users keep these hashes.

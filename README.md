@@ -161,6 +161,10 @@ them gives a `WasmBuilding`, for example `Opa.cli()`, and OPA builds new wasm mo
 cannot call a builtin that its entrypoints do not use, for example `http.send`. See
 [`rego4k-bundles-core`](modules/bundles/core/README.md).
 
+To see what tree shaking does before you deploy, `Bundle.shakeDryRun` lists the lines of each file that the shaken
+bundle keeps, deletes and adds. The module [`rego4k-server-shaking`](modules/server/shaking/README.md) shows it as JSON
+and as a page, with each deleted line struck through. The demo opens that page from the page of each policy.
+
 ### A choice of deterministic policies
 
 An application can choose to allow only policies whose results are deterministic and can be reproduced. Each builtin
@@ -240,7 +244,7 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`modules/builtins/re2`](modules/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
 | [`modules/builtins/http4k-send`](modules/builtins/http4k-send/README.md) | `rego4k-builtins-http4k-send` | `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`, with the results of OPA. |
 | [`modules/http4k-json`](modules/http4k-json/README.md) | `rego4k-http4k-json` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
-| [`modules/bundles/core`](modules/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
+| [`modules/bundles/core`](modules/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs, and its dry run (`Bundle.shakeDryRun`): the lines of each file that tree shaking keeps, deletes and adds. |
 | [`modules/opa/core`](modules/opa/core/README.md) | `rego4k-opa-core` | The capabilities of OPA as interfaces, for example `Evaluation` and `WasmBuilding`, and the sets `Toolchain` and `Opa`. Write against them, and choose OPA or rego4k as the engine. `WasmModules.rebuiltBy(opa)` gives a shaken bundle new wasm modules. |
 | [`modules/opa/command-line`](modules/opa/command-line/README.md) | `rego4k-opa-command-line` | `Opa.cli()`: all the capabilities, with the `opa` binary and the JDK's `ProcessBuilder`. |
 | [`modules/opa/server`](modules/opa/server/README.md) | `rego4k-opa-server` | `OpaServer`: the capabilities of OPA's REST API (evaluation and partial evaluation), through an http4k `HttpHandler`, for OPA's server or rego4k's server. |
@@ -258,6 +262,7 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`modules/server/lsp`](modules/server/lsp/README.md) | `rego4k-server-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover, the outline and formatting. |
 | [`modules/server/debugger`](modules/server/debugger/README.md) | `rego4k-server-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :server-debugger:run`. It can also run on the decision server, below a path such as `/debugger`, behind its authentication filter, with the bundles of the server. |
 | [`modules/server/signing`](modules/server/signing/README.md) | `rego4k-server-signing` | The signed decisions of the decision server, with a key and its certificate chain. Each signed decision names the principal that the authentication filter of the application gives. |
+| [`modules/server/shaking`](modules/server/shaking/README.md) | `rego4k-server-shaking` | The dry run of tree shaking for the bundles of the decision server: for a bundle and its entrypoints, the lines that tree shaking keeps, deletes and adds in each file, as JSON (`/v1/shaking`) and as a page in the browser below `/shaking`, with the explorer and the code view of the debugger. |
 | [`modules/server/all`](modules/server/all/README.md) | `rego4k-server-all` | The default decision server: its `main` runs all the modules of the server. |
 | [`modules/bom`](modules/bom/README.md) | `rego4k-bom` | A Maven BOM that names the same version for each module in `modules`. The build makes the list from the modules. |
 | [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
