@@ -1,234 +1,217 @@
+@file:OptIn(Rego4kVolatile::class)
+
 package rego4k.compiler.typecheck
 
 import rego4k.ast.Body
-import rego4k.ast.Expr
-import rego4k.ast.exprkinds.Block
-import rego4k.ast.exprkinds.Every
-import rego4k.ast.exprkinds.Logic
-import rego4k.ast.exprkinds.Not
-import rego4k.ast.exprkinds.SomeDecl
-import rego4k.ast.exprkinds.SomeIn
-import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.Head
+import rego4k.ast.Rule
+import rego4k.ast.RuleKind
 import rego4k.ast.terms.*
-import rego4k.compiler.typecheck.errors.TypeError
-import rego4k.compiler.typecheck.errors.argError
-import rego4k.compiler.typecheck.errors.errorLocation
-import rego4k.compiler.typecheck.errors.matchError
-import rego4k.compiler.typecheck.errors.undefinedFunction
+import rego4k.compiler.checks.RuleGraph
+import rego4k.compiler.checks.RulePath
 import rego4k.errors.RegoException
+import rego4k.ast.traversals.exprs
+import rego4k.optins.Rego4kVolatile
 import rego4k.types.AnyType
+import rego4k.types.ArrayType
+import rego4k.types.FunctionArg
 import rego4k.types.FunctionType
+import rego4k.types.ObjectType
+import rego4k.types.ScalarType
+import rego4k.types.SetType
 import rego4k.types.Type
-import rego4k.types.isNil
-import rego4k.types.keys
-import rego4k.types.or
-import rego4k.types.unifies
-import rego4k.types.values
 import rego4k.values.Str
 import rego4k.values.Value
-import java.util.IdentityHashMap
-import rego4k.trampolines.checkpoint
+import rego4k.trampolines.Trampoline
 
 /**
- * The type checker of bodies (`typeChecker` in `check.go` of OPA). It examines each expression of a body in order:
- * the refs, the closures, the calls of functions with the types of their arguments, and the unification of `=`.
- * A var gets the type of the first expression that binds it. As in OPA, the checker does not examine the body of `every`.
- * But it examines the comprehensions in the body of `every`, in the environment around `every` (`checkClosures` in OPA).
+ * The type checker of the compiler (`CheckTypes` in OPA). It examines the rules of a policy in the order of their
+ * dependencies, and then each query against the types of the rules. The compiler gets it as a part (see `Compiler`),
+ * so that a user can replace it or decorate it. `TypeChecker(builtins)` gives the type checker of OPA.
  *
- * [subjects] gives the term that each var of the compiler stands for, for the messages. If [equalsAsUnification] is true,
- * `a == b` is examined as `a = b`, as OPA does for the rules of a module. [dependents] gives the rules that a `with`
- * modifier can change.
+ * In each function, [graph] holds the rules of the policy and the rules that each one uses: a `with` modifier on `data`
+ * changes the types of the rules that use its target. [subjects] gives the term that each var of the compiler stands
+ * for, for the messages.
  */
-internal class TypeChecker(
-    private val subjects: Map<String, Term>,
-    private val equalsAsUnification: Boolean,
-    private val dependents: Dependents,
-) {
+@Rego4kVolatile
+interface TypeChecker {
+    /** Examines the types of [rules], the rules of [graph] in the same order. */
+    fun checkRules(rules: List<TypedRule>, graph: RuleGraph, subjects: Map<String, Term>): CheckedRules
 
-    /** Examines [body] in a new environment around [env]. Returns the environment with the types of the vars, and the errors. */
-    suspend fun checkBody(env: TypeEnv, body: Body): Pair<TypeEnv, List<RegoException>> {
-        checkpoint()
-        val bodyEnv = TypeEnv(env, this)
-        val errors = mutableListOf<RegoException>()
-        body.forEach { e ->
-            exprs(e).forEach { expr ->
-                val exprEnv = if (expr.with.isEmpty()) bodyEnv else withEnv(bodyEnv, expr)
-                val closureErrors = closures(exprEnv, expr)
-                errors += closureErrors
-                val refs = RefChecker(exprEnv, subjects).also { it.visit(exprTerms.of(expr)) }.errors
-                errors += refs
-                checkExpr(exprEnv, expr)?.let { err ->
-                    // An unknown type is probably the result of the error of a ref or a closure. Then that error is enough.
-                    if (!((closureErrors.isNotEmpty() || refs.isNotEmpty()) && err.nilType)) errors += err.error
-                }
-            }
-        }
-        return bodyEnv to errors
-    }
+    /** The type errors of [query]. [ruleTypes] are the types of the rules of the policy (see [CheckedRules.types]). */
+    fun checkQuery(query: Body, ruleTypes: Map<List<Value>, Type>, graph: RuleGraph, subjects: Map<String, Term>): List<RegoException>
 
-    /** The environment of a closure body, or null if the body has an error. A comprehension with an error has no type. */
-    suspend fun closure(env: TypeEnv, body: Body): TypeEnv? = checkClosure(env, body).let { (e, errors) -> if (errors.isEmpty()) e else null }
-
-    /** The terms of the expressions that the checker examined. */
-    private val exprTerms = ExprTerms()
-
-    /** The last result of [checkClosure] for each closure body: the environment around the body, its version, and the result. */
-    private val checkedClosures = IdentityHashMap<Body, Triple<TypeEnv, Long, Pair<TypeEnv, List<RegoException>>>>()
-
-    /**
-     * [checkBody] for the body of a closure. As OPA does, the checker examines a closure for [closures], and again for
-     * each time it needs the type of the closure. If the environment did not change, the result is the same. Thus the
-     * checker keeps the last result. Without it, the time grows exponentially with the depth of nested comprehensions.
-     */
-    private suspend fun checkClosure(env: TypeEnv, body: Body): Pair<TypeEnv, List<RegoException>> {
-        val version = env.version()
-        checkedClosures[body]?.let { (checkedEnv, checkedVersion, result) -> if (checkedEnv === env && checkedVersion == version) return result }
-        return checkBody(env, body).also { checkedClosures[body] = Triple(env, version, it) }
-    }
-
-    /**
-     * [e] and the expressions in its `not` and its blocks. As in OPA (`WalkExprs` that stops at each expression), the list
-     * does not have the expressions of a comprehension or of the body of `every`. [closures] examines a comprehension in
-     * an environment of its own, so its vars do not get a type here. OPA does not examine the calls and the unifications
-     * of an operand of `and` or `or`, so the list does not have them either: `y == true or ...` does not give `y` a type.
-     * But [RefChecker] and [closures] examine the refs and the comprehensions of the operands.
-     * In OPA, `not x with ...` is one negated expression with the modifiers. Thus the inner expression of `not` gets the
-     * modifiers of [e], and the checker examines it in their environment.
-     */
-    private fun exprs(e: Expr): List<Expr> = mutableListOf<Expr>().also { out ->
-        // Deep-recursive, so 10000 nested `not { }` bodies do not overflow the stack.
-        DeepRecursiveFunction<Expr, Unit> { x ->
-            out += x
-            when (val k = x.kind) {
-                is Not -> callRecursive(if (k.expr.kind is Block) k.expr else k.expr.copy(with = x.with + k.expr.with))
-                is Block -> k.body.forEach { callRecursive(it) }
-                is TermExpr, is Every, is SomeIn, is SomeDecl, is Logic -> {}
-            }
-        }(e)
-    }
-
-    /**
-     * The errors of the comprehensions of [e], also in the body of `every`. A comprehension with an error hides the
-     * comprehensions in it.
-     */
-    private suspend fun closures(env: TypeEnv, e: Expr): List<RegoException> {
-        val errors = mutableListOf<RegoException>()
-        suspend fun term(t: Term) {
-            checkpoint()
-            val body = when (t) {
-                is ArrayCompr -> t.body
-                is SetCompr -> t.body
-                is ObjectCompr -> t.body
-                else -> null
-            }
-            if (body != null) {
-                val found = checkClosure(env, body).second
-                if (found.isNotEmpty()) { errors.clear(); errors += found; return }
-            }
-            when (t) {
-                is Ref -> { term(t.head); t.path.forEach { term(it) } }
-                is ArrayTerm -> t.items.forEach { term(it) }
-                is SetTerm -> t.items.forEach { term(it) }
-                is ObjectTerm -> t.entries.forEach { (k, v) -> term(k); term(v) }
-                is Call -> t.args.forEach { term(it) }
-                is ArrayCompr -> { term(t.head); t.body.forEach { b -> exprTerms.of(b).forEach { x -> term(x.term) } } }
-                is SetCompr -> { term(t.head); t.body.forEach { b -> exprTerms.of(b).forEach { x -> term(x.term) } } }
-                is ObjectCompr -> { term(t.key); term(t.value); t.body.forEach { b -> exprTerms.of(b).forEach { x -> term(x.term) } } }
-                else -> {}
-            }
-        }
-        exprTerms.of(e).forEach { term(it.term) }
-        return errors
-    }
-
-    /**
-     * The environment of an expression with `with` modifiers (`withEnv` in OPA). A replaced document gets the union of its
-     * type and the type of the value. The rules that a modifier on `data` can change ([dependents]) have any type.
-     * A replaced function keeps its type, so that [checkWith] can compare it with the value.
-     */
-    private suspend fun withEnv(env: TypeEnv, e: Expr): TypeEnv {
-        var withEnv = env
-        val targets = mutableListOf<Pair<List<Value>, Type>>()
-        for (w in e.with) {
-            val target = w.target
-            val targetType = env.refType(target)
-            val replacesFunction = targetType is FunctionType
-            if (target.headVar?.name == "data") {
-                val changed = dependents.of(target.path.map { (it as? Scalar)?.value }, replacesFunction)
-                if (changed.isNotEmpty()) withEnv = withEnv.wrapWith().also { layer -> changed.forEach { layer.tree.put(listOf(DATA) + it, Type.ANY) } }
-            }
-            if (replacesFunction) continue
-            val ground = target.path.takeWhile { it is Scalar }
-            val t = if (ground.size == target.path.size && targetType != null) or(targetType, env.type(w.value)) ?: Type.ANY else Type.ANY
-            targets += listOf(Str(target.headVar!!.name)) + ground.map { (it as Scalar).value } to t
-        }
-        if (targets.isEmpty()) return withEnv
-        // The replaced documents come last, so that a document keeps the type of its value if another modifier changes a rule that it uses.
-        return withEnv.wrapWith().also { layer -> targets.forEach { (path, t) -> layer.tree.put(path, t) } }
-    }
-
-    private suspend fun checkExpr(env: TypeEnv, e: Expr): TypeError? {
-        checkWith(env, e)?.let { return it }
-        val call = (e.kind as? TermExpr)?.term as? Call ?: return null
-        return when (call.opName) {
-            "eq", "assign" -> checkEq(env, e, call)
-            "equal" -> if (equalsAsUnification && call.args.size == 2) checkEq(env, e, call) else checkBuiltin(env, e, call)
-            "internal.member_2", "internal.member_3" -> checkMember(env, e, call) ?: checkBuiltin(env, e, call)
-            "print" -> null
-            else -> checkBuiltin(env, e, call)
-        }
-    }
-
-    /** A replacement of a function with `with` must have the same number of arguments. */
-    private suspend fun checkWith(env: TypeEnv, e: Expr): TypeError? = e.with.firstNotNullOfOrNull { w ->
-        val target = env.refType(w.target) as? FunctionType ?: return@firstNotNullOfOrNull null
-        val value = env.type(w.value) as? FunctionType ?: return@firstNotNullOfOrNull null
-        if (unifies(target, value)) null else argError(e.errorLocation, refToName(w.target), "arity mismatch", value.argTypes, target.args)
-    }
-
-    private suspend fun checkEq(env: TypeEnv, e: Expr, call: Call): TypeError? {
-        val (a, b) = call.args
-        val ta = env.type(a)
-        val tb = env.type(b)
-        return if (unify2(env, a, ta, b, tb)) null else matchError(e.errorLocation, ta, tb)
-    }
-
-    /** `x in xs` and `k, v in xs`: the element must be able to be in the collection. */
-    private suspend fun checkMember(env: TypeEnv, e: Expr, call: Call): TypeError? {
-        val withKey = call.opName == "internal.member_3"
-        val arity = if (withKey) 3 else 2
-        if (call.args.size < arity) return null
-        val collection = env.type(call.args[arity - 1])
-        val values = values(collection) ?: return null
-        if (withKey) checkMemberOperand(env, e, call.args[0], keys(collection))?.let { return it }
-        return checkMemberOperand(env, e, call.args[arity - 2], values)
-    }
-
-    private suspend fun checkMemberOperand(env: TypeEnv, e: Expr, term: Term, t: Type?): TypeError? {
-        if (t == null || isNil(t)) return null
-        val have = env.type(term)
-        return if ((!isNil(have) && !unifies(have, t)) || !unify1(env, term, t, false)) matchError(e.errorLocation, have, t) else null
-    }
-
-    /** The ref of a function by its name: `io.jwt.decode` is the ref `io.jwt.decode`, also if the parser made one var of it. */
-    private fun functionRef(name: String): Ref = name.split('.').let { parts -> Ref(Var(parts[0]), parts.drop(1).map { Scalar(rego4k.values.Str(it)) }) }
-
-    private suspend fun checkBuiltin(env: TypeEnv, e: Expr, call: Call): TypeError? {
-        val name = refToName(call.op)
-        val t = env.refType(functionRef(name)) ?: return undefinedFunction(e.errorLocation, name)
-        if (t is AnyType && t.of.isEmpty()) return null
-        val f = t as? FunctionType ?: return undefinedFunction(e.errorLocation, name)
-        val want = if (f.result.type != null) f.args + f.result else f.args
-        val args = call.args
-        val pre = args.map { env.type(it) }
-        if (args.size > want.size) return argError(e.errorLocation, name, "too many arguments", pre, want)
-        if (args.size < f.args.size) return argError(e.errorLocation, name, "too few arguments", pre, want)
-        args.forEachIndexed { i, arg ->
-            if (pre[i] != null && !isNil(pre[i]) && !unifies(pre[i], want[i].type)) return argError(e.errorLocation, name, "invalid argument(s)", pre, want)
-            if (!unify1(env, arg, want[i].type, false)) return argError(e.errorLocation, name, "invalid argument(s)", args.map { env.type(it) }, want)
-        }
-        return null
+    companion object {
+        /** The type checker of OPA, with the types of the [builtins] by name. */
+        operator fun invoke(builtins: Map<String, FunctionType>): TypeChecker = RegoTypeChecker(builtins)
     }
 }
 
-private val DATA = Str("data")
+/** The result of [TypeChecker.checkRules]: the [types] of the rules by their paths in the data document, and the [errors]. */
+@Rego4kVolatile
+class CheckedRules(val types: Map<List<Value>, Type>, val errors: List<RegoException>)
+
+/**
+ * The type checker of OPA (see [TypeChecker]), with the types of the [builtins] by name. Two of them are equal if their
+ * builtins have the same [FunctionType.signature]s, because then they give the same results. The key of a cached
+ * policy compares them.
+ */
+@Rego4kVolatile
+class RegoTypeChecker(builtins: Map<String, FunctionType>) : TypeChecker {
+    /** The tree of the [builtins]. It does not change, so all the type checks share it (see [RuleTypes]). */
+    private val tree = builtinTypeTree(builtins)
+
+    private val signatures = builtins.mapValues { it.value.signature }
+
+    override fun checkRules(rules: List<TypedRule>, graph: RuleGraph, subjects: Map<String, Term>): CheckedRules {
+        val types = RuleTypes(tree, subjects, graph)
+        types.check(rules)
+        return CheckedRules(types.types(), types.errors)
+    }
+
+    override fun checkQuery(query: Body, ruleTypes: Map<List<Value>, Type>, graph: RuleGraph, subjects: Map<String, Term>): List<RegoException> =
+        RuleTypes(tree, subjects, graph).apply { put(ruleTypes) }.checkQuery(query)
+
+    override fun equals(other: Any?) = other is RegoTypeChecker && signatures == other.signatures
+
+    override fun hashCode() = signatures.hashCode()
+}
+
+/**
+ * A branch of a rule for the type checker: the rule after OPA's rewrites and in OPA's order, its [path] in the data document
+ * (for example `["a", "p"]` for `p[x]` in `package a`) and the [suffix] of its head ref (`[x]`). The path ends at the first
+ * term of the head ref that is not a scalar.
+ */
+@Rego4kVolatile
+class TypedRule(val path: List<Value>, val suffix: List<Term>, val rule: Rule)
+
+/**
+ * The tree of the [types] of the builtins, by the parts of their names. The type checker only reads it: each change goes
+ * into an environment that wraps it. Thus all the compiles of a [rego4k.compiler.Compiler] share one tree.
+ */
+private fun builtinTypeTree(types: Map<String, FunctionType>): TypeTree =
+    TypeTree().apply { types.forEach { (name, t) -> put(name.split('.').map(::Str), t) } }
+
+/**
+ * The types of the rules of a policy (`CheckTypes` in OPA). The type checker examines the rules in the order of their
+ * dependencies, so that a rule knows the types of the rules that it uses. A rule with an error has any type.
+ *
+ * [builtins] is the tree of the types of the builtins (see [builtinTypeTree]). [subjects] gives the term that each var of the compiler stands for.
+ * [graph] holds the rules and the rules that each one uses. It gives the rules that a `with` modifier can change (see [Dependents]).
+ */
+private class RuleTypes(builtins: TypeTree, private val subjects: Map<String, Term>, private val graph: RuleGraph) {
+    private val dependents = Dependents(graph)
+
+    val errors = mutableListOf<RegoException>()
+
+    /**
+     * The environment with the types of the rules. It wraps the environment with the types of the builtins, as in OPA.
+     * Thus a ref into `data` that no rule has goes to the builtins, and there it has any type.
+     */
+    val env = TypeEnv(null, BodyChecker(subjects, equalsAsUnification = true, dependents)).also { it.tree = builtins }.wrap()
+
+    /**
+     * The rules that a `with` modifier of a rule replaces. Their values are not known, so the empty collections in their
+     * types are any (`replacedRules` in OPA). For example, `default r := {}` is often replaced by a test.
+     */
+    private var replaced = emptySet<TypedRule>()
+
+    /** Examines [rules], the rules of [graph] in the same order, and puts their types into [env]. */
+    fun check(rules: List<TypedRule>) {
+        val typed = graph.rules.zip(rules).toMap()
+        val targets = rules.flatMap { r -> r.rule.exprs().flatMap { it.with }.map { it.target }.filter { it.headVar?.name == "data" } }
+            .map { t -> t.path.map { (it as? Scalar)?.value } }
+        replaced = targets.flatMap(graph::selectedBy).map(typed::getValue).toSet()
+        dependencyOrder(graph).map(typed::getValue).forEach { Trampoline.run { check(it) } }
+    }
+
+    /** Puts the [types] of the rules of a policy into [env], for the type check of a query. */
+    fun put(types: Map<List<Value>, Type>) {
+        types.forEach { (path, t) -> env.tree.put(listOf(Str("data")) + path, t) }
+    }
+
+    /** The types of the rules, by their paths in the data document. */
+    fun types(): Map<List<Value>, Type> = leaves(env.tree.children[Str("data")], emptyList())
+
+    private fun leaves(node: TypeTree?, path: List<Value>): Map<List<Value>, Type> = when {
+        node == null -> emptyMap()
+        node.isLeaf -> mapOf(path to node.type!!)
+        else -> node.children.flatMap { (k, c) -> leaves(c, path + k).entries.map { it.toPair() } }.toMap()
+    }
+
+    private suspend fun check(r: TypedRule) {
+        val rule = r.rule
+        val path = (listOf(Str("data")) + r.path).map(::Scalar)
+        val body = (rule as? Rule.Defined)?.body ?: emptyList()
+        val (bodyEnv, found) = env.checker.checkBody(env.wrap(), body)
+        if (found.isNotEmpty()) {
+            errors += found
+            env.tree.put(path.map { it.value }, Type.ANY)
+            return
+        }
+        val head = rule.head
+        val t = when (rule.kind) {
+            RuleKind.FUNCTION -> {
+                head.args!!.forEach { arg -> argVars(arg).forEach { v -> if (bodyEnv.type(Var(v)) == null) bodyEnv.putVar(v, Type.ANY) } }
+                FunctionType(head.args.map { FunctionArg(bodyEnv.type(it)) }, FunctionArg(value(bodyEnv, head)))
+            }
+            RuleKind.SINGLE -> nested(bodyEnv, r.suffix, value(bodyEnv, head))
+            RuleKind.MULTI -> bodyEnv.type(head.key!!)?.let { nested(bodyEnv, r.suffix, SetType(it)) }
+        }
+        t?.let { env.tree.insert(path, if (r in replaced) relaxEmptyCollections(it) else it, env) }
+    }
+
+    /** [t] with each empty collection type in it, at any depth, replaced by any (`relaxEmptyCollections` in OPA). */
+    private fun relaxEmptyCollections(t: Type): Type = when {
+        isEmptyCollection(t) -> Type.ANY
+        t is ObjectType -> ObjectType(t.static.map { (k, v) -> k to v?.let(::relaxEmptyCollections) }, t.dynamic?.let { (k, v) -> k to v?.let(::relaxEmptyCollections) })
+        t is ArrayType -> ArrayType(t.static.map { it?.let(::relaxEmptyCollections) }, t.dynamic?.let(::relaxEmptyCollections))
+        t is SetType -> SetType(t.of?.let(::relaxEmptyCollections))
+        t is AnyType -> AnyType.of(t.of.map(::relaxEmptyCollections))
+        else -> t
+    }
+
+    /** The type of the value of a head. A head without a value has the value `true`. */
+    private suspend fun value(env: TypeEnv, head: Head): Type? = head.value?.let { env.type(it) } ?: ScalarType.BOOLEAN
+
+    /** The vars of the function parameter [t], also in the keys of an object and in a set (`WalkVars` in OPA). */
+    private fun argVars(t: Term): List<String> = when (t) {
+        is Var -> listOf(t.name)
+        is ArrayTerm -> t.items.flatMap(::argVars)
+        is SetTerm -> t.items.flatMap(::argVars)
+        is ObjectTerm -> t.entries.flatMap { argVars(it.first) + argVars(it.second) }
+        else -> emptyList()
+    }
+
+    /** An object for each term of the ref [suffix] after the ground part of a head: `p[x].y := 1` gives `object[string: object[...]]`. */
+    private suspend fun nested(env: TypeEnv, suffix: List<Term>, t: Type?): Type? {
+        if (suffix.isEmpty()) return t
+        val value = nested(env, suffix.drop(1), t) ?: return null
+        val key = env.type(suffix[0]) ?: return null
+        return ObjectType(emptyList(), key to value)
+    }
+
+    /** The type errors of a query. */
+    fun checkQuery(query: Body): List<RegoException> = Trampoline.run { BodyChecker(subjects, equalsAsUnification = false, dependents).checkBody(env, query).second }
+
+    companion object {
+        /**
+         * The rules of [graph] in an order where a rule comes after the rules that it uses. A cycle stops at the rule where
+         * it starts. The depth-first walk uses a loop with a stack, so a long chain of rules does not overflow the stack.
+         */
+        private fun dependencyOrder(graph: RuleGraph): List<RulePath> {
+            val out = LinkedHashSet<RulePath>()
+            val visited = HashSet<RulePath>()
+            for (start in graph.rules) {
+                if (!visited.add(start)) continue
+                val stack = ArrayDeque(listOf(start to graph.uses(start).iterator()))
+                while (stack.isNotEmpty()) {
+                    val (rule, uses) = stack.last()
+                    val next = uses.asSequence().firstOrNull { visited.add(it) }
+                    if (next != null) stack.addLast(next to graph.uses(next).iterator()) else { stack.removeLast(); out += rule }
+                }
+            }
+            return out.toList()
+        }
+    }
+}

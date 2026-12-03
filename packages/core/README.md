@@ -138,6 +138,7 @@ graph TD
     compiler --> compiled
     compiler --> errors
     compiler --> types
+    compiler --> optins
     compiled --> ast
     compiled --> types
     parser --> builtins
@@ -157,6 +158,8 @@ graph TD
 - The parser uses `builtins` to call `yaml.unmarshal` for a `# METADATA` block. With `MetadataBlocks.COMMENTS`, the blocks
   stay comments, and the parser does not call it.
 - The compiler does not call builtins. The evaluator does. The compiler examines the calls of builtins with their `types`.
+- `optins` holds `@Rego4kVolatile`. A volatile declaration, for example the `TypeChecker`, can change in any release.
+  A user must opt in to use it (`@OptIn(Rego4kVolatile::class)`).
 
 ## Why it is a separate module
 

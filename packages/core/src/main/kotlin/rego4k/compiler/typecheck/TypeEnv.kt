@@ -93,7 +93,7 @@ internal fun mergeTypes(a: Type?, b: Type?): Type? {
  * The types of the vars and the refs in one body (`TypeEnv` in OPA). A body of a closure wraps the environment of the
  * body around it ([next]). [checker] examines the bodies of comprehensions to get their types.
  */
-internal class TypeEnv(val next: TypeEnv?, val checker: TypeChecker) {
+internal class TypeEnv(val next: TypeEnv?, val checker: BodyChecker) {
     var tree = TypeTree()
 
     /** The node that holds the types of the vars. A `with` modifier makes an environment that shares the vars of [next]. */

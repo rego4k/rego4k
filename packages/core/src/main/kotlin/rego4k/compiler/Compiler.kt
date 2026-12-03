@@ -1,3 +1,5 @@
+@file:OptIn(Rego4kVolatile::class)
+
 package rego4k.compiler
 
 import rego4k.ast.Body
@@ -18,10 +20,9 @@ import rego4k.compiler.checks.safevars.Expansion
 import rego4k.compiler.checks.safevars.Moves
 import rego4k.compiler.checks.safevars.PrintCalls
 import rego4k.compiler.checks.safevars.TemplateStrings
-import rego4k.compiler.typecheck.Dependents
-import rego4k.compiler.typecheck.RuleTypes
-import rego4k.compiler.typecheck.builtinTypeTree
+import rego4k.compiler.typecheck.TypeChecker
 import rego4k.compiler.typecheck.TypedRule
+import rego4k.optins.Rego4kVolatile
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.values.Str
@@ -51,6 +52,10 @@ import rego4k.parser.body
  */
 internal val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_string"))))
 
+/** The types of the functions that a policy can call without a rule: the [builtins], and the call of a template string (see [TEMPLATE_STRING]). */
+fun functionTypes(builtins: Map<String, FunctionType>): Map<String, FunctionType> =
+    builtins + (refToName(TEMPLATE_STRING) to Type.function(Type.arrayOf(Type.ANY), result = ScalarType.STRING))
+
 /**
  * Compiles parsed modules into a [CompiledPolicy], and queries into a [CompiledQuery].
  * [builtins] are the types of the builtins, by name. `print` is not a builtin: the evaluator handles it.
@@ -71,19 +76,22 @@ internal val TEMPLATE_STRING = Ref(Var("internal"), listOf(Scalar(Str("template_
  * 6. It examines the safety of the vars in the heads of the expanded rules, then in the bodies, as OPA does
  *    (`checks/safevars/UnsafeVars.kt`). This check gives OPA's order of each body.
  * 7. It examines the recursion of rules (`checks/Recursion.kt`).
- * 8. It examines the types of the rules in OPA's order (`typecheck/`).
+ * 8. It examines the types of the rules in OPA's order, with the [typeChecker] (`typecheck/`).
  * 9. An unsafe var that only the order of rego4k finds is an error of the last stage.
  * 10. It puts the rules into the rule tree at their paths.
  *
  * Each compile has its own state, so a compiler can compile many policies and queries, also at the same time.
  */
-class Compiler(private val builtins: Map<String, FunctionType>, private val generative: Set<String>) {
+class Compiler @Rego4kVolatile constructor(
+    private val builtins: Map<String, FunctionType>,
+    private val generative: Set<String>,
+    private val typeChecker: TypeChecker,
+) {
+    /** A compiler with the type checker of OPA. */
+    constructor(builtins: Map<String, FunctionType>, generative: Set<String>) : this(builtins, generative, TypeChecker(functionTypes(builtins)))
 
-    /** The types of the builtins, with the call that OPA makes of a template string (see [TEMPLATE_STRING]). */
-    private val types = builtins + (refToName(TEMPLATE_STRING) to Type.function(Type.arrayOf(Type.ANY), result = ScalarType.STRING))
-
-    /** The tree of the [types] for the type checker. It does not change, so all the compiles share it (see [RuleTypes]). */
-    private val typeTree = builtinTypeTree(types)
+    /** The types of the functions, with the call that OPA makes of a template string (see [functionTypes]). */
+    private val types = functionTypes(builtins)
 
     private fun builtinArity(name: String): Int? = if (name == "print") -1 else types[name]?.args?.size
 
@@ -165,11 +173,10 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         }
         val graph = RuleGraph(typed.map { RulePath(it.path, it.rule) })
         errors.stage(recursion(graph))
-        val types = RuleTypes(typeTree, subjects + dynamics.subjects, Dependents(graph))
-        types.check(typed)
+        val types = typeChecker.checkRules(typed, graph, subjects + dynamics.subjects)
         errors.stage(types.errors)
         errors.finish(resolutionErrors)
-        return CompiledPolicy(root, types.types(), modules.map { packagePath(it.pkg) })
+        return CompiledPolicy(root, types.types, modules.map { packagePath(it.pkg) })
     }
 
     /** See [CompiledRule.isPartialObject]. [rule] is a rule as the parser gives it. */
@@ -197,8 +204,7 @@ class Compiler(private val builtins: Map<String, FunctionType>, private val gene
         throwAll(checked.errors)
         val dynamics = DynamicTerms(names)
         val typedQuery = dynamics.body(checked.body)
-        val types = RuleTypes(typeTree, expansion.subjects + dynamics.subjects, Dependents(RuleGraph(rulePaths(policy.root, emptyList())))).apply { put(policy.ruleTypes) }
-        throwAll(types.checkQuery(typedQuery))
+        throwAll(typeChecker.checkQuery(typedQuery, policy.ruleTypes, RuleGraph(rulePaths(policy.root, emptyList())), expansion.subjects + dynamics.subjects))
         val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()
         query.forEach { collectVars(it, vars, deep = false, declarations = true) }

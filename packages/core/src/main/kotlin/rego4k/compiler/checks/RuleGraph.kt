@@ -5,6 +5,7 @@ import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Scalar
 import rego4k.ast.traversals.terms
+import rego4k.optins.Rego4kVolatile
 import rego4k.values.Str
 import rego4k.values.Value
 
@@ -12,7 +13,8 @@ import rego4k.values.Value
  * A branch of a rule and its [path] in the data document: the leading scalars of its full ref, for example `["a", "p"]` for
  * `p[x]` in `package a`. The rule refers to its globals by refs into `data` (see `safevars/Expansion.kt`).
  */
-internal class RulePath(val path: List<Value>, val rule: Rule) {
+@Rego4kVolatile
+class RulePath(val path: List<Value>, val rule: Rule) {
     /**
      * The paths that the rule uses: the paths of its refs into `data`, and the functions that it calls.
      * A key that is not a scalar is null: it can select each key.
@@ -38,7 +40,8 @@ internal class RulePath(val path: List<Value>, val rule: Rule) {
  * of the rules that they select, not with the number of rules for each use. The functions give the rules in the order
  * of [rules].
  */
-internal class RuleGraph(val rules: List<RulePath>) {
+@Rego4kVolatile
+class RuleGraph(val rules: List<RulePath>) {
     /** A node of the tree of paths: the indexes of the rules with the path of the node, and the nodes below it. */
     private class Node {
         val rules = mutableListOf<Int>()

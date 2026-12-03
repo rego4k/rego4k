@@ -1,5 +1,8 @@
+@file:OptIn(Rego4kVolatile::class)
+
 package rego4k.compiler.checks
 
+import rego4k.optins.Rego4kVolatile
 import rego4k.errors.RegoException
 
 /**

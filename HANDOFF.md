@@ -695,8 +695,11 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
         of the body, in any order ("var x is undeclared").
   - `typecheck/`: OPA's type checker (`check.go` and `env.go` in OPA). It examines the rules after the rewrites of
     `Expansion` and in the order of `UnsafeVars`, as OPA does. A type error has the code `rego_type_error`.
-    - `RuleTypes.kt`: the types of the rules, in the order of their dependencies. A `CompiledPolicy` keeps them for the queries.
-    - `TypeChecker.kt`: the check of a body: calls, `=`, `in` and `with`. As in OPA, it does not examine the body of `every`,
+    - `TypeChecker.kt`: the `TypeChecker` interface, a part of the `Compiler`. It is volatile (`@Rego4kVolatile`).
+      `TypeChecker(builtins)` gives `RegoTypeChecker`, OPA's type checker. It finds the types of the rules (`RuleTypes`),
+      in the order of their dependencies. A `CompiledPolicy` keeps them for the queries. Two type checkers are equal if
+      their builtins have the same signatures (`FunctionType.signature`, with the names of the args).
+    - `BodyChecker.kt`: the check of a body: calls, `=`, `in` and `with`. As in OPA, it does not examine the body of `every`,
       and it does not examine the calls and the unifications of an operand of `and` or `or`. It examines the refs and
       the comprehensions of an operand. Thus `y == true or ...` does not give `y` a type.
     - `Dependents.kt`: the rules that a `with` modifier on `data` can change. They have any type in the expression.

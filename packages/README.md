@@ -38,7 +38,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 │   ├── checks              OPA's compile checks: calls, local vars, recursion, rule conflicts and `with` targets
 │   │   └── safevars        OPA's safety check of vars, with the rewrites before it and the checks of `print`
 │   ├── safety              The order of a body for safety: an expression after the expressions that bind its vars
-│   ├── typecheck           The type checker: the types of rules, refs, calls and unifications
+│   ├── typecheck           The `TypeChecker`: the types of rules, refs, calls and unifications
 │   │   └── errors          The type errors, with OPA's messages and OPA's elided types
 │   └── compiled            The output of the compiler: `CompiledPolicy` with its rule tree, and `CompiledQuery`
 ├── parser                  The parsers of a module: package, imports, rules, heads, bodies and `with` modifiers
@@ -58,6 +58,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 │   └── traversals          The walks of the AST: nodes, vars, scopes, equality and the order of terms
 ├── encodings               `JsonReader` and `JsonWriter`, with the results of Go's `encoding/json`
 ├── values                  The Rego values: `Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj` and `SetV`
+├── optins                  `@Rego4kVolatile`: a declaration that can change in any release needs an opt-in
 └── trampolines             `Trampoline`: it moves a deep recursion from the stack of the JVM to the heap
 ```
 
