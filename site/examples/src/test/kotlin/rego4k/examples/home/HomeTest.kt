@@ -32,11 +32,13 @@ class HomeTest {
     }
 
     @Test
-    fun `the shaken bundle keeps only the rules that the entrypoint reaches`() {
+    fun `the shaken bundle keeps only the rules that the entrypoint reaches, as the page shows them`() {
         val shaken = deploy()
-        val roles = shaken.bundle.modules.getValue(RegoFileName("lib/roles.rego")).source
-        assertTrue("is_admin" in roles)
-        assertFalse("can_audit" in roles)
+        // The page shows the files of shakenHomeBundle. The shake keeps a comment, so the lines of the example markers do not count.
+        fun code(text: String) = text.lines().filterNot { it.startsWith("# example") }.joinToString("\n").trim()
+        for (file in listOf("authz/policy.rego", "lib/roles.rego")) {
+            assertEquals(code(shakenHomeBundle.resolve(file).toFile().readText()), code(shaken.bundle.modules.getValue(RegoFileName(file)).source), file)
+        }
         assertEquals(setOf("internal.member_2"), shaken.builtins)
     }
 

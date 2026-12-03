@@ -183,3 +183,11 @@ td code, th code { font-size: var(--text-xs); }
 .prose blockquote { margin: 0 0 var(--space-4); border-left: var(--focus-ring) solid var(--color-highlight); padding: var(--space-2) var(--space-4); background: var(--color-surface); border-radius: var(--radius-sm); max-width: var(--measure); }
 .prose blockquote p:last-child { margin-bottom: 0; }
 .prose .screenshot { margin-block: var(--space-6) var(--space-8); }
+
+/* Tree shaking on the home page: the files before the shake, and after it. One column, and two from 60rem. A column
+   has a minimum width of 0, so that a long line of code scrolls in its block and the page does not scroll sideways. */
+.before-after { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
+.before-after .label { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-muted); }
+@media (min-width: 60rem) {
+  .before-after { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

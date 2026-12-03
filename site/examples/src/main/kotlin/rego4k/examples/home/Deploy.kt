@@ -9,10 +9,14 @@ import rego4k.stdlib.stdlib
 import java.nio.file.Path
 
 /**
- * The bundle of the home page: the shared rules `lib/roles.rego`, the policy `authz/policy.rego` that calls one of them,
- * and the roles in `roles/data.json`. Gradle runs the programs and the tests of this module in the directory of the module.
+ * The bundle of the home page: the shared rules `lib/roles.rego`, the policy `authz/policy.rego` with the rules `allow`
+ * and `audit`, which call one shared rule each, and the roles in `roles/data.json`. Gradle runs the programs and the
+ * tests of this module in the directory of the module.
  */
 val homeBundle: Path = Path.of("src/main/kotlin/rego4k/examples/home/bundle")
+
+/** The files of [homeBundle] as the page shows them after the shake for `authz/allow`. A test compares them with the shake. */
+val shakenHomeBundle: Path = Path.of("src/main/kotlin/rego4k/examples/home/shaken")
 
 /** The bundle of the home page with only the rules and the data that the entrypoint `authz/allow` can reach. */
 fun deploy(): ShakenBundle {

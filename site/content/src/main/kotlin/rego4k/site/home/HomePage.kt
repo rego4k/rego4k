@@ -51,7 +51,10 @@ import java.io.File
 class HomePage(private val examples: Examples, private val markdown: Markdown, private val prose: File) {
     private val someIn = CodeBlock.example("rego", "home-some-in", examples)
     private val ast = CodeBlock.example("kotlin", "home-ast", examples)
-    private val libRoles = CodeBlock.example("rego", "home-lib-roles", examples)
+    private val beforePolicy = CodeBlock.example("rego", "shaking-before-policy", examples)
+    private val beforeRoles = CodeBlock.example("rego", "shaking-before-roles", examples)
+    private val afterPolicy = CodeBlock.example("rego", "shaking-after-policy", examples)
+    private val afterRoles = CodeBlock.example("rego", "shaking-after-roles", examples)
     private val shake = CodeBlock.example("kotlin", "shake", examples)
     private val pure = CodeBlock.example("kotlin", "home-pure", examples)
     private val parts = CodeBlock.example("kotlin", "replaceable-parts", examples)
@@ -60,7 +63,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
     private val authz = CodeBlock.example("kotlin", "home-authz", examples)
 
     /** The code blocks that the page shows. */
-    val codeBlocks = listOf(someIn, ast, libRoles, shake, pure, parts, http4k, buildFile, authz)
+    val codeBlocks = listOf(someIn, ast, shake, beforePolicy, beforeRoles, afterPolicy, afterRoles, pure, parts, http4k, buildFile, authz)
 
     fun html(): String = Layout.document(
         "rego4k: Rego in the JVM",
@@ -136,8 +139,19 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         }
         band("shaking", "band band-split flip band-surface", { +"Tree shaking: bundle only the rules that a decision can reach" }) {
             div("band-example") {
-                unsafe { +libRoles.html("lib/roles.rego", "shared by each service") }
                 unsafe { +shake.html("Deploy.kt", "rego4k-bundles-core") }
+                div("before-after") {
+                    div {
+                        p("label") { +"Before" }
+                        unsafe { +beforePolicy.html("authz/policy.rego", "the service's policy") }
+                        unsafe { +beforeRoles.html("lib/roles.rego", "shared by each service") }
+                    }
+                    div {
+                        p("label") { +"After the shake for authz/allow" }
+                        unsafe { +afterPolicy.html("authz/policy.rego", "audit is gone") }
+                        unsafe { +afterRoles.html("lib/roles.rego", "can_audit is gone") }
+                    }
+                }
             }
         }
         band("deterministic", "band band-narrow", { +"Restrict the engine to builtins that you can reproduce" }) {
