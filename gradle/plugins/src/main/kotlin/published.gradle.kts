@@ -4,9 +4,12 @@
 
 import rego4k.gradle.publishing.readmeSummary
 
+// The plugin `com.gradleup.nmcp` publishes the publications of the module to a directory in `build/nmcp`. The BOM
+// collects these directories into one deployment for the Central Portal (see `modules/bom/build.gradle.kts`).
 plugins {
     `maven-publish`
     signing
+    id("com.gradleup.nmcp")
 }
 
 val publication = publishing.publications.register<MavenPublication>("maven") {

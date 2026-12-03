@@ -2,11 +2,21 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :cli-server:dependencies --write-locks
+com.gradleup.gratatouille:gratatouille-tasks-runtime:0.2.3=nmcpTasks
+com.gradleup.nmcp:nmcp-tasks:1.6.2=nmcpTasks
+com.squareup.okhttp3:okhttp-jvm:5.4.0=nmcpTasks
+com.squareup.okhttp3:okhttp:5.4.0=nmcpTasks
+com.squareup.okio:okio-jvm:3.17.0=nmcpTasks
+com.squareup.okio:okio:3.17.0=nmcpTasks
 com.ubertob.kondor:kondor-core:4.2.0=runtimeClasspath,testRuntimeClasspath
 com.ubertob.kondor:kondor-outcome:4.2.0=runtimeClasspath,testRuntimeClasspath
 dev.forkhandles:parser4k:3.2.1.2=runtimeClasspath,testRuntimeClasspath
 dev.forkhandles:tuples4k:3.2.1.2=runtimeClasspath,testRuntimeClasspath
 dev.forkhandles:values4k:3.0.0.0=runtimeClasspath,testRuntimeClasspath
+io.github.pdvrieze.xmlutil:core-jvm:1.0.0-rc3=nmcpTasks
+io.github.pdvrieze.xmlutil:core:1.0.0-rc3=nmcpTasks
+io.github.pdvrieze.xmlutil:serialization-jvm:1.0.0-rc3=nmcpTasks
+io.github.pdvrieze.xmlutil:serialization:1.0.0-rc3=nmcpTasks
 org.apiguardian:apiguardian-api:1.1.2=testCompileClasspath
 org.bitbucket.cowwoc:diff-match-patch:1.2=runtimeClasspath,testRuntimeClasspath
 org.bouncycastle:bcpg-jdk18on:1.84=kotlinBouncyCastleConfiguration
@@ -46,12 +56,21 @@ org.jetbrains.kotlin:kotlin-scripting-compiler-impl-embeddable:2.4.21=kotlinComp
 org.jetbrains.kotlin:kotlin-scripting-jvm:2.4.21=kotlinCompilerPluginClasspathMain,kotlinCompilerPluginClasspathTest
 org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.0=runtimeClasspath,testRuntimeClasspath
 org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.1.0=runtimeClasspath,testRuntimeClasspath
-org.jetbrains.kotlin:kotlin-stdlib:2.4.0=kotlinAbiValidationCompatClasspath
+org.jetbrains.kotlin:kotlin-stdlib:2.4.0=kotlinAbiValidationCompatClasspath,nmcpTasks
 org.jetbrains.kotlin:kotlin-stdlib:2.4.21=compileClasspath,kotlinBuildToolsApiClasspath,kotlinCompilerClasspath,kotlinCompilerPluginClasspathMain,kotlinCompilerPluginClasspathTest,kotlinKlibCommonizerClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.jetbrains.kotlin:kotlin-tooling-core:2.4.21=kotlinAbiValidationCompatClasspath,kotlinBuildToolsApiClasspath,kotlinCompilerClasspath
+org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.11.0=nmcpTasks
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0=nmcpTasks
 org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0=kotlinAbiValidationCompatClasspath,kotlinBuildToolsApiClasspath,kotlinCompilerClasspath,kotlinKlibCommonizerClasspath
+org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0=nmcpTasks
 org.jetbrains.kotlinx:kotlinx-html-jvm:0.12.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.jetbrains.kotlinx:kotlinx-serialization-bom:1.11.0=nmcpTasks
+org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.11.0=nmcpTasks
+org.jetbrains.kotlinx:kotlinx-serialization-core:1.11.0=nmcpTasks
+org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.11.0=nmcpTasks
+org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0=nmcpTasks
 org.jetbrains:annotations:13.0=compileClasspath,kotlinAbiValidationCompatClasspath,kotlinBuildToolsApiClasspath,kotlinCompilerClasspath,kotlinCompilerPluginClasspathMain,kotlinCompilerPluginClasspathTest,kotlinKlibCommonizerClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.jetbrains:annotations:23.0.0=nmcpTasks
 org.junit.jupiter:junit-jupiter-api:5.13.4=testCompileClasspath,testRuntimeClasspath
 org.junit.jupiter:junit-jupiter-engine:5.13.4=testRuntimeClasspath
 org.junit.jupiter:junit-jupiter-params:5.13.4=testCompileClasspath,testRuntimeClasspath
