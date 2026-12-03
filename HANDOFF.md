@@ -138,6 +138,9 @@ The modules are:
     `RegoCache.NONE` by default. Each part is an interface with a default from `Companion.invoke` (AGENTS.md, rule 7).
     The `TypeChecker` of the compiler is volatile (`@Rego4kVolatile`, package `optins`). `ReplaceablePartsTest` (in
     `rego4k-builtins-stdlib-pure`) runs the example of the README, and decorates a `Rego` and an `Evaluator`.
+    The interface calls do not cost measurable time. An A/B on 2026-12-03 (`benchJvmHotspot`, each third case, 757
+    cases, runs B, A, B, A one after the other, at a load of 1 to 4) gave a geometric mean of B/A of 0.933, 0.998, 0.961
+    and 1.028. The two runs of A differed by 2.9%, and the two runs of B by 7.0%.
   - `Rego` has the providers: `clock` (an `InstantSource`: `java.time.Clock` would add a zone, and `localZone` gives it), `localZone` (default: the zone of the JVM) and
     `runtime` (default: an empty object). The time zone data is `ZoneData`, the data of the JVM. Its version is
     `ZoneRulesProvider.getVersions("UTC").lastKey()`. A `Rego` cannot replace it, because the JVM supplies the rules.
