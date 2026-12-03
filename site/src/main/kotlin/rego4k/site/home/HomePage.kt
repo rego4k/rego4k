@@ -224,9 +224,9 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         div("start-grid") {
             ol("paths") {
                 path("Use the library in an existing application", listOf("rego4k-core", "rego4k-builtins-stdlib-pure"), "/guides/library/", "Read the guide for the library", primary = true) {
-                    +"If your service is currently calling an OPA sidecar, evaluate the same policies in its process. Convert the JSON of a request with "
+                    +"If your service is currently calling an OPA sidecar, evaluate the same policies in its process. Use "
                     code { +"rego4k-http4k-json" }
-                    +"."
+                    +" to convert JSON from a request, using any popular JSON library."
                 }
                 path("Build a custom decision server", listOf("rego4k-server-core", "rego4k-server-policies"), "/guides/server/", "Read the guide for the server") {
                     +"If other services call OPA's REST API, serve the same API from your own http4k application. Then add what you need, such as signed decisions, or the debugger behind your own login."
