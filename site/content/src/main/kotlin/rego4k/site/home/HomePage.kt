@@ -2,6 +2,7 @@ package rego4k.site.home
 
 import kotlinx.html.ARTICLE
 import kotlinx.html.FlowContent
+import kotlinx.html.H3
 import kotlinx.html.HtmlBlockTag
 import kotlinx.html.ThScope
 import kotlinx.html.a
@@ -105,7 +106,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
             h2 { id = "tour-title"; +"What changes when the engine is in your process" }
             p("muted") { +"Each band starts from a situation that a JVM team has with OPA today, and shows a real example from the repository." }
         }
-        band("debugger", "band band-wide", "A step-through debugger for policies", wide = true) {
+        band("debugger", "band band-wide", { +"A step-through debugger for policies" }, wide = true) {
             figure("screenshot band-example") {
                 img(src = "/images/debugger.png", alt = "The debugger of the demo paused at a breakpoint on line 12 of approval.rego, not money.within_limit(...), for an order of 2500 over the limit. The code view marks the line, and the Input panel marks the part of the input that the line reads.") {
                     width = "1400"
@@ -113,7 +114,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 }
             }
         }
-        band("surface", "band band-split flip", "The core of the engine has two dependencies that you can read in an hour") {
+        band("surface", "band band-split flip", { +"The core of the engine has two dependencies that you can read in an hour" }) {
             // A `div` around each `dt` and `dd` is valid HTML, but kotlinx.html has no `dt` in a `div`. The stream of the
             // page writes each element where the code calls it, so the `dt` of the list goes into the open `div`.
             dl("ledger band-example") ledger@{
@@ -127,25 +128,27 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 }
             }
         }
-        band("ast", "band band-split", "The parser gives you the policy as typed Kotlin data") {
+        band("ast", "band band-split", { +"The parser gives you the policy as typed Kotlin data" }) {
             div("band-example") {
                 unsafe { +someIn.html("policy.rego", "line 6") }
                 unsafe { +ast.html("rego4k.ast", "the parsed expression, shortened") }
             }
         }
-        band("shaking", "band band-split flip band-surface", "Tree shaking: bundle only the rules that a decision can reach") {
+        band("shaking", "band band-split flip band-surface", { +"Tree shaking: bundle only the rules that a decision can reach" }) {
             div("band-example") {
                 unsafe { +libRoles.html("lib/roles.rego", "shared by each service") }
                 unsafe { +shake.html("Deploy.kt", "rego4k-bundles-core") }
             }
         }
-        band("deterministic", "band band-narrow", "Restrict the engine to builtins that you can reproduce") {
+        band("deterministic", "band band-narrow", { +"Restrict the engine to builtins that you can reproduce" }) {
             div("band-example") {
                 div("table-wrap") { kindsTable() }
                 unsafe { +pure.html("Audit.kt", "rego4k-builtins-stdlib-provided") }
             }
         }
-        band("signed", "band band-split flip", "Signed in-toto statements for each decision") {
+        band("signed", "band band-split flip", {
+            +"Signed "; a("https://in-toto.io") { +"in-toto" }; +" statements for "; a("https://slsa.dev") { +"SLSA" }; +", for each decision"
+        }) {
             ol("steps band-example") {
                 li { span { +"The query gives its output and the provided values that it read." } }
                 li { span { +"The signer adds the hashes of the policy, the input and the data." } }
@@ -153,10 +156,10 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 li { span { +"A receiver verifies it with only the certificate of the authority, or with cosign." } }
             }
         }
-        band("parts", "band band-split flip", "Hackable, composable, pluggable") {
+        band("parts", "band band-split flip", { +"Hackable, composable, pluggable" }) {
             unsafe { +parts.html("ReplaceableParts.kt", "rego4k-core", "band-example") }
         }
-        band("http4k", "band band-split", "http4k + Datastar integrations") {
+        band("http4k", "band band-split", { +"http4k + Datastar integrations" }) {
             unsafe { +http4k.html("AdminApplication.kt", "rego4k-server-core, rego4k-server-debugger", "band-example") }
         }
     }
@@ -165,11 +168,11 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
      * One band of the tour: the [title] and the prose of `<id>.md`, then the [example]. A [wide] band puts the title
      * beside the prose, and the example below both.
      */
-    private fun FlowContent.band(id: String, classes: String, title: String, wide: Boolean = false, example: ARTICLE.() -> Unit) = article(classes) {
+    private fun FlowContent.band(id: String, classes: String, title: H3.() -> Unit, wide: Boolean = false, example: ARTICLE.() -> Unit) = article(classes) {
         this.id = id
         attributes["aria-labelledby"] = "$id-title"
         div("band-text") {
-            h3 { this.id = "$id-title"; +title }
+            h3 { this.id = "$id-title"; title() }
             val text = markdown.html(prose.resolve("$id.md").readText())
             if (wide) div { unsafe { +text } } else unsafe { +text }
         }
@@ -263,7 +266,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
             "ast" to "The AST as Kotlin data",
             "shaking" to "Tree shaking",
             "deterministic" to "Reproducible decisions, by choice",
-            "signed" to "Signed in-toto statements",
+            "signed" to "Signed in-toto statements for SLSA",
             "parts" to "Hackable, composable, pluggable",
             "http4k" to "http4k + Datastar integrations",
         )
