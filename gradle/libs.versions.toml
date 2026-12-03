@@ -45,3 +45,6 @@ javafx-controls = { module = "org.openjfx:javafx-controls", version.ref = "javaf
 javafx-graphics = { module = "org.openjfx:javafx-graphics", version.ref = "javafx" }
 javafx-base = { module = "org.openjfx:javafx-base", version.ref = "javafx" }
 openjfx-monocle = { module = "org.testfx:openjfx-monocle", version = "21.0.2" }
+
+[plugins]
+jib = { id = "com.google.cloud.tools.jib", version = "3.5.5" }

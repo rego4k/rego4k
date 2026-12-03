@@ -11,15 +11,14 @@ default:
 demo port="8181":
     ./gradlew :demo:run -Pport={{port}}
 
-# Build the image of the demo for Heroku, with Docker. Run it with `docker run --rm -p 8181:8181 rego4k-demo`.
+# Build the image of the demo for Heroku with Jib. With Docker, Jib gives the image to Docker: run it with
+# `docker run --rm -p 8181:8181 rego4k-demo`. Without Docker, Jib writes `jib-image.tar` to the build directory of
+# the demo, and prints its path.
 demo-image tag="rego4k-demo":
     #!/usr/bin/env bash
     set -euo pipefail
-    ./gradlew :demo:installDist
-    # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
-    build="demo/build"
-    if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
-    docker build --file demo/Dockerfile --tag {{tag}} "$build/install/rego4k-demo"
+    if command -v docker > /dev/null; then task=jibDockerBuild; else task=jibBuildTar; fi
+    ./gradlew ":demo:$task" -Djib.to.image={{tag}}
 
 # Start the debugger with its example policy on a free port, and open it in the browser.
 demo-debugger:

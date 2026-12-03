@@ -2,9 +2,13 @@
 // because it is outside `modules`. `./gradlew :demo:run` starts it on http://localhost:8181. `-Pport=<port>` chooses
 // another port.
 
+import com.google.cloud.tools.jib.api.buildplan.ImageFormat
+import com.google.cloud.tools.jib.gradle.JibTask
+
 plugins {
     id("library")
     application
+    alias(libs.plugins.jib)
 }
 
 application {
@@ -13,18 +17,61 @@ application {
 }
 
 // The demo reads its bundles, its key, its styles and its images from `src/main/kotlin/rego4k/demo` (see `DemoFiles`).
-// The distribution holds a copy of these files in `files/`, so the installed demo does not need the source tree. Start
-// it with `REGO4K_DEMO_OPTS=-Drego4k.demo.files=<the installed directory>/files`. The `Dockerfile` of the demo does this.
+// This task copies these files without the Kotlin sources. The distribution holds them in `files/`, and the image holds
+// them in `/app/files`, so the installed demo does not need the source tree. The system property `rego4k.demo.files`
+// gives the directory to the demo.
+val demoFiles = tasks.register<Sync>("demoFiles") {
+    from("src/main/kotlin/rego4k/demo") { exclude("**/*.kt") }
+    includeEmptyDirs = false
+    into(layout.buildDirectory.dir("demo-files"))
+}
+
 distributions {
     main {
         contents {
-            from("src/main/kotlin/rego4k/demo") {
-                exclude("**/*.kt")
-                includeEmptyDirs = false
-                into("files")
-            }
+            from(demoFiles) { into("files") }
         }
     }
+}
+
+// The image of the demo for the container stack of Heroku. `jibBuildTar` writes it to `build/jib-image.tar`,
+// `jibDockerBuild` gives it to a local Docker, and `jib` pushes it to `-Djib.to.image=<registry>/<repository>`.
+jib {
+    from {
+        image = "eclipse-temurin:21-jre"
+        platforms { platform { os = "linux"; architecture = "amd64" } }
+    }
+    to {
+        image = "rego4k-demo"
+        // The registry of Heroku takes the user `_` and an API key of Heroku as the password.
+        auth {
+            username = "_"
+            setPassword(providers.environmentVariable("HEROKU_API_KEY"))
+        }
+    }
+    container {
+        mainClass = "rego4k.demo.MainKt"
+        format = ImageFormat.Docker
+        // A basic dyno has 512 MB. The heap gets 300 MB. The rest is for the metaspace, the code cache and the
+        // threads. The serial collector uses the least memory. The JVM reads these options from `JAVA_TOOL_OPTIONS`,
+        // so a config var of Heroku with the same name replaces them. An option in `jvmFlags` would win over it.
+        environment = mapOf(
+            "JAVA_TOOL_OPTIONS" to "-Xmx300m -Xss512k -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -XX:CICompilerCount=2",
+        )
+        jvmFlags = listOf("-Drego4k.demo.files=/app/files")
+        // Heroku sets the environment variable PORT. Without it, the demo uses the port 8181.
+        ports = listOf("8181")
+    }
+    extraDirectories {
+        paths { path { setFrom(demoFiles.map { it.destinationDir }); into = "/app/files" } }
+    }
+}
+
+// The tasks of Jib keep the project, so the configuration cache cannot store them (Jib 3.5.5). A build with one of them
+// does not use the configuration cache. `check` does not use them.
+tasks.withType<JibTask>().configureEach {
+    notCompatibleWithConfigurationCache("Jib 3.5.5 keeps the project in its tasks")
+    dependsOn(demoFiles)
 }
 
 tasks.named<JavaExec>("run") {
