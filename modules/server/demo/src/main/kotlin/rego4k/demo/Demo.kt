@@ -12,6 +12,7 @@ import rego4k.demo.bundles.DemoBundles
 import rego4k.demo.pages.DEBUGGER_FRAME
 import rego4k.demo.pages.DOCS_FRAME
 import rego4k.demo.pages.PolicyPages
+import rego4k.demo.pages.languageServerRoute
 import rego4k.server.DecisionServer
 import rego4k.server.debugger.DebuggerModule
 import rego4k.server.docs.ApiDocs
@@ -28,6 +29,8 @@ import java.io.File
  * - `GET /` lists the policies, and `GET /policies/{name}` shows a policy with its examples (see [PolicyPages]).
  * - `/debugger/` is the debugger, with the bundles as its catalog and the navigation of the demo around it.
  * - `GET /openapi` shows the OpenAPI descriptions of the server and of the debugger, with the navigation of the demo.
+ * - `GET /lsp` tells how to set up an editor for the language server, with the path of its start script [lspScript]
+ *   (see [languageServerRoute]).
  * - All the other paths go to the decision server: OPA's REST API, for example `POST /v1/data/httpapi/authz/decision`
  *   and `POST /bundles/kubernetes/v1/data/kubernetes/admission/review`, the signed decisions below
  *   `/v1/signed/data`, and `GET /openapi.json`.
@@ -35,7 +38,7 @@ import java.io.File
  * The demo authenticates nobody. Each signed decision names the principal [VISITOR]. The signing key is the key of the
  * tests of `rego4k-signing-verifier`, in `keys/`: it is not a secret.
  */
-class Demo : HttpHandler {
+class Demo(lspScript: File?) : HttpHandler {
     private val bundles = DemoBundles.hosted()
 
     private val server = DecisionServer(
@@ -48,7 +51,7 @@ class Demo : HttpHandler {
         ),
     )
 
-    private val routes = routes(PolicyPages(bundles, server).routes, orElse bind server)
+    private val routes = routes(PolicyPages(bundles, server).routes, languageServerRoute(lspScript), orElse bind server)
 
     override fun invoke(request: Request): Response = routes(request)
 }

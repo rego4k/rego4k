@@ -10,10 +10,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
 import java.io.File
+import java.nio.file.Files
 
 /** The pages of the demo in the Datastar web driver: a user browses the policies, chooses examples and opens the debugger. */
 class DemoTest {
-    private val demo = Demo()
+    private val demo = Demo(null)
 
     private val driver = DatastarWebDriver({ request: Request ->
         // The driver sends a relative URL as it is. Only the debugger uses relative URLs. A browser resolves them against
@@ -74,7 +75,7 @@ class DemoTest {
         driver.findElement(By.id("example-auditor")).click()
         driver.findElement(By.id("open-debugger")).click()
         assertEquals("Debugger - rego4k demo", driver.title)
-        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
+        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI", "LSP"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
         val files = driver.findElements(By.cssSelector("#explorer li.file")).map { it.text }
         assertTrue(files.containsAll(listOf("filter.rego", "data.json", "auditor.input.json"))) { files.toString() }
         assertEquals("decision := data.documents.filter.visible", text("query"))
@@ -111,10 +112,32 @@ class DemoTest {
         driver.get("/")
         driver.findElement(By.linkText("OpenAPI")).click()
         assertEquals("OpenAPI - rego4k demo", driver.title)
-        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
+        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI", "LSP"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
         assertEquals(listOf("/openapi.json", "/debugger/openapi.json"), driver.findElements(By.cssSelector(".json a")).map { it.text })
         val operations = driver.findElements(By.cssSelector(".operations a")).map { it.text }
         assertTrue(operations.containsAll(listOf("POST /v1/data/{path}", "POST /v1/signed/data/{path}", "POST /api/format"))) { operations.toString() }
+    }
+
+    @Test
+    fun `the tab LSP tells how to set up each editor, with the path of the start script`() {
+        val script = Files.createTempFile("rego4k-lsp", "").toFile().apply { deleteOnExit() }
+        val lsp = DatastarWebDriver(Demo(script))
+        lsp.get("/")
+        lsp.findElement(By.linkText("LSP")).click()
+        assertEquals("Language server - rego4k demo", lsp.title)
+        assertTrue(lsp.findElement(By.id("process")).text.contains("It does not connect to this demo server"))
+        assertEquals("The start script on this computer is ${script.path}.", lsp.findElement(By.id("script")).text)
+        assertEquals(listOf("vscode", "neovim", "intellij", "helix", "emacs"), lsp.findElements(By.cssSelector("section.editor")).map { it.getAttribute("id") })
+        for (editor in listOf("vscode", "neovim", "intellij", "helix", "emacs")) {
+            assertTrue(lsp.findElement(By.id(editor)).text.contains(script.path)) { editor }
+        }
+    }
+
+    @Test
+    fun `without the path of the start script, the tab LSP tells how to get it`() {
+        driver.get("/lsp")
+        assertTrue(text("script").startsWith("It prints the path of the start script.")) { text("script") }
+        assertTrue(text("neovim").contains("cmd = { '/path/to/rego4k-lsp' }")) { text("neovim") }
     }
 
     @Test

@@ -39,6 +39,9 @@ The server is a JVM program. It reads the protocol on its standard input and wri
 2. Configure your editor to start `modules/server/lsp/build/install/rego4k-lsp/bin/rego4k-lsp` for Rego files.
    In the examples below, `/path/to/rego4k-lsp` is the full path of this script.
 
+The tab **LSP** of the demo (`just demo`, then http://localhost:8181/lsp) shows these setups with the path of the script
+on your computer. It also has setups for VS Code, IntelliJ IDEA and Emacs.
+
 ### Neovim (0.11 or later)
 
 ```lua

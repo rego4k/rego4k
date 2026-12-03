@@ -265,7 +265,7 @@ rego4k.server.all           `main`: the server with the modules that its command
 [`server/demo`](server/demo/README.md): the demo of the decision server, with pre-loaded bundles and their example inputs. It is not published.
 ```text
 rego4k.demo                 `Demo` and `main`: the decision server with all its modules, the pages of the policies and the debugger
-├── pages                   `PolicyPages`: the list of the policies, the page of a policy, its examples and its decisions
+├── pages                   `PolicyPages` (the policies, their examples and their decisions), and the page `/lsp` for editors
 └── bundles                 `DemoBundles`: the bundles next to the code, their metadata and the staff directory of `http.send`
 ```
 

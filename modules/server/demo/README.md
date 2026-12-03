@@ -35,6 +35,13 @@ curl localhost:8181/bundles
 Gradle runs the demo in the directory of the module. The demo reads its bundles, its styles and its signing key from
 `src/main/kotlin/rego4k/demo`, so start `main` in that directory, also from an IDE.
 
+## The language server
+
+The tab **LSP** tells how to set up an editor for the language server. The editor starts the language server itself, on
+its standard input and output. The language server does not connect to the demo. `./gradlew :server-demo:run` gives
+the demo the path of the start script in the system property `rego4k.lsp.script`. Run `just lsp` to write the script.
+If the demo does not know the path, for example in an IDE, the page tells you to run `just lsp`.
+
 ## The bundles
 
 Each bundle is a directory in [`src/main/kotlin/rego4k/demo/bundles`](src/main/kotlin/rego4k/demo/bundles). It has its
@@ -68,6 +75,7 @@ client of the debugger (`/debugger/datastar.js`):
 | `POST /policies/{name}/examples/{example}/decision` | Datastar: the decision and the signed decision of the example, from the decision server. |
 | `POST /policies/{name}/files/{path}` | Datastar: show the file with the path in the code view. The response replaces the element `files`. |
 | `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`DEBUGGER_FRAME`). |
+| `GET /lsp` | How to set up VS Code, Neovim, IntelliJ IDEA, Helix and Emacs for the language server of [`rego4k-server-lsp`](../lsp/README.md). The link **LSP** of the navigation opens it. |
 | `GET /openapi` | The OpenAPI descriptions of the server and of the debugger (`ApiDocs` of [`rego4k-server-docs`](../docs/README.md)), inside the navigation of the demo (`DOCS_FRAME`). The link **OpenAPI** of the navigation opens it. |
 | Each other path | The decision server, for example `/v1/data/...`, `/bundles/{name}/v1/signed/data/...` and `/openapi.json`. |
 
@@ -86,4 +94,4 @@ Its root certificate is `root.pem` of the tests of `rego4k-signing-verifier`.
 `DemoTest` drives the pages with `DatastarWebDriver` of http4k: the list of the policies, the page of a policy, a click
 on an example, the debugger with an example (it steps to the result), the decision and the signed decision, and the
 decision of the policy with `http.send`, which the server does not sign. It also opens the page of the OpenAPI
-descriptions from the navigation.
+descriptions and the page of the language server from the navigation.
