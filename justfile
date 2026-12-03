@@ -84,6 +84,12 @@ check:
 fuzz:
     ./gradlew fetchOpa fuzzGate
 
+# Run fuzzing and mutation testing for a number of hours, or continue a stopped run. It downloads opa if it is not
+# there. Ctrl-C stops it. The report is verification/soak/state/report.md. See verification/soak/README.md.
+# Without the daemon, the run is in the process group of the terminal, so Ctrl-C gets to it.
+soak hours="48":
+    ./gradlew --no-daemon fetchOpa soak -Phours={{hours}}
+
 # Write the dependency lock files again, for example after a change of gradle/libs.versions.toml. The trees go to /dev/null.
 lock:
     ./gradlew allDependencies --write-locks > /dev/null
