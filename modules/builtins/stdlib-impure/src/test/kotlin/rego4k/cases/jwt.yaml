@@ -210,3 +210,23 @@ cases:
   - x: "eyJhbGciOiJIUzI1NiJ9.Ingi.2z5bBnc178a6oCcz_G9ytskh2hstKglG4IhKO-RJPZE"
     y: "eyJhbGciOiJIUzI1NiJ9.WzFd._zhmFwxT2NVppmuUDfZd-o58vbyhYOGEJTRiOd1f34E"
     z: "eyJhbGciOiJIUzI1NiJ9.MQ.PXc4ASNUfXAdJVAP9JRV6TaUdAWZ2f2YQQkLf0Gt2s0"
+- note: "io.jwt.verify_hs256/a signature that is not base64 gives the error of the base64 code"
+  query: "io.jwt.verify_hs256(\"eyJhbGciOiJIUzI1NiJ9.e30.a!b\", \"k\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_hs256: illegal base64 data at input byte 1"
+- note: "io.jwt.verify_es256/a signature that is not base64 gives the error of the base64 code"
+  query: "io.jwt.verify_es256(\"eyJhbGciOiJIUzI1NiJ9.e30.a!b\", \"{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"aw\\\"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.verify_es256: illegal base64 data at input byte 1"
+- note: "io.jwt.decode_verify/a signature that is not base64 gives the error of the base64 code"
+  query: "io.jwt.decode_verify(\"eyJhbGciOiJIUzI1NiJ9.e30.a!b\", {\"secret\": \"k\"})"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.decode_verify: illegal base64 data at input byte 1"
+- note: "io.jwt.decode/a signature that is not base64 has the prefix of the signature"
+  query: "io.jwt.decode(\"eyJhbGciOiJIUzI1NiJ9.e30.a!b\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "io.jwt.decode: JWT signature had invalid encoding: illegal base64 data at input byte 1"

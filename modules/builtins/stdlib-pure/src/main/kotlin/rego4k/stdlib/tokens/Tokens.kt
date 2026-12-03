@@ -62,8 +62,11 @@ object Tokens {
         t.decodedHeader = header
     }
 
-    @Rego4kVolatile fun decodeSignature(t: Token): ByteArray =
-        try { b64urlDecode(t.signature) } catch (e: BuiltinException) { throw BuiltinException("JWT signature had invalid encoding: ${e.message}") }
+    /**
+     * The bytes of the signature of [t]. As in OPA, the error of the base64 code has no prefix here. Only
+     * `io.jwt.decode` adds "JWT signature had invalid encoding" (see [decode]).
+     */
+    @Rego4kVolatile fun decodeSignature(t: Token): ByteArray = b64urlDecode(t.signature)
 
     private val knownHeaders = setOf("alg", "kid", "typ", "cty", "crit", "jku", "jwk", "x5u", "x5c", "x5t", "x5t#S256")
 
@@ -89,7 +92,7 @@ object Tokens {
         val cty = (t.decodedHeader["cty"] as? Str)?.value
         if (cty == "JWT") return decode(p.value.trim('"', '\''))
         val payload = extractJsonObject(p)
-        val sig = decodeSignature(t)
+        val sig = try { decodeSignature(t) } catch (e: BuiltinException) { throw BuiltinException("JWT signature had invalid encoding: ${e.message}") }
         return Arr(listOf(t.decodedHeader, payload, Str(sig.joinToString("") { "%02x".format(it) })))
     }
 
