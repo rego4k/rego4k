@@ -148,7 +148,7 @@ private class Evaluability(val closureReady: (Term) -> Boolean) {
 }
 
 /** The vars in the ref paths of the nested calls of [t], outside closures. The evaluation of the calls binds them. */
-private fun callRefVars(t: Term): Set<String> = mutableSetOf<String>().also { out ->
+@Rego4kVolatile fun callRefVars(t: Term): Set<String> = mutableSetOf<String>().also { out ->
     walk(t) { part ->
         when (part) {
             is Call -> { out += refPathVars(part); emptyList() }

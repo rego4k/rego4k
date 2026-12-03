@@ -4,6 +4,7 @@ import rego4k.ast.Expr
 import rego4k.ast.Rule
 import rego4k.ast.exprkinds.*
 import rego4k.ast.terms.*
+import rego4k.optins.Rego4kVolatile
 
 // The terms and the expressions of a rule, at each depth. A loop with a stack walks the rule, not a recursion. Thus a
 // deep term, for example a chain of 10000 operators, does not use the stack of the thread in proportion to its depth.
@@ -32,8 +33,11 @@ fun Rule.nodes(): Sequence<Any> = nodes(generateSequence(this) { (it as? Rule.De
     listOf(head.ref) + head.args.orEmpty() + listOfNotNull(head.key, head.value) + ((rule as? Rule.Defined)?.body ?: emptyList())
 }.toList())
 
-/** Each node of [roots] and each node in them, in the order of the source. A node comes before its parts. */
-private fun nodes(roots: List<Any>): Sequence<Any> = sequence {
+/**
+ * Each node of [roots] and each node in them, in the order of the source. A node comes before its parts. A root is a
+ * [Term] or an [Expr].
+ */
+@Rego4kVolatile fun nodes(roots: List<Any>): Sequence<Any> = sequence {
     // The nodes that the walk must visit. The next node is at the end.
     val pending = ArrayDeque<Any>()
     fun visitNext(parts: List<Any>) = parts.asReversed().forEach(pending::addLast)
@@ -46,7 +50,7 @@ private fun nodes(roots: List<Any>): Sequence<Any> = sequence {
 }
 
 /** The terms and the expressions directly in [this], in the order of the source. */
-private fun Term.parts(): List<Any> = when (this) {
+fun Term.parts(): List<Any> = when (this) {
     is Var, is Scalar -> emptyList()
     is Ref -> listOf(head) + path
     is ArrayTerm -> items
