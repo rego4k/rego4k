@@ -187,7 +187,7 @@ each Rego test is a JUnit test, so Gradle and the IDE show it next to the Kotlin
 ```
 
 `just test-rego <path>` runs the tests on the command line, with the text and the exit codes of `opa test`. A test
-compares the two on 26 directories of policies. The bundles `http-api` and `expenses` of the
+compares the two on 26 directories of policies. The bundles `default`, `expenses` and `orders` of the
 [demo](demo/README.md) have tests.
 
 ## No limits from the stack
