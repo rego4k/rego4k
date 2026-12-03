@@ -203,6 +203,22 @@ The same policy in production gets an HTTP client, with its own filters for time
 A bundle written by rego4k always has the same bytes. `Bundle.hash` can leave out the revision, so that a deployment
 changes only when the behaviour can change.
 
+### Rego tests in the build of the application
+
+Teams write Rego tests for their policies: rules whose names start with `test_`. `opa test` runs them. rego4k runs the
+same tests without the `opa` binary, with the same outcomes and the same text (see
+[`rego4k-testing-core`](modules/testing/core/README.md)). With [`rego4k-testing-junit`](modules/testing/junit/README.md),
+each Rego test is a JUnit test, so Gradle and the IDE show it next to the Kotlin tests:
+
+```kotlin
+@TestFactory
+fun policies() = RegoTests.junit(Rego(Builtins.stdlib), File("policies"))
+```
+
+`just test-rego <path>` runs the tests on the command line, with the text and the exit codes of `opa test`. A test
+compares the two on 26 directories of policies. The bundles `http-api` and `expenses` of the
+[demo](modules/server/demo/README.md) have tests.
+
 ### No limits from the stack
 
 A long body, a deep rule chain or a deep document does not overflow the stack, and rego4k has no limit on the depth of
@@ -231,6 +247,9 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`modules/signing/signer`](modules/signing/signer/README.md) | `rego4k-signing-signer` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by a new evaluation. |
 | [`modules/server/core`](modules/server/core/README.md) | `rego4k-server-core` | The base of the decision server on http4k: `DecisionServer` and its modules, the hosted bundles, and the plumbing of OPA's REST API. See [`modules/server`](modules/server/README.md). |
 | [`modules/server/policies`](modules/server/policies/README.md) | `rego4k-server-policies` | OPA's Data API, Query API and health check for the bundles of the server. |
+| [`modules/testing/core`](modules/testing/core/README.md) | `rego4k-testing-core` | The Rego tests of policies, as `opa test` runs them: `TestRunner`, the results of the tests and test cases, and the text of `opa test` (`PrettyReport`). |
+| [`modules/testing/junit`](modules/testing/junit/README.md) | `rego4k-testing-junit` | `RegoTests.junit`: the Rego tests as JUnit 5 dynamic tests, with the file and the line of each test rule. |
+| [`modules/testing/command-line`](modules/testing/command-line/README.md) | `rego4k-testing-command-line` | `rego4k-test` (`just test-rego`): `opa test` with rego4k and OPA's builtins, with its text and exit codes. |
 | [`modules/formatter`](modules/formatter/README.md) | `rego4k-formatter` | A formatter for Rego v1 modules. Its output is the output of `opa fmt` of OPA 1.23.0, byte for byte. |
 | [`modules/server/lsp`](modules/server/lsp/README.md) | `rego4k-server-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover, the outline and formatting. |
 | [`modules/server/debugger`](modules/server/debugger/README.md) | `rego4k-server-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :server-debugger:run`. It can also run on the decision server, below a path such as `/debugger`, behind its authentication filter, with the bundles of the server. |
@@ -769,6 +788,7 @@ just demo              # the demo server with 5 policies and their examples: htt
 just demo-debugger     # the debugger with its example policy, in your browser
 just server ./bundle   # the default server on a bundle, without signed decisions
 just lsp               # install the language server, and print the path of its start script
+just test-rego ./policies  # the Rego tests of the policies, as `opa test ./policies` runs them
 just check             # ./gradlew check
 just fuzz              # the fuzz gate; it downloads opa if .bench-tools has none
 just bench             # the benchmark
@@ -901,6 +921,24 @@ compiled terms. A cached read of the same rule, and every other set, iterates in
 iterates a set in the order of values. The solutions are the same. Only the order of errors can differ, for example
 which of two operand errors comes first in strict mode. To copy OPA, a set value would need a second order that each
 cache and builtin removes.
+
+### `opa test`
+
+`rego4k-test` and `TestRunner` give the outcomes and the text of `opa test`, with some differences: the order of the
+tests, no traceback after an error, and no time limit. The [README of `rego4k-testing-core`](modules/testing/core/README.md#differences-from-opa-test)
+lists them, with the flags that are not supported, for example `--coverage` and `--bench`.
+
+### The conflict errors
+
+OPA 1.23.0 lists the conflicting values of a conflict, with the location of each rule:
+
+```text
+eval_conflict_error: rule data.p.x produced conflicting values:
+  1 at policy.rego:3
+  2 at policy.rego:4
+```
+
+rego4k gives the first line, without the `:` and the list. The conformance suite compares only the start of the message.
 
 ### The trace and the explanations
 

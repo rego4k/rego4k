@@ -108,7 +108,7 @@ change, without the caches. The load average was 9 to 34, because other agents u
 
 ## Commands
 The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-debugger`, `just server
-<bundle> [port]`, `just lsp`, `just check`, `just fuzz`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
+<bundle> [port]`, `just lsp`, `just test-rego <path>`, `just check`, `just fuzz`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
 They need no `OPA_BIN`: `just fuzz` runs `fetchOpa`, which downloads opa for the platform into `.bench-tools`. The user
 runs them on the Mac host, so a recipe must not use a path of the devcontainer. `just lsp` finds the start script in
 the build directory of the devcontainer if `DEVCONTAINER` is `true`.
@@ -440,6 +440,26 @@ The modules are:
 - `verification/capabilities`: the contract tests of the capabilities. One suite of cases for each capability runs
   against the command line, `OpaServer` against `opa run --server`, `OpaServer` against rego4k's server, and the
   embedded `Toolchain`. A case names each engine that differs, with the reason. See its README for the differences.
+- `modules/testing` (see its README): the Rego tests of policies, as `opa test` of OPA 1.23.0 runs them.
+  - `modules/testing/core` (`rego4k-testing-core`): `TestRunner(rego, filter, strictBuiltinErrors, traced)` gives a
+    `TestResult` for each test rule. `PrettyReport` gives the text of `opa test` and `opa test -v`. `PolicyFiles` reads
+    the files of `opa test <path>` (each `.json` and `.yaml` file is data at the path of its directory) and of
+    `opa test --bundle <path>`. Its README lists the behaviour of `opa test` and the differences.
+  - The runner parses the modules, and `TestRules` does the two rewrites of OPA's runner: a second rule of a test gets
+    the name `test_x#01`, and a test rule with a var in its ref head gets a call of `internal.test_case`. The trace
+    event `TestCase` of that builtin gives the test cases that the rule reached.
+  - The query of a test is `data.<pkg>.<test> = $_output`. The runner makes the `CompiledQuery` with `$_output` as its
+    result var, because the compiler leaves `$` vars out of the results. The trace shows `$_output` as `_`, as OPA's
+    trace shows its capture var.
+  - The text copies a quirk of OPA's `indentingWriter`: it indents at the start of each write. Thus each line of a trace
+    in `opa test -v` has two spaces after the location column and two spaces at its end (`PrettyTrace.rows`).
+  - `modules/testing/junit` (`rego4k-testing-junit`): `RegoTests.junit` gives JUnit 5 dynamic nodes, with the URI and
+    the line of each rule. `DemoBundlesTest` in the demo uses it.
+  - `modules/testing/command-line` (`rego4k-testing-command-line`): `rego4k-test`, with OPA's builtins.
+    `ComparisonWithOpaTest` runs `opa test` and `TestCommand` on each line of `commands.txt` (45 lines, 26 directories),
+    and compares the exit codes, the errors and the text. It needs `OPA_BIN` or `.bench-tools/opa`.
+  - Not done: the traceback of an error, the list of the values of a conflict (an evaluator change), `--coverage`,
+    `--bench`, `--format json`, `--var-values`, time limits, and more than one bundle.
 - `modules/formatter` (`rego4k-formatter`): `Formatter.format(source)`, a port of OPA's `v1/format/format.go`. See its README.
   - The output is the output of `opa fmt` of OPA 1.23.0, byte for byte. `OpaFormatTest` compares the two on the modules
     of the conformance suite and on a mutation of the layout of each module. It needs `OPA_BIN` or `.bench-tools/opa`.
