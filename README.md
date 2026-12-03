@@ -123,8 +123,37 @@ so that you know that you depend on it. rego4k is hackable. We want to provide y
 
 ### Tree shaking
 
-`Bundle.shake` keeps only the rules that an entrypoint can reach, and lists the builtins that they call. Then an
-engine gets only those builtins. See [`rego4k-bundles-core`](modules/bundles/core/README.md).
+Teams share Rego. A `lib` directory with the rules for roles, change windows and requests goes into the bundle of
+each service. The `authz/allow` decision of one service can use 10% of those rules, but the other 90% are in its
+bundle too. A reader of the policy must find out which rules the decision can reach, and a review or an audit must
+read all of them.
+
+`Bundle.shake` does that work. It follows the references from each entrypoint, and it makes a bundle with only the
+rules and the data that the entrypoints can reach:
+
+```rego
+# lib/roles.rego                                # The shaken bundle keeps this file without `can_audit`:
+package lib.roles
+
+is_admin(user) if user in data.roles.admins     # reachable: authz.allow calls it
+can_audit(user) if user in data.roles.auditors  # not reachable
+```
+
+```kotlin
+val shaken = bundle.shake(rego, "authz/allow")
+```
+
+The shaken bundle also keeps its hash stable. Many systems decide from the hash of a bundle that a policy changed:
+to start a deployment, to clear a cache of decisions, or to record which policy made a signed decision. If each
+bundle holds the whole `lib` directory, a change to any shared rule changes the hash of each bundle, also when no
+entrypoint of the bundle reads that rule. A shaken bundle keeps only the source text of the reachable rules. Thus a
+change to an unreachable rule does not change its bytes or its hash, and the hash changes only when the behaviour
+of an entrypoint can change. The `.manifest` and the wasm modules stay as they are, so a change to them still
+changes the hash.
+
+`Bundle.shake` also lists the builtins that the kept rules call. Give an engine only those builtins, and the policy
+cannot call a builtin that its entrypoints do not use, for example `http.send`. See
+[`rego4k-bundles-core`](modules/bundles/core/README.md).
 
 ### A choice of deterministic policies
 
