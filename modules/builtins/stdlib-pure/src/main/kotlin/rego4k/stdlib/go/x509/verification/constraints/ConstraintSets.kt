@@ -3,9 +3,10 @@ package rego4k.stdlib.go.x509.verification.constraints
 import rego4k.stdlib.go.x509.certificates.IpNet
 import rego4k.stdlib.go.x509.certificates.Mailbox
 import rego4k.stdlib.go.x509.certificates.parseRfc2821Mailbox
+import rego4k.optins.Rego4kVolatile
 
 /** A set of constraints of one kind of name. */
-internal fun interface Constraints<V> {
+@Rego4kVolatile fun interface Constraints<V> {
     /** True if a constraint of the set matches the [name]. */
     fun matches(name: V): Boolean
 }
@@ -46,7 +47,7 @@ private fun IpNet.contains(address: ByteArray): Boolean =
     address.size == ip.size && address.indices.all { i -> ip[i].toInt() and mask[i].toInt() == address[i].toInt() and mask[i].toInt() }
 
 /** crypto/x509's `newIPNetConstraints`: a sorted set of the IPv4 networks, and one of the IPv6 networks. */
-internal fun ipConstraints(networks: List<IpNet>): Constraints<ByteArray>? {
+@Rego4kVolatile fun ipConstraints(networks: List<IpNet>): Constraints<ByteArray>? {
     if (networks.isEmpty()) return null
     fun set(networks: List<IpNet>) = networks.takeIf { it.isNotEmpty() }?.let { list ->
         SortedConstraints(list, { a, b -> compareBytes(a.ip, b.ip).takeIf { it != 0 } ?: compareBytes(a.mask, b.mask) }) { a, b ->
@@ -92,7 +93,7 @@ private fun trimFirstLabel(name: String): String = name.indexOf('.').let { if (i
  * crypto/x509's `newDNSConstraints`. An empty constraint matches all names. An excluded constraint also matches a
  * wildcard name that has the parent domain of the constraint.
  */
-internal fun dnsConstraints(constraints: List<String>, permitted: Boolean): Constraints<String>? {
+@Rego4kVolatile fun dnsConstraints(constraints: List<String>, permitted: Boolean): Constraints<String>? {
     if (constraints.isEmpty()) return null
     if (constraints.any { it.isEmpty() }) return Constraints { true }
     val set = SortedConstraints(constraints, ::dnsCompare, ::dnsHasSuffix)
@@ -103,7 +104,7 @@ internal fun dnsConstraints(constraints: List<String>, permitted: Boolean): Cons
 }
 
 /** crypto/x509's `newEmailConstraints`: a constraint with `@` is one mailbox, else it is a domain. */
-internal fun emailConstraints(constraints: List<String>, permitted: Boolean): Constraints<Mailbox>? {
+@Rego4kVolatile fun emailConstraints(constraints: List<String>, permitted: Boolean): Constraints<Mailbox>? {
     if (constraints.isEmpty()) return null
     val (mailboxes, domains) = constraints.partition { '@' in it }
     val fullEmails = mailboxes.mapNotNull { parseRfc2821Mailbox(it) }.map { it.local to it.domain.lowercase() }.toSet()

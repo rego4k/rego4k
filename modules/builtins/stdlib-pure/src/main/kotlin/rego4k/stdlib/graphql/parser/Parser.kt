@@ -10,12 +10,13 @@ import rego4k.stdlib.graphql.ast.ValueKind
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.errors.GraphQLException
 import rego4k.stdlib.graphql.parser.TokenKind as K
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The parser of gqlparser: the parts that query documents and schema documents share.
  * `QueryParser.kt` and `SchemaParser.kt` hold the documents. The parser throws a [GraphQLException] at the first error.
  */
-internal class Parser(source: Source) {
+@Rego4kVolatile class Parser(source: Source) {
     private val lexer = Lexer(source)
     private var peeked: Token? = null
 

@@ -11,9 +11,10 @@ import rego4k.stdlib.graphql.ast.VariableDefinition
 import rego4k.values.Bool
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /** The AST object of a query document. */
-internal fun QueryDocument.toObject(): Value = obj(
+@Rego4kVolatile fun QueryDocument.toObject(): Value = obj(
     "Operations" to arr(operations) { op ->
         obj("Description" to Str(op.description), "Operation" to Str(op.operation), "Name" to Str(op.name),
             "VariableDefinitions" to variableDefinitions(op.variableDefinitions), "Directives" to directives(op.directives),
@@ -43,7 +44,7 @@ private fun selections(selectionSet: List<Selection>): Value? = arr(selectionSet
  * The query document of an AST object, as Go's `json.Unmarshal` of gqlparser gives it. As in gqlparser, each selection
  * becomes a field, and the operations and the fragment definitions lose their descriptions. The nodes have no positions.
  */
-internal fun Value.toQueryDocument(): QueryDocument = QueryDocument(
+@Rego4kVolatile fun Value.toQueryDocument(): QueryDocument = QueryDocument(
     list("Operations").map {
         OperationDefinition("", it.str("Operation"), it.str("Name"), it.toVariableDefinitions("VariableDefinitions"),
             it.toDirectives("Directives"), it.toSelections())

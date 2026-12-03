@@ -5,11 +5,13 @@ import rego4k.encodings.JsonWriter
 import rego4k.values.*
 import rego4k.yaml.golang.GoValue
 import rego4k.yaml.scalars.resolve
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The YAML text of [value], as OPA's `yaml.marshal` writes it. OPA writes the value as JSON text, decodes the text
  * with go-yaml, and encodes the result with go-yaml.
  */
+@OptIn(Rego4kVolatile::class)
 fun marshal(value: Value): String = Emitter().document(JsonText().decode(value))
 
 /**

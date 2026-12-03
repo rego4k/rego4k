@@ -4,6 +4,7 @@ import java.math.BigInteger
 import java.time.Instant
 import java.time.ZonedDateTime
 import rego4k.values.Num
+import rego4k.optins.Rego4kVolatile
 
 // Go's `Time.AddDate`, with the date arithmetic of Go's `time` package.
 
@@ -11,7 +12,7 @@ import rego4k.values.Num
  * Go's `t.AddDate(years, months, days)`, in Unix nanoseconds. Go's `time.Date` uses `int` arithmetic of 64 bits,
  * which wraps around on overflow. Thus a very large operand can give a time in the valid range, as in OPA.
  */
-internal fun addDate(t: ZonedDateTime, years: Long, months: Long, days: Long): Num {
+@Rego4kVolatile fun addDate(t: ZonedDateTime, years: Long, months: Long, days: Long): Num {
     // Go's `norm`: the month overflows into the year.
     var year = t.year + years
     var month = t.monthValue + months - 1

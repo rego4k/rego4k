@@ -1,6 +1,7 @@
 package rego4k.stdlib.go.x509.verification
 
 import rego4k.stdlib.go.x509.certificates.Certificate
+import rego4k.optins.Rego4kVolatile
 
 // crypto/x509's check of the certificate policies (RFC 9618, a policy graph). A policy is the text of the DER of its OID.
 
@@ -82,7 +83,7 @@ private class PolicyGraph {
  * crypto/x509's `policiesValid` with the options of OPA: the user policy set is `anyPolicy`, and the options do not
  * inhibit `anyPolicy` or policy mappings, and do not require an explicit policy. The [chain] has the leaf first.
  */
-internal fun policiesValid(chain: List<Certificate>): Boolean {
+@Rego4kVolatile fun policiesValid(chain: List<Certificate>): Boolean {
     if (chain.size == 1) return true
     val n = chain.size - 1
     var graph: PolicyGraph? = PolicyGraph()

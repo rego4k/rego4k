@@ -8,15 +8,16 @@ import rego4k.stdlib.go.time.namedLayouts
 import rego4k.stdlib.go.time.parseDuration
 import rego4k.stdlib.go.time.unixNano
 import rego4k.stdlib.go.zoneinfo.FixedTimeZones
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The `time.*` builtins that do not read the [Clock]. They use the ports of Go's `time` package in `go/time`. The builtins that read
  * the clock are in [clockBuiltins].
  * This object also has `test.sleep`. OPA uses it in its tests, and its documentation does not show it.
  */
-internal object Time {
+object Time {
     /** The builtins that read the [Clock]: `time.now_ns`, and the builtins that read a zone ([zonedTimeBuiltins]). */
-    fun <B : Builtin> clockBuiltins(builtin: ClockBuiltin<B>): List<B> =
+    @Rego4kVolatile fun <B : Builtin> clockBuiltins(builtin: ClockBuiltin<B>): List<B> =
         listOf(builtin("time.now_ns", Type.function(result = "now" to ScalarType.NUMBER), "Returns the current time since epoch in nanoseconds.") { clock, _ -> Num(unixNano(clock.now())) }) +
             zonedTimeBuiltins(builtin)
 

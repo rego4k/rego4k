@@ -3,6 +3,7 @@ package rego4k.stdlib.objects
 import rego4k.stdlib.objects.JsonSchema.SchemaError
 import rego4k.values.*
 import java.net.URLDecoder
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The checks that gojsonschema makes when it compiles the schema [root] (`parseSchema` in `schema.go`), with its
@@ -13,7 +14,7 @@ import java.net.URLDecoder
  * random order of a Go map. Thus if two entries are not valid, its error can change from run to run. This parser
  * examines the entries in the order of their keys.
  */
-internal class JsonSchemaParser(private val root: Value, private val isValidRegex: (String) -> Boolean) {
+@Rego4kVolatile class JsonSchemaParser(private val root: Value, private val isValidRegex: (String) -> Boolean) {
     /** The `$ref` values that the parser examined. As in gojsonschema, it examines the target of a `$ref` one time. */
     private val parsedRefs = HashSet<String>()
 
@@ -197,7 +198,7 @@ internal class JsonSchemaParser(private val root: Value, private val isValidRege
  * - A fragment that starts with `/` is a JSON pointer, with gojsonpointer's errors. Another fragment names [root].
  * - A ref without a scheme and with a path must be canonical. rego4k does not load a schema from the network.
  */
-internal fun resolveRef(root: Value, ref: String): Value {
+@Rego4kVolatile fun resolveRef(root: Value, ref: String): Value {
     if (!ref.startsWith("#") && ref.isNotEmpty()) {
         if ("://" in ref) throw SchemaError("unsupported \$ref $ref")
         throw SchemaError("Reference /${ref.removePrefix("/")} must be canonical")

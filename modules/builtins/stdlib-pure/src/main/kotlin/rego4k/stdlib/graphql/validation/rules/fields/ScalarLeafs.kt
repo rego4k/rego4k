@@ -2,9 +2,10 @@ package rego4k.stdlib.graphql.validation.rules.fields
 
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.validation.Rule
+import rego4k.optins.Rego4kVolatile
 
 /** A field of a scalar or an enum type must not have a selection set. A field of a different type must have one. */
-internal val ScalarLeafs = Rule("ScalarLeafs") { events, report ->
+@Rego4kVolatile val ScalarLeafs = Rule("ScalarLeafs") { events, report ->
     events.field.add { walker, field ->
         val def = field.definition ?: return@add
         val fieldType = walker.schema.types[def.type.name] ?: return@add

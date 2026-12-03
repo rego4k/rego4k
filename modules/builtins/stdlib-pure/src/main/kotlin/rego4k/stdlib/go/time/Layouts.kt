@@ -1,9 +1,11 @@
 package rego4k.stdlib.go.time
 
+import rego4k.optins.Rego4kVolatile
+
 // The layouts of Go's `time` package ("2006-01-02T15:04:05Z07:00"): their names and their parts.
 
 /** The layout names that OPA accepts (`acceptedTimeFormats`). OPA does not know other names of Go, for example `Kitchen`. */
-internal val namedLayouts = mapOf(
+@Rego4kVolatile val namedLayouts = mapOf(
     "ANSIC" to "Mon Jan _2 15:04:05 2006",
     "UnixDate" to "Mon Jan _2 15:04:05 MST 2006",
     "RubyDate" to "Mon Jan 02 15:04:05 -0700 2006",
@@ -16,18 +18,18 @@ internal val namedLayouts = mapOf(
     "RFC3339Nano" to "2006-01-02T15:04:05.999999999Z07:00",
 )
 
-internal val longMonths = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
-internal val longDays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+@Rego4kVolatile val longMonths = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+@Rego4kVolatile val longDays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 
 /** A part of a layout: literal text, or a std element such as "2006" (Go's `nextStdChunk`). */
-internal sealed interface Chunk
-internal data class Lit(val s: String) : Chunk
-internal data class Std(val code: String, val digits: Int = 0, val separator: Char = '.') : Chunk // digits and separator for fractional seconds
+@Rego4kVolatile sealed interface Chunk
+@Rego4kVolatile data class Lit(val s: String) : Chunk
+@Rego4kVolatile data class Std(val code: String, val digits: Int = 0, val separator: Char = '.') : Chunk // digits and separator for fractional seconds
 
 private val numericZones = listOf("-070000", "-07:00:00", "-0700", "-07:00", "-07", "Z070000", "Z07:00:00", "Z0700", "Z07:00", "Z07")
 
 /** Go's `nextStdChunk`: the literal prefix, the first std element (or null) and the rest of the layout. */
-internal fun nextStdChunk(layout: String): Triple<String, Std?, String> {
+@Rego4kVolatile fun nextStdChunk(layout: String): Triple<String, Std?, String> {
     fun at(i: Int, s: String) = layout.startsWith(s, i)
     fun startsWithLowerCase(i: Int) = i < layout.length && layout[i] in 'a'..'z'
     for (i in layout.indices) {
@@ -71,7 +73,7 @@ internal fun nextStdChunk(layout: String): Triple<String, Std?, String> {
     return Triple(layout, null, "")
 }
 
-internal fun chunks(layout: String): List<Chunk> {
+@Rego4kVolatile fun chunks(layout: String): List<Chunk> {
     val out = ArrayList<Chunk>()
     var rest = layout
     while (rest.isNotEmpty()) {
@@ -85,5 +87,5 @@ internal fun chunks(layout: String): List<Chunk> {
 }
 
 /** The text of a std element in its layout, for an error message. A fraction has its separator and digits. */
-internal fun layoutText(std: Std): String =
+@Rego4kVolatile fun layoutText(std: Std): String =
     if (std.code.startsWith("frac")) std.separator + (if (std.code == "frac0") "0" else "9").repeat(std.digits) else std.code

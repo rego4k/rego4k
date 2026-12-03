@@ -11,16 +11,17 @@ import rego4k.stdlib.go.net.parseAddrWithoutZone
 import rego4k.stdlib.go.net.parseIp
 import rego4k.stdlib.go.net.to4
 import rego4k.stdlib.go.net.v4InV6Prefix
+import rego4k.optins.Rego4kVolatile
 
 /**
  * IP address and CIDR builtins, ports of `cidr.go` in OPA with the semantics of Go's `net` package. As in Go, an IP
  * address has 4 or 16 bytes, and an IPv4-mapped IPv6 address (`::ffff:10.0.0.1`) is the same as its IPv4 address.
  * Literals do not cause DNS lookups.
  */
-internal object Net {
+object Net {
 
     /** Go's `net.IPNet`: an IP address and a mask. Their lengths can differ, as in the networks of `net.cidr_merge`. */
-    class IpNet(val ip: ByteArray, val mask: ByteArray)
+    @Rego4kVolatile class IpNet(val ip: ByteArray, val mask: ByteArray)
 
     private fun prefixMask(ones: Int, bytes: Int) = ByteArray(bytes) { i -> (0xff00 shr minOf(8, maxOf(0, ones - 8 * i))).toByte() }
 

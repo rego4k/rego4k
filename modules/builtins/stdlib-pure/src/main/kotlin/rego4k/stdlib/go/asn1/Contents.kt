@@ -1,9 +1,10 @@
 package rego4k.stdlib.go.asn1
 
 import java.math.BigInteger
+import rego4k.optins.Rego4kVolatile
 
 /** An error of Go's encoding/asn1: a `SyntaxError` or a `StructuralError`, with the message of Go. */
-internal class Asn1Error(message: String) : Exception(message) {
+@Rego4kVolatile class Asn1Error(message: String) : Exception(message) {
     companion object {
         fun syntax(message: String) = Asn1Error("asn1: syntax error: $message")
         fun structural(message: String) = Asn1Error("asn1: structure error: $message")
@@ -11,10 +12,10 @@ internal class Asn1Error(message: String) : Exception(message) {
 }
 
 /** The result of [f], or null for an [Asn1Error]. cryptobyte has the same rules as encoding/asn1, but no messages. */
-internal inline fun <T> orNull(f: () -> T): T? = try { f() } catch (_: Asn1Error) { null }
+@Rego4kVolatile inline fun <T> orNull(f: () -> T): T? = try { f() } catch (_: Asn1Error) { null }
 
 /** The content of an INTEGER, as encoding/asn1's `parseBigInt`. The encoding must be minimal. */
-internal fun parseInteger(content: ByteArray): BigInteger {
+@Rego4kVolatile fun parseInteger(content: ByteArray): BigInteger {
     if (content.isEmpty()) throw Asn1Error.structural("empty integer")
     if (content.size > 1) {
         val first = content[0].toInt() and 0xff
@@ -25,13 +26,13 @@ internal fun parseInteger(content: ByteArray): BigInteger {
 }
 
 /** The content of an INTEGER that fits in an int64, as encoding/asn1's `parseInt64`. */
-internal fun parseInt64(content: ByteArray): Long {
+@Rego4kVolatile fun parseInt64(content: ByteArray): Long {
     if (content.size > 8) throw Asn1Error.structural("integer too large")
     return parseInteger(content).toLong()
 }
 
 /** The content of a BOOLEAN: one byte, 0x00 or 0xff. */
-internal fun parseBoolean(content: ByteArray): Boolean = when {
+@Rego4kVolatile fun parseBoolean(content: ByteArray): Boolean = when {
     content.size != 1 -> throw Asn1Error.syntax("invalid boolean")
     content[0].toInt() == 0 -> false
     content[0].toInt() == -1 -> true
@@ -39,7 +40,7 @@ internal fun parseBoolean(content: ByteArray): Boolean = when {
 }
 
 /** The content of an OBJECT IDENTIFIER. Each component is minimal and smaller than 2^31. */
-internal fun parseOid(content: ByteArray): List<Int> {
+@Rego4kVolatile fun parseOid(content: ByteArray): List<Int> {
     if (content.isEmpty()) throw Asn1Error.syntax("zero length OBJECT IDENTIFIER")
     val values = ArrayList<Int>()
     var value = 0L
@@ -63,7 +64,7 @@ internal fun parseOid(content: ByteArray): List<Int> {
 }
 
 /** A BIT STRING, as Go's `asn1.BitString`. */
-internal class BitString(val bytes: ByteArray, val bitLength: Int) {
+@Rego4kVolatile class BitString(val bytes: ByteArray, val bitLength: Int) {
     /** Go's `RightAlign`: the bytes with the padding bits at the start instead of the end. */
     fun rightAlign(): ByteArray {
         val shift = 8 - bitLength % 8
@@ -77,7 +78,7 @@ internal class BitString(val bytes: ByteArray, val bitLength: Int) {
 }
 
 /** The content of a BIT STRING: the number of padding bits (0 to 7), then the bytes. The padding bits are zero. */
-internal fun parseBitString(content: ByteArray): BitString {
+@Rego4kVolatile fun parseBitString(content: ByteArray): BitString {
     if (content.isEmpty()) throw Asn1Error.syntax("zero length BIT STRING")
     val padding = content[0].toInt() and 0xff
     if (padding > 7 || content.size == 1 && padding > 0 || content[content.size - 1].toInt() and ((1 shl padding) - 1) != 0) {

@@ -6,7 +6,7 @@ import rego4k.builtins.*
 import rego4k.values.*
 
 /** The array builtins: `array.concat`, `array.slice`, `array.reverse` and `array.flatten`. */
-internal object Arrays {
+object Arrays {
     val all = listOf(
         Builtin.Pure("array.concat", Type.function("x" to Type.arrayOf(Type.ANY), "y" to Type.arrayOf(Type.ANY), result = "z" to Type.arrayOf(Type.ANY)), description = "Concatenates two arrays.") { args -> Arr(args.arr(0).items + args.arr(1).items) },
         Builtin.Pure("array.slice", Type.function("arr" to Type.arrayOf(Type.ANY), "start" to ScalarType.NUMBER, "stop" to ScalarType.NUMBER, result = "slice" to Type.arrayOf(Type.ANY)), description = "Returns a slice of a given array. If `start` is greater or equal than `stop`, `slice` is `[]`.") { args ->

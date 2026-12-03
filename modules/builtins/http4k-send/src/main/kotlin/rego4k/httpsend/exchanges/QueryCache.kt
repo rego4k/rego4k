@@ -2,12 +2,13 @@ package rego4k.httpsend.exchanges
 
 import rego4k.builtins.contexts.BuiltinContext
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The cache of `http.send` for one query, as OPA's `httpSendCache`. An identical request in the same query gives the
  * same response or the same error, and the handler does not get it again. The cache is in [BuiltinContext.memo].
  */
-internal class QueryCache(private val context: BuiltinContext, request: Obj) {
+@Rego4kVolatile class QueryCache(private val context: BuiltinContext, request: Obj) {
     private val memoKey = "http.send" to key(request)
 
     /** The cached response, or null if the cache has no outcome for the request. Throws the cached [SendError]. */

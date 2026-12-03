@@ -9,9 +9,10 @@ import rego4k.stdlib.graphql.ast.SchemaDocument
 import rego4k.values.Bool
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /** The AST object of a schema document. */
-internal fun SchemaDocument.toObject(): Value = obj(
+@Rego4kVolatile fun SchemaDocument.toObject(): Value = obj(
     "Schema" to schemaDefinitions(schema), "SchemaExtension" to schemaDefinitions(schemaExtension),
     "Directives" to directiveDefinitions(directives), "DirectiveExtensions" to directiveDefinitions(directiveExtensions),
     "Definitions" to arr(definitions) { definition(it) }, "Extensions" to arr(extensions) { definition(it) },
@@ -35,7 +36,7 @@ private fun schemaDefinitions(x: List<SchemaDefinition>) = arr(x) {
 }
 
 /** The schema document of an AST object. The nodes have no positions. */
-internal fun Value.toSchemaDocument(): SchemaDocument = SchemaDocument(
+@Rego4kVolatile fun Value.toSchemaDocument(): SchemaDocument = SchemaDocument(
     toSchemaDefinitions("Schema"), toSchemaDefinitions("SchemaExtension"), toDirectiveDefinitions("Directives"),
     toDirectiveDefinitions("DirectiveExtensions"), list("Definitions").map { it.toDefinition() }, list("Extensions").map { it.toDefinition() },
 )

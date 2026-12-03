@@ -6,6 +6,7 @@ import rego4k.stdlib.go.asn1.orNull
 import rego4k.stdlib.go.asn1.parseInteger
 import rego4k.stdlib.go.x509.PublicKey
 import java.math.BigInteger
+import rego4k.optins.Rego4kVolatile
 
 /** A point of a curve in affine coordinates. Null is the point at infinity. */
 private class Point(val x: BigInteger, val y: BigInteger)
@@ -51,7 +52,7 @@ private class CurveArithmetic(val p: BigInteger) {
  * crypto/ecdsa's `VerifyASN1`: true if [signature] is the DER of a valid signature (r, s) of the [digest] by the [key].
  * The JDK does not know P-224, so this function computes the signature check (FIPS 186-4, Section 6.4) itself.
  */
-internal fun ecdsaVerify(key: PublicKey.Ecdsa, digest: ByteArray, signature: ByteArray): Boolean {
+@Rego4kVolatile fun ecdsaVerify(key: PublicKey.Ecdsa, digest: ByteArray, signature: ByteArray): Boolean {
     val (r, s) = signatureIntegers(signature) ?: return false
     val parameters = key.curve.parameters
     val n = parameters.order

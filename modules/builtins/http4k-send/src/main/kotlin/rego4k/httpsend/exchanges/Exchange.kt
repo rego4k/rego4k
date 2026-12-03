@@ -11,6 +11,7 @@ import rego4k.stdlib.http.RequestUrl
 import rego4k.values.*
 import java.net.URI
 import java.net.URISyntaxException
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Sends [outgoing] to the handler, as OPA's `executeHTTPRequest` and Go's `http.Client` do, and gives the last response.
@@ -23,7 +24,7 @@ import java.net.URISyntaxException
  *   OPA has no limit, so it follows a loop of redirects until the time-out. The builtin stops at the 10th
  *   redirect, with the message of Go's usual limit.
  */
-internal fun HttpHandler.exchange(outgoing: OutgoingRequest, obj: Obj): Response {
+@Rego4kVolatile fun HttpHandler.exchange(outgoing: OutgoingRequest, obj: Obj): Response {
     val retries = maxRetryAttempts(obj)
     var failures = 0L
     while (true) {

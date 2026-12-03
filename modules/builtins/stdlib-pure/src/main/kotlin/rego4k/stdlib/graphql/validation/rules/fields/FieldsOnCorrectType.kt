@@ -6,12 +6,13 @@ import rego4k.stdlib.graphql.schema.Schema
 import rego4k.stdlib.graphql.validation.Rule
 import rego4k.stdlib.graphql.validation.quotedOrList
 import rego4k.stdlib.graphql.validation.suggestionList
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A field must exist on its type. The message suggests inline fragments on the types that have the field,
  * or else the fields with a similar name.
  */
-internal val FieldsOnCorrectType = Rule("FieldsOnCorrectType") { events, report ->
+@Rego4kVolatile val FieldsOnCorrectType = Rule("FieldsOnCorrectType") { events, report ->
     events.field.add { walker, field ->
         val parent = field.objectDefinition
         if (parent == null || field.definition != null) return@add

@@ -6,6 +6,7 @@ import rego4k.builtins.BuiltinException
 import rego4k.httpsend.go.GoError
 import rego4k.httpsend.go.GoStrconv
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /** The fields of a request object of `http.send`. */
 private val FIELDS = setOf(
@@ -26,7 +27,7 @@ private val FIELDS = setOf(
  *
  * If a step fails, the call raises the error, or with `raise_error: false` it gives the error as an object (see [SendError]).
  */
-internal fun BuiltinContext.send(handler: HttpHandler, request: Obj): Obj {
+@Rego4kVolatile fun BuiltinContext.send(handler: HttpHandler, request: Obj): Obj {
     val raiseError = when (val v = request["raise_error"]) {
         null -> true
         is Bool -> v.value

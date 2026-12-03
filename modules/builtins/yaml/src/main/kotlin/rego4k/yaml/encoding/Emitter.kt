@@ -4,6 +4,7 @@ import rego4k.yaml.golang.GoValue
 import rego4k.yaml.golang.formatFloat
 import rego4k.yaml.scalars.STR_TAG
 import rego4k.yaml.scalars.resolve
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Writes a [GoValue] as one YAML document, as go-yaml's encoder (a port of libyaml's emitter) does with an indent
@@ -16,7 +17,7 @@ import rego4k.yaml.scalars.resolve
  * The state is the state of libyaml's emitter: the column, the indent of the current collection, and two flags.
  * [whitespace] is true after a space or an indicator such as `- `. [indention] is true while a line has only spaces.
  */
-internal class Emitter {
+@Rego4kVolatile class Emitter {
     private val out = StringBuilder()
     private var column = 0
     private var whitespace = true

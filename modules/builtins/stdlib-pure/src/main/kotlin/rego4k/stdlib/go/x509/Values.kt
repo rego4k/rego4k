@@ -25,19 +25,20 @@ import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 import java.util.Base64
+import rego4k.optins.Rego4kVolatile
 
 /** An error of crypto/x509, with the message of Go. */
-internal class X509Error(message: String) : Exception(message)
+@Rego4kVolatile class X509Error(message: String) : Exception(message)
 
 // The JSON of Go's encoding/json for the values of crypto/x509: a []byte is base64, an OID is a list of numbers,
 // a time is RFC 3339 text, a BitString and a RawValue are objects.
 
 /** A list as JSON: null if it is empty, as Go's encoding/json writes a nil slice. */
-internal fun list(values: List<Value>): Value = if (values.isEmpty()) Null else Arr(values)
+@Rego4kVolatile fun list(values: List<Value>): Value = if (values.isEmpty()) Null else Arr(values)
 
-internal fun bytesValue(b: ByteArray): Value = Str(Base64.getEncoder().encodeToString(b))
+@Rego4kVolatile fun bytesValue(b: ByteArray): Value = Str(Base64.getEncoder().encodeToString(b))
 
-internal fun oidValue(oid: List<Int>): Value = Arr(oid.map { Num(it) })
+@Rego4kVolatile fun oidValue(oid: List<Int>): Value = Arr(oid.map { Num(it) })
 
 private fun BitString.toValue(): Value = Obj.of("Bytes" to bytesValue(bytes), "BitLength" to Num(bitLength))
 
@@ -47,7 +48,7 @@ private val stringTags = setOf(Tags.T61_STRING, Tags.PRINTABLE_STRING, Tags.UTF8
  * crypto/x509's `readASN1Any`: the next value of an attribute of a name, as cryptobyte reads it. An element of another tag,
  * also a compound element, becomes a `RawValue`. It throws an [X509Error] with the message of Go.
  */
-internal fun x509Value(der: DerReader): Value {
+@Rego4kVolatile fun x509Value(der: DerReader): Value {
     val element = der.readElement() ?: throw X509Error("invalid ASN.1 element")
     val content = element.content
     return when (element.tag) {
@@ -85,7 +86,7 @@ private fun x509String(tag: Int, value: ByteArray): String = when (tag) {
  * The value of an `any` field, as Go's encoding/asn1 reads it into an attribute of a certificate request.
  * A compound element and an element of another tag become null. It throws an [Asn1Error] if the element is not valid.
  */
-internal fun asn1Value(element: Element): Value {
+@Rego4kVolatile fun asn1Value(element: Element): Value {
     val content = element.content
     fun time(text: String?): Value = Str(text ?: throw Asn1Error.syntax("invalid time"))
     return when (element.tag) {

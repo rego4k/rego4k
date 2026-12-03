@@ -7,9 +7,10 @@ import rego4k.stdlib.graphql.ast.InlineFragment
 import rego4k.stdlib.graphql.ast.Selection
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.validation.Rule
+import rego4k.optins.Rego4kVolatile
 
 /** A subscription must select one top level field, and this field must not be an introspection field. */
-internal val SingleFieldSubscriptions = Rule("SingleFieldSubscriptions") { events, report ->
+@Rego4kVolatile val SingleFieldSubscriptions = Rule("SingleFieldSubscriptions") { events, report ->
     events.operation.add { walker, operation ->
         if (walker.schema.subscription == null || operation.operation != "subscription") return@add
         val fields = topFields(operation.selectionSet)

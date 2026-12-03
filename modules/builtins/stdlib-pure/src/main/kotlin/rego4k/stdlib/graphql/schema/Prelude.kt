@@ -5,6 +5,7 @@ import rego4k.stdlib.graphql.ast.SchemaDocument
 import rego4k.stdlib.graphql.ast.Source
 import rego4k.stdlib.graphql.ast.Type
 import rego4k.stdlib.graphql.parser.parseSchema
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The text of gqlparser's `prelude.graphql`: the types and the directives that each schema has. The positions of its nodes
@@ -266,13 +267,13 @@ enum __DirectiveLocation {
 }""".removePrefix("\n").replace("'''", "\"\"\"")
 
 /** The parsed prelude, as gqlparser's `validator.Prelude`. Its definitions are built-in. */
-internal val prelude: SchemaDocument by lazy { parseSchema(Source("prelude.graphql", preludeText, true)) }
+@Rego4kVolatile val prelude: SchemaDocument by lazy { parseSchema(Source("prelude.graphql", preludeText, true)) }
 
 /** The names of the directives of the prelude, as gqlparser's `isPreludeDirective`. */
-internal val preludeDirectiveNames: Set<String> by lazy { prelude.directives.map { it.name }.toSet() }
+@Rego4kVolatile val preludeDirectiveNames: Set<String> by lazy { prelude.directives.map { it.name }.toSet() }
 
 /** The fields `__schema` and `__type` that the query type gets, as gqlparser's `QueryIntrospectionFields`. */
-internal val queryIntrospectionFields = listOf(
+@Rego4kVolatile val queryIntrospectionFields = listOf(
     FieldDefinition("", "__schema", emptyList(), null, Type("__Schema", null, true), emptyList()),
     FieldDefinition("", "__type", listOf(FieldDefinition("", "name", emptyList(), null, Type("String", null, true), emptyList())), null,
         Type("__Type", null, false), emptyList()),

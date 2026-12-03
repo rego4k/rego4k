@@ -5,9 +5,10 @@ import rego4k.stdlib.graphql.ast.DirectiveDefinition
 import rego4k.stdlib.graphql.ast.DirectiveLocation
 import rego4k.stdlib.graphql.ast.ValueKind
 import rego4k.stdlib.graphql.schema.Schema
+import rego4k.optins.Rego4kVolatile
 
 /** gqlparser's `validateDirectiveDefinitions`: each directive definition, in the order of the names. */
-internal fun validateDirectiveDefinitions(schema: Schema) {
+@Rego4kVolatile fun validateDirectiveDefinitions(schema: Schema) {
     for (name in sorted(schema.directives.keys)) validateDirective(schema, schema.directives.getValue(name))
 }
 
@@ -25,7 +26,7 @@ private fun validateDirective(schema: Schema, def: DirectiveDefinition) {
  * The [currentDirective] is the directive definition that holds the [dirs], if any. If [singleLocation] is true, the [dirs]
  * come from one place in the text, so a directive that is not repeatable can occur only once.
  */
-internal fun validateDirectives(
+@Rego4kVolatile fun validateDirectives(
     directives: Map<String, DirectiveDefinition>, dirs: List<Directive>, location: String, currentDirective: DirectiveDefinition?,
     singleLocation: Boolean,
 ) {

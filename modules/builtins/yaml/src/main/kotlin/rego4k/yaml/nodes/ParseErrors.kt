@@ -5,12 +5,13 @@ import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException
 import org.snakeyaml.engine.v2.exceptions.ParserException
 import rego4k.builtins.BuiltinException
 import kotlin.jvm.optionals.getOrNull
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The error of go-yaml for the snakeyaml error [e]. snakeyaml and libyaml (the C library that go-yaml ports) both
  * come from PyYAML, so they find the same problems, but they say them in other words.
  */
-internal fun parseError(e: MarkedYamlEngineException): BuiltinException {
+@Rego4kVolatile fun parseError(e: MarkedYamlEngineException): BuiltinException {
     val problem = e.problem ?: ""
     val libyamlProblem = when {
         problem.startsWith("expected <block end>") ->
@@ -28,7 +29,7 @@ internal fun parseError(e: MarkedYamlEngineException): BuiltinException {
  * or if it is the first line, the line of the problem. It counts the lines from 0, but from 1 for an error of the
  * [scanner]. Thus it does not give the line of an error of the parser in the first line.
  */
-internal fun parseError(problem: String, contextLine: Int?, problemLine: Int?, scanner: Boolean): BuiltinException {
+@Rego4kVolatile fun parseError(problem: String, contextLine: Int?, problemLine: Int?, scanner: Boolean): BuiltinException {
     val line = contextLine?.takeIf { it != 0 } ?: problemLine ?: 0
     val where = if (line != 0) "line ${if (scanner) line + 1 else line}: " else ""
     return BuiltinException("yaml: $where$problem")

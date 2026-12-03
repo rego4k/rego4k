@@ -13,7 +13,7 @@ import java.util.regex.PatternSyntaxException
  * It accepts Go's `(?P<name>...)`. Its `.`, `^` and `$` use only `\n` as a line terminator, and `(?i)` folds
  * Unicode case, as in Go.
  */
-internal object JavaRegexEngine : RegexEngine {
+object JavaRegexEngine : RegexEngine {
     override fun compile(pattern: String): CompiledRegex {
         val compiled = try {
             Pattern.compile(pattern.replace("(?P<", "(?<"), Pattern.UNIX_LINES or Pattern.UNICODE_CASE)

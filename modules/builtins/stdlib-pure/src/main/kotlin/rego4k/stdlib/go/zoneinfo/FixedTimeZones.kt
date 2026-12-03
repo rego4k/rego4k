@@ -5,12 +5,13 @@ import rego4k.stdlib.go.GoStrconv
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import rego4k.optins.Rego4kVolatile
 
 /**
  * UTC, and the fixed offsets that the text of a timestamp gives, for example `+02:00`. These zones need no time zone
  * data. A named zone and a zone abbreviation fail with a message that tells the user to add `Builtins.provided`.
  */
-internal object FixedTimeZones : TimeZones {
+@Rego4kVolatile object FixedTimeZones : TimeZones {
     override fun load(name: String): ZoneId =
         if (name == "" || name == "UTC") ZoneOffset.UTC else throw needsData("time zone", name)
 

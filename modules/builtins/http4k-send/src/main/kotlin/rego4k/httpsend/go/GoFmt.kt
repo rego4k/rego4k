@@ -2,9 +2,10 @@ package rego4k.httpsend.go
 
 import rego4k.encodings.JsonWriter
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /** Go's `fmt` package, for the messages of `http.send`. */
-internal object GoFmt {
+@Rego4kVolatile object GoFmt {
     /**
      * The text of `fmt.Sprintf("%q", x)`, where `x` is the Go value of [v] that OPA's `ast.JSON` gives: a string for a
      * string, a `json.Number` for a number, a slice for an array or a set, and a map for an object. For example

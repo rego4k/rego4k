@@ -1,9 +1,10 @@
 package rego4k.stdlib.go.x509.certificates
 
 import rego4k.stdlib.go.x509.domainNameValid
+import rego4k.optins.Rego4kVolatile
 
 /** Go's `rfc2821Mailbox`: the local part and the domain of an email address. */
-internal class Mailbox(val local: String, val domain: String)
+@Rego4kVolatile class Mailbox(val local: String, val domain: String)
 
 /** The characters of an atom of RFC 2822, Section 3.2.4, and the period. */
 private const val ATEXT = "!#$%&'*+-/=?^_`{|}~."
@@ -12,7 +13,7 @@ private const val ATEXT = "!#$%&'*+-/=?^_`{|}~."
  * crypto/x509's `parseRFC2821Mailbox`: the local part and the domain of [mailbox], or null if it is not valid. The
  * local part is a quoted string or atoms. The domain is valid for `domainNameValid` and has no `@`.
  */
-internal fun parseRfc2821Mailbox(mailbox: String): Mailbox? {
+@Rego4kVolatile fun parseRfc2821Mailbox(mailbox: String): Mailbox? {
     if (mailbox.isEmpty()) return null
     val local = StringBuilder()
     var i = 0

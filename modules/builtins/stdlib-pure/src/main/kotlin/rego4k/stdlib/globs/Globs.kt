@@ -7,7 +7,7 @@ import rego4k.values.*
 import rego4k.stdlib.strings.withBytes
 
 /** The glob builtins: `glob.match` and `glob.quote_meta`. */
-internal object Globs {
+object Globs {
     private val cache = java.util.concurrent.ConcurrentHashMap<Pair<Str, Set<Int>>, GlobPattern>()
 
     /** The delimiters of `glob.match`. Each one must be one rune. An empty array gives `.`, and null gives no delimiter. */

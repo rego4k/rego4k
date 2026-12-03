@@ -26,9 +26,10 @@ import java.security.spec.EdECPublicKeySpec
 import java.security.spec.NamedParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
+import rego4k.optins.Rego4kVolatile
 
 /** `crypto.x509.parse_keypair`: OPA's `getTLSx509KeyPairFromString`, then Go's `tls.X509KeyPair`, with their errors. */
-internal object KeyPairs {
+@Rego4kVolatile object KeyPairs {
     private const val BEGIN = "-----BEGIN"
 
     /**

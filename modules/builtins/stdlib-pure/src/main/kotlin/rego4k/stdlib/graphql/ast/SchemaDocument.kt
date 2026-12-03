@@ -1,10 +1,12 @@
 package rego4k.stdlib.graphql.ast
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * A schema document: the schema definitions, the directive definitions, the type definitions and their extensions.
  * A directive extension, for example `extend directive @a @b`, adds only directives.
  */
-internal class SchemaDocument(
+@Rego4kVolatile class SchemaDocument(
     val schema: List<SchemaDefinition>, val schemaExtension: List<SchemaDefinition>, val directives: List<DirectiveDefinition>,
     val directiveExtensions: List<DirectiveDefinition>, val definitions: List<Definition>, val extensions: List<Definition>,
 ) {
@@ -16,18 +18,18 @@ internal class SchemaDocument(
 }
 
 /** A `schema { ... }` definition or extension. */
-internal class SchemaDefinition(
+@Rego4kVolatile class SchemaDefinition(
     val description: String, val directives: List<Directive>, val operationTypes: List<OperationTypeDefinition>, val position: Position? = null,
 )
 
 /** A root operation type of a schema, for example `query: Query`. */
-internal class OperationTypeDefinition(val operation: String, val type: String, val position: Position? = null)
+@Rego4kVolatile class OperationTypeDefinition(val operation: String, val type: String, val position: Position? = null)
 
 /**
  * A directive definition, for example `directive @a(x: Int) on FIELD`, or a directive extension.
  * The [locations] are names of [DirectiveLocation]s.
  */
-internal class DirectiveDefinition(
+@Rego4kVolatile class DirectiveDefinition(
     val description: String, val name: String, val arguments: List<FieldDefinition>, val directives: List<Directive>,
     val locations: List<String>, val isRepeatable: Boolean, val position: Position? = null,
 )
@@ -37,7 +39,7 @@ internal class DirectiveDefinition(
  * An object or an interface has [fields] and [interfaces], a union has [types], an enum has [enumValues], and an input object has [fields].
  * The parser gives the position of each union member in [typePositions]. An AST object gives no positions.
  */
-internal class Definition(
+@Rego4kVolatile class Definition(
     val kind: String, val description: String, val name: String, val directives: List<Directive>, val interfaces: List<String>,
     val fields: List<FieldDefinition>, val types: List<String>, val enumValues: List<EnumValueDefinition>,
     val builtIn: Boolean = false, val position: Position? = null, val typePositions: List<Position> = emptyList(),
@@ -52,10 +54,10 @@ internal class Definition(
 }
 
 /** A field of an object, an interface or an input object, or an argument. Only an input value can have a [defaultValue]. */
-internal class FieldDefinition(
+@Rego4kVolatile class FieldDefinition(
     val description: String, val name: String, val arguments: List<FieldDefinition>, val defaultValue: Value?, val type: Type,
     val directives: List<Directive>, val position: Position? = null,
 )
 
 /** A value of an enum. */
-internal class EnumValueDefinition(val description: String, val name: String, val directives: List<Directive>, val position: Position? = null)
+@Rego4kVolatile class EnumValueDefinition(val description: String, val name: String, val directives: List<Directive>, val position: Position? = null)

@@ -1,6 +1,7 @@
 package rego4k.stdlib.go.globintersection
 
 import rego4k.stdlib.codepoints.cps
+import rego4k.optins.Rego4kVolatile
 
 /** A glob: its simplified tokens (`NewGlob`). */
 private typealias Glob = List<Token>
@@ -14,7 +15,7 @@ private fun glob(input: String): Glob = simplify(Tokenizer(input.cps()).tokens()
  * This is a port of the algorithm, not a correct intersection of the two languages. For example, `a.*` and `a` do not
  * intersect, because a flagged token at the end must match at least one token of the other glob.
  */
-internal fun nonEmpty(lhs: String, rhs: String): Boolean {
+@Rego4kVolatile fun nonEmpty(lhs: String, rhs: String): Boolean {
     val g1 = glob(lhs)
     val g2 = glob(rhs)
     val (t1, t2) = trimGlobs(g1, g2) ?: return false

@@ -4,21 +4,22 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The builtins `json.filter` and `json.remove`, ports of `json.go` in OPA. They keep or remove the values at a list of paths.
  * As in OPA, an array index in a path must be a string: the path `["a", 1]` does not select an element of an array.
  */
-internal object JsonPaths {
+object JsonPaths {
     /** The paths of operand 2 (OPA's `getJSONPaths`). */
-    fun parsePaths(v: Value): List<List<Value>> = when (v) {
+    @Rego4kVolatile fun parsePaths(v: Value): List<List<Value>> = when (v) {
         is Arr -> v.items.map(::parsePath)
         is SetV -> v.map(::parsePath)
         else -> throw typeError(2, v, "set", "array")
     }
 
     /** OPA's `parsePath`: a JSON pointer such as "a/b~1c", or an array of path segments. An empty string is the empty path. */
-    fun parsePath(path: Value): List<Value> = when (path) {
+    @Rego4kVolatile fun parsePath(path: Value): List<Value> = when (path) {
         is Str -> if (path.value.isEmpty()) emptyList()
         else path.value.trimStart('/').split('/').map { Str(it.replace("~1", "/").replace("~0", "~")) }
         is Arr -> path.items

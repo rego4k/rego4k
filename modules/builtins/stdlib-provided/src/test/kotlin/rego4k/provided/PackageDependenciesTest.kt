@@ -17,13 +17,14 @@ class PackageDependenciesTest {
      * - `builtins`, `types` and `values` of core: the builtin API, the types of the builtins and the values.
      * - `stdlib` and `stdlib.time`: the builtins that read the clock (`clockBuiltins`), with the clock that this module gives.
      * - `stdlib.go.zoneinfo`: the interface of the zones that this module gives.
+     * - `optins` of core: `Rego4kVolatile` marks the volatile parts of the module.
      */
     @Test
     fun `the module uses only these packages of core and the standard library`() {
         classes().that().resideInAPackage("rego4k.provided..")
             .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage(
                 "rego4k.provided..", "rego4k.builtins..", "rego4k.types..", "rego4k.values..",
-                "rego4k.stdlib", "rego4k.stdlib.time", "rego4k.stdlib.go.zoneinfo",
+                "rego4k.stdlib", "rego4k.stdlib.time", "rego4k.stdlib.go.zoneinfo", "rego4k.optins..",
             )))
             .check(module)
     }

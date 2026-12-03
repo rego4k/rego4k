@@ -5,13 +5,14 @@ import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
 import rego4k.stdlib.codepoints.textRange
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The `regex.*` builtins that compile a regex (`regex.go` in OPA). They compile with the engine of [RegexCache].
  * [GlobsMatch] has `regex.globs_match`, which does not compile a regex.
  * As in OPA, each builtin reads all its operands before it compiles the pattern. Thus an operand type error comes first.
  */
-internal object Regex {
+@Rego4kVolatile object Regex {
     fun all(regexes: RegexCache) = listOf(
         Builtin.Pure("regex.match", Type.function("pattern" to ScalarType.STRING, "value" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Matches a string against a regular expression.") { args ->
             val pattern = args.strValue(0)

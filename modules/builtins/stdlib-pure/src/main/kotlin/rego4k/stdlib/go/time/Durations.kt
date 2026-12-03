@@ -5,6 +5,7 @@ import java.math.BigInteger
 import rego4k.builtins.BuiltinException
 import rego4k.stdlib.go.GoStrconv
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 // Go's `time.ParseDuration`, with the units that OPA adds.
 
@@ -16,7 +17,7 @@ private val GREEK_MU_US = String("\u03bcs".toByteArray(), Charsets.ISO_8859_1)
  * Like Go's `time.ParseDuration`, with the added units d, w and y. As in Go, the parser reads bytes: here each char
  * of the work strings is one byte of [duration].
  */
-internal fun parseDuration(duration: Str): BigInteger {
+@Rego4kVolatile fun parseDuration(duration: Str): BigInteger {
     val s0 = String(duration.bytes(), Charsets.ISO_8859_1)
     // OPA reads a duration with the units d, w or y with its own parser, and gives one message for each error.
     // Go's `time.ParseDuration` reads the other durations, and its messages quote with `time.quote`.

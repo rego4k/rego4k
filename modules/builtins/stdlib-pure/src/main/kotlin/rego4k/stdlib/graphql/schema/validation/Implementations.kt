@@ -4,12 +4,13 @@ import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.graphql.ast.Definition
 import rego4k.stdlib.graphql.ast.Type
 import rego4k.stdlib.graphql.schema.Schema
+import rego4k.optins.Rego4kVolatile
 
 /**
  * gqlparser's `validateImplements`: [def] implements the interface [intfName], with the rules of
  * https://spec.graphql.org/October2021/#sec-Objects. Most errors have the position of [def].
  */
-internal fun validateImplements(schema: Schema, def: Definition, intfName: String) {
+@Rego4kVolatile fun validateImplements(schema: Schema, def: Definition, intfName: String) {
     val intf = schema.types[intfName] ?: schemaError(def.position, "Undefined type ${GoFmt.goQuote(intfName)}.")
     if (intf.kind != "INTERFACE") schemaError(def.position, "${GoFmt.goQuote(intfName)} is a non interface type ${intf.kind}.")
     // The check of the ancestors does not find this: def is in its own list of interfaces.

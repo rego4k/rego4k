@@ -4,12 +4,13 @@ import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.graphql.ast.Definition
 import rego4k.stdlib.graphql.ast.DirectiveLocation
 import rego4k.stdlib.graphql.schema.Schema
+import rego4k.optins.Rego4kVolatile
 
 private val outputKinds = listOf("SCALAR", "OBJECT", "INTERFACE", "UNION", "ENUM")
 private val inputKinds = listOf("SCALAR", "ENUM", "INPUT_OBJECT")
 
 /** gqlparser's `validateTypeDefinitions`: each type definition, in the order of the names. */
-internal fun validateTypeDefinitions(schema: Schema) {
+@Rego4kVolatile fun validateTypeDefinitions(schema: Schema) {
     for (name in sorted(schema.types.keys)) validateDefinition(schema, schema.types.getValue(name))
 }
 

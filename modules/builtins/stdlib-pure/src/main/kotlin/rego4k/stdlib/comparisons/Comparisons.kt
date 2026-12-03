@@ -6,7 +6,7 @@ import rego4k.builtins.*
 import rego4k.values.*
 
 /** The comparison builtins: `==`, `!=`, `<`, `<=`, `>` and `>=`. They use the order of Rego values. */
-internal object Comparisons {
+object Comparisons {
     private fun cmp(name: String, f: (Int) -> Boolean) = Builtin.Pure(name, Type.function("x" to Type.ANY, "y" to Type.ANY, result = "result" to ScalarType.BOOLEAN)) { args -> Bool(f(args[0].compareTo(args[1]))) }
 
     val all = listOf(

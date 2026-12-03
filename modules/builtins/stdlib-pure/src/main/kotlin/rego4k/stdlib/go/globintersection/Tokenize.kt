@@ -1,9 +1,10 @@
 package rego4k.stdlib.go.globintersection
 
 import java.util.BitSet
+import rego4k.optins.Rego4kVolatile
 
 /** An input that is not a valid glob, with the message of glob-intersection. */
-internal class GlobError(message: String) : Exception(message)
+@Rego4kVolatile class GlobError(message: String) : Exception(message)
 
 /**
  * The tokenizer of glob-intersection v0.2.0 (`tokenize.go`). It reads the runes of [input] (code points) and gives
@@ -12,7 +13,7 @@ internal class GlobError(message: String) : Exception(message)
  * glob-intersection makes its error message with `fmt.Errorf` and the input as a part of the format. Thus Go reads a
  * `%` in an invalid input as a verb. This port writes the input as it is.
  */
-internal class Tokenizer(private val input: IntArray) {
+@Rego4kVolatile class Tokenizer(private val input: IntArray) {
     /** A rune at a position of the input, with the position of the next rune. A backslash escapes the rune after it. */
     private class Rune(val next: Int, val value: Int, val escaped: Boolean)
 

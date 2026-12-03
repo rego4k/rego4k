@@ -10,7 +10,7 @@ import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.GoUrl
 
 /** The encoding builtins: base64, hex, URL query and JSON. The `rego4k-builtins-yaml` module has the YAML builtins. */
-internal object Encodings {
+object Encodings {
     private val base64Encoder = java.util.Base64.getEncoder()
     private val base64UrlEncoder = java.util.Base64.getUrlEncoder()
 

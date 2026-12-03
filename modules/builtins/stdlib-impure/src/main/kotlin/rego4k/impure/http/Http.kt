@@ -25,7 +25,7 @@ import rego4k.stdlib.http.validateHttpRequestOperand
  * that is a token, for example `PROPFIND`, except `CONNECT`. For `CONNECT`, the builtin gives a network error with the
  * message of Java.
  */
-internal object Http {
+object Http {
     val all = listOf(
         // A text `timeout` is a Go duration. `time.parse_duration_ns` reads it as OPA does.
         Builtin.Impure("http.send", Type.function("request" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "response" to Type.objectOf(Type.ANY, Type.ANY)), calls = setOf("yaml.unmarshal", "time.parse_duration_ns"), description = "Returns a HTTP response to the given HTTP request.") { args ->

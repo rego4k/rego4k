@@ -33,7 +33,7 @@ import rego4k.values.Value
  * The `graphql.*` builtins. They follow github.com/vektah/gqlparser/v2, which OPA uses: the parser, the AST objects,
  * the schema and the validation with the default rules.
  */
-internal object GraphQL {
+object GraphQL {
     /**
      * The error of OPA's `formatGqlParserError` for the [text] of a gqlparser error: the text after the first location,
      * without one ".\n" at the end, and the location. A text without a location at its start gets the prefix "GraphQL parse error: ".

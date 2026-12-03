@@ -3,6 +3,7 @@ package rego4k.stdlib.go
 import java.math.BigInteger
 import rego4k.values.*
 import rego4k.stdlib.codepoints.textRange
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A port of Go's `fmt.Sprintf` (`print.go` and `format.go`) for the argument types of the OPA `sprintf` builtin:
@@ -11,7 +12,7 @@ import rego4k.stdlib.codepoints.textRange
  * For `%p` and `%w` of a `*big.Int`, Go writes the address or the fields of the struct. This port writes a bad verb,
  * for example `%!p(*big.Int=99999999999999999999)`. The address changes on each run, and the fields are internal to Go.
  */
-internal object GoFmt {
+@Rego4kVolatile object GoFmt {
     /** An argument of `sprintf`, with the Go type that OPA gives it. */
     sealed class Arg(val goType: String)
     class Int64(val v: Long) : Arg("int64")

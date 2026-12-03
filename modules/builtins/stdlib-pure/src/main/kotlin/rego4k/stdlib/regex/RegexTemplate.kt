@@ -2,12 +2,13 @@ package rego4k.stdlib.regex
 
 import rego4k.builtins.BuiltinException
 import rego4k.stdlib.go.GoFmt
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The pattern of a template of `regex.template_match` (`regex_template.go` in OPA). The text between the delimiters
  * is a regex, and the text outside them is literal. For example, `urn:{[a-z]+}` gives `^urn:([a-z]+)$`.
  */
-internal object RegexTemplate {
+@Rego4kVolatile object RegexTemplate {
     /** The pattern of [template]. It compiles each regex in [template] with [regexes], so that an invalid regex has its own error. */
     fun pattern(regexes: RegexCache, template: String, start: Char, end: Char): String {
         val pattern = StringBuilder("^")

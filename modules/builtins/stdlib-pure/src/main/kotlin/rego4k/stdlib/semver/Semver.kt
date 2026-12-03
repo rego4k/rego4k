@@ -7,7 +7,7 @@ import rego4k.values.*
 import rego4k.values.RegoText
 
 /** The semantic version builtins: `semver.is_valid` and `semver.compare`, with a port of OPA's `internal/semver`. */
-internal object Semver {
+object Semver {
     private val metaIdentifier = Regex("^[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*$")
 
     /** A version of OPA's `semver.Version`. The numbers are int64. */

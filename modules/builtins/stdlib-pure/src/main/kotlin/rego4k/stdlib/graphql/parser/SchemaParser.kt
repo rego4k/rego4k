@@ -12,9 +12,10 @@ import rego4k.stdlib.graphql.ast.SchemaDefinition
 import rego4k.stdlib.graphql.ast.SchemaDocument
 import rego4k.stdlib.graphql.ast.Source
 import rego4k.stdlib.graphql.parser.TokenKind as K
+import rego4k.optins.Rego4kVolatile
 
 /** Parses a schema document, as gqlparser's `ParseSchema`. The definitions of a built-in [source] are built-in. */
-internal fun parseSchema(source: Source): SchemaDocument = Parser(source).schemaDocument(source.builtIn)
+@Rego4kVolatile fun parseSchema(source: Source): SchemaDocument = Parser(source).schemaDocument(source.builtIn)
 
 private val locations = DirectiveLocation.entries.map { it.name }.toSet()
 

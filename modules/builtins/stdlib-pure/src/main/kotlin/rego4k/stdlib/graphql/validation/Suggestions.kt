@@ -1,22 +1,23 @@
 package rego4k.stdlib.graphql.validation
 
 import rego4k.stdlib.codepoints.cps
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The [options] that are near to the [input], sorted by their lexical distance to the input, as gqlparser's `SuggestionList`.
  * The sort is stable. Go's sort is stable only for 12 or fewer options, so the order of equal distances can be different for more options.
  */
-internal fun suggestionList(input: String, options: List<String>): List<String> {
+@Rego4kVolatile fun suggestionList(input: String, options: List<String>): List<String> {
     val threshold = maxOf(input.toByteArray().size * 4 / 10 + 1, 1)
     return options.map { it to lexicalDistance(input, it) }.filter { it.second <= threshold }.sortedBy { it.second }.map { it.first }
 }
 
 /** `<prefix> "a", "b", or "c"?` for the suggestions of [typed] in [options], with a leading space, or an empty string if there are none. */
-internal fun suggestQuoted(prefix: String, typed: String, options: List<String>): String =
+@Rego4kVolatile fun suggestQuoted(prefix: String, typed: String, options: List<String>): String =
     suggestionList(typed, options).let { if (it.isEmpty()) "" else " $prefix ${quotedOrList(it)}?" }
 
 /** `"a", "b", or "c"` for the first 5 items, as gqlparser's `QuotedOrList`. Two items give `"a" or "b"`. */
-internal fun quotedOrList(items: List<String>): String {
+@Rego4kVolatile fun quotedOrList(items: List<String>): String {
     val first = items.take(5).map { "\"$it\"" }
     if (first.size == 2) return "${first[0]} or ${first[1]}"
     return first.withIndex().joinToString("") { (i, item) -> if (i == 0) item else if (i == first.size - 1) ", or $item" else ", $item" }

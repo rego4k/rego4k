@@ -15,13 +15,14 @@ import rego4k.stdlib.http.RequestUrl
 import rego4k.stdlib.http.requestMethod
 import rego4k.values.*
 import java.nio.ByteBuffer
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The http4k URI of the URL that Go's client sends: the scheme, the host, the port, the escaped path and the query. It
  * has no user and no fragment. An IPv6 address is in brackets. If the port is not an `Int`, the URI has no port, but
  * then Go's client does not send the request (see [RequestUrl.sendError]).
  */
-internal fun RequestUrl.uri(): Uri = Uri(
+@Rego4kVolatile fun RequestUrl.uri(): Uri = Uri(
     scheme, "", if (hostname.contains(':')) "[$hostname]" else hostname, port.toIntOrNull(),
     requestUri.substringBefore('?'), requestUri.substringAfter('?', ""), "",
 )
@@ -30,7 +31,7 @@ internal fun RequestUrl.uri(): Uri = Uri(
  * A request object of `http.send`, after the checks of OPA and of Go's `http.NewRequest`: the [method] in upper case, the
  * [url], the [headers], the [body], and whether the builtin follows redirects.
  */
-internal class OutgoingRequest private constructor(
+@Rego4kVolatile class OutgoingRequest private constructor(
     val method: String,
     val url: RequestUrl,
     private val headers: List<Pair<String, String>>,

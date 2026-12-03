@@ -3,13 +3,14 @@ package rego4k.stdlib.graphql.validation.rules.types
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.validation.Rule
 import rego4k.stdlib.graphql.validation.suggestQuoted
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The schema must define the type of each variable and each type condition. For a fragment definition, the message
  * suggests the types with a similar name. gqlparser takes these types from a Go map, so the order of two types with the
  * same distance changes from run to run. Here they are in the order of their definitions.
  */
-internal val KnownTypeNames = Rule("KnownTypeNames") { events, report ->
+@Rego4kVolatile val KnownTypeNames = Rule("KnownTypeNames") { events, report ->
     events.variable.add { walker, variable ->
         val name = variable.type.name
         if (name !in walker.schema.types) report(GraphQLError("Unknown type \"$name\".", variable.position))

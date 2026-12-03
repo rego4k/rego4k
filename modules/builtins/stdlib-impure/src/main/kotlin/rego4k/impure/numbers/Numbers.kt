@@ -9,7 +9,7 @@ import rego4k.types.Type
 import rego4k.values.Num
 
 /** `rand.intn`. It is impure, because it gives a random number. One query gives the same number for the same arguments. */
-internal object Numbers {
+object Numbers {
     val all = listOf(
         Builtin.Impure("rand.intn", Type.function("str" to ScalarType.STRING, "n" to ScalarType.NUMBER, result = "y" to ScalarType.NUMBER), description = "Returns a random integer between `0` and `n` (`n` exclusive). If `n` is `0`, then `y` is always `0`. For any given argument pair (`str`, `n`), the output will be consistent throughout a query evaluation.") { args ->
             val key = args.str(0)

@@ -9,7 +9,7 @@ import rego4k.errors.RegoException
 import rego4k.values.*
 
 /** `rego.parse_module` returns the parsed module as OPA AST JSON. This object also has the query-level fallbacks for `rego.metadata.*`. */
-internal object Rego {
+object Rego {
     val all = listOf(
         Builtin.Pure("rego.parse_module", Type.function("filename" to ScalarType.STRING, "rego" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Parses the input Rego string and returns an object representation of the AST.") { args ->
             // OPA reads the file name first. Its error for the module text also names operand 1.

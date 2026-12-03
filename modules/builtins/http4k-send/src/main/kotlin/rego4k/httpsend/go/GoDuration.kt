@@ -2,9 +2,10 @@ package rego4k.httpsend.go
 
 import java.math.BigDecimal
 import java.math.BigInteger
+import rego4k.optins.Rego4kVolatile
 
 /** Go's `time.ParseDuration`, for the check of the `timeout` of `http.send`. */
-internal object GoDuration {
+@Rego4kVolatile object GoDuration {
     /**
      * Throws the error that Go's `time.ParseDuration` gives for [s], if it gives one. A duration is a sequence of
      * decimal numbers, each with a unit, for example `300ms` or `1h30m`. It can have a sign, and it must fit in an int64

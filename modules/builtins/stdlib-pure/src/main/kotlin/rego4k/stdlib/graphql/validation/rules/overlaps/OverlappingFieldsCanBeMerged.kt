@@ -3,13 +3,14 @@ package rego4k.stdlib.graphql.validation.rules.overlaps
 import rego4k.stdlib.graphql.ast.Selection
 import rego4k.stdlib.graphql.validation.Rule
 import rego4k.stdlib.graphql.validation.Walker
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Two fields with the same response name in a selection set (with its fragments) must be the same field with the same
  * arguments, unless their parent types are different object types. Their types must not conflict, and their subfields must
  * merge too. The [ConflictFinder] keeps its memos for the whole document, as gqlparser does.
  */
-internal val OverlappingFieldsCanBeMerged = Rule("OverlappingFieldsCanBeMerged") { events, report ->
+@Rego4kVolatile val OverlappingFieldsCanBeMerged = Rule("OverlappingFieldsCanBeMerged") { events, report ->
     var finder: ConflictFinder? = null
     fun check(walker: Walker, selectionSet: List<Selection>) {
         val f = finder ?: ConflictFinder(walker.schema).also { finder = it }

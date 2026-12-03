@@ -11,11 +11,14 @@ import org.junit.jupiter.api.Test
 class PackageDependenciesTest {
     private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.yaml")
 
-    /** The `yaml.*` builtins use only the builtin API, the types of builtins, the values and JSON. */
+    /**
+     * The `yaml.*` builtins use only the builtin API, the types of builtins, the values and JSON. `Rego4kVolatile` (`optins`)
+     * marks the volatile parts of the module.
+     */
     @Test
     fun `the module uses only these packages of core`() {
         classes().that().resideInAPackage("rego4k.yaml..")
-            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.yaml..", "rego4k.builtins..", "rego4k.types..", "rego4k.values..", "rego4k.encodings..")))
+            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.yaml..", "rego4k.builtins..", "rego4k.types..", "rego4k.values..", "rego4k.encodings..", "rego4k.optins..")))
             .check(module)
     }
 

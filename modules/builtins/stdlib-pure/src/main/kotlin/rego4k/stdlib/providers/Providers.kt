@@ -15,7 +15,7 @@ import rego4k.stdlib.go.GoUrl
 import rego4k.stdlib.http.validateHttpRequestOperand
 
 /** `providers.aws.sign_req`. It signs a request with AWS Signature Version 4, as `internal/providers/aws` in OPA does. */
-internal object Providers {
+object Providers {
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b)
     private fun hmac(key: ByteArray, data: String): ByteArray =

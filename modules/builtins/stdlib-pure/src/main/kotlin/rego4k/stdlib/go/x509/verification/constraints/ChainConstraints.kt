@@ -5,6 +5,7 @@ import rego4k.stdlib.go.x509.certificates.Certificate
 import rego4k.stdlib.go.x509.certificates.Mailbox
 import rego4k.stdlib.go.x509.certificates.parseRfc2821Mailbox
 import rego4k.stdlib.go.x509.domainNameValid
+import rego4k.optins.Rego4kVolatile
 
 /** The permitted and the excluded constraints of one kind of name. A null set has no effect. */
 private class ConstraintPair<V>(val permitted: Constraints<V>?, val excluded: Constraints<V>?) {
@@ -33,7 +34,7 @@ private class CertificateConstraints(certificate: Certificate) {
  * crypto/x509's `checkChainConstraints`: true if the names of each certificate with a subject alternative name
  * extension obey the name constraints of each certificate after it in the [chain]. The chain has the leaf first.
  */
-internal fun checkChainConstraints(chain: List<Certificate>): Boolean {
+@Rego4kVolatile fun checkChainConstraints(chain: List<Certificate>): Boolean {
     val constrained = chain.withIndex().filter { it.value.extensions.nameConstraints != null }
         .map { (index, certificate) -> index to CertificateConstraints(certificate) }
     if (constrained.isEmpty()) return true

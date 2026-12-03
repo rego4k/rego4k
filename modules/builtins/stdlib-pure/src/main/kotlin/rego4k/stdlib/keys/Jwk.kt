@@ -10,6 +10,7 @@ import rego4k.stdlib.go.x509.nistPointError
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.Base64
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The checks of `jwk.Parse` in jwx v3.4.0, the JWT library of OPA, with its error messages. OPA shows these messages.
@@ -22,7 +23,7 @@ import java.util.Base64
  *
  * The result is a [JwkKey]. As in jwx, it makes the key only when a builtin signs or verifies.
  */
-internal object Jwk {
+@Rego4kVolatile object Jwk {
     /** jwx's `jwk.Parse`: the keys of a JWK set or of a single JWK. */
     fun parse(text: Str): List<JwkKey> {
         val header = try { FastJson.parse(text.bytes()) } catch (e: FastJson.ParseError) { null }

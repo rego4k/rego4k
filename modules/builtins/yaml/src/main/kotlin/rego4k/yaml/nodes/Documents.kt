@@ -23,6 +23,7 @@ import rego4k.yaml.scalars.STR_TAG
 import rego4k.yaml.scalars.resolve
 import rego4k.yaml.scalars.shortTag
 import kotlin.jvm.optionals.getOrNull
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The first document of the YAML stream [text], as go-yaml's parser makes it, or null if the stream has no document.
@@ -32,6 +33,7 @@ import kotlin.jvm.optionals.getOrNull
  * YAML 1.2, where a NEL is not a line break. Thus snakeyaml gets a line feed for each NEL, or a carriage return after
  * a carriage return, because a carriage return and a line feed are one line break.
  */
+@OptIn(Rego4kVolatile::class)
 fun firstDocument(text: String): Node? = try {
     DocumentParser(text.replace(NEL_AFTER_CR, "\r").replace('\u0085', '\n')).firstDocument()
 } catch (e: MarkedYamlEngineException) {
@@ -47,6 +49,7 @@ private fun String.hasLoneSurrogate() = indices.any { i ->
 }
 
 /** Makes the [Node]s from the events of snakeyaml's parser. */
+@OptIn(Rego4kVolatile::class)
 private class DocumentParser(text: String) {
     private val events = ParserImpl(SETTINGS, LibyamlScanner(ScannerImpl(SETTINGS, StreamReader(SETTINGS, text))))
 

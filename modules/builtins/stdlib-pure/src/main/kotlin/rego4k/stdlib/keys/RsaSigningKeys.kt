@@ -5,13 +5,14 @@ import java.math.BigInteger
 import java.math.BigInteger.ONE
 import java.math.BigInteger.TWO
 import java.security.spec.RSAPrivateCrtKeySpec
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The checks of Go's `crypto/rsa` before it signs with a private key: the size of the key (`checkPublicKeySize`), then
  * `PrivateKey.precompute` with the checks of `crypto/internal/fips140/rsa`: `NewPrivateKey` or
  * `NewPrivateKeyWithPrecomputation`, then `checkPrivateKey`. The values of the key must agree, for example `p * q = n`.
  */
-internal object RsaSigningKeys {
+@Rego4kVolatile object RsaSigningKeys {
     /** The Java key of the Go [key], or a [KeyError] with Go's message. */
     fun spec(key: GoKey.RsaPrivateKey): RSAPrivateCrtKeySpec {
         val bits = key.n.bitLength()

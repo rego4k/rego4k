@@ -1,15 +1,16 @@
 package rego4k.stdlib.go.globintersection
 
 import java.util.BitSet
+import rego4k.optins.Rego4kVolatile
 
 /** The flag of a [Token]: none, `+` or `*`. */
-internal enum class Flag { NONE, PLUS, STAR }
+@Rego4kVolatile enum class Flag { NONE, PLUS, STAR }
 
 /**
  * A token of a glob of glob-intersection v0.2.0 (`glob.go`): a character, a dot or a set, with a [flag].
  * The tokenizer and [simplify] set the flag.
  */
-internal sealed class Token {
+@Rego4kVolatile sealed class Token {
     var flag = Flag.NONE
 
     class Character(val rune: Int) : Token()
@@ -37,7 +38,7 @@ internal sealed class Token {
  * `Simplify`: as glob-intersection does, it joins two neighbour tokens with flags that are the same token.
  * `+` wins over `*`, because `t+t*` and `t*t+` are the same as `t+`.
  */
-internal fun simplify(tokens: List<Token>): List<Token> {
+@Rego4kVolatile fun simplify(tokens: List<Token>): List<Token> {
     val simple = ArrayList<Token>()
     for (token in tokens) {
         val latest = simple.lastOrNull()

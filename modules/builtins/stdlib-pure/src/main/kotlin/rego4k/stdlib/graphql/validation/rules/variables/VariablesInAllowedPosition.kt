@@ -3,12 +3,13 @@ package rego4k.stdlib.graphql.validation.rules.variables
 import rego4k.stdlib.graphql.ast.ValueKind
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.validation.Rule
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The type of a variable must fit the type that its position expects. A variable for a field of a `@oneOf` input object
  * must have a non-null type.
  */
-internal val VariablesInAllowedPosition = Rule("VariablesInAllowedPosition") { events, report ->
+@Rego4kVolatile val VariablesInAllowedPosition = Rule("VariablesInAllowedPosition") { events, report ->
     events.value.add { walker, value ->
         val expected = value.expectedType
         val varDef = value.variableDefinition

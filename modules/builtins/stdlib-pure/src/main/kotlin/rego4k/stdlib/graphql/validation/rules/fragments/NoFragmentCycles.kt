@@ -7,12 +7,13 @@ import rego4k.stdlib.graphql.ast.InlineFragment
 import rego4k.stdlib.graphql.ast.Selection
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.validation.Rule
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A fragment must not spread itself, directly or through other fragments. The rule follows the spreads of each
  * fragment definition, and examines each fragment one time in the document.
  */
-internal val NoFragmentCycles = Rule("NoFragmentCycles") { events, report ->
+@Rego4kVolatile val NoFragmentCycles = Rule("NoFragmentCycles") { events, report ->
     val visited = HashSet<String>()
     events.fragment.add { walker, start ->
         val spreadPath = ArrayList<FragmentSpread>()

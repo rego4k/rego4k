@@ -5,6 +5,7 @@ import rego4k.stdlib.go.asn1.Fields
 import rego4k.stdlib.go.asn1.Tags
 import rego4k.stdlib.go.asn1.parseInt64
 import rego4k.stdlib.go.asn1.parseOid
+import rego4k.optins.Rego4kVolatile
 
 private fun oid(text: String): List<Int> = text.split('.').map { it.toInt() }
 
@@ -29,7 +30,7 @@ private val algorithms = mapOf(
  * crypto/x509's `getSignatureAlgorithmFromAI`: Go's `SignatureAlgorithm` of an [algorithm] OID and its [params]
  * (empty if absent). An unknown algorithm is 0. RSA-PSS is 13, 14 or 15 for SHA-256, SHA-384 or SHA-512 with their salt lengths.
  */
-internal fun signatureAlgorithm(algorithm: List<Int>, params: ByteArray): Int {
+@Rego4kVolatile fun signatureAlgorithm(algorithm: List<Int>, params: ByteArray): Int {
     if (algorithm in withoutParameters && params.isNotEmpty()) return 0
     if (algorithm != rsaPss) return algorithms[algorithm] ?: 0
     return try { rsaPssAlgorithm(params) } catch (_: Asn1Error) { 0 }

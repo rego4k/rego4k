@@ -29,9 +29,10 @@ import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import rego4k.optins.Rego4kVolatile
 
 /** PEM, JWK and signature helpers that the JWT and X.509 builtins share. */
-internal object Keys {
+@Rego4kVolatile object Keys {
     class KeyError(msg: String) : Exception(msg)
 
     /** OPA's `verificationKey`: a key of a PEM block or a JWK, with the `alg` and the `kid` of the JWK. */

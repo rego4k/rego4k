@@ -9,6 +9,7 @@ import rego4k.values.Null
 import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /** The list fields of a `pkix.Name`, by N of the attribute type 2.5.4.N. */
 private val listFields = mapOf(
@@ -19,7 +20,7 @@ private val listFields = mapOf(
  * The JSON of the `pkix.Name` of a DER Name, as crypto/x509's `parseName` and `Name.FillFromRDNSequence` make it.
  * `Names` has all the attributes. The other fields have only the attributes with a string value. It throws an [X509Error].
  */
-internal fun nameValue(der: ByteArray): Value {
+@Rego4kVolatile fun nameValue(der: ByteArray): Value {
     val names = ArrayList<Value>()
     val lists = HashMap<String, MutableList<Value>>()
     var commonName = ""

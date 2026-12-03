@@ -2,12 +2,13 @@ package rego4k.stdlib.graphql.schema
 
 import rego4k.stdlib.graphql.ast.Definition
 import rego4k.stdlib.graphql.ast.DirectiveDefinition
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A schema that `validateSchemaDocument` made from a schema document, as gqlparser's `ast.Schema`.
  * The [types] keep the order of their definitions: the prelude first. The [query] type has the introspection fields.
  */
-internal class Schema(
+@Rego4kVolatile class Schema(
     val types: Map<String, Definition>, val directives: Map<String, DirectiveDefinition>,
     val query: Definition?, val mutation: Definition?, val subscription: Definition?,
 ) {

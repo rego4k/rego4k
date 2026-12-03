@@ -2,12 +2,13 @@ package rego4k.yaml.nodes
 
 import rego4k.builtins.BuiltinException
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The check of the bytes of the input in libyaml's reader (`yaml_parser_update_buffer`). A Rego string can hold
  * bytes that are not UTF-8, and libyaml rejects them with these messages. If [input] is valid UTF-8, the check passes.
  */
-internal fun checkUtf8(input: Str) {
+@Rego4kVolatile fun checkUtf8(input: Str) {
     if (input.isValidUtf8) return
     val b = input.bytes()
     var i = 0

@@ -27,9 +27,10 @@ import rego4k.stdlib.graphql.validation.rules.variables.NoUnusedVariables
 import rego4k.stdlib.graphql.validation.rules.variables.UniqueVariableNames
 import rego4k.stdlib.graphql.validation.rules.variables.VariablesAreInputTypes
 import rego4k.stdlib.graphql.validation.rules.variables.VariablesInAllowedPosition
+import rego4k.optins.Rego4kVolatile
 
 /** The rules of gqlparser's `NewDefaultRules`, which OPA uses. */
-internal val defaultRules = listOf(
+@Rego4kVolatile val defaultRules = listOf(
     FieldsOnCorrectType, FragmentsOnCompositeTypes, KnownArgumentNames, KnownDirectives, KnownFragmentNames, KnownRootType,
     KnownTypeNames, LoneAnonymousOperation, MaxIntrospectionDepth, NoFragmentCycles, NoUndefinedVariables, NoUnusedFragments,
     NoUnusedVariables, OverlappingFieldsCanBeMerged, PossibleFragmentSpreads, ProvidedRequiredArguments, ScalarLeafs,

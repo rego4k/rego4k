@@ -13,6 +13,7 @@ import java.security.spec.MGF1ParameterSpec
 import java.security.spec.NamedParameterSpec
 import java.security.spec.PSSParameterSpec
 import java.security.spec.RSAPublicKeySpec
+import rego4k.optins.Rego4kVolatile
 
 /** Go's `KeyUsageCertSign`. */
 private const val KEY_USAGE_CERT_SIGN = 1 shl 5
@@ -41,7 +42,7 @@ private val signatureDetails = mapOf(
  * A v3 parent must have basic constraints, and a parent with basic constraints must be a CA. A parent with key usages
  * must have the usage to sign certificates.
  */
-internal fun checkSignatureFrom(child: Certificate, parent: Certificate): Boolean {
+@Rego4kVolatile fun checkSignatureFrom(child: Certificate, parent: Certificate): Boolean {
     val extensions = parent.extensions
     if (parent.version == 3L && !extensions.basicConstraintsValid || extensions.basicConstraintsValid && !extensions.isCA) return false
     if (extensions.keyUsage != 0 && extensions.keyUsage and KEY_USAGE_CERT_SIGN == 0) return false

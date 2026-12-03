@@ -2,19 +2,20 @@ package rego4k.stdlib.go.x509.verification
 
 import rego4k.stdlib.go.x509.certificates.Certificate
 import java.time.Instant
+import rego4k.optins.Rego4kVolatile
 
 /** crypto/x509's `maxChainSignatureChecks`: the number of parents that one verification can examine. */
 private const val MAX_CHAIN_SIGNATURE_CHECKS = 100
 
 /** The kind of a certificate in a chain, for crypto/x509's `isValid`. */
-internal enum class CertificateType { LEAF, INTERMEDIATE, ROOT }
+@Rego4kVolatile enum class CertificateType { LEAF, INTERMEDIATE, ROOT }
 
 /**
  * crypto/x509's `isValid`: true if the [certificate] has no unhandled critical extension, is valid at the [time],
  * and can be a certificate of the [type] after the [currentChain]. An intermediate must be a CA. The path length of
  * the certificate limits the intermediates under it.
  */
-internal fun isValid(certificate: Certificate, type: CertificateType, currentChain: List<Certificate>, time: Instant): Boolean {
+@Rego4kVolatile fun isValid(certificate: Certificate, type: CertificateType, currentChain: List<Certificate>, time: Instant): Boolean {
     val extensions = certificate.extensions
     if (extensions.unhandledCriticalExtensions.isNotEmpty()) return false
     if (currentChain.isNotEmpty() && !currentChain.last().rawIssuer.contentEquals(certificate.rawSubject)) return false
@@ -46,7 +47,7 @@ private fun alreadyInChain(candidate: Certificate, chain: List<Certificate>): Bo
  * parents in the roots, then the parents in the intermediates, each in the order of `findPotentialParents`. After
  * [MAX_CHAIN_SIGNATURE_CHECKS] parents in all, Go stops and keeps the chains that it found.
  */
-internal class ChainBuilder(private val roots: CertPool, private val intermediates: CertPool, private val time: Instant) {
+@Rego4kVolatile class ChainBuilder(private val roots: CertPool, private val intermediates: CertPool, private val time: Instant) {
     private var signatureChecks = 0
 
     fun buildChains(currentChain: List<Certificate>): List<List<Certificate>> {

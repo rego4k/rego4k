@@ -8,6 +8,6 @@ import rego4k.stdlib.tokens.jwtSigningBuiltins
  * builtins of `Builtins.stdlib`, which do not sign with `ES*` and `PS*`. They are impure, because these signatures use a
  * random value: two signatures of the same token differ.
  */
-internal object Tokens {
+object Tokens {
     val all = jwtSigningBuiltins(randomSignatures = true) { name, type, description, fn -> Builtin.Impure(name, type, description = description) { args -> fn(args) } }
 }

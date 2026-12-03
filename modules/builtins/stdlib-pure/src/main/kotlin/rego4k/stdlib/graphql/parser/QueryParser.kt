@@ -10,9 +10,10 @@ import rego4k.stdlib.graphql.ast.Selection
 import rego4k.stdlib.graphql.ast.Source
 import rego4k.stdlib.graphql.ast.VariableDefinition
 import rego4k.stdlib.graphql.parser.TokenKind as K
+import rego4k.optins.Rego4kVolatile
 
 /** Parses a query document, as gqlparser's `ParseQuery`. */
-internal fun parseQuery(source: Source): QueryDocument = Parser(source).queryDocument()
+@Rego4kVolatile fun parseQuery(source: Source): QueryDocument = Parser(source).queryDocument()
 
 private fun Parser.queryDocument(): QueryDocument {
     val operations = ArrayList<OperationDefinition>()

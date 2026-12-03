@@ -7,6 +7,7 @@ import rego4k.stdlib.graphql.ast.ValueKind
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.validation.Rule
 import rego4k.stdlib.graphql.validation.suggestQuoted
+import rego4k.optins.Rego4kVolatile
 
 private val builtInScalars = setOf("Int", "Float", "String", "Boolean", "ID")
 
@@ -14,7 +15,7 @@ private val builtInScalars = setOf("Int", "Float", "String", "Boolean", "ID")
  * A literal value must fit the type that its position expects. A custom scalar accepts each value. The messages about enums
  * and the fields of input objects suggest the names that are similar.
  */
-internal val ValuesOfCorrectType = Rule("ValuesOfCorrectType") { events, report ->
+@Rego4kVolatile val ValuesOfCorrectType = Rule("ValuesOfCorrectType") { events, report ->
     events.value.add { _, value ->
         val def = value.definition ?: return@add
         val expected = value.expectedType ?: return@add

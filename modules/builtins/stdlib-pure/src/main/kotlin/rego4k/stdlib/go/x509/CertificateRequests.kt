@@ -14,6 +14,7 @@ import rego4k.values.Null
 import rego4k.values.Num
 import rego4k.values.Obj
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 private val extensionRequest = listOf(1, 2, 840, 113549, 1, 9, 14)
 private val subjectAltName = listOf(2, 5, 29, 17)
@@ -29,7 +30,7 @@ private const val ATTRIBUTES_PARAMS = "{optional:false explicit:false applicatio
  * The JSON of Go's `x509.CertificateRequest` of a DER certificate request, as crypto/x509's `ParseCertificateRequest` and
  * encoding/json make it. It throws an [Asn1Error] or an [X509Error], with the message of Go.
  */
-internal fun parseCertificateRequest(der: ByteArray): Value {
+@Rego4kVolatile fun parseCertificateRequest(der: ByteArray): Value {
     val top = Fields(der)
     val csr = Fields(top.read(Tags.SEQUENCE, "certificateRequest").content)
     val tbs = csr.read(Tags.SEQUENCE, "tbsCertificateRequest")

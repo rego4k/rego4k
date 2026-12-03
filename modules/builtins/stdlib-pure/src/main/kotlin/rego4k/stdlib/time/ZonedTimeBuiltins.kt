@@ -13,6 +13,7 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.values.*
 import java.time.LocalDate
+import rego4k.optins.Rego4kVolatile
 
 private val timeOperand = Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarType.NUMBER, ScalarType.STRING), null))
 
@@ -20,7 +21,7 @@ private val timeOperand = Type.anyOf(ScalarType.NUMBER, ArrayType(listOf(ScalarT
  * The time builtins that read a zone of the [Clock]: `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`,
  * `time.format`, `time.add_date` and `time.diff`. See [rego4k.stdlib.clockBuiltins].
  */
-internal fun <B : Builtin> zonedTimeBuiltins(builtin: ClockBuiltin<B>): List<B> = listOf(
+@Rego4kVolatile fun <B : Builtin> zonedTimeBuiltins(builtin: ClockBuiltin<B>): List<B> = listOf(
     builtin("time.parse_ns", Type.function("layout" to ScalarType.STRING, "value" to ScalarType.STRING, result = "ns" to ScalarType.NUMBER), "Returns the time in nanoseconds parsed from the string in the given format. `undefined` if the result would be outside the valid time range that can fit within an `int64`.") { clock, args ->
         val layout = args.str(0).let { namedLayouts[it] ?: it }
         parseNs(layout, args.strValue(1), clock.zones)
@@ -70,7 +71,7 @@ internal fun <B : Builtin> zonedTimeBuiltins(builtin: ClockBuiltin<B>): List<B> 
 )
 
 /** Go's `time.Parse` of [value] with the [layout], in Unix nanoseconds. */
-internal fun parseNs(layout: String, value: Str, zones: TimeZones): Num {
+@Rego4kVolatile fun parseNs(layout: String, value: Str, zones: TimeZones): Num {
     val ns = try { parseTime(layout, value, zones) } catch (e: ParseError) { throw BuiltinException(e.message!!) }
         catch (e: java.time.DateTimeException) { throw BuiltinException(e.message ?: "invalid time") }
     return checkRange(ns)

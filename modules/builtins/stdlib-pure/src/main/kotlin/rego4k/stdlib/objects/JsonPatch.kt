@@ -7,7 +7,7 @@ import rego4k.builtins.*
 import rego4k.values.*
 
 /** The builtins `json.patch` (RFC 6902, a port of `applyPatches` in OPA's `json.go`) and `json.pointer_escape`. */
-internal object JsonPatch {
+object JsonPatch {
     private fun Obj.attribute(name: String): Value = this[name] ?: throw BuiltinException("missing required attribute '$name'")
 
     /** Applies the [patches] to [doc]. If a patch deletes the root, the result is undefined (OPA crashes). */

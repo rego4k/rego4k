@@ -9,12 +9,13 @@ import rego4k.encodings.*
 import java.math.BigDecimal
 import rego4k.values.*
 import rego4k.stdlib.regex.RegexCache
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A JSON Schema validator for drafts 4 to 7. It reports errors in the same shape as gojsonschema.
  * It compiles the `pattern` and `patternProperties` regexes with [regexes].
  */
-internal class JsonSchema(private val regexes: RegexCache) {
+@Rego4kVolatile class JsonSchema(private val regexes: RegexCache) {
     class SchemaError(msg: String) : Exception(msg)
 
     /** gojsonschema's checks of a whole schema (see [JsonSchemaParser]). */

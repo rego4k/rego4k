@@ -2,12 +2,13 @@ package rego4k.stdlib.go
 
 import rego4k.values.*
 import rego4k.stdlib.codepoints.textRange
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A subset of Go's `text/template`. It is sufficient for `strings.render_template`. As in Go, the text between the
  * actions keeps its bytes, and an action reads the text of the template.
  */
-internal object GoTemplate {
+@Rego4kVolatile object GoTemplate {
     private sealed interface Node
     private data class Text(val s: Str) : Node
     private data class Action(val pipe: String) : Node

@@ -5,6 +5,7 @@ import com.google.re2j.PatternSyntaxException
 import rego4k.builtins.BuiltinException
 import rego4k.stdlib.regex.CompiledRegex
 import rego4k.stdlib.regex.RegexEngine
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The RE2 engine: re2j, a Java port of Go's `regexp` package. It matches in linear time.
@@ -13,7 +14,8 @@ import rego4k.stdlib.regex.RegexEngine
  * re2j gives two error messages that are not Go's. Go's message always ends with the part of the pattern
  * in backticks, also when that part is empty. For an unexpected `)`, re2j reports a "stack underflow".
  */
-internal object Re2Engine : RegexEngine {
+object Re2Engine : RegexEngine {
+    @OptIn(Rego4kVolatile::class)
     override fun compile(pattern: String): CompiledRegex {
         GoParserLimits.check(pattern)
         val compiled = try {

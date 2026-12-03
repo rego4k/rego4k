@@ -1,13 +1,14 @@
 package rego4k.provided.go.zoneinfo
 
 import java.nio.ByteBuffer
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A zone of a TZif file, as Go's `LoadLocationFromTZData` reads it: its local time types ([zones]), its [transitions],
  * and the names of the TZ string after the last transition ([extend]). Java gives the offsets of a time. This class
  * gives the abbreviations, which Java does not have.
  */
-internal class Tzif(val zones: List<Zone>, private val transitions: List<Transition>, private val extend: Extend?) {
+@Rego4kVolatile class Tzif(val zones: List<Zone>, private val transitions: List<Transition>, private val extend: Extend?) {
     class Zone(val offset: Int, val isDst: Boolean, val name: String)
     class Transition(val at: Long, val zone: Int)
     class Extend(val stdName: String, val stdOffset: Int, val dstName: String?, val dstOffset: Int)

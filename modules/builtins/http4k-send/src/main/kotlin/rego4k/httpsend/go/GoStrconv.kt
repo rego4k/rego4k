@@ -1,9 +1,10 @@
 package rego4k.httpsend.go
 
 import java.math.BigInteger
+import rego4k.optins.Rego4kVolatile
 
 /** Ports of the functions of Go's `strconv` package that `http.send` uses in its messages and in its options. */
-internal object GoStrconv {
+@Rego4kVolatile object GoStrconv {
     /**
      * Go's `strconv.Quote` of [s]. It escapes `"`, `\` and the ASCII control characters, and it keeps all other characters.
      * Go also escapes the characters that Unicode cannot print, but the texts in the messages of `http.send` rarely have them.

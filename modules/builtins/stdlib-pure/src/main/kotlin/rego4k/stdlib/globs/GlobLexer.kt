@@ -1,6 +1,7 @@
 package rego4k.stdlib.globs
 
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The lexer of a glob pattern. It is a port of `syntax/lexer.go` of gobwas/glob v1.1.0, the glob library of OPA.
@@ -10,7 +11,7 @@ import rego4k.values.Str
  * Between `[` and `]`, the lexer gives either a [Type.TEXT] (a set of runes) or a [Type.RANGE_LO], [Type.RANGE_BETWEEN],
  * [Type.RANGE_HI] triple, possibly after a [Type.NOT]. After an error, [next] always gives that error.
  */
-internal class GlobLexer(pattern: Str) {
+@Rego4kVolatile class GlobLexer(pattern: Str) {
     enum class Type { EOF, ERROR, TEXT, ANY, SUPER, SINGLE, NOT, TERM_SEPARATOR, RANGE_OPEN, RANGE_CLOSE, RANGE_LO, RANGE_HI, RANGE_BETWEEN, TERMS_OPEN, TERMS_CLOSE }
 
     /** A token. [data] is the error message for [Type.ERROR], and the runes with the escapes resolved for [Type.TEXT]. */

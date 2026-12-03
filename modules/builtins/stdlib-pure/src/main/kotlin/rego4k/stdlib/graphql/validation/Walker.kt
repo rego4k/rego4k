@@ -16,13 +16,14 @@ import rego4k.stdlib.graphql.ast.Type
 import rego4k.stdlib.graphql.ast.Value
 import rego4k.stdlib.graphql.ast.ValueKind
 import rego4k.stdlib.graphql.schema.Schema
+import rego4k.optins.Rego4kVolatile
 
 /**
  * gqlparser's `core.Walker`. It visits the operations, then the fragment definitions. It sets the definitions of the nodes
  * (for example [Field.definition]) and calls the observers of each node after the observers of its children.
  * In an operation, the walker visits the selections of each fragment at its first spread.
  */
-internal class Walker(val schema: Schema, val document: QueryDocument, private val events: Events) {
+@Rego4kVolatile class Walker(val schema: Schema, val document: QueryDocument, private val events: Events) {
     /** The operation that the walker visits. It is null while the walker visits a fragment definition. */
     var currentOperation: OperationDefinition? = null
         private set

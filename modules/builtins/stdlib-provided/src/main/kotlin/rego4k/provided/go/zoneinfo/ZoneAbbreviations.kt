@@ -3,6 +3,7 @@ package rego4k.provided.go.zoneinfo
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The zone abbreviations of Go's time zone database, for the layout element `MST` of Go's `time.Format` and of Go's
@@ -13,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap
  * files of the host ([ZoneFiles]). If the host has no valid file, the zone has no abbreviations here. (Go then uses
  * the database that OPA has in its binary.)
  */
-internal object ZoneAbbreviations {
+@Rego4kVolatile object ZoneAbbreviations {
     /** The files of the zones that Java knows. Java knows a limited number of zones, so the cache stays small. */
     private val files = ConcurrentHashMap<String, Tzif?>()
 

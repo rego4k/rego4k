@@ -4,10 +4,11 @@ import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /** The object builtins: `object.*`, and the `json.*` builtins of [JsonPaths] and [JsonPatch]. [JsonSchema] has the builtins that compile a regex. */
-internal object Objects {
-    fun unionObjects(a: Obj, b: Obj): Obj {
+object Objects {
+    @Rego4kVolatile fun unionObjects(a: Obj, b: Obj): Obj {
         var out = a
         for ((k, bv) in b.entries) {
             val av = out[k]

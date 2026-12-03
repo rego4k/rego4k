@@ -1,7 +1,9 @@
 package rego4k.httpsend.go
 
+import rego4k.optins.Rego4kVolatile
+
 /** Go's `mime.ParseMediaType`, for the decision of `http.send` to decode a body as JSON. */
-internal object GoMime {
+@Rego4kVolatile object GoMime {
     /**
      * The media type of the `Content-Type` value [v] in lower case, for example `application/json` for
      * `Application/JSON; charset=utf-8`. Null if Go's `mime.ParseMediaType` gives an error for [v], for example for

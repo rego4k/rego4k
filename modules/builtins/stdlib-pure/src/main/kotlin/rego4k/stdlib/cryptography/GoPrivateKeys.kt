@@ -14,12 +14,13 @@ import java.security.spec.ECParameterSpec
 import java.security.spec.ECPoint
 import java.security.spec.NamedParameterSpec
 import java.util.Base64
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A private key as Go's `json.Marshal` writes it, with the exported fields of the Go type. OPA gives this JSON for
  * `crypto.parse_private_keys` and for the `PrivateKey` of `crypto.x509.parse_keypair`.
  */
-internal object GoPrivateKeys {
+@Rego4kVolatile object GoPrivateKeys {
     fun json(key: PrivateKey): Value = when (key) {
         // rsa.PrivateKey: the fields of rsa.PublicKey, D, Primes and Precomputed. A key with two primes has no CRTValues.
         is RSAPrivateCrtKey -> Obj.of(

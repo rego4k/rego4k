@@ -1,10 +1,12 @@
 package rego4k.yaml.encoding
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * The styles in which the emitter can write a scalar, as libyaml's `yaml_emitter_analyze_scalar` finds them
  * from the characters of the scalar. The emitter writes collections in block style, so this has no flow styles.
  */
-internal class ScalarAnalysis(value: String) {
+@Rego4kVolatile class ScalarAnalysis(value: String) {
     val multiline: Boolean
     val plainAllowed: Boolean
     val singleQuotedAllowed: Boolean
@@ -59,9 +61,9 @@ internal class ScalarAnalysis(value: String) {
     }
 }
 
-internal fun isBreak(c: Int) = c == '\r'.code || c == '\n'.code || c == 0x85 || c == 0x2028 || c == 0x2029
+@Rego4kVolatile fun isBreak(c: Int) = c == '\r'.code || c == '\n'.code || c == 0x85 || c == 0x2028 || c == 0x2029
 
 private fun isBlank(c: Int) = c == ' '.code || c == '\t'.code
 
 /** libyaml's printable characters: LF, ASCII, and U+00A0 to U+FFFD without U+FEFF. */
-internal fun isPrintable(c: Int) = c == 0x0A || c in 0x20..0x7E || c in 0xA0..0xD7FF || c in 0xE000..0xFFFD && c != 0xFEFF
+@Rego4kVolatile fun isPrintable(c: Int) = c == 0x0A || c in 0x20..0x7E || c in 0xA0..0xD7FF || c in 0xE000..0xFFFD && c != 0xFEFF

@@ -1,12 +1,13 @@
 package rego4k.stdlib.go.x509.verification
 
 import rego4k.stdlib.go.x509.certificates.Certificate
+import rego4k.optins.Rego4kVolatile
 
 /**
  * crypto/x509's `CertPool`: certificates in the order of [certificates], without the second copy of a certificate.
  * Go finds a copy by the SHA-224 of the DER. This pool compares the DER.
  */
-internal class CertPool(certificates: List<Certificate>) {
+@Rego4kVolatile class CertPool(certificates: List<Certificate>) {
     private val certificates: List<Certificate> = certificates.fold(ArrayList()) { pool, c ->
         pool.apply { if (none { it.raw.contentEquals(c.raw) }) add(c) }
     }

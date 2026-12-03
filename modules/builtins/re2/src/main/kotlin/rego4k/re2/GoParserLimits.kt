@@ -1,6 +1,7 @@
 package rego4k.re2
 
 import rego4k.builtins.BuiltinException
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The limits of Go's regex parser (`regexp/syntax/parse.go`). re2j does not have them. Without them, a short pattern
@@ -17,7 +18,7 @@ import rego4k.builtins.BuiltinException
  * its size of such an alternation can be larger than Go's size. It does not report syntax errors: when it finds one,
  * it stops, and re2j reports the error.
  */
-internal object GoParserLimits {
+@Rego4kVolatile object GoParserLimits {
     /** Throws a [BuiltinException] with Go's message if [pattern] is over a limit of Go's parser. */
     fun check(pattern: String) = Reader(pattern).read()
 }

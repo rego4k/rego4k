@@ -12,21 +12,22 @@ import rego4k.stdlib.go.x509.domainNameValid
 import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /** Go's `net.IPNet`: an IP address and a mask of the same length, 4 or 16 bytes. */
-internal class IpNet(val ip: ByteArray, val mask: ByteArray) {
+@Rego4kVolatile class IpNet(val ip: ByteArray, val mask: ByteArray) {
     /** The JSON of Go's `net.IPNet`. */
     val value: Value get() = Obj.of("IP" to Str(ipString(ip)), "Mask" to bytesValue(mask))
 }
 
 /** The names of the permitted or the excluded subtrees. */
-internal class Subtrees(val dnsDomains: List<String>, val ipRanges: List<IpNet>, val emailAddresses: List<String>, val uriDomains: List<String>)
+@Rego4kVolatile class Subtrees(val dnsDomains: List<String>, val ipRanges: List<IpNet>, val emailAddresses: List<String>, val uriDomains: List<String>)
 
 /** A name constraints extension. [unhandled] is true if a subtree has a kind of name that Go does not handle. */
-internal class NameConstraints(val permitted: Subtrees, val excluded: Subtrees, val critical: Boolean, val unhandled: Boolean)
+@Rego4kVolatile class NameConstraints(val permitted: Subtrees, val excluded: Subtrees, val critical: Boolean, val unhandled: Boolean)
 
 /** crypto/x509's `parseNameConstraintsExtension` (RFC 5280, 4.2.1.10). */
-internal fun parseNameConstraints(value: ByteArray, critical: Boolean): NameConstraints {
+@Rego4kVolatile fun parseNameConstraints(value: ByteArray, critical: Boolean): NameConstraints {
     fun invalid(): Nothing = throw X509Error("x509: invalid NameConstraints extension")
     val outer = DerReader(value)
     val toplevel = DerReader(outer.read(Tags.SEQUENCE) ?: invalid())

@@ -6,7 +6,7 @@ import rego4k.builtins.*
 import rego4k.values.*
 
 /** The graph builtins: `walk`, `graph.reachable` and `graph.reachable_paths`. */
-internal object Graphs {
+object Graphs {
     private fun items(v: Value): List<Value>? = when (v) {
         is Arr -> v.items
         is SetV -> v.toList()

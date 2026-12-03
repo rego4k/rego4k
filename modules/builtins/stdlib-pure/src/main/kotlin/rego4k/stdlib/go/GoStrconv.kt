@@ -4,9 +4,10 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /** Ports of Go's `strconv` package: the text of a float64 and the quotes of strings and runes. */
-internal object GoStrconv {
+@Rego4kVolatile object GoStrconv {
 
     /** Like Go's `strconv.Quote`. */
     fun quote(s: String): String = quote(s.toByteArray())

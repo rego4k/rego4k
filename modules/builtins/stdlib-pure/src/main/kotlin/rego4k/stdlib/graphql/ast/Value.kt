@@ -1,16 +1,18 @@
 package rego4k.stdlib.graphql.ast
 
+import rego4k.optins.Rego4kVolatile
+
 /** The kinds of values. The ordinal is the `Kind` number of gqlparser, which the AST objects of OPA hold. */
-internal enum class ValueKind { Variable, IntValue, FloatValue, StringValue, BlockValue, BooleanValue, NullValue, EnumValue, ListValue, ObjectValue }
+@Rego4kVolatile enum class ValueKind { Variable, IntValue, FloatValue, StringValue, BlockValue, BooleanValue, NullValue, EnumValue, ListValue, ObjectValue }
 
 /** An item of a list value (with an empty [name]) or a field of an object value. */
-internal class ChildValue(val name: String, val value: Value, val position: Position? = null)
+@Rego4kVolatile class ChildValue(val name: String, val value: Value, val position: Position? = null)
 
 /**
  * A value in a query or in a schema. The validation walker sets the `var` properties, as gqlparser does.
  * The walker visits a value again for each spread of its fragment, so a property can keep a value of an earlier visit.
  */
-internal class Value(
+@Rego4kVolatile class Value(
     val raw: String, val children: List<ChildValue>, val kind: ValueKind, val position: Position? = null,
     var expectedTypeHasDefault: Boolean = false,
 ) {

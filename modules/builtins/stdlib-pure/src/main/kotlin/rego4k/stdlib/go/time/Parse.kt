@@ -6,17 +6,18 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import rego4k.stdlib.go.zoneinfo.TimeZones
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 // Go's `time.Parse`: a time from a text and a layout.
 
 /** An error of [parseTime], with the message of Go's `time.ParseError`. */
-internal class ParseError(message: String) : Exception(message)
+@Rego4kVolatile class ParseError(message: String) : Exception(message)
 
 /**
  * Go's `time.quote`, on a Go string of UTF-8 bytes (one char for each byte): each byte that is not printable ASCII
  * becomes `\xNN`.
  */
-internal fun timeQuote(bytes: String): String {
+@Rego4kVolatile fun timeQuote(bytes: String): String {
     val sb = StringBuilder("\"")
     for (c in bytes) when {
         c.code >= 0x80 || c < ' ' -> sb.append("\\x%02x".format(c.code))
@@ -41,7 +42,7 @@ private fun atoi(s: String): Int? {
  * Returns nanoseconds since the epoch. As in Go, the parser reads bytes: here each char of the work strings is one
  * byte of the arguments. The bytes of [value] need not be UTF-8.
  */
-internal fun parseTime(layout: String, value: Str, zones: TimeZones): BigInteger {
+@Rego4kVolatile fun parseTime(layout: String, value: Str, zones: TimeZones): BigInteger {
     val alayout = String(layout.toByteArray(), Charsets.ISO_8859_1)
     val avalue = String(value.bytes(), Charsets.ISO_8859_1)
     fun error(layoutElem: String, valueElem: String): Nothing = throw ParseError(

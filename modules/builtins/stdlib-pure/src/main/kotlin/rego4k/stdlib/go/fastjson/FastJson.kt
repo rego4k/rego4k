@@ -3,13 +3,14 @@ package rego4k.stdlib.go.fastjson
 import rego4k.values.Str
 
 import rego4k.stdlib.go.GoStrconv
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A port of the parser of `github.com/valyala/fastjson` v1.6.10. The JWT library of OPA (jwx) reads a JWS header and
  * looks for the `keys` of a JWK set with it. This parser is not strict: it does not examine numbers or escapes.
  * It gives the error messages of fastjson, because OPA shows them. It reads the UTF-8 bytes of the text, as Go does.
  */
-internal object FastJson {
+@Rego4kVolatile object FastJson {
     /** A value of fastjson, with its [json] text. A string and an object key keep their raw text, with the escapes. */
     sealed class Value(val typeName: String, val json: String)
     class Obj(val members: List<Pair<String, Value>>, json: String) : Value("object", json)

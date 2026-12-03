@@ -13,6 +13,7 @@ import java.math.BigInteger
 import java.security.AlgorithmParameters
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
+import rego4k.optins.Rego4kVolatile
 
 private val rsa = listOf(1, 2, 840, 113549, 1, 1, 1)
 private val dsa = listOf(1, 2, 840, 10040, 4, 1)
@@ -25,7 +26,7 @@ private val mldsaKeySizes = mapOf(
 )
 
 /** Go's `PublicKeyAlgorithm` of a key algorithm OID: RSA 1, DSA 2, ECDSA 3, Ed25519 4, ML-DSA 5, else 0. */
-internal fun publicKeyAlgorithm(oid: List<Int>): Int = when (oid) {
+@Rego4kVolatile fun publicKeyAlgorithm(oid: List<Int>): Int = when (oid) {
     rsa -> 1
     dsa -> 2
     ecdsa -> 3
@@ -38,7 +39,7 @@ internal fun publicKeyAlgorithm(oid: List<Int>): Int = when (oid) {
  * A NIST curve, y² = x³ - 3x + b modulo p, with the names of Go's errors. On arm64 and amd64, Go uses the assembly
  * code for P-256, which has other messages. [jdkName] is the name of the curve in the JDK.
  */
-internal class Curve(val name: String, private val jdkName: String, p: String, b: String, val elementMessage: String) {
+@Rego4kVolatile class Curve(val name: String, private val jdkName: String, p: String, b: String, val elementMessage: String) {
     val p = BigInteger(p, 16)
     val b = BigInteger(b, 16)
     val elementLength = (this.p.bitLength() + 7) / 8
@@ -63,7 +64,7 @@ internal class Curve(val name: String, private val jdkName: String, p: String, b
  * The error of Go's crypto/ecdh `NewPublicKey` for the uncompressed point [data] on the NIST curve with the [name], for
  * example `P256`, or null if the point is valid.
  */
-internal fun nistPointError(name: String, data: ByteArray): String? = curves.values.first { it.name == name }.pointError(data)
+@Rego4kVolatile fun nistPointError(name: String, data: ByteArray): String? = curves.values.first { it.name == name }.pointError(data)
 
 private val curves = mapOf(
     listOf(1, 3, 132, 0, 33) to Curve("P224", "secp224r1", "ffffffffffffffffffffffffffffffff000000000000000000000001",
@@ -79,7 +80,7 @@ private val curves = mapOf(
 )
 
 /** A public key of a certificate or a certificate request, as Go holds it. [value] is the JSON of the key. */
-internal sealed class PublicKey(val value: Value) {
+@Rego4kVolatile sealed class PublicKey(val value: Value) {
     class Rsa(val n: BigInteger, val e: Long) : PublicKey(Obj.of("N" to Num(n), "E" to Num(e)))
     class Ecdsa(val curve: Curve, val x: BigInteger, val y: BigInteger) : PublicKey(Obj.of("Curve" to Obj.EMPTY, "X" to Num(x), "Y" to Num(y)))
 
@@ -95,7 +96,7 @@ internal sealed class PublicKey(val value: Value) {
  * crypto/x509's `parsePublicKey`: the Go key of a known algorithm, with its [algorithm] OID, its [params] (empty if
  * absent) and its key [data]. It throws an [X509Error] with the message of Go.
  */
-internal fun parsePublicKey(algorithm: List<Int>, params: ByteArray, data: ByteArray): PublicKey = when (algorithm) {
+@Rego4kVolatile fun parsePublicKey(algorithm: List<Int>, params: ByteArray, data: ByteArray): PublicKey = when (algorithm) {
     rsa -> {
         if (!params.contentEquals(byteArrayOf(5, 0))) throw X509Error("x509: RSA key missing NULL parameters")
         val der = DerReader(DerReader(data).read(Tags.SEQUENCE) ?: throw X509Error("x509: invalid RSA public key"))

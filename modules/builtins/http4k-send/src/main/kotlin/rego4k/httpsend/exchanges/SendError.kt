@@ -6,6 +6,7 @@ import rego4k.builtins.OperandTypeException
 import rego4k.errors.RegoException
 import rego4k.httpsend.go.GoStrconv
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * An error of `http.send`. OPA gives it in one of two forms:
@@ -14,7 +15,7 @@ import rego4k.values.*
  *
  * The [code] is `eval_http_send_network_error` if the handler failed, and `eval_http_send_internal_error` for all other errors.
  */
-internal class SendError private constructor(
+@Rego4kVolatile class SendError private constructor(
     val code: String,
     override val message: String,
     private val raisedMessage: String,

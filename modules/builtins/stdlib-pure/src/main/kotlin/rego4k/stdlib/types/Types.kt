@@ -6,7 +6,7 @@ import rego4k.builtins.*
 import rego4k.values.*
 
 /** The type builtins: `is_number`, `is_string` and the other `is_` builtins, and `type_name`. */
-internal object Types {
+object Types {
     private fun isType(name: String, description: String, f: (Value) -> Boolean) =
         Builtin.Pure(name, Type.function("x" to Type.ANY, result = "result" to ScalarType.BOOLEAN), description = description) { args -> Bool(f(args[0])) }
 

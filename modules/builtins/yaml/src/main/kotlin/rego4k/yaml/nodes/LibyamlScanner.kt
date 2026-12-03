@@ -5,13 +5,14 @@ import rego4k.builtins.BuiltinException
 import org.snakeyaml.engine.v2.tokens.DirectiveToken
 import org.snakeyaml.engine.v2.tokens.Token
 import kotlin.jvm.optionals.getOrNull
+import rego4k.optins.Rego4kVolatile
 
 /**
  * snakeyaml's [scanner], with the checks of libyaml that snakeyaml does not have:
  * - A directive must be `%YAML 1.1` or `%TAG`. snakeyaml ignores other directives, and it accepts `%YAML 1.2`.
  * - Flows and blocks can have a depth of at most 10000.
  */
-internal class LibyamlScanner(private val scanner: Scanner) : Scanner by scanner {
+@Rego4kVolatile class LibyamlScanner(private val scanner: Scanner) : Scanner by scanner {
     private var flowLevel = 0
     private var blockLevel = 0
 

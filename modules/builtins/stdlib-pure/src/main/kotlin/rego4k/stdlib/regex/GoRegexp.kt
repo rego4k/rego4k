@@ -2,6 +2,7 @@ package rego4k.stdlib.regex
 
 import rego4k.stdlib.codepoints.textRange
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /*
  * The functions of Go's `regexp` package that OPA uses, on any [CompiledRegex]. They copy Go's rules for empty
@@ -13,7 +14,7 @@ import rego4k.values.Str
  */
 
 /** Go's `FindAllStringSubmatchIndex(input, n)`. If [n] is negative, it finds all matches. */
-internal fun CompiledRegex.findAll(input: String, n: Long): List<IntArray> {
+@Rego4kVolatile fun CompiledRegex.findAll(input: String, n: Long): List<IntArray> {
     val matches = ArrayList<IntArray>()
     var pos = 0
     var prevMatchEnd = -1
@@ -32,7 +33,7 @@ internal fun CompiledRegex.findAll(input: String, n: Long): List<IntArray> {
  * Go's `Split(input, -1)`: the texts between the matches. If [pattern] is not empty and [input] is empty, the
  * result is one empty text.
  */
-internal fun CompiledRegex.split(pattern: String, input: Str): List<Str> {
+@Rego4kVolatile fun CompiledRegex.split(pattern: String, input: Str): List<Str> {
     val text = input.value
     if (pattern.isNotEmpty() && text.isEmpty()) return listOf(input)
     val parts = ArrayList<Str>()
@@ -48,7 +49,7 @@ internal fun CompiledRegex.split(pattern: String, input: Str): List<Str> {
 }
 
 /** Go's `ReplaceAllString(input, template)`. It expands `$1` and `${name}` in [template] for each match. */
-internal fun CompiledRegex.replaceAll(input: Str, template: Str): Str {
+@Rego4kVolatile fun CompiledRegex.replaceAll(input: Str, template: Str): Str {
     val text = input.value
     val out = ArrayList<Str>()
     var lastMatchEnd = 0
@@ -112,4 +113,4 @@ private fun CompiledRegex.group(name: String): Int {
 private fun nextCodePoint(input: String, pos: Int) = if (pos < input.length) input.offsetByCodePoints(pos, 1) else pos + 1
 
 /** Go's `QuoteMeta`: a pattern that matches [text] literally. */
-internal fun quoteMeta(text: String): String = text.replace(Regex("""[\\.+*?()|\[\]{}^$]""")) { "\\" + it.value }
+@Rego4kVolatile fun quoteMeta(text: String): String = text.replace(Regex("""[\\.+*?()|\[\]{}^$]""")) { "\\" + it.value }

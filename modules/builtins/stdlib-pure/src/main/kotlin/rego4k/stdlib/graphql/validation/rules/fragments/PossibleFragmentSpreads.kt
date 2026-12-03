@@ -4,9 +4,10 @@ import rego4k.stdlib.graphql.ast.Definition
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.schema.Schema
 import rego4k.stdlib.graphql.validation.Rule
+import rego4k.optins.Rego4kVolatile
 
 /** A fragment must be possible: its type and the parent type must have a possible type in common. */
-internal val PossibleFragmentSpreads = Rule("PossibleFragmentSpreads") { events, report ->
+@Rego4kVolatile val PossibleFragmentSpreads = Rule("PossibleFragmentSpreads") { events, report ->
     events.inlineFragment.add { walker, inlineFragment ->
         val parent = inlineFragment.objectDefinition
         if (parent != null && isImpossible(walker.schema, parent, inlineFragment.typeCondition)) {

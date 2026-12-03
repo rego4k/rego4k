@@ -9,12 +9,13 @@ import rego4k.stdlib.graphql.ast.Value
 import rego4k.stdlib.graphql.ast.ValueKind
 import rego4k.stdlib.graphql.schema.Schema
 import java.util.IdentityHashMap
+import rego4k.optins.Rego4kVolatile
 
 /**
  * gqlparser's `overlappingFieldsCanBeMergedManager` (the algorithm of graphql-js). The letters in the comments are the
  * steps of gqlparser. The memos make sure that a cycle of fragments ends, and that a pair is compared one time.
  */
-internal class ConflictFinder(private val schema: Schema) {
+@Rego4kVolatile class ConflictFinder(private val schema: Schema) {
     private val comparedFieldsAndFragmentPairs = ComparedPairs<CollectedFields, String>()
     private val comparedFragmentPairs = ComparedPairs<String, String>()
     private val collected = IdentityHashMap<List<Selection>, CollectedFields>()

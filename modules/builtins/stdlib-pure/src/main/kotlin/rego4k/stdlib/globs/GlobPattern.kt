@@ -4,6 +4,7 @@ import rego4k.builtins.BuiltinException
 import rego4k.values.Str
 import rego4k.stdlib.globs.GlobLexer.Type
 import java.util.BitSet
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A glob pattern with the syntax and the semantics of gobwas/glob v1.1.0, the glob library of OPA:
@@ -20,7 +21,7 @@ import java.util.BitSet
  * The parser follows `Compiler.Compile` in `parse.go`. The matcher does not port the backtracking of `match.go`:
  * it computes the set of the end positions of each node, so that the time is polynomial for each pattern.
  */
-internal class GlobPattern(pattern: Str, private val separators: Set<Int>) {
+@Rego4kVolatile class GlobPattern(pattern: Str, private val separators: Set<Int>) {
     private val root: Node = Parser(GlobLexer(pattern)).parse()
 
     fun matches(s: Str): Boolean {

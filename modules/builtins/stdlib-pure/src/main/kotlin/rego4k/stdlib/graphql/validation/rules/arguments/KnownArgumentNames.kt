@@ -3,9 +3,10 @@ package rego4k.stdlib.graphql.validation.rules.arguments
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.validation.Rule
 import rego4k.stdlib.graphql.validation.suggestQuoted
+import rego4k.optins.Rego4kVolatile
 
 /** The field or the directive must define each argument. The message suggests the arguments with a similar name. */
-internal val KnownArgumentNames = Rule("KnownArgumentNames") { events, report ->
+@Rego4kVolatile val KnownArgumentNames = Rule("KnownArgumentNames") { events, report ->
     events.field.add { _, field ->
         val def = field.definition ?: return@add
         val parent = field.objectDefinition ?: return@add

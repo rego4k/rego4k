@@ -1,11 +1,13 @@
 package rego4k.stdlib.go.asn1
 
+import rego4k.optins.Rego4kVolatile
+
 /**
  * A reader of the fields of a struct in DER, as Go's `asn1.Unmarshal` reads them, with the errors of Go.
  * Each read is one field. A field after the last element is "sequence truncated", unless it is optional.
  * A struct can have more elements than fields: Go ignores them.
  */
-internal class Fields(private val bytes: ByteArray) {
+@Rego4kVolatile class Fields(private val bytes: ByteArray) {
     private var offset = 0
 
     /** The offset after the last field, as `asn1.Unmarshal` gives the rest. */

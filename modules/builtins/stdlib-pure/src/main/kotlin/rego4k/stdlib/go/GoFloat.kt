@@ -4,12 +4,13 @@ import java.math.BigDecimal
 import java.math.BigInteger
 import java.math.MathContext
 import java.math.RoundingMode
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Emulates Go's `big.Float` with the 64-bit mantissa that OPA uses for non-integer arithmetic.
  * Thus the results, for example of `1 / 3`, are the same as in OPA, digit for digit.
  */
-internal object GoFloat {
+@Rego4kVolatile object GoFloat {
     data class F(val neg: Boolean, val m: BigInteger, val e: Int) // value = (-1)^neg * m * 2^e
 
     private const val PREC = 64

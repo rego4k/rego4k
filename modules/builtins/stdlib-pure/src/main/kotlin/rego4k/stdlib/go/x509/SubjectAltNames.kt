@@ -11,20 +11,21 @@ import rego4k.values.Null
 import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /** The names of a subject alternative name extension, with the [raw] value of the extension. An IP address has 4 or 16 bytes. */
-internal class SubjectAltNames(
+@Rego4kVolatile class SubjectAltNames(
     val raw: ByteArray, val dnsNames: List<String>, val emailAddresses: List<String>, val ipAddresses: List<ByteArray>, val uris: List<GoUrl.Url>,
 )
 
 /** The JSON of the fields `DNSNames`, `EmailAddresses`, `IPAddresses` and `URIs` of Go for the [names], or for no names. */
-internal fun subjectAltNameFields(names: SubjectAltNames?): List<Pair<String, Value>> = listOf(
+@Rego4kVolatile fun subjectAltNameFields(names: SubjectAltNames?): List<Pair<String, Value>> = listOf(
     "DNSNames" to list(names?.dnsNames.orEmpty().map(::Str)), "EmailAddresses" to list(names?.emailAddresses.orEmpty().map(::Str)),
     "IPAddresses" to list(names?.ipAddresses.orEmpty().map { Str(ipString(it)) }), "URIs" to list(names?.uris.orEmpty().map(::uriValue)),
 )
 
 /** crypto/x509's `parseSANExtension`. It ignores the other kinds of names. It throws an [X509Error] with the message of Go. */
-internal fun parseSubjectAltNames(der: ByteArray): SubjectAltNames {
+@Rego4kVolatile fun parseSubjectAltNames(der: ByteArray): SubjectAltNames {
     val dnsNames = ArrayList<String>()
     val emailAddresses = ArrayList<String>()
     val ipAddresses = ArrayList<ByteArray>()
@@ -59,7 +60,7 @@ private fun parseUri(uri: String): GoUrl.Url {
 }
 
 /** The JSON of Go's `url.URL`. `User` is an object without fields, or null. */
-internal fun uriValue(url: GoUrl.Url): Value =
+@Rego4kVolatile fun uriValue(url: GoUrl.Url): Value =
     Obj.of(
         "Scheme" to url.scheme, "Opaque" to url.opaque, "User" to if (url.hasUser) Obj.EMPTY else Null, "Host" to url.host,
         "Path" to url.path, "RawPath" to url.rawPath, "OmitHost" to Bool(url.omitHost), "ForceQuery" to Bool(url.forceQuery),
@@ -70,7 +71,7 @@ internal fun uriValue(url: GoUrl.Url): Value =
  * crypto/x509's `domainNameValid`: an empty name, or a name without a trailing period, without an empty label, and with only
  * the characters 33 to 126. A [constraint] can start with a period. Go does not check the lengths of the name and its labels.
  */
-internal fun domainNameValid(name: String, constraint: Boolean): Boolean {
+@Rego4kVolatile fun domainNameValid(name: String, constraint: Boolean): Boolean {
     if (name.isEmpty()) return true
     val labels = (if (constraint) name.removePrefix(".") else name).split('.')
     return !name.endsWith(".") && name.all { it.code in 33..126 } && labels.none { it.isEmpty() }

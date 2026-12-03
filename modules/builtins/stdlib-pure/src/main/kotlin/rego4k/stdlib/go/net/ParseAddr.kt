@@ -1,15 +1,16 @@
 package rego4k.stdlib.go.net
 
 import rego4k.stdlib.go.GoStrconv
+import rego4k.optins.Rego4kVolatile
 
 /** An error of Go's `netip.ParseAddr`, with Go's message, for example `ParseAddr("zz"): unable to parse IP`. */
-internal class ParseAddrError(message: String) : Exception(message)
+@Rego4kVolatile class ParseAddrError(message: String) : Exception(message)
 
 /**
  * Go's `netip.ParseAddr`: the 4 bytes of an IPv4 address, or the 16 bytes of an IPv6 address. An IPv6 address can
  * have a zone after a `%`. The function does not give the zone. [s] is a byte text: it has one char for each byte.
  */
-internal fun parseAddr(s: String): ByteArray {
+@Rego4kVolatile fun parseAddr(s: String): ByteArray {
     for (c in s) {
         when (c) {
             '.' -> return ByteArray(4).also { parseIpv4Fields(s, 0, s.length, it, 0) }

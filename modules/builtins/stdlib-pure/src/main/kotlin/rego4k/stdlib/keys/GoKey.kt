@@ -7,13 +7,14 @@ import java.security.interfaces.RSAPublicKey
 import java.security.spec.ECPrivateKeySpec
 import java.security.spec.ECPublicKeySpec
 import java.security.spec.RSAPublicKeySpec
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A key as Go holds it: the result of jwx's `jwk.Export`, or the public key of a PEM block. [goType] is the name of its
  * Go type, as `%T` writes it in the messages of jwx. A key holds only its values. [Keys] makes the Java key when it
  * signs or verifies, as Go makes its key only when jwx exports it.
  */
-internal sealed class GoKey(val goType: String) {
+@Rego4kVolatile sealed class GoKey(val goType: String) {
     class Bytes(val bytes: ByteArray) : GoKey("[]uint8")
     class RsaPublicKey(val spec: RSAPublicKeySpec) : GoKey("*rsa.PublicKey")
 

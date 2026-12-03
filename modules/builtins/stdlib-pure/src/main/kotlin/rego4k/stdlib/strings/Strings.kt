@@ -12,13 +12,14 @@ import rego4k.stdlib.codepoints.runes
 import rego4k.stdlib.codepoints.str
 import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.go.GoTemplate
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The string builtins, for example `concat`, `split`, `sprintf` and `strings.*`.
  * As in OPA, a builtin that Go implements with a function of `strings` works on the bytes of its strings, for example
  * `concat`, `split` and `startswith`. A builtin that reads runes, for example `indexof` and `upper`, reads the text.
  */
-internal object Strings {
+object Strings {
     private fun strColl(args: List<Value>, i: Int): List<Str> {
         val items: Iterable<Value> = when (val c = args[i]) {
             is Arr -> c.items
@@ -66,7 +67,7 @@ internal object Strings {
 
     private fun isGoSpace(c: Int) = c == ' '.code || c in 0x09..0x0d || c == 0x85 || c == 0xA0 || Character.isSpaceChar(c)
 
-    fun formatInt(n: Num, base: Int): String {
+    @Rego4kVolatile fun formatInt(n: Num, base: Int): String {
         val i = n.value.setScale(0, java.math.RoundingMode.DOWN).toBigInteger()
         return i.toString(base)
     }

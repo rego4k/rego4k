@@ -6,9 +6,10 @@ import rego4k.stdlib.graphql.ast.InlineFragment
 import rego4k.stdlib.graphql.ast.Selection
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.validation.Rule
+import rego4k.optins.Rego4kVolatile
 
 /** An introspection field (`__schema` or `__type`) must not nest the list fields of `__Type` 3 or more times. */
-internal val MaxIntrospectionDepth = Rule("MaxIntrospectionDepth") { events, report ->
+@Rego4kVolatile val MaxIntrospectionDepth = Rule("MaxIntrospectionDepth") { events, report ->
     val checker = DepthChecker()
     events.field.add { _, field ->
         if ((field.name == "__schema" || field.name == "__type") && checker.exceeds(field, 0)) {

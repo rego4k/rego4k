@@ -6,6 +6,7 @@ import rego4k.builtins.BuiltinException
 import rego4k.encodings.JsonReader
 import rego4k.httpsend.go.GoMime
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The response object of `http.send` for [response], as OPA's `prepareASTResult` makes it:
@@ -13,7 +14,7 @@ import rego4k.values.*
  * - `raw_body` is the body. `body` is the decoded body, or null (see [decode]).
  * - `headers` has the names in lower case. The value of each name is the list of its values, in their order.
  */
-internal fun BuiltinContext.responseObject(response: Response, forceJsonDecode: Boolean, forceYamlDecode: Boolean): Obj {
+@Rego4kVolatile fun BuiltinContext.responseObject(response: Response, forceJsonDecode: Boolean, forceYamlDecode: Boolean): Obj {
     val payload = response.body.payload.duplicate()
     val raw = Str(ByteArray(payload.remaining()).also { payload.get(it) })
     val headers = response.headers.groupBy({ (name, _) -> name.lowercase() }, { (_, value) -> Str(value ?: "") })

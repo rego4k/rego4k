@@ -4,12 +4,13 @@ import java.math.BigInteger
 import rego4k.stdlib.go.asn1.DerReader
 import rego4k.stdlib.go.asn1.Tags
 import rego4k.stdlib.go.x509.X509Error
+import rego4k.optins.Rego4kVolatile
 
 /**
  * crypto/x509's `parseCertificatePoliciesExtension`: the DER of the OID of each policy. An OID must not occur two times,
  * and its components must be minimal (`newOIDFromDER`). A component can be larger than 64 bits.
  */
-internal fun parseCertificatePolicies(value: ByteArray): List<ByteArray> {
+@Rego4kVolatile fun parseCertificatePolicies(value: ByteArray): List<ByteArray> {
     fun invalid(): Nothing = throw X509Error("x509: invalid certificate policies")
     val policies = DerReader(DerReader(value).read(Tags.SEQUENCE) ?: invalid())
     val oids = ArrayList<ByteArray>()
@@ -29,7 +30,7 @@ private fun validOid(der: ByteArray): Boolean =
  * Go's `OID.String`: the dotted text of the DER of an OID. A component without its last byte is not in the text.
  * The first number holds the first two components.
  */
-internal fun oidText(der: ByteArray): String {
+@Rego4kVolatile fun oidText(der: ByteArray): String {
     val components = ArrayList<String>()
     var value = BigInteger.ZERO
     for (b in der) {

@@ -9,7 +9,7 @@ import rego4k.builtins.*
 import rego4k.values.*
 
 /** The `crypto.*` builtins: hashes, HMACs and X.509 ([X509]). */
-internal object Cryptography {
+object Cryptography {
     private fun hash(alg: String, s: ByteArray) = MessageDigest.getInstance(alg).digest(s).joinToString("") { "%02x".format(it) }
 
     private fun hmac(alg: String, msg: ByteArray, key: ByteArray): String {

@@ -1,6 +1,7 @@
 package rego4k.stdlib.strings
 
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The strings of one call of a builtin, as Kotlin texts that keep their bytes. Go's `strings` functions, for example
@@ -12,11 +13,11 @@ import rego4k.values.Str
  * [str] makes a string from a text of [text]. Use these texts only with functions that compare and copy chars,
  * for example `split`, `replace` and `startsWith`, not with a function that reads code points.
  */
-internal class ByteTexts(private val utf8: Boolean) {
+@Rego4kVolatile class ByteTexts(private val utf8: Boolean) {
     fun text(s: Str): String = if (utf8) s.value else String(s.bytes(), Charsets.ISO_8859_1)
 
     fun str(text: String): Str = if (utf8) Str(text) else Str(text.toByteArray(Charsets.ISO_8859_1))
 }
 
 /** Calls [op] with the [ByteTexts] of [strings]. */
-internal inline fun <R> withBytes(strings: List<Str>, op: ByteTexts.() -> R): R = ByteTexts(strings.all { it.isValidUtf8 }).op()
+@Rego4kVolatile inline fun <R> withBytes(strings: List<Str>, op: ByteTexts.() -> R): R = ByteTexts(strings.all { it.isValidUtf8 }).op()

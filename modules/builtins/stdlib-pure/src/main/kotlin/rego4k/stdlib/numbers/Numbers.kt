@@ -8,9 +8,10 @@ import java.math.RoundingMode
 import rego4k.builtins.*
 import rego4k.stdlib.go.GoFloat
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /** The number builtins: arithmetic, rounding and ranges. `minus` also gives the difference of two sets, as in OPA. */
-internal object Numbers {
+object Numbers {
     /** The `big.Float` that OPA reads from the text of [n]. The text `-0` or `-0.0` gives a negative zero. */
     private fun float(n: Num): GoFloat.F = GoFloat.of(n.value).copy(neg = n.text.startsWith('-'))
 
@@ -27,8 +28,8 @@ internal object Numbers {
         if (xi != null && yi != null) Num(intOp(xi, yi))
         else number(floatOp(float(x), float(y)))
     }
-    val plus = arith(BigInteger::add, GoFloat::add)
-    val times = arith(BigInteger::multiply, GoFloat::mul)
+    @Rego4kVolatile val plus = arith(BigInteger::add, GoFloat::add)
+    @Rego4kVolatile val times = arith(BigInteger::multiply, GoFloat::mul)
 
     private fun minus() = Builtin.Pure("minus", Type.function("x" to Type.anyOf(ScalarType.NUMBER, Type.setOf(Type.ANY)), "y" to Type.anyOf(ScalarType.NUMBER, Type.setOf(Type.ANY)), result = "z" to Type.anyOf(ScalarType.NUMBER, Type.setOf(Type.ANY))), description = "Minus subtracts the second number from the first number or computes the difference between two sets.") { args ->
         val x = args[0]

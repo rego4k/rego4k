@@ -7,7 +7,7 @@ import rego4k.builtins.*
 import rego4k.values.*
 
 /** The bit builtins: `bits.and`, `bits.or`, `bits.xor`, `bits.negate`, `bits.lsh` and `bits.rsh`. They accept only integers. */
-internal object Bits {
+object Bits {
     /** OPA's `BigIntOperand`: the argument [i] as an integer. */
     private fun integer(args: List<Value>, i: Int): BigInteger {
         val n = args[i] as? Num ?: throw typeError(i + 1, args[i], "integer")

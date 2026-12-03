@@ -9,12 +9,13 @@ import rego4k.stdlib.graphql.errors.GraphQLException
 import rego4k.stdlib.graphql.schema.Schema
 import rego4k.stdlib.graphql.schema.preludeDirectiveNames
 import rego4k.stdlib.graphql.schema.queryIntrospectionFields
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Makes a [Schema] from a schema document, as gqlparser's `ValidateSchemaDocument`. OPA gives it the prelude and the schema
  * document of the user together. It throws a [GraphQLException] at the first error.
  */
-internal fun validateSchemaDocument(sd: SchemaDocument): Schema {
+@Rego4kVolatile fun validateSchemaDocument(sd: SchemaDocument): Schema {
     val types = LinkedHashMap<String, Definition>()
     for (def in sd.definitions) {
         if (def.name in types) schemaError(def.position, "Cannot redeclare type ${def.name}.")

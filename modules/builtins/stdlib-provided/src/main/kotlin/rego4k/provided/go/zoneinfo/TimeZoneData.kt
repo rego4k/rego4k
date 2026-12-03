@@ -8,6 +8,7 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import rego4k.optins.Rego4kVolatile
 
 /** The zones of Go's time zone database that have a fixed offset and their own abbreviation. Java does not know them. */
 private val fixedZones = mapOf("EST" to ZoneOffset.ofHours(-5), "MST" to ZoneOffset.ofHours(-7), "HST" to ZoneOffset.ofHours(-10))
@@ -20,7 +21,7 @@ private val links = mapOf("ROC" to "Asia/Taipei", "GMT+0" to "GMT", "GMT-0" to "
  * the zones come from the `ZoneData` of the [context], and the abbreviations come from the files of the host (see
  * [ZoneAbbreviations]). Thus the query records the version of the data and the local zone that it reads.
  */
-internal class TimeZoneData(private val context: ProvidedBuiltinContext) : TimeZones {
+@Rego4kVolatile class TimeZoneData(private val context: ProvidedBuiltinContext) : TimeZones {
 
     /** Go's `time.LoadLocation`. Go rejects a name with `..` or a name that starts with a slash before it opens a file. */
     override fun load(name: String): ZoneId = when {

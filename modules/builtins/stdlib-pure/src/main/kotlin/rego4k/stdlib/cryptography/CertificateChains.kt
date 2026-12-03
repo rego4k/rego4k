@@ -8,6 +8,7 @@ import rego4k.stdlib.go.x509.certificates.Certificate
 import rego4k.stdlib.go.x509.verification.CertPool
 import rego4k.stdlib.go.x509.verification.VerifyOptions
 import rego4k.stdlib.go.x509.verification.verify
+import rego4k.optins.Rego4kVolatile
 
 /** The names of OPA for Go's `x509.ExtKeyUsage`. The position of a name is its Go value. */
 private val extKeyUsages = listOf(
@@ -22,7 +23,7 @@ private val extKeyUsages = listOf(
  * `crypto.x509.parse_and_verify_certificates_with_options`. A key that is not a string has no effect. The errors have
  * OPA's messages. Without `CurrentTime`, the time is the time of the query of the [clock], as Go uses the time of the call.
  */
-internal fun verifyOptions(options: Obj, clock: Clock): VerifyOptions {
+@Rego4kVolatile fun verifyOptions(options: Obj, clock: Clock): VerifyOptions {
     var dnsName = ""
     var currentTime: Instant? = null
     val keyUsages = ArrayList<Int>()
@@ -59,7 +60,7 @@ internal fun verifyOptions(options: Obj, clock: Clock): VerifyOptions {
  * OPA's `verifyX509CertificateChain`: the first chain of Go's `Verify`, or null if the chain is not valid. [certs] has
  * the root first, then the intermediates, then the leaf. It must have at least two certificates.
  */
-internal fun verifyCertificateChain(certs: List<Certificate>, options: VerifyOptions): List<Certificate>? {
+@Rego4kVolatile fun verifyCertificateChain(certs: List<Certificate>, options: VerifyOptions): List<Certificate>? {
     if (certs.size < 2) return null
     return verify(certs.last(), CertPool(certs.take(1)), CertPool(certs.subList(1, certs.size - 1)), options).firstOrNull()
 }

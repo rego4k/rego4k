@@ -5,9 +5,10 @@ import rego4k.stdlib.codepoints.str
 import rego4k.stdlib.graphql.ast.Position
 import rego4k.stdlib.graphql.ast.Source
 import rego4k.stdlib.graphql.parser.TokenKind as K
+import rego4k.optins.Rego4kVolatile
 
 /** The lexer of gqlparser. It gives the tokens of a GraphQL text, with the positions of gqlparser. */
-internal class Lexer(private val source: Source) {
+@Rego4kVolatile class Lexer(private val source: Source) {
     private val s = source.input.cps()
     private var i = 0
     private var line = 1

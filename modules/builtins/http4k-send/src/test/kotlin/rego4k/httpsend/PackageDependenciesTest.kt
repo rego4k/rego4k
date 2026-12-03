@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test
  *   Its ports of Go (`rego4k.httpsend.go`) use only the values and JSON.
  * - The `http.send` builtin uses `stdlib.http`, the request check that the `http.send` of `rego4k-builtins-stdlib-impure`
  *   also uses: the check of the method, Go's `url.Parse` of the URL, and the checks of the transport.
+ * - Each package uses `optins` of core: `Rego4kVolatile` marks the volatile parts of the module.
  */
 class PackageDependenciesTest {
     private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.httpsend")
@@ -23,7 +24,7 @@ class PackageDependenciesTest {
         classes().that().resideInAPackage("rego4k.httpsend..")
             .should().onlyDependOnClassesThat(
                 resideOutsideOfPackage("rego4k..").or(
-                    resideInAnyPackage("rego4k.httpsend..", "rego4k.values..", "rego4k.encodings..", "rego4k.builtins..", "rego4k.types..", "rego4k.errors..", "rego4k.ast.sources..", "rego4k.stdlib.http.."),
+                    resideInAnyPackage("rego4k.httpsend..", "rego4k.values..", "rego4k.encodings..", "rego4k.builtins..", "rego4k.types..", "rego4k.errors..", "rego4k.ast.sources..", "rego4k.stdlib.http..", "rego4k.optins.."),
                 ),
             )
             .check(module)
@@ -32,7 +33,7 @@ class PackageDependenciesTest {
     @Test
     fun `the ports of Go use only the values and JSON`() {
         classes().that().resideInAPackage("rego4k.httpsend.go..")
-            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.httpsend.go..", "rego4k.values..", "rego4k.encodings..")))
+            .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage("rego4k.httpsend.go..", "rego4k.values..", "rego4k.encodings..", "rego4k.optins..")))
             .check(module)
     }
 }

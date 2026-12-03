@@ -24,6 +24,7 @@ import rego4k.values.Num
 import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 private fun texts(values: List<String>): Value = list(values.map { Str(it) })
 
@@ -45,7 +46,7 @@ private val extKeyUsages = listOf(
  * The extensions of a certificate and the fields of Go's `x509.Certificate` that crypto/x509's `processExtensions` sets
  * from them, with the zero values of Go. Each function throws an [X509Error] with the message of Go.
  */
-internal class Extensions {
+@Rego4kVolatile class Extensions {
     private val extensions = ArrayList<Extension>()
     var keyUsage = 0
         private set

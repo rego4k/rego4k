@@ -11,7 +11,7 @@ import rego4k.values.*
  * `regex.globs_match`: true if two "glob regexes" can match a common string. A glob regex has characters, `.` and
  * `[...]` sets. A `*` or a `+` can follow each of these. As OPA does, it uses glob-intersection (`go/globintersection`).
  */
-internal object GlobsMatch {
+object GlobsMatch {
     val all = listOf(
         Builtin.Pure("regex.globs_match", Type.function("glob1" to ScalarType.STRING, "glob2" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN),
             description = "Checks if the intersection of two glob-style regular expressions matches a non-empty set of non-empty strings.\n" +

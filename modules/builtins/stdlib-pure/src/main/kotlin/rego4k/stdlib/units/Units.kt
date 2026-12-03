@@ -16,7 +16,7 @@ import rego4k.values.*
  * They parse amounts with SI and binary units, for example "10Ki". As in OPA, each error message starts with the
  * name of the builtin, so the error of the call has the name two times.
  */
-internal object Units {
+object Units {
     private const val MAX_EXPONENT_DIGITS = 6
 
     /** The amounts of the units of `units.parse`, after OPA changes all letters but the first to lower case. */

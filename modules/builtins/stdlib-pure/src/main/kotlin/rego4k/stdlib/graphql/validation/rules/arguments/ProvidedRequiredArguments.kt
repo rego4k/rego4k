@@ -4,9 +4,10 @@ import rego4k.stdlib.graphql.ast.Argument
 import rego4k.stdlib.graphql.ast.FieldDefinition
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.validation.Rule
+import rego4k.optins.Rego4kVolatile
 
 /** A field or a directive must have each argument of a non-null type without a default value. An explicit `null` is an argument. */
-internal val ProvidedRequiredArguments = Rule("ProvidedRequiredArguments") { events, report ->
+@Rego4kVolatile val ProvidedRequiredArguments = Rule("ProvidedRequiredArguments") { events, report ->
     events.field.add { _, field ->
         val def = field.definition ?: return@add
         for (argDef in missingArguments(def.arguments, field.arguments)) {

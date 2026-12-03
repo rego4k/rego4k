@@ -16,55 +16,56 @@ import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.stdlib.graphql.ast.Type as AstType
 import rego4k.stdlib.graphql.ast.Value as AstValue
+import rego4k.optins.Rego4kVolatile
 
 // The AST objects of OPA: the JSON of the gqlparser AST, without the positions, the null values and the empty arrays and objects.
 // The parts that query documents and schema documents share.
 
 /** An object without the null values and the empty arrays and objects, as OPA's `pruneIrrelevantGraphQLASTNodes`. */
-internal fun obj(vararg kv: Pair<String, Value?>): Obj = Obj(kv.mapNotNull { (k, v) ->
+@Rego4kVolatile fun obj(vararg kv: Pair<String, Value?>): Obj = Obj(kv.mapNotNull { (k, v) ->
     if (v == null || v is Null || v is Arr && v.size == 0 || v is Obj && v.isEmpty()) null else Str(k) to v
 })
 
-internal fun <T> arr(xs: List<T>, f: (T) -> Value): Value? = if (xs.isEmpty()) null else Arr(xs.map(f))
+@Rego4kVolatile fun <T> arr(xs: List<T>, f: (T) -> Value): Value? = if (xs.isEmpty()) null else Arr(xs.map(f))
 
-internal fun AstType.toObject(): Value = obj("NamedType" to Str(namedType), "Elem" to elem?.toObject(), "NonNull" to Bool(nonNull))
+@Rego4kVolatile fun AstType.toObject(): Value = obj("NamedType" to Str(namedType), "Elem" to elem?.toObject(), "NonNull" to Bool(nonNull))
 
-internal fun AstValue.toObject(): Value = obj(
+@Rego4kVolatile fun AstValue.toObject(): Value = obj(
     "Raw" to Str(raw), "Children" to arr(children) { c -> obj("Name" to Str(c.name), "Value" to c.value.toObject()) },
     "Kind" to Num(kind.ordinal), "ExpectedTypeHasDefault" to Bool(expectedTypeHasDefault),
 )
 
-internal fun directives(d: List<Directive>) = arr(d) { obj("Name" to Str(it.name), "Arguments" to arguments(it.arguments), "Location" to Str("")) }
+@Rego4kVolatile fun directives(d: List<Directive>) = arr(d) { obj("Name" to Str(it.name), "Arguments" to arguments(it.arguments), "Location" to Str("")) }
 
-internal fun arguments(a: List<Argument>) = arr(a) { obj("Name" to Str(it.name), "Value" to it.value.toObject()) }
+@Rego4kVolatile fun arguments(a: List<Argument>) = arr(a) { obj("Name" to Str(it.name), "Value" to it.value.toObject()) }
 
-internal fun fieldDefinitions(f: List<FieldDefinition>): Value? = arr(f) {
+@Rego4kVolatile fun fieldDefinitions(f: List<FieldDefinition>): Value? = arr(f) {
     obj("Description" to Str(it.description), "Name" to Str(it.name), "Arguments" to fieldDefinitions(it.arguments),
         "DefaultValue" to it.defaultValue?.toObject(), "Type" to it.type.toObject(), "Directives" to directives(it.directives))
 }
 
 // The other direction: an AST object as an argument of a builtin. A missing key gives the zero value of Go.
 
-internal fun Value?.str(k: String) = (get(k) as? Str)?.value ?: ""
-internal fun Value?.bool(k: String) = (get(k) as? Bool)?.value ?: false
-internal fun Value?.list(k: String): List<Value> = (get(k) as? Arr)?.items ?: emptyList()
-internal fun Value?.get(k: String): Value? = (this as? Obj)?.get(k)
-internal fun Value.strings(k: String): List<String> = list(k).map { (it as Str).value }
+@Rego4kVolatile fun Value?.str(k: String) = (get(k) as? Str)?.value ?: ""
+@Rego4kVolatile fun Value?.bool(k: String) = (get(k) as? Bool)?.value ?: false
+@Rego4kVolatile fun Value?.list(k: String): List<Value> = (get(k) as? Arr)?.items ?: emptyList()
+@Rego4kVolatile fun Value?.get(k: String): Value? = (this as? Obj)?.get(k)
+@Rego4kVolatile fun Value.strings(k: String): List<String> = list(k).map { (it as Str).value }
 
-internal fun Value?.toType(): AstType = AstType(str("NamedType"), get("Elem")?.toType(), bool("NonNull"))
+@Rego4kVolatile fun Value?.toType(): AstType = AstType(str("NamedType"), get("Elem")?.toType(), bool("NonNull"))
 
-internal fun Value?.toAstValue(): AstValue {
+@Rego4kVolatile fun Value?.toAstValue(): AstValue {
     val n = (get("Kind") as? Num)?.toIntOrNull() ?: 0
     val kind = ValueKind.entries.getOrNull(n) ?: throw GraphQLException(GraphQLError("unknown value kind $n"))
     return AstValue(str("Raw"), list("Children").map { ChildValue(it.str("Name"), it.get("Value").toAstValue()) }, kind,
         expectedTypeHasDefault = bool("ExpectedTypeHasDefault"))
 }
 
-internal fun Value.toDirectives(k: String) = list(k).map { Directive(it.str("Name"), it.toArguments()) }
+@Rego4kVolatile fun Value.toDirectives(k: String) = list(k).map { Directive(it.str("Name"), it.toArguments()) }
 
-internal fun Value.toArguments() = list("Arguments").map { Argument(it.str("Name"), it.get("Value").toAstValue()) }
+@Rego4kVolatile fun Value.toArguments() = list("Arguments").map { Argument(it.str("Name"), it.get("Value").toAstValue()) }
 
-internal fun Value.toFieldDefinitions(k: String): List<FieldDefinition> = list(k).map {
+@Rego4kVolatile fun Value.toFieldDefinitions(k: String): List<FieldDefinition> = list(k).map {
     FieldDefinition(it.str("Description"), it.str("Name"), it.toFieldDefinitions("Arguments"), it.get("DefaultValue")?.toAstValue(),
         it.get("Type").toType(), it.toDirectives("Directives"))
 }

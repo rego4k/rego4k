@@ -3,11 +3,12 @@ package rego4k.stdlib.go.time
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import rego4k.stdlib.go.zoneinfo.TimeZones
+import rego4k.optins.Rego4kVolatile
 
 // Go's `Time.Format`: the text of a time in a layout.
 
 /** Go's `Time.Format` of [t] with the [layout]. The [zones] give the abbreviation of a zone. */
-internal fun formatTime(t: ZonedDateTime, layout: String, zones: TimeZones): String {
+@Rego4kVolatile fun formatTime(t: ZonedDateTime, layout: String, zones: TimeZones): String {
     val sb = StringBuilder()
     for (c in chunks(layout)) {
         when (c) {

@@ -1,6 +1,7 @@
 package rego4k.yaml.encoding
 
 import rego4k.yaml.golang.GoValue
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The order of the keys of a mapping, as go-yaml's `keyList.Less` gives it for strings. It is a natural order:
@@ -8,7 +9,7 @@ import rego4k.yaml.golang.GoValue
  * - A character that is not a letter comes before a letter, but after a digit it comes after a letter.
  * - Numbers of digits have the order of their values: `a9` comes before `a10`.
  */
-internal fun compareKeys(a: GoValue, b: GoValue): Int {
+@Rego4kVolatile fun compareKeys(a: GoValue, b: GoValue): Int {
     val x = (a as GoValue.Str).value.codePoints().toArray()
     val y = (b as GoValue.Str).value.codePoints().toArray()
     return when {

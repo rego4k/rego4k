@@ -13,13 +13,14 @@ import java.security.spec.NamedParameterSpec
 import java.security.spec.RSAPublicKeySpec
 import rego4k.stdlib.keys.Jwk.KeyType
 import rego4k.stdlib.keys.Keys.KeyError
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A JWK after the checks of jwx's `jwk.Parse`: its Go [type], its members with base64 bytes (the last of each name), its
  * `crv`, `alg` and `kid`. As in jwx, it makes the key of Go only when [export] or [signingKey] asks for it. Thus the
  * errors of a key that does not fit an algorithm occur when a builtin signs or verifies.
  */
-internal class JwkKey(val type: KeyType, val bytes: Map<String, ByteArray>, val crv: String, val alg: String?, val kid: String?) {
+@Rego4kVolatile class JwkKey(val type: KeyType, val bytes: Map<String, ByteArray>, val crv: String, val alg: String?, val kid: String?) {
     /** The destination of jwx's `jwk.Export`: a pointer to a variable of a Go type. [goType] is its `%T`. */
     enum class Destination(val goType: String) {
         ANY("*interface {}"), BYTES("*[]uint8"), RSA_PRIVATE_KEY("*rsa.PrivateKey"), ECDSA_PRIVATE_KEY("*ecdsa.PrivateKey"),

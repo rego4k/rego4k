@@ -1,6 +1,7 @@
 package rego4k.stdlib.go.asn1
 
 import java.time.YearMonth
+import rego4k.optins.Rego4kVolatile
 
 // The ASN.1 times as the RFC 3339 text of Go's `time.Time` in JSON. Go parses a time with a layout, and then requires
 // that the time in the same layout is the original text. Thus the patterns accept only the text of that layout.
@@ -12,7 +13,7 @@ private val generalizedTimePattern = Regex("(\\d{4})(\\d{2})(\\d{2})(\\d{2})(\\d
  * The content of a UTCTime (layout `060102150405Z0700`, or `0601021504Z0700` without seconds), or null if it is not valid.
  * A year below 50 is in the 21st century. encoding/asn1 and cryptobyte have the same rules.
  */
-internal fun utcTime(content: ByteArray): String? {
+@Rego4kVolatile fun utcTime(content: ByteArray): String? {
     val m = utcTimePattern.matchEntire(String(content, Charsets.ISO_8859_1)) ?: return null
     val (yy, month, day, hour, minute, second, zone) = m.destructured
     val year = yy.toInt().let { if (it < 50) 2000 + it else 1900 + it }
@@ -23,7 +24,7 @@ internal fun utcTime(content: ByteArray): String? {
  * The content of a GeneralizedTime, or null if it is not valid. encoding/asn1 has the layout `20060102150405.999999999Z0700`.
  * cryptobyte has the layout `20060102150405Z0700`, so it does not accept a [fraction] of a second.
  */
-internal fun generalizedTime(content: ByteArray, fraction: Boolean): String? {
+@Rego4kVolatile fun generalizedTime(content: ByteArray, fraction: Boolean): String? {
     val m = generalizedTimePattern.matchEntire(String(content, Charsets.ISO_8859_1)) ?: return null
     val (year, month, day, hour, minute, second, digits, zone) = m.destructured
     if (digits.isNotEmpty() && !fraction) return null

@@ -20,21 +20,22 @@ import rego4k.stdlib.go.x509.certificates.parseCertificates
 import rego4k.stdlib.go.x509.verification.VerifyOptions
 import rego4k.stdlib.keys.Keys
 import rego4k.stdlib.time.ClockBuiltin
+import rego4k.optins.Rego4kVolatile
 
 /** The `crypto.x509.*` and `crypto.parse_private_keys` builtins. They produce JSON with the Go shape (`x509.Certificate`, `pkix.Name`, JWK). */
-internal object X509 {
+object X509 {
     private fun b64u(b: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
     private fun unsigned(i: BigInteger): ByteArray = i.toByteArray().let { if (it.size > 1 && it[0].toInt() == 0) it.copyOfRange(1, it.size) else it }
 
     /** Go's `base64.StdEncoding.DecodeString`. */
-    fun goStdDecode(s: String): ByteArray =
+    @Rego4kVolatile fun goStdDecode(s: String): ByteArray =
         try { GoBase64.std.decode(s.toByteArray()) } catch (e: GoBase64.CorruptInputException) { throw BuiltinException(e.message ?: "illegal base64 data") }
 
     /**
      * OPA's `getX509CertsFromString`: the certificates of PEM text, of base64 of PEM, or of base64 of DER. Each PEM block
      * must be a certificate.
      */
-    fun parseCerts(s: String): List<Certificate> {
+    @Rego4kVolatile fun parseCerts(s: String): List<Certificate> {
         fun pemCertificates(pem: String) = Keys.pemBlocks(pem).map { block ->
             if (block.type != "CERTIFICATE") throw BuiltinException("PEM block type is '${block.type}', expected CERTIFICATE")
             block.bytes
@@ -102,7 +103,7 @@ internal object X509 {
      * The builtins that verify a certificate chain at the time of the [Clock], unless the options give `CurrentTime`.
      * See `rego4k.stdlib.time.clockBuiltins`.
      */
-    fun <B : Builtin> clockBuiltins(builtin: ClockBuiltin<B>): List<B> = listOf(
+    @Rego4kVolatile fun <B : Builtin> clockBuiltins(builtin: ClockBuiltin<B>): List<B> = listOf(
         builtin("crypto.x509.parse_and_verify_certificates", Type.function("certs" to ScalarType.STRING, result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))), null)),
             "Returns one or more certificates from the given string containing PEM\n" +
                 "or base64 encoded DER certificates after verifying the supplied certificates form a complete\n" +

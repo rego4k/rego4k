@@ -22,12 +22,13 @@ import rego4k.values.Obj
 import rego4k.values.Str
 import java.time.Instant
 import java.time.OffsetDateTime
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A certificate that crypto/x509 parsed: its DER, the JSON of Go's `x509.Certificate` ([value]), and the fields that
  * crypto/x509 verifies. [publicKey] is null for a key algorithm that Go does not know.
  */
-internal class Certificate(
+@Rego4kVolatile class Certificate(
     val raw: ByteArray,
     val value: Obj,
     val rawTbsCertificate: ByteArray,
@@ -47,7 +48,7 @@ internal class Certificate(
  * crypto/x509's `ParseCertificates` of Go 1.27.4: the certificates of DER that has certificates one after the other.
  * It throws an [X509Error] with the message of Go.
  */
-internal fun parseCertificates(der: ByteArray): List<Certificate> {
+@Rego4kVolatile fun parseCertificates(der: ByteArray): List<Certificate> {
     val certificates = ArrayList<Certificate>()
     var offset = 0
     while (offset < der.size) {
@@ -59,7 +60,7 @@ internal fun parseCertificates(der: ByteArray): List<Certificate> {
 }
 
 /** crypto/x509's `ParseCertificate`: the one certificate of [der]. It throws an [X509Error] with the message of Go. */
-internal fun parseCertificate(der: ByteArray): Certificate {
+@Rego4kVolatile fun parseCertificate(der: ByteArray): Certificate {
     val certificate = parseFirstCertificate(der)
     if (certificate.raw.size != der.size) throw X509Error("x509: trailing data")
     return certificate

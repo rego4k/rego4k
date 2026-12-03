@@ -4,6 +4,7 @@ import rego4k.stdlib.go.x509.certificates.Certificate
 import rego4k.stdlib.go.x509.verification.constraints.checkChainConstraints
 import java.security.MessageDigest
 import java.time.Instant
+import rego4k.optins.Rego4kVolatile
 
 /** Go's `ExtKeyUsageAny`. */
 private const val EXT_KEY_USAGE_ANY = 0
@@ -16,13 +17,13 @@ private const val EXT_KEY_USAGE_SERVER_AUTH = 1
  * time of the verification, and the extended key usages (Go's `ExtKeyUsage` values) that the chain must allow.
  * Go 1.27 does not use `MaxConstraintComparisions`.
  */
-internal class VerifyOptions(val dnsName: String, val currentTime: Instant, val keyUsages: List<Int>)
+@Rego4kVolatile class VerifyOptions(val dnsName: String, val currentTime: Instant, val keyUsages: List<Int>)
 
 /**
  * crypto/x509's `Certificate.Verify` of Go 1.27.4 on Linux: the chains from the [leaf] to a certificate of the [roots],
  * through the [intermediates]. Each chain has the leaf first. The list is empty if Go gives an error.
  */
-internal fun verify(leaf: Certificate, roots: CertPool, intermediates: CertPool, options: VerifyOptions): List<List<Certificate>> {
+@Rego4kVolatile fun verify(leaf: Certificate, roots: CertPool, intermediates: CertPool, options: VerifyOptions): List<List<Certificate>> {
     if (!isValid(leaf, CertificateType.LEAF, emptyList(), options.currentTime)) return emptyList()
     if (options.dnsName.isNotEmpty() && !verifyHostname(leaf, options.dnsName)) return emptyList()
     val candidateChains = if (roots.contains(leaf)) listOf(listOf(leaf)) else ChainBuilder(roots, intermediates, options.currentTime).buildChains(listOf(leaf))

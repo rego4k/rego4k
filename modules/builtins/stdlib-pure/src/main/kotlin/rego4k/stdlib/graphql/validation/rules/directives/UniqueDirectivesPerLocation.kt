@@ -2,9 +2,10 @@ package rego4k.stdlib.graphql.validation.rules.directives
 
 import rego4k.stdlib.graphql.errors.GraphQLError
 import rego4k.stdlib.graphql.validation.Rule
+import rego4k.optins.Rego4kVolatile
 
 /** A directive that is not repeatable must occur at most one time at a location. */
-internal val UniqueDirectivesPerLocation = Rule("UniqueDirectivesPerLocation") { events, report ->
+@Rego4kVolatile val UniqueDirectivesPerLocation = Rule("UniqueDirectivesPerLocation") { events, report ->
     events.directiveList.add { _, directives ->
         val seen = HashSet<String>()
         for (dir in directives) {

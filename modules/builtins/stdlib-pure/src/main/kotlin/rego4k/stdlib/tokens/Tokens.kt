@@ -13,13 +13,14 @@ import rego4k.stdlib.time.ClockBuiltin
 import rego4k.stdlib.keys.GoKey
 import rego4k.stdlib.keys.Keys
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /** The `io.jwt.*` builtins: they decode, verify and sign JSON Web Tokens. */
-internal object Tokens {
+object Tokens {
     private val unverified get() = Arr(listOf(Bool.FALSE, Obj.EMPTY, Obj.EMPTY))
 
     /** The base64url decode of OPA. Padding is optional. */
-    fun b64urlDecode(s0: String): ByteArray {
+    @Rego4kVolatile fun b64urlDecode(s0: String): ByteArray {
         var s = s0
         if (!s.endsWith("=")) {
             when (s.length % 4) {
@@ -38,11 +39,11 @@ internal object Tokens {
         }
     }
 
-    class Token(val header: String, val payload: String, val signature: String) {
+    @Rego4kVolatile class Token(val header: String, val payload: String, val signature: String) {
         lateinit var decodedHeader: Obj
     }
 
-    fun decodeJwt(s: String): Token {
+    @Rego4kVolatile fun decodeJwt(s: String): Token {
         if (!s.contains('.')) throw BuiltinException("encoded JWT had no period separators")
         val parts = s.split('.')
         if (parts.size != 3) throw BuiltinException("encoded JWT must have 3 sections, found ${parts.size}")
@@ -54,21 +55,21 @@ internal object Tokens {
         return v as? Obj ?: throw BuiltinException("decoded JSON type was not an Object")
     }
 
-    fun decodeHeader(t: Token) {
+    @Rego4kVolatile fun decodeHeader(t: Token) {
         val h = try { Str(b64urlDecode(t.header)) } catch (e: BuiltinException) { throw BuiltinException("JWT header had invalid encoding: ${e.message}") }
         val header = try { extractJsonObject(h) } catch (e: BuiltinException) { throw BuiltinException("bad JWT header: ${e.message}") }
         if (header["enc"] != null) throw BuiltinException("JWT is a JWE object, which is not supported")
         t.decodedHeader = header
     }
 
-    fun decodeSignature(t: Token): ByteArray =
+    @Rego4kVolatile fun decodeSignature(t: Token): ByteArray =
         try { b64urlDecode(t.signature) } catch (e: BuiltinException) { throw BuiltinException("JWT signature had invalid encoding: ${e.message}") }
 
     private val knownHeaders = setOf("alg", "kid", "typ", "cty", "crit", "jku", "jwk", "x5u", "x5c", "x5t", "x5t#S256")
 
-    class Header(val alg: String, val kid: String, val cty: String, val valid: Boolean)
+    @Rego4kVolatile class Header(val alg: String, val kid: String, val cty: String, val valid: Boolean)
 
-    fun parseHeader(h: Obj): Header {
+    @Rego4kVolatile fun parseHeader(h: Obj): Header {
         fun s(k: String) = (h[k] as? Str)?.value ?: ""
         var valid = s("alg").isNotEmpty()
         val crit = h["crit"]
@@ -81,7 +82,7 @@ internal object Tokens {
         return Header(s("alg"), s("kid"), s("cty"), valid)
     }
 
-    fun decode(jwt: String): Value {
+    @Rego4kVolatile fun decode(jwt: String): Value {
         val t = decodeJwt(jwt)
         decodeHeader(t)
         val p = try { Str(b64urlDecode(t.payload)) } catch (e: BuiltinException) { throw BuiltinException("JWT payload had invalid encoding: ${e.message}") }
@@ -92,7 +93,7 @@ internal object Tokens {
         return Arr(listOf(t.decodedHeader, payload, Str(sig.joinToString("") { "%02x".format(it) })))
     }
 
-    fun verifyWithKeys(t: Token, keySrc: Str, alg: String): Boolean {
+    @Rego4kVolatile fun verifyWithKeys(t: Token, keySrc: Str, alg: String): Boolean {
         val keys = try { Keys.keysFromCertOrJwk(keySrc) } catch (e: Keys.KeyError) { throw BuiltinException(e.message ?: "invalid key") }
         val sig = decodeSignature(t)
         decodeHeader(t)
@@ -106,13 +107,13 @@ internal object Tokens {
         return false
     }
 
-    fun verifyHmac(jwt: String, secret: ByteArray, alg: String): Boolean {
+    @Rego4kVolatile fun verifyHmac(jwt: String, secret: ByteArray, alg: String): Boolean {
         val t = decodeJwt(jwt)
         val sig = decodeSignature(t)
         return MessageDigest.isEqual(Keys.hmac(alg, secret, (t.header + "." + t.payload).toByteArray()), sig)
     }
 
-    fun decodeVerify(jwt0: String, c: Obj, clock: Clock): Value {
+    @Rego4kVolatile fun decodeVerify(jwt0: String, c: Obj, clock: Clock): Value {
         var keys: List<Keys.VerificationKey>? = null
         var secret = ByteArray(0)
         var cAlg = ""; var cIss = ""; var cAud = ""
@@ -198,7 +199,7 @@ internal object Tokens {
     }
 
     /** The builtins that read the [Clock]: `io.jwt.decode_verify` reads it if the constraints have no `time`. */
-    fun <B : Builtin> clockBuiltins(builtin: ClockBuiltin<B>): List<B> = listOf(
+    @Rego4kVolatile fun <B : Builtin> clockBuiltins(builtin: ClockBuiltin<B>): List<B> = listOf(
         builtin("io.jwt.decode_verify", Type.function("jwt" to ScalarType.STRING, "constraints" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null)),
             "Verifies a JWT signature under parameterized constraints and decodes the claims if it is valid.\n" +
                 "Supports the following algorithms: HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, ES512, PS256, PS384, PS512, and EdDSA.",

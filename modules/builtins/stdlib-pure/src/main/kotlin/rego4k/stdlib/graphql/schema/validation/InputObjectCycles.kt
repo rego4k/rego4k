@@ -4,12 +4,13 @@ import rego4k.stdlib.go.GoFmt
 import rego4k.stdlib.graphql.ast.Definition
 import rego4k.stdlib.graphql.ast.FieldDefinition
 import rego4k.stdlib.graphql.schema.Schema
+import rego4k.optins.Rego4kVolatile
 
 /**
  * gqlparser's `validateInputObjectCircularRefs`: no input object refers to itself through a path of non-null fields.
  * A nullable field or a list ends a path. See https://spec.graphql.org/October2021/#sec-Input-Objects.Circular-References.
  */
-internal fun validateInputObjectCircularRefs(schema: Schema) {
+@Rego4kVolatile fun validateInputObjectCircularRefs(schema: Schema) {
     // A type on the field path makes a cycle. A visited type is already checked.
     val visited = HashSet<String>()
     val fieldPath = ArrayList<FieldDefinition>()

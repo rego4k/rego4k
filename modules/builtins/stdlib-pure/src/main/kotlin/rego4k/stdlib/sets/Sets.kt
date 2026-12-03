@@ -5,7 +5,7 @@ import rego4k.builtins.*
 import rego4k.values.*
 
 /** The set builtins: `&`, `|`, `intersection` and `union`. The `numbers` package has `minus`, which is also the set difference. */
-internal object Sets {
+object Sets {
     private fun setOp(name: String, description: String, f: (SetV, SetV) -> SetV) =
         Builtin.Pure(name, Type.function("x" to Type.setOf(Type.ANY), "y" to Type.setOf(Type.ANY), result = "z" to Type.setOf(Type.ANY)), description = description) { args -> f(args.set(0), args.set(1)) }
 

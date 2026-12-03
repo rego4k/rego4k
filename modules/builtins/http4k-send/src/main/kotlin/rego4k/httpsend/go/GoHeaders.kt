@@ -1,7 +1,9 @@
 package rego4k.httpsend.go
 
+import rego4k.optins.Rego4kVolatile
+
 /** Go's rules for the names of HTTP headers (`net/textproto`). */
-internal object GoHeaders {
+@Rego4kVolatile object GoHeaders {
     /**
      * Go's `http.CanonicalHeaderKey`: the first letter and each letter after a hyphen in upper case, the other letters
      * in lower case, for example `Content-Type` for `content-TYPE`. A name with a character that is not a token

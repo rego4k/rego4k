@@ -1,13 +1,14 @@
 package rego4k.stdlib.encodings
 
 import java.io.ByteArrayOutputStream
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A port of the decoder of Go's `encoding/base64` with padding: `base64.StdEncoding` and `base64.URLEncoding`.
  * The decoder needs the padding, and it skips each `\r` and `\n`. As in Go, it reads bytes, and the offset in an
  * error is a byte offset.
  */
-internal class Base64(alphabet: String) {
+@Rego4kVolatile class Base64(alphabet: String) {
     class CorruptInputException(offset: Int) : Exception("illegal base64 data at input byte $offset")
 
     private val decodeMap = IntArray(256) { -1 }.also { map -> alphabet.forEachIndexed { i, c -> map[c.code] = i } }

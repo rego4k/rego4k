@@ -1,6 +1,7 @@
 package rego4k.stdlib.objects
 
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A port of OPA's `internal/edittree`, which `json.patch` uses. An edit tree holds a value and the edits of its children,
@@ -10,7 +11,7 @@ import rego4k.values.*
  * deleted key fails ("cannot unfold the already deleted scalar node"), but a patch can insert the key again.
  * An array keeps its original elements and its edits apart ([ArrayEdits]), as in OPA.
  */
-internal class EditTree(private var value: Value?) {
+@Rego4kVolatile class EditTree(private var value: Value?) {
     class EditError(message: String) : Exception(message)
 
     /** An edit of a child of an object or a set. A null [tree] is a deleted child. */

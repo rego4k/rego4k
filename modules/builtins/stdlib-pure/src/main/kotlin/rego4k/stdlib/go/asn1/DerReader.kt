@@ -1,12 +1,14 @@
 package rego4k.stdlib.go.asn1
 
+import rego4k.optins.Rego4kVolatile
+
 /** A DER element: its tag byte, its content and all its bytes. */
-internal class Element(val tag: Int, val content: ByteArray, val bytes: ByteArray) {
+@Rego4kVolatile class Element(val tag: Int, val content: ByteArray, val bytes: ByteArray) {
     val isCompound: Boolean get() = tag and 0x20 != 0
 }
 
 /** The tag bytes of the universal types. They are not `const`: the compiler copies a `const`, and then the check for unused code finds no use of `Tags`. */
-internal object Tags {
+@Rego4kVolatile object Tags {
     val BOOLEAN = 0x01
     val INTEGER = 0x02
     val BIT_STRING = 0x03
@@ -29,7 +31,7 @@ internal object Tags {
  * A reader of DER elements, as the `String` of golang.org/x/crypto/cryptobyte reads them. A read gives null if the data
  * is not valid DER: a tag with a high tag number, an indefinite length, a length that is not minimal, or too few bytes.
  */
-internal class DerReader(private val data: ByteArray) {
+@Rego4kVolatile class DerReader(private val data: ByteArray) {
     private var offset = 0
 
     val isEmpty: Boolean get() = offset == data.size

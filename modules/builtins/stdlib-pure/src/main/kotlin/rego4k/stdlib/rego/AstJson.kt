@@ -6,13 +6,14 @@ import rego4k.ast.exprkinds.*
 import rego4k.values.*
 import rego4k.ast.sources.Comment
 import java.util.Base64
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Writes a parsed module as OPA AST JSON, as `opa parse --format json` does.
  * If [notNodes] is true, each `not` becomes a `not` node, as in a module that enables `not { }`
  * (see [Import.enablesNotBodies]). If not, it becomes a negated expression.
  */
-internal class AstJson(private val notNodes: Boolean) {
+@Rego4kVolatile class AstJson(private val notNodes: Boolean) {
     private fun t(type: String, value: Value? = null): Obj =
         Obj(listOfNotNull(Str("type") to Str(type), value?.let { Str("value") to it }))
 

@@ -1,7 +1,9 @@
 package rego4k.stdlib.keys
 
+import rego4k.optins.Rego4kVolatile
+
 /** A minimal DER reader. */
-internal object Der {
+@Rego4kVolatile object Der {
     class Node(val tag: Int, val content: ByteArray, val children: List<Node>)
 
     fun parse(b: ByteArray): Node = read(b, 0).first

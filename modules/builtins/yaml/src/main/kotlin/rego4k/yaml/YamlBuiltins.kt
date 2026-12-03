@@ -10,6 +10,7 @@ import rego4k.yaml.decoding.toJsonValue
 import rego4k.yaml.encoding.marshal
 import rego4k.yaml.nodes.checkUtf8
 import rego4k.yaml.nodes.firstDocument
+import rego4k.optins.Rego4kVolatile
 
 private val yamlBuiltins = Builtins.of(
     Builtin.Pure("yaml.unmarshal", Type.function("x" to ScalarType.STRING, result = "y" to Type.ANY), description = "Deserializes the input string.") { args -> unmarshal(args.strValue(0)) },
@@ -24,6 +25,7 @@ private val yamlBuiltins = Builtins.of(
  * The value of the first YAML document in [text], as OPA gives it: go-yaml v3 decodes the document, then OPA
  * converts the result to JSON text and decodes the text. The other documents must be well-formed too.
  */
+@OptIn(Rego4kVolatile::class)
 private fun unmarshal(text: Str): Value {
     checkUtf8(text)
     val document = firstDocument(text.value) ?: return Null

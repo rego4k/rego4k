@@ -3,6 +3,7 @@ package rego4k.stdlib.go
 import rego4k.stdlib.go.net.ParseAddrError
 import rego4k.stdlib.go.net.parseAddr
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A port of Go's `net/url.Parse`, for `uri.parse`, `providers.aws.sign_req`, the URIs of a certificate request and
@@ -12,7 +13,7 @@ import rego4k.values.Str
  * `/%ff`. In this file, each `String` is a byte text: it has one char for each byte (ISO-8859-1). The functions of the
  * API take and give a [Str].
  */
-internal object GoUrl {
+@Rego4kVolatile object GoUrl {
     class UrlError(msg: String) : Exception(msg)
 
     class Url {

@@ -6,12 +6,13 @@ import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The TZif files of the host, in the directories where Go's `time.LoadLocation` looks before it uses the time zone
  * data in OPA's binary: the directory in `ZONEINFO`, then the directories of the platform.
  */
-internal object ZoneFiles {
+@Rego4kVolatile object ZoneFiles {
     private val zoneinfo: String? = System.getenv("ZONEINFO")?.takeIf { it.isNotEmpty() }
     private val platformDirectories = listOf("/usr/share/zoneinfo", "/usr/share/lib/zoneinfo", "/usr/lib/locale/TZ", "/etc/zoneinfo")
 

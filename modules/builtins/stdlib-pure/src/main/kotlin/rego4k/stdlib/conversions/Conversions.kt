@@ -10,7 +10,7 @@ import rego4k.stdlib.numbers.numberCheckError
 import rego4k.values.*
 
 /** The conversion builtin `to_number`. */
-internal object Conversions {
+object Conversions {
     /**
      * The number of the string [s], as OPA's `to_number` reads it: Go's `strconv.ParseFloat` must accept the string,
      * and the number keeps the string as its text. Thus `"+1"`, `"1_000"` and the hexadecimal `"0x1p-2"` are numbers.

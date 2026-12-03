@@ -10,7 +10,7 @@ import rego4k.values.*
  * The aggregate builtins: `count`, `sum`, `product`, `max`, `min` and `sort`.
  * This object also has `internal.member_2` and `internal.member_3`, the `in` operator. OPA has them in `topdown/aggregates.go`.
  */
-internal object Aggregates {
+object Aggregates {
     private fun numbers(args: List<Value>): List<Num> {
         val items: Iterable<Value> = when (val c = args[0]) {
             is Arr -> c.items

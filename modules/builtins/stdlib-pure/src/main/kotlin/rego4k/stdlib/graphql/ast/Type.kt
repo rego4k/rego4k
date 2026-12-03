@@ -1,7 +1,9 @@
 package rego4k.stdlib.graphql.ast
 
+import rego4k.optins.Rego4kVolatile
+
 /** A type reference, for example `[Int!]!`. A list type has an [elem] and an empty [namedType]. */
-internal class Type(val namedType: String, val elem: Type?, val nonNull: Boolean, val position: Position? = null) {
+@Rego4kVolatile class Type(val namedType: String, val elem: Type?, val nonNull: Boolean, val position: Position? = null) {
     /** The name of the innermost named type. A type from an AST object can have no name and no [elem]: then the name is empty. */
     val name: String get() = if (namedType != "") namedType else elem?.name ?: ""
 

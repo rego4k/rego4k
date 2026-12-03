@@ -3,13 +3,14 @@ package rego4k.stdlib.go.x509.verification
 import rego4k.stdlib.go.net.parseAddrWithZone
 import rego4k.stdlib.go.net.to16
 import rego4k.stdlib.go.x509.certificates.Certificate
+import rego4k.optins.Rego4kVolatile
 
 /**
  * crypto/x509's `VerifyHostname`: true if the certificate is valid for the [host]. An IP address, also in brackets,
  * must be an IP address of the certificate. Else a DNS name of the certificate must match the host. A wildcard
  * `*` matches the first label. Go does not read the common name.
  */
-internal fun verifyHostname(certificate: Certificate, host: String): Boolean {
+@Rego4kVolatile fun verifyHostname(certificate: Certificate, host: String): Boolean {
     val names = certificate.extensions.subjectAltNames
     val candidateIp = if (host.length >= 3 && host.first() == '[' && host.last() == ']') host.substring(1, host.length - 1) else host
     parseAddrWithZone(candidateIp)?.let { ip ->

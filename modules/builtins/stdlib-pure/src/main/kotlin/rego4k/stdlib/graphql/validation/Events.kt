@@ -8,15 +8,16 @@ import rego4k.stdlib.graphql.ast.InlineFragment
 import rego4k.stdlib.graphql.ast.OperationDefinition
 import rego4k.stdlib.graphql.ast.Value
 import rego4k.stdlib.graphql.ast.VariableDefinition
+import rego4k.optins.Rego4kVolatile
 
 /** An observer of a kind of node. */
-internal typealias Observer<T> = (Walker, T) -> Unit
+@Rego4kVolatile typealias Observer<T> = (Walker, T) -> Unit
 
 /**
  * The observers of the nodes, as gqlparser's `core.Events`. A rule adds its observers. The [Walker] calls the observers
  * of a node in the order in which the rules added them.
  */
-internal class Events {
+@Rego4kVolatile class Events {
     val operation = ArrayList<Observer<OperationDefinition>>()
     val field = ArrayList<Observer<Field>>()
     val fragment = ArrayList<Observer<FragmentDefinition>>()

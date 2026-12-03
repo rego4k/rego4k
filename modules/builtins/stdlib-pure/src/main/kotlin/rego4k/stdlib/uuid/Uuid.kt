@@ -6,7 +6,7 @@ import rego4k.builtins.*
 import rego4k.values.*
 
 /** The UUID builtin `uuid.parse`. */
-internal object Uuid {
+object Uuid {
     private fun hexVal(c: Char) = Character.digit(c, 16)
 
     /** Like `Parse` in google/uuid. */
