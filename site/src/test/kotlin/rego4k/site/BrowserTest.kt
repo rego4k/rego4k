@@ -38,8 +38,8 @@ class BrowserTest {
                     browser.resize(width, HEIGHT)
                     browser.load("http://localhost:${server.address.port}$page")
                     browser.eval("document.documentElement.dataset.theme = '$scheme'")
-                    val fails = browser.text(FAILS).split('\n').filter { it.isNotEmpty() } + console(browser)
-                    shots?.let { screenshot(browser, width, it.resolve("${name(page)}-$width-$scheme.png")) }
+                    val fails = browser.layoutFailures() + console(browser)
+                    shots?.let { browser.pageScreenshot(it.resolve("${name(page)}-$width-$scheme.png")) }
                     fails.map { "$page at $width px, $scheme: $it" }
                 }
             }
@@ -69,12 +69,6 @@ class BrowserTest {
      */
     private fun console(browser: Browser) = browser.console().split('\n').filter { it.isNotEmpty() && "fontshare.com" !in it }
 
-    /** Makes the window as tall as the page, and saves an image of it in [file]. */
-    private fun screenshot(browser: Browser, width: Int, file: File) {
-        browser.resize(width, browser.text("document.documentElement.scrollHeight").toDouble().toInt())
-        browser.screenshot(file)
-    }
-
     /** The name of the screenshots of a [page]: `home` for `/`, and `guides-library` for `/guides/library/`. */
     private fun name(page: String) = page.trim('/').replace('/', '-').ifEmpty { "home" }
 
@@ -82,25 +76,5 @@ class BrowserTest {
         val WIDTHS = listOf(390, 768, 1440)
         val SCHEMES = listOf("light", "dark")
         const val HEIGHT = 900
-
-        /**
-         * The script of `references/quality.md`: each failure of the page, one on each line. An element in a box that
-         * scrolls sideways (a block of code or a table) does not count: the reader scrolls the box, not the page. The
-         * script examines the box itself.
-         */
-        const val FAILS = """(() => {
-            const fails = [];
-            const scrolls = el => ['auto', 'scroll'].includes(getComputedStyle(el).overflowX);
-            const inScrollingBox = el => { for (let p = el.parentElement; p; p = p.parentElement) if (scrolls(p)) return true; return false; };
-            if (document.documentElement.scrollWidth > innerWidth) fails.push('page scrolls sideways');
-            document.querySelectorAll('body *').forEach(el => {
-                const r = el.getBoundingClientRect();
-                if (r.width && r.right > innerWidth + 1 && !inScrollingBox(el)) fails.push(`overflows: ${'$'}{el.tagName.toLowerCase()}.${'$'}{el.className}`);
-            });
-            document.querySelectorAll('img').forEach(img => {
-                if (!img.complete || !img.naturalWidth) fails.push(`broken image: ${'$'}{img.src}`);
-            });
-            return fails.slice(0, 20).join('\n');
-        })()"""
     }
 }

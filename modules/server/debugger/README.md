@@ -84,6 +84,11 @@ its own box, so the toolbar stays in view while you step. Give the element aroun
 example with a flex layout of your page. The stylesheet of the debugger sets `html, body { height: 100% }`, and limits
 its other rules to the element `#debugger`, so it does not change your navigation.
 
+The stylesheets take each colour and font from a custom property of `sources.css`, for example `--bg`, `--panel`,
+`--accent`, `--accent-text`, `--tok-keyword`, `--sans` and `--mono`. To give the debugger the look of your application,
+set these properties on an element around the debugger, for example the `body`. Your values win over the defaults on
+`:root`. The demo of rego4k maps them to the tokens of its design system (see `demo.css` of the demo).
+
 The page uses only relative URLs: its actions, `datastar.js`, `colours.js` and `openapi.json`. So it works below any
 prefix. The URL of the page must end with `/`. `Mount` redirects `/admin/policies/debug` to `/admin/policies/debug/`.
 
@@ -290,6 +295,8 @@ to approve it.
 - `BrowserTest` loads the page below `/debugger/` in a real headless browser: WebKit of JavaFX on Monocle. It tests what
   the driver cannot: the ES modules, the streamed responses, the keys and the colours at each key. It writes
   `build/screenshots/debugger.png`, the source of `screenshot.png`.
+- `Browser`, in the test fixtures, is that headless browser. The tests of the demo and of the site use it too. Its
+  `layoutFailures` finds a page that scrolls sideways, an element past the right edge and an image that does not load.
 - `ColoursTest` and `OpaColoursTest` test the colours of Rego and JSON.
 - `HostApplicationTest` mounts the debugger in a host application with its own frame, and `DebuggerModuleTest` runs it
   as a module of the decision server.

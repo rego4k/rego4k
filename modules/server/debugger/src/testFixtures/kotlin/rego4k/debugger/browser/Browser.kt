@@ -104,6 +104,23 @@ class Browser(storage: File) {
     /** The messages of the console since the last [load], one on each line, each with its source and its line. */
     fun console(): String = console.joinToString("\n")
 
+    /**
+     * The failures of the layout of the page at the size of the window, one for each element: the page scrolls
+     * sideways, an element goes past the right edge, or an image does not load. These are the checks of the skill
+     * `create-website` (`references/quality.md`). An element in a box that scrolls or clips sideways, for example a
+     * block of code, a table or a text with an ellipsis, does not count: the reader scrolls the box, not the page.
+     */
+    fun layoutFailures(): List<String> = text(LAYOUT_FAILURES).split('\n').filter { it.isNotEmpty() }
+
+    /**
+     * Makes the window as tall as the page, up to [MAX_HEIGHT] px, and writes an image of it to the PNG [file]. A page
+     * that fills the window keeps the height of the window.
+     */
+    fun pageScreenshot(file: File) {
+        resize(text("innerWidth").toDouble().toInt(), minOf(MAX_HEIGHT, text("document.documentElement.scrollHeight").toDouble().toInt()))
+        screenshot(file)
+    }
+
     /** Writes an image of the window to the PNG [file]. */
     fun screenshot(file: File) {
         val image = onPage { view.snapshot(null, null) }
@@ -119,6 +136,22 @@ class Browser(storage: File) {
         const val TIMEOUT_SECONDS = 30L
         const val POLL_MILLIS = 20L
         const val MAX_HEIGHT = 32000
+
+        /** The script of [layoutFailures]: each failure, one on each line, at most 20. */
+        const val LAYOUT_FAILURES = """(() => {
+            const fails = [];
+            const scrolls = el => ['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(el).overflowX);
+            const inScrollingBox = el => { for (let p = el.parentElement; p; p = p.parentElement) if (scrolls(p)) return true; return false; };
+            if (document.documentElement.scrollWidth > innerWidth) fails.push('page scrolls sideways');
+            document.querySelectorAll('body *').forEach(el => {
+                const r = el.getBoundingClientRect();
+                if (r.width && r.right > innerWidth + 1 && !inScrollingBox(el)) fails.push(`overflows: ${'$'}{el.tagName.toLowerCase()}.${'$'}{el.className}`);
+            });
+            document.querySelectorAll('img').forEach(img => {
+                if (!img.complete || !img.naturalWidth) fails.push(`broken image: ${'$'}{img.src}`);
+            });
+            return fails.slice(0, 20).join('\n');
+        })()"""
 
         /** The console of each browser, by its view. JavaFX has one listener of the console for all the views. */
         val consoles = WeakHashMap<WebView, ConcurrentLinkedQueue<String>>()
