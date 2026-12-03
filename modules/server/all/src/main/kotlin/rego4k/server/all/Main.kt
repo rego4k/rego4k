@@ -24,7 +24,6 @@ import rego4k.server.signing.SignedDecisions
 import rego4k.signing.algorithms.SignatureAlgorithm
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
-import java.io.File
 import java.time.Duration
 import java.util.concurrent.Executors
 import kotlin.system.exitProcess
@@ -50,8 +49,8 @@ fun main(args: Array<String>) {
     }
     val bundles = HostedBundles(
         Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml, cache = RegoCache(CACHE_BYTES, CACHED_POLICIES)),
-        { read(options.bundle) },
-        options.bundles.mapValues { (_, file) -> { read(file) } },
+        { Bundle.read(options.bundle.toPath()) },
+        options.bundles.mapValues { (_, file) -> { Bundle.read(file.toPath()) } },
     )
     bundles.reloadEvery(Duration.ofSeconds(30), Executors.newSingleThreadScheduledExecutor()) { name, e ->
         System.err.println("rego4k-server: the bundle $name was not reloaded: ${e.message}")
@@ -82,6 +81,3 @@ private val UNAUTHENTICATED = Principal("rego4k-server", "unauthenticated")
 
 private const val CACHE_BYTES = 64L * 1024 * 1024
 private const val CACHED_POLICIES = 256
-
-/** The bundle in [file]: a directory or a `.tar.gz` file. */
-private fun read(file: File): Bundle = if (file.isDirectory) Bundle.read(file.toPath()) else file.inputStream().use { Bundle.read(it) }

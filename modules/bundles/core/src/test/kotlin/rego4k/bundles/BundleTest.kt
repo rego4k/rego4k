@@ -81,6 +81,7 @@ class BundleTest {
     @Test
     fun `reads a bundle that opa build wrote`() {
         val bundle = examples.resolve("opa-build.tar.gz").inputStream().use { Bundle.read(it) }
+        assertEquals(bundle, Bundle.read(examples.resolve("opa-build.tar.gz")))
         assertEquals(setOf(RegoFileName("authz/policy.rego")), bundle.modules.keys)
         assertEquals(setOf(DataFileName("data.json")), bundle.dataFiles.keys)
         assertEquals(Str("r1"), bundle.manifest!!.value["revision"])

@@ -21,6 +21,8 @@ import rego4k.values.*
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Path
+import kotlin.io.path.inputStream
+import kotlin.io.path.isDirectory
 
 /**
  * An OPA bundle: the policy and the data of one deployment. A bundle is a `.tar.gz` file or a directory.
@@ -132,8 +134,11 @@ data class Bundle(
         /** Reads a bundle from a `.tar.gz` file. A signed bundle causes a [BundleException]: see [of]. */
         fun read(input: InputStream): Bundle = of(BundleArchive.read(input))
 
-        /** Reads a bundle from a directory. A signed bundle causes a [BundleException]: see [of]. */
-        fun read(dir: Path): Bundle = of(BundleArchive.read(dir))
+        /**
+         * Reads a bundle from a directory, or from a `.tar.gz` file if [path] is a file. A signed bundle causes a
+         * [BundleException]: see [of].
+         */
+        fun read(path: Path): Bundle = if (path.isDirectory()) of(BundleArchive.read(path)) else path.inputStream().use(::read)
 
         /**
          * The bundle of the [files], with their paths. It ignores the files that rego4k does not use, for example `README.md`.

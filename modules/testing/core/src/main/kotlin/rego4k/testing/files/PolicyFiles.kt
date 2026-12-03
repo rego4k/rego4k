@@ -8,7 +8,6 @@ import rego4k.bundles.files.DataFileName
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.extension
-import kotlin.io.path.inputStream
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
@@ -55,7 +54,7 @@ object PolicyFiles {
      * of an archive is its path in the archive, with a `/` at its start, as `opa build` writes it: `/authz_test.rego`.
      */
     fun bundle(path: Path): Bundle {
-        val bundle = if (path.isDirectory()) Bundle.read(path) else path.inputStream().use(Bundle::read)
+        val bundle = Bundle.read(path)
         val modules = bundle.modules.mapKeys { (name, _) -> RegoFileName(if (path.isDirectory()) path.resolve(name.value).toString() else "/${name.value}") }
         return bundle.copy(modules = modules)
     }
