@@ -65,7 +65,7 @@ import rego4k.optins.Rego4kVolatile
      * [eval] gets the continuation of the query. [env] holds the bindings of the query. If the query needs only one
      * solution, [early] is true: after the [Op.REDO] of its first solution, its evaluation stops with an early exit.
      * A [rule] gives no [Op.REDO] if its continuation stops with an error or with the early exit of a query after it,
-     * as in OPA. The other queries always give an [Op.REDO], also when the evaluation stops with an error of Rego.
+     * as in OPA. The other queries always give an [Op.REDO], even when the evaluation stops with an error of Rego.
      * An exception that is not an error of Rego, for example the pause of a debugger, gives no more events.
      */
     suspend fun query(node: TraceNode, module: Boolean, early: Boolean, rule: Boolean, env: Env, k: Continuation, eval: suspend (Continuation) -> Boolean): Boolean {

@@ -52,7 +52,7 @@ reader can see that it is correct. We care about these qualities:
    parser or the compiler, also compare the old and the new code on many inputs, and include inputs that fail.
 7. **Each component is an interface, and the user composes the system.** A user must be able to replace or
    decorate each part of rego4k, and still build a working system from the parts by constructor injection.
-   - Make each component an interface, also when it has only one implementation: for example `Rego`, `Parser`,
+   - Make each component an interface, even when it has only one implementation: for example `Rego`, `Parser`,
      `Compiler`, `TypeChecker`, `Evaluator` and `RegoCache`. Data (values, the AST, compiled policies) stays data.
    - Give the default implementation through `Companion.invoke`, so that `Parser()` reads like a constructor. If the
      default has no state, make it an `object`. Use this pattern for each default implementation.
@@ -112,6 +112,8 @@ Code, identifiers, Rego and command lines are not prose. Do not change them to o
 11. Make a paragraph about one topic. A paragraph has a maximum of 6 sentences.
 12. Give numbers and units exactly, for example "2538 cases" and "20 ms". Do not use "a lot of" or "very".
 13. Use technical names (names of classes, files, tasks, flags) as they are. Put them in backticks.
+14. Do not limit the words to the dictionary of STE. Use the plain word that a native speaker uses, for example
+    "even when", not "also when". The rules above make the text clear. A restricted dictionary only makes it odd.
 
 ### Examples
 

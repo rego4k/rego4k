@@ -18,7 +18,7 @@ package rego4k.evaluator.tracers
  * # Eval, then Fail: the expression has no solution.
  * ```
  *
- * As in OPA, the evaluation goes back into a node also when it needs no more solutions, for example after the first
+ * As in OPA, the evaluation goes back into a node even when it needs no more solutions, for example after the first
  * solution of a rule with an early exit. Then the node has a [REDO] and gives no more solutions.
  */
 enum class Op(val text: String) {

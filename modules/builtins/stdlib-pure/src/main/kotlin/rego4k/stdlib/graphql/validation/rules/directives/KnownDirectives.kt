@@ -7,7 +7,7 @@ import rego4k.optins.Rego4kVolatile
 
 /**
  * The schema must define each directive, for the location of the directive. The rule reports a directive at a wrong
- * location one time, also if the walker visits its fragment more than one time.
+ * location one time, even if the walker visits its fragment more than one time.
  */
 @Rego4kVolatile val KnownDirectives = Rule("KnownDirectives") { events, report ->
     val seen = HashSet<Pair<String, Position?>>()

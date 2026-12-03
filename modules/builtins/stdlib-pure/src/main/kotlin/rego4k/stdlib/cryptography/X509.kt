@@ -162,7 +162,7 @@ object X509 {
             KeyPairs.parse(cert, (args[1] as? Str)?.value ?: throw typeError(1, args[1], "string"))
         },
         Builtin.Pure("crypto.x509.parse_rsa_private_key", Type.function("pem" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Returns a JWK for signing a JWT from the given PEM-encoded RSA private key.") { args ->
-            // As OPA: a text that is not PEM must be base64. The JWK is of the first key, also if it is not RSA.
+            // As OPA: a text that is not PEM must be base64. The JWK is of the first key, even if it is not RSA.
             val s = args.str(0)
             if (s.isEmpty()) throw BuiltinException("input PEM data was empty")
             val pem = if (s.startsWith("-----BEGIN")) s else String(goStdDecode(s), Charsets.ISO_8859_1)

@@ -16,7 +16,7 @@ import rego4k.optins.Rego4kVolatile
 @Rego4kVolatile class Cache<K, V : Any> {
     private val values = HashMap<K, Any>()
 
-    /** The cached result for [key]. If there is no result, calls [compute] and caches the result, also if it is null. */
+    /** The cached result for [key]. If there is no result, calls [compute] and caches the result, even if it is null. */
     inline fun getOrCompute(key: K, compute: () -> V?): V? {
         if (key in this) return this[key]
         val v = compute()
@@ -24,7 +24,7 @@ import rego4k.optins.Rego4kVolatile
         return v
     }
 
-    /** Returns true if the cache has a result for [key], also if the result is undefined. */
+    /** Returns true if the cache has a result for [key], even if the result is undefined. */
     operator fun contains(key: K) = values.containsKey(key)
 
     /** The cached result for [key], or null if it is undefined or not in the cache. */

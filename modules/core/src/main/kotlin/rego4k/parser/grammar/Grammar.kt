@@ -81,7 +81,7 @@ import rego4k.optins.Rego4kVolatile
     private var partEndedAtError = false
 
     /**
-     * True if the parse has an error at [furthest], also if the parse continues. OPA's parser records the error of a part,
+     * True if the parse has an error at [furthest], even if the parse continues. OPA's parser records the error of a part,
      * but the construct that holds the part can continue at the token of the error. Then [furthest] stays, and the
      * constructs that fail at the token add their notes. [keepError] sets this value.
      */
@@ -327,7 +327,7 @@ import rego4k.optins.Rego4kVolatile
      * Parses all of the source text with [parser]. Whitespace and comments can come before and after it.
      * As in OPA, a byte-order mark can start the text. A null character, or a byte-order mark at a different place, makes
      * the token that OPA's scanner reads it in an illegal token (see [illegalToken]).
-     * If the parse has [recorded] errors, the parse error starts with them, also if the parse does not fail.
+     * If the parse has [recorded] errors, the parse error starts with them, even if the parse does not fail.
      */
     fun <T> parseAll(parser: Parser<T>): T {
         val out = try {

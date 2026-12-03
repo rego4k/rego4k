@@ -514,7 +514,7 @@ The modules are:
     - `evalPartialRules` made the name of the rule for each evaluation: 0.98.
     - Since the walk of deep terms, `evaluable` started a trampoline for each term that the evaluator unifies: 0.86.
     - `constantValue` made a `DeepRecursiveFunction` for each call: 0.97.
-    - The early exit computed the constants of the heads at each evaluation, and a lookup walked the trie also when
+    - The early exit computed the constants of the heads at each evaluation, and a lookup walked the trie even when
       it reads no value: 0.93.
     Together, rego4k became approximately 3.2 times faster. Three runs of `benchGate` then gave 0.23 to 0.25 (rego4k
     3.4 µs to 3.6 µs, native OPA 13.6 µs to 15.7 µs), and the thresholds use this state.
@@ -686,7 +686,7 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
       character of that token. The errors give the original text.
     - OPA records some errors, and its parse continues, for example "illegal ref (head cannot be number)" for `1[0]`.
       `Grammar.recordError` keeps such an error. The parse error starts with the recorded errors, in the order of the
-      parse, also if the parse does not fail after them.
+      parse, even if the parse does not fail after them.
     - If the operand of a binary operator fails, OPA keeps the error, and the term is the first operand. The parse
       continues at the token of the error (`Grammar.keepError`). After it, no failure goes further.
     - A template string gives only the first error of its expression (`Grammar.firstError`), as OPA does.
@@ -1134,7 +1134,7 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     query and of the parent query, as in OPA. A query is the query of the evaluation, a rule body, the body of `not`, a
     comprehension or the body of `every`. The events of rego4k only are `Read` (with the exact path, and the value of a
     local var as its `base`), `RuleValue`, `RuleMember` and `Error`. `Index` gives the rules and `else` branches that
-    OPA's rule index skips. As in OPA, it comes at each ref to the rules, also if their value is in the cache.
+    OPA's rule index skips. As in OPA, it comes at each ref to the rules, even if their value is in the cache.
   - OPA's trace shows the expressions of OPA's compiler. Thus the traced evaluation evaluates each body in OPA's form
     (`OpaRewrites`, the rewrites that the rule index uses too): `some x in xs` is `x = xs[k]`, `:=` is `=`, in a
     module `==` is `=`, and a ref in an operand of a call moves into an expression of its own. OPA evaluates these forms,

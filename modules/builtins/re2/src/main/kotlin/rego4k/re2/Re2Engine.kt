@@ -12,7 +12,7 @@ import rego4k.optins.Rego4kVolatile
  * Before re2j compiles a pattern, [GoParserLimits] applies the limits of Go's parser, which re2j does not have.
  *
  * re2j gives two error messages that are not Go's. Go's message always ends with the part of the pattern
- * in backticks, also when that part is empty. For an unexpected `)`, re2j reports a "stack underflow".
+ * in backticks, even when that part is empty. For an unexpected `)`, re2j reports a "stack underflow".
  */
 object Re2Engine : RegexEngine {
     @OptIn(Rego4kVolatile::class)

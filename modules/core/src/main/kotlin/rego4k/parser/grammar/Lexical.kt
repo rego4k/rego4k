@@ -78,7 +78,7 @@ private fun refSuffixAt(s: String, i: Int) = (i + 1 < s.length && s[i] == '.' &&
  * A name that is not a reserved word. As in OPA:
  * - `contains` is a keyword only in a rule head. Thus it is a name here. The rule parsers reject a rule with the name `contains`.
  * - A keyword can start a ref at the start of an expression or a rule head (`not.foo`, `if["a"]`), but not in other places.
- * - `and(` and `or(` are calls of the builtins `and` and `or`, also if the module enables the keywords `and` and `or`.
+ * - `and(` and `or(` are calls of the builtins `and` and `or`, even if the module enables the keywords `and` and `or`.
  */
 @Rego4kVolatile val Grammar.identifier: Parser<String> by parser {
     Parser { input ->

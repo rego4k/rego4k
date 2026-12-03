@@ -15,7 +15,7 @@ import kotlin.io.path.readText
  * on the disk.
  *
  * The functions take a URI in each of its forms, and the workspace keeps the [normalizedUri]. Thus the workspace has
- * each file one time, also if the editor and `Path.toUri` write its URI in different forms.
+ * each file one time, even if the editor and `Path.toUri` write its URI in different forms.
  *
  * All the functions are synchronized, because the server can call them from more than one thread.
  */

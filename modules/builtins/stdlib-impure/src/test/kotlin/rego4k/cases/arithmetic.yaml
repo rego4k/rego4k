@@ -1,5 +1,5 @@
 # The arithmetic builtins (`arithmetic.go` in OPA). OPA computes with ints in the int32 window, then with big
-# integers, then with Go's `big.Float`. A `big.Float` has a sign also when it is zero, so a result can be `-0`.
+# integers, then with Go's `big.Float`. A `big.Float` has a sign even when it is zero, so a result can be `-0`.
 # `json.marshal` shows the text of each number. The expected results come from OPA 1.23.0.
 cases:
 - note: "arithmetic/a product of floats that is zero keeps the sign"

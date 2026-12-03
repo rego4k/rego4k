@@ -39,7 +39,7 @@ class RegoApiTest {
         assertNull(policy.eval("data.example.missing"))
     }
 
-    /** OPA gives one result for each solution, also if two solutions have the same bindings. The expected results come from OPA 1.23.0. */
+    /** OPA gives one result for each solution, even if two solutions have the same bindings. The expected results come from OPA 1.23.0. */
     @Test
     fun `query gives one map for each solution, also for equal bindings`() {
         val rego = Rego(Builtins.stdlib).compile(emptyMap())

@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
  * 2. It adds the modules (`PUT /v1/policies/mN`). If a module needs a later module, it tries that module again
  *    after the others. If two modules need each other, OPA cannot add them one at a time. Then the outcome is [NEEDS_EACH_OTHER].
  * 3. It evaluates the query (`POST /v1/query`). The engine adds the expression `true` to the end of the query.
- *    If a query has only one expression, the query API returns the value of that expression, also if it is `false`.
+ *    If a query has only one expression, the query API returns the value of that expression, even if it is `false`.
  *    The conformance suite and rego4k do not do this: a `false` expression has no solution.
  *    The server parses the query also as rules, but the `rego` package and `opa eval` do not (`SkipRules`). Thus the
  *    server rejects `not contains(x, "a")`: "not keyword cannot be used for rule name". For a parse error of the

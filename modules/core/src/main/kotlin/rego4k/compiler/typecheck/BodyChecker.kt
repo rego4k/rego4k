@@ -212,7 +212,7 @@ import rego4k.compiler.typecheck.environments.TypeEnv
         return if ((!isNil(have) && !unifies(have, t)) || !unify1(env, term, t, false)) matchError(e.errorLocation, have, t) else null
     }
 
-    /** The ref of a function by its name: `io.jwt.decode` is the ref `io.jwt.decode`, also if the parser made one var of it. */
+    /** The ref of a function by its name: `io.jwt.decode` is the ref `io.jwt.decode`, even if the parser made one var of it. */
     private fun functionRef(name: String): Ref = name.split('.').let { parts -> Ref(Var(parts[0]), parts.drop(1).map { Scalar(rego4k.values.Str(it)) }) }
 
     private suspend fun checkBuiltin(env: TypeEnv, e: Expr, call: Call): TypeError? {

@@ -145,7 +145,7 @@ val shaken = bundle.shake(rego, "authz/allow")
 
 The shaken bundle also keeps its hash stable. Many systems decide from the hash of a bundle that a policy changed:
 to start a deployment, to clear a cache of decisions, or to record which policy made a signed decision. If each
-bundle holds the whole `lib` directory, a change to any shared rule changes the hash of each bundle, also when no
+bundle holds the whole `lib` directory, a change to any shared rule changes the hash of each bundle, even when no
 entrypoint of the bundle reads that rule. A shaken bundle keeps only the source text of the reachable rules. Thus a
 change to an unreachable rule does not change its bytes or its hash, and the hash changes only when the behaviour
 of an entrypoint can change. The `.manifest` stays as it is, so a change to it still changes the hash. By default,

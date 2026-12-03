@@ -1,5 +1,5 @@
 # As OPA does, the compiler moves each call that is nested in an expression into an expression of its own before it.
-# Thus a call is evaluated before the other terms of the expression, also if one of them is undefined.
+# Thus a call is evaluated before the other terms of the expression, even if one of them is undefined.
 # The expected results come from OPA 1.23.0.
 cases:
 - note: "nested-calls/a call before an undefined ref on the other side of ="

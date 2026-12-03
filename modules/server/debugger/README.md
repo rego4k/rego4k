@@ -209,7 +209,7 @@ the Input panel tells you which case applies:
 | `m.roles[0]`, with `m := object.union(input.user, {"x": 1})` | `m["roles"][0]: a value that the policy made, from input["user"]["roles"][0]` | `input.user.roles[0]` |
 | `input.user` in `with input as {"user": {}}` | `input["user"]: a value that the policy made` | nothing |
 
-A scalar has no identity, so a read of a scalar in a value that the policy made marks nothing, also if the scalar
+A scalar has no identity, so a read of a scalar in a value that the policy made marks nothing, even if the scalar
 came from the input.
 
 ## How it works

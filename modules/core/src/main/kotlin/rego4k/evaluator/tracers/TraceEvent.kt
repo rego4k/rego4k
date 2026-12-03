@@ -110,7 +110,7 @@ sealed interface TraceEvent {
      * examines the conditions of the rules on the input, the base data and the args of a function call. It keeps
      * [matched] rules, and skips the rules whose conditions cannot hold. If each rule that it keeps gives the same
      * constant value, the evaluator stops at the first solution: [earlyExit] is true. As in OPA, the event comes at
-     * each ref to the rules, also if the value of the rules is in the cache.
+     * each ref to the rules, even if the value of the rules is in the cache.
      *
      * [skipped] holds the locations of the rules and `else` branches that the index does not keep. The index has no `default` rule. The [node] is the expression that has the ref, and the [location] is its location.
      *

@@ -40,7 +40,7 @@ import rego4k.optins.Rego4kVolatile
  * `print`, as OPA does: OPA makes a set comprehension of each arg. Thus the errors and the conflicts of an arg occur.
  *
  * ```rego
- * print(input.x)       # true, also if input.x is undefined
+ * print(input.x)       # true, even if input.x is undefined
  * print(1 / 0)         # true. With strict builtin errors, the query stops with "div: divide by zero".
  * ```
  */
@@ -103,7 +103,7 @@ private suspend fun Evaluation.evalPrint(call: Call, ctx: Ctx, env: Env, k: Valu
  * # Not strict: x is undefined. Strict: the query stops with "to_number: ..." (eval_builtin_error).
  * ```
  *
- * Any other [RuntimeException] is a bug in the builtin. The query always stops with `eval_internal_error`, also if it is
+ * Any other [RuntimeException] is a bug in the builtin. The query always stops with `eval_internal_error`, even if it is
  * not strict. A panic in an OPA builtin stops the evaluation too. An undefined call is not safe here, because
  * `not deny` would then be true.
  */

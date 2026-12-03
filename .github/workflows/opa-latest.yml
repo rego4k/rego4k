@@ -34,7 +34,7 @@ jobs:
             echo "rego4k uses OPA $pinned. The latest release of OPA is $latest." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
-  # The checks against the latest release. Each check runs, also if an earlier check fails. Then the step `report`
+  # The checks against the latest release. Each check runs, even if an earlier check fails. Then the step `report`
   # writes the job summary, and fails if a check failed.
   compatibility:
     needs: latest
