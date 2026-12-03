@@ -20,7 +20,7 @@ a bundle that does not change compiles only one time.
 | Capability | rego4k |
 |---|---|
 | `Evaluation.query` | `Bundle.compile`, then `Rego.Policy.prepare` and `Prepared.result` with the data of the bundle |
-| `Evaluation.data` | The same, with the query `data["authz"]["allow"]` for the path `authz/allow`. The document is the value of the expression (`QueryResult.values`). |
+| `Evaluation.data` | The same, with the query `data["authz"]["allow"]` for the path `authz/allow`. The document is the value of the expression (`QueryResult.expressions`). |
 | `Checking.check` | `Bundle.compile`. It gives the errors of Rego of the parse and the compile. |
 | `Formatting.format` | `Formatter.format` of [`rego4k-formatter`](../../formatter/README.md) |
 | `Parsing.parse` | The parser of the `Rego`, and `AstJson` |

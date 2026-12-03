@@ -77,11 +77,11 @@ class RegoTestRunner(
 
     /**
      * The value of the document of [test], or null if it is undefined. The query is the ref of the document, as in OPA.
-     * As OPA's `rego` package does, the compiler adds a var that captures its value (`QueryResult.values`). Thus the
+     * As OPA's `rego` package does, the compiler adds a var that captures its value (`QueryResult.expressions`). Thus the
      * trace shows `data.authz_test.test_allow = _`, and the errors of the query have OPA's locations.
      */
     private fun evaluate(policy: Rego.Policy, test: TestRule, data: Value, tracer: Tracer?, print: (String) -> Unit): Value? =
-        policy.prepare(test.document.text()).result(data = data, strictBuiltinErrors = strictBuiltinErrors, tracer = tracer, printHook = print).values.firstOrNull()
+        policy.prepare(test.document.text()).result(data = data, strictBuiltinErrors = strictBuiltinErrors, tracer = tracer, printHook = print).expressions.firstOrNull()?.single()
 
     /** The result of [test]. It keeps the [trace] only if the runner is [traced]: else the trace has only test cases. */
     private fun result(

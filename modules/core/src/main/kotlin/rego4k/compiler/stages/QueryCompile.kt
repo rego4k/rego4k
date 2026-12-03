@@ -55,7 +55,7 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
         val query = resolved.getOrThrow()
         val vars = linkedSetOf<String>()
         query.forEach { collectVars(it, vars, deep = false, declarations = true) }
-        return CompiledQuery(query, vars.filter { !it.contains("$") }, captured.value)
+        return CompiledQuery(query, vars.filter { !it.contains("$") }, captured.values)
     }
 
     /** Captures the values of the query (see [QueryCaptures]), and does the rewrites of OPA (`checks/safevars/Expansion.kt`). */

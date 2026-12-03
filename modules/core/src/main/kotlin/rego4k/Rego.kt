@@ -136,7 +136,7 @@ interface Rego {
 
             /** Evaluates the query, and returns true if it allows. See [Policy.allowed]. */
             fun allowed(input: Value? = null, data: Value = Obj.EMPTY): Boolean = result(input, data).let { result ->
-                result.solutions.singleOrNull()?.isEmpty() == true && result.values.singleOrNull() == Bool.TRUE
+                result.solutions.singleOrNull()?.isEmpty() == true && result.expressions.singleOrNull()?.singleOrNull() == Bool.TRUE
             }
 
             /**

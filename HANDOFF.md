@@ -496,7 +496,7 @@ The modules are:
     the name `test_x#01`, and a test rule with a var in its ref head gets a call of `internal.test_case`. The trace
     event `TestCase` of that builtin gives the test cases that the rule reached.
   - The query of a test is `data.<pkg>.<test>`. The compiler captures its value, as OPA's `rego` package does, and the
-    runner reads it from `QueryResult.values`. The trace shows the capture var as `_`, as OPA's trace does.
+    runner reads it from `QueryResult.expressions`. The trace shows the capture var as `_`, as OPA's trace does.
   - The text copies a quirk of OPA's `indentingWriter`: it indents at the start of each write. Thus each line of a trace
     in `opa test -v` has two spaces after the location column and two spaces at its end (`PrettyTrace.rows`).
   - `modules/testing/junit` (`rego4k-testing-junit`): `RegoTests.junit` gives JUnit 5 dynamic nodes, with the URI and

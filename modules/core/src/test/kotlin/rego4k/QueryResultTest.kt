@@ -44,25 +44,26 @@ class QueryResultTest {
         ),
     )
 
-    private fun values(query: String) = policy.prepare(query).result().values
+    private fun values(query: String) = policy.prepare(query).result().expressions
 
     @Test
     fun `a query with one expression gives the value of the expression in each solution`() {
-        assertEquals(listOf(Num(4)), values("data.p.pure"))
-        assertEquals(listOf(Bool.FALSE), values("false"))
-        assertEquals(listOf(Num(1), Num(2)), values("[1, false, 2][_]"))
-        assertEquals(emptyList<Value>(), values("data.p.nothing"))
+        assertEquals(listOf(listOf(Num(4))), values("data.p.pure"))
+        assertEquals(listOf(listOf(Bool.FALSE)), values("false"))
+        assertEquals(listOf(listOf(Num(1)), listOf(Num(2))), values("[1, false, 2][_]"))
+        assertEquals(emptyList<List<Value>>(), values("data.p.nothing"))
     }
 
     @Test
     fun `an expression that captures no value has the value true`() {
-        assertEquals(listOf(Bool.TRUE, Bool.TRUE), values("x := [1, 2][_]"))
-        assertEquals(listOf(Bool.TRUE), values("not false"))
+        assertEquals(listOf(listOf(Bool.TRUE), listOf(Bool.TRUE)), values("x := [1, 2][_]"))
+        assertEquals(listOf(listOf(Bool.TRUE)), values("not false"))
     }
 
     @Test
-    fun `a query with more expressions gives no values`() {
-        assertEquals(emptyList<Value>(), values("x := 1; y := 2"))
+    fun `a query with more expressions gives the value of each expression`() {
+        assertEquals(listOf(listOf(Bool.TRUE, Num(2), Bool.TRUE)), values("x := 1; double(x); y = x"))
+        assertEquals(emptyList<List<Value>>(), values("x := 1; false"))
     }
 
     private fun calledImpureBuiltin(query: String) = policy.prepare(query).result().calledImpureBuiltin

@@ -5,7 +5,7 @@
 ## Contents
 
 - `Rego`: the entry point. It compiles modules into a `Policy`. A `Policy` runs queries with `eval`, `query` or `prepare`.
-  `Prepared.result` gives a `QueryResult`: the solutions, the provided values that the query read (`ProvidedValues`),
+  `Prepared.result` gives a `QueryResult`: the solutions, the value of each expression, the provided values that the query read (`ProvidedValues`),
   and whether the query called an impure builtin. It can evaluate a query again with the provided values of an earlier
   result: the time, the local zone and the runtime.
 - `values/`: the documents (input, data and results) are `Value`s: `Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj` and `SetV`.

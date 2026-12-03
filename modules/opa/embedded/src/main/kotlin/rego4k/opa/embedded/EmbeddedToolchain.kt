@@ -50,7 +50,7 @@ class EmbeddedToolchain(private val rego: Rego) : Toolchain {
     override fun data(bundle: Bundle, path: String, input: Value?, options: EvalOptions): DataResponse {
         val query = "data" + path.split('/').filter { it.isNotEmpty() }.joinToString("") { "[${JsonWriter.write(Str(it))}]" }
         val (result, explanation) = evaluate(bundle, query, input, options)
-        return DataResponse(result.values.firstOrNull()?.let(::json), explanation)
+        return DataResponse(result.expressions.firstOrNull()?.single()?.let(::json), explanation)
     }
 
     override fun check(bundle: Bundle): List<RegoException> = try {

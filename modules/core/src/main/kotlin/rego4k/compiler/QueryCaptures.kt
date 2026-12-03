@@ -36,18 +36,16 @@ import rego4k.values.Bool
 
     /**
      * The [body] of a query with a var that captures the value of each expression, and the checks of the vars if the
-     * query [checks] them. If the query has one expression, [value] is the term of its value, as OPA's `rego` package
-     * gives it (`ExpressionValue`): the var that captures the value, or `true` if the expression captures none, for
-     * example `x = 1`. If the query has more expressions, [value] is null.
+     * query [checks] them. [values] has the term of the value of each expression, as OPA's `rego` package gives it
+     * (`ExpressionValue`): the var that captures the value, or `true` if the expression captures none, for example `x = 1`.
      */
-    class Captured(val body: Body, val value: Term?)
+    class Captured(val body: Body, val values: List<Term>)
 
     /** [query] with a var that captures the value of each expression, and with the checks of the vars if [checks] is true. */
     fun captured(query: Body): Captured {
         val captured = query.map(::captured)
         val checks = if (checks(query)) captured.mapNotNull { (e, v) -> v?.let { Expr(TermExpr(it), location = e.location) } } else emptyList()
-        val value = captured.singleOrNull()?.let { (_, v) -> v ?: Scalar(Bool.TRUE) }
-        return Captured(captured.map { it.first } + checks, value)
+        return Captured(captured.map { it.first } + checks, captured.map { (_, v) -> v ?: Scalar(Bool.TRUE) })
     }
 
     /** True if OPA checks the captured values of [query]: it has more than one expression, or it iterates. */

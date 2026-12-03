@@ -133,18 +133,17 @@ open class Evaluation @Rego4kVolatile constructor(
         )
         val env = Env()
         val results = ArrayList<Map<String, Value>>()
-        val values = ArrayList<Value>()
-        val value = query.value
+        val expressions = ArrayList<List<Value>>()
         Trampoline.run {
             evalQueryBody(query.body, ctx, env) {
                 val row = LinkedHashMap<String, Value>()
                 for (v in query.resultVars) env[v]?.let { row[v] = it }
                 results += row
-                if (value != null) values += if (value is Var) env[value.name]!! else (value as Scalar).value
+                expressions += query.values.map { value -> if (value is Var) env[value.name]!! else (value as Scalar).value }
                 true
             }
         }
-        return QueryResult(results, values, context.provided, state.calledImpureBuiltin)
+        return QueryResult(results, expressions, context.provided, state.calledImpureBuiltin)
     }
 
     /** Evaluates the [body] of the query of the evaluation. */
