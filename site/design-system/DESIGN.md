@@ -74,3 +74,4 @@ and confident: solid blocks, a large radius and no decoration that moves.
   message). The demo maps the colours of the debugger to the tokens (`demo/src/main/kotlin/rego4k/demo/pages/demo.css`).
 - 2026-12-03: The wordmark of `logo.svg` is outlines of Cabinet Grotesk Extrabold, so it looks the same where the font is not installed. The logo is 114 units wide, the width of the word.
 - 2026-12-03: A `mark` is a band across the middle of each line, so that a highlight that wraps in the hero no longer overlaps itself.
+- 2026-12-03: The braces of the mark are 1.5 units further from the tick, and the tick is 10% smaller, so the mark is more square and the tick has space. The mark is 26 units wide and 24 high.
