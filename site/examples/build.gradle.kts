@@ -1,5 +1,5 @@
-// The complete programs of the guides of the website. Each code example of a guide is a part of a program here, between
-// `// example <name>` and `// example end`. The generator of the site (`site/content`) reads the examples from the
+// The complete programs of the pages of the website. Each code example of Kotlin or Rego of a page is a part of a program
+// or a test here, between `// example <name>` and `// example end`. The generator of the site (`site/content`) reads the examples from the
 // sources of this module. The tests run each program and examine its result. The build does not publish the module.
 
 plugins { id("library") }

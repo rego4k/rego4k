@@ -5,17 +5,17 @@ import rego4k.site.examples.Examples
 
 /**
  * A block of code on a page, in the [language] of its Markdown fence, for example `kotlin`, `rego`, `sh` or `json`.
- * A block shows an [example] of the test sources, or its own [code].
+ * A block shows an [example] of `site/examples` or of a test, or its own [code].
  *
- * Kotlin and a Gradle build file (`gradle`) must be an example, so a test compiles and runs each of them. A Rego block
- * can be an example, or a fragment of its own: the tests parse each fragment.
+ * Kotlin, Rego and a Gradle build file (`gradle`) must be an example, so a test compiles and runs each of them. A block
+ * of another language, for example `sh`, `json` or `text`, can hold its own text.
  */
 class CodeBlock private constructor(val language: String, val code: String, val example: Example?) {
     /**
      * The HTML of the block: the code on a green block, with the [caption] and the [note] above it. By default, the
      * caption is `build.gradle.kts` for a Gradle build file, and the name of the file of an example in the language of
-     * the block, for example `authz.rego`. Else the caption is the language, for example `rego` for a fragment of Rego
-     * in a Kotlin test. The [layoutClass] places the block in a layout, for example `band-example` in a band of the home
+     * the block, for example `authz.rego`. Else the caption is the language, for example `rego` for Rego in a Kotlin
+     * test. The [layoutClass] places the block in a layout, for example `band-example` in a band of the home
      * page. Below the code of an example, a link goes to its lines in the file on GitHub.
      */
     fun html(caption: String = defaultCaption, note: String? = null, layoutClass: String? = null): String =
@@ -35,8 +35,8 @@ class CodeBlock private constructor(val language: String, val code: String, val 
         /** The extension of the files of a language, if it is not the name of the language. */
         private val extensions = mapOf("kotlin" to "kt")
 
-        /** The languages that must be an example. */
-        private val examplesOnly = setOf("kotlin", "gradle")
+        /** The languages that must be an example: the code of a program, or a build file. */
+        private val examplesOnly = setOf("kotlin", "rego", "gradle")
 
         /** The block that shows the example with the [name] of [examples], in the [language]. */
         fun example(language: String, name: String, examples: Examples): CodeBlock = examples[name].let { CodeBlock(language, it.code, it) }
@@ -53,7 +53,7 @@ class CodeBlock private constructor(val language: String, val code: String, val 
             require(words.size <= 2) { "A code block has a language and the name of an example, not \"$info\"." }
             require(language.isNotEmpty()) { "A code block must name its language:\n$literal" }
             if (name == null) {
-                require(language !in examplesOnly) { "A $language block must name an example of the test sources, so that a test runs it:\n$literal" }
+                require(language !in examplesOnly) { "A $language block must name an example of `site/examples`, so that a test runs it:\n$literal" }
                 return CodeBlock(language, literal.trimEnd(), null)
             }
             require(literal.isBlank()) { "The block of the example \"$name\" must hold no text: the example gives it." }

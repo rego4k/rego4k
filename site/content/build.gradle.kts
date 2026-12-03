@@ -1,7 +1,7 @@
 // The website https://rego4k.dev. The generator in `src/main/kotlin` writes the pages from the Markdown in `pages/` and
 // `home/`, with the design system in `design-system/`. `./gradlew :site-content:site` writes the site to `build/site`, and the
-// workflow `site` publishes that directory. The tests build the site, and run each example of code that a page shows,
-// except the examples of the guides: they are parts of the programs in `site/examples`, and its tests run them.
+// workflow `site` publishes that directory. The tests build the site and check it. Each example of code that a page shows
+// is a part of a program in `site/examples`, and its tests run it. Only the build files are examples of the tests here.
 // The site is not a library, so the build does not publish it.
 
 import rego4k.gradle.arguments.DirectoryArgument
@@ -9,15 +9,15 @@ import rego4k.gradle.arguments.DirectoryArgument
 plugins { id("library") }
 
 /**
- * The files that the generator reads, by their paths from the directory of this module. The examples are in the test
- * sources, and in the programs of the guides.
+ * The files that the generator reads, by their paths from the directory of this module. The examples are in the
+ * programs of `site/examples`, and the build files are in the test sources.
  */
 val sources = mapOf(
     "pages" to "pages",
     "home" to "home",
     "designSystem" to "design-system",
-    "examples" to "src/test/kotlin",
-    "guideExamples" to "../examples/src",
+    "buildFiles" to "src/test/kotlin",
+    "examples" to "../examples/src",
 )
 
 // The screenshots of the site: the task `screenshots` of the demo takes them with Playwright on each build.
@@ -36,9 +36,9 @@ tasks.register<JavaExec>("site") {
     outputs.dir(site)
 }
 
-// The tests build the site from the same files as the task `site`. The examples of the tests are sources of the tests already.
+// The tests build the site from the same files as the task `site`. The build files of the tests are sources of the tests already.
 tasks.test {
-    sources.filterKeys { it != "examples" }.forEach { (name, dir) -> inputs.dir(dir).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE) }
+    sources.filterKeys { it != "buildFiles" }.forEach { (name, dir) -> inputs.dir(dir).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE) }
 }
 
 // The checks of each page in a headless browser (`BrowserTest`), with a screenshot of each page, width and colour scheme
@@ -62,17 +62,6 @@ dependencies {
     implementation(libs.commonmark.ext.heading.anchor)
     implementation(libs.kotlinx.html)
 
-    // The examples of the pages run in the tests, with the modules that they show.
-    testImplementation(project(":builtins-stdlib-pure"))
-    testImplementation(project(":builtins-stdlib-provided"))
-    testImplementation(project(":builtins-stdlib-impure"))
-    testImplementation(project(":builtins-yaml"))
-    testImplementation(project(":builtins-http4k-send"))
-    testImplementation(project(":http4k-json"))
-    testImplementation(project(":bundles-core"))
-    testImplementation(project(":signing-signer"))
-    testImplementation(project(":server-policies"))
-    testImplementation(project(":server-debugger"))
+    // The browser of the tests of the pages (`BrowserTest`).
     testImplementation(testFixtures(project(":server-debugger")))
-    testImplementation(libs.http4k.format.jackson)
 }

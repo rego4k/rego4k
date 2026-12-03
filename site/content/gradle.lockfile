@@ -2,11 +2,6 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :site-content:dependencies --write-locks
-com.fasterxml.jackson.core:jackson-annotations:2.22=testCompileClasspath,testRuntimeClasspath
-com.fasterxml.jackson.core:jackson-core:2.22.3=testCompileClasspath,testRuntimeClasspath
-com.fasterxml.jackson.core:jackson-databind:2.22.3=testCompileClasspath,testRuntimeClasspath
-com.fasterxml.jackson.module:jackson-module-kotlin:2.22.3=testCompileClasspath,testRuntimeClasspath
-com.fasterxml.jackson:jackson-bom:2.22.3=testCompileClasspath,testRuntimeClasspath
 com.ubertob.kondor:kondor-core:4.2.0=testRuntimeClasspath
 com.ubertob.kondor:kondor-outcome:4.2.0=testRuntimeClasspath
 dev.forkhandles:parser4k:3.2.1.2=runtimeClasspath,testRuntimeClasspath
@@ -20,7 +15,6 @@ org.http4k:http4k-api-jsonschema:6.61.0.0=testCompileClasspath,testRuntimeClassp
 org.http4k:http4k-api-openapi:6.61.0.0=testCompileClasspath,testRuntimeClasspath
 org.http4k:http4k-core:6.61.0.0=testCompileClasspath,testRuntimeClasspath
 org.http4k:http4k-format-core:6.61.0.0=testCompileClasspath,testRuntimeClasspath
-org.http4k:http4k-format-jackson:6.61.0.0=testCompileClasspath,testRuntimeClasspath
 org.http4k:http4k-format-kondor-json:6.61.0.0=testRuntimeClasspath
 org.http4k:http4k-realtime-core:6.61.0.0=testCompileClasspath,testRuntimeClasspath
 org.http4k:http4k-security-core:6.61.0.0=testCompileClasspath,testRuntimeClasspath
@@ -42,7 +36,6 @@ org.jetbrains.kotlin:kotlin-daemon-embeddable:2.4.0=kotlinAbiValidationCompatCla
 org.jetbrains.kotlin:kotlin-daemon-embeddable:2.4.21=kotlinBuildToolsApiClasspath,kotlinCompilerClasspath,kotlinKlibCommonizerClasspath
 org.jetbrains.kotlin:kotlin-klib-commonizer-embeddable:2.4.21=kotlinKlibCommonizerClasspath
 org.jetbrains.kotlin:kotlin-reflect:1.6.10=kotlinAbiValidationCompatClasspath,kotlinBuildToolsApiClasspath,kotlinCompilerClasspath,kotlinKlibCommonizerClasspath
-org.jetbrains.kotlin:kotlin-reflect:2.1.21=testCompileClasspath,testRuntimeClasspath
 org.jetbrains.kotlin:kotlin-script-runtime:2.4.0=kotlinAbiValidationCompatClasspath
 org.jetbrains.kotlin:kotlin-script-runtime:2.4.21=kotlinBuildToolsApiClasspath,kotlinCompilerClasspath,kotlinCompilerPluginClasspathMain,kotlinCompilerPluginClasspathTest,kotlinKlibCommonizerClasspath
 org.jetbrains.kotlin:kotlin-scripting-common:2.4.21=kotlinCompilerPluginClasspathMain,kotlinCompilerPluginClasspathTest

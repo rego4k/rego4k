@@ -1,8 +1,8 @@
 # site/examples
 
-The complete programs of the guides and of the docs of https://rego4k.dev. A guide shows parts of a program. This module holds each
-program whole, with its imports and its policy files, so that a reader can copy a working program, and not only a
-fragment.
+The complete programs of each page of https://rego4k.dev: the home page, the reference pages, the guides and the docs.
+A page shows parts of a program. This module holds each program whole, with its imports and its policy files, so that
+a reader can copy a working program, and not only a fragment.
 
 ## The programs
 
@@ -21,13 +21,15 @@ fragment.
 | `rego4k.examples.divergences` (tests) | [Divergences from OPA](https://rego4k.dev/divergences/) | Each fragment of Rego of the page, in a test that evaluates it with rego4k and checks the result that the page states. |
 | `rego4k.examples.docs.*` | [The docs](https://rego4k.dev/docs/) | One package for each page of the docs, for example `docs.engine` for "Rego and its parts". A test of each package runs its programs. |
 
-Each code block of a guide is the lines of a program between `// example <name>` and `// example end` (`#` in Rego).
-The generator of the site ([`site/content`](../content/README.md)) reads them from the sources of this module. Each
-guide links to its program on GitHub. A test of each guide (`LibraryGuideTest`, `ServerGuideTest` and
-`DebuggerGuideTest`) runs the program and examines its result. Gradle runs the programs and the tests in the directory
+Each code block of Kotlin or Rego of a page is the lines of a program or a test between `// example <name>` and
+`// example end` (`#` in Rego). The generator of the site ([`site/content`](../content/README.md)) reads them from the
+sources of this module. Below each block, a link goes to its lines on GitHub. A test of each package, for example
+`LibraryGuideTest` or `HomeTest`, runs the program and examines the result that the page states. A package that holds
+an example in a test, for example `rego4k.examples.divergences`, is marked "(tests)". Gradle runs the programs and the tests in the directory
 of this module, so a program finds the policies at `src/main/kotlin/rego4k/examples/policies`.
 
-The build files of the guides are not programs. They are in the tests of `site/content` (`BuildFilesTest`).
+The build files of the home page and of the guides are not programs. They are in the tests of `site/content`
+(`BuildFilesTest`).
 
 ## Why it is a separate module
 
@@ -37,5 +39,5 @@ keeps the programs small and alone, as a user sees them. The build does not publ
 
 ## Dependencies
 
-The modules of the library that the guides show, and `http4k-format-jackson`. The tests also use
+The modules of the library that the pages show, and `http4k-format-jackson`. The tests also use
 `rego4k-testing-junit`.

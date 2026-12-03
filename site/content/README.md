@@ -25,8 +25,8 @@ repository holds no generated HTML.
 | `home/` | The prose of each band of the home page, one Markdown file for each band. The template of the home page (`HomePage`) holds the layout, the headings, the facts and the paths. |
 | `design-system/` | The design system: `tokens.css`, `components.html` (the specimen), `DESIGN.md` (its rules and its change log), `assets/` (the logo and the favicon) and `fonts/` (JetBrains Mono). See `DESIGN.md`. |
 | `src/main/kotlin` | The generator. |
-| `src/test/kotlin` | The tests of the site, and the examples of code that the home page and the reference pages show. |
-| `../examples` | The complete programs of the guides (`:site-examples`). The guides show parts of them. See its [README](../examples/README.md). |
+| `src/test/kotlin` | The tests of the site, and the build files that the home page and the guides show (`BuildFilesTest`). |
+| `../examples` | The complete programs of each page (`:site-examples`). The pages show parts of them. See its [README](../examples/README.md). |
 
 The generator copies `tokens.css`, `assets/` and `fonts/` of the design system, `site.css` (next to `Layout.kt`) and the
 screenshots of the demo into the site, in `images/`. The task `screenshots` of the [demo](../../demo/README.md) takes them
@@ -38,24 +38,24 @@ image there. The tests write the site with a grey placeholder for each screensho
 
 - **Page**: a Markdown file of `pages/`, with one `#` heading, its title. The first paragraph is the description of the
   page. The layout puts the navigation, the list of the pages and the footer around it.
-- **Example**: lines of a source between `// example <name>` and `// example end` (`#` in Rego). The source is a test
-  of this module, or a program of [`site/examples`](../examples/README.md) that a test runs. A Markdown page shows an example with a fenced block that names it, and holds
-  no code itself:
+- **Example**: lines of a source between `// example <name>` and `// example end` (`#` in Rego). The source is a
+  program or a test of [`site/examples`](../examples/README.md), or a build file in `BuildFilesTest`. A Markdown page
+  shows an example with a fenced block that names it, and holds no code itself:
   ````markdown
   ```kotlin library-compile
   ```
   ````
-- **Code block**: a fenced block of a page. A `kotlin` block and a `gradle` block (a build file) must name an example,
-  or the generator stops. A `rego` block can name an example or hold a fragment of Rego. A block of another language,
-  for example `sh`, `json` or `text`, holds its own text.
+- **Code block**: a fenced block of a page. A `kotlin` block, a `rego` block and a `gradle` block (a build file) must
+  name an example, or the generator stops. A block of another language, for example `sh`, `json` or `text`, can hold
+  its own text.
 - **Link**: a link that starts with `/` goes to a page of the site. A link to a path of the repository, for example
   `modules/core/README.md`, goes to the file on GitHub. Each module keeps its README in the repository, and the site
   links to it.
 
 ## How the examples are tested
 
-The code of an example is in a test, or in a program of `site/examples`, so the Kotlin compiler compiles it, and a
-test runs it and examines the result. A guide shows parts of a complete program, and links to the program on GitHub.
+The code of an example is in a program or a test of `site/examples`, so the Kotlin compiler compiles it, and a test
+runs it and examines the result. A page shows parts of a complete program, and links to their lines on GitHub.
 We chose this over a Markdown file that holds the code and a test that extracts and compiles it: that needs the Kotlin
 compiler or a script engine in the tests, and the code in the Markdown has no IDE. With the code in the tests, a
 refactor of the API changes the examples too, and a page cannot show code that does not compile.
@@ -69,11 +69,10 @@ refactor of the API changes the examples too, and a page cannot show code that d
 - The family names of the tokens are the names of the fonts.
 - Each example is on a page, so no example is dead code.
 - The link under each example goes to the lines of its file that hold its code.
-- Each block of Kotlin or Rego of the docs (`pages/docs/`) is a part of a program of `site/examples`. Only a block of
-  `sh`, `json` or `text` can hold its own text.
-- Each fragment of Rego parses, as a module, as the rules of a module, or as a query. The fragments on the page of the
-  divergences show behaviours that the tests of `rego4k-builtins-stdlib-impure` (`cases/`) check. Some of them do not
-  compile in rego4k on purpose, for example an unsafe var that OPA accepts.
+- Each block of code of each page, the home page included, is a part of a program or a test of `site/examples`.
+  This is the allow-list of the exceptions:
+  - A block of `sh`, `json` or `text` can hold its own text: a command line, a JSON document or plain text.
+  - A build file (`gradle`) is an example of `BuildFilesTest` in this module.
 
 `ContrastTest` checks the contrast of each pair of colour tokens that the site puts one on the other, in both themes:
 4.5:1 for text and 3:1 for a graphic.
@@ -96,8 +95,8 @@ repository (`Artifacts`).
 ## Why it is a separate module
 
 The site is not a part of the library: nobody depends on it, and the build does not publish it. It is below `site`
-at the top of the repository, next to `modules` and `demo`, for the same reason as the demo. Its tests depend on many modules of the
-library, because they run the examples of the pages.
+at the top of the repository, next to `modules` and `demo`, for the same reason as the demo. The programs that its pages show are in
+`site/examples`, so that the generator needs only `rego4k-core`.
 
 ## Dependencies
 
@@ -105,4 +104,4 @@ library, because they run the examples of the pages.
 - [commonmark-java](https://github.com/commonmark/commonmark-java) with its extensions for tables and heading anchors:
   the Markdown parser and HTML renderer. It has no other dependencies.
 - [kotlinx.html](https://github.com/Kotlin/kotlinx.html): the templates of the pages.
-- The tests depend on the modules that the examples use, and on `http4k-format-jackson`.
+- The tests depend on the test fixtures of `rego4k-server-debugger`, for its headless browser (`Browser`).

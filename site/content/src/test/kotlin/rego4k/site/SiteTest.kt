@@ -3,8 +3,6 @@ package rego4k.site
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import rego4k.errors.RegoException
-import rego4k.parser.grammar.Parser
 import rego4k.site.examples.Example
 import java.io.File
 import java.net.URI
@@ -12,7 +10,8 @@ import java.nio.file.Files
 
 /**
  * The site as the task `site` writes it: each page has one `h1`, each link in the site and each link to a file of the
- * repository resolves, each page loads only files of the site and the fonts of Fontshare, and each block of code is tested.
+ * repository resolves, each page loads only files of the site and the fonts of Fontshare, and each block of code comes
+ * from a tested program of `site/examples`.
  */
 class SiteTest {
     private val site = Site(File("."))
@@ -89,51 +88,40 @@ class SiteTest {
     }
 
     @Test
-    fun `each example of the test sources is on a page`() {
-        assertEquals(site.exampleNames, site.codeBlocks.mapNotNull { it.example?.name }.toSet())
+    fun `each example of the sources is on a page`() {
+        assertEquals(site.exampleNames, site.codeBlocks.values.flatten().mapNotNull { it.example?.name }.toSet())
     }
 
     /**
-     * The docs show only code that a program of `site/examples` holds, and a test of that module runs the program. A
-     * block of another language can hold its own text only if it is not code of a program: a command line, a JSON
-     * document or plain text.
+     * Each page shows only code that a program or a test of `site/examples` holds, and a test of that module runs it.
+     * Only these blocks can hold their own text, or come from a test of this module:
+     * - a block of `sh`, `json` or `text`: a command line, a JSON document or plain text, which is not code of a program;
+     * - a build file (`gradle`): `BuildFilesTest` checks that it names modules of the repository.
      */
     @Test
-    fun `each block of code of the docs is a part of a tested program of site examples`() {
+    fun `each block of code of each page is a part of a tested program of site examples`() {
         val ownText = setOf("sh", "json", "text")
-        val failures = site.docsCodeBlocks.flatMap { (page, blocks) ->
+        val failures = site.codeBlocks.flatMap { (page, blocks) ->
             blocks.filter { block ->
                 val example = block.example
-                if (example == null) block.language !in ownText else !example.path.startsWith("site/examples/")
+                when {
+                    example == null -> block.language !in ownText
+                    block.language == "gradle" -> false
+                    else -> !example.path.startsWith("site/examples/")
+                }
             }.map { "$page: ${it.language} ${it.example?.name ?: it.code.lineSequence().first()}" }
         }
         assertEquals(emptyList<String>(), failures)
-        assertTrue(site.docsCodeBlocks.isNotEmpty())
+        assertTrue(site.codeBlocks.getValue("/").isNotEmpty())
     }
 
     /** The link under the code of an example goes to the lines of the file that hold the code. */
     @Test
     fun `the link of each example goes to the lines of its code`() {
-        val failures = site.codeBlocks.mapNotNull { it.example }.distinctBy { it.name }.filter { example ->
+        val failures = site.codeBlocks.values.flatten().mapNotNull { it.example }.distinctBy { it.name }.filter { example ->
             val lines = File("../..", example.path).readLines()
             lines.subList(example.lines.first - 1, example.lines.last).joinToString("\n").trimIndent() != example.code
         }
         assertEquals(emptyList<String>(), failures.map { it.url })
-    }
-
-    /** A Rego block that is not an example is a fragment: a module, the rules of a module, or a query. Each must parse. */
-    @Test
-    fun `each Rego fragment parses`() {
-        val parser = Parser()
-        val failures = site.codeBlocks.filter { it.language == "rego" && it.example == null }.mapNotNull { block ->
-            val forms = listOf(
-                { parser.parseModule(block.code, "fragment.rego") },
-                { parser.parseModule("package fragment\n\n" + block.code, "fragment.rego") },
-                { parser.parseQuery(block.code) },
-            )
-            val errors = forms.map { form -> try { form(); null } catch (e: RegoException) { e.message } }
-            if (errors.all { it != null }) "${block.code}\n${errors.last()}" else null
-        }
-        assertEquals(emptyList<String>(), failures)
     }
 }

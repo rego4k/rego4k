@@ -10,8 +10,8 @@ import java.io.File
 
 /**
  * The website rego4k.dev, from the files of this module in [module]: the Markdown pages in `pages/`, the prose of the
- * home page in `home/`, the examples in the test sources (`src/test/kotlin`) and in the programs of the guides
- * (`site/examples`, next to this module), and the design system in `design-system/`.
+ * home page in `home/`, the examples in the programs of `site/examples` (next to this module) and in the build files of
+ * the test sources (`src/test/kotlin`), and the design system in `design-system/`.
  */
 class Site(private val module: File) {
     private val examples = Examples.read(module.resolve("../.."), module.resolve("src/test/kotlin"), module.resolve("../examples/src"))
@@ -31,13 +31,10 @@ class Site(private val module: File) {
     /** The HTML of each page, by its path on the site, for example `/` and `/guides/library/`. */
     val html: Map<String, String> = mapOf("/" to home.html()) + pages.associate { it.path to Layout.article(it) }
 
-    /** Each code block of each page. */
-    val codeBlocks: List<CodeBlock> = home.codeBlocks + pages.flatMap { it.codeBlocks }
+    /** The code blocks of each page, by the path of the page. */
+    val codeBlocks: Map<String, List<CodeBlock>> = mapOf("/" to home.codeBlocks) + pages.associate { it.path to it.codeBlocks }
 
-    /** Each code block of each page of the docs, by the path of its page. */
-    val docsCodeBlocks: Map<String, List<CodeBlock>> = pages.filter { Contents.isDocs(it.path) }.associate { it.path to it.codeBlocks }
-
-    /** The names of the examples of the test sources and of the programs of the guides. */
+    /** The names of the examples of `site/examples` and of the build files of the test sources. */
     val exampleNames: Set<String> get() = examples.names
 
     /**
