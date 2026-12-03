@@ -1,4 +1,14 @@
-plugins { id("server") }
+// The default decision server is a library, and also an application. See its README for the command that starts it.
+
+plugins {
+    id("library")
+    application
+}
+
+application {
+    applicationName = "rego4k-server"
+    mainClass.set("rego4k.server.MainKt")
+}
 
 dependencies {
     api(project(":server-policies"))
