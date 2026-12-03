@@ -49,7 +49,7 @@ REGO4K_DEMO_OPTS=-Drego4k.demo.files=build/install/rego4k-demo/files PORT=9000 b
 ## Deploy to Heroku
 
 The demo is for the container stack of Heroku, at https://demo.rego4k.dev. The image holds a JRE and the installed
-distribution ([`Dockerfile`](Dockerfile)). The workflow [`demo`](../../../.github/workflows/demo.yml) deploys each push
+distribution ([`Dockerfile`](Dockerfile)). The workflow [`demo`](../.github/workflows/demo.yml) deploys each push
 to `main`:
 1. It runs the tests of the demo and installs the distribution.
 2. It builds the image and pushes it to the container registry of Heroku.
@@ -65,17 +65,21 @@ A basic dyno has 512 MB. `JAVA_OPTS` in the `Dockerfile` gives the heap 300 MB a
 load average of 16. Heroku stops a dyno that does not bind to `PORT` in 60 s. The resident memory was 177 MB after the
 start and 213 MB after 400 requests to the pages and to the decision server.
 
-Do these steps one time. They need the Heroku CLI (`heroku login`) and the GitHub CLI (`gh auth login`). The name of
-the app here is `rego4k-demo`. If Heroku does not accept that name, use another name in each step.
-1. Make the app on the container stack:
+Do these steps one time. They need the Heroku CLI (`heroku login`) and the GitHub CLI (`gh auth login`). The app
+belongs to the Heroku team `rego4k`, so the team pays for its dyno and each member of the team can manage it. The name
+of the app here is `rego4k-demo`. If Heroku does not accept that name, use another name in each step.
+1. Make the app on the container stack, in the team:
    ```sh
-   heroku create rego4k-demo --stack container
+   heroku create rego4k-demo --stack container --team rego4k
    ```
 2. Make an API key for GitHub Actions. An authorization does not expire, but `heroku auth:token` does. Copy the
    `Token` of the output:
    ```sh
    heroku authorizations:create --description "GitHub Actions: rego4k demo"
    ```
+   The key acts as the user who makes it. That user must be a member of the team with the permissions `deploy` and
+   `operate` on the app (an admin of the team has them). If the user leaves the team, the key stops working: then
+   make a key as another member, and set the secret again (step 3).
 3. Give the key and the name of the app to the workflow:
    ```sh
    gh secret set HEROKU_API_KEY      # paste the token
