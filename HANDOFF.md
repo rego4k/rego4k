@@ -110,7 +110,7 @@ change, without the caches. The load average was 9 to 34, because other agents u
 
 ## Commands
 The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-image`, `just demo-debugger`, `just server
-<bundle> [port]`, `just lsp`, `just test-rego <path>`, `just site`, `just check`, `just fuzz`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
+<bundle> [port]`, `just lsp`, `just cli`, `just test-rego <path>`, `just site`, `just check`, `just fuzz`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
 They need no `OPA_BIN`: `just fuzz` runs `fetchOpa`, which downloads opa for the platform into `.bench-tools`. The user
 runs them on the Mac host, so a recipe must not use a path of the devcontainer. `just lsp` finds the start script in
 the build directory of the devcontainer if `DEVCONTAINER` is `true`.
@@ -501,11 +501,26 @@ The modules are:
     in `opa test -v` has two spaces after the location column and two spaces at its end (`PrettyTrace.rows`).
   - `modules/testing/junit` (`rego4k-testing-junit`): `RegoTests.junit` gives JUnit 5 dynamic nodes, with the URI and
     the line of each rule. `DemoBundlesTest` in the demo uses it.
-  - `modules/testing/command-line` (`rego4k-testing-command-line`): `rego4k-test`, with OPA's builtins.
-    `ComparisonWithOpaTest` runs `opa test` and `TestCommand` on each line of `commands.txt` (45 lines, 26 directories),
-    and compares the exit codes, the errors and the text. It needs `OPA_BIN` or `.bench-tools/opa`.
+  - `rego4k test` of `modules/cli/opa` is the command line of `opa test` (see below).
   - Not done: the traceback of an error, the list of the values of a conflict (an evaluator change), `--coverage`,
     `--bench`, `--format json`, `--var-values`, time limits, and more than one bundle.
+- `modules/cli`: the command line `rego4k`. A module for each area gives its commands; `cli/full` combines them. See
+  `modules/cli/README.md`.
+  - `cli/core` (`rego4k-cli-core`): `Command` (name, arguments, `Flags`, `run`), `Cli(commands)`, the dispatch with OPA's
+    usage errors, and `Flags`, read as pflag reads them. A flag of OPA that rego4k does not support gives `Error: not
+    supported by rego4k: --<flag>` and the exit code 1.
+  - `cli/opa` (`rego4k-cli-opa`): `opaCommands(rego)`: `eval`, `check`, `fmt`, `parse`, `test` and `build`, with OPA's
+    flags, output and exit codes. Its README lists the supported flags and the other flags. `check`, `fmt`, `parse` and
+    `build` call the capabilities of `Toolchain.embedded`. `eval` calls `Rego`, because it prints the value of each
+    expression of the query (`QueryResult.expressions`). `fmt -d` uses `org.bitbucket.cowwoc:diff-match-patch`, the Java
+    port of the diff of OPA's go-diff.
+  - `ComparisonWithOpaTest` of `cli/opa` runs the 205 lines of `commands.txt` with `opa` and with the commands in a new
+    JVM, each in a copy of `files/`, and compares the exit codes, the outputs and the written files. A line with `!` is
+    a known difference. It takes about 15 s.
+  - `cli/full` (`rego4k-cli-full`): `main` with the commands of each module and OPA's builtins. `./gradlew :cli-full:cli`
+    (`just cli`) writes `build/cli/rego4k.jar`, one jar with all the dependencies (the task `uberJar`, a `Jar` task with
+    no plugin), and the start script `rego4k`. `just test-rego` runs `rego4k test`.
+  - Later modules: `cli/decision-signing`, the options of the server (`opa run --server`), and a command for tree shaking.
 - `modules/formatter` (`rego4k-formatter`): `Formatter.format(source)`, a port of OPA's `v1/format/format.go`. See its README.
   - The output is the output of `opa fmt` of OPA 1.23.0, byte for byte. `OpaFormatTest` compares the two on the modules
     of the conformance suite and on a mutation of the layout of each module. It needs `OPA_BIN` or `.bench-tools/opa`.
@@ -1335,9 +1350,10 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
      one solution with no bindings. This is also a difference of rego4k's Query API from OPA's.
    - Fixed: the explanation of `Toolchain.embedded`'s `data` shows the query `__result__ = data.x`. OPA shows
      `data.x = _`.
-2. **`opa test`**: a runner of the `test_` rules, with OPA's output, and a JUnit 5 bridge. It can be a capability
-   `Testing` in `rego4k-opa-core`, with an implementation in `Opa.cli()` and one in `Toolchain.embedded`.
-3. **A command line that matches `opa`**: an uberjar with a `main` that has OPA's commands and flags for the
+2. **Done: `opa test`**: a runner of the `test_` rules, with OPA's output (`modules/testing`), a JUnit 5 bridge, and the
+   command `rego4k test`. Not done: a capability `Testing` in `rego4k-opa-core`, with an implementation in `Opa.cli()`
+   and one in `Toolchain.embedded`.
+3. **Done: a command line that matches `opa`** (`modules/cli/opa` and `modules/cli/full`, see "Layout"): an uberjar with a `main` that has OPA's commands and flags for the
    capabilities that rego4k shares with OPA (`eval`, `check`, `fmt`, `parse`, `test`, `build` of a Rego bundle).
    It needs items 1 and 2. Each command parses OPA's flags and calls one capability of `Toolchain.embedded`. The output
    is OPA's output of the response, for example the JSON of `opa eval --format json`. The contract tests compare the

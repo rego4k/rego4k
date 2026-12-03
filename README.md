@@ -225,9 +225,24 @@ each Rego test is a JUnit test, so Gradle and the IDE show it next to the Kotlin
 fun policies() = RegoTests.junit(Rego(Builtins.stdlib), File("policies"))
 ```
 
-`just test-rego <path>` runs the tests on the command line, with the text and the exit codes of `opa test`. A test
-compares the two on 26 directories of policies. The bundles `http-api` and `expenses` of the
+`just test-rego <path>` runs the tests on the command line, with the text and the exit codes of `opa test`. It runs
+`rego4k test`, the `test` command of [rego4k's command line](modules/cli/opa/README.md). A test compares the two on 26
+directories of policies. The bundles `http-api` and `expenses` of the
 [demo](demo/README.md) have tests.
+
+### A command line like `opa`
+
+`rego4k` is the command line of `opa` with rego4k in place of OPA: `eval`, `check`, `fmt`, `parse`, `test` and `build`,
+with OPA's flags, output and exit codes. It is one jar, so it runs on each platform that has a JVM, with no Go binary.
+Scripts, CI steps and pre-commit hooks that call `opa fmt` or `opa check` can call it with no other change.
+
+```sh
+just cli
+rego4k eval -d policies -i input.json -f pretty data.authz.allow
+```
+
+A test runs the same command lines through `opa` and `rego4k`, and compares the output and the exit codes. Thus a
+capability that rego4k does not have shows as a failed command. See [`modules/cli`](modules/cli/README.md) and [`modules/cli/opa`](modules/cli/opa/README.md).
 
 ### No limits from the stack
 
@@ -259,7 +274,9 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`modules/server/policies`](modules/server/policies/README.md) | `rego4k-server-policies` | OPA's Data API, Query API and health check for the bundles of the server. |
 | [`modules/testing/core`](modules/testing/core/README.md) | `rego4k-testing-core` | The Rego tests of policies, as `opa test` runs them: `TestRunner`, the results of the tests and test cases, and the text of `opa test` (`PrettyReport`). |
 | [`modules/testing/junit`](modules/testing/junit/README.md) | `rego4k-testing-junit` | `RegoTests.junit`: the Rego tests as JUnit 5 dynamic tests, with the file and the line of each test rule. |
-| [`modules/testing/command-line`](modules/testing/command-line/README.md) | `rego4k-testing-command-line` | `rego4k-test` (`just test-rego`): `opa test` with rego4k and OPA's builtins, with its text and exit codes. |
+| [`modules/cli/core`](modules/cli/core/README.md) | `rego4k-cli-core` | The base of the command line: `Command`, `Flags` (read as OPA reads them) and `Cli`, the dispatch to the commands. |
+| [`modules/cli/opa`](modules/cli/opa/README.md) | `rego4k-cli-opa` | The commands of `opa` with rego4k: `eval`, `check`, `fmt`, `parse`, `test` and `build`, with OPA's flags, output and exit codes. A test runs 205 command lines through `opa` and `rego4k`, and compares them. |
+| [`modules/cli/full`](modules/cli/full/README.md) | `rego4k-cli-full` | `rego4k` (`just cli`): the commands of each module in `modules/cli`, with OPA's builtins, in one runnable jar. |
 | [`modules/formatter`](modules/formatter/README.md) | `rego4k-formatter` | A formatter for Rego v1 modules. Its output is the output of `opa fmt` of OPA 1.23.0, byte for byte. |
 | [`modules/server/lsp`](modules/server/lsp/README.md) | `rego4k-server-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover, the outline and formatting. |
 | [`modules/server/debugger`](modules/server/debugger/README.md) | `rego4k-server-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :server-debugger:run`. It can also run on the decision server, below a path such as `/debugger`, behind its authentication filter, with the bundles of the server. |
@@ -810,6 +827,7 @@ just demo-image        # the image of the demo for Heroku, with Jib
 just demo-debugger     # the debugger with its example policy, in your browser
 just server ./bundle   # the default server on a bundle, without signed decisions
 just lsp               # install the language server, and print the path of its start script
+just cli               # build rego4k's command line, and print the path of its start script
 just test-rego ./policies  # the Rego tests of the policies, as `opa test ./policies` runs them
 just check             # ./gradlew check
 just fuzz              # the fuzz gate; it downloads opa if .bench-tools has none
@@ -946,7 +964,7 @@ cache and builtin removes.
 
 ### `opa test`
 
-`rego4k-test` and `TestRunner` give the outcomes and the text of `opa test`, with some differences: the order of the
+`rego4k test` and `TestRunner` give the outcomes and the text of `opa test`, with some differences: the order of the
 tests, no traceback after an error, and no time limit. The [README of `rego4k-testing-core`](modules/testing/core/README.md#differences-from-opa-test)
 lists them, with the flags that are not supported, for example `--coverage` and `--bench`.
 
