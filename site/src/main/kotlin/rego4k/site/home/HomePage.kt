@@ -77,11 +77,11 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         div {
             h1 {
                 id = "hero-title"
-                +"Each OPA decision is a network call from your JVM service. rego4k makes it "
-                mark { +"a call in the same process" }
+                +"Kotlin-native Rego, "
+                mark { +"running in your process" }
                 +"."
             }
-            p("lede") { +"A JVM application runs OPA as a sidecar, a server or a WebAssembly build. rego4k is a Kotlin library that evaluates Rego in your process, with the same results as OPA, and it does eight things that OPA does not." }
+            p("lede") { +"A JVM application runs OPA as a sidecar, a server or a WebAssembly build. rego4k is a Kotlin library that evaluates Rego with the same results as OPA, and it does eight things that OPA does not." }
             div("actions") {
                 a("#start", classes = "btn btn-primary") { +"Add rego4k to your application" }
                 a(Layout.DEMO, classes = "btn btn-secondary") { +"Debug a policy in the demo" }
