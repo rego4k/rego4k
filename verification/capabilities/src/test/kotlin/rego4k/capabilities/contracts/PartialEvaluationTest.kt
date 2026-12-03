@@ -10,6 +10,7 @@ import rego4k.capabilities.contract
 import rego4k.encodings.JsonReader
 import rego4k.opa.capabilities.PartialEvaluation
 import rego4k.opa.capabilities.PartialResponse
+import rego4k.values.Arr
 import rego4k.values.Obj
 import rego4k.values.Str
 
@@ -26,8 +27,26 @@ class PartialEvaluationTest {
             allow if is_admin
 
             is_admin if input.role == "admin"
+
+            default level := "none"
+
+            level := "owner" if input.owner == "alice"
         """.trimIndent() + "\n",
     )
+
+    /** OPA's AST JSON of the query and of the support module of the rule `level`, which has a default. */
+    private val withSupport = JsonReader.parse(
+        """{"queries": [[{"index": 0, "terms": [{"type": "ref", "value": [{"type": "var", "value": "eq"}]},
+            {"type": "ref", "value": [{"type": "var", "value": "data"}, {"type": "string", "value": "partial"}, {"type": "string", "value": "authz"}, {"type": "string", "value": "level"}]},
+            {"type": "var", "value": "x"}]}]],
+          "support": [{"package": {"path": [{"type": "var", "value": "data"}, {"type": "string", "value": "partial"}, {"type": "string", "value": "authz"}]},
+            "rules": [
+              {"default": true, "head": {"name": "level", "ref": [{"type": "var", "value": "level"}], "value": {"type": "string", "value": "none"}},
+               "body": [{"index": 0, "generated": true, "terms": {"type": "boolean", "value": true}}]},
+              {"head": {"name": "level", "ref": [{"type": "var", "value": "level"}], "value": {"type": "string", "value": "owner"}},
+               "body": [{"index": 0, "terms": [{"type": "ref", "value": [{"type": "var", "value": "eq"}]},
+                 {"type": "ref", "value": [{"type": "var", "value": "input"}, {"type": "string", "value": "owner"}]}, {"type": "string", "value": "alice"}]}]}]}]}""",
+    ) as Obj
 
     /** OPA's AST JSON of the body `input.<key> = "<value>"`. */
     private fun equals(key: String, value: String) = JsonReader.parse(
@@ -44,6 +63,9 @@ class PartialEvaluationTest {
         },
         Case("a known input", Result(listOf(equals("role", "admin")) to emptyList<Any>())) {
             it.partial(policy, "data.authz.allow == true", Obj.of("user" to Str("bob")), listOf("input.role")).parts()
+        },
+        Case("a support module for a rule with a default", Result((withSupport["queries"] as Arr).items to (withSupport["support"] as Arr).items)) {
+            it.partial(policy, "x = data.authz.level").parts()
         },
         Case("a query that is never true", Result(emptyList<Any>() to emptyList<Any>())) { it.partial(policy, "1 == 2").parts() },
         Case("an unsafe var", Errors("1:1: rego_unsafe_var_error: var y is unsafe")) { it.partial(policy, "x := y") },

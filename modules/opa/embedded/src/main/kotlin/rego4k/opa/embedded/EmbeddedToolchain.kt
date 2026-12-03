@@ -21,6 +21,7 @@ import rego4k.opa.OpaException
 import rego4k.opa.Toolchain
 import rego4k.opa.capabilities.DataResponse
 import rego4k.opa.capabilities.EvalOptions
+import rego4k.opa.capabilities.PartialResponse
 import rego4k.opa.capabilities.QueryResponse
 import rego4k.values.Arr
 import rego4k.values.Num
@@ -85,6 +86,15 @@ class EmbeddedToolchain(private val rego: Rego) : Toolchain {
             dataFiles = mapOf(DataFileName("data.json") to listOf(DataFile(JsonWriter.write(bundle.data(rego)).append('\n').toString()))),
             manifest = Manifest(JsonWriter.write(manifest).toString()),
         )
+    }
+
+    /**
+     * The partial evaluation of [query] on the policy and the data of [bundle], with `Rego.Policy.partial`. The queries
+     * and the support modules are OPA's AST JSON.
+     */
+    override fun partial(bundle: Bundle, query: String, input: Value?, unknowns: List<String>): PartialResponse = opaErrors {
+        val result = bundle.compile(rego).partial(query, input, bundle.data(rego), unknowns)
+        PartialResponse(result.queriesJson(), result.supportJson())
     }
 
     /** The result of [query], and the lines of the explanation that [options] asks for. */

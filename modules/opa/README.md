@@ -36,7 +36,8 @@ The requests and the responses have the shapes of OPA's REST API:
 - `QueryResponse` is `QueryResponseV1`: `result` has the bindings of each solution, and `explanation` has the lines of
   OPA's text of the trace (`--format pretty`, or the parameter `pretty`).
 - `DataResponse` is `DataResponseV1`: `result` is the document, or null if it is undefined. It also has `explanation`.
-- `PartialResponse` is the `result` of `CompileResponseV1`: `queries` and `support`, as OPA's AST JSON.
+- `PartialResponse` is the `result` of `CompileResponseV1`: `queries` and `support`, as OPA's AST JSON. The JSON of
+  `opa eval --partial` names the support modules `modules`.
 - A null input is no input. The `Value` `Null` is the JSON `null`.
 
 If OPA or rego4k gives errors of Rego, the operation throws an `OpaException`. Its `errors` are the errors of OPA's
@@ -47,9 +48,9 @@ JSON, as `RegoException`s: the code, the message and the location. If the engine
 
 An engine is a class that implements the capabilities that it has. Thus the compiler, and not an error at run time, tells
 which capabilities an engine has. Two interfaces name the usual sets:
-- `Toolchain`: `Evaluation`, `Checking`, `Formatting`, `Parsing` and `BundleBuilding`. These are the capabilities that
-  rego4k shares with OPA. Write against `Toolchain` to change between OPA and rego4k.
-- `Opa`: `Toolchain`, `WasmBuilding` and `PartialEvaluation`. These are all the capabilities of the `opa` binary.
+- `Toolchain`: `Evaluation`, `Checking`, `Formatting`, `Parsing`, `BundleBuilding` and `PartialEvaluation`. These are
+  the capabilities that rego4k shares with OPA. Write against `Toolchain` to change between OPA and rego4k.
+- `Opa`: `Toolchain` and `WasmBuilding`. These are all the capabilities of the `opa` binary.
 
 A function that needs other capabilities names them, for example `fun <E> deploy(engine: E) where E : Evaluation, E : WasmBuilding`.
 
@@ -63,7 +64,7 @@ A function that needs other capabilities names them, for example `fun <E> deploy
 | `Parsing` | yes | no | yes |
 | `BundleBuilding` | yes | no | yes |
 | `WasmBuilding` | yes | with `withWasm(wasm)` | no: rego4k cannot compile Rego to WebAssembly |
-| `PartialEvaluation` | yes | yes (`/v1/compile`) | no: rego4k has no partial evaluation yet |
+| `PartialEvaluation` | yes | yes (`/v1/compile`) | yes: `Rego.Policy.partial` |
 
 `OpaServer` has the capabilities of OPA's REST API. The REST API cannot check, format, parse or build. OPA's server
 cannot compile WebAssembly either, so `OpaServer.withWasm(Opa.cli())` adds `WasmBuilding` from the command line.
@@ -115,5 +116,3 @@ the text and the location of each expression, and `Evaluation` gives only the bi
 
 - `opa test`: a capability `Testing` that runs the `test_` rules. The `opa test` runner can implement it in rego4k,
   and `Opa.cli()` can implement it with the binary.
-- Partial evaluation in rego4k: `Toolchain.embedded` can implement `PartialEvaluation`. The contract tests of
-  `PartialEvaluation` then run against it too.

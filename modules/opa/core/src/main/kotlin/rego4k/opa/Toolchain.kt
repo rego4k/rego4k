@@ -5,16 +5,17 @@ import rego4k.opa.capabilities.Checking
 import rego4k.opa.capabilities.Evaluation
 import rego4k.opa.capabilities.Formatting
 import rego4k.opa.capabilities.Parsing
+import rego4k.opa.capabilities.PartialEvaluation
 
 /**
- * The capabilities that rego4k shares with OPA: evaluation, checking, formatting, parsing and bundle building. Write
- * against `Toolchain` to change between OPA and rego4k with no other change:
+ * The capabilities that rego4k shares with OPA: evaluation, checking, formatting, parsing, bundle building and partial
+ * evaluation. Write against `Toolchain` to change between OPA and rego4k with no other change:
  * ```
  * val engine: Toolchain = if (useOpa) Opa.cli() else Toolchain.embedded(Rego(Builtins.stdlib))
  * ```
  * `Opa.cli()` is in `rego4k-opa-command-line`, and `Toolchain.embedded` is in `rego4k-opa-embedded`.
  */
-interface Toolchain : Evaluation, Checking, Formatting, Parsing, BundleBuilding {
+interface Toolchain : Evaluation, Checking, Formatting, Parsing, BundleBuilding, PartialEvaluation {
     /** The companion has no members. Another module adds its implementation to it, for example `Toolchain.embedded(rego)`. */
     companion object
 }

@@ -59,5 +59,5 @@ object Engines {
     val parsing: List<Engine<Parsing>> = listOf(commandLine, embedded)
     val bundleBuilding: List<Engine<BundleBuilding>> = listOf(commandLine, embedded)
     val wasmBuilding: List<Engine<WasmBuilding>> = listOf(commandLine, opaServer)
-    val partialEvaluation: List<Engine<PartialEvaluation>> = listOf(commandLine, opaServer)
+    val partialEvaluation: List<Engine<PartialEvaluation>> = listOf(commandLine, opaServer, embedded)
 }

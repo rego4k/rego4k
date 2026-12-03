@@ -83,11 +83,14 @@ class CommandLineOpa(private val binary: String) : Opa {
         dir.root.resolve("out.tar.gz").inputStream().use { Bundle.read(it) }
     }
 
-    /** Runs `opa eval -b . --partial -u <unknown>... --format json`, and reads the member `partial` of the output. */
+    /**
+     * Runs `opa eval -b . --partial -u <unknown>... --format json`, and reads the member `partial` of the output. The
+     * command line names the support modules `modules`, and the Compile API names them `support`.
+     */
     override fun partial(bundle: Bundle, query: String, input: Value?, unknowns: List<String>): PartialResponse = inDirectory(bundle) { dir ->
         val args = listOf("eval", "-b", ".", "--format", "json", "--partial") + unknowns.flatMap { listOf("-u", it) } + inputArgs(dir, input) + "--stdin"
         val partial = (JsonReader.parse(run(dir.bundle, args, query)) as Obj)["partial"] as Obj?
-        PartialResponse((partial?.get("queries") as Arr?)?.items.orEmpty(), (partial?.get("support") as Arr?)?.items.orEmpty())
+        PartialResponse((partial?.get("queries") as Arr?)?.items.orEmpty(), (partial?.get("modules") as Arr?)?.items.orEmpty())
     }
 
     /**
