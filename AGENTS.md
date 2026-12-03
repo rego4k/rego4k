@@ -121,7 +121,9 @@ Code, identifiers, Rego and command lines are not prose. Do not change them to o
     - reframes, such as "X, not Y" used as a slogan;
     - the words "load-bearing", "unlock", "seamless" and "blazing";
     - selling: state the facts, and let the reader judge them;
-    - staccato runs of short fragments, and em dashes.
+    - staccato runs of short fragments, and em dashes;
+    - superlatives that we cannot verify, such as "the only library that";
+    - "asks" for a program that calls a service: write "calls", "evaluates" or "gets".
 
 ### Examples
 
