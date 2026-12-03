@@ -259,6 +259,11 @@ rego4k.cli.decisionsigning  `decisionSigningCommands(rego)`: `sign-decision`, `v
 rego4k.cli.shaking          `shakingCommands(rego)`: `shake`, with its dry run as text and as JSON, and `--wasm` with `opa build`
 ```
 
+[`cli/server`](cli/server/README.md): the command of the decision server, as `opa run --server`.
+```text
+rego4k.cli.server           `serverCommands(rego)`: `run --server`, its address, the paths that it serves, and the modules of its flags
+```
+
 [`cli/full`](cli/full/README.md): `rego4k`, the command line with the commands of each module of `cli`, in one jar.
 ```text
 rego4k.cli.full             `main`: the commands of each module of `cli`, with OPA's builtins

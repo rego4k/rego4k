@@ -64,7 +64,8 @@ rego4k does not have stops, and does not get another result. The flags are:
   not the tree shaking of rego4k (`rego4k shake`), so `rego4k build` rejects it. `-t wasm` and `-t plan` need a compiler
   that rego4k does not have, and the signing flags need `rego4k-bundles-signing`.
 
-The other commands of `opa`, for example `run` and `bench`, are unknown commands, with the exit code 1.
+`run --server` is a command of [`rego4k-cli-server`](../server/README.md). The other commands of `opa`, for example `bench`,
+are unknown commands, with the exit code 1.
 
 ## The comparison with opa
 

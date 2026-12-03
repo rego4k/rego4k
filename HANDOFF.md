@@ -528,7 +528,16 @@ The modules are:
   - `cli/full` (`rego4k-cli-full`): `main` with the commands of each module and OPA's builtins. `./gradlew :cli-full:cli`
     (`just cli`) writes `build/cli/rego4k.jar`, one jar with all the dependencies (the task `uberJar`, a `Jar` task with
     no plugin), and the start script `rego4k`. `just test-rego` runs `rego4k test`.
-  - Later modules: `cli/decision-signing`, the options of the server (`opa run --server`), and a command for tree shaking.
+  - `cli/decision-signing` (`rego4k-cli-decision-signing`): `sign-decision`, `verify-decision`, `reproduce-decision`
+    and `sign-input`. `keys/` has `SigningKeyFlags` (`--signing-key`, `--signing-algorithm`, `--signing-chain`,
+    `--signing-key-id`) and `TrustFlags` (`--<prefix>-key <id>=<PEM>`, `--<prefix>-authority`, `--<prefix>-algorithm`,
+    with the prefixes `trusted` and `upstream`). The server command uses them too.
+  - `cli/shaking` (`rego4k-cli-shaking`): `shake -e <entrypoint>... [-o file] <bundle>`, with `--wasm` (`opa build -t
+    wasm` through `Opa.cli(--opa)`) and `--dry-run` (`-f pretty` or `-f json`).
+  - `cli/server` (`rego4k-cli-server`): `run --server`, with OPA's `-s`, `-a`, `-b`, `-w` and `--skip-version-check`,
+    and rego4k's `--with-docs`, `--with-debugger`, `--with-shaking`, the signing key, the upstream trust and
+    `--signed-input`. It rejects the other flags of `opa run`. Its `ComparisonWithOpaTest` compares the Data API with
+    `opa run --server`.
 - `modules/formatter` (`rego4k-formatter`): `Formatter.format(source)`, a port of OPA's `v1/format/format.go`. See its README.
   - The output is the output of `opa fmt` of OPA 1.23.0, byte for byte. `OpaFormatTest` compares the two on the modules
     of the conformance suite and on a mutation of the layout of each module. It needs `OPA_BIN` or `.bench-tools/opa`.
@@ -1428,16 +1437,29 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
      the built-in bundles, read-only.
    - The built-in bundles have the same layout. The directory `http-api` is now `default`, the name of the bundle.
 
-7. **Command lines for each area, in `modules/cli/`.** Each module is the command line of one area: `cli/opa` (OPA's
-   shared commands, item 3), `cli/decision-signing` (sign and verify decisions), the server's functions as command line
-   options (as `opa run --server`: serve bundles with the modules of `modules/server`, signed decisions, the debugger),
-   and so on. `cli/full` combines all their commands into the one `rego4k` jar. Done: `cli/core` (`Command`, `Flags`
-   and `Cli`), `cli/opa` and `cli/full` with the commands of `cli/opa`. A new module gives a list of `Command`s, and
-   `cli/full` adds it to its list. A command for tree shaking takes a
-   bundle and entrypoints and writes the shaken bundle (`Bundle.shake`); with a flag, it then gives the shaken bundle to
-   `opa build -t wasm` (`Opa.cli()`, `WasmModules.rebuiltBy`) to compile the wasm bundle. Questions to answer first:
-   which flags of `opa run` the server command copies, and how a command of one module reaches the options that it
-   shares with others (for example the bundle and the builtins).
+7. **Done: command lines for each area, in `modules/cli/`** (see "Layout"). `cli/full` combines the commands of
+   `cli/opa`, `cli/decision-signing`, `cli/shaking` and `cli/server` in the one `rego4k` jar. The answers to the
+   questions:
+   - The server command is `rego4k run --server`, in `cli/server`, so that `cli/opa` stays small. It copies the flags
+     of `opa run --server` that the server can honour: `-s` (required, because rego4k has no REPL), `-a` (one address,
+     OPA's default `localhost:8181`, or `:8181`), `-b`, `-w` (a reload each second) and `--skip-version-check` (no
+     effect). The server has no TLS and no logs, so `--tls-*` and `--log-level` are errors, as each other flag of
+     `opa run`. rego4k's own flags add the modules: `--with-docs`, `--with-debugger`, `--with-shaking`, the signing key,
+     the upstream trust and `--signed-input=required|optional|ignored`. Without them, the server has only OPA's API,
+     as `opa run --server`. A bundle with a name is `<name>=<path>`.
+   - The commands of signed decisions have the names `sign-decision`, `verify-decision`, `reproduce-decision` and
+     `sign-input`. `opa sign` signs a bundle, so each name says what it signs. `Cli` has no subcommands, so
+     `rego4k decision sign` would need more code.
+   - Tree shaking is `rego4k shake`, a command of its own. `rego4k build` has only OPA's flags, and OPA's `-O` is a
+     different thing. With `--wasm`, the command adds the wasm modules with `WasmModules.rebuiltBy(Opa.cli(--opa))`
+     after `Bundle.shake`, because `Bundle.shake` uses its `wasm` option only for a bundle that has wasm modules.
+   - The shared options: the commands get the builtins in the `Rego` of `cli/full`, which has a `RegoCache`.
+     `SigningKeyFlags` and `TrustFlags` of `cli/decision-signing` read the keys for the signing commands and for the
+     server. `Bundle.read(path)` now reads a directory or a `.tar.gz` file. A command of decisions or of tree shaking
+     reads one bundle with it, so that the names of the files, and thus the hash of the policy, are the names in the
+     bundle. The server reads policy files without `-b` with `PolicySources` of `cli/opa`, as OPA's loader does.
+   - Not done: the `main` of `server-all` (`rego4k-server [--without=<module>]...`) is a second command line for the
+     same server. `rego4k run --server` can replace it, and `just server` can use the jar.
 
 8. **A 48-hour run of fuzzing and mutation testing, on this machine.** The last item: run it only when the other
    items are on `main` and the code has settled. The fuzz gate runs a fixed set of seeds in minutes; this run uses new

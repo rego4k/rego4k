@@ -1,0 +1,99 @@
+# rego4k-cli-server
+
+`rego4k-cli-server` is the command line of the decision server. `serverCommands(rego)` gives the command
+`run --server`, and [`rego4k-cli-full`](../full/README.md) puts it in the command `rego4k`. The command serves the
+policies of its paths with the modules of [`modules/server`](../../server/README.md), as `opa run --server` serves
+them with OPA. A script or a container that starts `opa run --server` can start `rego4k run --server` with the same
+flags and the same paths.
+
+## Run it
+
+```sh
+just cli
+rego4k run --server policies/                                    # policy files and data files, as OPA's loader reads them
+rego4k run --server --addr :8181 -b bundle.tar.gz                # a bundle, on all the interfaces
+rego4k run -s -b bundle/ billing=billing.tar.gz --with-debugger   # a default bundle, and a bundle with the name billing
+rego4k run -s -b bundle/ --signing-key leaf.key --signing-algorithm ES256 --signing-chain chain.pem \
+  --upstream-key billing=billing.pub --upstream-algorithm ES256  # signed decisions, which need a signed input
+```
+
+The command prints the address, and runs until the process stops.
+
+## The flags of OPA
+
+The command has these flags of `opa run`:
+
+| Flag | What it does |
+|---|---|
+| `-s`, `--server` | The server mode. rego4k has no REPL, so `rego4k run` without `--server` is an error. |
+| `-a`, `--addr` | The address: `<host>:<port>`, or `:<port>` for all the interfaces. The default is OPA's `localhost:8181`. The flag can occur one time. A UNIX domain socket (`unix://`) is an error. |
+| `-b`, `--bundle` | The paths are bundles: directories or `.tar.gz` files. |
+| `-w`, `--watch` | The server reads the paths again each second. If the new policy compiles, the server serves it. If not, it keeps the old policy and prints the error. |
+| `--skip-version-check` | It has no effect: rego4k does not ask for its latest version. Scripts for OPA often give it. |
+
+The other flags of `opa run` are errors, with the message `Error: not supported by rego4k: --<flag>` and the exit
+code 1. Thus a script that needs a capability that rego4k does not have stops. The server of rego4k does not support
+TLS, logs, a configuration file, authentication or the verification of signed bundles. Thus the command rejects these
+flags: `--tls-cert-file`, `--tls-private-key-file`, `--tls-ca-cert-file`, `--tls-cert-refresh-period`,
+`--tls-cipher-suites`, `--min-tls-version`, `-l` (`--log-level`), `--log-format`, `--log-level-request`,
+`--log-timestamp-format`, `-c` (`--config-file`), `--set`, `--set-file`, `--watch-config`, `--authentication`,
+`--authorization`, `--verification-key`, `--verification-key-id`, `--signing-alg`, `--scope`, `--skip-verify`,
+`--exclude-files-verify`, and the other flags of `opa run --help`.
+
+## The paths
+
+- Without `-b`, the paths are policy files and directories, as `opa run` and `opa eval -d` read them (`PolicySources`
+  of [`rego4k-cli-opa`](../opa/README.md)). They make the default bundle.
+- With `-b`, each path is a bundle, read with `Bundle.read`. A path with no name is the default bundle, at OPA's paths,
+  for example `/v1/data`. A path `<name>=<path>` is a bundle with the name, at `/bundles/<name>/v1/data`. OPA puts the
+  documents of all its bundles in one tree. rego4k serves each bundle on its own, so two paths with no name are an error.
+- Without paths, the default bundle is empty.
+
+The names of the files of a bundle are the names in the bundle. Thus the hash of the policy of a signed decision is
+the hash of the bundle, and `rego4k reproduce-decision -b <bundle>` can reproduce the decision.
+
+## The flags of rego4k
+
+These flags add rego4k's own modules. Without them, the server has only OPA's REST API (`OpaApi`), as `opa run --server`.
+
+| Flag | The module |
+|---|---|
+| `--with-docs` | The page of the OpenAPI descriptions at `/openapi` (`ApiDocs`). |
+| `--with-debugger` | The debugger below `/debugger` (`DebuggerModule`). |
+| `--with-shaking` | The dry run of tree shaking at `/v1/shaking`, and its page below `/shaking` (`TreeShaking`). |
+| `--signing-key`, `--signing-algorithm`, `--signing-chain`, `--signing-key-id` | The signed decisions at `/v1/signed/data` (`SignedDecisions`). The flags are the flags of a signing key of [`rego4k-cli-decision-signing`](../decision-signing/README.md#the-flags-of-keys-and-trusts). |
+| `--upstream-key`, `--upstream-authority`, `--upstream-algorithm` | The trust of the upstreams whose signed inputs the signed decisions accept (`SignedInputs`). |
+| `--signed-input` | `required`, `optional` or `ignored`. With an upstream trust, the default is `required`. Without one, the default is `ignored`, and the other values are errors. |
+
+The flags of rego4k have names that OPA's flags do not have. `--signing-key` of rego4k signs decisions. OPA's
+`--signing-alg` of `opa run` is for the verification of bundles, and rego4k rejects it.
+
+The server authenticates nobody. Each signed decision names the principal
+`{"issuer": "rego4k", "subject": "unauthenticated"}`. In production, write a `main` that gives `DecisionServer` the
+authentication filter of the application (see [`modules/server`](../../server/README.md)).
+
+## Why the module is separate
+
+The command needs the decision server, http4k and the debugger. `rego4k-cli-opa` must stay small, for an application
+that needs only the commands of `opa`. Thus the server command is in its own module, which depends on
+[`rego4k-server-all`](../../server/all/README.md).
+
+## Tests
+
+- `RunCommandTest` starts the command on a free port, and sends requests over HTTP: a decision, a signed decision with
+  a signed input, the debugger page, the tree shaking route and page, and the page of the docs. It also serves policy
+  files, a bundle with a name, and a policy after a change with `--watch`. It checks the errors of the command line.
+- `ComparisonWithOpaTest` starts `opa run --server` and `rego4k run --server` with the same flags, on a bundle and on
+  policy files, and sends the same requests of the Data API to both. A response with the status 200 must have the same
+  JSON. An error must have the same status and the same `code`. The test needs the opa binary in `OPA_BIN` or in
+  `.bench-tools/opa`. Without it, the test does not run.
+
+## Dependencies
+
+- [`rego4k-cli-core`](../core/README.md) (`api`): `Command` and `Flags`.
+- [`rego4k-server-all`](../../server/all/README.md) (`api`): all the modules of the decision server.
+- [`rego4k-cli-opa`](../opa/README.md): `PolicySources`, the policy files of the paths, as OPA's loader reads them.
+- [`rego4k-cli-decision-signing`](../decision-signing/README.md): `SigningKeyFlags` and `TrustFlags`.
+- The JDK's HTTP server (`com.sun.net.httpserver`), with http4k's `HttpExchangeHandler`. It listens on the host of
+  `--addr`. http4k's `SunHttp` listens on all the interfaces.
+- For the tests only: OPA's builtins.

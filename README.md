@@ -244,6 +244,18 @@ rego4k eval -d policies -i input.json -f pretty data.authz.allow
 A test runs the same command lines through `opa` and `rego4k`, and compares the output and the exit codes. Thus a
 capability that rego4k does not have shows as a failed command. See [`modules/cli`](modules/cli/README.md) and [`modules/cli/opa`](modules/cli/opa/README.md).
 
+The jar also has the commands of rego4k's other areas:
+
+```sh
+rego4k run --server -b bundle.tar.gz --with-debugger --with-shaking      # the decision server, as `opa run --server`
+rego4k shake -e authz/allow --wasm -o shaken.tar.gz bundle.tar.gz         # tree shaking, then `opa build -t wasm`
+rego4k sign-decision -b bundle.tar.gz -i input.json --signing-key leaf.key --signing-algorithm ES256 authz/allow
+rego4k verify-decision --trusted-authority root.pem --trusted-algorithm ES256 decision.json
+```
+
+See [`modules/cli/server`](modules/cli/server/README.md), [`modules/cli/shaking`](modules/cli/shaking/README.md) and
+[`modules/cli/decision-signing`](modules/cli/decision-signing/README.md).
+
 ### No limits from the stack
 
 A long body, a deep rule chain or a deep document does not overflow the stack, and rego4k has no limit on the depth of
@@ -278,6 +290,7 @@ JSON or YAML. See [Divergences from OPA](#divergences-from-opa).
 | [`modules/cli/opa`](modules/cli/opa/README.md) | `rego4k-cli-opa` | The commands of `opa` with rego4k: `eval`, `check`, `fmt`, `parse`, `test` and `build`, with OPA's flags, output and exit codes. A test runs 205 command lines through `opa` and `rego4k`, and compares them. |
 | [`modules/cli/decision-signing`](modules/cli/decision-signing/README.md) | `rego4k-cli-decision-signing` | The commands of signed decisions: `sign-decision`, `verify-decision`, `reproduce-decision` and `sign-input`. |
 | [`modules/cli/shaking`](modules/cli/shaking/README.md) | `rego4k-cli-shaking` | `rego4k shake`: the tree shaking of a bundle for its entrypoints, its dry run, and with `--wasm`, the build of its wasm modules by `opa build -t wasm`. |
+| [`modules/cli/server`](modules/cli/server/README.md) | `rego4k-cli-server` | `rego4k run --server`: the decision server, with the flags of `opa run --server` that it can honour, and flags for the debugger, tree shaking, the docs and signed decisions. A test compares its Data API with `opa run --server`. |
 | [`modules/cli/full`](modules/cli/full/README.md) | `rego4k-cli-full` | `rego4k` (`just cli`): the commands of each module in `modules/cli`, with OPA's builtins, in one runnable jar. |
 | [`modules/formatter`](modules/formatter/README.md) | `rego4k-formatter` | A formatter for Rego v1 modules. Its output is the output of `opa fmt` of OPA 1.23.0, byte for byte. |
 | [`modules/server/lsp`](modules/server/lsp/README.md) | `rego4k-server-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover, the outline and formatting. |

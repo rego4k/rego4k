@@ -10,15 +10,14 @@ command line, with OPA's builtins.
 | [`opa`](opa/README.md) | `rego4k-cli-opa` | `opaCommands(rego)`: the commands of `opa` that rego4k shares with OPA (`eval`, `check`, `fmt`, `parse`, `test` and `build`), with OPA's flags, output and exit codes. |
 | [`decision-signing`](decision-signing/README.md) | `rego4k-cli-decision-signing` | `decisionSigningCommands(rego)`: `sign-decision`, `verify-decision`, `reproduce-decision` and `sign-input`, and the flags of signing keys and trusts that other commands share. |
 | [`shaking`](shaking/README.md) | `rego4k-cli-shaking` | `shakingCommands(rego)`: `shake`, the tree shaking of a bundle for its entrypoints, its dry run, and the build of its wasm modules by `opa build -t wasm`. |
+| [`server`](server/README.md) | `rego4k-cli-server` | `serverCommands(rego)`: `run --server`, the decision server with the flags of `opa run --server` that it can honour, and flags of rego4k for its own modules. |
 | [`full`](full/README.md) | `rego4k-cli-full` | `main`: the commands of all the modules, and the task that writes `rego4k.jar` and its start script (`just cli`). |
 
 ## Why the modules are separate
 
 - Each area has its own dependencies. The commands of `opa` need the formatter and the test runner. The commands of
-  signed decisions need the signer. Other areas will need other modules, for example the decision server.
+  signed decisions need the signer. The server command needs the decision server and http4k.
 - An application can make its own command line from the modules that it needs, with its own builtins:
   `Cli(opaCommands(Rego(Builtins.stdlib + myBuiltins)))`.
 - `cli/full` is only the list of the commands of all the modules, and the jar. A new area adds a module, and adds its
   commands to the list in `cli/full`.
-
-The later module of this group will be the options of the server, as `opa run --server` has them.

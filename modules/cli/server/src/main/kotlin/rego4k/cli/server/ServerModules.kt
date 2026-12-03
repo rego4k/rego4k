@@ -1,0 +1,81 @@
+package rego4k.cli.server
+
+import org.http4k.core.Filter
+import org.http4k.core.with
+import rego4k.cli.decisionsigning.keys.SigningKeyFlags
+import rego4k.cli.decisionsigning.keys.TrustFlags
+import rego4k.cli.flags.CommandLine
+import rego4k.cli.flags.Flag
+import rego4k.cli.flags.FlagType
+import rego4k.cli.flags.UsageException
+import rego4k.server.DecisionServer
+import rego4k.server.bundles.HostedBundles
+import rego4k.server.debugger.DebuggerModule
+import rego4k.server.docs.ApiDocs
+import rego4k.server.opa.OpaApi
+import rego4k.server.shaking.TreeShaking
+import rego4k.server.signing.SignedDecisions
+import rego4k.server.signing.inputs.SignedInputs
+import rego4k.signing.verifier.Principal
+
+/**
+ * The modules of the server that the flags of rego4k in a [line] of `rego4k run --server` choose. The server always has
+ * OPA's REST API (`OpaApi`). The other modules are rego4k's own:
+ * - `--with-docs`: the page of the OpenAPI descriptions at `/openapi` (`ApiDocs`).
+ * - `--with-debugger`: the debugger below `/debugger` (`DebuggerModule`).
+ * - `--with-shaking`: the dry run of tree shaking at `/v1/shaking`, and its page below `/shaking` (`TreeShaking`).
+ * - `--signing-key` and the other flags of `SigningKeyFlags`: the signed decisions at `/v1/signed/data` (`SignedDecisions`).
+ * - `--upstream-key` or `--upstream-authority`, and `--signed-input`: the signed inputs that the signed decisions
+ *   accept (`SignedInputs`). `--signed-input` is `required` (the default with an upstream trust), `optional` or
+ *   `ignored` (the default without an upstream trust).
+ *
+ * The constructor reads the flags and the files of the keys. If the flags are not valid together, it throws a [UsageException].
+ */
+class ServerModules(line: CommandLine) {
+    private val docs = line.bool("with-docs")
+    private val debugger = line.bool("with-debugger")
+    private val shaking = line.bool("with-shaking")
+    private val signingKey = SigningKeyFlags.signingKey(line)
+    private val signedInputs = signedInputs(line)
+
+    init {
+        if (signingKey == null && signedInputs != null) throw UsageException("--upstream-key, --upstream-authority and --signed-input need --signing-key")
+    }
+
+    /** The server with the modules, for the [bundles]. It authenticates nobody: each signed decision names the principal [UNAUTHENTICATED]. */
+    fun server(bundles: HostedBundles): DecisionServer {
+        val descriptions = listOf("/openapi.json") + if (debugger) listOf("/debugger/openapi.json") else emptyList()
+        val modules = listOfNotNull(
+            if (docs) ApiDocs.module(descriptions) else null,
+            OpaApi.module(bundles),
+            signingKey?.let { SignedDecisions.module(bundles, it, signedInputs = signedInputs) },
+            if (debugger) DebuggerModule.module(bundles) else null,
+            if (shaking) TreeShaking.module(bundles) else null,
+        )
+        val authentication = Filter { next -> { request -> next(request.with(SignedDecisions.principal of UNAUTHENTICATED)) } }
+        return DecisionServer(authentication, modules)
+    }
+
+    companion object {
+        private val UPSTREAMS = TrustFlags("upstream")
+
+        /** The flags of rego4k's own modules. */
+        val flags = listOf(
+            Flag("with-docs", null, FlagType.Bool),
+            Flag("with-debugger", null, FlagType.Bool),
+            Flag("with-shaking", null, FlagType.Bool),
+            Flag("signed-input", null, FlagType.Choice(listOf("required", "optional", "ignored"))),
+        ) + SigningKeyFlags.flags + UPSTREAMS.flags
+
+        /** The principal of each request: the command line authenticates nobody. */
+        private val UNAUTHENTICATED = Principal("rego4k", "unauthenticated")
+
+        private fun signedInputs(line: CommandLine): SignedInputs? {
+            val upstreams = UPSTREAMS.trust(line)
+            return when (val mode = line.text("signed-input") ?: if (upstreams == null) "ignored" else "required") {
+                "ignored" -> if (upstreams == null) null else throw UsageException("--signed-input=ignored cannot occur with --upstream-key or --upstream-authority")
+                else -> SignedInputs(upstreams ?: throw UsageException("--signed-input=$mode needs --upstream-key or --upstream-authority"), required = mode == "required")
+            }
+        }
+    }
+}
