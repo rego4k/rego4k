@@ -308,7 +308,8 @@ rego4k.server.all           `main`: the server with the modules that its command
 ```text
 rego4k.demo                 `Demo` and `main`: the decision server with all its modules, the pages of the policies and the debugger
 ├── pages                   `PolicyPages` (the policies, their examples and the page of their decisions), and the page `/lsp` for editors
-└── bundles                 `DemoBundles`: the bundles next to the code, their metadata and the staff directory of `http.send`
+├── bundles                 `DemoBundles`: the bundles next to the code, their metadata and the staff directory of `http.send`
+└── files                   `DemoFiles`: the directory of the files that the demo reads, in the source tree or in the distribution
 ```
 
 [`http4k-json`](http4k-json/README.md): the values of http4k JSON nodes.

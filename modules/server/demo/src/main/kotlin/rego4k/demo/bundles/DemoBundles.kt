@@ -4,6 +4,7 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.Bundle
 import rego4k.caches.RegoCache
+import rego4k.demo.files.DemoFiles
 import rego4k.httpsend.httpSend
 import rego4k.impure.impure
 import rego4k.provided.provided
@@ -11,7 +12,6 @@ import rego4k.server.bundles.HostedBundles
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
-import java.nio.file.Path
 
 /**
  * The bundles of the demo. Each bundle is a directory next to this file, with its modules, its data files, its example
@@ -34,6 +34,6 @@ object DemoBundles {
         listOf("kubernetes", "documents", "change-windows", "expenses").associate { BundleName(it) to { read(it) } },
     )
 
-    /** The bundle in the directory [name]. Gradle runs the demo in the directory of the module. */
-    private fun read(name: String): Bundle = Bundle.read(Path.of("src/main/kotlin/rego4k/demo/bundles", name))
+    /** The bundle in the directory [name], next to this file. */
+    private fun read(name: String): Bundle = Bundle.read(DemoFiles.file("bundles/$name").toPath())
 }

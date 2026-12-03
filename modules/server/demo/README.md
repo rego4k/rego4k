@@ -35,7 +35,18 @@ curl localhost:8181/bundles
 ```
 
 Gradle runs the demo in the directory of the module. The demo reads its bundles, its styles and its signing key from
-`src/main/kotlin/rego4k/demo`, so start `main` in that directory, also from an IDE.
+`src/main/kotlin/rego4k/demo` (`DemoFiles`), so start `main` in that directory, also from an IDE. If the argument
+gives no port, the demo uses the environment variable `PORT`, and then 8181.
+
+## The distribution
+
+`./gradlew :server-demo:installDist` writes the demo to `build/install/rego4k-demo`. The directory `files` holds a
+copy of the files that the demo reads, without the Kotlin sources. The system property `rego4k.demo.files` tells the
+demo to read them there, so the installed demo does not need the source tree:
+
+```sh
+REGO4K_DEMO_OPTS=-Drego4k.demo.files=build/install/rego4k-demo/files PORT=9000 build/install/rego4k-demo/bin/rego4k-demo
+```
 
 ## The language server
 

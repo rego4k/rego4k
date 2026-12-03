@@ -12,6 +12,21 @@ application {
     mainClass.set("rego4k.demo.MainKt")
 }
 
+// The demo reads its bundles, its key, its styles and its images from `src/main/kotlin/rego4k/demo` (see `DemoFiles`).
+// The distribution holds a copy of these files in `files/`, so the installed demo does not need the source tree. Start
+// it with `REGO4K_DEMO_OPTS=-Drego4k.demo.files=<the installed directory>/files`. The `Dockerfile` of the demo does this.
+distributions {
+    main {
+        contents {
+            from("src/main/kotlin/rego4k/demo") {
+                exclude("**/*.kt")
+                includeEmptyDirs = false
+                into("files")
+            }
+        }
+    }
+}
+
 // The page `/lsp` shows the path of the start script of the language server. `just lsp` writes the script. The build
 // directory of the language server is next to the build directory of the demo, also in the devcontainer.
 val lspScript = layout.buildDirectory.file("../../lsp/build/install/rego4k-lsp/bin/rego4k-lsp")

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.TestFactory
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.demo.bundles.StaffDirectory
+import rego4k.demo.files.DemoFiles
 import rego4k.httpsend.httpSend
 import rego4k.impure.impure
 import rego4k.provided.provided
@@ -13,7 +14,6 @@ import rego4k.testing.TestRunner
 import rego4k.testing.files.PolicyFiles
 import rego4k.testing.junit.RegoTests
 import rego4k.yaml.yaml
-import java.nio.file.Path
 
 /**
  * The Rego tests of the demo bundles (`*_test.rego`), as JUnit tests: a container for each bundle, then a container for
@@ -25,6 +25,6 @@ class DemoBundlesTest {
 
     @TestFactory
     fun `the rego tests of the bundles`() = listOf("http-api", "expenses").map { name ->
-        dynamicContainer(name, RegoTests.junit(TestRunner(rego, traced = true), PolicyFiles.bundle(Path.of("src/main/kotlin/rego4k/demo/bundles", name))))
+        dynamicContainer(name, RegoTests.junit(TestRunner(rego, traced = true), PolicyFiles.bundle(DemoFiles.file("bundles/$name").toPath())))
     }
 }

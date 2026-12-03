@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
 import rego4k.debugger.models.Action
 import rego4k.debugger.models.Field
+import rego4k.demo.files.DemoFiles
 import rego4k.encodings.JsonReader
-import java.io.File
 import java.net.URI
 import java.nio.file.Files
 
@@ -30,7 +30,7 @@ class DemoTest {
 
     private fun text(id: String) = driver.findElement(By.id(id)).text
 
-    private fun example(bundle: String, name: String) = File("src/main/kotlin/rego4k/demo/bundles/$bundle/examples/$name.input.json").readText().trim()
+    private fun example(bundle: String, name: String) = DemoFiles.file("bundles/$bundle/examples/$name.input.json").readText().trim()
 
     @Test
     fun `the list shows each policy, and a click opens the page of the policy`() {

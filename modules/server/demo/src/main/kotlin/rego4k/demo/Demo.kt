@@ -9,6 +9,7 @@ import org.http4k.routing.bind
 import org.http4k.routing.orElse
 import org.http4k.routing.routes
 import rego4k.demo.bundles.DemoBundles
+import rego4k.demo.files.DemoFiles
 import rego4k.demo.pages.DEBUGGER_FRAME
 import rego4k.demo.pages.DOCS_FRAME
 import rego4k.demo.pages.PolicyPages
@@ -59,5 +60,5 @@ class Demo(lspScript: File?) : HttpHandler {
 /** The principal of each request to the demo, which authenticates nobody. */
 private val VISITOR = Principal("rego4k-demo", "visitor")
 
-/** The text of the key file [name] in `keys/`, next to this file. Gradle runs the demo in the directory of the module. */
-private fun key(name: String) = File("src/main/kotlin/rego4k/demo/keys/$name").readText()
+/** The text of the key file [name] in `keys/`, next to this file. */
+private fun key(name: String) = DemoFiles.file("keys/$name").readText()
