@@ -43,11 +43,12 @@ import rego4k.server.bundles.HostedBundles
  *
  * - `GET /?bundle=billing&entrypoint=billing/allow` is the page with the dry run of the bundle `billing` for the
  *   entrypoint. Give `entrypoint` one time for each entrypoint. `file` is the index of the file in the code view, and
- *   `view` is `dry-run` (the default) or `shaken`. Without a bundle, the page shows the first bundle. If the server has
+ *   `view` is `dry-run` (the default) or `shaken`. Without a bundle, the page shows the first bundle. Without an
+ *   entrypoint, it shows the dry run of the default entrypoint (see `ShakingModel.defaultEntrypoint`). If the server has
  *   no such bundle, the response is 404.
  * - `GET /datastar.js` is the Datastar client.
  * - `POST /api/shake`: the dry run of the bundle and the entrypoints of the signals, with the first file.
- * - `POST /api/bundle`: show the bundle of the signals, with no entrypoints.
+ * - `POST /api/bundle`: show the bundle of the signals, with its default entrypoint.
  * - `POST /api/files/{index}`: show the file with the index.
  * - `POST /api/views/{view}`: show the file in the view `dry-run` or `shaken`.
  *
@@ -110,7 +111,7 @@ class ShakingPage(
         val model = ShakingModel.of(state, bundles) ?: return notFound(state)
         val html = createHTML(prettyPrint = false).div { shaking(components, model) }.removePrefix("<div>").removeSuffix("</div>")
         // An event of server-sent events ends a line at a CR, so the HTML has no CR.
-        return Response(OK).with(events of listOf(PatchSignals(Signal.of(state.json())), PatchElements(Element.of(html.replace("\r", "&#13;")))))
+        return Response(OK).with(events of listOf(PatchSignals(Signal.of(model.state.json())), PatchElements(Element.of(html.replace("\r", "&#13;")))))
     }
 
     private fun notFound(state: PageState) = Response(NOT_FOUND).body("the server has no bundle ${state.bundle}")

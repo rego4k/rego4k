@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
 import rego4k.debugger.components.PageFrame
 import rego4k.server.DecisionServer
+import rego4k.server.shaking.pages.ShakingModel
 
 /** The tree shaking page below `/shaking/`, in the Datastar web driver. */
 class ShakingPageTest {
@@ -72,7 +73,12 @@ class ShakingPageTest {
     @Test
     fun `the form shakes the bundle for the entrypoints that the user types, and shows the error of an entrypoint with no rules`() {
         driver.get("/shaking/")
-        assertTrue(text("status").startsWith("Give one or more entrypoints")) { text("status") }
+        assertEquals("authz/allow", driver.findElement(By.id("entrypoints")).getAttribute("value"))
+        assertTrue(text("status").startsWith("Tree shaking for authz/allow keeps")) { text("status") }
+        type("")
+        driver.findElement(By.id("shake")).click()
+        assertEquals("authz/allow", driver.findElement(By.id("entrypoints")).getAttribute("value"))
+        assertTrue(text("status").startsWith("Tree shaking for authz/allow keeps")) { text("status") }
         assertEquals(listOf("authz", "authz/allow", "authz/deny", "lib/roles", "lib/roles/can_audit", "lib/roles/is_admin", "lib/time", "lib/time/weekend"),
             driver.findElements(By.cssSelector("#entrypoint-list option")).map { it.getAttribute("value") })
         type("authz/allow authz/deny")
@@ -112,5 +118,13 @@ class ShakingPageTest {
         val hosted = DecisionServer(Filter.NoOp, listOf(TreeShaking.module(ShakingServers.bundles(), "/tools/shaking", frame)))
         val page = hosted(Request(GET, "/tools/shaking/?entrypoint=authz/allow")).bodyString()
         assertTrue(page.contains("<title>Tree shaking - Admin</title>") && page.contains("<nav id=\"host-nav\">Home</nav>") && page.contains("id=\"shaking\"")) { page }
+    }
+
+    @Test
+    fun `the default entrypoint is the first rule allow, or else the first entrypoint outside a test package`() {
+        assertEquals("b/allow", ShakingModel.defaultEntrypoint(listOf("a", "a/deny", "b", "b/allow", "c/allow")))
+        assertEquals("a", ShakingModel.defaultEntrypoint(listOf("a", "a/deny")))
+        assertEquals("b/deny", ShakingModel.defaultEntrypoint(listOf("a_test", "a_test/test_x", "b/deny")))
+        assertEquals(null, ShakingModel.defaultEntrypoint(emptyList()))
     }
 }

@@ -110,7 +110,7 @@ private fun FlowContent.status(model: ShakingModel) {
         val dryRun = model.dryRun
         +when {
             model.error != null -> model.error
-            dryRun == null -> "Give one or more entrypoints of the bundle, and press Shake. Tree shaking keeps only the rules and the data that the entrypoints can reach."
+            dryRun == null -> "The bundle has no rules and no data to shake."
             else -> "Tree shaking for ${model.state.entrypointList.joinToString(" ")} keeps ${dryRun.keptLines} lines, deletes ${dryRun.deletedLines} " +
                 "and adds ${dryRun.addedLines}. It keeps ${dryRun.keptFiles} files and removes ${dryRun.removedFiles}."
         }

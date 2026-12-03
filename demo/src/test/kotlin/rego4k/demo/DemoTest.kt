@@ -198,6 +198,18 @@ class DemoTest {
     }
 
     @Test
+    fun `tree shaking from the navigation shakes the first bundle for its rule allow, and Shake with an empty field does the same`() {
+        driver.get("/")
+        driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Tree shaking" }.click()
+        assertEquals("httpapi/authz/allow", driver.findElement(By.id("entrypoints")).getAttribute("value"))
+        assertTrue(text("status").startsWith("Tree shaking for httpapi/authz/allow keeps")) { text("status") }
+        val field = driver.findElement(By.id("entrypoints"))
+        field.clear()
+        driver.findElement(By.id("shake")).click()
+        assertTrue(text("status").startsWith("Tree shaking for httpapi/authz/allow keeps")) { text("status") }
+    }
+
+    @Test
     fun `the link from the page of a policy opens tree shaking for its decision, in the navigation of the demo`() {
         driver.get("/policies/orders")
         driver.findElement(By.id("open-shaking")).click()
