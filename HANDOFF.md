@@ -408,13 +408,19 @@ The modules are:
   to try them. See its README. `./gradlew :demo:run` starts it on http://localhost:8181. It is outside `modules`,
   because it is an application, not a library: the build does not publish it, the BOM does not name it, and the
   package tree of `modules/README.md` does not list it.
-  - The bundles are directories next to `DemoBundles.kt`. The `metadata` of each `.manifest` gives the title, the
-    description and the path of the decision. The examples are `examples/<name>.input.json`, with sorted keys, because
-    the debugger shows an input with sorted keys.
+  - The built-in bundles are directories in `bundles/` next to `DemoBundles.kt`, in the layout of a directory of the
+    user (`DemoDirectory`): `bundles/<bundle>/rego/` (an OPA bundle directory with the `.manifest`),
+    `bundles/<bundle>/examples/<example>.json` and `bundles/<bundle>/README.md`. The README gives the title and the
+    description, and `metadata.decision` of the manifest gives the path of the decision. The examples have sorted
+    keys, because the debugger shows an input with sorted keys.
+  - `demo <dir>` (`just demo <dir>`) shows the bundles of `<dir>/bundles/` instead. The debugger saves the files
+    (`DemoCatalog`, a `WritableCatalog`), the pages make new bundles and examples, and `DirectoryWatch` reloads a
+    bundle that another editor changed. With a directory, the demo listens only on `localhost`, unless `--host` says
+    otherwise. See "Your own bundles" in the README of the demo.
   - `DemoFiles` gives the directory of the files that the demo reads: `src/main/kotlin/rego4k/demo`, or the system
     property `rego4k.demo.files`. The task `demoFiles` copies the files. The distribution holds them in `files/`, and
     the image holds them in `/app/files`. The Jib plugin makes the image for the container stack of Heroku, without
-    Docker. `just demo-image` builds it. The demo takes its port from the argument, then from `PORT`. See "The image"
+    Docker. `just demo-image` builds it. The demo takes its port from `--port`, then from `PORT`. See "The image"
     in the README of the demo.
   - The owner set up the app on Heroku. The workflow `demo` deploys it. The devcontainer has no Docker and cannot
     reach a container registry. There, the layers of the image ran with a local JRE, and Jib pushed to a local test
@@ -1400,24 +1406,27 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
      another language, with openssl and with `cosign attest-blob`.
    - Not done: the default server of `modules/server/all` and the demo have no option for the keys of upstreams.
 
-6. **The demo on a directory of the user's bundles.** `demo <dir>` serves the bundles of a directory instead of the
-   built-in ones, so that a team can run the demo, the debugger and the decision pages on its own policies. Each
-   bundle is a directory below `<dir>/bundles/`, in one of two forms, never both:
-   - loose files: `bundles/<bundle>/rego/*.rego`, `bundles/<bundle>/examples/<example>.json` and
-     `bundles/<bundle>/README.md`;
-   - a built bundle: `bundles/<bundle>/bundle.tar.gz`, with the examples and the README next to it, or inside it.
-
-   The demo writes back: a change in the debugger's editor saves the file, and the front end can make a new bundle,
-   which becomes a new directory. Questions to answer first:
-   - What a bundle with both forms does: an error at the start, which names the directory.
-   - Whether a built bundle can be edited at all, or is read-only in the demo.
-   - Where the data files (`data.json`, `data.yaml`) and the `.manifest` go in the loose form, and whether
-     `rego/` can have subdirectories (packages in folders).
-   - How a save works: when the file is written, what happens if the file changed on disk since it was read, and
-     whether the demo watches the directory and reloads a bundle that another editor changed.
-   - Safety: the demo must not write outside `<dir>`, a path from the browser must not escape it, and the demo with a
-     directory should listen only on `localhost` unless a flag says otherwise, because it can change files.
-   - How the built-in bundles move to the same layout, so that the demo has one way to read bundles.
+6. **Done: the demo on a directory of the user's bundles.** `demo <dir>` serves the bundles of `<dir>/bundles/`
+   instead of the built-in ones. Each bundle is `rego/` (loose files, which the demo can change) or `bundle.tar.gz`
+   (read-only), with `examples/<example>.json` and `README.md` next to it. See "Your own bundles" in the
+   [README of the demo](demo/README.md). The answers to the questions:
+   - A bundle with both forms, with no form, or with a `.rego` file next to `rego/` stops the demo at the start, with
+     an error that names the directory.
+   - A built bundle is read-only. The debugger shows why, and has no Save. Its examples and README can be next to it or
+     inside it.
+   - `rego/` is an OPA bundle directory: subdirectories, data files at any depth and the `.manifest` in `rego/`. The
+     question proposed `bundles/<bundle>/.manifest`. In `rego/`, `opa build rego` and `opa test rego` read the same
+     bundle as the demo, with its roots.
+   - Save is an explicit action of the debugger (Save, Ctrl+S), for each file that the user changed since the page read
+     it. The page keeps a hash of each file. If the file on the disk has another hash, the demo writes no file. A write
+     goes to a temporary file and a rename. Then the server reloads the bundle. The debugger has this as
+     `WritableCatalog`, so other applications can use it.
+   - The watch compares the modification times and the sizes each second. It does not use the JDK `WatchService`,
+     because on macOS the JDK examines the files only each 10 s.
+   - The demo never writes outside the directory of a bundle: `InsidePaths` refuses `..`, absolute paths and symbolic
+     links. With a directory, the demo listens on `localhost` unless `--host` says otherwise. The demo on Heroku keeps
+     the built-in bundles, read-only.
+   - The built-in bundles have the same layout. The directory `http-api` is now `default`, the name of the bundle.
 
 7. **Command lines for each area, in `modules/cli/`.** Each module is the command line of one area: `cli/opa` (OPA's
    shared commands, item 3), `cli/decision-signing` (sign and verify decisions), the server's functions as command line

@@ -3,7 +3,8 @@
 A demo of the decision server. It runs the server with all its modules (OPA's REST API, the signed decisions, the
 debugger, the tree shaking page and the page of the OpenAPI descriptions) and 6 bundles that show real uses of Rego. Pages in the browser list the policies, show the files and the
 example inputs of each policy, ask the server for the decision of an example, open the debugger with an example, and
-show what tree shaking does to a bundle for its decision.
+show what tree shaking does to a bundle for its decision. With a directory, the demo shows the bundles of a team, and
+its pages can change them (see "Your own bundles").
 
 The demo is an application, not a library, so it is at the top of the repository, next to `modules`. The build does
 not publish it, and the BOM does not name it. It uses the modules of `modules/server` as any application does.
@@ -11,10 +12,16 @@ not publish it, and the BOM does not name it. It uses the modules of `modules/se
 ## Run it
 
 ```sh
-just demo                               # http://localhost:8181
-./gradlew :demo:run              # the same
-./gradlew :demo:run -Pport=9000  # another port
+just demo                          # http://localhost:8181, the built-in bundles
+./gradlew :demo:run                # the same
+./gradlew :demo:run -Pport=9000    # another port
+just demo policies                 # the bundles of the directory policies (see "Your own bundles")
+just demo policies 9000            # the same, on another port
+./gradlew :demo:run --args="$PWD/policies --port 9000 --host 0.0.0.0"
 ```
+
+The arguments of `main` are `[<dir>] [--port <port>] [--host <host>]` (`Options`). `just demo` makes the path of the
+directory absolute, because Gradle runs the demo in the directory of the module. Give `./gradlew` an absolute path.
 
 Open http://localhost:8181. Click **RBAC for an HTTP API**, then the example `carol-deletes-a-user`, then **Ask the
 decision server**. The page of the decisions opens. It has the layout of the debugger: the examples on the left, the
@@ -40,9 +47,9 @@ curl -X POST localhost:8181/v1/data/httpapi/authz/decision -d '{"input": {"user"
 curl localhost:8181/bundles
 ```
 
-Gradle runs the demo in the directory of the module. The demo reads its bundles, its styles and its signing key from
-`src/main/kotlin/rego4k/demo` (`DemoFiles`), so start `main` in that directory, also from an IDE. If the argument
-gives no port, the demo uses the environment variable `PORT`, and then 8181.
+Gradle runs the demo in the directory of the module. The demo reads its built-in bundles, its styles and its signing key
+from `src/main/kotlin/rego4k/demo` (`DemoFiles`), so start `main` in that directory, also from an IDE. If the arguments
+give no port, the demo uses the environment variable `PORT`, and then 8181.
 
 ## The distribution
 
@@ -96,32 +103,104 @@ On 2026-12-03 the layers of the image ran with a local JRE 21 and these options.
 after the start, at a load average of 1.5. Its resident memory was 177 MB. Heroku stops a dyno that does not bind to
 `PORT` in 60 s. The layers of the demo have 8.7 MB, and the base image adds the JRE.
 
-## The bundles
+## Your own bundles
 
-Each bundle is a directory in [`src/main/kotlin/rego4k/demo/bundles`](src/main/kotlin/rego4k/demo/bundles). It has its
-modules, its data files, a `.manifest` and the example inputs `examples/<name>.input.json`. The `metadata` of the
-manifest gives the title, the description and the path of the decision:
+Give the demo a directory, and it shows the bundles in its directory `bundles/` instead of the built-in bundles. Then
+a team can use the pages of the policies, the decisions, the debugger and tree shaking on its own policies:
 
-```json
-{"roots": ["httpapi"], "metadata": {"title": "RBAC for an HTTP API", "description": "...", "decision": "httpapi/authz/decision"}}
+```text
+policies/
+  bundles/
+    default/                  the default bundle, at the paths of OPA's API, for example /v1/data
+      rego/                   an OPA bundle directory: `opa build rego` and `opa test rego` read it
+        .manifest             optional: the roots, the revision, and metadata.decision
+        payments/
+          policy.rego
+          policy_test.rego
+          data.json           a data file, at any depth, as in an OPA bundle (also data.yaml)
+      examples/
+        small-payment.json    an example input
+      README.md               the title (the first heading "# ") and the description (the paragraph after it)
+    legacy/
+      bundle.tar.gz           a built bundle, as `opa build` writes it: read-only in the demo
+      examples/
+        old-request.json      the examples and the README are next to it, or inside it
 ```
+
+These are the rules:
+
+- Each directory below `bundles/` is a bundle with the name of the directory. A name that starts with `.` is not a
+  bundle. The bundle `default` is the default bundle of the server. If there is no directory `default`, the default
+  bundle is empty.
+- A bundle has one of two forms. The directory `rego/` holds loose files, and the demo can change them. The file
+  `bundle.tar.gz` is a built bundle, and the demo cannot change it. A directory with both forms, with no form, or
+  with a `.rego` file next to `rego/` stops the demo at the start, with an error that names the directory.
+- `rego/` is an OPA bundle directory. It can have subdirectories: the path below `rego/` is the path of a file in the
+  bundle. The data files and the `.manifest` are where OPA reads them, so `opa build rego` makes the same bundle.
+- The examples are `examples/<example>.json`, next to `rego/`. The debugger shows each one as the example input
+  `examples/<example>.input.json`, the convention of `Bundle.exampleInputs`. A built bundle can hold its examples
+  inside it, as `examples/<example>.input.json`, and its README at its root.
+- The title and the description on the pages come from `README.md`. The decision is `metadata.decision` of the
+  `.manifest`, for example `"payments/allow"`. Without it, the decision is the package of the first module.
+- If a bundle cannot be read or compiled at the start, the demo does not start, and it prints the error with the
+  path of the bundle.
+
+### Changes
+
+- **Save.** In the debugger, the button **Save** (Ctrl+S) writes each file that the user changed. It writes the file
+  that the page read, or a new file below `rego/`. A new example input `examples/<example>.input.json` goes to
+  `examples/<example>.json`. The page keeps the hash of each file when it opens the bundle (see "Save the files" in
+  the [debugger](../modules/server/debugger/README.md)). If the file on the disk does not have that hash now, another
+  editor changed it, and the demo writes no file. The status line tells which file changed, and the page keeps the
+  edit. A JSON document in another format is the same file. Save does not delete a file that the user removed on
+  the page, and it cannot write a YAML data file.
+- **Atomic writes.** The demo writes a new file next to the file, then renames it. Thus a reader never reads a file
+  that is half written.
+- **Reload.** After a save, the decision server reloads the bundle. If the bundle does not compile, the server keeps
+  its last policy, and the status line tells the error. The pages read the files from the disk at each request, so
+  they show the saved text, even when it does not compile. The tree shaking page shakes the policy of the server.
+- **The watch.** One time each second, the demo compares the modification time and the size of each file of each
+  bundle (`DirectoryWatch`). It reloads each bundle that another editor changed, and hosts each new bundle. It prints
+  each error. It does not use the `WatchService` of the JDK, because on macOS that service examines the files only
+  each 10 s.
+- **New bundles.** The list of the policies has a field and the button **Create**. The demo makes
+  `bundles/<name>/rego/policy.rego` with a starter policy in the package `<name>` (with `_` for `-`),
+  `examples/example.json` and `README.md`, and the server hosts the bundle. The name is lower-case letters, digits
+  and `-`, with a letter first.
+- **New files and examples.** In the debugger, **+ Module** adds a module. Give it a path, and click **Save**. The page
+  of the decisions has the field and the button **Save as example**. They save the input as `examples/<example>.json`.
+
+### Safety
+
+- The demo writes only below the directory of a bundle. It examines each path from the browser before it writes. It
+  refuses an absolute path, `\`, an empty name, `.`, `..`, and a path through a symbolic link or to one
+  (`InsidePaths`).
+- With a directory, the demo listens only on `localhost`, because anybody who can open its pages can change the files.
+  `--host 0.0.0.0` makes it listen on all the addresses. Use it only on a network that you trust.
+- Without a directory, the demo shows its built-in bundles, read-only, and it listens on all the addresses. The
+  deployed demo on Heroku runs so.
+
+## The built-in bundles
+
+The built-in bundles are in [`src/main/kotlin/rego4k/demo/bundles`](src/main/kotlin/rego4k/demo/bundles), in the
+layout of "Your own bundles", so the demo has one way to read bundles. The pages cannot change them. To change them in
+the demo, start it on their directory: `just demo demo/src/main/kotlin/rego4k/demo`.
 
 | Bundle | Decision | Examples | It shows |
 |---|---|---|---|
-| `default` (directory `http-api`) | `httpapi/authz/decision` | `alice-reads-a-report`, `alice-edits-a-report`, `bob-reads-his-profile`, `carol-deletes-a-user`, `unknown-user` | RBAC: roles and permissions in `data`, `glob.match` on the path. It is the default bundle, so `/v1/data/...` serves it too. |
+| `default` | `httpapi/authz/decision` | `alice-reads-a-report`, `alice-edits-a-report`, `bob-reads-his-profile`, `carol-deletes-a-user`, `unknown-user` | RBAC: roles and permissions in `data`, `glob.match` on the path. It is the default bundle, so `/v1/data/...` serves it too. |
 | `kubernetes` | `kubernetes/admission/review` | `compliant-pod`, `privileged-pod-from-docker-hub`, `init-container-without-limit` | A validating admission webhook: `deny` messages and the AdmissionReview response. |
 | `documents` | `documents/filter/visible` | `engineer`, `finance-manager`, `auditor`, `contractor` | Data filtering: the policy gives the documents that the user can read, not yes or no. |
 | `change-windows` | `changes/window/decision` | `standard-change`, `emergency-change`, `emergency-without-approval` | `time.now_ns`, `time.clock` and `time.weekday` in `Europe/London`. These builtins are provided, so the signed decision records the time and the version of the zone data. |
 | `orders` | `orders/approval/decision` | `within-the-limit`, `over-the-limit`, `not-a-buyer` | Tree shaking: a shared library (`lib/roles.rego`, `lib/money.rego`, `lib/strings.rego`) of which the decision uses a few rules, a rule `can_read` that the decision does not use, and data (`tax`, `suppliers`) that it does not read. Open the tree shaking page from the page of the policy. |
 | `expenses` | `expenses/approval/decision` | `manager-approves`, `self-approval`, `over-the-limit`, `unknown-employee` | `http.send` to a staff directory. `StaffDirectory` answers in memory. `http.send` is impure, so the server does not sign the decision: the signed decision gives 500. |
 
-To add a bundle, add a directory with a `.manifest` and its examples, and add its name in `DemoBundles`.
+To add a built-in bundle, add a directory in this layout.
 
-The bundles `http-api`, `expenses` and `orders` have Rego tests, as a team writes them: `policy_test.rego` (with test cases for
-the permissions), `approval_test.rego` of `expenses` (with `http.send` replaced by `with`) and `approval_test.rego` of
-`orders`. Run them with
-`just test-rego -b demo/src/main/kotlin/rego4k/demo/bundles/http-api`, or with `opa test -b`. The
-debugger offers the input of each test as an example.
+The bundles `default`, `expenses` and `orders` have Rego tests, as a team writes them: `policy_test.rego` (with test
+cases for the permissions), `approval_test.rego` of `expenses` (with `http.send` replaced by `with`) and
+`approval_test.rego` of `orders`. Run them with `just test-rego -b demo/src/main/kotlin/rego4k/demo/bundles/default/rego`,
+or with `opa test -b`. The debugger offers the input of each test as an example.
 
 ## The pages
 
@@ -130,20 +209,23 @@ client of the debugger (`/debugger/datastar.js`):
 
 | Request | Response |
 |---|---|
-| `GET /` | The list of the policies. |
+| `GET /` | The list of the policies. With a directory, it can make a new bundle. |
+| `POST /policies` | Datastar: make a new bundle with the name in the signal `newBundle`. The response replaces the element `bundles`. |
 | `GET /policies/{name}` | The page of a policy: its files, its examples and the first example. |
 | `POST /policies/{name}/examples/{example}` | Datastar: choose an example. The response replaces the element `example`. |
 | `POST /policies/{name}/files/{path}` | Datastar: show the file with the path in the code view. The response replaces the element `files`. |
 | `GET /policies/{name}/decisions?example={example}` | The page of the decisions, with the input of the example. The link **Ask the decision server** opens it. |
 | `POST /policies/{name}/decisions` | Datastar: the decision and the signed decision of the input in the signals, from the decision server. If the input is not JSON, the page shows the error and does not call the server. |
+| `POST /policies/{name}/decisions/examples` | Datastar: save the input as the new example with the name in the signal `newExample`. The response replaces the element `decisions`. |
 | `POST /policies/{name}/decisions/examples/{example}` | Datastar: copy the example into the signal `input`. |
 | `POST /policies/{name}/api/texts/input` | Datastar: the errors of the input after a change, for the editor of the debugger (`textEditor`). |
-| `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`PAGE_FRAME`). |
+| `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`PAGE_FRAME`), with `DemoCatalog` as its catalog. |
 | `/shaking/?bundle={name}&entrypoint={decision}` | The tree shaking page of `TreeShaking` ([`rego4k-server-shaking`](../modules/server/shaking/README.md)), inside the same frame as the debugger (`PAGE_FRAME`). The link **Show tree shaking for the decision** of the page of a policy opens it, with the path of the decision as the entrypoint. |
 | `GET /openapi` | The OpenAPI descriptions of the server and of the debugger (`ApiDocs` of [`rego4k-server-docs`](../modules/server/docs/README.md)), inside the navigation of the demo (`DOCS_FRAME`). The link **OpenAPI** of the navigation opens it. |
 | Each other path | The decision server, for example `/v1/data/...`, `/bundles/{name}/v1/signed/data/...` and `/openapi.json`. |
 
-The pages get the files of a bundle from `ServerCatalog`, the catalog that the debugger also uses. The page of a policy
+The pages get the files of a bundle from `DemoCatalog`, the catalog that the debugger also uses. It reads the files
+from the disk, and its `save` writes them. The page of a policy
 shows the files with the parts of the debugger: its explorer and its code view, read-only, with the colours of Rego
 and JSON. The example input and the decisions are coloured JSON. Each page writes `sources.css` of the debugger
 (`sourceStyles`) before `demo.css`, so the demo has the colours of the debugger in a light and a dark theme. A link to the debugger
@@ -167,5 +249,12 @@ the examples, the decision and the signed decision, an edited input, an input th
 policy with `http.send`, which the server does not sign, and the link to the debugger with the edited input. It also opens the page of the OpenAPI
 descriptions from the navigation, and the tree shaking page from the page of each policy. For the bundle `orders`, it
 checks the removed files and the deleted lines.
+
+`DirectoryDemoTest` drives the demo on a temporary directory with `DatastarWebDriver`: an edit in the debugger that it
+saves, a file that another editor changed before the save, a `bundle.tar.gz` that is read-only, a new bundle, a name
+that is not safe, and an input that the page of the decisions saves as an example. `DemoCatalogTest` tests where a
+save writes each file, the refusals (a changed file, a path that leaves the bundle, a YAML data file, a read-only
+bundle), the reload of the server and the watch. `BundleDirectoryTest` and `InsidePathsTest` test each rule of the
+layout and each path that can escape the directory. `OptionsTest` tests the command line.
 
 `DemoBundlesTest` runs the Rego tests of the bundles as JUnit tests, with [`rego4k-testing-junit`](../modules/testing/junit/README.md).
