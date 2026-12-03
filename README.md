@@ -1,4 +1,7 @@
-# rego4k
+# <img src="site/design-system/assets/logo.svg" alt="rego4k" height="56">
+
+[![build](https://github.com/rego4k/rego4k/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/rego4k/rego4k/actions/workflows/build.yml?query=branch%3Amain)
+[![Maven Central](https://img.shields.io/maven-central/v/dev.rego4k/rego4k-core?label=Maven%20Central)](https://central.sonatype.com/namespace/dev.rego4k)
 
 Kotlin-native Rego, running in your process.
 
