@@ -107,7 +107,7 @@ data class Bundle(
     }
 
     /** Parses each module, and checks that its package is under a root of the manifest. */
-    internal fun parse(rego: Rego): Map<RegoFileName, Module> = modules.mapValues { (name, file) ->
+    fun parse(rego: Rego): Map<RegoFileName, Module> = modules.mapValues { (name, file) ->
         rego.parser.parseModule(file.source, name.value).also { module -> roots.checkPackage(name.value, module.packagePath()) }
     }
 
@@ -118,7 +118,7 @@ data class Bundle(
     fun write(out: OutputStream) = BundleArchive.write(files(), out)
 
     /** Writes the files of the bundle as an uncompressed tar archive. The same bundle always gives the same bytes. */
-    internal fun writeTar(out: OutputStream) = Tar.write(files(), out)
+    fun writeTar(out: OutputStream) = Tar.write(files(), out)
 
     /** The bytes of each file of the bundle, with its path. [of] makes the same bundle from them. */
     fun files(): List<Pair<String, ByteArray>> =
@@ -188,4 +188,4 @@ data class Bundle(
 }
 
 /** The path of the package of the module: `package a.b` is `["a", "b"]`. */
-internal fun Module.packagePath(): List<String> = listOf((pkg.head as Var).name) + pkg.path.map { ((it as Scalar).value as Str).value }
+fun Module.packagePath(): List<String> = listOf((pkg.head as Var).name) + pkg.path.map { ((it as Scalar).value as Str).value }

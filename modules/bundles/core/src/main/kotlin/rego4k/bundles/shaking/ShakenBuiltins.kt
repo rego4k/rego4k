@@ -7,6 +7,7 @@ import rego4k.ast.terms.Var
 import rego4k.ast.terms.refToName
 import rego4k.bundles.Bundle
 import rego4k.compiler.compiled.CompiledRule
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The names of the builtins of [rego] that an engine needs to compile the [shaken] bundle, to read its data, and to
@@ -24,7 +25,7 @@ import rego4k.compiler.compiled.CompiledRule
  *
  * The evaluator does not call a builtin for `=`, `:=`, `print`, `some ... in`, `every` or a template string.
  */
-internal fun shakenBuiltins(rego: Rego, rules: Collection<CompiledRule>, shaken: Bundle): Set<String> {
+@Rego4kVolatile fun shakenBuiltins(rego: Rego, rules: Collection<CompiledRule>, shaken: Bundle): Set<String> {
     val named = rules.flatMap { rule -> rule.resolvedTerms().mapNotNull { it.name() } }
     val parsed = shaken.parse(rego).values
     val readsYaml = parsed.any { m -> m.annotations.isNotEmpty() || m.rules.any { it.annotations.isNotEmpty() } } ||

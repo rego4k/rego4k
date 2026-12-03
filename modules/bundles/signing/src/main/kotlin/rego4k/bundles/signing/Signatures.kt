@@ -13,7 +13,7 @@ import rego4k.values.*
  * {"signatures": ["eyJhbGciOiJSUzI1NiIs..."], "plugin": "my_signer"}
  * ```
  */
-internal class Signatures(val tokens: List<String>, val plugin: String) {
+class Signatures(val tokens: List<String>, val plugin: String) {
     fun text(): String {
         val value = Obj.of("signatures" to Arr(tokens.map { Str(it) }))
         return JsonWriter.pretty(if (plugin.isEmpty()) value else value.with(Str("plugin"), Str(plugin)), "", " ")

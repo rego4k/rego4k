@@ -12,6 +12,7 @@ import java.util.Collections
 import java.util.IdentityHashMap
 import rego4k.ast.sources.Span
 import rego4k.ast.traversals.terms
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Finds the rules and the data paths that a path of the data document depends on.
@@ -31,7 +32,7 @@ import rego4k.ast.traversals.terms
  * The result is conservative. If a ref has a part that is not a constant string, for example `data.roles[x]`,
  * the result includes all of `data.roles`. A bare `data` includes the whole data document.
  */
-internal class Reachability(private val root: RuleNode) {
+@Rego4kVolatile class Reachability(private val root: RuleNode) {
     /** The reachable rules. */
     val rules: MutableSet<CompiledRule> = Collections.newSetFromMap(IdentityHashMap())
 
@@ -110,4 +111,4 @@ internal class Reachability(private val root: RuleNode) {
 }
 
 /** Each term of the resolved rule, at each depth. A rule with `else` branches has each branch resolved separately (see [CompiledRule.elseChain]). */
-internal fun CompiledRule.resolvedTerms(): Sequence<Term> = elseChain.ifEmpty { listOf(rule) }.asSequence().flatMap { it.terms() }
+@Rego4kVolatile fun CompiledRule.resolvedTerms(): Sequence<Term> = elseChain.ifEmpty { listOf(rule) }.asSequence().flatMap { it.terms() }

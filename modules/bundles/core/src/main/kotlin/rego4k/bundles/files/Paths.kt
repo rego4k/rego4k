@@ -6,7 +6,7 @@ import rego4k.bundles.errors.BundleException
  * The shortest path that names the same file as [path], as Go's `path.Clean` gives it, but with no `.` for an empty path.
  * It removes each empty name and each `.`, and each `..` with the name before it: `a//./b/../c` is `a/c`.
  */
-internal fun cleanPath(path: String): String {
+fun cleanPath(path: String): String {
     val rooted = path.startsWith("/")
     val names = ArrayDeque<String>()
     for (name in path.split('/')) {
@@ -36,7 +36,7 @@ fun isRootFile(path: String, name: String): Boolean {
  * `examples/admin.input.json` and `billing/examples/large.input.json`. This is a convention of rego4k. OPA ignores such
  * a file. The policy debugger offers each example input as an input of a query.
  */
-internal fun isExampleInput(path: String): Boolean {
+fun isExampleInput(path: String): Boolean {
     val names = path.split('/')
     return names.size >= 2 && names[names.size - 2] == "examples" && names.last().endsWith(".input.json")
 }

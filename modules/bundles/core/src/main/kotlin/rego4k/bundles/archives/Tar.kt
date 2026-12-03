@@ -3,6 +3,7 @@ package rego4k.bundles.archives
 import java.io.InputStream
 import java.io.OutputStream
 import rego4k.bundles.errors.BundleException
+import rego4k.optins.Rego4kVolatile
 
 /**
  * Reads and writes tar archives in the ustar format. OPA bundles use this format.
@@ -13,7 +14,7 @@ import rego4k.bundles.errors.BundleException
  * The writer always writes the same bytes for the same files: it sorts the files by path,
  * and all entries have the same time (0), owner (0) and mode (0644).
  */
-internal object Tar {
+@Rego4kVolatile object Tar {
     private const val BLOCK = 512
 
     /** The regular files of the archive, with their paths, in the order of the archive. A path can occur more than one time. */

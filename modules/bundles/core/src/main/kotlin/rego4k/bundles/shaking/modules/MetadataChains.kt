@@ -10,6 +10,7 @@ import rego4k.ast.terms.Var
 import rego4k.ast.traversals.terms
 import rego4k.bundles.packagePath
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * `rego.metadata.chain()` gives the annotations of the rule that calls it, of its package, and of each package above it.
@@ -34,7 +35,7 @@ import rego4k.values.Str
  * that calls `rego.metadata.chain()`. [kept] has the spans of the kept rules, by module.
  * If no kept rule calls `rego.metadata.chain()`, the package annotations have no effect, and the result is empty.
  */
-internal fun chainPackageDeclarations(modules: Map<RegoFileName, Module>, kept: Map<RegoFileName, Set<Span>>): Set<RegoFileName> {
+@Rego4kVolatile fun chainPackageDeclarations(modules: Map<RegoFileName, Module>, kept: Map<RegoFileName, Set<Span>>): Set<RegoFileName> {
     val chainRules = modules.flatMap { (name, m) -> m.rules.filter { it.span in kept[name].orEmpty() && it.callsMetadataChain() }.map { m to it } }
     val chainPackages = chainRules.map { (m, _) -> m.packagePath() }.toSet()
     val chainRulePaths = chainRules.map { (m, rule) -> m.packagePath() + rule.groundPath() }.toSet()

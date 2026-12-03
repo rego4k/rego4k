@@ -8,6 +8,7 @@ import rego4k.ast.terms.Var
 import rego4k.values.Str
 import rego4k.ast.sources.Span
 import rego4k.ast.traversals.terms
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The source text of [file] (parsed as [module]) with only the rules whose spans are in [kept].
@@ -23,7 +24,7 @@ import rego4k.ast.traversals.terms
  *
  * The text does not depend on the rules that are not kept. Thus a change to an unreachable rule does not change it.
  */
-internal fun shakenSource(file: RegoFile, module: Module, kept: Set<Span>, keepPackage: Boolean): RegoFile? {
+@Rego4kVolatile fun shakenSource(file: RegoFile, module: Module, kept: Set<Span>, keepPackage: Boolean): RegoFile? {
     val source = file.source
     val rules = module.rules.filter { it.span in kept }
     if (rules.isEmpty() && !keepPackage) return null

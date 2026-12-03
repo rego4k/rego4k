@@ -1,6 +1,7 @@
 package rego4k.bundles.shaking.datafiles
 
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The parts of [value] at [paths], and the values below them. [paths] are relative to [value].
@@ -11,7 +12,7 @@ import rego4k.values.*
  * // {"admins": ["alice"], "limits": {"max": 3}}
  * ```
  */
-internal fun shakenData(value: Value, paths: List<List<String>>): Value? {
+@Rego4kVolatile fun shakenData(value: Value, paths: List<List<String>>): Value? {
     if (paths.any { it.isEmpty() }) return value
     if (value !is Obj) return null
     val entries = paths.groupBy({ it.first() }, { it.drop(1) }).mapNotNull { (key, rest) ->

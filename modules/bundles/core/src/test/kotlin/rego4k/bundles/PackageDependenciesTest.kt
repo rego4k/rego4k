@@ -20,13 +20,14 @@ class PackageDependenciesTest {
      *   and the resolved refs in the rule tree of the compiled policy.
      * - `errors`: tree shaking compiles its result, and reports a `RegoException` as a `BundleException`.
      * - `builtins`: tree shaking lists the builtins that its result needs, with the builtins that each of them calls.
+     * - `optins`: `Rego4kVolatile` marks the volatile parts of the module.
      */
     @Test
     fun `the module uses only these packages of core`() {
         classes().that().resideInAPackage("rego4k.bundles..")
             .should().onlyDependOnClassesThat(
                 resideOutsideOfPackage("rego4k..").or(
-                    resideInAnyPackage("rego4k.bundles..", "rego4k", "rego4k.parser.grammar", "rego4k.values..", "rego4k.encodings..", "rego4k.ast..", "rego4k.compiler.compiled..", "rego4k.errors..", "rego4k.builtins.."),
+                    resideInAnyPackage("rego4k.bundles..", "rego4k", "rego4k.parser.grammar", "rego4k.values..", "rego4k.encodings..", "rego4k.ast..", "rego4k.compiler.compiled..", "rego4k.errors..", "rego4k.builtins..", "rego4k.optins.."),
                 ),
             )
             .check(module)

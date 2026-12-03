@@ -2,6 +2,7 @@ package rego4k.bundles.gojson
 
 import rego4k.encodings.JsonReader
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A JSON value as Go's `encoding/json` reads it. An [Object] keeps all its members in the order of the text,
@@ -9,7 +10,7 @@ import rego4k.values.*
  * Go sets a struct field for each member in this order, so the order tells which member counts.
  * An [Obj] cannot keep this order, because it sorts its keys and keeps one value for each key.
  */
-internal sealed interface GoJson {
+@Rego4kVolatile sealed interface GoJson {
     /** The place of the value in the text. Of two type errors, Go reports the error at the first place. */
     val offset: Int
 

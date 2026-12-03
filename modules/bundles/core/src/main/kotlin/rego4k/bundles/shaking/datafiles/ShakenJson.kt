@@ -2,6 +2,7 @@ package rego4k.bundles.shaking.datafiles
 
 import rego4k.encodings.JsonReader
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The text of the JSON document [json] with only the parts at [paths], or null if no part of [json] is at [paths].
@@ -21,7 +22,7 @@ import rego4k.values.Str
  * // }
  * ```
  */
-internal fun shakenJson(json: String, paths: List<List<String>>): String? =
+@Rego4kVolatile fun shakenJson(json: String, paths: List<List<String>>): String? =
     JsonSpans(json).run { shaken(value(), paths, "") }?.let { it + "\n" }
 
 /** A JSON value in the text: the characters from [start] to [end] (exclusive). */

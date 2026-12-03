@@ -3,12 +3,13 @@ package rego4k.bundles.shaking.datafiles
 import rego4k.Rego
 import rego4k.bundles.files.DataFile
 import rego4k.bundles.files.DataFileName
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The data file with only the data at [dataPaths], or null if it has none.
  * A JSON file keeps the original text of the kept values. A YAML file gets the kept data again, as YAML.
  */
-internal fun shakenDataFile(rego: Rego, name: DataFileName, file: DataFile, dataPaths: Set<List<String>>): DataFile? {
+@Rego4kVolatile fun shakenDataFile(rego: Rego, name: DataFileName, file: DataFile, dataPaths: Set<List<String>>): DataFile? {
     val dir = name.dataPath
     val relative = dataPaths.mapNotNull { p ->
         when {

@@ -4,6 +4,7 @@ import rego4k.ast.Module
 import rego4k.ast.Rule
 import rego4k.ast.annotations.Annotation
 import rego4k.ast.sources.Span
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The `# METADATA` blocks in the body of a rule, in the [source] text of [module]. As in OPA, such a block belongs to the
@@ -27,7 +28,7 @@ import rego4k.ast.sources.Span
  *
  * A block is the comment `# METADATA` and the comments in column 1 on the rows below it, up to the next `# METADATA`.
  */
-internal class MetadataBlocksInBodies(private val source: String, private val module: Module, private val kept: Set<Span>) {
+@Rego4kVolatile class MetadataBlocksInBodies(private val source: String, private val module: Module, private val kept: Set<Span>) {
     private val lines = source.split('\n')
     private val lineStarts = lines.runningFold(0) { start, line -> start + line.length + 1 }
 
