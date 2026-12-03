@@ -53,37 +53,37 @@ them is a CVE alert in the image of the application. For example,
 has CVEs of its own too, for example [CVE-2025-46569](https://nvd.nist.gov/vuln/detail/CVE-2025-46569) in its server
 and [CVE-2024-8260](https://nvd.nist.gov/vuln/detail/CVE-2024-8260) on Windows. rego4k keeps its dependencies to a
 minimum, so that it causes few alerts:
-- `rego4k-core` depends only on [parser4k](https://github.com/fork-handles/forkhandles) (with its `tuples4k`) and the
+- [`rego4k-core`](modules/core/README.md) depends only on [parser4k](https://github.com/fork-handles/forkhandles) (with its `tuples4k`) and the
   Kotlin standard library. parser4k and tuples4k are small and simple: together about 1070 lines of Kotlin in 24
   files (about 800 lines of code; most of tuples4k is generated tuple types), with no other dependencies. You can read
   all of it in an hour.
-- OPA's standard library (`rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-provided` and
-  `rego4k-builtins-stdlib-impure`), bundles, bundle signing
+- OPA's standard library ([`rego4k-builtins-stdlib-pure`](modules/builtins/stdlib-pure/README.md), [`rego4k-builtins-stdlib-provided`](modules/builtins/stdlib-provided/README.md) and
+  [`rego4k-builtins-stdlib-impure`](modules/builtins/stdlib-impure/README.md)), bundles, bundle signing
   and signed decisions add no external dependency. They use the JDK, for example for the cryptography.
 - Each module that needs an external dependency is a module that you choose:
-  - `rego4k-builtins-yaml`: [snakeyaml-engine](https://bitbucket.org/snakeyaml/snakeyaml-engine), a YAML 1.2 parser.
+  - [`rego4k-builtins-yaml`](modules/builtins/yaml/README.md): [snakeyaml-engine](https://bitbucket.org/snakeyaml/snakeyaml-engine), a YAML 1.2 parser.
     OPA's `yaml.*` builtins, YAML data files in bundles and `# METADATA` blocks need it, and the JDK has no YAML
     parser.
-  - `rego4k-builtins-re2`: [re2j](https://github.com/google/re2j), Google's port of the RE2 regex engine to Java. OPA
+  - [`rego4k-builtins-re2`](modules/builtins/re2/README.md): [re2j](https://github.com/google/re2j), Google's port of the RE2 regex engine to Java. OPA
     uses Go's RE2, so re2j gives OPA's regex syntax and results, and a time that grows linearly with the input.
     Without it, `Builtins.stdlib` uses `java.util.regex`, which differs from RE2 (see
     [Regex with `java.util.regex`](#regex-with-javautilregex)).
-  - `rego4k-http4k-json`, `rego4k-builtins-http4k-send`, `rego4k-server-policies` and `rego4k-server-debugger`:
-    [http4k](https://www.http4k.org), an HTTP toolkit for Kotlin. `rego4k-http4k-json` converts the JSON of http4k to
-    values. `rego4k-builtins-http4k-send` sends `http.send` to an `HttpHandler`. The decision server and the debugger are web servers. We chose http4k because it has few dependencies and a very good
+  - [`rego4k-http4k-json`](modules/http4k-json/README.md), [`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md), [`rego4k-server-policies`](modules/server/policies/README.md) and [`rego4k-server-debugger`](modules/server/debugger/README.md):
+    [http4k](https://www.http4k.org), an HTTP toolkit for Kotlin. [`rego4k-http4k-json`](modules/http4k-json/README.md) converts the JSON of http4k to
+    values. [`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md) sends `http.send` to an `HttpHandler`. The decision server and the debugger are web servers. We chose http4k because it has few dependencies and a very good
     record of CVEs.
-  - `rego4k-server-policies` and `rego4k-server-debugger` also use `http4k-api-openapi` (the typed routes and their OpenAPI
+  - [`rego4k-server-policies`](modules/server/policies/README.md) and [`rego4k-server-debugger`](modules/server/debugger/README.md) also use `http4k-api-openapi` (the typed routes and their OpenAPI
     description) and `http4k-format-kondor-json` (the JSON of that description). They bring only small modules of
     http4k and [Kondor](https://github.com/uberto/kondor-json), a small JSON library for Kotlin with no reflection.
     Kondor depends only on the Kotlin standard library. We did not use Jackson, which has many modules and a long
     record of CVEs. The Rego documents in the bodies of the server stay values, with the JSON of core.
-  - `rego4k-server-debugger` also uses `http4k-web-datastar` (the events of [Datastar](https://data-star.dev)), which brings
+  - [`rego4k-server-debugger`](modules/server/debugger/README.md) also uses `http4k-web-datastar` (the events of [Datastar](https://data-star.dev)), which brings
     `values4k`. The debugger renders its HTML with
     [kotlinx.html](https://github.com/Kotlin/kotlinx.html), which depends only on the Kotlin standard library. It
     serves the Datastar client (one JavaScript file, MIT licence) from its own module, and it has no other JavaScript.
-  - `rego4k-server-lsp`: [lsp4j](https://github.com/eclipse-lsp4j/lsp4j), the Eclipse implementation of the Language Server
+  - [`rego4k-server-lsp`](modules/server/lsp/README.md): [lsp4j](https://github.com/eclipse-lsp4j/lsp4j), the Eclipse implementation of the Language Server
     Protocol for Java. It reads and writes the JSON-RPC messages between the editor and the language server, so that
-    `rego4k-server-lsp` holds only the Rego part.
+    [`rego4k-server-lsp`](modules/server/lsp/README.md) holds only the Rego part.
 
 ### The AST in Kotlin
 
@@ -209,7 +209,7 @@ val shaken = bundle.shake(Rego(Builtins.stdlib + Builtins.yaml), "authz/allow")
 val rego = Rego((Builtins.stdlib + Builtins.yaml).only(shaken.builtins))
 ```
 
-The standard library is not privileged. `rego4k-builtins-stdlib-pure` uses only the public API of core. Thus a builtin that you
+The standard library is not privileged. [`rego4k-builtins-stdlib-pure`](modules/builtins/stdlib-pure/README.md) uses only the public API of core. Thus a builtin that you
 write can do everything that a standard builtin can do. To change a standard builtin, add one with the same name:
 the later builtin replaces the earlier one.
 
@@ -371,7 +371,7 @@ decisions](#a-decision-can-be-signed) store these items for you, and sign them.
 
 ### A decision can be signed
 
-A reader must be able to prove which policy gave which output for which input, and when. `rego4k-signing-signer` signs the
+A reader must be able to prove which policy gave which output for which input, and when. [`rego4k-signing-signer`](modules/signing/signer/README.md) signs the
 output of a query. A signed decision holds the output, the timestamp, the provided values that the query read, the
 hash of the bundle (`Bundle.hash`), the SHA-256 of the input and of the data, the query or the entrypoint, the
 principal that sent the input, the version of rego4k, and whether the query called an impure builtin:
@@ -384,7 +384,7 @@ decision.reproduce(bundle, rego, input, data)      // evaluates the query again 
 ```
 
 The input and the data are hashed in the canonical JSON form that bundle signing hashes for a structured file. A
-decision uses the same keys and the same 13 algorithms as bundle signing (`rego4k-signing-utils`).
+decision uses the same keys and the same 13 algorithms as bundle signing ([`rego4k-signing-utils`](modules/signing/utils/README.md)).
 
 We compared a JWS (as in bundle signing), a DSSE envelope, and an in-toto Statement in a DSSE envelope. We chose the
 in-toto Statement in a DSSE envelope. It is the format of software attestations, so a team can verify and store
@@ -397,15 +397,15 @@ timestamp of the decision. Only the output of a query that called no impure buil
 `Decision.reproduce` also refuses a decision that read another version of the time zone data. See the
 READMEs of [`rego4k-signing-signer`](modules/signing/signer/README.md) and
 [`rego4k-signing-verifier`](modules/signing/verifier/README.md). A system that only receives decisions
-needs only `rego4k-signing-verifier`.
+needs only [`rego4k-signing-verifier`](modules/signing/verifier/README.md).
 
 ### Documents are Values. JSON is at the edge
 
 The engine works on `Value`s: `Null`, `Bool`, `Num` (an exact `BigDecimal`), `Str`, `Arr`, `Obj` and `SetV`.
-It does not read the application's JSON. Convert the documents at the edge of the application. `rego4k-http4k-json` does
+It does not read the application's JSON. Convert the documents at the edge of the application. [`rego4k-http4k-json`](modules/http4k-json/README.md) does
 this for any http4k `Json`, so the application can keep its JSON library.
 
-`rego4k-http4k-json` takes advantage of http4k, which already abstracts away the JSON implementations. Thus rego4k supports
+[`rego4k-http4k-json`](modules/http4k-json/README.md) takes advantage of http4k, which already abstracts away the JSON implementations. Thus rego4k supports
 all the JSON libraries that http4k supports (Jackson, Gson, Moshi, ...), now and in the future. We do not write the
 same adapter layer again ourselves.
 
@@ -420,10 +420,10 @@ If an application needs different behaviour, it can replace one builtin by name.
 
 ### YAML is optional
 
-snakeyaml has a large CVE surface, so only `rego4k-builtins-yaml` uses it. YAML support is the `yaml.*` builtins. Other code
+snakeyaml has a large CVE surface, so only [`rego4k-builtins-yaml`](modules/builtins/yaml/README.md) uses it. YAML support is the `yaml.*` builtins. Other code
 uses `yaml.unmarshal` if the engine has it:
 - The parser reads `# METADATA` annotation blocks with it. Without it, a block is a parse error that names
-  `rego4k-builtins-yaml`. The annotations do not disappear silently.
+  [`rego4k-builtins-yaml`](modules/builtins/yaml/README.md). The annotations do not disappear silently.
 - `http.send` decodes YAML responses with it. Without it, the body is not decoded.
 
 An application whose policies have `# METADATA` blocks, but do not read them, can parse them as comments:
@@ -439,7 +439,7 @@ the same option (`ProcessAnnotation`). The annotations have no other effect in r
 
 ### `http.send` can run on an http4k `HttpHandler`
 
-The `http.send` of `Builtins.impure` uses `java.net.http`. `rego4k-builtins-http4k-send` has a replacement that sends each request
+The `http.send` of `Builtins.impure` uses `java.net.http`. [`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md) has a replacement that sends each request
 to an http4k `HttpHandler` that the application gives. Add it after `Builtins.impure`, so that it replaces the
 standard builtin. It is impure, so a pure `Rego` rejects it:
 
@@ -531,7 +531,7 @@ below is the OPA 1.23.0 binary, or a published specification, not a test that th
    the code before it, on tens of thousands of inputs, including inputs that fail. For example, the trampolined
    evaluator ran about 68000 fuzz cases on both versions, and the parser changes ran up to 192000 inputs.
 6. **External tools.** OPA loads, runs and verifies the bundles that rego4k writes and signs. cosign verifies the
-   decisions that `rego4k-signing-signer` signs.
+   decisions that [`rego4k-signing-signer`](modules/signing/signer/README.md) signs.
 7. **Long and large inputs.** Tests run bodies of 20000 expressions, chains of 10000 rules, 10000 nested brackets and
    collections of 100000 elements on a 512 KB stack. A test fails if the time of size n is more than 30 times the time
    of size n / 10, so a quadratic or exponential step fails it on any machine.
@@ -580,7 +580,7 @@ than the times when the machine is slower. The margins find large changes only: 
 
 ### Mutation testing
 
-`./gradlew pitest` runs [PIT](https://pitest.org) on the main code of `rego4k-core` and `rego4k-builtins-stdlib-pure`.
+`./gradlew pitest` runs [PIT](https://pitest.org) on the main code of [`rego4k-core`](modules/core/README.md) and [`rego4k-builtins-stdlib-pure`](modules/builtins/stdlib-pure/README.md).
 PIT makes small changes (mutants) to the bytecode, for example a changed operator or a removed call. Then it runs the
 tests against each mutant. A mutant that no test finds (a survivor) shows a gap in the tests. The report is in
 `verification/mutation/build/reports/pitest/`. `-Pmutate=rego4k.values.*` mutates only the classes of one package.
@@ -597,7 +597,7 @@ mutants survived, and 8 had no test that reached them. Most survivors are remove
 or a `hashCode` that returns 0: that change makes rego4k slower, but not wrong.
 
 PIT runs these layers against each mutant:
-- the tests of core, stdlib and impure. The tests of `rego4k-builtins-stdlib-impure` have the conformance suite and the cases
+- the tests of core, stdlib and impure. The tests of [`rego4k-builtins-stdlib-impure`](modules/builtins/stdlib-impure/README.md) have the conformance suite and the cases
   of rego4k, because only that module has the full library,
 - the fuzz gate, as the JUnit test `FuzzGateTest` in `verification/mutation`.
 
@@ -793,7 +793,7 @@ regex.match("a$", "a\n")         # OPA: false  java.util.regex: true ($ also mat
 regex.match("^(.*a){12}$", x)    # x of 53 characters: OPA takes 10 ms, java.util.regex does not end in 60 s
 ```
 
-For OPA's behaviour, use `rego4k-builtins-re2`: `Rego(Builtins.stdlib + Builtins.re2)`. See its
+For OPA's behaviour, use [`rego4k-builtins-re2`](modules/builtins/re2/README.md): `Rego(Builtins.stdlib + Builtins.re2)`. See its
 [README](modules/builtins/re2/README.md).
 
 ### A rule and base data at the same path
