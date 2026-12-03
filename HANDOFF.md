@@ -9,11 +9,16 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - The user has a fork at `git@github.com:savagematt/forkhandles.git`.
   - If parser4k does not have a feature, do not work around the gap. Add the feature to the fork, with one branch for each feature, so that upstream can accept it.
 - **JSON:** The engine works on `Value`s. The `rego4k-http4k-json` module converts the nodes of any http4k `Json<NODE>` (Jackson, Gson, Moshi, ...) to Values and back. Core has no JSON library.
-- **Scope (user decision):** The library must execute the **core language**. It must also make it **easy to add builtins in Kotlin**.
-  - It is *not* a goal to pass the full OPA suite.
-  - The conformance harness has an exclusion list for large builtin areas: JWT, X.509/crypto, GraphQL, JSON Schema, net.cidr, time, uuid, AWS providers, and rego.metadata/parse_module.
-  - Do not add crypto or GraphQL dependencies.
-- The root package is `rego4k` (not `dev.rego4k`). The project directory still has the name `ukaz`.
+- **Scope (user decision):** rego4k must give the same results as OPA for the whole language and all of OPA's
+  builtins. The goal is to pass all of OPA's conformance suite, and it passes all 2538 cases. The exclusion list in
+  `OpaConformanceTest` is empty, and it must stay empty.
+  - Each builtin area is in `rego4k-builtins-stdlib-pure`, `-provided` or `-impure`, with only the JDK: for example
+    JWT, X.509 and the other crypto, GraphQL (its own parser), JSON Schema, `net.cidr_*`, `time.*`, `uuid.*`, the AWS
+    providers and `rego.metadata.*`/`rego.parse_module`.
+  - If a builtin area needs a third-party library, put it in its own module below `modules/builtins`, as
+    `rego4k-builtins-yaml` (snakeyaml) and `rego4k-builtins-re2` (re2j) do. Then an application gets the library only
+    if it adds the module.
+- The root package is `rego4k` (not `dev.rego4k`).
 
 ## Conformance suite
 - `./gradlew test` runs `fetchOpaTests`. This task does these steps:
@@ -35,8 +40,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
 
 ## Status (2026-11-27)
 - **The user changed the goal:** First, finish the parser. Then make the *full* OPA suite pass, so the exclusion list is empty.
-  - JDK crypto is permitted.
-  - Third-party crypto and GraphQL dependencies are still not permitted.
+  - JDK crypto is permitted. (Later: a third-party library is permitted in its own module, see "Scope".)
 - `./gradlew test` passes:
   - **All 2538 OPA v1.23.0 cases pass** in approximately 3 s.
   - `OpaConformanceTest` runs all the cases two times: with `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`, and with
