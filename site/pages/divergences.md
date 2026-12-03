@@ -68,7 +68,7 @@ cache and builtin removes.
 
 ## `opa test`
 
-`rego4k-test` and `TestRunner` give the outcomes and the text of `opa test`, with some differences: the order of the
+`rego4k test` and `TestRunner` give the outcomes and the text of `opa test`, with some differences: the order of the
 tests, no traceback after an error, and no time limit. The [README of `rego4k-testing-core`](modules/testing/core/README.md#differences-from-opa-test)
 lists them, with the flags that are not supported, for example `--coverage` and `--bench`.
 

@@ -56,7 +56,7 @@ See [A query result can be reproduced](/builtins/#a-query-result-can-be-reproduc
 
 ## Run them on the command line
 
-`rego4k-test` runs the tests as `opa test` does, with the text and the exit codes of `opa test`. From the repository:
+`rego4k test`, the `test` command of [rego4k's command line](modules/cli/opa/README.md), runs the tests as `opa test` does, with the text and the exit codes of `opa test`. From the repository:
 
 ```sh
 just test-rego -v ./policies
