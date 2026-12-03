@@ -1,0 +1,42 @@
+# The commands that we use most. Run `just` to see the list. Each recipe runs ./gradlew in the root of the repository.
+
+# The bundle of the demo with RBAC for an HTTP API.
+demo_bundle := justfile_directory() / "modules/server/demo/src/main/kotlin/rego4k/demo/bundles/http-api"
+
+# Show the recipes.
+default:
+    @{{just_executable()}} --list
+
+# Start the demo server with its bundles and pages, and print its URL (default port 8181).
+demo port="8181":
+    ./gradlew :server-demo:run -Pport={{port}}
+
+# Start the debugger with its example policy on a free port, and open it in the browser.
+demo-debugger:
+    ./gradlew :server-debugger:runExample
+
+# Start the default server on a bundle (a directory or a .tar.gz), without signed decisions.
+server bundle=demo_bundle port="8181":
+    ./gradlew :server-all:run --args="--without=signing {{join(invocation_directory(), bundle)}} {{port}}"
+
+# Install the language server for editors, and print the path of its start script.
+lsp:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ./gradlew :server-lsp:installDist
+    # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
+    build="modules/server/lsp/build"
+    if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
+    echo "The start script of the language server: $(cd "$build/install/rego4k-lsp/bin" && pwd)/rego4k-lsp"
+
+# Run all the checks: the tests, the OPA conformance suite and the checks of the code.
+check:
+    ./gradlew check
+
+# Run the fuzz gate: rego4k against OPA on a fixed set of generated cases. It downloads opa if it is not there.
+fuzz:
+    ./gradlew fetchOpa fuzzGate
+
+# Run the benchmark of all the engines, and write build/bench/report.html. It takes a long time.
+bench:
+    ./gradlew bench

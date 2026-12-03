@@ -106,6 +106,13 @@ change, without the caches. The load average was 9 to 34, because other agents u
 | `:debugger:run` until the server answers | 1.3 s | 1.2 s to 1.6 s | |
 | `check fuzzGate`, no change | 1.5 s to 3.5 s | 1.8 s | 90.7 s (103 tasks ran) |
 
+## Commands
+The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-debugger`, `just server
+<bundle> [port]`, `just lsp`, `just check`, `just fuzz` and `just bench`. Each recipe runs `./gradlew` from the root.
+They need no `OPA_BIN`: `just fuzz` runs `fetchOpa`, which downloads opa for the platform into `.bench-tools`. The user
+runs them on the Mac host, so a recipe must not use a path of the devcontainer. `just lsp` finds the start script in
+the build directory of the devcontainer if `DEVCONTAINER` is `true`.
+
 ## Layout
 `settings.gradle.kts` finds the Gradle modules. Each directory that has a `build.gradle.kts` is a module. The module has the name of the directory.
 - A convention plugin in `gradle/plugins` holds all the configuration that two or more modules share. Thus most module

@@ -703,6 +703,21 @@ The build needs JDK 21. `settings.gradle.kts` finds the modules: each directory 
 The convention plugins in `gradle/plugins` hold all the configuration that two or more modules share. Thus most
 module build files hold only dependencies. Configuration that only one module needs is in the build file of that module.
 
+### `just`
+
+The `justfile` at the root holds the commands that we use most. Install [`just`](https://github.com/casey/just), for
+example with `brew install just`, and run `just` to see the list. Each recipe runs `./gradlew` and needs only JDK 21.
+
+```sh
+just demo              # the demo server with 5 policies and their examples: http://localhost:8181
+just demo-debugger     # the debugger with its example policy, in your browser
+just server ./bundle   # the default server on a bundle, without signed decisions
+just lsp               # install the language server, and print the path of its start script
+just check             # ./gradlew check
+just fuzz              # the fuzz gate; it downloads opa if .bench-tools has none
+just bench             # the benchmark
+```
+
 ## Publishing
 
 Nothing publishes today. The build can make the Maven artifacts, but it has no repository to upload them to.
