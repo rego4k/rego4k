@@ -4,6 +4,7 @@ import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status
 import rego4k.encodings.JsonReader
+import rego4k.encodings.JsonWriter
 import rego4k.values.*
 
 /**
@@ -47,6 +48,38 @@ class ContractCase(val name: String, val request: Request, val response: (Respon
         fun members(name: String, request: Request, status: Status, members: (Obj) -> Unit) = ContractCase(name, request) { response ->
             check(status, response)
             members(JsonReader.parse(response.bodyString()) as Obj)
+        }
+
+        /**
+         * A case whose response has the [status], and an `explanation` with the [lines] of OPA's text (`pretty`). The
+         * comparison renames the vars that a compiler made in the order of their first use, because OPA and rego4k
+         * give them other numbers.
+         */
+        fun explanation(name: String, request: Request, status: Status, lines: List<String>) = members(name, request, status) { body ->
+            val actual = (body["explanation"] as Arr).items.map { (it as Str).value }
+            check(normalised(actual) == normalised(lines)) { "the explanation is\n${actual.joinToString("\n")}\nnot\n${lines.joinToString("\n")}" }
+        }
+
+        /**
+         * A case whose response has the [status], and an `explanation` of events (no `pretty`). For each event, the
+         * case states the operation, the ids of the query and of its parent, the type of the node and the message, as
+         * the JSON array [events]. The AST of the nodes and the bindings are not in the contract: their vars have the
+         * names of the compilers.
+         */
+        fun events(name: String, request: Request, status: Status, events: String) = members(name, request, status) { body ->
+            val actual = Arr((body["explanation"] as Arr).items.map { e ->
+                e as Obj
+                Arr(listOf(e["op"]!!, e["query_id"]!!, e["parent_id"]!!, e["type"]!!, e["message"] ?: Str("")))
+            })
+            check(actual == JsonReader.parse(events)) { "the events are ${JsonWriter.write(actual)}, not $events" }
+        }
+
+        private val LOCAL = Regex("""(__localq?)\d+__""")
+
+        /** The [lines] as one text, with the vars that a compiler made renamed in the order of their first use. */
+        private fun normalised(lines: List<String>): String {
+            val names = HashMap<String, String>()
+            return lines.joinToString("\n") { line -> LOCAL.replace(line) { names.getOrPut(it.value) { "${it.groupValues[1]}${names.size}__" } } }
         }
 
         private fun check(status: Status, response: Response) =

@@ -27,6 +27,7 @@ import rego4k.server.api.queryRequest
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.bundles.HostedPolicy
 import rego4k.values.Obj
+import rego4k.evaluator.tracers.Tracer
 import rego4k.values.Value
 
 /**
@@ -38,7 +39,7 @@ import rego4k.values.Value
  *   response is `{"result": [...]}` with the bindings of each solution.
  * - The Policy API, read only: `GET /v1/policies` and `GET /v1/policies/{id}`. A write gets OPA's error (see [Policies]).
  * - The parameters of OPA: `pretty`, `metrics`, `instrument`, `provenance` and `strict-builtin-errors` (see
- *   [Options]). rego4k accepts `explain` and ignores it, for now. With `provided=true`, a response of the Data API or
+ *   [Options]), and `explain` (see [Explanations]). With `provided=true`, a response of the Data API or
  *   the Query API also has the provided values that the query read. OPA has no such parameter, and ignores it.
  *
  * These routes serve the default bundle. `/bundles/{name}` is the same API for the bundle with the name, for example
@@ -135,7 +136,8 @@ object OpaApi {
         /** The result of the Rego [query] with [input], with the timers of the compile and of the evaluation. */
         private fun evaluate(policy: HostedPolicy, query: String, input: Value?, responses: Responses) =
             responses.metrics.timed("timer_rego_query_compile_ns") { policy.prepare(query) }.let { prepared ->
-                responses.metrics.timed("timer_rego_query_eval_ns") { prepared.result(input, policy.data, responses.options.strictBuiltinErrors) }
+                val tracer = responses.trace?.let { events -> Tracer { events += it } }
+                responses.metrics.timed("timer_rego_query_eval_ns") { prepared.result(input, policy.data, responses.options.strictBuiltinErrors, tracer = tracer) }
             }
 
         private fun policy(name: BundleName): HostedPolicy = bundles.policy(name) ?: throw ApiError.noBundle(name)

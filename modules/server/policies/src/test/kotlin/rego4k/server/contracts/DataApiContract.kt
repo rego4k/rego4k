@@ -7,6 +7,8 @@ import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
 import org.http4k.core.Status.Companion.OK
 import rego4k.server.contracts.ContractCase.Companion.error
+import rego4k.server.contracts.ContractCase.Companion.events
+import rego4k.server.contracts.ContractCase.Companion.explanation
 import rego4k.server.contracts.ContractCase.Companion.json
 import rego4k.server.contracts.ContractCase.Companion.members
 import rego4k.server.contracts.ContractCase.Companion.text
@@ -88,5 +90,49 @@ object DataApiContract {
             INTERNAL_SERVER_ERROR, "internal_error", "error(s) occurred while evaluating query", setOf("eval_builtin_error"),
         ),
         json("strict-builtin-errors=false", post("/v1/data/authz/fail?strict-builtin-errors=false", """{"input": {"divide": true}}"""), OK, "{}"),
+
+        // The explanation of the evaluation: the trace in one of OPA's forms. A body has no locations of its own.
+        explanation("explain=full with pretty", post("/v1/data/authz/allow?explain=full&pretty", """{"input": {"user": "alice"}}"""), OK, listOf(
+            "query:1                 Enter data.authz.allow = _",
+            "query:1                 | Eval data.authz.allow = _",
+            "query:1                 | Index data.authz.allow (matched 1 rule, early exit)",
+            "authz/policy.rego:5     | Enter data.authz.allow",
+            "authz/policy.rego:5     | | Eval __local6__ = input.user",
+            "authz/policy.rego:5     | | Eval __local7__ = data.admins",
+            "authz/policy.rego:5     | | Eval internal.member_2(__local6__, __local7__)",
+            "authz/policy.rego:5     | | Exit data.authz.allow early",
+            "query:1                 | Exit data.authz.allow = _",
+            "query:1                 Redo data.authz.allow = _",
+            "query:1                 | Redo data.authz.allow = _",
+            "authz/policy.rego:5     | Redo data.authz.allow",
+            "authz/policy.rego:5     | | Redo internal.member_2(__local6__, __local7__)",
+            "authz/policy.rego:5     | | Redo __local7__ = data.admins",
+            "authz/policy.rego:5     | | Redo __local6__ = input.user",
+        )),
+        events(
+            "explain=full", post("/v1/data/authz/allow?explain=full", """{"input": {"user": "alice"}}"""), OK,
+            """[["enter", 0, 0, "body", ""], ["eval", 0, 0, "expr", ""], ["index", 0, 0, "expr", "(matched 1 rule, early exit)"],
+                ["enter", 1, 0, "rule", ""], ["eval", 1, 0, "expr", ""], ["eval", 1, 0, "expr", ""], ["eval", 1, 0, "expr", ""],
+                ["exit", 1, 0, "rule", "early"], ["exit", 0, 0, "body", ""], ["redo", 0, 0, "body", ""], ["redo", 0, 0, "expr", ""],
+                ["redo", 1, 0, "rule", ""], ["redo", 1, 0, "expr", ""], ["redo", 1, 0, "expr", ""], ["redo", 1, 0, "expr", ""]]""",
+        ),
+        json("explain=notes with no notes", post("/v1/data/authz/allow?explain=notes", """{"input": {"user": "alice"}}"""), OK, """{"explanation": [], "result": true}"""),
+        json("explain=notes with pretty and no notes", post("/v1/data/authz/allow?explain=notes&pretty", """{"input": {"user": "alice"}}"""), OK, """{"explanation": [""], "result": true}"""),
+        explanation("explain=fails", post("/v1/data/authz/allow?explain=fails&pretty", """{"input": {"user": "carol"}}"""), OK, listOf(
+            "query:1                 Enter data.authz.allow = _",
+            "authz/policy.rego:5     | Enter data.authz.allow",
+            "authz/policy.rego:5     | | Fail internal.member_2(__local6__, __local7__)",
+        )),
+        members("explain=debug has the unifications", post("/v1/data/authz/allow?explain=debug", """{"input": {"user": "alice"}}"""), OK) { body ->
+            check((body["explanation"] as Arr).items.any { (it as Obj)["op"] == Str("unify") }) { "no unify in ${body["explanation"]}" }
+        },
+        json("an unknown explanation", post("/v1/data/authz/allow?explain=all", """{"input": {"user": "alice"}}"""), OK, """{"result": true}"""),
+        json("the first explanation that OPA knows counts", post("/v1/data/authz/allow?explain=all&explain=notes", """{"input": {"user": "alice"}}"""), OK, """{"explanation": [], "result": true}"""),
+        explanation("an undefined document has the full explanation", post("/v1/data/authz/missing?explain=full&pretty", """{"input": {}}"""), OK, listOf(
+            "query:1     Enter data.authz.missing = _",
+            "query:1     | Eval data.authz.missing = _",
+            "query:1     | Fail data.authz.missing = _",
+        )),
+        json("an undefined document has no other explanation", post("/v1/data/authz/missing?explain=fails", """{"input": {}}"""), OK, "{}"),
     )
 }

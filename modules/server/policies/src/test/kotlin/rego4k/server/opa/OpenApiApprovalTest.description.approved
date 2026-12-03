@@ -334,12 +334,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -501,12 +504,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -697,12 +703,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -873,12 +882,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -1339,12 +1351,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -1498,12 +1513,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -1750,12 +1768,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -1908,12 +1929,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -2095,12 +2119,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -2262,12 +2289,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -2683,12 +2713,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -2833,12 +2866,15 @@
             }
           },
           {
-            "description": "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now",
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
             "in": "query",
             "name": "explain",
             "required": false,
             "schema": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {

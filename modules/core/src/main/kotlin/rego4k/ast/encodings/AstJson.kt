@@ -1,4 +1,4 @@
-package rego4k.stdlib.rego
+package rego4k.ast.encodings
 
 import rego4k.ast.*
 import rego4k.ast.terms.*
@@ -9,23 +9,19 @@ import java.util.Base64
 import rego4k.optins.Rego4kVolatile
 
 /**
- * Writes a parsed module as OPA AST JSON, as `opa parse --format json` does.
+ * Writes a parsed module, or a node of it, as OPA AST JSON, as `opa parse --format json` does.
  * If [notNodes] is true, each `not` becomes a `not` node, as in a module that enables `not { }`
- * (see [Import.enablesNotBodies]). If not, it becomes a negated expression.
+ * (see [Import.enablesNotBodies]). If not, it becomes a negated expression. [varName] gives the name of each var, for
+ * example OPA's name of a var that the compiler made.
  */
-@Rego4kVolatile class AstJson(private val notNodes: Boolean) {
+@Rego4kVolatile class AstJson(private val notNodes: Boolean, private val varName: (String) -> String = { it }) {
     private fun t(type: String, value: Value? = null): Obj =
         Obj(listOfNotNull(Str("type") to Str(type), value?.let { Str("value") to it }))
 
-    private fun term(x: Term): Value = when (x) {
-        is Scalar -> when (val v = x.value) {
-            is Null -> t("null")
-            is Bool -> t("boolean", v)
-            is Num -> t("number", v)
-            is Str -> t("string", v)
-            else -> t("unknown")
-        }
-        is Var -> t("var", Str(x.name))
+    /** The term [x]. A scalar term can hold a collection, which the compiler made of constant terms. */
+    fun term(x: Term): Value = when (x) {
+        is Scalar -> value(x.value)
+        is Var -> t("var", Str(varName(x.name)))
         is Ref -> t("ref", Arr(listOf(term(x.head)) + x.path.map { term(it) }))
         is ArrayTerm -> t("array", Arr(x.items.map { term(it) }))
         is SetTerm -> t("set", Arr(x.items.map { term(it) }))
@@ -37,7 +33,19 @@ import rego4k.optins.Rego4kVolatile
         is TemplateString -> t("templatestring", Arr(x.parts.map { if (it is Term) term(it) else Str(it.toString()) }))
     }
 
-    private fun expr(e: Expr, i: Int): Value {
+    /** The value [v] as a term, for example `{"type": "array", "value": [...]}`. */
+    fun value(v: Value): Value = when (v) {
+        is Null -> t("null")
+        is Bool -> t("boolean", v)
+        is Num -> t("number", v)
+        is Str -> t("string", v)
+        is Arr -> t("array", Arr(v.items.map(::value)))
+        is SetV -> t("set", Arr(v.toList().map(::value)))
+        is Obj -> t("object", Arr(v.entries.map { (k, x) -> Arr(listOf(value(k), value(x))) }))
+    }
+
+    /** The expression [e] at the [index] of its body. */
+    fun expr(e: Expr, i: Int): Value {
         // A negated expression of OPA has the `with` modifiers of the `not`.
         val negated = e.kind as? Not
         if (negated != null && !notNodes) return (expr(negated.expr.copy(with = e.with), i) as Obj).with(Str("negated"), Bool.TRUE)
@@ -61,9 +69,9 @@ import rego4k.optins.Rego4kVolatile
     /** The body of an operand of `not`, `and` or `or`: the expressions of a block, or else the operand. */
     private fun operand(e: Expr): Value = body((e.kind as? Block)?.body ?: listOf(e))
 
-    private fun body(b: Body): Value = Arr(b.mapIndexed { i, e -> expr(e, i) })
+    fun body(b: Body): Value = Arr(b.mapIndexed { i, e -> expr(e, i) })
 
-    private fun rule(r: Rule): Value {
+    fun rule(r: Rule): Value {
         val h = r.head
         val head = mutableListOf<Pair<Value, Value>>(
             Str("name") to Str((h.ref.head as Var).name),

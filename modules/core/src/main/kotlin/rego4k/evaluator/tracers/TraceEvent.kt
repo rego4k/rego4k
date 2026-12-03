@@ -112,7 +112,7 @@ sealed interface TraceEvent {
      * constant value, the evaluator stops at the first solution: [earlyExit] is true. As in OPA, the event comes at
      * each ref to the rules, also if the value of the rules is in the cache.
      *
-     * [skipped] holds the locations of the rules and `else` branches that the index does not keep. The index has no `default` rule. The [location] is the location of the expression that has the ref.
+     * [skipped] holds the locations of the rules and `else` branches that the index does not keep. The index has no `default` rule. The [node] is the expression that has the ref, and the [location] is its location.
      *
      * ```rego
      * allow if input.role == "admin"     # Index data.app.allow (matched 1 rule, early exit)
@@ -124,17 +124,19 @@ sealed interface TraceEvent {
         override val parentId: Int,
         override val depth: Int,
         override val location: Location?,
+        val node: TraceNode.Expression?,
         val path: List<Value>,
         val matched: Int,
         val earlyExit: Boolean,
         val skipped: List<Location?>,
     ) : TraceEvent {
         override val op get() = Op.INDEX
+        /** OPA's message of the event, for example `(matched 2 rules, early exit)`. */
+        val message: String
+            get() = "(matched ${if (matched == 1) "1 rule" else "$matched rules"}${if (earlyExit) ", early exit" else ""})"
+
         override fun toString() = text(depth)
-        override fun text(depth: Int): String {
-            val rules = if (matched == 1) "1 rule" else "$matched rules"
-            return line(depth, "Index ${ref("data", path)} (matched $rules${if (earlyExit) ", early exit" else ""})")
-        }
+        override fun text(depth: Int) = line(depth, "Index ${ref("data", path)} $message")
     }
 
     /** The builtin `trace` gives the [message]. */

@@ -6,6 +6,7 @@ import org.http4k.lens.BiDiLens
 import org.http4k.lens.ParamMeta.BooleanParam
 import org.http4k.lens.Query
 import rego4k.encodings.JsonReader
+import rego4k.evaluator.tracers.explanations.Explanation
 import rego4k.server.api.errors.ApiError
 import rego4k.values.Value
 import rego4k.optins.Rego4kVolatile
@@ -32,7 +33,9 @@ private fun isTrue(parameter: BiDiLens<Request, List<String>?>, request: Request
 @Rego4kVolatile val providedParameter = booleanParameter(
     "provided", "If true, the response also has the provided values that the query read, in the form of a signed decision",
 )
-@Rego4kVolatile val explainParameter = Query.optional("explain", "OPA explains the evaluation. rego4k accepts the parameter and ignores it, for now")
+@Rego4kVolatile val explainParameter = Query.multi.optional(
+    "explain", "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
+)
 @Rego4kVolatile val bundlesParameter = booleanParameter("bundles", "OPA checks that each bundle is active. rego4k reads each bundle before it serves")
 @Rego4kVolatile val pluginsParameter = booleanParameter("plugins", "OPA checks that each plugin is OK. rego4k has no plugins")
 @Rego4kVolatile val excludePluginParameter = Query.multi.optional("exclude-plugin", "A plugin that the check of the plugins ignores")
@@ -59,4 +62,7 @@ private fun parsedInput(text: String): Value = try {
     val provenance = isTrue(provenanceParameter, request)
     val strictBuiltinErrors = isTrue(strictParameter, request)
     val provided = isTrue(providedParameter, request)
+
+    /** The explanation that the request asks for: the first value of `explain` that names one, as OPA reads it. */
+    val explain: Explanation? = explainParameter(request)?.firstNotNullOfOrNull { value -> Explanation.entries.firstOrNull { it.text == value } }
 }

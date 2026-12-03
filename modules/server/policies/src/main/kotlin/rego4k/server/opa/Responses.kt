@@ -7,6 +7,8 @@ import rego4k.signing.verifier.encodings.ProvidedJson
 import rego4k.encodings.JsonWriter
 import rego4k.server.bundles.HostedPolicy
 import rego4k.values.*
+import rego4k.evaluator.tracers.TraceEvent
+import rego4k.evaluator.tracers.explanations.Explanation
 import rego4k.optins.Rego4kVolatile
 
 /**
@@ -17,12 +19,16 @@ import rego4k.optins.Rego4kVolatile
     /** The timers of the evaluation, if the request asks for them. */
     val metrics = Metrics()
 
+    /** The events of the trace of the evaluation, if the request asks for an explanation. Else null. */
+    val trace: MutableList<TraceEvent>? = if (options.explain != null) ArrayList() else null
+
     /**
      * The response of the Data API: `{"result": output}`, or `{}` if [output] is undefined. If the `POST` form had no
      * input ([inputMissing]), OPA adds a warning. With `provenance`, the response names the [policy].
      */
     fun data(output: Value?, inputMissing: Boolean, provided: ProvidedValues, policy: HostedPolicy): Response = respond(
         output?.let { "result" to it },
+        explanation(output != null),
         if (inputMissing) "warning" to Obj.of("code" to Str("api_usage_warning"), "message" to Str("'input' key missing from the request")) else null,
         if (options.provenance) "provenance" to provenance(policy) else null,
         provided(provided),
@@ -31,8 +37,16 @@ import rego4k.optins.Rego4kVolatile
     /** The response of the Query API: `{"result": [...]}` with the bindings of each solution, or `{}` if there is none. */
     fun query(solutions: List<Map<String, Value>>, provided: ProvidedValues): Response = respond(
         if (solutions.isEmpty()) null else "result" to Arr(solutions.map { s -> Obj(s.map { (name, value) -> Str(name) to value }) }),
+        explanation(true),
         provided(provided),
     )
+
+    /**
+     * The explanation that the request asks for (see [Explanations]). As in OPA, the Data API gives only the `full`
+     * explanation of an undefined document: [defined] is false.
+     */
+    private fun explanation(defined: Boolean) =
+        options.explain?.takeIf { defined || it == Explanation.FULL }?.let { "explanation" to Explanations.value(it, trace.orEmpty(), options.pretty) }
 
     private fun provided(provided: ProvidedValues) = if (options.provided) "provided" to ProvidedJson.write(provided) else null
 

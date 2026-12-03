@@ -184,8 +184,9 @@ The panels on the right show the state at the current step:
 - **Data**, **Result** and **Trace**: the base data, the result at the end, and the last 500 steps of the trace as OPA's
   `--explain full` writes them. Click a line of the trace to go to its step.
 
-**Step over** pauses at the end of the current node, **Step out** at the first step outside it, and **Continue** at the
-next breakpoint. These commands also stop after 100000 steps, so one request cannot run for a long time. After the
+**Step over** pauses at the next step of the current query or of a query that holds it. Thus it runs the rules of
+an expression without a pause. **Step out** pauses at the `Exit` of the current query, or at the first step outside it.
+**Continue** pauses at the next breakpoint. These commands also stop after 100000 steps, so one request cannot run for a long time. After the
 last solution of the query, the evaluation only searches for more solutions, so a command does not pause there. It
 goes to the end, for example `Done after 24 steps: 1 solution.`, and shows the result. **Edit** ends the replay.
 

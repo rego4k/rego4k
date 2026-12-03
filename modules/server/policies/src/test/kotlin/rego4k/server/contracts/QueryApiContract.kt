@@ -7,6 +7,8 @@ import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
 import org.http4k.core.Status.Companion.OK
 import rego4k.server.contracts.ContractCase.Companion.error
+import rego4k.server.contracts.ContractCase.Companion.events
+import rego4k.server.contracts.ContractCase.Companion.explanation
 import rego4k.server.contracts.ContractCase.Companion.json
 import rego4k.server.contracts.ContractCase.Companion.members
 import rego4k.values.*
@@ -43,6 +45,15 @@ object QueryApiContract {
         // The GET form: the query is the parameter q. OPA reads no input.
         json("GET of a query", Request(GET, "/v1/query?q=x%20%3A%3D%20data.admins%5B_%5D"), OK, """{"result": [{"x": "alice"}, {"x": "bob"}]}"""),
         json("GET ignores the input", Request(GET, "/v1/query?q=x%20%3A%3D%20input.a&input=%7B%22a%22%3A1%7D"), OK, "{}"),
+
+        // The explanation of the evaluation. The Query API gives each form of it, also with no solution.
+        explanation("explain=notes with pretty", post("""{"query": "x := data.admins[_]; trace(x)"}""", "?explain=notes&pretty"), OK, listOf(
+            "query:1     Enter x = data.admins[_]; trace(x, _); _",
+            "query:1     | Note \"alice\"",
+            "query:1     Redo x = data.admins[_]; trace(x, _); _",
+            "query:1     | Note \"bob\"",
+        )),
+        events("explain=fails with no solution", post("""{"query": "x := data.nope"}""", "?explain=fails"), OK, """[["enter", 0, 0, "body", ""], ["fail", 0, 0, "expr", ""]]"""),
         error("GET with no query", Request(GET, "/v1/query"), BAD_REQUEST, "invalid_parameter", "missing parameter 'q'"),
         error("GET with an empty query", Request(GET, "/v1/query?q="), INTERNAL_SERVER_ERROR, "internal_error", "cannot evaluate empty query"),
         error(

@@ -43,8 +43,13 @@ The Data API and the Query API read OPA's parameters:
 - `provenance` (only the Data API, as in OPA): the version of rego4k and the revision of the bundle. The version is the
   `Implementation-Version` of the jar. rego4k has no commit, time or host of the build, so these are empty.
 - `strict-builtin-errors`: an error of a builtin gives 500 with the code `internal_error`, and is not undefined.
-- `explain`: the server accepts it and ignores it, for now. A later task writes the trace of rego4k in the form of
-  OPA's `--explain`.
+- `explain`: the response has `explanation`, the trace of the evaluation in OPA's form `full`, `notes`, `fails` or
+  `debug` (see the package `tracers.explanations` of [`rego4k-core`](../../core/README.md)). With `pretty`, it is the
+  lines of OPA's text, with the location of each event. Without `pretty`, it is the events as JSON objects, as in OPA:
+  `op`, `query_id`, `parent_id`, `type`, `node` (the AST of the node), `locals` and `message`. As in OPA, the Data API
+  gives only the `full` explanation of an undefined document, and an error has no explanation. The `node` of a rule
+  has the ref of the rule from `data`, and the `index` of each expression is 0. OPA gives the ref in the package, and
+  the index in the body.
 
 The Data API and the Query API also accept the query parameter `provided`, which OPA does not have. With
 `provided=true`, the response also has `provided`: the provided values that the query read. See

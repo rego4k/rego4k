@@ -167,7 +167,7 @@ import rego4k.optins.Rego4kVolatile
         if (mutes == 0) {
             val f = frame
             val location = location(f.expr?.location)
-            tracer.trace(TraceEvent.Index(f.id, f.parentId, f.depth, location, path, matched, earlyExit, skipped))
+            tracer.trace(TraceEvent.Index(f.id, f.parentId, f.depth, location, f.expr?.let { TraceNode.Expression(it, f.module) }, path, matched, earlyExit, skipped))
         }
     }
 

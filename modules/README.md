@@ -61,7 +61,8 @@ rego4k                      `Rego`, the entry point, with `RegoFile` and `RegoFi
 │   ├── exprkinds           The kinds of expressions: a term, `not`, `some`, `every`, `and`, `or` and a block
 │   ├── terms               The terms: scalars, vars, refs, calls, collections, comprehensions and templates
 │   ├── sources             The places in the source text: `Location`, `Span` and `Comment`
-│   └── traversals          The walks of the AST: nodes, vars, scopes, equality and the order of terms
+│   ├── traversals          The walks of the AST: nodes, vars, scopes, equality and the order of terms
+│   └── encodings           `AstJson`: a module or a node as OPA's AST JSON
 ├── encodings               `JsonReader` and `JsonWriter`, with the results of Go's `encoding/json`
 ├── values                  The Rego values: `Null`, `Bool`, `Num`, `Str`, `Arr`, `Obj` and `SetV`
 ├── optins                  `@Rego4kVolatile`: a declaration that can change in any release needs an opt-in
@@ -112,7 +113,7 @@ rego4k.stdlib               `Builtins.stdlib`, `Builtins.regex` for another rege
 ├── uri                     `uri.parse` and `uri.is_valid`
 ├── uuid                    `uuid.parse`
 ├── semver                  `semver.is_valid` and `semver.compare`
-├── rego                    `rego.parse_module` with OPA's AST JSON, and the fallbacks of `rego.metadata.*`
+├── rego                    `rego.parse_module`, and the fallbacks of `rego.metadata.*`
 ├── tracing                 `trace`, which has no effect
 ├── http                    The check of the request object of `http.send`, for the modules that send requests
 ├── keys                    PEM keys, JWKs as jwx reads them, and the keys of Go, for tokens and X.509
