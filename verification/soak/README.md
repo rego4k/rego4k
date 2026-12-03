@@ -57,7 +57,7 @@ The reasons for this plan:
 - The fuzzing gets less time, because it finds most of its groups of differences in the first hours. A new seed
   mostly finds the same groups again.
 - PIT gets the most time, and it cannot finish in 48 h. On 2026-12-03, PIT took 2 h 27 min with 2 threads for
-  `rego4k.values` (69 KB of bytecode). The library has 9.3 MB of bytecode in 199 packages. At that rate, all the
+  `rego4k.values` (69 KB of bytecode). On 2026-12-03, the library had 9.5 MB of bytecode in 34 modules. At that rate, all the
   packages take more than 150 h with 4 threads. The packages of the other modules have fewer tests, and no fuzz gate,
   so they are faster. Thus the run does the smallest batches first: a run that ends early has the summaries of
   the most packages. The large packages of `core` and `stdlib-pure` come last, and the nightly `pitest` also mutates
@@ -105,7 +105,7 @@ The run makes the batches from the class files, so a new package needs no change
 - A package with more than 64 KB of bytecode has parts of 64 KB at most, so that a stop loses at most one part.
 - Packages and parts that follow each other in the order of their names make one batch, up to 64 KB. Each run of PIT
   first runs all its tests, for their coverage. For core and stdlib-pure, this took 6 min at a load of 17 (the fuzz
-  gate alone took 131 s). Thus a batch for each small package costs too much. The library has 189 batches.
+  gate alone took 131 s). Thus a batch for each small package costs too much. On 2026-12-03, the library had 201 batches.
 - The smallest batches run first. Thus a run that ends early has the summaries of the most packages.
 
 Each batch has these settings:
