@@ -5,6 +5,7 @@ import rego4k.ast.terms.*
 import rego4k.ast.exprkinds.*
 import rego4k.values.*
 import rego4k.ast.sources.Comment
+import rego4k.ast.traversals.compareTerms
 import java.util.Base64
 import rego4k.optins.Rego4kVolatile
 
@@ -12,9 +13,9 @@ import rego4k.optins.Rego4kVolatile
  * Writes a parsed module, or a node of it, as OPA AST JSON, as `opa parse --format json` does.
  * If [notNodes] is true, each `not` becomes a `not` node, as in a module that enables `not { }`
  * (see [Import.enablesNotBodies]). If not, it becomes a negated expression. [varName] gives the name of each var, for
- * example OPA's name of a var that the compiler made.
+ * example OPA's name of a var that the compiler made. By default, it gives OPA's name of a wildcard of the parser: `$0`.
  */
-@Rego4kVolatile class AstJson(private val notNodes: Boolean, private val varName: (String) -> String = { it }) {
+@Rego4kVolatile class AstJson(private val notNodes: Boolean, private val varName: (String) -> String = { name -> WILDCARD.replace(name) { "$" + it.groupValues[1] } }) {
     private fun t(type: String, value: Value? = null): Obj =
         Obj(listOfNotNull(Str("type") to Str(type), value?.let { Str("value") to it }))
 
@@ -24,8 +25,8 @@ import rego4k.optins.Rego4kVolatile
         is Var -> t("var", Str(varName(x.name)))
         is Ref -> t("ref", Arr(listOf(term(x.head)) + x.path.map { term(it) }))
         is ArrayTerm -> t("array", Arr(x.items.map { term(it) }))
-        is SetTerm -> t("set", Arr(x.items.map { term(it) }))
-        is ObjectTerm -> t("object", Arr(x.entries.map { Arr(listOf(term(it.first), term(it.second))) }))
+        is SetTerm -> t("set", Arr(x.items.sortedWith(::compareTerms).map { term(it) }))
+        is ObjectTerm -> t("object", Arr(x.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.map { Arr(listOf(term(it.first), term(it.second))) }))
         is ArrayCompr -> t("arraycomprehension", Obj.of("term" to term(x.head), "body" to body(x.body)))
         is SetCompr -> t("setcomprehension", Obj.of("term" to term(x.head), "body" to body(x.body)))
         is ObjectCompr -> t("objectcomprehension", Obj.of("key" to term(x.key), "value" to term(x.value), "body" to body(x.body)))
@@ -35,7 +36,7 @@ import rego4k.optins.Rego4kVolatile
 
     /** The value [v] as a term, for example `{"type": "array", "value": [...]}`. */
     fun value(v: Value): Value = when (v) {
-        is Null -> t("null")
+        is Null -> t("null", Obj.EMPTY)
         is Bool -> t("boolean", v)
         is Num -> t("number", v)
         is Str -> t("string", v)
@@ -51,9 +52,9 @@ import rego4k.optins.Rego4kVolatile
         if (negated != null && !notNodes) return (expr(negated.expr.copy(with = e.with), i) as Obj).with(Str("negated"), Bool.TRUE)
         val terms: Value = when (val k = e.kind) {
             is TermExpr -> (k.term as? Call)?.let { c -> Arr(listOf(term(c.op)) + c.args.map { term(it) }) } ?: term(k.term)
-            is SomeDecl -> t("some", Arr(k.vars.map { term(it) }))
-            is SomeIn -> t("some", Arr(listOfNotNull(k.key?.let { term(it) }, term(k.value), term(k.collection))))
-            is Every -> t("every", Obj.of("key" to (k.key?.let { term(it) } ?: Null), "value" to term(k.value), "domain" to term(k.domain), "body" to body(k.body)))
+            is SomeDecl -> Obj.of("symbols" to Arr(k.vars.map { term(it) }))
+            is SomeIn -> Obj.of("symbols" to Arr(listOf(someIn(listOfNotNull(k.key, k.value, k.collection)))))
+            is Every -> Obj.of("key" to (k.key?.let { term(it) } ?: Null), "value" to term(k.value), "domain" to term(k.domain), "body" to body(k.body))
             is Block -> t("block", body(k.body))
             is Not -> notNode(k.expr)
             is Logic -> Obj.of("type" to Str(when (k) { is Logic.And -> "and"; is Logic.Or -> "or" }), "lhs" to operand(k.left), "rhs" to operand(k.right))
@@ -62,6 +63,13 @@ import rego4k.optins.Rego4kVolatile
         if (e.with.isNotEmpty()) out += Str("with") to Arr(e.with.map { Obj.of("target" to term(it.target), "value" to term(it.value)) })
         return Obj(out)
     }
+
+    /**
+     * The symbol of `some ... in ...`, as OPA's parser makes it: a call of `internal.member_2` with the value and the
+     * collection, or of `internal.member_3` with the key too.
+     */
+    private fun someIn(args: List<Term>): Value =
+        t("call", Arr(listOf(t("ref", Arr(listOf(t("var", Str("internal")), t("string", Str("member_${args.size}")))))) + args.map { term(it) }))
 
     /** OPA's `not` node. For a block after `not`, the node has the expressions of the block, and an explicit body. */
     private fun notNode(e: Expr): Obj = Obj.of("type" to Str("not"), "body" to operand(e), "explicit_body" to Bool(e.kind is Block))
@@ -75,16 +83,22 @@ import rego4k.optins.Rego4kVolatile
     /** The OPA AST JSON of the rule [r]. */
     fun rule(r: Rule): Value {
         val h = r.head
-        val head = mutableListOf<Pair<Value, Value>>(
-            Str("name") to Str((h.ref.head as Var).name),
-            Str("ref") to Arr(listOf(term(h.ref.head)) + h.ref.path.map { term(it) }),
-        )
+        // OPA's head has a name if its ref has one part, or two parts and a value, as in `p[x] := y`.
+        val named = h.ref.path.isEmpty() || h.ref.path.size == 1 && h.value != null && h.args == null
+        val head = mutableListOf<Pair<Value, Value>>()
+        if (named) head += Str("name") to Str((h.ref.head as Var).name)
+        head += Str("ref") to Arr(listOf(term(h.ref.head)) + h.ref.path.map { term(it) })
         h.args?.let { head += Str("args") to Arr(it.map { a -> term(a) }) }
-        h.key?.let { head += Str("key") to term(it) }
-        head += Str("value") to term(h.value ?: Scalar(Bool.TRUE))
+        // As OPA's parser does, a ref head with two parts has the second part as its key, for example `x` of `p[x] if`.
+        // With `if`, a key that is a scalar is not a key.
+        val defined = (r as? Rule.Defined)?.body.orEmpty()
+        val key = h.key ?: h.ref.path.singleOrNull()?.takeIf { h.args == null && (defined.isEmpty() || it !is Scalar) }
+        key?.let { head += Str("key") to term(it) }
+        // A rule of a set (`p contains x`) has a key and no value. Another rule without a value has the value `true`.
+        (h.value ?: Scalar(Bool.TRUE).takeIf { h.key == null })?.let { head += Str("value") to term(it) }
         if (h.assign) head += Str("assign") to Bool.TRUE
         // A rule without a body has the body `true`, which OPA marks as generated.
-        val body = (r as? Rule.Defined)?.body.orEmpty()
+        val body = defined
         val generated = Obj.of("generated" to Bool.TRUE, "index" to Num.ZERO, "terms" to t("boolean", Bool.TRUE))
         val out = mutableListOf<Pair<Value, Value>>(Str("head") to Obj(head), Str("body") to if (body.isEmpty()) Arr(listOf(generated)) else body(body))
         when (r) {
@@ -111,4 +125,8 @@ import rego4k.optins.Rego4kVolatile
         "Text" to Str(Base64.getEncoder().encodeToString(c.text.toByteArray(Charsets.UTF_8))),
     )
 
+    private companion object {
+        /** A wildcard `_` of rego4k's parser, `$_0`. OPA's parser names it `$0`. */
+        val WILDCARD = Regex("^[$]_(\\d+)$")
+    }
 }
