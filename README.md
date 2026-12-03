@@ -985,3 +985,12 @@ base for a dirty check of a decision, as in a signals library such as alien-sign
 only when a value that the policy actually read changes, not when any value in the scope of the input changes.
 Questions to answer first: how the record works with the rule cache, `with`, the rule index and builtins that read a
 whole value (for example `json.marshal` or `walk`), and how the record works with data as well as input.
+
+### The language server over a WebSocket, for an editor in the browser
+
+The language server runs only on the standard input and output now, because a desktop editor starts it as a process.
+An editor in the browser, for example Monaco, cannot start a process. It connects to a language server over a
+WebSocket, and lsp4j has a module for this. A WebSocket route in the server would give the debugger's editor
+completion, go-to-definition and diagnostics, with the same server as VS Code or IntelliJ. Questions to answer first:
+whether the server module or the debugger owns the route, how the server limits the number of sessions and their
+memory, how a session sees the files of a bundle, and whether the editor in the debugger stays a plain text area.
