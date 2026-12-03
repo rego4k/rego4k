@@ -48,6 +48,72 @@ demo to read them there, so the installed demo does not need the source tree:
 REGO4K_DEMO_OPTS=-Drego4k.demo.files=build/install/rego4k-demo/files PORT=9000 build/install/rego4k-demo/bin/rego4k-demo
 ```
 
+## Deploy to Heroku
+
+The demo is for the container stack of Heroku, at https://demo.rego4k.dev. The image holds a JRE and the installed
+distribution ([`Dockerfile`](Dockerfile)). The workflow [`demo`](../../../.github/workflows/demo.yml) deploys each push
+to `main`:
+1. It runs the tests of the demo and installs the distribution.
+2. It builds the image and pushes it to the container registry of Heroku.
+3. It releases the image with the Platform API of Heroku.
+4. It examines `/health` and one decision of the deployed app.
+
+The app does not use `heroku.yml` or a buildpack. Heroku does not run Gradle. Thus the image holds the jars that the
+tests of the workflow used. To build the image on your computer, run `just demo-image`, then
+`docker run --rm -p 8181:8181 rego4k-demo`.
+
+A basic dyno has 512 MB. `JAVA_OPTS` in the `Dockerfile` gives the heap 300 MB and uses the serial collector. On
+2026-12-03 the installed distribution, with these options, answered `GET /` 0.8 s to 2.6 s after the start, at a
+load average of 16. Heroku stops a dyno that does not bind to `PORT` in 60 s. The resident memory was 177 MB after the
+start and 213 MB after 400 requests to the pages and to the decision server.
+
+Do these steps one time. They need the Heroku CLI (`heroku login`) and the GitHub CLI (`gh auth login`). The name of
+the app here is `rego4k-demo`. If Heroku does not accept that name, use another name in each step.
+1. Make the app on the container stack:
+   ```sh
+   heroku create rego4k-demo --stack container
+   ```
+2. Make an API key for GitHub Actions. An authorization does not expire, but `heroku auth:token` does. Copy the
+   `Token` of the output:
+   ```sh
+   heroku authorizations:create --description "GitHub Actions: rego4k demo"
+   ```
+3. Give the key and the name of the app to the workflow:
+   ```sh
+   gh secret set HEROKU_API_KEY      # paste the token
+   gh variable set HEROKU_APP --body rego4k-demo
+   ```
+4. Start the workflow, and wait until it passes. Later pushes to `main` start it.
+   ```sh
+   gh workflow run demo.yml
+   gh run watch
+   ```
+5. Set the dyno type to basic. The memory options of the `Dockerfile` are for 512 MB.
+   ```sh
+   heroku ps:type web=basic -a rego4k-demo
+   ```
+6. Add the custom domain. The output gives the DNS target, for example `example-1234.herokudns.com`.
+   `heroku domains -a rego4k-demo` shows it again.
+   ```sh
+   heroku domains:add demo.rego4k.dev -a rego4k-demo
+   ```
+7. At the registrar of `rego4k.dev`, add a DNS record: the type `CNAME`, the name `demo`, and the DNS target of
+   step 6 as the value.
+8. Turn on Automated Certificate Management. Heroku gets a certificate from Let's Encrypt for the domain when the DNS
+   record of step 7 resolves. `heroku certs:auto -a rego4k-demo` shows the status.
+   ```sh
+   heroku certs:auto:enable -a rego4k-demo
+   ```
+9. Examine the demo:
+   ```sh
+   curl https://demo.rego4k.dev/health
+   curl -X POST https://demo.rego4k.dev/v1/data/httpapi/authz/decision -d '{"input": {"user": "alice", "method": "GET", "path": "/reports/q3"}}'
+   ```
+
+To change the memory options, set `JAVA_OPTS` on the app, for example `heroku config:set JAVA_OPTS="-Xmx350m" -a
+rego4k-demo`. The value replaces the value of the `Dockerfile`. The page `/lsp` of the deployed demo does not know the
+path of a start script of the language server, so it tells the user to run `just lsp`.
+
 ## The language server
 
 The tab **LSP** tells how to set up an editor for the language server. The editor starts the language server itself, on

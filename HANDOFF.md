@@ -107,7 +107,7 @@ change, without the caches. The load average was 9 to 34, because other agents u
 | `check fuzzGate`, no change | 1.5 s to 3.5 s | 1.8 s | 90.7 s (103 tasks ran) |
 
 ## Commands
-The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-debugger`, `just server
+The `justfile` at the root holds the commands that we use most: `just demo`, `just demo-image`, `just demo-debugger`, `just server
 <bundle> [port]`, `just lsp`, `just test-rego <path>`, `just check`, `just fuzz`, `just lock` and `just bench`. Each recipe runs `./gradlew` from the root.
 They need no `OPA_BIN`: `just fuzz` runs `fetchOpa`, which downloads opa for the platform into `.bench-tools`. The user
 runs them on the Mac host, so a recipe must not use a path of the devcontainer. `just lsp` finds the start script in
@@ -393,6 +393,13 @@ The modules are:
   - The bundles are directories next to `DemoBundles.kt`. The `metadata` of each `.manifest` gives the title, the
     description and the path of the decision. The examples are `examples/<name>.input.json`, with sorted keys, because
     the debugger shows an input with sorted keys.
+  - `DemoFiles` gives the directory of the files that the demo reads: `src/main/kotlin/rego4k/demo`, or the system
+    property `rego4k.demo.files`. The distribution copies the files to `files/`. The `Dockerfile` of the module makes
+    an image of the installed distribution for the container stack of Heroku. `just demo-image` builds it. The demo
+    takes its port from the argument, then from `PORT`.
+  - The deployment to https://demo.rego4k.dev is not done. The devcontainer has no Docker and cannot reach Heroku. The
+    installed distribution ran from a directory outside the repository with the options of the `Dockerfile`. The
+    owner must do the steps of "Deploy to Heroku" in the README of the demo.
   - The pages ask the `DecisionServer` in the same process. `DebuggerModule.module(bundles, path, frame)` puts the
     debugger in the navigation of the demo. `DemoTest` drives all of it with `DatastarWebDriver`.
 - `modules/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
@@ -603,6 +610,9 @@ The modules are:
   - `workflows/opa-latest.yml`: each day, the tests, the fuzz gate and `fuzzNightly` against the latest release of
     OPA, if it is not the pinned version. `scripts/opa-latest-report.py` writes the job summary. See "The latest
     release of OPA" and "Update the pinned version of OPA" in `README.md`.
+  - `workflows/demo.yml`: on each push to `main`, the tests of the demo, the image of the demo, and its release on
+    Heroku. If the variable `HEROKU_APP` is not set, the job does not run. Its actions have full commit SHAs, because
+    the job holds the secret `HEROKU_API_KEY`. See "Deploy to Heroku" in `modules/server/demo/README.md`.
   - `actions/setup` installs JDK 21 and Gradle with its caches. `actions/bench-tools` runs `fetchBenchTools` and keeps
     `.bench-tools` in a cache, with a key from the files that give the versions.
   - Nobody can push from the devcontainer, so the workflows did not run on GitHub yet. `actionlint` 1.7.12 found no
