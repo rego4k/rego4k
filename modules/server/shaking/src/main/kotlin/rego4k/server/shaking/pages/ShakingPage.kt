@@ -1,0 +1,134 @@
+package rego4k.server.shaking.pages
+
+import kotlinx.html.div
+import kotlinx.html.html
+import kotlinx.html.script
+import kotlinx.html.stream.createHTML
+import kotlinx.html.style
+import kotlinx.html.unsafe
+import org.http4k.core.Body
+import org.http4k.core.ContentType
+import org.http4k.core.HttpHandler
+import org.http4k.core.Method.GET
+import org.http4k.core.Method.POST
+import org.http4k.core.Request
+import org.http4k.core.Response
+import org.http4k.core.Status.Companion.NOT_FOUND
+import org.http4k.core.Status.Companion.OK
+import org.http4k.core.then
+import org.http4k.core.with
+import org.http4k.datastar.DatastarEvent.PatchElements
+import org.http4k.datastar.DatastarEvent.PatchSignals
+import org.http4k.datastar.Element
+import org.http4k.datastar.Signal
+import org.http4k.filter.ServerFilters
+import org.http4k.lens.datastarEvents
+import org.http4k.lens.string
+import org.http4k.routing.bind
+import org.http4k.routing.path
+import org.http4k.routing.routes
+import rego4k.debugger.components.DebuggerComponents
+import rego4k.debugger.components.DefaultComponents
+import rego4k.debugger.components.PageElements
+import rego4k.debugger.components.PageFrame
+import rego4k.debugger.components.sourceStyles
+import rego4k.debugger.server.DATASTAR
+import rego4k.server.bundles.HostedBundles
+
+/**
+ * The tree shaking page of the [bundles]: choose a bundle and its entrypoints, and see what tree shaking does to each
+ * file (see `Bundle.shakeDryRun`). The explorer and the code view are the [components] of the debugger. The [frame]
+ * writes the document around the page, for example the navigation of a host application. The server keeps no state:
+ * all the state of the page is in its signals (see [PageState]).
+ *
+ * - `GET /?bundle=billing&entrypoint=billing/allow` is the page with the dry run of the bundle `billing` for the
+ *   entrypoint. Give `entrypoint` one time for each entrypoint. `file` is the index of the file in the code view, and
+ *   `view` is `dry-run` (the default) or `shaken`. Without a bundle, the page shows the first bundle. If the server has
+ *   no such bundle, the response is 404.
+ * - `GET /datastar.js` is the Datastar client.
+ * - `POST /api/shake`: the dry run of the bundle and the entrypoints of the signals, with the first file.
+ * - `POST /api/bundle`: show the bundle of the signals, with no entrypoints.
+ * - `POST /api/files/{index}`: show the file with the index.
+ * - `POST /api/views/{view}`: show the file in the view `dry-run` or `shaken`.
+ *
+ * The page sends each action and its script to paths relative to its own, so its URL must end with `/`.
+ */
+class ShakingPage(
+    private val bundles: HostedBundles,
+    private val frame: PageFrame = PageFrame.DEFAULT,
+    private val components: DebuggerComponents = DefaultComponents(),
+) : HttpHandler {
+    private val routes = ServerFilters.CatchLensFailure().then(
+        routes(
+            "/" bind GET to { request ->
+                val state = PageState(
+                    request.query(PageState.BUNDLE) ?: bundles.policies.first().name.value,
+                    request.queries("entrypoint").filterNotNull().joinToString(" "),
+                    request.query(PageState.FILE)?.toIntOrNull() ?: 0,
+                    request.query(PageState.VIEW)?.let(View::of) ?: View.DRY_RUN,
+                )
+                ShakingModel.of(state, bundles)?.let { Response(OK).header("Content-Type", "text/html; charset=utf-8").body(document(it)) }
+                    ?: notFound(state)
+            },
+            "/datastar.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(DATASTAR) },
+            "/$SHAKE" bind POST to { request -> act(signals(request).copy(file = 0)) },
+            "/$BUNDLE" bind POST to { request -> act(signals(request).copy(entrypoints = "", file = 0)) },
+            "/$FILES/{index}" bind POST to { request ->
+                val index = request.path("index")?.toIntOrNull()
+                if (index == null) Response(NOT_FOUND) else act(signals(request).copy(file = index))
+            },
+            "/$VIEWS/{view}" bind POST to { request ->
+                val view = request.path("view")?.let(View::of)
+                if (view == null) Response(NOT_FOUND) else act(signals(request).copy(view = view))
+            },
+        ),
+    )
+
+    override fun invoke(request: Request): Response = routes(request)
+
+    /** The whole page of the [model], in the frame. */
+    private fun document(model: ShakingModel): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
+        val elements = PageElements(
+            title = "Tree shaking",
+            head = {
+                script(type = "module", src = "datastar.js") {}
+                sourceStyles()
+                style { unsafe { +STYLES } }
+            },
+            content = {
+                div(classes = SIGNALS) {
+                    attributes["data-signals"] = model.state.json()
+                    shaking(components, model)
+                }
+            },
+        )
+        frame.page(this, elements)
+    }
+
+    /** The response of an action in the [state]: an event that patches the signals, and an event that replaces the element `shaking`. */
+    private fun act(state: PageState): Response {
+        val model = ShakingModel.of(state, bundles) ?: return notFound(state)
+        val html = createHTML(prettyPrint = false).div { shaking(components, model) }.removePrefix("<div>").removeSuffix("</div>")
+        // An event of server-sent events ends a line at a CR, so the HTML has no CR.
+        return Response(OK).with(events of listOf(PatchSignals(Signal.of(state.json())), PatchElements(Element.of(html.replace("\r", "&#13;")))))
+    }
+
+    private fun notFound(state: PageState) = Response(NOT_FOUND).body("the server has no bundle ${state.bundle}")
+
+    companion object {
+        /** The paths of the actions, relative to the page. */
+        const val SHAKE = "api/shake"
+        const val BUNDLE = "api/bundle"
+        const val FILES = "api/files"
+        const val VIEWS = "api/views"
+
+        /** The class of the element that holds the signals of the page and the element `shaking`. Its style fills its box. */
+        const val SIGNALS = "shaking-signals"
+    }
+}
+
+/** The body of the response to a Datastar action: the events that patch the page. */
+private val events = Body.datastarEvents().toLens()
+
+/** The signals in the body of a Datastar action. If they are not the signals of the page, the response is 400. */
+private val signals = Body.string(ContentType.APPLICATION_JSON, "The Datastar signals of the tree shaking page").map(PageState::of).toLens()

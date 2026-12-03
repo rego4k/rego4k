@@ -294,6 +294,13 @@ rego4k.debugger             `main`: it starts the debugger with the builtins of 
 rego4k.server.debugger      `DebuggerModule`: the debugger below a path of the server, with the bundles as its catalog
 ```
 
+[`server/shaking`](server/shaking/README.md): the dry run of tree shaking for the bundles of the decision server, as JSON and as a page.
+```text
+rego4k.server.shaking       `TreeShaking`: the module with the routes of the dry run and the page below a path
+├── api                     `DryRunRoutes` and `DryRunBody`: the dry run as JSON, with OpenAPI
+└── pages                   `ShakingPage`: the page with the explorer and the code view of the debugger, and its signals
+```
+
 [`server/docs`](server/docs/README.md): an HTML page of the OpenAPI descriptions of the decision server.
 ```text
 rego4k.server.docs          `ApiDocs`: the module with the page, and a link to the JSON of each description

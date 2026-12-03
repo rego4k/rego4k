@@ -1,0 +1,121 @@
+# rego4k-server-shaking
+
+`rego4k-server-shaking` shows what tree shaking does to a bundle of the decision server of [`modules/server`](../README.md),
+before anybody deploys the shaken bundle. Tree shaking (`Bundle.shake` of [`rego4k-bundles-core`](../../bundles/core/README.md#tree-shaking))
+keeps only the rules and the data that the entrypoints of a bundle can reach. The module gives its dry run
+(`Bundle.shakeDryRun`) as JSON, and as a page in the browser.
+
+The name of the module is the name of the concept in the bundles: the package `rego4k.bundles.shaking`. The module is
+separate from the debugger because it answers another question. The debugger shows how a policy decides. This module
+shows which parts of a bundle a decision can use.
+
+## Contents
+
+- `TreeShaking.module(bundles, path, frame)` is the module `shaking`. It adds the routes of the dry run to the contract
+  of the server, and serves the tree shaking page below the path, by default `/shaking`.
+- `DryRunRoutes` (package `api`) are the routes of the dry run, and `DryRunBody` is the body of their response.
+- `ShakingPage` (package `pages`) is the page, an http4k `HttpHandler`. It uses the components of the
+  [debugger](../debugger/README.md): the explorer, the code view, `sources.css` and the `PageFrame`.
+
+## An example
+
+```kotlin
+val bundles = HostedBundles(rego, { Bundle.read(Path.of("bundle")) }, mapOf(BundleName("billing") to { Bundle.read(Path.of("billing")) }))
+DecisionServer(authentication, listOf(OpaApi.module(bundles), TreeShaking.module(bundles))).asServer(SunHttp(8181)).start()
+```
+
+The module `billing/policy.rego` of the bundle `billing` has two rules:
+
+```rego
+package billing
+
+allow if input.amount < 100
+
+audit if input.amount > 1000
+```
+
+Ask the server for the dry run of the bundle `billing`, for the entrypoint `billing/allow`:
+
+```sh
+curl 'localhost:8181/bundles/billing/v1/shaking?entrypoint=billing/allow'
+```
+
+The response tells, for each module and data file, which lines the shaken bundle keeps, deletes and adds. The rule
+`audit` and the blank line above it are deleted:
+
+```json
+{"bundle": "billing", "entrypoints": ["billing/allow"], "builtins": ["lt"],
+ "counts": {"keptLines": 3, "deletedLines": 2, "addedLines": 0, "keptFiles": 1, "removedFiles": 0},
+ "removedFiles": [],
+ "files": [{"path": "billing/policy.rego", "removed": false, "keptLines": 3, "deletedLines": 2, "addedLines": 0,
+            "lines": [{"change": "kept", "text": "package billing", "row": 1, "shakenRow": 1}, ...],
+            "shaken": "package billing\n\nallow if input.amount < 100\n"}]}
+```
+
+Open http://localhost:8181/shaking/?bundle=billing&entrypoint=billing/allow to see the same dry run in the browser.
+
+## The API
+
+See the approved OpenAPI description,
+[`OpenApiApprovalTest.description.approved`](src/test/kotlin/rego4k/server/shaking/OpenApiApprovalTest.description.approved).
+`OpenApiApprovalTest` compares the description of a server with only this module with it, with okeydoke. If the
+description changes, the test fails and writes `OpenApiApprovalTest.description.actual` next to it. Examine the
+difference, then rename the file to approve it.
+
+- `GET /v1/shaking?entrypoint=<path>` gives the dry run of the default bundle, and
+  `GET /bundles/{name}/v1/shaking?entrypoint=<path>` gives the dry run of the bundle with the name.
+- An entrypoint has the form of `opa build -e`: `authz/allow` is `data.authz.allow`, and `authz` is the whole package.
+  Give the parameter `entrypoint` one time for each entrypoint.
+- Each line has its `change` (`kept`, `deleted` or `added`), its `text`, its `row` in the original file and its
+  `shakenRow` in the shaken file. A deleted line has no `shakenRow`, and an added line has no `row`.
+- A file that the shaken bundle does not have is `removed`, and it has no `shaken` text.
+- The shaken text is not always the original text with some lines deleted. For example, a shaken JSON data file writes
+  again the objects above the kept values. Thus a line of the shaken text that is not a line of the original is added.
+  See [A dry run](../../bundles/core/README.md#a-dry-run).
+- The dry run shows the modules and the data files. The shaken bundle has no example inputs and, by default, no wasm
+  modules. Its `.manifest` changes only if the bundle has wasm modules.
+- A bundle that the server does not have gives 404 with OPA's error body. A request with no entrypoint, or with an
+  entrypoint that has no rules and no data, gives 400 with the code `invalid_parameter` and the message of `Bundle.shake`.
+
+## The page
+
+The page has a form at the top: the bundle, the entrypoints, and the button **Shake**. The field of the entrypoints
+offers the packages and the rules of the bundle (`Bundle.entrypoints`). Give more than one entrypoint with spaces
+between them. Below the form, a status line tells the numbers of lines and files that tree shaking keeps, deletes, adds
+and removes, or the error of `Bundle.shake`.
+
+The page has the layout of the debugger:
+- On the left, the explorer of the files. A removed file is struck through. Click a file to show it.
+- In the middle, the code view of the file. In the view **Dry run**, each deleted line is struck through and muted on a
+  red background, and each added line has a green background and a `+` in place of its number. The view **Shaken**
+  shows the text of the shaken file.
+- On the right, the counts, the builtins that the shaken bundle needs, and a legend of the marks.
+
+`GET /shaking/?bundle=billing&entrypoint=billing/allow&file=1&view=shaken` opens the page with the bundle, the
+entrypoints, the index of the file and the view. The page sends each action to a path relative to its own URL, so the
+URL must end with `/`. `Mount` redirects `/shaking` to `/shaking/`. The server keeps no state: the signals of the page
+hold the bundle, the entrypoints, the file and the view.
+
+To put the page in the navigation of your application, give the module a `PageFrame`, as for the debugger:
+`TreeShaking.module(bundles, "/shaking", frame)`. The title of the page in the frame is `Tree shaking`. The
+[demo](../../../demo/README.md) gives the debugger and this page the same frame.
+
+## Limits
+
+- The explorer shows a YAML data file at the root, with no colours, because the components of the debugger know only
+  JSON data files.
+- If a tar archive has two data files at one path, the dry run pairs the shaken files with the original files in their
+  order. See `Bundle.shakeDryRun`.
+- Each action shakes the bundle again. The `RegoCache` of the `Rego` of the bundles makes the compiles free.
+
+## Tests
+
+- `DryRunApiTest` asks for the dry run as JSON, and for the errors.
+- `ShakingPageTest` clicks through the page in `DatastarWebDriver`, and puts the page in the frame of a host.
+- `OpenApiApprovalTest` compares the OpenAPI description with the approved file.
+
+## Dependencies
+
+- [`rego4k-server-core`](../core/README.md) and [`rego4k-server-debugger`](../debugger/README.md) (`api`), for the
+  bundles, the contract and the components of the page.
+- `http4k-web-datastar` and `http4k-format-kondor-json`.

@@ -1,0 +1,466 @@
+{
+  "components": {
+    "schemas": {
+      "object-1365281171": {
+        "properties": {
+          "code": {
+            "example": "resource_not_found",
+            "type": "string"
+          },
+          "message": {
+            "example": "the server has no bundle payroll",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object-1484227261": {
+        "properties": {
+          "change": {
+            "example": "kept",
+            "type": "string"
+          },
+          "row": {
+            "example": 1,
+            "type": "integer"
+          },
+          "shakenRow": {
+            "example": 1,
+            "type": "integer"
+          },
+          "text": {
+            "example": "package authz",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object-547952859": {
+        "properties": {
+          "addedLines": {
+            "example": 0,
+            "type": "integer"
+          },
+          "deletedLines": {
+            "example": 2,
+            "type": "integer"
+          },
+          "keptLines": {
+            "example": 3,
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/object-1484227261"
+            },
+            "type": "array"
+          },
+          "path": {
+            "example": "authz/policy.rego",
+            "type": "string"
+          },
+          "removed": {
+            "example": false,
+            "type": "boolean"
+          },
+          "shaken": {
+            "example": "package authz\n\nallow if input.user == \"admin\"\n",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object-572170037": {
+        "properties": {
+          "addedLines": {
+            "example": 0,
+            "type": "integer"
+          },
+          "deletedLines": {
+            "example": 4,
+            "type": "integer"
+          },
+          "keptFiles": {
+            "example": 1,
+            "type": "integer"
+          },
+          "keptLines": {
+            "example": 3,
+            "type": "integer"
+          },
+          "removedFiles": {
+            "example": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "object-998399234": {
+        "properties": {
+          "code": {
+            "example": "invalid_parameter",
+            "type": "string"
+          },
+          "message": {
+            "example": "the bundle has no rules and no data at the entrypoint authz/nothing",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object1580370434": {
+        "properties": {
+          "builtins": {
+            "items": {
+              "example": "equal",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "bundle": {
+            "example": "default",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/object-572170037"
+          },
+          "entrypoints": {
+            "items": {
+              "example": "authz/allow",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/object-547952859"
+            },
+            "type": "array"
+          },
+          "removedFiles": {
+            "items": {
+              "example": "lib/time.rego",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "securitySchemes": {}
+  },
+  "info": {
+    "description": "The routes of the modules shaking",
+    "title": "rego4k server",
+    "version": "1"
+  },
+  "jsonSchemaDialect": "https://spec.openapis.org/oas/3.2/dialect/2025-09-17",
+  "openapi": "3.2.0",
+  "paths": {
+    "/bundles/{name}/v1/shaking": {
+      "get": {
+        "deprecated": false,
+        "description": "For each module and data file: the lines that the shaken bundle keeps, deletes and adds, and the shaken text. A removed file has no shaken text. The response also has the builtins that the shaken bundle needs, and the numbers of lines and files.",
+        "operationId": "getBundles_name_V1Shaking",
+        "parameters": [
+          {
+            "description": "An entrypoint, in the form of opa build -e, for example authz/allow. Give the parameter one time for each entrypoint",
+            "in": "query",
+            "name": "entrypoint",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "builtins": [
+                    "equal"
+                  ],
+                  "bundle": "default",
+                  "counts": {
+                    "addedLines": 0,
+                    "deletedLines": 4,
+                    "keptFiles": 1,
+                    "keptLines": 3,
+                    "removedFiles": 1
+                  },
+                  "entrypoints": [
+                    "authz/allow"
+                  ],
+                  "files": [
+                    {
+                      "addedLines": 0,
+                      "deletedLines": 2,
+                      "keptLines": 3,
+                      "lines": [
+                        {
+                          "change": "kept",
+                          "row": 1,
+                          "shakenRow": 1,
+                          "text": "package authz"
+                        },
+                        {
+                          "change": "kept",
+                          "row": 2,
+                          "shakenRow": 2,
+                          "text": ""
+                        },
+                        {
+                          "change": "kept",
+                          "row": 3,
+                          "shakenRow": 3,
+                          "text": "allow if input.user == \"admin\""
+                        },
+                        {
+                          "change": "deleted",
+                          "row": 4,
+                          "text": ""
+                        },
+                        {
+                          "change": "deleted",
+                          "row": 5,
+                          "text": "deny if input.blocked"
+                        }
+                      ],
+                      "path": "authz/policy.rego",
+                      "removed": false,
+                      "shaken": "package authz\n\nallow if input.user == \"admin\"\n"
+                    },
+                    {
+                      "addedLines": 0,
+                      "deletedLines": 2,
+                      "keptLines": 0,
+                      "lines": [
+                        {
+                          "change": "deleted",
+                          "row": 1,
+                          "text": "package lib.time"
+                        },
+                        {
+                          "change": "deleted",
+                          "row": 2,
+                          "text": "weekend := false"
+                        }
+                      ],
+                      "path": "lib/time.rego",
+                      "removed": true
+                    }
+                  ],
+                  "removedFiles": [
+                    "lib/time.rego"
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object1580370434"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "message": "the bundle has no rules and no data at the entrypoint authz/nothing"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-998399234"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "resource_not_found",
+                  "message": "the server has no bundle payroll"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-1365281171"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [],
+        "summary": "Show what tree shaking does to each file of the bundle, for the entrypoints, without a change to the bundle",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/v1/shaking": {
+      "get": {
+        "deprecated": false,
+        "description": "For each module and data file: the lines that the shaken bundle keeps, deletes and adds, and the shaken text. A removed file has no shaken text. The response also has the builtins that the shaken bundle needs, and the numbers of lines and files.",
+        "operationId": "getV1Shaking",
+        "parameters": [
+          {
+            "description": "An entrypoint, in the form of opa build -e, for example authz/allow. Give the parameter one time for each entrypoint",
+            "in": "query",
+            "name": "entrypoint",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "builtins": [
+                    "equal"
+                  ],
+                  "bundle": "default",
+                  "counts": {
+                    "addedLines": 0,
+                    "deletedLines": 4,
+                    "keptFiles": 1,
+                    "keptLines": 3,
+                    "removedFiles": 1
+                  },
+                  "entrypoints": [
+                    "authz/allow"
+                  ],
+                  "files": [
+                    {
+                      "addedLines": 0,
+                      "deletedLines": 2,
+                      "keptLines": 3,
+                      "lines": [
+                        {
+                          "change": "kept",
+                          "row": 1,
+                          "shakenRow": 1,
+                          "text": "package authz"
+                        },
+                        {
+                          "change": "kept",
+                          "row": 2,
+                          "shakenRow": 2,
+                          "text": ""
+                        },
+                        {
+                          "change": "kept",
+                          "row": 3,
+                          "shakenRow": 3,
+                          "text": "allow if input.user == \"admin\""
+                        },
+                        {
+                          "change": "deleted",
+                          "row": 4,
+                          "text": ""
+                        },
+                        {
+                          "change": "deleted",
+                          "row": 5,
+                          "text": "deny if input.blocked"
+                        }
+                      ],
+                      "path": "authz/policy.rego",
+                      "removed": false,
+                      "shaken": "package authz\n\nallow if input.user == \"admin\"\n"
+                    },
+                    {
+                      "addedLines": 0,
+                      "deletedLines": 2,
+                      "keptLines": 0,
+                      "lines": [
+                        {
+                          "change": "deleted",
+                          "row": 1,
+                          "text": "package lib.time"
+                        },
+                        {
+                          "change": "deleted",
+                          "row": 2,
+                          "text": "weekend := false"
+                        }
+                      ],
+                      "path": "lib/time.rego",
+                      "removed": true
+                    }
+                  ],
+                  "removedFiles": [
+                    "lib/time.rego"
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object1580370434"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "message": "the bundle has no rules and no data at the entrypoint authz/nothing"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-998399234"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "resource_not_found",
+                  "message": "the server has no bundle payroll"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-1365281171"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [],
+        "summary": "Show what tree shaking does to each file of the bundle, for the entrypoints, without a change to the bundle",
+        "tags": [
+          ""
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "",
+      "url": "/"
+    }
+  ],
+  "tags": []
+}

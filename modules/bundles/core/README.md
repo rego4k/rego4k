@@ -84,7 +84,9 @@ Thus the dry run compares the two texts line by line, as `diff` does. The kept l
 the two texts have in common. Each other line of the original is deleted, and each other line of the shaken text is added.
 The kept and the deleted lines give the original text, and the kept and the added lines give the shaken text. For
 example, a file `roles/data.json` has the line `{"admins": ["alice"], "auditors": ["bob"]}`, and only `data.roles.admins` is
-reachable. Then the dry run deletes that line, and adds the three lines of the new object.
+reachable. Then the dry run deletes that line, and adds the three lines of the new object. The module
+[`rego4k-server-shaking`](../../server/shaking/README.md) shows a dry run of the bundles of a decision server as JSON and
+in the browser.
 
 ### Wasm modules
 
