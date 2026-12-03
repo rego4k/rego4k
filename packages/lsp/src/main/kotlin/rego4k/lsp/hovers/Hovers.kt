@@ -32,13 +32,11 @@ fun hover(occurrence: Occurrence, index: Index, builtins: Builtins): Hover? {
  * without names shows only the types.
  */
 private fun builtinText(builtin: Builtin): String {
-    val type = builtin.type
-    val names = type.names
-    val result = names.getOrNull(type.args.size)
+    val result = builtin.type.result
     val lines = listOf("```rego", signature(builtin), "```") +
         listOfNotNull(builtin.description?.let { "\n$it\n" }) +
-        type.args.indices.mapNotNull { i -> names.getOrNull(i)?.let { "- `$it`: `${type.args[i]}`" } } +
-        listOfNotNull(type.result?.let { "\nReturns ${result?.let { "`$it`: " }.orEmpty()}`$it`" })
+        builtin.type.args.mapNotNull { arg -> arg.name?.let { "- `$it`: `${arg.type}`" } } +
+        listOfNotNull(result.type?.let { "\nReturns ${result.name?.let { "`$it`: " }.orEmpty()}`$it`" })
     return lines.joinToString("\n")
 }
 

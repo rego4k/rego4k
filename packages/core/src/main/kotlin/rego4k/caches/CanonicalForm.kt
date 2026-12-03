@@ -2,6 +2,7 @@ package rego4k.caches
 
 import rego4k.types.AnyType
 import rego4k.types.ArrayType
+import rego4k.types.FunctionArg
 import rego4k.types.FunctionType
 import rego4k.types.ObjectType
 import rego4k.types.ScalarType
@@ -46,12 +47,17 @@ internal class CanonicalForm {
             }
             is FunctionType -> {
                 text("function")
-                types(type.args)
-                type(type.result)
-                size(type.names.size)
-                type.names.forEach(::text)
+                size(type.args.size)
+                type.args.forEach(::arg)
+                arg(type.result)
             }
         }
+    }
+
+    /** Writes the type of [arg] and its name. The type equality of [FunctionType] ignores the name, but the key must not. */
+    private fun arg(arg: FunctionArg) {
+        type(arg.type)
+        if (arg.name == null) text("unnamed") else { text("named"); text(arg.name) }
     }
 
     private fun types(types: List<Type?>) {

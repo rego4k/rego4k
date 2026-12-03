@@ -57,8 +57,8 @@ internal fun sprintElided(t: Type?, depth: Int): String = when (t) {
         else -> any(t.of.map { sprintElided(it, depth - 1) })
     }
     is FunctionType ->
-        if (depth == 0) function(if (t.args.isEmpty()) emptyList() else listOf(ELISION), if (t.result == null) sprint(null) else ELISION)
-        else function(t.args.map { sprintElided(it, depth - 1) }, sprintElided(t.result, depth - 1))
+        if (depth == 0) function(if (t.args.isEmpty()) emptyList() else listOf(ELISION), if (t.result.type == null) sprint(null) else ELISION)
+        else function(t.argTypes.map { sprintElided(it, depth - 1) }, sprintElided(t.result.type, depth - 1))
     else -> t.toString()
 }
 
@@ -126,8 +126,8 @@ private fun diffAnys(a: AnyType, b: AnyType): Pair<String, String> {
 }
 
 private fun diffFunctions(a: FunctionType, b: FunctionType, depth: Int): Pair<String, String> {
-    val args = a.args.zip(b.args) { x, y -> diff(x, y, depth + 1) }
-    val (l, r) = diff(a.result, b.result, depth + 1)
+    val args = a.argTypes.zip(b.argTypes) { x, y -> diff(x, y, depth + 1) }
+    val (l, r) = diff(a.result.type, b.result.type, depth + 1)
     return function(args.map { it.first }, l) to function(args.map { it.second }, r)
 }
 

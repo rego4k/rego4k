@@ -11,6 +11,7 @@ import rego4k.errors.RegoException
 import rego4k.ast.traversals.exprs
 import rego4k.types.AnyType
 import rego4k.types.ArrayType
+import rego4k.types.FunctionArg
 import rego4k.types.FunctionType
 import rego4k.types.ObjectType
 import rego4k.types.ScalarType
@@ -94,7 +95,7 @@ internal class RuleTypes(builtins: TypeTree, private val subjects: Map<String, T
         val t = when (rule.kind) {
             RuleKind.FUNCTION -> {
                 head.args!!.forEach { arg -> argVars(arg).forEach { v -> if (bodyEnv.type(Var(v)) == null) bodyEnv.putVar(v, Type.ANY) } }
-                FunctionType(head.args.map { bodyEnv.type(it) }, value(bodyEnv, head))
+                FunctionType(head.args.map { FunctionArg(bodyEnv.type(it)) }, FunctionArg(value(bodyEnv, head)))
             }
             RuleKind.SINGLE -> nested(bodyEnv, r.suffix, value(bodyEnv, head))
             RuleKind.MULTI -> bodyEnv.type(head.key!!)?.let { nested(bodyEnv, r.suffix, SetType(it)) }

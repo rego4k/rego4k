@@ -39,14 +39,14 @@ sealed interface Type : Comparable<Type> {
         fun objectOf(key: Type, value: Type): Type = ObjectType(emptyList(), key to value)
 
         /** A function with the types of its [args] and of its [result]. */
-        fun function(vararg args: Type, result: Type): FunctionType = FunctionType(args.asList(), result)
+        fun function(vararg args: Type, result: Type): FunctionType = FunctionType(args.map(::FunctionArg), FunctionArg(result))
 
         /** A function with the names and the types of its [args] and of its [result]. */
         fun function(vararg args: Pair<String, Type>, result: Pair<String, Type>): FunctionType =
-            FunctionType(args.map { it.second }, result.second, args.map { it.first } + result.first)
+            FunctionType(args.map { (name, type) -> FunctionArg(type, name) }, FunctionArg(result.second, result.first))
 
         /** A function that takes [arity] arguments of any type and gives a result of any type. */
-        fun anyFunction(arity: Int): FunctionType = FunctionType(List(arity) { ANY }, ANY)
+        fun anyFunction(arity: Int): FunctionType = FunctionType(List(arity) { FunctionArg(ANY) }, FunctionArg(ANY))
 
         /** The type of the value [v]: a scalar type, or a composite type with the types of the elements. */
         fun of(v: Value): Type = typeOf(v)

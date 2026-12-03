@@ -14,7 +14,6 @@ import rego4k.compiler.typecheck.errors.TypeError
 import rego4k.compiler.typecheck.errors.argError
 import rego4k.compiler.typecheck.errors.errorLocation
 import rego4k.compiler.typecheck.errors.matchError
-import rego4k.compiler.typecheck.errors.params
 import rego4k.compiler.typecheck.errors.undefinedFunction
 import rego4k.errors.RegoException
 import rego4k.types.AnyType
@@ -184,7 +183,7 @@ internal class TypeChecker(
     private suspend fun checkWith(env: TypeEnv, e: Expr): TypeError? = e.with.firstNotNullOfOrNull { w ->
         val target = env.refType(w.target) as? FunctionType ?: return@firstNotNullOfOrNull null
         val value = env.type(w.value) as? FunctionType ?: return@firstNotNullOfOrNull null
-        if (unifies(target, value)) null else argError(e.errorLocation, refToName(w.target), "arity mismatch", value.args, params(target, withResult = false))
+        if (unifies(target, value)) null else argError(e.errorLocation, refToName(w.target), "arity mismatch", value.argTypes, target.args)
     }
 
     private suspend fun checkEq(env: TypeEnv, e: Expr, call: Call): TypeError? {
@@ -219,7 +218,7 @@ internal class TypeChecker(
         val t = env.refType(functionRef(name)) ?: return undefinedFunction(e.errorLocation, name)
         if (t is AnyType && t.of.isEmpty()) return null
         val f = t as? FunctionType ?: return undefinedFunction(e.errorLocation, name)
-        val want = params(f, withResult = f.result != null)
+        val want = if (f.result.type != null) f.args + f.result else f.args
         val args = call.args
         val pre = args.map { env.type(it) }
         if (args.size > want.size) return argError(e.errorLocation, name, "too many arguments", pre, want)

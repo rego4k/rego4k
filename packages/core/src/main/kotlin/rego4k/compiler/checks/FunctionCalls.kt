@@ -13,7 +13,6 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.*
 import rego4k.compiler.typecheck.errors.argException
-import rego4k.compiler.typecheck.errors.params
 import rego4k.errors.RegoException
 import rego4k.types.FunctionType
 import rego4k.types.Type
@@ -97,6 +96,6 @@ internal class FunctionCalls(
             ?: return RegoException(RegoException.TYPE, "function $name has arity $n, got $count argument${if (count == 1) "" else "s"}", at)
         // A call in a term has an output var after OPA's rewrite. The message shows it as an unknown type.
         val have = call.args.map { (it as? Scalar)?.let { s -> Type.of(s.value) } } + if (expression) emptyList() else listOf(null)
-        return argException(at, name, "arity mismatch", have, params(type, withResult = false))
+        return argException(at, name, "arity mismatch", have, type.args)
     }
 }

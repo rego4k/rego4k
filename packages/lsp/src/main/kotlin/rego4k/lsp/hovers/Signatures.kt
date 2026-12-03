@@ -8,9 +8,6 @@ import rego4k.builtins.Builtin
  */
 fun signature(builtin: Builtin): String {
     val type = builtin.type
-    val names = type.names
-    val args = type.args.indices.map { names.getOrNull(it) ?: type.args[it].toString() }
-    val result = names.getOrNull(type.args.size)
-    val call = "${builtin.name}(${args.joinToString(", ")})"
-    return if (result != null) "$result := $call" else call
+    val call = "${builtin.name}(${type.args.joinToString(", ") { it.name ?: it.type.toString() }})"
+    return if (type.result.name != null) "${type.result.name} := $call" else call
 }

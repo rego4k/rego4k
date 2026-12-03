@@ -46,7 +46,7 @@ private val compare = DeepRecursiveFunction<Pair<Type?, Type?>, Int> { (a, b) ->
         is AnyType -> compareLists(a.of, (b as AnyType).of)
         is FunctionType -> {
             b as FunctionType
-            a.args.size.compareTo(b.args.size).takeIf { it != 0 } ?: compareLists(a.args, b.args).takeIf { it != 0 } ?: callRecursive(a.result to b.result)
+            a.args.size.compareTo(b.args.size).takeIf { it != 0 } ?: compareLists(a.argTypes, b.argTypes).takeIf { it != 0 } ?: callRecursive(a.result.type to b.result.type)
         }
         else -> 0
     }
@@ -104,7 +104,7 @@ fun isNil(t: Type?): Boolean = nil(t)
 private val nil = DeepRecursiveFunction<Type?, Boolean> { t ->
     when (t) {
         null -> true
-        is FunctionType -> t.args.any { callRecursive(it) } || callRecursive(t.result)
+        is FunctionType -> t.argTypes.any { callRecursive(it) } || callRecursive(t.result.type)
         is ArrayType -> t.static.any { callRecursive(it) } || (t.dynamic != null && callRecursive(t.dynamic))
         is ObjectType -> t.static.any { callRecursive(it.second) } || t.dynamic?.let { (k, v) -> callRecursive(k) || callRecursive(v) } == true
         is SetType -> callRecursive(t.of)
@@ -143,7 +143,7 @@ private val unification = DeepRecursiveFunction<Pair<Type?, Type?>, Boolean> { (
             (a.dynamic?.second == null || b.dynamic?.second == null || callRecursive(a.dynamic.second to b.dynamic.second))
         // A set type without an element type is the empty set. It is a member of each set type.
         is SetType -> b is SetType && (a.of == null || b.of == null || callRecursive(values(a) to values(b)))
-        is FunctionType -> b is FunctionType && a.args.size == b.args.size && a.args.zip(b.args).all { callRecursive(it) }
+        is FunctionType -> b is FunctionType && a.args.size == b.args.size && a.argTypes.zip(b.argTypes).all { callRecursive(it) }
         else -> compareTypes(a, b) == 0
     }
 }

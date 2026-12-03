@@ -5,7 +5,7 @@ import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.sources.Location
 import rego4k.ast.terms.*
 import rego4k.errors.RegoException
-import rego4k.types.FunctionType
+import rego4k.types.FunctionArg
 import rego4k.types.ObjectType
 import rego4k.types.SetType
 import rego4k.types.ArrayType
@@ -22,38 +22,35 @@ import kotlin.math.min
  */
 internal class TypeError(val error: RegoException, val nilType: Boolean)
 
-/** An argument or the result of a function in a type error: its [type], and its [name] if the builtin declares one. */
-internal class Param(val name: String?, val type: Type?) {
-    override fun toString() = named(sprint(type))
+/** [arg] as a type error shows it: its type, with its name before it if the builtin declares one. */
+private fun sprintArg(arg: FunctionArg) = named(arg, sprint(arg.type))
 
-    /** [text] with the name of the param before it. */
-    fun named(text: String) = if (name == null) text else "$name: $text"
+/** [text] with the name of [arg] before it. */
+private fun named(arg: FunctionArg, text: String) = if (arg.name == null) text else "${arg.name}: $text"
 
-    /** The param with its type elided, if it is too long (`elideType` in OPA). The name counts in the length. */
-    fun elided() = if (toString().codePointCount(0, toString().length) <= MAX_ELIDED_TYPE_WIDTH) toString() else named(sprintElided(type, 0))
+/** [arg] with its type elided, if it is too long (`elideType` in OPA). The name counts in the length. */
+private fun elided(arg: FunctionArg): String {
+    val text = sprintArg(arg)
+    return if (text.codePointCount(0, text.length) <= MAX_ELIDED_TYPE_WIDTH) text else named(arg, sprintElided(arg.type, 0))
 }
 
-/** The params of [f]: its args, and its result if [withResult] is true. */
-internal fun params(f: FunctionType, withResult: Boolean): List<Param> =
-    (f.args + if (withResult) listOf(f.result) else emptyList()).mapIndexed { i, t -> Param(f.names.getOrNull(i), t) }
-
 /** An error of the arguments of a call of [name]: the call has arguments of the types [have], and the function wants [want]. */
-internal fun argError(location: Location?, name: String, message: String, have: List<Type?>, want: List<Param>) =
+internal fun argError(location: Location?, name: String, message: String, have: List<Type?>, want: List<FunctionArg>) =
     TypeError(argException(location, name, message, have, want), have.any(::isNil))
 
 /** The exception of [argError]. */
-internal fun argException(location: Location?, name: String, message: String, have: List<Type?>, want: List<Param>) =
+internal fun argException(location: Location?, name: String, message: String, have: List<Type?>, want: List<FunctionArg>) =
     RegoException(RegoException.TYPE, "$name: $message", location, details(argLines(have, want)))
 
 /**
  * The lines of an argument error (`ArgErrDetail` in OPA). If a line is too long, OPA elides the parts of the types that
  * do not explain the error.
  */
-private fun argLines(have: List<Type?>, want: List<Param>): List<String> {
-    val lines = listOf("have: " + have.joinToString(", ", "(", ")", transform = ::sprint), "want: " + want.joinToString(", ", "(", ")"))
+private fun argLines(have: List<Type?>, want: List<FunctionArg>): List<String> {
+    val lines = listOf("have: " + have.joinToString(", ", "(", ")", transform = ::sprint), "want: " + want.joinToString(", ", "(", ")", transform = ::sprintArg))
     if (!tooWide(lines)) return lines
     val haveArgs = have.map(::elideType).toMutableList()
-    val wantArgs = want.map(Param::elided).toMutableList()
+    val wantArgs = want.map(::elided).toMutableList()
     for (i in 0 until min(have.size, want.size)) {
         val (h, w) = diffArg(have[i], want[i])
         haveArgs[i] = h
@@ -63,9 +60,9 @@ private fun argLines(have: List<Type?>, want: List<Param>): List<String> {
 }
 
 /** An argument and the type that the function wants, side by side. Only an argument that the function does not accept shows a difference. */
-private fun diffArg(have: Type?, want: Param): Pair<String, String> =
-    if (have != null && want.type != null && unifies(have, want.type)) elideType(have) to want.elided()
-    else sprintDiff(have, want.type).let { (h, w) -> h to want.named(w) }
+private fun diffArg(have: Type?, want: FunctionArg): Pair<String, String> =
+    if (have != null && want.type != null && unifies(have, want.type)) elideType(have) to elided(want)
+    else sprintDiff(have, want.type).let { (h, w) -> h to named(want, w) }
 
 /** The terms of an `=` do not unify (`UnificationErrDetail` in OPA). */
 internal fun matchError(location: Location?, left: Type?, right: Type?): TypeError {
