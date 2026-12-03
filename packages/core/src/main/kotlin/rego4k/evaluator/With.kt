@@ -38,7 +38,7 @@ import rego4k.parser.withs
  * x := count([1, 2]) with count as sum        # x = 3: FunctionOverride.Function("sum")
  * ```
  */
-internal suspend fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: Ctx, env: Env, body: ValueContinuation<Ctx>): Boolean {
+internal suspend fun Evaluation.applyWiths(withs: List<With>, i: Int, outer: Ctx, inner: Ctx, env: Env, body: ValueContinuation<Ctx>): Boolean {
     if (i == withs.size) return body(inner)
     val w = withs[i]
     val next = ValueContinuation<Ctx> { c -> applyWiths(withs, i + 1, outer, c, env, body) }
@@ -79,7 +79,7 @@ internal suspend fun Evaluator.applyWiths(withs: List<With>, i: Int, outer: Ctx,
  * with data.roles.bob as "admin"           # null: a part of data
  * ```
  */
-internal fun Evaluator.overriddenFunction(target: Ref): String? {
+internal fun Evaluation.overriddenFunction(target: Ref): String? {
     val head = (target.head as Var).name
     val path = target.path.map { (it as Scalar).value }
     return when {
@@ -90,7 +90,7 @@ internal fun Evaluator.overriddenFunction(target: Ref): String? {
 }
 
 /** Returns true if the rules at the data [path] are functions, for example `["example", "check"]` for `data.example.check`. */
-internal fun Evaluator.isFunctionPath(path: List<Value>): Boolean {
+internal fun Evaluation.isFunctionPath(path: List<Value>): Boolean {
     if (path.any { it !is Str }) return false
     val node = root.find(path.map { (it as Str).value }) ?: return false
     return node.hasFunctions
@@ -107,7 +107,7 @@ internal fun Evaluator.isFunctionPath(path: List<Value>): Boolean {
  * with count as 7                          # null
  * ```
  */
-internal fun Evaluator.functionReference(t: Term, env: Env): String? = when {
+internal fun Evaluation.functionReference(t: Term, env: Env): String? = when {
     t is Ref && t.headVar?.name == "data" && t.path.all { it is Scalar && it.value is Str } &&
         isFunctionPath(t.path.map { (it as Scalar).value }) -> refToName(t)
     t is Var && !env.isBound(t.name) && t.name in builtins -> t.name

@@ -3,7 +3,7 @@ package rego4k.evaluator.rules
 import rego4k.ast.terms.Scalar
 import rego4k.ast.terms.Term
 import rego4k.compiler.compiled.RuleNode
-import rego4k.evaluator.Evaluator
+import rego4k.evaluator.Evaluation
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.documents.baseDoc
 import rego4k.evaluator.documents.indexTerm
@@ -19,14 +19,14 @@ import rego4k.values.index
  * The rules of [node] that OPA's rule index keeps as candidates in [ctx], for a function call with [args] (null for
  * rules). Each candidate is a rule with its `else` branches that the index keeps (see [RuleIndexes]).
  */
-internal fun Evaluator.candidates(node: RuleNode, args: List<Value>?, ctx: Ctx): Lookup =
+internal fun Evaluation.candidates(node: RuleNode, args: List<Value>?, ctx: Ctx): Lookup =
     ruleIndexes.index(node).lookup { resolve(it, args, ctx) }
 
 /**
  * The value at [ref] in [ctx], for a function call with [args], as OPA's index reads it (`evalResolver.Resolve`). As
  * OPA's index does, it does not evaluate a lazy `with` value (see [indexTerm]).
  */
-private fun Evaluator.resolve(ref: IndexRef, args: List<Value>?, ctx: Ctx): Term? =
+private fun Evaluation.resolve(ref: IndexRef, args: List<Value>?, ctx: Ctx): Term? =
     if (ctx.lazyOverrides.any { it.root == ref.root && meets(it.path, ref.path) }) {
         indexTerm(ref.root, ref.path, ctx)
     } else {

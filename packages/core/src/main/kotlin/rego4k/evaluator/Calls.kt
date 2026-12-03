@@ -29,7 +29,7 @@ import rego4k.parser.body
  * data.example.f         # 2, for `f(x, y) := x + y` in `package example`
  * ```
  */
-internal fun Evaluator.arityOf(name: String): Int? = policy.functionArity(name) ?: builtins[name]?.arity
+internal fun Evaluation.arityOf(name: String): Int? = policy.functionArity(name) ?: builtins[name]?.arity
 
 /**
  * Evaluates the first [arity] args of [call] and calls the function with each combination of their values.
@@ -43,7 +43,7 @@ internal fun Evaluator.arityOf(name: String): Int? = policy.functionArity(name) 
  * print(1 / 0)         # true. With strict builtin errors, the query stops with "div: divide by zero".
  * ```
  */
-internal suspend fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+internal suspend fun Evaluation.evalCall(call: Call, arity: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val name = call.opName
     if (name == "print") return evalPrint(call, ctx, env, k)
     if (call.args.size <= arity) return evalList(call.args, ctx, env) { values -> invoke(name, values, call, ctx, null, k) }
@@ -54,7 +54,7 @@ internal suspend fun Evaluator.evalCall(call: Call, arity: Int, ctx: Ctx, env: E
 }
 
 /** Evaluates each value of each arg of the `print` [call], and gives `true` to [k]. See [evalCall]. */
-private suspend fun Evaluator.evalPrint(call: Call, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.evalPrint(call: Call, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     for (arg in call.args) evalTerm(arg, ctx, env) { true }
     return k(Bool.TRUE)
 }
@@ -72,7 +72,7 @@ private suspend fun Evaluator.evalPrint(call: Call, ctx: Ctx, env: Env, k: Value
  * count([1, 2])                         # callBuiltin
  * ```
  */
-internal suspend fun Evaluator.invoke(name: String, args: List<Value>, call: Call, ctx: Ctx, expected: Value?, k: ValueContinuation<Value>): Boolean {
+internal suspend fun Evaluation.invoke(name: String, args: List<Value>, call: Call, ctx: Ctx, expected: Value?, k: ValueContinuation<Value>): Boolean {
     when (val o = ctx.functionOverrides[name]) {
         is FunctionOverride.Constant -> return k(o.value)
         is FunctionOverride.Function -> if (o.name != name) {
@@ -106,7 +106,7 @@ internal suspend fun Evaluator.invoke(name: String, args: List<Value>, call: Cal
  * not strict. A panic in an OPA builtin stops the evaluation too. An undefined call is not safe here, because
  * `not deny` would then be true.
  */
-private suspend fun Evaluator.callBuiltin(name: String, args: List<Value>, call: Call, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.callBuiltin(name: String, args: List<Value>, call: Call, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
     val builtin = builtins[name] ?: throw RegoException(RegoException.TYPE, "undefined function $name", call.location)
     val results: List<Value> = try {
         ctx.query.builtinContext.location = call.location
@@ -171,7 +171,7 @@ private suspend fun giveEach(values: List<Value>, k: ValueContinuation<Value>): 
  * # limit("small"): the rule has no solution, so the result is the default, 10.
  * ```
  */
-internal suspend fun Evaluator.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, output: Value?, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
+internal suspend fun Evaluation.callUserFunction(path: List<String>, node: RuleNode, args: List<Value>, output: Value?, ctx: Ctx, k: ValueContinuation<Value>): Boolean {
     val evaluation: RuleEvaluation = node to args
     ctx.ruleValues[evaluation]?.let { return k(it) }
     return evaluateOnce(evaluation, ctx, { "function data.${path.joinToString(".")}" }) {
@@ -214,7 +214,7 @@ internal suspend fun Evaluator.callUserFunction(path: List<String>, node: RuleNo
  * the value of the [head] with the [output], if the call has one. Then it evaluates the [body], and calls [emit] with
  * each value of the head.
  */
-private suspend fun Evaluator.evalFunctionBranch(location: Location?, head: Head, body: Body, args: List<Value>, output: Value?, ctx: Ctx, emit: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.evalFunctionBranch(location: Location?, head: Head, body: Body, args: List<Value>, output: Value?, ctx: Ctx, emit: ValueContinuation<Value>): Boolean {
     val env = Env()
     val value = head.value ?: Scalar(Bool.TRUE)
     val evalBranch = Continuation { evalBodyNode(NodeKind.FUNCTION, location, body, ctx, env) { evalTerm(value, ctx, env, emit) } }

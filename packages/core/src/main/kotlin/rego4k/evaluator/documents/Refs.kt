@@ -4,7 +4,7 @@ import rego4k.ast.terms.*
 import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.values.*
-import rego4k.evaluator.Evaluator
+import rego4k.evaluator.Evaluation
 import rego4k.evaluator.ValueContinuation
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
@@ -32,7 +32,7 @@ import rego4k.trampolines.checkpoint
  * [1, 2][_]                  # 1, then 2: the head of the ref is a term
  * ```
  */
-internal suspend fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+internal suspend fun Evaluation.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val head = ref.head
     if (head is Var) {
         val bound = env[head.name]
@@ -44,9 +44,9 @@ internal suspend fun Evaluator.evalRef(ref: Ref, ctx: Ctx, env: Env, k: ValueCon
 
 /**
  * Evaluates a ref at [location] whose head is the unbound var [root]: `input` or `data`. If the context has lazy
- * `with` values of [root], the read meets them first (see [evalLazyRootRef]). Each value goes through [Evaluator.read].
+ * `with` values of [root], the read meets them first (see [evalLazyRootRef]). Each value goes through [Evaluation.read].
  */
-internal suspend fun Evaluator.evalRootRef(location: Location?, root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+internal suspend fun Evaluation.evalRootRef(location: Location?, root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val each = read(location, root, null, path, ctx, env, k)
     if (ctx.lazyOverrides.any { it.root == root }) return evalLazyRootRef(root, path, ctx, env, each)
     return readRootRef(root, path, ctx, env, each)
@@ -56,7 +56,7 @@ internal suspend fun Evaluator.evalRootRef(location: Location?, root: String, pa
  * Reads the [path] in the document [root] of [ctx], without its lazy `with` values. Any root other than `input` and
  * `data` is a bug of the compiler, because it orders each body so that a var is bound before a term reads it.
  */
-internal suspend fun Evaluator.readRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+internal suspend fun Evaluation.readRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     if (root == "data") return evalDataRef(path, this.root, emptyList(), 0, ctx, env, k)
     if (root != "input") throw RegoException(RegoException.INTERNAL, "var $root is unbound")
     val input = ctx.input ?: return true
@@ -73,7 +73,7 @@ internal suspend fun Evaluator.readRootRef(root: String, path: List<Term>, ctx: 
  * input.users["bob"]     # "bob" is not a pattern
  * ```
  */
-internal fun Evaluator.isPattern(t: Term, env: Env): Boolean = when (t) {
+internal fun Evaluation.isPattern(t: Term, env: Env): Boolean = when (t) {
     is Var -> !env.isBound(t.name) && t.name != "input" && t.name != "data"
     is ArrayTerm -> t.items.any { isPattern(it, env) }
     is ObjectTerm -> t.entries.any { isPattern(it.second, env) }
@@ -93,7 +93,7 @@ internal fun Evaluator.isPattern(t: Term, env: Env): Boolean = when (t) {
  * # k is called one time, with "a".
  * ```
  */
-internal suspend fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean {
+internal suspend fun Evaluation.walkPath(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean {
     var value = v
     var j = i
     while (j < path.size) {
@@ -112,7 +112,7 @@ internal suspend fun Evaluator.walkPath(v: Value, path: List<Term>, i: Int, ctx:
  * be a ref with such a key too: refs nested 10000 levels deep are a deep recursion, and so are the continuations of
  * their keys. Thus the function and its continuation do a [checkpoint].
  */
-private suspend fun Evaluator.walkEvaluatedKey(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean {
+private suspend fun Evaluation.walkEvaluatedKey(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean {
     checkpoint()
     return evalTerm(path[i], ctx, env) { key ->
         checkpoint()
@@ -122,7 +122,7 @@ private suspend fun Evaluator.walkEvaluatedKey(v: Value, path: List<Term>, i: In
 }
 
 /** The part of [walkPath] for the pattern at index [i] of [path]: the walk tries each key of [v]. */
-private suspend fun Evaluator.walkPattern(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean =
+private suspend fun Evaluation.walkPattern(v: Value, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>, dataKeys: Boolean): Boolean =
     forEachKeyValue(v) { key, child -> unifyValue(path[i], key, ctx, env) { walkPath(child, path, i + 1, ctx, env, k, dataKeys) } }
 
 /**
@@ -157,7 +157,7 @@ private suspend fun Evaluator.walkPattern(v: Value, path: List<Term>, i: Int, ct
  * # The rule tree has no node "users": it is only in the base data. Walk docValue(["users"]) with the key "1".
  * ```
  */
-internal suspend fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode?, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+internal suspend fun Evaluation.evalDataRef(path: List<Term>, node: RuleNode?, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     if (node != null && node.hasValueRules && !isOverridden(prefix, ctx)) return evalRules(path, node, prefix, i, ctx, env, k)
     if (i == path.size || isOverridden(prefix, ctx) || (node == null && ctx.dataOverrides.isEmpty())) return walkDocument(path, prefix, i, ctx, env, k)
     val p = path[i]
@@ -169,7 +169,7 @@ internal suspend fun Evaluator.evalDataRef(path: List<Term>, node: RuleNode?, pr
 private fun child(node: RuleNode?, key: Value): RuleNode? = (key as? Str)?.let { node?.children?.get(it.value) }
 
 /** Walks the whole document at [prefix] (see [docValue]) along [path] from index [i]. See [evalDataRef]. */
-private suspend fun Evaluator.walkDocument(path: List<Term>, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.walkDocument(path: List<Term>, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val v = docValue(prefix, ctx) ?: return true
     return walkPath(v, path, i, ctx, env, k, dataKeys = !isOverridden(prefix, ctx))
 }
@@ -178,7 +178,7 @@ private suspend fun Evaluator.walkDocument(path: List<Term>, prefix: List<Value>
  * The part of [evalDataRef] for the pattern at index [i] of [path]: it takes the keys of the base data first, and then
  * the keys of the child nodes that the base data does not have, in their order.
  */
-private suspend fun Evaluator.evalDataPattern(path: List<Term>, node: RuleNode?, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.evalDataPattern(path: List<Term>, node: RuleNode?, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val p = path[i]
     val base = baseDoc(prefix, ctx)
     val ruleKeys = node?.children.orEmpty().keys.map { Str(it) }.filter { base?.index(it) == null }.sorted()
@@ -204,7 +204,7 @@ private suspend fun Evaluator.evalDataPattern(path: List<Term>, node: RuleNode?,
  * data.example.roles[name]      # name is a pattern: all the rules are evaluated.
  * ```
  */
-private suspend fun Evaluator.evalRules(path: List<Term>, node: RuleNode, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.evalRules(path: List<Term>, node: RuleNode, prefix: List<Value>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     if (baseDoc(prefix, ctx) != null) return walkDocument(path, prefix, i, ctx, env, k)
     if (node.hasCompleteRules) return evalCompleteRules(node, prefix, ctx) { walkPath(it, path, i, ctx, env, k, false) }
     val p = path.getOrNull(i)

@@ -1,7 +1,7 @@
 package rego4k.evaluator.documents
 
 import rego4k.values.*
-import rego4k.evaluator.Evaluator
+import rego4k.evaluator.Evaluation
 import rego4k.evaluator.contexts.Ctx
 
 // The data document: the base data, the virtual documents of the rules, and the `with` overrides of data.
@@ -21,7 +21,7 @@ import rego4k.evaluator.contexts.Ctx
  * data.example with data.example.limit as 5  # {"allow": true, "limit": 5}: the override has priority
  * ```
  */
-internal suspend fun Evaluator.docValue(prefix: List<Value>, ctx: Ctx): Value? = ctx.docValues.getOrCompute(prefix) {
+internal suspend fun Evaluation.docValue(prefix: List<Value>, ctx: Ctx): Value? = ctx.docValues.getOrCompute(prefix) {
     withOverrides(prefix, ctx) {
         val node = if (prefix.all { it is Str }) root.find(prefix.map { (it as Str).value }) else null
         if (node != null) mergeBase(baseValue(prefix), virtualDoc(prefix, node, ctx)) else baseValue(prefix)
@@ -32,7 +32,7 @@ internal suspend fun Evaluator.docValue(prefix: List<Value>, ctx: Ctx): Value? =
  * The base data at [prefix] with the `with` overrides of data applied, without the rules. A ref enumerates its keys
  * before the keys of the rules.
  */
-internal fun Evaluator.baseDoc(prefix: List<Value>, ctx: Ctx): Value? = withOverrides(prefix, ctx) { baseValue(prefix) }
+internal fun Evaluation.baseDoc(prefix: List<Value>, ctx: Ctx): Value? = withOverrides(prefix, ctx) { baseValue(prefix) }
 
 /**
  * The value [doc] at [prefix] with the `with` overrides of data, as OPA reads them (`evalResolver.Resolve`):
@@ -47,14 +47,14 @@ internal fun Evaluator.baseDoc(prefix: List<Value>, ctx: Ctx): Value? = withOver
  * data with data.a as {"x": 1}                   # The value of data.a is the base data.a merged with {"x": 1}.
  * ```
  */
-private inline fun Evaluator.withOverrides(prefix: List<Value>, ctx: Ctx, doc: () -> Value?): Value? {
+private inline fun Evaluation.withOverrides(prefix: List<Value>, ctx: Ctx, doc: () -> Value?): Value? {
     if (ctx.dataOverrides.isEmpty()) return doc()
     val replacement = indexPath(ctx.dataOverrides.fold(null as Value?) { r, (path, value) -> setPath(r, path, value) }, prefix)
     return if (isOverridden(prefix, ctx)) replacement else mergeBase(replacement, doc())
 }
 
 /** The base data at [prefix], as the data store finds it (see [storeIndex]), or null if there is no base data there. */
-private fun Evaluator.baseValue(prefix: List<Value>): Value? {
+private fun Evaluation.baseValue(prefix: List<Value>): Value? {
     var base: Value? = baseData
     for (key in prefix) base = base?.let { storeIndex(it, key) }
     return base

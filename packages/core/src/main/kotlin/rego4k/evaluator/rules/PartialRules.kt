@@ -4,7 +4,7 @@ import rego4k.ast.RuleKind
 import rego4k.ast.terms.Scalar
 import rego4k.compiler.compiled.RuleNode
 import rego4k.evaluator.Continuation
-import rego4k.evaluator.Evaluator
+import rego4k.evaluator.Evaluation
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.contexts.RuleEvaluation
@@ -40,7 +40,7 @@ import rego4k.values.Value
  * data.example.roles.alice          # keys ["alice"]: only the first two rules match, and the value is {"alice": "admin"}
  * ```
  */
-internal suspend fun Evaluator.partialValue(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
+internal suspend fun Evaluation.partialValue(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
     val all: RuleEvaluation = node to emptyList()
     if (all in ctx.ruleValues) return ctx.ruleValues[all]!!
     val evaluation = node to keys
@@ -50,7 +50,7 @@ internal suspend fun Evaluator.partialValue(node: RuleNode, prefix: List<Value>,
 }
 
 /** Evaluates the partial rules of [node] for the [keys] of a ref, and builds their value. See [partialValue]. */
-private suspend fun Evaluator.evalPartialRules(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
+private suspend fun Evaluation.evalPartialRules(node: RuleNode, prefix: List<Value>, keys: List<Value?>, ctx: Ctx): Value {
     val rules = ruleIndexes.nodeRules(node)
     val builder = PartialDocBuilder(prefix, isSet = rules.all { it.rule.kind == RuleKind.MULTI && it.ref.isEmpty() })
     val candidates = candidates(node, null, ctx).candidates
@@ -90,7 +90,7 @@ private suspend fun Evaluator.evalPartialRules(node: RuleNode, prefix: List<Valu
  * # keys ["bob"]: u = "bob". This is the check of `"bob" in data.example.admins`.
  * ```
  */
-private suspend fun Evaluator.unifyKeys(r: NodeRule, keys: List<Value?>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+private suspend fun Evaluation.unifyKeys(r: NodeRule, keys: List<Value?>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (i == keys.size) return k()
     val term = when {
         i < r.ref.size -> r.ref[i]

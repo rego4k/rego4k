@@ -25,7 +25,7 @@ import rego4k.parser.body
  * y > x                 # evalBody(body, 2): if y > x, call evalBody(body, 3), which calls k
  * ```
  */
-internal suspend fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluation.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     checkpoint()
     if (i == body.size) return k()
     return evalExpr(body[i], ctx, env) { evalBody(body, i + 1, ctx, env, k) }
@@ -50,7 +50,7 @@ internal suspend fun Evaluator.evalBody(body: Body, i: Int, ctx: Ctx, env: Env, 
  * # If input.admin is true, the evaluator does not evaluate input.owner. Then it calls k one time.
  * ```
  */
-internal suspend fun Evaluator.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = when (val kind = e.kind) {
+internal suspend fun Evaluation.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Continuation): Boolean = when (val kind = e.kind) {
     is SomeDecl -> k()
     is SomeIn -> evalTerm(kind.collection, ctx, env) { collection ->
         forEachKeyValue(collection) { key, value -> unifyKeyValue(kind.key, kind.value, key, value, ctx, env, k) }
@@ -64,7 +64,7 @@ internal suspend fun Evaluator.evalExprKind(e: Expr, ctx: Ctx, env: Env, k: Cont
  * Evaluates `not`, a block, `and` or `or` ([kind]): each of them looks for one solution of its parts, and keeps no
  * bindings. If the check holds, calls [k] one time.
  */
-private suspend fun Evaluator.evalCheck(kind: ExprKind, ctx: Ctx, env: Env, k: Continuation): Boolean {
+private suspend fun Evaluation.evalCheck(kind: ExprKind, ctx: Ctx, env: Env, k: Continuation): Boolean {
     checkpoint()
     val holds = when (kind) {
         is Not -> !succeeds { kk -> evalExpr(kind.expr, ctx, env, kk) }
@@ -80,7 +80,7 @@ private suspend fun Evaluator.evalCheck(kind: ExprKind, ctx: Ctx, env: Env, k: C
  * Unifies the [keyTerm] (if there is one) with [key], and the [valueTerm] with [value]. Then calls [k].
  * `some` and `every` use it for the entries of the collection.
  */
-private suspend fun Evaluator.unifyKeyValue(keyTerm: Term?, valueTerm: Term, key: Value, value: Value, ctx: Ctx, env: Env, k: Continuation): Boolean =
+private suspend fun Evaluation.unifyKeyValue(keyTerm: Term?, valueTerm: Term, key: Value, value: Value, ctx: Ctx, env: Env, k: Continuation): Boolean =
     if (keyTerm != null) unifyValue(keyTerm, key, ctx, env) { unifyValue(valueTerm, value, ctx, env, k) }
     else unifyValue(valueTerm, value, ctx, env, k)
 
@@ -92,7 +92,7 @@ private suspend fun Evaluator.unifyKeyValue(keyTerm: Term?, valueTerm: Term, key
  * succeeds { kk -> evalBody(body, 0, ctx, env, kk) }   // Has the body a solution?
  * ```
  */
-internal inline fun Evaluator.succeeds(f: (Continuation) -> Boolean): Boolean {
+internal inline fun Evaluation.succeeds(f: (Continuation) -> Boolean): Boolean {
     var found = false
     f { found = true; false }
     return found
@@ -112,7 +112,7 @@ internal inline fun Evaluator.succeeds(f: (Continuation) -> Boolean): Boolean {
  * # The domain has no entries, so `every` succeeds.
  * ```
  */
-internal suspend fun Evaluator.evalEvery(every: Every, location: Location?, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluation.evalEvery(every: Every, location: Location?, ctx: Ctx, env: Env, k: Continuation): Boolean {
     return evalTerm(every.domain, ctx, env) { d ->
         val holds = (d is Arr || d is Obj || d is SetV) && forEachKeyValue(d) { key, value ->
             succeeds { kk -> unifyKeyValue(every.key, every.value, key, value, ctx, env) { evalBodyNode(NodeKind.EVERY, location, every.body, ctx, env, kk) } }
@@ -134,7 +134,7 @@ internal suspend fun Evaluator.evalEvery(every: Every, location: Location?, ctx:
  * 0                       # It succeeds: only `false` fails, and an undefined term gives no solution.
  * ```
  */
-internal suspend fun Evaluator.evalTermExpr(t: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluation.evalTermExpr(t: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (t is Call) {
         when (t.opName) {
             "eq", "assign" -> return unify(t.args[0], t.args[1], ctx, env, unified(t, env, k))

@@ -16,7 +16,7 @@ import rego4k.compiler.compiled.CompiledQuery
 import rego4k.compiler.compiled.RuleNode
 import rego4k.errors.RegoException
 import rego4k.evaluator.Continuation
-import rego4k.evaluator.Evaluator
+import rego4k.evaluator.Evaluation
 import rego4k.evaluator.QueryResult
 import rego4k.evaluator.ValueContinuation
 import rego4k.evaluator.applyWiths
@@ -34,17 +34,17 @@ import java.util.Collections
 import java.util.IdentityHashMap
 
 /**
- * An [Evaluator] that gives each step of the evaluation to a [tracer]. It overrides the steps that [Evaluator] opens
- * for the trace. `Rego` makes it only for a query with a tracer. A traced step runs in a function of its own, so that
+ * An [Evaluation] that gives each step of the evaluation to a [tracer]. It overrides the steps that [Evaluation] opens
+ * for the trace. `RegoEvaluator` makes it only for a query with a tracer. A traced step runs in a function of its own, so that
  * the functions of the evaluator keep their tail calls (see "Deep evaluations" in `HANDOFF.md`).
  */
-internal class TracingEvaluator(
+internal class TracingEvaluation(
     policy: CompiledPolicy,
     builtins: Builtins,
     baseData: Value,
     ruleIndexes: RuleIndexes,
     tracer: Tracer,
-) : Evaluator(policy, builtins, baseData, ruleIndexes) {
+) : Evaluation(policy, builtins, baseData, ruleIndexes) {
     private val tracing = Tracing(tracer)
 
     /** Evaluates [query], and gives the error that stops the evaluation as a [TraceEvent.Error]. */

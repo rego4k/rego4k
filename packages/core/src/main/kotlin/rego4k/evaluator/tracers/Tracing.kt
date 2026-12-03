@@ -9,7 +9,7 @@ import rego4k.evaluator.contexts.Env
 import rego4k.values.Value
 
 /**
- * The [tracer] of one evaluation, and the [depth] of the steps. Only a [TracingEvaluator] has a [Tracing]. Thus an
+ * The [tracer] of one evaluation, and the [depth] of the steps. Only a [TracingEvaluation] has a [Tracing]. Thus an
  * evaluation without a tracer does no work for the trace.
  *
  * The depth follows the ports of the nodes (see [Op]): [Op.ENTER] and [Op.REDO] go into a node, and [Op.EXIT] and

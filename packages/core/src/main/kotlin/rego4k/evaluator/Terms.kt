@@ -36,7 +36,7 @@ import rego4k.ast.traversals.walk
  *
  * The body of a comprehension uses the [Env] of the term. Thus it sees the vars of the body around it.
  */
-internal suspend fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean = when (t) {
+internal suspend fun Evaluation.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean = when (t) {
     is Scalar -> k(t.value)
     is Var -> {
         val v = env[t.name]
@@ -64,7 +64,7 @@ internal suspend fun Evaluator.evalTerm(t: Term, ctx: Ctx, env: Env, k: ValueCon
  * Evaluates the [head] of an array or set comprehension at [location] for each solution of its [body], and calls [k] with
  * all the values.
  */
-private suspend fun Evaluator.evalCollection(location: Location?, head: Term, body: Body, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
+private suspend fun Evaluation.evalCollection(location: Location?, head: Term, body: Body, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
     val out = ArrayList<Value>()
     evalBodyNode(NodeKind.COMPREHENSION, location, body, ctx, env) { evalTerm(head, ctx, env) { out += it; true } }
     return k(out)
@@ -74,7 +74,7 @@ private suspend fun Evaluator.evalCollection(location: Location?, head: Term, bo
  * Evaluates a template string: its text with the text of each placeholder (see [placeholderText]). As in OPA, the
  * placeholders are the args of a call: the evaluation continues at the first value of the rules of a placeholder.
  */
-private suspend fun Evaluator.evalTemplateString(t: TemplateString, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.evalTemplateString(t: TemplateString, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val placeholders = t.parts.filterIsInstance<Term>()
     return evalList(placeholders, ctx, env) { values ->
         val texts = placeholders.zip(values) { part, value -> placeholderText(part, value) }.iterator()
@@ -90,7 +90,7 @@ private suspend fun Evaluator.evalTemplateString(t: TemplateString, ctx: Ctx, en
  * {k: v | some v in [1, 2]; k := "a"}           # conflict: "a" gets 1 and 2
  * ```
  */
-private suspend fun Evaluator.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.evalObjectCompr(t: ObjectCompr, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val out = LinkedHashMap<Value, Value>()
     evalBodyNode(NodeKind.COMPREHENSION, t.location, t.body, ctx, env) {
         evalTerm(t.key, ctx, env) { key ->
@@ -143,7 +143,7 @@ private fun placeholderText(part: Term, value: Value): Str {
  * # 2. Evaluate x with each binding. The lists are [0, 0] and [1, 5]. Only [0, 0] is equal.
  * ```
  */
-internal suspend fun Evaluator.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
+internal suspend fun Evaluation.evalList(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
     val known = ArrayList<Value>(terms.size)
     for (t in terms) known += knownValue(t, env) ?: groundValue(t) ?: return evalTerms(terms, ctx, env, k)
     return k(known)
@@ -193,7 +193,7 @@ private inline fun constantLevel(t: Term, env: Env?, value: (Term) -> Value?): V
 }
 
 /** The part of [evalList] for a list with a term that is not a constant or a bound var. */
-private suspend fun Evaluator.evalTerms(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
+private suspend fun Evaluation.evalTerms(terms: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<List<Value>>): Boolean {
     val values = arrayOfNulls<Value>(terms.size)
     val evaluated = BooleanArray(terms.size)
     val hasCall = BooleanArray(terms.size) { hasNestedCall(terms[it]) }

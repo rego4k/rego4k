@@ -3,7 +3,7 @@ package rego4k.evaluator.documents
 import rego4k.ast.terms.*
 import rego4k.ast.traversals.compareTerms
 import rego4k.values.*
-import rego4k.evaluator.Evaluator
+import rego4k.evaluator.Evaluation
 import rego4k.evaluator.ValueContinuation
 import rego4k.evaluator.constantValue
 import rego4k.evaluator.evalTerm
@@ -29,7 +29,7 @@ import rego4k.errors.RegoException
  * [x | x := input.a with input as {"a": data.d}]              # [data.d]
  * ```
  */
-internal suspend fun Evaluator.evalLazyRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+internal suspend fun Evaluation.evalLazyRootRef(root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val keys = path.map { knownValue(it, env) }
     val met = ctx.lazyOverrides.filter { it.root == root && meets(it.path, keys) }
     val reached = met.firstOrNull { reaches(it.path, keys) }
@@ -56,7 +56,7 @@ private fun reaches(path: List<Value>, keys: List<Value?>) = keys.size >= path.s
  *
  * At the end of the path, the evaluator evaluates the part (see [lazyValue]).
  */
-private suspend fun Evaluator.walkLazy(lazy: LazyOverride, t: Term, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.walkLazy(lazy: LazyOverride, t: Term, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val constant = constantValue(t, lazy.env)
     if (constant != null) return walkPath(constant, path, i, ctx, env, k, false)
     if (i == path.size) {
@@ -72,7 +72,7 @@ private suspend fun Evaluator.walkLazy(lazy: LazyOverride, t: Term, path: List<T
  * The part of [walkLazy] for the pattern at index [i] of [path]: the walk tries each key of the part [t]. It evaluates
  * a key term that is not a constant. OPA does this when it unifies the pattern with the key term.
  */
-private suspend fun Evaluator.walkLazyPattern(lazy: LazyOverride, t: Term, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.walkLazyPattern(lazy: LazyOverride, t: Term, path: List<Term>, i: Int, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     val children = when (t) {
         is ObjectTerm -> t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }
         is SetTerm -> t.items.sortedWith(::compareTerms).map { it to it }
@@ -98,7 +98,7 @@ private suspend fun Evaluator.walkLazyPattern(lazy: LazyOverride, t: Term, path:
  * [x | x := count(input) with input.a as data.d]  # [1], as in OPA
  * ```
  */
-private suspend fun Evaluator.readAbove(met: List<LazyOverride>, root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
+private suspend fun Evaluation.readAbove(met: List<LazyOverride>, root: String, path: List<Term>, ctx: Ctx, env: Env, k: ValueContinuation<Value>): Boolean {
     var input = ctx.input
     var dataOverrides = ctx.dataOverrides
     for (lazy in met) {
@@ -121,7 +121,7 @@ private suspend fun Evaluator.readAbove(met: List<LazyOverride>, root: String, p
  * [x | x := input.a with input.a as input.a]                # []. OPA overflows its stack.
  * ```
  */
-private suspend fun Evaluator.lazyValue(lazy: LazyOverride, t: Term, ctx: Ctx): Value? {
+private suspend fun Evaluation.lazyValue(lazy: LazyOverride, t: Term, ctx: Ctx): Value? {
     val constant = constantValue(t, lazy.env)
     if (constant != null) return constant
     return when (t) {
@@ -136,11 +136,11 @@ private suspend fun Evaluator.lazyValue(lazy: LazyOverride, t: Term, ctx: Ctx): 
 }
 
 /** The value of the part [t] of a collection in the value of [lazy], or null if it is undefined or has an error. See [lazyValue]. */
-private suspend fun Evaluator.partValue(lazy: LazyOverride, t: Term, ctx: Ctx): Value? =
+private suspend fun Evaluation.partValue(lazy: LazyOverride, t: Term, ctx: Ctx): Value? =
     try { lazyValue(lazy, t, ctx) } catch (e: RegoException) { null }
 
 /** The first value of the term [t] of [lazy] in [ctx], or null if it has none or if it is in its own evaluation. See [lazyValue]. */
-private suspend fun Evaluator.evaluate(lazy: LazyOverride, t: Term, ctx: Ctx): Value? {
+private suspend fun Evaluation.evaluate(lazy: LazyOverride, t: Term, ctx: Ctx): Value? {
     val part = lazy to t
     if (!ctx.query.lazyInProgress.add(part)) return null
     try {

@@ -738,8 +738,12 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     The compiler orders each nested body (a comprehension, an `every` body, a group) too. An unsafe var in a nested
     body, or a head var that the body does not bind, is an unsafe-var error.
 - `evaluator/`: A CPS evaluator over a mutable Env with undo. Its functions are suspend functions on a trampoline.
-  - `Evaluator.kt` holds the state and `query`. Its KDoc tells how the continuations work. The other files hold
-    the evaluation as extension functions on `Evaluator`, one file for each part. `documents/` holds the parts that
+  - `Evaluator.kt` holds the `Evaluator` interface, a part of `Rego`, and `QueryResult`. `Evaluator()` gives
+    `RegoEvaluator`, an object with no state: it makes an `Evaluation` (or a `TracingEvaluation`) for each query. The
+    tracer is an argument of `Evaluator.query`, so a traced evaluation is a matter of the evaluator, not of `Rego`.
+  - `Evaluation.kt` holds the state of one evaluation and `query`. Its KDoc tells how the continuations work. The other files hold
+    the evaluation as extension functions on `Evaluation`, one file for each part. The parts of an `Evaluation` are not
+    components: they share its state and the order of its steps, so a user replaces the whole `Evaluator`. `documents/` holds the parts that
     read documents, `rules/` holds the evaluation of rules, and `contexts/` holds the state of an evaluation:
     - `Bodies.kt`: bodies and expressions, `not`, `some ... in`, `every`, `and` and `or`.
     - `With.kt`: `with` modifiers.
@@ -1048,21 +1052,22 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
   - `LongInputsTest` runs these cases on a stack of 512 KB: a chain of 10000 rules from its start, 10000 rule reads in a
     rule body and in a query, a chain of 10000 functions, and chains of 10000 rules through `every`, comprehensions,
     partial sets and `not`. OPA 1.23.0 gives the same results.
-- **The tracer** (`evaluator/tracers/`): a `Tracer` gets each step as a `TraceEvent`. `TracingEvaluator` makes the
+- **The tracer** (`evaluator/tracers/`): a `Tracer` gets each step as a `TraceEvent`. `TracingEvaluation` makes the
   events. `Tracing` holds the tracer and the depth of one evaluation.
   - Events: the ports of the nodes (`Enter`, `Exit`, `Redo`, `Fail`, the box model of a Prolog debugger and of OPA's
     trace; as in OPA, only a node with no solution has a `Fail`), `Unify`, `Read` (with the exact path, and the value of a local var as its `base`), `RuleValue`,
     `RuleMember`, `Index` and `Error`. `Index` gives the rules and `else` branches that OPA's rule index keeps and the
-    ones that it skips, at each lookup of the index (`TracingEvaluator.traceIndex`). The nodes are the query, rule and function bodies, expressions, `not`, `with`, the body
+    ones that it skips, at each lookup of the index (`TracingEvaluation.traceIndex`). The nodes are the query, rule and function bodies, expressions, `not`, `with`, the body
     of `every` for each element, and comprehension bodies. `TracerTest` has golden traces (`tracers/traces/`).
-  - No checks without a tracer: the open members of `Evaluator` are the steps that a trace shows (`evalExpr`,
-    `evalBodyNode`, `unified`, `read`, `ruleIndex`, `functionIndex`, `ruleValue`, `ruleMember`). In `Evaluator` they
-    only evaluate, or do nothing. `TracingEvaluator` overrides them. `Rego` makes a `TracingEvaluator` only for a query
-    with a tracer. If the JVM did not load `TracingEvaluator`, the JIT compiler binds each call with no check of the
-    class (class hierarchy analysis), and inlines the empty members. `Rego` calls `query` on each class in its own
-    branch, so that the verifier does not load `TracingEvaluator`. A traced step runs in a function of its own, so
+  - No checks without a tracer: the open members of `Evaluation` are the steps that a trace shows (`evalExpr`,
+    `evalBodyNode`, `unified`, `read`, `ruleIndex`, `functionIndex`, `ruleValue`, `ruleMember`). In `Evaluation` they
+    only evaluate, or do nothing. `TracingEvaluation` overrides them. `RegoEvaluator` makes a `TracingEvaluation` only for a query
+    with a tracer. If the JVM did not load `TracingEvaluation`, the JIT compiler binds each call with no check of the
+    class (class hierarchy analysis), and inlines the empty members. `RegoEvaluator` calls `query` on each class in its own
+    branch, so that the verifier does not load `TracingEvaluation`. `Rego` calls the `Evaluator` interface one time for
+    each query, not in the steps. A traced step runs in a function of its own, so
     that the hot functions keep their tail calls (see "Deep evaluations").
-  - Before (until 2026-12-02), `Evaluator.tracing` was null without a tracer, and each hook examined it. A first A/B
+  - Before (until 2026-12-02), `Evaluator.tracing` (now `Evaluation`) was null without a tracer, and each hook examined it. A first A/B
     gave a cost of 3% (1.032 and 1.028; 757 cases, 2 passes, at a load of 2.2).
   - The A/Bs of 2026-12-02 after the change (HotSpot, each third case, 757 cases, 2 passes, two workers interleaved)
     could not resolve a cost of 1% to 3%. Other builds gave a load of 10 to 40, and 1 GB to 5 GB of free memory.

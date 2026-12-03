@@ -37,7 +37,7 @@ internal fun canEval(t: Term, env: Env): Boolean = evaluable(t, env::isBound) { 
  * {1 | data.p.r} = input.o                 # Evaluate input.o first. If it is an object, do not evaluate the comprehension.
  * ```
  */
-internal suspend fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluation.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
     if (isComprehension(a) && isDocumentRef(b) && canEval(b, env)) return evalTerm(b, ctx, env) { v -> unifyValue(a, v, ctx, env, k) }
     if (a is ArrayTerm && b is ArrayTerm && !(canEval(a, env) && canEval(b, env))) {
         if (a.items.size != b.items.size) return true
@@ -76,7 +76,7 @@ internal suspend fun Evaluator.unify(a: Term, b: Term, ctx: Ctx, env: Env, k: Co
  * # 3. Now y is bound. Unify (x, y): x = 1.
  * ```
  */
-internal suspend fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluation.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
     // Patterns nested 10000 levels deep, with vars on both sides, unify through this function at each level.
     checkpoint()
     val mark = env.mark()
@@ -112,7 +112,7 @@ internal suspend fun Evaluator.unifyPairs(pairs: List<Pair<Term, Term>>, ctx: Ct
 }
 
 /** The order of [unifyPairs], for the pairs that are not simple: each time, the first pair that has a side that can be evaluated. */
-private suspend fun Evaluator.unifyPairsInOrder(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
+private suspend fun Evaluation.unifyPairsInOrder(pairs: List<Pair<Term, Term>>, ctx: Ctx, env: Env, k: Continuation): Boolean {
     val idx = pairs.indexOfFirst { (x, y) -> canEval(x, env) || canEval(y, env) }.let { if (it < 0) 0 else it }
     val (x, y) = pairs[idx]
     return unify(x, y, ctx, env) { unifyPairs(pairs.filterIndexed { i, _ -> i != idx }, ctx, env, k) }
@@ -148,7 +148,7 @@ internal fun matchSimple(t: Term, v: Value, env: Env): Boolean = when (t) {
  * count(xs)       # Any other term: evaluate it, and compare each value with v.
  * ```
  */
-internal suspend fun Evaluator.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Continuation): Boolean = when (t) {
+internal suspend fun Evaluation.unifyValue(t: Term, v: Value, ctx: Ctx, env: Env, k: Continuation): Boolean = when (t) {
     is Var -> {
         val cur = env[t.name]
         when {
@@ -203,7 +203,7 @@ private suspend fun bindThen(name: String, v: Value, env: Env, k: Continuation):
  * call. Thus a long pattern does not use the stack: `[x0, x1, ..., x99999] = a` needs one call. Each other term (a ref,
  * a call or a collection) needs a nested call, because it can match in more than one way.
  */
-internal suspend fun Evaluator.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
+internal suspend fun Evaluation.unifyItems(terms: List<Term>, values: List<Value>, i: Int, ctx: Ctx, env: Env, k: Continuation): Boolean {
     checkpoint()
     val mark = env.mark()
     try {
