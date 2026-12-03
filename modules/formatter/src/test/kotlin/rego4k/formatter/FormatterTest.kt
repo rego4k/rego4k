@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import rego4k.errors.RegoException
+import rego4k.parser.grammar.MetadataBlocks
+import rego4k.parser.grammar.Parser
 
 /** The formatter on small modules. Each expected text is the output of `opa fmt` of OPA 1.23.0. */
 class FormatterTest {
@@ -63,6 +65,15 @@ class FormatterTest {
     @Test
     fun `a collection on more lines gets one element on each line, with its comment`() {
         assertEquals("package a\n\np := [\n\t1, # one\n\t2,\n]\n", Formatter.format("package a\np := [1, # one\n2]\n"))
+    }
+
+    @Test
+    fun `the options of a module tell if it needs ref heads, and give its keywords`() {
+        val parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS)
+        val v1 = moduleOptions(parser.parseModule("package a\np.q := 1\n", "a.rego"))
+        assertEquals(false to KEYWORDS_V1, v1.refHeads to v1.keywords)
+        val v2 = moduleOptions(parser.parseModule("package a\nimport rego.v2\np.q.r := 1\n", "a.rego"))
+        assertEquals(true to KEYWORDS_V1 + setOf("and", "or"), v2.refHeads to v2.keywords)
     }
 
     @Test

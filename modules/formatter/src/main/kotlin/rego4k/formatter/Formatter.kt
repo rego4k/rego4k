@@ -70,9 +70,14 @@ class FormatException(message: String) : RuntimeException(message)
  */
 @Rego4kVolatile class ModuleOptions(val refHeads: Boolean, val notBodies: Boolean, val keywords: Set<String>)
 
-private val KEYWORDS_V1 = setOf("not", "package", "import", "as", "default", "else", "with", "null", "true", "false", "some", "if", "contains", "in", "every")
+/** The keywords of Rego v1. `rego.v2` adds `and` and `or`, and an import of `future.keywords` adds its keyword. */
+@Rego4kVolatile val KEYWORDS_V1: Set<String> = setOf("not", "package", "import", "as", "default", "else", "with", "null", "true", "false", "some", "if", "contains", "in", "every")
 
-private fun moduleOptions(module: Module): ModuleOptions {
+/**
+ * The options of OPA's formatter for [module]: whether a rule needs a ref head, whether the module has `not` bodies, and
+ * the keywords of the module.
+ */
+@Rego4kVolatile fun moduleOptions(module: Module): ModuleOptions {
     val rules = module.rules.flatMap { generateSequence(it) { r -> (r as? Rule.Defined)?.elseRule } }
     val refHeads = rules.any { r ->
         val headLen = 1 + r.head.ref.path.size
