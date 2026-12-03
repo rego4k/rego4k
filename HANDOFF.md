@@ -664,13 +664,18 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     body without `if`, the name `contains`, and `p.q` without `contains`. A `RuleStatement` keeps them until the end of the parse.
     `annotations/Annotations.kt` finds the `# METADATA` blocks in the comments as OPA does. A block belongs to the first
     statement below its first row (`StatementBlocks.kt`), and its scope must fit that statement.
-- `compiler/`: The compiler. `Compiler.kt` compiles modules into a `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with
-  `CompiledRule`s), and queries into a `CompiledQuery`.
+- `compiler/`: The compiler. `Compiler.kt` has the `Compiler` interface and `RegoCompiler`, which compiles modules into a
+  `CompiledPolicy` (in `compiled/`) (a tree of `RuleNode`s with `CompiledRule`s), and queries into a `CompiledQuery`.
   - `Globals.kt` (the rules of the package and the imports), `Metadata.kt` (`rego.metadata.*`),
     `Paths.kt` (data paths of packages and heads), `QueryCaptures.kt` (the captures of OPA's `rego` package in a query),
     `DefinedRules.kt` (the rules that always give a value, as OPA's compiler sees them).
   - The compiler has stages in the order of the stages of OPA. A stage with an error stops the compile. Thus a program
-    with more than one error gets the errors of OPA. The KDoc of `Compiler` lists the stages.
+    with more than one error gets the errors of OPA. `stages/` has them: `PolicyCompile.compile` and
+    `QueryCompile.compile` are the lists of the stages, and each stage is a private function with its KDoc. The stages
+    share the state of one compile (for example `UniqueNames`), so a stage out of order is dangerous: thus they are private.
+    The change to stages (2026-12-03) kept the output: the dump of each compiled policy, query and error was byte for
+    byte the same on 25392 cases (3000 generated programs of seed 7 with their transformations, the mutated conformance
+    cases and the YAML cases of `rego4k-builtins-stdlib-impure`), with 1716 errors of modules and 577 errors of queries.
   - `checks/`: the static checks of OPA. Each check gives a list of errors.
     - `Errors.kt`: `CompileErrors` collects the errors of the stages. Some errors (for example "declared var x unused") do
       not stop the compile. OPA sorts the errors by location (file, row, then column), and then by their text. An error

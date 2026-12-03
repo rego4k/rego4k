@@ -35,7 +35,7 @@ class PackageDependenciesTest {
         "rego4k" to arrayOf("rego4k"),
         "caches" to arrayOf("rego4k.caches.."),
         "evaluator" to arrayOf("rego4k.evaluator.."),
-        "compiler" to arrayOf("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety..", "rego4k.compiler.checks..", "rego4k.compiler.typecheck.."),
+        "compiler" to arrayOf("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety..", "rego4k.compiler.checks..", "rego4k.compiler.typecheck..", "rego4k.compiler.stages.."),
         "compiled" to arrayOf("rego4k.compiler.compiled.."),
         "parser" to arrayOf("rego4k.parser.."),
         "builtins" to arrayOf("rego4k.builtins.."),

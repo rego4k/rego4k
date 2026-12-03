@@ -35,6 +35,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile` and `RegoFi
 │   ├── contexts            The context of an evaluation: bindings, caches, `with` overrides and the query state
 │   └── tracers             `Tracer` and `TraceEvent`: each step of an evaluation, as OPA's trace shows it
 ├── compiler                `Compiler`, the globals of each package, the metadata of rules and the query rewrite
+│   ├── stages              `PolicyCompile` and `QueryCompile`: the stages of a compile, in the order of OPA's stages
 │   ├── resolution          The resolution of names: a global becomes its ref, and a local gets a unique name
 │   ├── checks              OPA's compile checks: calls, local vars, recursion, rule conflicts and `with` targets
 │   │   └── safevars        OPA's safety check of vars, with the rewrites before it and the checks of `print`
