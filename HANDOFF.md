@@ -1215,17 +1215,23 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
   - The error text for division by zero is "divide by zero".
   - `round` rounds half away from zero.
 
-## Then
-1. The public API in `rego4k/Rego.kt`:
-   - `Rego(builtins: Builtins)`
-   - then `.compile(modules)`
-   - then `.query(q, input, data)`, which returns `List<Map<String, Value>>`
-   - and `RegoText.format`.
-2. A conformance JUnit dynamic-test harness. It converts YAML directly to Value and has an exclusion list.
-3. Core builtins: aggregates, strings, sets, objects, arrays, types, casts, json/base64/hex/url,
-   regex, glob, bits, units, walk, semver.
-4. Tests that show JSON pluggability with Jackson, Gson and Moshi. A test for a custom builtin.
-5. Candidates for parser4k upstream:
-   - `inOrder` with more than 8 parsers.
-   - Error messages that give the furthest failure position and the expected tokens.
-   - Parsers for a deep nesting that continue on a new thread (`Nesting`).
+## Backlog
+
+The work that is planned, in order. The README's "Ideas to specify" has the ideas that need a specification first.
+
+1. **The capabilities of OPA, as interfaces** (`modules/opa`). The interfaces follow OPA's APIs, because OPA is the
+   reference. `opa/command-line` implements each capability with the `opa` binary. `opa/server` implements the
+   capabilities that OPA's REST API has, and a command-line `Opa` can fill in the build of wasm. A third
+   implementation uses rego4k in the process. The tests run `opa/server` against `opa run --server` and against the
+   OPA-compatible routes of rego4k's server.
+2. **`opa test`**: a runner of the `test_` rules, with OPA's output, and a JUnit 5 bridge.
+3. **A command line that matches `opa`**: an uberjar with a `main` that has OPA's commands and flags for the
+   capabilities that rego4k shares with OPA (`eval`, `check`, `fmt`, `parse`, `test`, `build` of a Rego bundle).
+   It needs items 1 and 2.
+4. **Partial evaluation** (`opa eval --partial`, the `/v1/compile` API). With `input.user` set to `"alice"` and
+   `input.document` unknown, a policy that allows the owner or a public document gives
+   `input.document.owner == "alice"` or `input.document.public == true`. An application changes this into a database
+   query. This needs a second evaluator that carries the unknown values through each rule, builtin and `with`, with
+   OPA's output. Item 1 gives the reference: `opa/server` can call OPA's `/v1/compile`. Questions to answer first:
+   how to compare the output with OPA's on many policies (there is no conformance suite for it), which builtins can
+   take an unknown value, and how an application gives the unknown parts of the input.
