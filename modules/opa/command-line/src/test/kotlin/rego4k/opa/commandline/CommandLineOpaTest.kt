@@ -107,7 +107,8 @@ class CommandLineOpaTest {
 
     @Test
     fun `if opa fails, the exception has the error of opa`() {
-        val e = assertThrows<OpaException> { opa().buildWasm(sources, listOf("authz/nothing")) }
+        val opa = opa() // outside assertThrows, so that a missing binary skips the test
+        val e = assertThrows<OpaException> { opa.buildWasm(sources, listOf("authz/nothing")) }
         assertTrue(e.message!!.contains("entrypoint \"authz/nothing\" does not refer to a rule or policy decision"), e.message)
     }
 
