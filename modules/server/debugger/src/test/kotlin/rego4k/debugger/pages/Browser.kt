@@ -34,7 +34,13 @@ class Browser(storage: File) {
         }
     }
 
-    /** Loads the page at [url], and waits until the page and its scripts are loaded. It fails if the load fails. */
+    /**
+     * Loads the page at [url], and waits until the page and its scripts are loaded. It fails if the load fails.
+     *
+     * The load worker of JavaFX succeeds when the parser is at the end of the HTML (`document.readyState` is
+     * `interactive`). At that time, the browser has not run the module scripts. Thus the function also waits until
+     * `document.readyState` is `complete`, after the browser ran all the scripts of the page.
+     */
     fun load(url: String) {
         val loaded = CountDownLatch(1)
         var state: Worker.State? = null
@@ -47,6 +53,7 @@ class Browser(storage: File) {
         }
         check(loaded.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) { "the page $url did not load" }
         check(state == Worker.State.SUCCEEDED) { "the load of $url failed" }
+        waitUntil("document.readyState === 'complete'")
         // The errors of the scripts of the page, for [errors].
         eval("window.testErrors = []; window.addEventListener('error', (e) => testErrors.push(e.message))")
     }

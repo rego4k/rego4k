@@ -41,10 +41,15 @@ class BrowserTest {
         load("/")
     }
 
-    /** Loads the page at [path], and waits until Datastar runs it: it has bound the query field to its signal. */
+    /**
+     * Loads the page at [path], and waits until Datastar runs it. Datastar applies the attributes of the page in a
+     * timer after its script runs. Before that time, the page ignores the keys and the changes of the text. Thus the
+     * function adds a probe element with a `data-init` attribute, and waits until Datastar runs it.
+     */
     private fun load(path: String) {
         browser.load("http://localhost:${server.port()}$path")
-        browser.waitUntil("document.getElementById('query').value === 'data.app'")
+        browser.eval("const probe = document.createElement('div'); probe.id = 'datastar-probe'; probe.hidden = true; probe.setAttribute('data-init', \"el.dataset.started = 'true'\"); document.body.append(probe)")
+        browser.waitUntil("document.getElementById('datastar-probe').dataset.started === 'true'")
     }
 
     @AfterEach
