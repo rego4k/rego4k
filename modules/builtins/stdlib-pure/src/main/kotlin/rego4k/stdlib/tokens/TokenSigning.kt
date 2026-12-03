@@ -14,6 +14,7 @@ import rego4k.types.Type
 import rego4k.values.Str
 import rego4k.values.Value
 import java.util.Base64
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The builtins that sign a token: `io.jwt.encode_sign_raw` and `io.jwt.encode_sign`. [randomSignatures] tells if they
@@ -49,7 +50,7 @@ private val randomAlgorithms = setOf("PS256", "PS384", "PS512", "ES256", "ES384"
  * OPA's `commonBuiltinJWTEncodeSign`, with the checks in its order. If [randomSignatures] is false, an algorithm of
  * [randomAlgorithms] fails, because its signature is impure.
  */
-private fun encodeSign(headers: Str, payload: Str, jwk: Str, randomSignatures: Boolean): String {
+@Rego4kVolatile fun encodeSign(headers: Str, payload: Str, jwk: Str, randomSignatures: Boolean): String {
     val keys = try { Jwk.parse(jwk) } catch (e: Keys.KeyError) { throw BuiltinException(e.message!!) }
     val key = keys.firstOrNull() ?: throw BuiltinException("no keys found in JWK set")
     val alg = try { headerString(headers, "alg") } catch (e: HeaderError) { throw BuiltinException("missing or invalid 'alg' header: ${e.message}") }

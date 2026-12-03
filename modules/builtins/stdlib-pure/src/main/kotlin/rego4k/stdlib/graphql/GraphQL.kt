@@ -28,6 +28,7 @@ import rego4k.values.Bool
 import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The `graphql.*` builtins. They follow github.com/vektah/gqlparser/v2, which OPA uses: the parser, the AST objects,
@@ -53,7 +54,7 @@ object GraphQL {
     private fun input(text: String) = Source("", text, false)
 
     /** OPA validates the prelude and the schema document together, as gqlparser's `LoadSchema`. It wraps the error of the schema. */
-    private fun schemaOf(doc: SchemaDocument): Schema =
+    @Rego4kVolatile fun loadSchema(doc: SchemaDocument): Schema =
         try { validateSchemaDocument(prelude + doc) } catch (e: GraphQLException) { throw BuiltinException("Error in gqlparser SchemaDocument to Schema conversion: ${e.error}") }
 
     // As in OPA, the type errors count the operands from 0.
@@ -84,24 +85,24 @@ object GraphQL {
         Builtin.Pure("graphql.parse_query", Type.function("query" to ScalarType.STRING, result = "output" to Type.objectOf(Type.ANY, Type.ANY)), description = "Returns an AST object for a GraphQL query.") { args -> parsing { parseQuery(input(args.str(0))).toObject() } },
         Builtin.Pure("graphql.parse_schema", Type.function("schema" to ScalarType.STRING, result = "output" to Type.objectOf(Type.ANY, Type.ANY)), description = "Returns an AST object for a GraphQL schema.") { args -> parsing { parseSchema(input(args.str(0))).toObject() } },
         Builtin.Pure("graphql.schema_is_valid", Type.function("schema" to queryOrSchema, result = "output" to ScalarType.BOOLEAN), description = "Checks that the input is a valid GraphQL schema. The schema can be either a GraphQL string or an AST object from the other GraphQL builtin functions.") { args ->
-            Bool(succeeds { schemaOf(schemaArg(args[0])) })
+            Bool(succeeds { loadSchema(schemaArg(args[0])) })
         },
         Builtin.Pure("graphql.is_valid", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ScalarType.BOOLEAN), description = "Checks that a GraphQL query is valid against a given schema. The query and/or schema can be either GraphQL strings or AST objects from the other GraphQL builtin functions.") { args ->
-            Bool(succeeds { val query = queryArg(args[0]); validated(schemaOf(schemaArg(args[1])), query) })
+            Bool(succeeds { val query = queryArg(args[0]); validated(loadSchema(schemaArg(args[1])), query) })
         },
         Builtin.Pure("graphql.parse_and_verify", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null)), description = "Returns a boolean indicating success or failure alongside the parsed ASTs for a given GraphQL query and schema after validating the query against the schema. The query and/or schema can be either GraphQL strings or AST objects from the other GraphQL builtin functions.") { args ->
             try {
                 val query = queryArg(args[0])
                 val queryObject = query.toObject()
                 val schemaDoc = schemaArg(args[1])
-                validated(schemaOf(schemaDoc), query)
+                validated(loadSchema(schemaDoc), query)
                 Arr(listOf(Bool.TRUE, queryObject, schemaDoc.toObject()))
             } catch (_: BuiltinException) { Arr(listOf(Bool.FALSE, Obj.EMPTY, Obj.EMPTY)) }
         },
         Builtin.Pure("graphql.parse", Type.function("query" to queryOrSchema, "schema" to queryOrSchema, result = "output" to ArrayType(listOf(Type.objectOf(Type.ANY, Type.ANY), Type.objectOf(Type.ANY, Type.ANY)), null)), description = "Returns AST objects for a given GraphQL query and schema after validating the query against the schema. Returns undefined if errors were encountered during parsing or validation. The query and/or schema can be either GraphQL strings or AST objects from the other GraphQL builtin functions.") { args ->
             val query = queryArg(args[0])
             val schemaDoc = schemaArg(args[1])
-            val schema = schemaOf(schemaDoc)
+            val schema = loadSchema(schemaDoc)
             // OPA makes the AST object before the validation, which changes the nodes.
             val queryObject = query.toObject()
             validated(schema, query)

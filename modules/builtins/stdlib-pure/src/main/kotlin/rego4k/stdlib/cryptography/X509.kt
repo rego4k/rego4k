@@ -49,7 +49,7 @@ object X509 {
     }
 
     /** OPA's `extendedCert`: the JSON of Go's `x509.Certificate`, with the text of each URI in `URIStrings`. */
-    private fun certToValue(c: Certificate): Value =
+    @Rego4kVolatile fun certificateValue(c: Certificate): Value =
         c.value.with(Str("URIStrings"), if (c.extensions.uris.isEmpty()) Null else Arr(c.extensions.uris.map { it.string() }))
 
     private val invalid = Arr(listOf(Bool.FALSE, Arr.EMPTY))
@@ -60,7 +60,7 @@ object X509 {
      * The JWK of a private key, as `jwk.Import` of OPA's JWT library makes it for `crypto.x509.parse_rsa_private_key`.
      * The coordinates and the private value of an EC key have the size of the curve.
      */
-    private fun privateKeyJwk(key: PrivateKey): Obj = when (key) {
+    @Rego4kVolatile fun privateKeyJwk(key: PrivateKey): Obj = when (key) {
         is RSAPrivateCrtKey -> Obj.of(
             "kty" to Str("RSA"), "n" to Str(b64u(unsigned(key.modulus))), "e" to Str(b64u(unsigned(key.publicExponent))),
             "d" to Str(b64u(unsigned(key.privateExponent))), "p" to Str(b64u(unsigned(key.primeP))), "q" to Str(b64u(unsigned(key.primeQ))),
@@ -85,7 +85,7 @@ object X509 {
      * base64 text. OPA gives Go's error for a key block that is not valid. rego4k does not have these texts, so it
      * skips such a block.
      */
-    private fun privateKeysFromPem(pemData: String): List<PrivateKey> {
+    @Rego4kVolatile fun privateKeysFromPem(pemData: String): List<PrivateKey> {
         val pem = try { String(goStdDecode(pemData), Charsets.ISO_8859_1) } catch (e: BuiltinException) { pemData }
         return Keys.pemBlocks(pem).mapNotNull { b ->
             try {
@@ -114,7 +114,7 @@ object X509 {
         ) verify@{ clock, args ->
             val certs = try { parseCerts(args.str(0)) } catch (e: BuiltinException) { return@verify invalid }
             val chain = verifyCertificateChain(certs, VerifyOptions("", clock.now(), emptyList())) ?: return@verify invalid
-            Arr(listOf(Bool.TRUE, Arr(chain.map { certToValue(it) })))
+            Arr(listOf(Bool.TRUE, Arr(chain.map { certificateValue(it) })))
         },
         builtin("crypto.x509.parse_and_verify_certificates_with_options", Type.function("certs" to ScalarType.STRING, "options" to Type.objectOf(ScalarType.STRING, Type.ANY), result = "output" to ArrayType(listOf(ScalarType.BOOLEAN, Type.arrayOf(Type.objectOf(ScalarType.STRING, Type.ANY))), null)),
             "Returns one or more certificates from the given string containing PEM\n" +
@@ -140,7 +140,7 @@ object X509 {
                 "\n" +
                 "If the input is empty, the function will return null. The input string should be a list of one or more\n" +
                 "concatenated PEM blocks. The whole input of concatenated PEM blocks can optionally be Base64 encoded.",
-        ) { args -> Arr(parseCerts(args.str(0)).map { certToValue(it) }) },
+        ) { args -> Arr(parseCerts(args.str(0)).map { certificateValue(it) }) },
         Builtin.Pure("crypto.x509.parse_certificate_request", Type.function("csr" to ScalarType.STRING, result = "output" to Type.objectOf(ScalarType.STRING, Type.ANY)), description = "Returns a PKCS #10 certificate signing request from the given PEM-encoded PKCS#10 certificate signing request.") { args ->
             // As OPA, decode the input as base64, unless it starts with the PEM header of a certificate request.
             // The first PEM block in the bytes must be a certificate request. Without a PEM block, the bytes are DER.

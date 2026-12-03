@@ -49,7 +49,7 @@ import rego4k.optins.Rego4kVolatile
     }
 
     /** Go's `tls.X509KeyPair`. */
-    private fun x509KeyPair(certPem: String, keyPem: String): Obj {
+    @Rego4kVolatile fun x509KeyPair(certPem: String, keyPem: String): Obj {
         val blocks = Keys.pemBlocks(certPem)
         val certificates = blocks.filter { it.type == "CERTIFICATE" }
         if (certificates.isEmpty()) {
@@ -84,7 +84,7 @@ import rego4k.optins.Rego4kVolatile
      * Go's `tls.parsePrivateKey`: PKCS #8, then PKCS #1, then SEC 1. Go reads an X25519 key in PKCS #8, but it rejects
      * its type. If no form fits, the error has the error of PKCS #8.
      */
-    private fun parsePrivateKey(der: ByteArray): PrivateKey {
+    @Rego4kVolatile fun parsePrivateKey(der: ByteArray): PrivateKey {
         try { return Keys.parsePrivateKeyPkcs8(der) } catch (e: Keys.KeyError) { }
         val isX25519 = try { KeyFactory.getInstance("XDH").generatePrivate(PKCS8EncodedKeySpec(der)); true } catch (e: GeneralSecurityException) { false }
         if (isX25519) throw BuiltinException("tls: found unknown private key type in PKCS#8 wrapping")
