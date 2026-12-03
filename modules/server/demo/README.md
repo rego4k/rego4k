@@ -1,7 +1,7 @@
 # rego4k-server-demo
 
-A demo of the decision server. It runs the server with all its modules (OPA's REST API, the signed decisions and the
-debugger) and 5 bundles that show real uses of Rego. Pages in the browser list the policies, show the files and the
+A demo of the decision server. It runs the server with all its modules (OPA's REST API, the signed decisions, the
+debugger and the page of the OpenAPI descriptions) and 5 bundles that show real uses of Rego. Pages in the browser list the policies, show the files and the
 example inputs of each policy, ask the server for the decision of an example, and open the debugger with an example.
 
 The demo is an application, not a library. It has `published=false` in its `gradle.properties`, so it has no Maven
@@ -68,6 +68,7 @@ client of the debugger (`/debugger/datastar.js`):
 | `POST /policies/{name}/examples/{example}/decision` | Datastar: the decision and the signed decision of the example, from the decision server. |
 | `POST /policies/{name}/files/{path}` | Datastar: show the file with the path in the code view. The response replaces the element `files`. |
 | `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`DEBUGGER_FRAME`). |
+| `GET /openapi` | The OpenAPI descriptions of the server and of the debugger (`ApiDocs` of [`rego4k-server-docs`](../docs/README.md)), inside the navigation of the demo (`DOCS_FRAME`). The link **OpenAPI** of the navigation opens it. |
 | Each other path | The decision server, for example `/v1/data/...`, `/bundles/{name}/v1/signed/data/...` and `/openapi.json`. |
 
 The pages get the files of a bundle from `ServerCatalog`, the catalog that the debugger also uses. The page of a policy
@@ -84,4 +85,5 @@ Its root certificate is `root.pem` of the tests of `rego4k-signing-verifier`.
 
 `DemoTest` drives the pages with `DatastarWebDriver` of http4k: the list of the policies, the page of a policy, a click
 on an example, the debugger with an example (it steps to the result), the decision and the signed decision, and the
-decision of the policy with `http.send`, which the server does not sign.
+decision of the policy with `http.send`, which the server does not sign. It also opens the page of the OpenAPI
+descriptions from the navigation.

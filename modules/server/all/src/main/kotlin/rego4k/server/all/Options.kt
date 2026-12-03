@@ -7,7 +7,7 @@ import java.io.File
  * The command line of [main]:
  * `rego4k-server [--without=<module>]... [--key=<PEM> --chain=<PEM> --algorithm=<algorithm>] <bundle> <port> [<name>=<bundle> ...]`.
  * - [bundle] is the default bundle, and [bundles] are the other bundles by name: each a directory or a `.tar.gz` file.
- * - [without] names the modules that the server does not run: `policies`, `signing` or `debugger`.
+ * - [without] names the modules that the server does not run: `docs`, `policies`, `signing` or `debugger`.
  * - [signing] is the private key, the certificate chain and the algorithm of the signed decisions. The module
  *   `signing` needs them.
  */
@@ -22,8 +22,8 @@ class Options(
     class Signing(val key: File, val chain: File, val algorithm: String)
 
     companion object {
-        /** The modules of the server, in the order of the server. */
-        val MODULES = listOf("policies", "signing", "debugger")
+        /** The modules of the server, in the order of the server. `docs` is first, so that it can read the descriptions of the others. */
+        val MODULES = listOf("docs", "policies", "signing", "debugger")
 
         const val USAGE = "usage: rego4k-server [--without=<module>]... [--key=<private key PEM> --chain=<certificate chain PEM> " +
             "--algorithm=<algorithm>] <bundle> <port> [<name>=<bundle> ...]"

@@ -107,6 +107,17 @@ class DemoTest {
     }
 
     @Test
+    fun `the navigation opens the OpenAPI descriptions of the server and of the debugger`() {
+        driver.get("/")
+        driver.findElement(By.linkText("OpenAPI")).click()
+        assertEquals("OpenAPI - rego4k demo", driver.title)
+        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
+        assertEquals(listOf("/openapi.json", "/debugger/openapi.json"), driver.findElements(By.cssSelector(".json a")).map { it.text })
+        val operations = driver.findElements(By.cssSelector(".operations a")).map { it.text }
+        assertTrue(operations.containsAll(listOf("POST /v1/data/{path}", "POST /v1/signed/data/{path}", "POST /api/format"))) { operations.toString() }
+    }
+
+    @Test
     fun `the paths of OPA's API go to the decision server, and an unknown policy gives 404`() {
         val response = demo(Request(GET, "/v1/data/httpapi/authz/allow?input=%7B%22user%22%3A%22alice%22%2C%22method%22%3A%22GET%22%2C%22path%22%3A%22%2Freports%2Fq3%22%7D"))
         assertEquals(OK, response.status)

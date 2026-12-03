@@ -20,10 +20,11 @@ import kotlinx.html.unsafe
 import rego4k.debugger.components.DebuggerFrame
 import rego4k.debugger.components.sourceStyles
 import rego4k.optins.Rego4kVolatile
+import rego4k.server.docs.pages.DocsFrame
 import java.io.File
 
 // The layout of each page of the demo: the navigation at the top, and the content below it. The debugger has the same
-// navigation (see DEBUGGER_FRAME).
+// navigation (see DEBUGGER_FRAME), and so has the page of the OpenAPI descriptions (see DOCS_FRAME).
 
 /**
  * A page of the demo with the [title] and the [content]. The page has the Datastar client of the debugger, and the
@@ -56,6 +57,19 @@ val DEBUGGER_FRAME = DebuggerFrame { debugger ->
     }
 }
 
+/** The frame of the page of the OpenAPI descriptions: the navigation of the demo above the descriptions. */
+val DOCS_FRAME = DocsFrame { docs ->
+    lang = "en"
+    head {
+        common("OpenAPI")
+        docs.head(this)
+    }
+    body {
+        navigation()
+        main { docs.content(this) }
+    }
+}
+
 /** The parts of the `head` of each page: the character set, the [title] and the styles of the demo. */
 private fun HEAD.common(title: String) {
     meta(charset = "utf-8")
@@ -71,7 +85,7 @@ private fun FlowContent.navigation() {
         a("/", classes = "home") { +"rego4k demo" }
         a("/") { +"Policies" }
         a("/debugger/") { +"Debugger" }
-        a("/openapi.json") { +"OpenAPI" }
+        a("/openapi") { +"OpenAPI" }
     }
 }
 

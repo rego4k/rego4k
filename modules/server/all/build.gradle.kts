@@ -14,6 +14,7 @@ dependencies {
     api(project(":server-policies"))
     api(project(":server-signing"))
     api(project(":server-debugger"))
+    api(project(":server-docs"))
     implementation(project(":builtins-stdlib-pure"))
     implementation(project(":builtins-stdlib-provided"))
     implementation(project(":builtins-stdlib-impure"))

@@ -12,8 +12,9 @@ rego4k-server [--without=<module>]... [--key=<private key PEM> --chain=<certific
 
 Gradle runs `main` in the directory of the module, so give absolute paths.
 
-- The modules are `policies` (OPA's REST API), `signing` (the signed decisions) and `debugger` (the debugger below
-  `/debugger`). `--without=<module>` turns a module off. The option can occur more than one time.
+- The modules are `docs` (an HTML page of the OpenAPI descriptions at `/openapi`), `policies` (OPA's REST API),
+  `signing` (the signed decisions) and `debugger` (the debugger below `/debugger`). `--without=<module>` turns a module
+  off. The option can occur more than one time.
 - The module `signing` needs `--key`, `--chain` and `--algorithm`. Without them, give `--without=signing`.
 - A bundle is a directory or a `.tar.gz` file. The first bundle is the default bundle. Each `<name>=<bundle>` adds a
   bundle with the name.
@@ -34,7 +35,7 @@ command lines.
 
 ## Dependencies
 
-- [`rego4k-server-policies`](../policies/README.md), [`rego4k-server-signing`](../signing/README.md) and
-  [`rego4k-server-debugger`](../debugger/README.md) (`api`).
+- [`rego4k-server-policies`](../policies/README.md), [`rego4k-server-signing`](../signing/README.md),
+  [`rego4k-server-debugger`](../debugger/README.md) and [`rego4k-server-docs`](../docs/README.md) (`api`).
 - `rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-provided`, `rego4k-builtins-stdlib-impure` and
   `rego4k-builtins-yaml`, for the builtins of `main`.

@@ -16,6 +16,7 @@ import rego4k.provided.provided
 import rego4k.server.DecisionServer
 import rego4k.server.ServerModule
 import rego4k.server.debugger.DebuggerModule
+import rego4k.server.docs.ApiDocs
 import rego4k.server.opa.OpaApi
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.signing.SignedDecisions
@@ -29,8 +30,8 @@ import kotlin.system.exitProcess
 
 /**
  * Runs the decision server with all its modules on this computer, to try it. See [Options] for the command line.
- * - The modules are `policies` (OPA's REST API), `signing` (the signed decisions) and `debugger` (the debugger below
- *   `/debugger`). `--without=<module>` turns a module off.
+ * - The modules are `docs` (the page of the OpenAPI descriptions at `/openapi`), `policies` (OPA's REST API), `signing`
+ *   (the signed decisions) and `debugger` (the debugger below `/debugger`). `--without=<module>` turns a module off.
  * - The first bundle is the default bundle. The server reads each bundle again each 30 s. A bundle that fails keeps its policy.
  * - The builtins are OPA's: `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. The server does not sign an impure decision.
  * - One `Rego` with a `RegoCache` compiles all the bundles.
@@ -59,7 +60,9 @@ fun main(args: Array<String>) {
 
 /** The server of the [options], with the [bundles], and the principal [UNAUTHENTICATED] for each request. */
 fun server(options: Options, bundles: HostedBundles): DecisionServer {
+    val descriptions = listOf("/openapi.json") + if ("debugger" in options.without) emptyList() else listOf("/debugger/openapi.json")
     val modules = mapOf<String, () -> ServerModule>(
+        "docs" to { ApiDocs.module(descriptions) },
         "policies" to { OpaApi.module(bundles) },
         "signing" to { SignedDecisions.module(bundles, signingKey(options.signing!!)) },
         "debugger" to { DebuggerModule.module(bundles) },
