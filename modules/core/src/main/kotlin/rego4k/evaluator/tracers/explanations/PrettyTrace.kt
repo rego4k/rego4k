@@ -19,7 +19,13 @@ import rego4k.evaluator.tracers.TraceEvent
  */
 @Rego4kVolatile object PrettyTrace {
     /** The lines of the table of the [events]. */
-    fun lines(events: List<TraceEvent>): List<String> {
+    fun lines(events: List<TraceEvent>): List<String> = rows(events).map { (location, text) -> "$location $text" }
+
+    /**
+     * The cells of each row of the table of the [events]: the location, with spaces to the width of its column, and the
+     * event. `opa test` writes each cell in a separate write, so it needs the cells (see `rego4k-testing-core`).
+     */
+    fun rows(events: List<TraceEvent>): List<Pair<String, String>> {
         val depths = HashMap<Int, Int>()
         val files = FilePaths.aliases(events.mapNotNull { it.location })
         val rows = events.map { event ->
@@ -27,7 +33,7 @@ import rego4k.evaluator.tracers.TraceEvent
             location(event.location, files) to event.text(depth)
         }
         val width = (rows.maxOfOrNull { it.first.length } ?: 0) + COLUMN_PADDING
-        return rows.map { (location, text) -> location.padEnd(width) + " " + text }
+        return rows.map { (location, text) -> location.padEnd(width) to text }
     }
 
     /** The text of [location]: `query:<row>` in a query, or else the alias of the file and the row. */

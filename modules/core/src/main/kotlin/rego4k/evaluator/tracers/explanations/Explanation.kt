@@ -50,8 +50,9 @@ enum class Explanation(val text: String) {
  * The events of [trace] that [keep] selects, each after the last [Op.ENTER] or [Op.REDO] step of each query that
  * holds it, as OPA's `lineage.Filter`. A query is the query of the evaluation, a rule, the body of `not`, a
  * comprehension or the body of `every`. After each event that it keeps, the filter forgets the steps of the queries.
+ * `opa test -v` uses it to show the notes and the failures of a test.
  */
-private fun lineage(trace: List<TraceEvent>, keep: (TraceEvent) -> Boolean): List<TraceEvent> {
+fun lineage(trace: List<TraceEvent>, keep: (TraceEvent) -> Boolean): List<TraceEvent> {
     val result = ArrayList<TraceEvent>()
     var queries = HashMap<Int, TraceEvent>()
     for (event in trace) {

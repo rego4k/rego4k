@@ -4,7 +4,7 @@ The modules of the rego4k library. Each directory with a `build.gradle.kts` is o
 `rego4k-<path>`, with `-` between the parts of its path. The exception is [`server/demo`](server/demo/README.md):
 it has `published=false` in its `gradle.properties`, because it is an application to try the server, not a library. The modules that check the library (the fuzz gate, the
 benchmark, mutation testing) are in `verification/`, not here. The directories [`builtins`](builtins/README.md),
-[`bundles`](bundles/README.md), [`opa`](opa/README.md), [`signing`](signing/README.md) and [`server`](server/README.md) are groups of
+[`bundles`](bundles/README.md), [`opa`](opa/README.md), [`signing`](signing/README.md), [`server`](server/README.md) and [`testing`](testing/README.md) are groups of
 modules. Their READMEs tell why the modules of the group are separate. The module [`bom`](bom/README.md) is a Maven
 BOM. It has no code, and it names the version of each module.
 
@@ -212,6 +212,24 @@ rego4k.opa.server           `OpaServer`, `BundleActivation`, `PolicyApiActivatio
 [`opa/embedded`](opa/embedded/README.md): the `Toolchain` with rego4k in the process.
 ```text
 rego4k.opa.embedded         `Toolchain.embedded(rego)` and `EmbeddedToolchain`: evaluation, checking, formatting, parsing and bundle building
+```
+
+[`testing/core`](testing/core/README.md): run the Rego tests of policies, as `opa test` does.
+```text
+rego4k.testing              `TestRunner`, `TestResult`, `Outcome` and `TestCase`: the outcome of each test rule and each test case
+├── rules                   `TestRules`: the test rules of the modules, with the new names and the test cases of OPA's runner
+├── reports                 `PrettyReport`: the text of `opa test` and `opa test -v`, with Go's durations
+└── files                   `PolicyFiles`: the files of `opa test <path>` and of `opa test --bundle <path>`
+```
+
+[`testing/junit`](testing/junit/README.md): the Rego tests as JUnit 5 dynamic tests.
+```text
+rego4k.testing.junit        `RegoTests.junit`: a container for each package, and a dynamic test for each test rule
+```
+
+[`testing/command-line`](testing/command-line/README.md): `rego4k-test`, the command line of `opa test`.
+```text
+rego4k.testing.commandline  `main`, `TestOptions` and `TestCommand`: the flags, the text and the exit codes of `opa test`
 ```
 
 [`signing/utils`](signing/utils/README.md): the cryptography that bundle signing and decision signing share.
