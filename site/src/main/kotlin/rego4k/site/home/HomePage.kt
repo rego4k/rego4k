@@ -224,7 +224,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         div("start-grid") {
             ol("paths") {
                 path("Use the library in an existing application", listOf("rego4k-core", "rego4k-builtins-stdlib-pure"), "/guides/library/", "Read the guide for the library", primary = true) {
-                    +"If your service asks an OPA sidecar today, evaluate the same policies in its process. Convert the JSON of a request with "
+                    +"If your service is currently calling an OPA sidecar, evaluate the same policies in its process. Convert the JSON of a request with "
                     code { +"rego4k-http4k-json" }
                     +"."
                 }
