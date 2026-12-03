@@ -117,7 +117,7 @@ private fun FlowContent.snippet(text: String, path: String) {
     pre { +text.replace("SCRIPT", path) }
 }
 
-private const val LSP_README = "https://github.com/savagematt/rego4k/blob/main/modules/server/lsp/README.md"
+private const val LSP_README = "https://github.com/rego4k/rego4k/blob/main/modules/server/lsp/README.md"
 
 private val VSCODE_PACKAGE = """
     {

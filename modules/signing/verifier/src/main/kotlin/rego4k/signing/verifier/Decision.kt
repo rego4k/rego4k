@@ -28,7 +28,7 @@ import java.time.Instant
  * ```
  * {"_type": "https://in-toto.io/Statement/v1",
  *  "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
- *  "predicateType": "https://github.com/savagematt/rego4k/decision/v2",
+ *  "predicateType": "https://github.com/rego4k/rego4k/decision/v2",
  *  "predicate": {"entrypoint": "authz/allow", "output": true, "timestamp": "2026-12-01T10:00:00Z",
  *                "provided": {"time": "2026-12-01T10:00:00Z", "zoneData": "2026e"},
  *                "policy": {"sha256": "9a1c...", "bundle": "billing"}, "data": {"sha256": "44136..."},
@@ -76,7 +76,7 @@ data class Decision(
 
     companion object {
         /** The type of the predicate of a decision in an in-toto Statement. */
-        const val PREDICATE_TYPE = "https://github.com/savagematt/rego4k/decision/v2"
+        const val PREDICATE_TYPE = "https://github.com/rego4k/rego4k/decision/v2"
 
         /** The name of the subject of a decision: the input. */
         private const val INPUT = "input"

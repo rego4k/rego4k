@@ -14,7 +14,7 @@ val publication = publishing.publications.register<MavenPublication>("maven") {
     pom {
         name.set(artifactId)
         description.set(providers.fileContents(layout.projectDirectory.file("README.md")).asText.map(::readmeSummary))
-        url.set("https://github.com/savagematt/rego4k")
+        url.set("https://github.com/rego4k/rego4k")
         licenses {
             license {
                 name.set(providers.gradleProperty("licenceName"))
@@ -29,9 +29,9 @@ val publication = publishing.publications.register<MavenPublication>("maven") {
             }
         }
         scm {
-            url.set("https://github.com/savagematt/rego4k")
-            connection.set("scm:git:https://github.com/savagematt/rego4k.git")
-            developerConnection.set("scm:git:ssh://git@github.com/savagematt/rego4k.git")
+            url.set("https://github.com/rego4k/rego4k")
+            connection.set("scm:git:https://github.com/rego4k/rego4k.git")
+            developerConnection.set("scm:git:ssh://git@github.com/rego4k/rego4k.git")
         }
     }
 }

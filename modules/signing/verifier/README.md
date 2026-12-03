@@ -44,7 +44,7 @@ statement is the input. The predicate is the decision:
 {
   "_type": "https://in-toto.io/Statement/v1",
   "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
-  "predicateType": "https://github.com/savagematt/rego4k/decision/v2",
+  "predicateType": "https://github.com/rego4k/rego4k/decision/v2",
   "predicate": {
     "entrypoint": "authz/allow",
     "output": true,
@@ -98,7 +98,7 @@ We do not add a digest of the provided values to the subject or to the predicate
 
 The predicate type ends with the version of the format. Version 2 added `provided`. A verifier of version 2 rejects a
 statement of version 1, and a verifier of version 1 rejects a statement of version 2. In each case, the message is
-`the predicate type is not https://github.com/savagematt/rego4k/decision/v<n>`. rego4k has no release yet, so this
+`the predicate type is not https://github.com/rego4k/rego4k/decision/v<n>`. rego4k has no release yet, so this
 verifier does not read version 1.
 
 The name of the bundle in `policy` came after version 2, with no new version. It is optional, and a verifier that does
@@ -168,7 +168,7 @@ in files (`CosignTest` in `rego4k-signing-signer`):
 cosign verify-blob-attestation --certificate leaf.pem --certificate-chain intermediate-and-root.pem \
   --certificate-identity https://decisions.example.com --certificate-oidc-issuer-regexp '.*' \
   --insecure-ignore-sct=true --insecure-ignore-tlog=true \
-  --signature decision.json --type https://github.com/savagematt/rego4k/decision/v2 input.json
+  --signature decision.json --type https://github.com/rego4k/rego4k/decision/v2 input.json
 ```
 
 cosign needs a chain that ends with the root. `Trust.Authorities` can also trust an intermediate.
@@ -192,7 +192,7 @@ cosign v2 verifies a signed decision with a key (`CosignTest` in `rego4k-signing
 
 ```sh
 cosign verify-blob-attestation --key public_key.pem --signature decision.json \
-  --type https://github.com/savagematt/rego4k/decision/v2 --insecure-ignore-tlog=true input.json
+  --type https://github.com/rego4k/rego4k/decision/v2 --insecure-ignore-tlog=true input.json
 ```
 
 `input.json` must hold the canonical JSON form of the input, because cosign compares its SHA-256 with the subject.
