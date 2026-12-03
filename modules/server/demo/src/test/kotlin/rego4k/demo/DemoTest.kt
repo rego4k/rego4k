@@ -82,6 +82,8 @@ class DemoTest {
         driver.findElement(By.id("open-debugger")).click()
         assertEquals("Debugger - rego4k demo", driver.title)
         assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI", "LSP"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
+        assertTrue(driver.findElement(By.cssSelector("link[rel=icon]")).getAttribute("href")!!.startsWith("data:image/svg+xml;base64,"))
+        assertEquals(1, driver.findElements(By.cssSelector("#navigation .home svg")).size)
         val files = driver.findElements(By.cssSelector("#explorer li.file")).map { it.text }
         assertTrue(files.containsAll(listOf("filter.rego", "data.json", "auditor.input.json"))) { files.toString() }
         assertEquals("decision := data.documents.filter.visible", text("query"))

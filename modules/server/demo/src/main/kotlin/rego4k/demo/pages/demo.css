@@ -3,10 +3,12 @@
    the element #debugger. Each page also has sources.css of the debugger before this file: its colours (for example
    var(--panel)) in a light and a dark theme, the token classes, the explorer, the code view, the editors and the IDE. */
 body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--text); background: var(--bg); }
-#navigation { display: flex; gap: 20px; align-items: baseline; padding: 10px 24px; background: #24292f; }
+#navigation { display: flex; gap: 20px; align-items: center; padding: 10px 24px; background: #24292f; }
 #navigation a { color: #d0d7de; text-decoration: none; }
 #navigation a:hover { color: #fff; }
 #navigation .home { color: #fff; font-weight: 600; margin-right: 12px; }
+#navigation .home { display: inline-flex; align-items: center; gap: 8px; }
+#navigation .home svg { width: 20px; height: 20px; flex: none; }
 
 /* A page that fills the window, as the debugger: the navigation, and the content in all the height below it. */
 body.window { display: flex; flex-direction: column; height: 100vh; }

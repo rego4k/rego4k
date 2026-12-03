@@ -9,6 +9,7 @@ import kotlinx.html.head
 import kotlinx.html.html
 import kotlinx.html.id
 import kotlinx.html.lang
+import kotlinx.html.link
 import kotlinx.html.main
 import kotlinx.html.meta
 import kotlinx.html.nav
@@ -22,6 +23,7 @@ import rego4k.debugger.components.sourceStyles
 import rego4k.optins.Rego4kVolatile
 import rego4k.server.docs.pages.DocsFrame
 import java.io.File
+import java.util.Base64
 
 // The layout of each page of the demo: the navigation at the top, and the content below it. The debugger has the same
 // navigation (see DEBUGGER_FRAME), and so has the page of the OpenAPI descriptions (see DOCS_FRAME).
@@ -78,6 +80,7 @@ private fun HEAD.common(title: String) {
     meta(charset = "utf-8")
     meta(name = "viewport", content = "width=device-width, initial-scale=1")
     title("$title - rego4k demo")
+    link(rel = "icon", type = "image/svg+xml", href = FAVICON)
     style { unsafe { +STYLESHEET } }
 }
 
@@ -85,13 +88,26 @@ private fun HEAD.common(title: String) {
 private fun FlowContent.navigation() {
     nav {
         id = "navigation"
-        a("/", classes = "home") { +"rego4k demo" }
+        a("/", classes = "home") {
+            unsafe { +MARK }
+            +"rego4k demo"
+        }
         a("/") { +"Policies" }
         a("/debugger/") { +"Debugger" }
         a("/openapi") { +"OpenAPI" }
         a("/lsp") { +"LSP" }
     }
 }
+
+/**
+ * The favicon of each page: the braces mark of rego4k, `favicon.svg` next to this file, as a data URL. It switches its
+ * colours with the colour scheme of the browser, because a tab can be light or dark.
+ */
+private val FAVICON = "data:image/svg+xml;base64," +
+    Base64.getEncoder().encodeToString(File("src/main/kotlin/rego4k/demo/pages/favicon.svg").readBytes())
+
+/** The braces mark in the navigation, `mark-dark.svg` next to this file. The navigation is always dark. */
+private val MARK = File("src/main/kotlin/rego4k/demo/pages/mark-dark.svg").readText().trim()
 
 /** The styles of the demo: `demo.css`, next to this file. Gradle runs the demo in the directory of the module. */
 private val STYLESHEET = File("src/main/kotlin/rego4k/demo/pages/demo.css").readText()
