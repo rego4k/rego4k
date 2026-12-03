@@ -7,7 +7,7 @@ cryptography with bundle signing. The modules of this directory hold these parts
 |---|---|---|
 | [`utils`](utils/README.md) | `rego4k-signing-utils` | The cryptography that bundle signing and decision signing share: the JWS, the 13 signature algorithms of OPA, the PEM keys and the canonical JSON form of a value. |
 | [`verifier`](verifier/README.md) | `rego4k-signing-verifier` | A system that receives signed decisions. It verifies the certificate chain and the signature, and reads the decision. It has no engine, bundles, builtins or http4k. |
-| [`signer`](signer/README.md) | `rego4k-signing-signer` | A system that decides. It evaluates a query of a bundle, signs the decision, and can evaluate the query again to reproduce a decision. |
+| [`signer`](signer/README.md) | `rego4k-signing-signer` | A system that decides. It evaluates a query of a bundle, signs the decision, and can evaluate the query again to reproduce a decision. An upstream system also uses it to sign the input that it sends. |
 
 ## The bounded context
 

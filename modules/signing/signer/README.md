@@ -11,6 +11,7 @@ evaluate the query again and compare the output.
 - `SigningKey` is the private `Key`, its key ID, and the certificate chain of its public key.
 - `Decision.reproduce` evaluates the query again at the timestamp of the decision, and compares the output.
 - `SignedDecision` holds a decision and the DSSE envelope that signs it.
+- `InputSigner` signs the input of an upstream system for a decision. See [Sign an input](#sign-an-input).
 
 ```kotlin
 val rego = Rego(Builtins.stdlib, clock = InstantSource.system())
@@ -43,6 +44,22 @@ decision has the name of the bundle with its hash. A server that hosts more than
 verifier knows which policy decided.
 
 The format of a signed decision is in the [README of `rego4k-signing-verifier`](../verifier/README.md).
+
+## Sign an input
+
+An upstream system can sign the input that it sends to a decision server. Then the decision server can prove that the
+upstream sent this input. `InputSigner` signs an input for one entrypoint, with the time of its clock and a new random
+id:
+
+```kotlin
+val key = SigningKey("billing-2026", Key(File("billing.key").readText(), SignatureAlgorithm.ES256), File("billing-chain.pem").readText())
+val envelope = InputSigner(key).sign(Query.Entrypoint("authz/allow"), input)
+val body = JsonWriter.write(Obj.of("input" to input, "signedInput" to JsonReader.parse(envelope)))
+// POST body to /v1/signed/data/authz/allow
+```
+
+The format of a signed input, and how to make one in another language or with cosign, are in the
+[README of `rego4k-signing-verifier`](../verifier/README.md#a-signed-input).
 
 ## Provided values and impure queries
 

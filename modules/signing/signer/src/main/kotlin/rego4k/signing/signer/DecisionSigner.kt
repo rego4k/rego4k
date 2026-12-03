@@ -5,10 +5,7 @@ import rego4k.bundles.Bundle
 import rego4k.signing.verifier.Principal
 import rego4k.signing.verifier.Query
 import rego4k.signing.verifier.bundles.BundleName
-import rego4k.signing.verifier.envelopes.Envelope
 import rego4k.signing.verifier.errors.DecisionException
-import rego4k.signing.verifier.statements.Statement
-import rego4k.signing.encodings.CanonicalJson
 import rego4k.values.Value
 
 /**
@@ -48,9 +45,6 @@ class DecisionSigner(
         if (pure && decision.calledImpureBuiltin) {
             throw DecisionException("the query called an impure builtin, and a pure signer does not sign its decision")
         }
-        val payload = CanonicalJson.write(decision.statement().toValue()).toByteArray()
-        val unsigned = Envelope(Statement.PAYLOAD_TYPE, payload, emptyList())
-        val envelope = Envelope(Statement.PAYLOAD_TYPE, payload, listOf(Envelope.Signature(signingKey.keyId, signingKey.key.sign(unsigned.pae()), signingKey.certificates)))
-        return SignedDecision(decision, envelope.json())
+        return SignedDecision(decision, signingKey.sign(decision.statement()))
     }
 }

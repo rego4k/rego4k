@@ -274,9 +274,9 @@ rego4k.signing.verifier     `Decision`, `DecisionVerifier`, `Trust`, `Key`, `Pri
 └── errors                  `DecisionException`
 ```
 
-[`signing/signer`](signing/signer/README.md): sign a decision, and reproduce it.
+[`signing/signer`](signing/signer/README.md): sign a decision or an input, and reproduce a decision.
 ```text
-rego4k.signing.signer       `DecisionSigner`, `SigningKey`, `SignedDecision` and `Decision.reproduce`
+rego4k.signing.signer       `DecisionSigner`, `InputSigner`, `SigningKey`, `SignedDecision` and `Decision.reproduce`
 ```
 
 [`server/core`](server/core/README.md): the base of the decision server: its modules, its bundles and the plumbing of the API.
