@@ -34,7 +34,9 @@ import rego4k.bundles.shaking.modules.shakenSource
  * - Each data file that has reachable data, with only the reachable data. If the file has only reachable data,
  *   its text does not change. If not, a JSON file keeps the original text of each reachable value (see [rego4k.bundles.shaking.datafiles.shakenJson]),
  *   and a YAML file gets the reachable data again, as YAML.
- * - The `.manifest` and each wasm module, with no change. rego4k cannot shake a wasm module.
+ * - The `.manifest`. If the bundle has no wasm modules, the manifest has no change.
+ * - If the bundle has wasm modules, the wasm modules and the `wasm` entries of the manifest that [wasm] gives. By default
+ *   ([WasmModules.DROP]), the shaken bundle has no wasm modules and no `wasm` entries. See [WasmModules].
  *
  * The shaken bundle does not depend on code or data that the [entrypoints] cannot reach. Thus a change to unreachable code
  * does not change the bytes of the shaken bundle, and its hash shows only changes to the behaviour of the [entrypoints].
@@ -55,7 +57,7 @@ import rego4k.bundles.shaking.modules.shakenSource
  * If a kept rule calls `rego.metadata.chain()`, the shaken bundle also keeps the package annotations that the chain
  * can include. See [chainPackageDeclarations].
  */
-fun Bundle.shake(rego: Rego, vararg entrypoints: String): ShakenBundle {
+fun Bundle.shake(rego: Rego, vararg entrypoints: String, wasm: WasmModules = WasmModules.DROP): ShakenBundle {
     val parsed = parse(rego)
     val reachability = Reachability(rego.compileModules(parsed.values.toList()).compiled.root)
     for (entrypoint in entrypoints) {
@@ -72,8 +74,9 @@ fun Bundle.shake(rego: Rego, vararg entrypoints: String): ShakenBundle {
         shakenSource(modules.getValue(name), module, kept[name].orEmpty(), keepPackage = name in packageDeclarations)?.let { name to it }
     }.toMap()
     val shakenDataFiles = dataFiles.mapValues { (name, files) -> files.mapNotNull { shakenDataFile(rego, name, it, reachability.dataPaths) } }.filterValues { it.isNotEmpty() }
-    val shaken = Bundle(shakenModules, shakenDataFiles, manifest, wasmModules).also { it.check(rego) }
-    return ShakenBundle(shaken, shakenBuiltins(rego, reachability.rules, shaken))
+    val shaken = Bundle(shakenModules, shakenDataFiles, manifest).also { it.check(rego) }
+    val withWasm = if (wasmModules.isEmpty()) shaken else wasm.addTo(shaken.withWasmOf(Bundle()), entrypoints.toList())
+    return ShakenBundle(withWasm, shakenBuiltins(rego, reachability.rules, shaken))
 }
 
 /**

@@ -3,6 +3,7 @@ package rego4k.bundles.files
 import rego4k.bundles.errors.BundleException
 import rego4k.bundles.gojson.GoStruct
 import rego4k.encodings.JsonReader
+import rego4k.encodings.JsonWriter
 import rego4k.values.*
 
 /**
@@ -69,6 +70,21 @@ value class Manifest(val text: String) {
         for ((entrypoint, _) in entries) checkEscapes(entrypoint)
     }
 
+    /** The `wasm` member of the manifest, or null if it has none. As in OPA, the key can have any case, for example `Wasm`. */
+    val wasm: Value? get() = value.entries.lastOrNull { isWasm(it.key) }?.value
+
+    /**
+     * The manifest with [wasm] as its `wasm` member. If [wasm] is null, the manifest has no `wasm` member.
+     * The function writes the JSON again, with the keys in order, as `JsonWriter` does:
+     * ```
+     * Manifest("""{"wasm": [], "revision": "r1"}""").withWasm(null).text  // {"revision":"r1"}
+     * ```
+     */
+    fun withWasm(wasm: Value?): Manifest {
+        val others = value.entries.filterNot { isWasm(it.key) }.map { it.key to it.value }
+        return Manifest(JsonWriter.write(Obj(others + listOfNotNull(wasm?.let { Str("wasm") to it }))).toString())
+    }
+
     /** The manifest as a JSON object. */
     val value: Obj get() = JsonReader.parseFirst(text) as? Obj ?: Obj.EMPTY
 
@@ -96,6 +112,9 @@ value class Manifest(val text: String) {
                 throw BundleException("failed to parse wasm module entrypoint '$entrypoint': invalid URL escape \"${name.substring(bad.range.first).take(3)}\"")
             }
         }
+
+        /** True if [key] selects the field `wasm` of OPA's struct. As in Go, the case of the key has no effect. */
+        private fun isWasm(key: Value) = (key as Str).value.equals("wasm", ignoreCase = true)
 
         private val BAD_ESCAPE = Regex("%(?![0-9A-Fa-f]{2})")
 
