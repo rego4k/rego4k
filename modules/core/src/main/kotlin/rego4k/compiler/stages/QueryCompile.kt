@@ -66,7 +66,7 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
      * The query with the vars that capture the values of its expressions (see [QueryCaptures]), if the compile [capture]s
      * them. A query for a partial evaluation has no captures, as in OPA's `rego` package.
      */
-    private fun captured(): QueryCaptures.Captured = if (capture) captures.captured(body) else QueryCaptures.Captured(body, null)
+    private fun captured(): QueryCaptures.Captured = if (capture) captures.captured(body) else QueryCaptures.Captured(body, emptyList())
 
     /** Examines the parts of template strings, then the arguments of `print`, in the [expanded] query. */
     private fun checkRewrites(expanded: Body) {
