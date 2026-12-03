@@ -26,7 +26,7 @@ dependencies {
 // The tests of this module run the fuzz gate, which needs the opa binary. `check` must not need it. Thus only `pitest` runs them.
 tasks.test { enabled = false }
 
-val libs = versionCatalogs.named("libs")
+val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 val opaVersion = providers.gradleProperty("opaVersion").get()
 pitest {
     pitestVersion.set(libs.findVersion("pitest").get().requiredVersion)

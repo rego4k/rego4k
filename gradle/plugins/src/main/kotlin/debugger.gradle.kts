@@ -37,7 +37,7 @@ val javafxPlatform = System.getProperty("os.name").lowercase().let { os ->
         else -> if (arm) "linux-aarch64" else "linux"
     }
 }
-val libs = versionCatalogs.named("libs")
+val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 dependencies {
     for (module in listOf("javafx-base", "javafx-graphics", "javafx-controls", "javafx-media", "javafx-web")) {
         "testImplementation"(variantOf(libs.findLibrary(module).get()) { classifier(javafxPlatform) })

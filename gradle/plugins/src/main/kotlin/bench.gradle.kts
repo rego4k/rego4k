@@ -10,7 +10,7 @@ import rego4k.gradle.bench.Worker
 plugins { id("library") }
 
 val opaVersion = providers.gradleProperty("opaVersion").get()
-val graalVersion = versionCatalogs.named("libs").findVersion("graal").get().requiredVersion
+val graalVersion = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion("graal").get().requiredVersion
 val opaTestsDir = layout.buildDirectory.dir("opa-tests/$opaVersion") // `fetchOpaTests` (in `library.gradle.kts`) downloads these files.
 val fetchOpaTests = tasks.named("fetchOpaTests")
 val benchToolsDir = rootProject.layout.projectDirectory.dir(".bench-tools")
