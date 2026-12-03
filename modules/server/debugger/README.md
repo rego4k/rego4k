@@ -4,7 +4,9 @@ A debugger for Rego policies, in the browser. You write or open a policy, give i
 evaluation as you step through Kotlin in an IDE. At each step you see the line in the source, the bindings of the
 vars, the part of the input that the step reads, and the output document as the rules make it.
 
-![The debugger at a breakpoint on line 12. The Input panel shows the part of the input that `item.price` reads.](screenshot.png)
+![The debugger of the demo at a breakpoint on line 12 of `approval.rego`. The Input panel marks the part of the input that the line reads.](https://rego4k.dev/images/debugger.png)
+
+The task `screenshots` of the [demo](../../../demo/README.md) takes this screenshot with Playwright on each build of the site.
 
 ## Try it
 
@@ -294,7 +296,7 @@ to approve it.
   memory, with a file that changed since the page read it and a read-only bundle.
 - `BrowserTest` loads the page below `/debugger/` in a real headless browser: WebKit of JavaFX on Monocle. It tests what
   the driver cannot: the ES modules, the streamed responses, the keys and the colours at each key. It writes
-  `build/screenshots/debugger.png`, the source of `screenshot.png`.
+  `build/screenshots/debugger.png`, a screenshot of the example of the debugger.
 - `Browser`, in the test fixtures, is that headless browser. The tests of the demo and of the site use it too. Its
   `layoutFailures` finds a page that scrolls sideways, an element past the right edge and an image that does not load.
 - `ColoursTest` and `OpaColoursTest` test the colours of Rego and JSON.

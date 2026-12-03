@@ -4,6 +4,8 @@
 // except the examples of the guides: they are parts of the programs in `site/examples`, and its tests run them.
 // The site is not a library, so the build does not publish it.
 
+import rego4k.gradle.arguments.DirectoryArgument
+
 plugins { id("library") }
 
 /**
@@ -18,21 +20,25 @@ val sources = mapOf(
     "guideExamples" to "../examples/src",
 )
 
+// The screenshots of the site: the task `screenshots` of the demo takes them with Playwright on each build.
+val screenshots = configurations.dependencyScope("screenshots")
+val screenshotFiles = configurations.resolvable("screenshotFiles") { extendsFrom(screenshots.get()) }
+dependencies { screenshots(project(path = ":demo", configuration = "screenshots")) }
+
 val site = layout.buildDirectory.dir("site")
 tasks.register<JavaExec>("site") {
-    description = "Writes the website to build/site"
+    description = "Writes the website to build/site, with the screenshots of the demo"
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("rego4k.site.MainKt")
     args(site.get().asFile.absolutePath)
+    jvmArgumentProviders.add(DirectoryArgument("rego4k.site.screenshots", layout.dir(screenshotFiles.map { it.singleFile })))
     sources.forEach { (name, dir) -> inputs.dir(dir).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE) }
-    inputs.file("../../modules/server/debugger/screenshot.png").withPropertyName("screenshot").withPathSensitivity(PathSensitivity.NONE)
     outputs.dir(site)
 }
 
 // The tests build the site from the same files as the task `site`. The examples of the tests are sources of the tests already.
 tasks.test {
     sources.filterKeys { it != "examples" }.forEach { (name, dir) -> inputs.dir(dir).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE) }
-    inputs.file("../../modules/server/debugger/screenshot.png").withPropertyName("screenshot").withPathSensitivity(PathSensitivity.NONE)
 }
 
 // The checks of each page in a headless browser (`BrowserTest`), with a screenshot of each page, width and colour scheme

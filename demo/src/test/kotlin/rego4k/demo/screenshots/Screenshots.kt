@@ -1,0 +1,86 @@
+package rego4k.demo.screenshots
+
+import com.microsoft.playwright.Browser
+import com.microsoft.playwright.Locator
+import com.microsoft.playwright.Page
+import com.microsoft.playwright.Playwright
+import com.microsoft.playwright.PlaywrightException
+import com.sun.net.httpserver.HttpServer
+import org.http4k.server.HttpExchangeHandler
+import rego4k.demo.Demo
+import rego4k.demo.files.DemoFiles
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.URLEncoder
+
+/**
+ * Takes the screenshots of the website (https://rego4k.dev) from the demo, with Playwright and Chromium. The task
+ * `screenshots` runs it with two arguments: the directory of the images, and `true` if the screenshots are required.
+ *
+ * Each build takes the screenshots again, so they show the debugger as it is. The website copies them from the
+ * directory. If Chromium is not installed and the screenshots are not required, the program prints why, and takes no
+ * screenshot. The workflow `site` installs Chromium (task `installChromium`) and requires them.
+ */
+fun main(args: Array<String>) {
+    val output = File(args[0]).apply { deleteRecursively(); mkdirs() }
+    val required = args.getOrNull(1).toBoolean()
+    val playwright = try {
+        Playwright.create()
+    } catch (e: RuntimeException) {
+        skip(e, required)
+        return
+    }
+    playwright.use {
+        val browser = try {
+            playwright.chromium().launch()
+        } catch (e: PlaywrightException) {
+            skip(e, required)
+            return
+        }
+        browser.use { DemoServer().use { demo -> debuggerAtBreakpoint(browser, demo.url, output.resolve("debugger.png")) } }
+    }
+}
+
+/** Throws the [error] of Playwright if the screenshots are [required]. If not, prints why the program takes no screenshot. */
+private fun skip(error: RuntimeException, required: Boolean) {
+    if (required) throw error
+    val reasons = generateSequence<Throwable>(error) { it.cause }.mapNotNull { it.message?.lineSequence()?.firstOrNull() }
+    println("No screenshots: Playwright cannot start Chromium here: ${reasons.joinToString(": ")}")
+    println("Run ./gradlew :demo:installChromium to install it. The workflow site installs it, and takes the screenshots.")
+}
+
+/** The demo on a free port of `localhost`, with its built-in bundles, as `Main.kt` starts it. */
+private class DemoServer : AutoCloseable {
+    private val server = HttpServer.create(InetSocketAddress("localhost", 0), 0).apply {
+        createContext("/", HttpExchangeHandler(Demo()))
+        start()
+    }
+
+    val url = "http://localhost:${server.address.port}"
+
+    override fun close() = server.stop(0)
+}
+
+/**
+ * Steps through the decision of the bundle `orders` in the debugger of the demo, with the order over the limit, to a
+ * breakpoint on line 12 of `approval.rego`, and saves the page to [file]. The Input panel then marks the part of the
+ * input that the line reads.
+ */
+private fun debuggerAtBreakpoint(browser: Browser, demo: String, file: File) {
+    val input = DemoFiles.file("bundles/orders/examples/over-the-limit.json").readText()
+    val page = browser.newPage(Browser.NewPageOptions().setViewportSize(1400, 900))
+    page.navigate("$demo/debugger/?bundle=orders&query=${encode("data.orders.approval.decision")}&input=${encode(input)}")
+    page.waitForFunction("() => document.getElementById('status') !== null")
+    page.keyboard().press("Control+Enter")
+    page.waitForFunction("() => document.getElementById('status').textContent.startsWith('Paused at step 1')")
+    page.locator("#explorer .file").filter(Locator.FilterOptions().setHasText("approval.rego")).first().click()
+    page.waitForFunction("() => document.getElementById('code').textContent.includes('package orders.approval')")
+    page.locator("#code .number").nth(11).click()
+    page.waitForFunction("() => document.querySelector('#code .breakpoint') !== null")
+    val paused = page.locator("#status").textContent()
+    page.keyboard().press("F8")
+    page.waitForFunction("(paused) => document.getElementById('status').textContent !== paused", paused)
+    page.screenshot(Page.ScreenshotOptions().setPath(file.toPath()))
+}
+
+private fun encode(text: String): String = URLEncoder.encode(text, Charsets.UTF_8)

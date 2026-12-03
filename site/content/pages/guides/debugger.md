@@ -4,7 +4,7 @@
 the bindings, and the output document as the rules make it. Each step evaluates the query again from the start, so
 the server keeps no state, and a step back costs the same as a step forward.
 
-<figure class="screenshot"><img src="/images/debugger.png" width="1400" height="900" alt="The debugger paused at a breakpoint on line 12, item.price > 100. The code view marks the line. The Input panel highlights input.items[0].price, and the Output panel shows &quot;allow&quot;: true."></figure>
+<figure class="screenshot"><img src="/images/debugger.png" width="1400" height="900" alt="The debugger of the demo paused at a breakpoint on line 12 of approval.rego, not money.within_limit(...), for an order of 2500 over the limit. The code view marks the line, and the Input panel marks the part of the input that the line reads."></figure>
 
 ## Try it in the demo
 

@@ -53,6 +53,33 @@ tasks.register<Test>("shots") {
     testLogging { events("failed"); exceptionFormat = TestExceptionFormat.FULL }
 }
 
+// The screenshots of the website (https://rego4k.dev). `screenshots` starts the demo on a free port, steps through a
+// bundle in the debugger with Playwright and Chromium, and saves the images to `build/screenshots`. The site takes them
+// from the configuration `screenshots` on each build, so they show the debugger as it is. Without Chromium, the task
+// prints why and takes no screenshot, unless `-PrequireScreenshots` requires them (the workflow `site` does).
+// `installChromium` installs the Chromium of Playwright, with the packages that it needs on Linux.
+val screenshotsDirectory = layout.buildDirectory.dir("screenshots")
+val screenshots = tasks.register<JavaExec>("screenshots") {
+    description = "Takes the screenshots of the website from the demo, with Playwright, into build/screenshots"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("rego4k.demo.screenshots.ScreenshotsKt")
+    dependsOn(demoFiles)
+    jvmArgumentProviders.add(DirectoryArgument("rego4k.demo.files", demoFilesDirectory))
+    args(screenshotsDirectory.get().asFile.absolutePath, providers.gradleProperty("requireScreenshots").isPresent.toString())
+    environment("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")   // installChromium installs it
+    outputs.dir(screenshotsDirectory)
+    outputs.upToDateWhen { false }
+}
+tasks.register<JavaExec>("installChromium") {
+    description = "Installs the Chromium of Playwright, for the task screenshots"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.microsoft.playwright.CLI")
+    args("install", "--with-deps", "chromium")
+}
+configurations.consumable("screenshots") {
+    outgoing.artifact(screenshotsDirectory) { builtBy(screenshots) }
+}
+
 distributions {
     main {
         contents {
@@ -129,4 +156,5 @@ dependencies {
     testImplementation(libs.http4k.testing.webdriver.datastar)
     testImplementation(testFixtures(project(":server-debugger")))
     testImplementation(project(":testing-junit"))
+    testImplementation(libs.playwright)
 }

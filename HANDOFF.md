@@ -480,7 +480,14 @@ The modules are:
     `// example <name>` and `// example end` in a test of the module, or in a program of `site/examples`
     (`:site-examples`). A test compiles and runs it. `site/examples` holds the complete programs of the guides, with
     their imports and their policy files. Each guide links to its program on GitHub. The examples of the home page and
-    of the reference pages are still in the tests of `site/content`. A Rego block is an
+    of the reference pages are still in the tests of `site/content`.
+  - The docs (`/docs/`, `pages/docs/`) are the technical reference, with their own sidebar (`Contents.docs`). Each
+    block of Kotlin or Rego of the docs is a part of a program of `site/examples` (`rego4k.examples.docs.*`). A test of
+    the site fails for a block of the docs that is not. Below each example, a link goes to its lines on GitHub.
+  - The screenshots of the site are not in the repository. The task `:demo:screenshots` takes them with Playwright and
+    Chromium on each build of the site, and the task `site` copies them into `images/`. The workflow `site` installs
+    Chromium (`:demo:installChromium`) and gives `-PrequireScreenshots`. In the devcontainer, the firewall blocks the
+    hosts of the browsers, so the task prints why and takes no screenshot. A Rego block is an
     example or a fragment that `SiteTest` parses. `SiteTest` also checks the `h1` of each page, each link in the site,
     each link to a file of the repository, the `alt` text of each image, and that a page loads nothing from another
     host except Fontshare. `ContrastTest` checks the contrast of the colour tokens. `BrowserTest` loads each page in

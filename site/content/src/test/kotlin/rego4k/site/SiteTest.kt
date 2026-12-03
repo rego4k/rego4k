@@ -16,7 +16,7 @@ import java.nio.file.Files
  */
 class SiteTest {
     private val site = Site(File("."))
-    private val output = Files.createTempDirectory("site").toFile().also { site.write(it) }
+    private val output = Files.createTempDirectory("site").toFile().also { site.write(it, PlaceholderScreenshots.directory) }
 
     /** Each attribute `href` and `src` of each page, by the path of the page. */
     private val references = site.html.mapValues { (_, html) ->

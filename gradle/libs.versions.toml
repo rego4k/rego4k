@@ -45,6 +45,7 @@ graal-js = { module = "org.graalvm.polyglot:js-community", version.ref = "graal"
 asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
 asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
 kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
+playwright = { module = "com.microsoft.playwright:playwright", version = "1.65.0" }
 javafx-web = { module = "org.openjfx:javafx-web", version.ref = "javafx" }
 javafx-media = { module = "org.openjfx:javafx-media", version.ref = "javafx" }
 javafx-controls = { module = "org.openjfx:javafx-controls", version.ref = "javafx" }

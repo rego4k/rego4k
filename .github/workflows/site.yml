@@ -3,8 +3,9 @@
 # The module `site/content` holds the Markdown of the pages, the design system and the generator (see
 # `site/content/README.md`). The module `site/examples` holds the programs of the guides. The job runs the tests of the
 # two modules, which run each example of code that a page shows. Then `./gradlew :site-content:site` writes the site to
-# `site/content/build/site`, and the job uploads only that directory as a Pages artifact. No branch holds the generated
-# files. The token can publish to Pages and cannot write to the repository.
+# `site/content/build/site`, with the screenshots that the demo takes with Playwright on each run. The job uploads
+# only that directory as a Pages artifact. No branch holds the generated files. The token can publish to Pages and
+# cannot write to the repository.
 #
 # One-time setup in the repository: Settings > Pages > Source: "GitHub Actions", and Custom domain: rego4k.dev.
 # The actions are pinned to full commit SHAs, so that a moved tag cannot change what runs. The comment gives the tag.
@@ -15,7 +16,8 @@ on:
     branches: [main]
     paths:
       - 'site/**'
-      - 'modules/server/debugger/screenshot.png'
+      - 'demo/**'
+      - 'modules/server/debugger/**'
       - 'gradle/libs.versions.toml'
       - '.github/workflows/site.yml'
   workflow_dispatch:
@@ -45,8 +47,14 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
+      # The task screenshots of the demo takes the screenshots of the site with Playwright and Chromium. The task
+      # installChromium installs the Chromium of the version of Playwright in gradle/libs.versions.toml, with the
+      # packages that it needs. -PrequireScreenshots makes the build fail if Playwright cannot take them.
+      - name: Install the Chromium of Playwright
+        run: ./gradlew :demo:installChromium
+
       - name: Test and write the site
-        run: ./gradlew :site-examples:test :site-content:test :site-content:site
+        run: ./gradlew :site-examples:test :site-content:test :site-content:site -PrequireScreenshots
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

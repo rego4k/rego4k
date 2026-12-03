@@ -4,7 +4,7 @@ The debugger steps through the evaluation of a policy in the browser, as an IDE 
 shows the line in the source, the bindings of the vars, the part of the input that the step reads, and the output
 document as the rules make it. It is an http4k `HttpHandler` in `rego4k-server-debugger`, with Datastar in the page.
 
-<figure class="screenshot"><img src="/images/debugger.png" width="1400" height="900" alt="The debugger paused at a breakpoint on line 12, item.price > 100. The code view marks the line. The Input panel highlights input.items[0].price, and the Output panel shows &quot;allow&quot;: true."></figure>
+<figure class="screenshot"><img src="/images/debugger.png" width="1400" height="900" alt="The debugger of the demo paused at a breakpoint on line 12 of approval.rego, not money.within_limit(...), for an order of 2500 over the limit. The code view marks the line, and the Input panel marks the part of the input that the line reads."></figure>
 
 ## Run it alone
 

@@ -106,7 +106,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         }
         band("debugger", "band band-wide", "A step-through debugger for policies", wide = true) {
             figure("screenshot band-example") {
-                img(src = "/images/debugger.png", alt = "The debugger paused at a breakpoint on line 12, item.price > 100. The code view marks the line. The Input panel highlights input.items[0].price, and the Output panel shows \"allow\": true.") {
+                img(src = "/images/debugger.png", alt = "The debugger of the demo paused at a breakpoint on line 12 of approval.rego, not money.within_limit(...), for an order of 2500 over the limit. The code view marks the line, and the Input panel marks the part of the input that the line reads.") {
                     width = "1400"
                     height = "900"
                 }

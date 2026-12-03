@@ -286,3 +286,21 @@ past the right edge. `./gradlew :demo:shots` also saves a screenshot of each pag
 them after a change of the styles.
 
 `DemoBundlesTest` runs the Rego tests of the bundles as JUnit tests, with [`rego4k-testing-junit`](../modules/testing/junit/README.md).
+
+## The screenshots of the website
+
+The task `screenshots` takes the screenshots of https://rego4k.dev from the demo, on each build of the site, so they
+show the debugger as it is. It starts the demo on a free port, and drives the debugger with Playwright and Chromium
+(`screenshots/Screenshots.kt` in the tests): it opens the bundle `orders` with the order over the limit, starts, sets a
+breakpoint on line 12 of `approval.rego`, and continues to it. It saves `debugger.png` to `build/screenshots`, and the
+site gets the directory from the configuration `screenshots`.
+
+```sh
+./gradlew :demo:installChromium      # the Chromium of Playwright, with the packages that it needs
+./gradlew :demo:screenshots          # takes the screenshots, or prints why it cannot
+```
+
+Without Chromium, the task prints why and takes no screenshot, unless `-PrequireScreenshots` requires them. The
+workflow `site` installs Chromium and requires them. In the devcontainer, the firewall blocks the hosts of the browsers
+of Playwright, and the driver of Playwright also needs `libatomic.so.1`. Thus the task takes no screenshot there. The
+JavaFX `BrowserTest` stays, because it runs in `check` in each environment.

@@ -21,7 +21,7 @@ import java.nio.file.Files
  * it, as `<page>-<width>-<scheme>.png`. The task `shots` sets it.
  */
 class BrowserTest {
-    private val output = Files.createTempDirectory("site").toFile().also { Site(File(".")).write(it) }
+    private val output = Files.createTempDirectory("site").toFile().also { Site(File(".")).write(it, PlaceholderScreenshots.directory) }
     private val server = SimpleFileServer.createFileServer(InetSocketAddress("localhost", 0), output.toPath(), SimpleFileServer.OutputLevel.NONE).apply { start() }
     private val shots = System.getProperty("rego4k.site.shots")?.let(::File)
 

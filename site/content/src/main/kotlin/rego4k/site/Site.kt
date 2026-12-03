@@ -42,9 +42,10 @@ class Site(private val module: File) {
 
     /**
      * Writes the site into [output]: the pages as `index.html` files, the styles, the tokens and the assets of the
-     * design system, and the screenshot of the debugger. It deletes [output] first.
+     * design system, and each image of [screenshots] in `images/`. It deletes [output] first. The task `screenshots` of
+     * the demo takes the screenshots on each build, for example `debugger.png`.
      */
-    fun write(output: File) {
+    fun write(output: File, screenshots: File) {
         output.deleteRecursively()
         html.forEach { (path, html) -> output.resolve(path.removePrefix("/") + "index.html").apply { parentFile.mkdirs() }.writeText(html) }
         module.resolve("src/main/kotlin/rego4k/site/layouts/site.css").copyTo(output.resolve("site.css"))
@@ -52,6 +53,6 @@ class Site(private val module: File) {
         designSystem.resolve("tokens.css").copyTo(output.resolve("design-system/tokens.css"))
         designSystem.resolve("assets").copyRecursively(output.resolve("design-system/assets"))
         designSystem.resolve("fonts").copyRecursively(output.resolve("design-system/fonts"))
-        module.resolve("../../modules/server/debugger/screenshot.png").copyTo(output.resolve("images/debugger.png"))
+        screenshots.listFiles { file -> file.extension == "png" }.orEmpty().forEach { it.copyTo(output.resolve("images/${it.name}")) }
     }
 }
