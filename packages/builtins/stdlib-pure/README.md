@@ -70,14 +70,14 @@ and data. `PackageDependenciesTest` fails if the module uses `Builtin.Provided` 
 
 ## Public API for other modules
 
-`rego4k-builtins-stdlib-provided`, `rego4k-builtins-stdlib-impure`, `rego4k-builtins-re2` and `rego4k-http4k` use a small public API of this module. It is public only so that
+`rego4k-builtins-stdlib-provided`, `rego4k-builtins-stdlib-impure`, `rego4k-builtins-re2` and `rego4k-builtins-http4k-http-send` use a small public API of this module. It is public only so that
 these modules do not copy code:
 - `regex.RegexEngine`: the engine of the regex builtins.
 - `http.validateHttpRequestOperand`: the check of the request object of `http.send`. `providers.aws.sign_req` also
   uses it.
 - `http.requestMethod`, `http.RequestUrl` and `http.InvalidRequestException`: the method and the URL of `http.send`,
   with the checks of Go's `http.NewRequest`, and the errors of Go's client before a connection. The `http.send` builtins of `rego4k-builtins-stdlib-impure` and
-  `rego4k-http4k` use them.
+  `rego4k-builtins-http4k-http-send` use them.
 - `go.net.parseIp` and `go.net.ipString`: Go's IP addresses, for `net.lookup_ip_addr`.
 - `clockBuiltins`, `time.Clock`, `time.ClockBuiltin` and `go.zoneinfo.TimeZones`: the builtins that read the clock,
   with the time of the query and the zones that the caller gives.

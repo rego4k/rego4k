@@ -8,7 +8,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - The user knows the author of parser4k well.
   - The user has a fork at `git@github.com:savagematt/forkhandles.git`.
   - If parser4k does not have a feature, do not work around the gap. Add the feature to the fork, with one branch for each feature, so that upstream can accept it.
-- **JSON:** The engine works on `Value`s. The `rego4k-http4k` module converts the nodes of any http4k `Json<NODE>` (Jackson, Gson, Moshi, ...) to Values and back. Core has no JSON library.
+- **JSON:** The engine works on `Value`s. The `rego4k-http4k-json` module converts the nodes of any http4k `Json<NODE>` (Jackson, Gson, Moshi, ...) to Values and back. Core has no JSON library.
 - **Scope (user decision):** The library must execute the **core language**. It must also make it **easy to add builtins in Kotlin**.
   - It is *not* a goal to pass the full OPA suite.
   - The conformance harness has an exclusion list for large builtin areas: JWT, X.509/crypto, GraphQL, JSON Schema, net.cidr, time, uuid, AWS providers, and rego.metadata/parse_module.
@@ -61,7 +61,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
     two entries are not valid, OPA's error can change from run to run. rego4k examines the entries in the order of
     their keys. This difference stays (`JsonSchemaParser`).
   - strings.render_template: It implements a subset of text/template.
-  - http.send: It has no TLS options and no caching options. `rego4k-http4k` has a replacement that copies OPA (see below).
+  - http.send: It has no TLS options and no caching options. `rego4k-builtins-http4k-http-send` has a replacement that copies OPA (see below).
   - rego.parse_module: It gives AST JSON for the common node types.
   - x509 output: `crypto.x509.parse_certificate_request` and the certificate builtins give all the fields of Go. Some
     errors for DER that is not valid are not Go's errors: Go's text of the field `RawAttributes` has an address, and
@@ -161,7 +161,7 @@ The modules are:
     timestamp text (`go/zoneinfo/FixedTimeZones.kt`). The pure JWT builtins do not sign with `ES*` and `PS*`.
   - `PackageDependenciesTest` fails if the module uses `Builtin.Provided` or `Builtin.Impure`.
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
-  - Its public API outside `Stdlib.kt` is small. `rego4k-builtins-stdlib-provided`, `rego4k-builtins-stdlib-impure`, `rego4k-builtins-re2` and `rego4k-http4k` use it:
+  - Its public API outside `Stdlib.kt` is small. `rego4k-builtins-stdlib-provided`, `rego4k-builtins-stdlib-impure`, `rego4k-builtins-re2` and `rego4k-builtins-http4k-http-send` use it:
     - `regex.RegexEngine`: the engine of the regex builtins (re2).
     - `http.validateHttpRequestOperand`: the check of the request object, which `providers.aws.sign_req` also uses.
     - `http.requestMethod`, `http.RequestUrl` and `http.InvalidRequestException`: the method of `http.send` (OPA's upper
@@ -212,13 +212,14 @@ The modules are:
     type. A builtin must give a value, be undefined, or give a builtin error. An exception that escapes it fails the
     test. `numbers.range`, `numbers.range_step` and `net.cidr_expand` are not in the test: as in OPA, a large operand
     uses all the memory.
-- `packages/http4k` (`rego4k-http4k`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
+- `packages/http4k-json` (`rego4k-http4k-json`): `Json<NODE>.toValue(node)` and `Json<NODE>.fromValue(value)`, for the
   documents of an application that uses an http4k `Json`. It holds the Jackson, Gson, Moshi and Kondor round-trip tests.
-  - `Builtins.httpSend(handler)` (`HttpSend.kt`) is an `http.send` that sends each request to an http4k `HttpHandler`.
-    Add it after `Builtins.impure`. It copies OPA: the request object, the checks and messages, the response object,
-    the decode of the body, `raise_error: false`, the redirects, the retries and the cache of a query. The handler has the
-    TLS configuration and the time-outs. The module README lists the differences from OPA.
-  - `send/` holds the steps of the builtin, and `go/` holds the ports of Go that it needs (`strconv`, `time.ParseDuration`,
+- `packages/builtins/http4k-http-send` (`rego4k-builtins-http4k-http-send`): `Builtins.httpSend(handler)` (`HttpSend.kt`,
+  package `rego4k.httpsend`) is an `http.send` that sends each request to an http4k `HttpHandler`.
+  Add it after `Builtins.impure`. It copies OPA: the request object, the checks and messages, the response object,
+  the decode of the body, `raise_error: false`, the redirects, the retries and the cache of a query. The handler has the
+  TLS configuration and the time-outs. The module README lists the differences from OPA.
+  - `exchanges/` holds the steps of the builtin, and `go/` holds the ports of Go that it needs (`strconv`, `time.ParseDuration`,
     `mime.ParseMediaType`, the canonical header names and `%q`).
   - The module depends on `rego4k-builtins-stdlib-pure` for `http.RequestUrl`, the port of Go's `url.Parse`. The handler gets
     the URL that Go sends, without the user and the fragment. An IPv6 address is in brackets.

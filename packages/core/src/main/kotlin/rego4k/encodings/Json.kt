@@ -11,7 +11,7 @@ import rego4k.values.*
  * `http.send` response bodies, and the schemas of `json.match_schema`. The results of these builtins must be the same
  * as in OPA, and they must not change with the JSON library of the application. Thus this reader does not use a JSON
  * library. The application's JSON library has a different job: it reads and writes the documents (input, data,
- * results) at the edge of the application, and the `rego4k-http4k` module converts its nodes to [Value]s and back.
+ * results) at the edge of the application, and the `rego4k-http4k-json` module converts its nodes to [Value]s and back.
  *
  * The differences from a general JSON library:
  * - **Numbers stay exact.** A number becomes a [Num] with a `BigDecimal`, as OPA keeps the JSON text of a number.

@@ -153,6 +153,13 @@ rego4k.yaml                 `Builtins.yaml`: `yaml.unmarshal`, `yaml.marshal` an
 rego4k.re2                  `Builtins.re2`: the regex builtins with re2j, and the limits of Go's regex parser
 ```
 
+[`builtins/http4k-http-send`](builtins/http4k-http-send/README.md): `http.send` on an http4k `HttpHandler`.
+```text
+rego4k.httpsend             `Builtins.httpSend`: the `http.send` builtin on an `HttpHandler`
+├── exchanges               `http.send` as OPA does it: the request, retries, redirects, the cache and errors
+└── go                      Ports of Go for `http.send`: durations, headers, media types, `fmt` and `strconv`
+```
+
 [`bundles/core`](bundles/core/README.md): OPA bundles: read, write, shake and hash.
 ```text
 rego4k.bundles              `Bundle`: the modules, the data files and the manifest of one deployment
@@ -239,11 +246,9 @@ rego4k.server.debugger      `DebuggerModule`: the debugger below a path of the s
 rego4k.server.all           `main`: the server with the modules that its command line does not turn off
 ```
 
-[`http4k`](http4k/README.md): rego4k and http4k.
+[`http4k-json`](http4k-json/README.md): the values of http4k JSON nodes.
 ```text
-rego4k.http4k               `Builtins.httpSend` on an `HttpHandler`, and the values of http4k JSON nodes
-├── send                    `http.send` as OPA does it: the request, retries, redirects, the cache and errors
-└── go                      Ports of Go for `http.send`: durations, headers, media types, `fmt` and `strconv`
+rego4k.http4k               `Json<NODE>.toValue` and `Json<NODE>.fromValue`
 ```
 
 [`formatter`](formatter/README.md): a formatter for Rego v1, with the output of `opa fmt`.

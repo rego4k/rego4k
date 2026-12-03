@@ -10,7 +10,7 @@ import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
 import rego4k.debugger.IMPURE
 import rego4k.debugger.server.Debugger
-import rego4k.http4k.httpSend
+import rego4k.httpsend.httpSend
 import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import java.util.concurrent.atomic.AtomicInteger

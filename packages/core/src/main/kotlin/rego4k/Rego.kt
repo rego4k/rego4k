@@ -25,7 +25,7 @@ import java.time.ZoneId
 
 /**
  * The entry point. It parses, compiles and evaluates Rego. The documents (input, data and results) are [Value]s.
- * To use the nodes of a JSON library, convert them at the edge: the `rego4k-http4k` module does this for any
+ * To use the nodes of a JSON library, convert them at the edge: the `rego4k-http4k-json` module does this for any
  * http4k `Json` (Jackson, Gson, Moshi, ...).
  *
  * The engine has only the [builtins] that you give it. Operators such as `==` and `+` are builtins too.
