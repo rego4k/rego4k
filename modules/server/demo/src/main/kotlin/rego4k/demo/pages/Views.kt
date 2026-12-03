@@ -4,18 +4,25 @@ import kotlinx.html.FlowContent
 import kotlinx.html.a
 import kotlinx.html.button
 import kotlinx.html.code
-import kotlinx.html.details
 import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.h3
 import kotlinx.html.id
 import kotlinx.html.li
+import kotlinx.html.nav
 import kotlinx.html.p
 import kotlinx.html.pre
 import kotlinx.html.section
-import kotlinx.html.summary
 import kotlinx.html.ul
+import rego4k.debugger.colours.jsonSpans
+import rego4k.debugger.components.DefaultComponents
+import rego4k.debugger.components.spans
+import rego4k.debugger.models.Action
+import rego4k.debugger.models.Explorer
+import rego4k.debugger.pages.codeView
+import rego4k.debugger.pages.explorerRows
 import rego4k.debugger.signals.SourceFile
+import rego4k.optins.Rego4kVolatile
 
 // The HTML of the pages of the policies. A button sends a Datastar `@post`, and the response replaces an element of the
 // page that has the same id.
@@ -54,22 +61,33 @@ internal fun policyPage(policy: DemoPolicy, example: SourceFile): String = docum
     h2 { +"Examples" }
     example(policy, example, emptyList())
     h2 { +"Files" }
+    files(policy, policy.firstModule)
+}
+
+/**
+ * The element `files`: the explorer of the debugger with the files of the [policy], and the [file] in the code view of
+ * the debugger. Both are read-only: the folders stay open, and the lines have no breakpoints. A click on a file shows it.
+ */
+@OptIn(Rego4kVolatile::class)
+internal fun FlowContent.files(policy: DemoPolicy, file: SourceFile) {
     section {
         id = "files"
-        for (file in policy.files.filter { !it.isExample }) {
-            details {
-                attributes["open"] = "open"
-                summary { +file.name }
-                pre { +file.text }
-            }
+        val rows = explorerRows(policy.files, policy.files.indexOf(file), emptySet(), { Action(policy.filePath(policy.files[it])) }) { null }
+        with(COMPONENTS) {
+            nav("explorer") { explorer(Explorer(rows, null, null)) }
+            code(codeView(file, null, emptySet(), emptySet()) { null })
         }
     }
 }
+
+/** The components of the debugger that show the files. */
+private val COMPONENTS = DefaultComponents()
 
 /**
  * The element `example`: the buttons of the examples of the [policy], with the [example] chosen, its input, a link that
  * opens the debugger with it, a button that asks for the decision, and the [calls] of that decision.
  */
+@OptIn(Rego4kVolatile::class)
 internal fun FlowContent.example(policy: DemoPolicy, example: SourceFile, calls: List<Decisions.Call>) {
     section {
         id = "example"
@@ -87,7 +105,7 @@ internal fun FlowContent.example(policy: DemoPolicy, example: SourceFile, calls:
         h3 { +"Input: ${example.exampleName}" }
         pre {
             id = "input"
-            +example.text
+            spans(jsonSpans(example.text))
         }
         p("actions") {
             button {

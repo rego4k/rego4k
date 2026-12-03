@@ -15,8 +15,17 @@ internal class DemoPolicy(val name: String, val revision: String?, val metadata:
     /** The example input with the [name], for example `alice-reads-a-report`, or null if the bundle has no such example. */
     fun example(name: String): SourceFile? = examples.firstOrNull { it.exampleName == name }
 
+    /** The first Rego module of the bundle. The page of the policy shows it first. */
+    val firstModule: SourceFile get() = files.first { it.isModule }
+
+    /** The file with the path [name], for example `kubernetes/data.json`, or null if the bundle has no such file. */
+    fun file(name: String): SourceFile? = files.firstOrNull { it.name == name }
+
     /** The path of the page of the policy. */
     val path: String get() = "/policies/$name"
+
+    /** The path of the action that shows the [file] in the code view, for example `/policies/kubernetes/files/admission.rego`. */
+    fun filePath(file: SourceFile): String = "$path/files/${file.name}"
 
     /** The path of the [decision][DemoMetadata.decision] in the Data API of the bundle, for example `/bundles/default/v1/data/httpapi/authz/decision`. */
     val dataPath: String get() = "/bundles/$name/v1/data/${metadata.decision}"

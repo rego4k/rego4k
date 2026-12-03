@@ -66,10 +66,14 @@ client of the debugger (`/debugger/datastar.js`):
 | `GET /policies/{name}` | The page of a policy: its files, its examples and the first example. |
 | `POST /policies/{name}/examples/{example}` | Datastar: choose an example. The response replaces the element `example`. |
 | `POST /policies/{name}/examples/{example}/decision` | Datastar: the decision and the signed decision of the example, from the decision server. |
+| `POST /policies/{name}/files/{path}` | Datastar: show the file with the path in the code view. The response replaces the element `files`. |
 | `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`DEBUGGER_FRAME`). |
 | Each other path | The decision server, for example `/v1/data/...`, `/bundles/{name}/v1/signed/data/...` and `/openapi.json`. |
 
-The pages get the files of a bundle from `ServerCatalog`, the catalog that the debugger also uses. A link to the debugger
+The pages get the files of a bundle from `ServerCatalog`, the catalog that the debugger also uses. The page of a policy
+shows the files with the parts of the debugger: its explorer and its code view, read-only, with the colours of Rego
+and JSON. The example input and the decisions are coloured JSON. Each page writes `sources.css` of the debugger
+(`sourceStyles`) before `demo.css`, so the demo has the colours of the debugger in a light and a dark theme. A link to the debugger
 is `/debugger/?bundle=<name>&query=<query>&input=<input>`, so the debugger opens the same bundle with the same input.
 
 The demo authenticates nobody. Each signed decision names the principal `{"issuer": "rego4k-demo", "subject": "visitor"}`.

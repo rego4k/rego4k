@@ -13,9 +13,12 @@ import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
+import rego4k.debugger.colours.jsonSpans
+import rego4k.debugger.components.spans
 import rego4k.debugger.signals.SourceFile
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
+import rego4k.optins.Rego4kVolatile
 import rego4k.values.Obj
 import rego4k.values.Str
 import java.util.Base64
@@ -54,6 +57,7 @@ internal class Decisions(private val server: HttpHandler) {
 }
 
 /** The element `decision` with the [calls], or with no content if there are none. */
+@OptIn(Rego4kVolatile::class)
 internal fun FlowContent.decision(calls: List<Decisions.Call>) {
     div {
         id = "decision"
@@ -66,7 +70,7 @@ internal fun FlowContent.decision(calls: List<Decisions.Call>) {
             }
             pre {
                 id = call.id
-                +call.text
+                spans(jsonSpans(call.text))
             }
         }
     }

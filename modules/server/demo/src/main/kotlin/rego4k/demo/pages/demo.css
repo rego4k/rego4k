@@ -1,6 +1,8 @@
 /* The styles of the demo. The rules of the pages start with `.page`, so that they do not change the debugger. The
-   debugger has its own styles, below the element #debugger. */
-body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #1f2328; background: #f6f8fa; }
+   debugger has its own styles, below the element #debugger. Each page also has sources.css of the debugger before
+   this file: its colours (for example var(--panel)) in a light and a dark theme, the token classes, the explorer and
+   the code view. */
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--text); background: var(--bg); }
 #navigation { display: flex; gap: 20px; align-items: baseline; padding: 10px 24px; background: #24292f; }
 #navigation a { color: #d0d7de; text-decoration: none; }
 #navigation a:hover { color: #fff; }
@@ -15,19 +17,21 @@ body.with-debugger main { flex: 1; min-height: 0; }
 .page h1 { font-size: 26px; margin: 16px 0 4px; }
 .page h2 { font-size: 19px; margin: 28px 0 8px; }
 .page h3 { font-size: 15px; margin: 16px 0 4px; }
-.page a { color: #0969da; }
+.page a { color: var(--accent); }
 .page code, .page pre { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.page pre { background: #fff; border: 1px solid #d0d7de; border-radius: 6px; padding: 10px 12px; overflow: auto; max-height: 420px; margin: 4px 0; }
-.page .facts { color: #57606a; }
+.page pre { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; overflow: auto; max-height: 420px; margin: 4px 0; }
+.page .facts { color: var(--muted); }
 .page .policies { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-.page .policies li { background: #fff; border: 1px solid #d0d7de; border-radius: 6px; padding: 12px 16px; }
+.page .policies li { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; }
 .page .policies li a { font-weight: 600; font-size: 17px; }
 .page .examples { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.page button, .page .button { font: inherit; padding: 4px 12px; border: 1px solid #d0d7de; border-radius: 6px; background: #fff; color: #1f2328; cursor: pointer; text-decoration: none; }
-.page button:hover, .page .button:hover { background: #f3f4f6; }
-.page button.chosen { background: #ddf4ff; border-color: #54aeff; }
+.page button, .page .button { font: inherit; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); cursor: pointer; text-decoration: none; }
+.page button:hover, .page .button:hover { background: var(--bg); }
+.page button.chosen { background: var(--read); border-color: var(--read-border); }
 .page .actions { display: flex; gap: 8px; margin: 8px 0; }
-.page #example { background: #fff; border: 1px solid #d0d7de; border-radius: 6px; padding: 4px 16px 12px; }
+.page #example { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 4px 16px 12px; }
 .page .status { font-weight: 600; }
-.page details { margin: 6px 0; }
-.page summary { cursor: pointer; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+/* The files of a policy: the explorer of the debugger on the left, and its code view on the right. */
+.page #files { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; align-items: start; }
+.page #files .code { max-height: 520px; padding: 6px 0; }
+@media (max-width: 700px) { .page #files { grid-template-columns: minmax(0, 1fr); } }

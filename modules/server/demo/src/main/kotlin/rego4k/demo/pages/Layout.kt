@@ -18,15 +18,22 @@ import kotlinx.html.style
 import kotlinx.html.title
 import kotlinx.html.unsafe
 import rego4k.debugger.components.DebuggerFrame
+import rego4k.debugger.components.sourceStyles
+import rego4k.optins.Rego4kVolatile
 import java.io.File
 
 // The layout of each page of the demo: the navigation at the top, and the content below it. The debugger has the same
 // navigation (see DEBUGGER_FRAME).
 
-/** A page of the demo with the [title] and the [content]. The page has the Datastar client of the debugger. */
+/**
+ * A page of the demo with the [title] and the [content]. The page has the Datastar client of the debugger, and the
+ * styles of its sources (`sourceStyles`): the colours, the coloured text, the explorer and the code view.
+ */
+@OptIn(Rego4kVolatile::class)
 internal fun document(title: String, content: MAIN.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
     lang = "en"
     head {
+        sourceStyles()
         common(title)
         script(type = "module", src = "/debugger/datastar.js") {}
     }

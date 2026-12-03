@@ -35,14 +35,29 @@ class DemoTest {
         assertEquals("Kubernetes admission", text("title"))
     }
 
+    private fun files() = driver.findElements(By.cssSelector("#explorer li.file"))
+
     @Test
     fun `the page of a policy shows its files and its examples, with the first example chosen`() {
         driver.get("/policies/kubernetes")
-        assertEquals(listOf("admission.rego", "kubernetes/data.json"), driver.findElements(By.cssSelector("#files summary")).map { it.text })
-        assertTrue(text("files").contains("package kubernetes.admission"))
+        val files = listOf("compliant-pod.input.json", "init-container-without-limit.input.json", "privileged-pod-from-docker-hub.input.json", "admission.rego", "data.json")
+        assertEquals(files, files().map { it.text })
+        assertEquals("admission.rego", driver.findElement(By.cssSelector("#explorer li.focused")).text)
+        assertTrue(text("code").contains("package kubernetes.admission")) { text("code") }
+        assertTrue(driver.findElements(By.cssSelector("#code .tok-keyword")).map { it.text }.contains("package"))
+        assertTrue(driver.findElements(By.cssSelector("#input .tok-string")).isNotEmpty())
         val examples = listOf("compliant-pod", "init-container-without-limit", "privileged-pod-from-docker-hub")
         assertEquals(examples, driver.findElements(By.cssSelector("#example .examples button")).map { it.text })
         assertEquals(example("kubernetes", "compliant-pod"), text("input"))
+    }
+
+    @Test
+    fun `a click on a file shows it in the code view`() {
+        driver.get("/policies/kubernetes")
+        files().first { it.text == "data.json" }.click()
+        assertEquals("data.json", driver.findElement(By.cssSelector("#explorer li.focused")).text)
+        assertTrue(text("code").contains("registry.example.com/")) { text("code") }
+        assertTrue(driver.findElements(By.cssSelector("#code .tok-string")).map { it.text }.contains("\"registries\""))
     }
 
     @Test
@@ -75,6 +90,7 @@ class DemoTest {
         driver.findElement(By.id("example-carol-deletes-a-user")).click()
         driver.findElement(By.id("decide")).click()
         assertTrue(text("result").contains("\"allow\": true")) { text("result") }
+        assertTrue(driver.findElements(By.cssSelector("#result .tok-string")).map { it.text }.contains("\"allow\""))
         assertEquals(listOf("200 OK", "200 OK"), driver.findElements(By.cssSelector("#decision .status")).map { it.text })
         assertTrue(text("signed").contains("\"entrypoint\": \"httpapi/authz/decision\"")) { text("signed") }
         assertTrue(text("signed").contains("\"subject\": \"visitor\"")) { text("signed") }

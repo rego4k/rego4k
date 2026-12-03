@@ -33,6 +33,8 @@ import rego4k.server.debugger.ServerCatalog
  * - `POST /policies/{name}/examples/{example}`: choose an example. The response replaces the element `example`.
  * - `POST /policies/{name}/examples/{example}/decision`: ask the decision server for the decision of the example. The
  *   response replaces the element `example`, with the decision and the signed decision.
+ * - `POST /policies/{name}/files/{path}`: show the file with the path in the code view. The response replaces the
+ *   element `files`.
  */
 class PolicyPages(private val bundles: HostedBundles, server: HttpHandler) {
     private val catalog = ServerCatalog(bundles)
@@ -48,6 +50,11 @@ class PolicyPages(private val bundles: HostedBundles, server: HttpHandler) {
         "/policies/{name}/examples/{example}" bind POST to { request -> patch(request) { policy, example -> example(policy, example, emptyList()) } },
         "/policies/{name}/examples/{example}/decision" bind POST to { request ->
             patch(request) { policy, example -> example(policy, example, decisions.of(policy, example)) }
+        },
+        "/policies/{name}/files/{path:.*}" bind POST to { request ->
+            val policy = policy(request.path("name")!!)
+            val file = policy?.file(request.path("path")!!)
+            if (policy == null || file == null) notFound else patch { files(policy, file) }
         },
     )
 
@@ -65,7 +72,12 @@ class PolicyPages(private val bundles: HostedBundles, server: HttpHandler) {
     private fun patch(request: Request, element: FlowContent.(DemoPolicy, SourceFile) -> Unit): Response {
         val policy = policy(request.path("name")!!) ?: return notFound
         val example = policy.example(request.path("example")!!) ?: return notFound
-        val html = createHTML(prettyPrint = false).div { element(policy, example) }.removePrefix("<div>").removeSuffix("</div>")
+        return patch { element(policy, example) }
+    }
+
+    /** The response to a Datastar action: an event that replaces the element with the id of the HTML that [element] writes. */
+    private fun patch(element: FlowContent.() -> Unit): Response {
+        val html = createHTML(prettyPrint = false).div { element() }.removePrefix("<div>").removeSuffix("</div>")
         // An event of server-sent events ends a line at a CR, so the HTML has no CR.
         return Response(OK).with(events of listOf(PatchElements(Element.of(html.replace("\r", "&#13;")))))
     }
