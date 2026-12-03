@@ -40,8 +40,7 @@ jobs:
 
       # The registry of Heroku accepts only a Docker v2 manifest of one image. BuildKit adds an attestation of provenance
       # by default, which makes an OCI index that the registry refuses ("error from registry: unsupported"). Thus the
-      # build has no attestations, one platform and the media types of Docker. The metadata file gives the digest of the
-      # configuration of the image, which the release needs.
+      # build has no attestations, one platform and the media types of Docker.
       - name: Build the image and push it to the registry of Heroku
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
@@ -49,7 +48,6 @@ jobs:
           echo "$HEROKU_API_KEY" | docker login --username=_ --password-stdin registry.heroku.com
           docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
             --output "type=image,name=$IMAGE,push=true,oci-mediatypes=false" \
-            --metadata-file image.json \
             --file demo/Dockerfile demo/build/install/rego4k-demo
 
       # The Platform API releases the image that the registry holds: the formation `web` gets the ID of the image.
@@ -58,7 +56,14 @@ jobs:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
           HEROKU_APP: ${{ vars.HEROKU_APP }}
         run: |
-          image_id=$(jq -r '."containerimage.config.digest"' image.json)
+          # The ID of the image is the digest of its configuration, from the manifest that the registry holds.
+          echo "$HEROKU_API_KEY" | docker login --username=_ --password-stdin registry.heroku.com
+          image_id=$(docker buildx imagetools inspect --raw "$IMAGE" | jq -r '.config.digest // empty')
+          if [ -z "$image_id" ]; then
+            echo "The registry has no single image for $IMAGE:"
+            docker buildx imagetools inspect --raw "$IMAGE"
+            exit 1
+          fi
           echo "The ID of the image: $image_id"
           curl --fail-with-body --silent --show-error -X PATCH "https://api.heroku.com/apps/$HEROKU_APP/formation" \
             -H "Authorization: Bearer $HEROKU_API_KEY" \
