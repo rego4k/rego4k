@@ -136,9 +136,12 @@ and it fails if the arrows here are not the same as its rules.
 ```mermaid
 graph TD
     rego4k --> caches
+    rego4k --> partial
     rego4k --> evaluator
     rego4k --> compiler
     rego4k --> parser
+    partial --> evaluator
+    partial --> compiler
     caches --> evaluator
     caches --> parser
     caches --> compiler
@@ -165,6 +168,9 @@ graph TD
 - `rego4k` is the package of `Rego`, the entry point. No package uses it.
 - `caches` holds `RegoCache`. A cached policy holds its rule indexes, so `caches` uses `evaluator`. Its key holds the
   parser and the compiler, so `caches` uses `parser` and `compiler`.
+- `partial` holds the partial evaluator, a second evaluator on terms (see "Partial evaluation (design)" in `HANDOFF.md`).
+  It evaluates the bodies in OPA's form (`OpaRewrites` of `evaluator`), and its copy propagation uses the safety
+  analysis of `compiler`, so it is above both.
 - `compiled` is `compiler/compiled/`: the output of the compiler. The evaluator uses it, and not the compiler itself.
 - The parser uses `builtins` to call `yaml.unmarshal` for a `# METADATA` block. With `MetadataBlocks.COMMENTS`, the blocks
   stay comments, and the parser does not call it.

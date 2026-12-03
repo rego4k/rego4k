@@ -1419,7 +1419,7 @@ set), `save.go`, `bindings.go`, `copypropagation/` and `query.go` (`PartialRun`)
 ### A second evaluator
 The evaluator of rego4k computes `Value`s. A partial evaluation must keep terms that it cannot compute, for example
 `input.document.owner` or a var that is bound to it. Thus partial evaluation is a second evaluator in
-`evaluator/partial/`. It is a port of OPA's evaluator `topdown`, and it evaluates terms of the AST, not `Value`s:
+`rego4k.partial` (in `core`). It is a port of OPA's evaluator `topdown`, and it evaluates terms of the AST, not `Value`s:
 - A binding list (`Bindings`) maps a var to a term and to the binding list of that term, as in OPA. Each query, rule
   body and comprehension body has its own binding list with its own number. When a saved term leaves its binding
   list, the evaluator adds the number to the name of each local var (`x` becomes `x3`), so that the vars of two rule
@@ -1453,7 +1453,7 @@ A wildcard is `$N`.
 - **A builtin** with an operand that is in the save set: the evaluator saves the call. Any builtin can take an unknown
   operand, because the evaluator does not call it. The nondeterministic builtins (`http.send`, `rand.intn`,
   `time.now_ns`, `uuid.rfc4122`, `opa.runtime`, `net.lookup_ip_addr` and the JWT builtins that OPA lists in
-  `IgnoreDuringPartialEval`) are always saved.
+  `IgnoreDuringPartialEval`, and `json.match_schema` and `json.verify_schema`) are always saved.
 - **A rule** whose body refers to an unknown: the evaluator inlines the body. Each solution of the body continues
   the query with the saved expressions of the body. A rule is not inlined, and the evaluator writes support rules,
   in these cases:

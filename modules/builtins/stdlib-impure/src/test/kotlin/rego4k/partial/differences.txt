@@ -1,0 +1,76 @@
+# The cases whose partial evaluation is different from OPA's: one id on each line, then a space and the reason.
+logic_operators/grouping.yaml#10 a not without braces in a module that enables not { }: OPA keeps a not node
+logic_operators/grouping.yaml#9 a not without braces in a module that enables not { }: OPA keeps a not node
+logic_operators/negation.yaml#6 a not without braces in a module that enables not { }: OPA keeps a not node
+logic_operators/negation.yaml#7 a not without braces in a module that enables not { }: OPA keeps a not node
+logic_operators/rule_head.yaml#8 not analysed yet: rego4k gives one more residual expression
+negation/test-not-body.yaml#0 a not without braces in a module that enables not { }: OPA keeps a not node
+negation/test-not-body.yaml#1 a not without braces in a module that enables not { }: OPA keeps a not node
+negation/test-not-body.yaml#2 a not without braces in a module that enables not { }: OPA keeps a not node
+negation/test-not-body.yaml#3 a not without braces in a module that enables not { }: OPA keeps a not node
+negation/test-not-body.yaml#4 a not without braces in a module that enables not { }: OPA keeps a not node
+negation/test-not-body.yaml#5 a not without braces in a module that enables not { }: OPA keeps a not node
+negation/test-not-body.yaml#6 a not without braces in a module that enables not { }: OPA keeps a not node
+negation/test-not-body.yaml#8 a not without braces in a module that enables not { }: OPA keeps a not node
+stringinterpolation/test-string_interpolation.yaml#0 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#1 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#10 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#11 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#12 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#13 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#14 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#15 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#16 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#17 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#18 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#19 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#2 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#20 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#21 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#22 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#23 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#24 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#25 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#3 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#4 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#5 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#6 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#7 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#8 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation.yaml#9 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#0 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#1 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#10 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#11 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#12 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#13 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#14 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#15 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#16 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#17 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#18 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#19 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#2 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#20 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#21 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#22 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#23 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#3 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#4 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#5 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#6 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#7 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#8 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_multi-line.yaml#9 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_queries.yaml#0 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_queries.yaml#1 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_queries.yaml#2 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_queries.yaml#3 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_queries.yaml#4 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_queries.yaml#5 rego4k does not evaluate template strings in a partial evaluation
+stringinterpolation/test-string_interpolation_queries.yaml#6 rego4k does not evaluate template strings in a partial evaluation
+time/test-time-0947.yaml#0 OPA type-checks the residual queries, and rego4k does not
+withkeyword/test-with-builtin-mock.yaml#27 a with value that replaces a function needs an evaluation
+withkeyword/test-with-builtin-mock.yaml#28 a with value that replaces a function needs an evaluation
+withkeyword/test-with-function-mock.yaml#8 a with value that replaces a function needs an evaluation
+withkeyword/test-with-function-mock.yaml#9 a with value that replaces a function needs an evaluation

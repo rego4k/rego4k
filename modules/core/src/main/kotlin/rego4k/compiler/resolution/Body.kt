@@ -64,7 +64,7 @@ import rego4k.optins.Rego4kVolatile
         is Block -> Block(resolveGroup(k.body, scope))
         is Logic -> {
             // An operand with nested calls becomes more than one expression (see [moveNestedCalls]). Then it is a block.
-            suspend fun operand(op: Expr) = resolveGroup(listOf(op), scope).let { if (it.size == 1) it.single() else Expr(Block(it), location = op.location) }
+            suspend fun operand(op: Expr) = resolveGroup(listOf(op), scope).let { if (it.size == 1) it.single() else Expr(Block(it), location = op.location, generated = true) }
             val left = operand(k.left)
             val right = operand(k.right)
             when (k) { is Logic.And -> Logic.And(left, right); is Logic.Or -> Logic.Or(left, right) }

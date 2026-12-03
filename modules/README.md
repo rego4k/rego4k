@@ -28,6 +28,13 @@ module.
 rego4k                      `Rego`, the entry point, with `RegoFile` and `RegoFileName`
 ├── caches                  `RegoCache`: compiled policies by the hash of their modules, the parser and the compiler
 │   └── lru                 `LruCache`: the cache that evicts the policy with the earliest last use
+├── partial                 `PartialEvaluator` and `PartialResult`: OPA's partial evaluation, with residual queries
+│   ├── evaluation          The second evaluator, on terms: expressions, unification, refs, rules, calls and closures
+│   ├── forms               The rules and the query in OPA's form, with OPA's names of the vars
+│   ├── saves               The unknowns, the saved expressions, the support rules and the control of inlining
+│   ├── bindings            `Bindings`: the vars of a query and their terms, and the namespaces of the saved vars
+│   ├── copypropagation     OPA's copy propagation of the residual queries
+│   └── terms               The terms of the partial evaluator: ground values, the order of terms and the walks
 ├── evaluator               `Evaluator`, `Evaluation` and `QueryResult`: bodies, terms, calls, unification and `with` modifiers
 │   ├── rules               The values of complete rules, partial rules and functions, and the early exit
 │   │   ├── indexes         OPA's rule index: a trie that selects the candidate rules for the input

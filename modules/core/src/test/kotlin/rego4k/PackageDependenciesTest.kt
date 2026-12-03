@@ -22,6 +22,8 @@ import java.io.File
  *   A `CompiledPolicy` holds the types of its rules, for the type check of a query.
  * - `compiler`: the compiler. It does not call builtins, but it examines the calls of builtins with their types.
  * - `evaluator`: the evaluator. It evaluates the output of the compiler, not the compiler itself. It calls builtins.
+ * - `partial`: the partial evaluator. It evaluates terms of the compiled rules in OPA's form, with the rewrites of the
+ *   evaluator, and it uses the safety analysis of the compiler for the copy propagation.
  * - `caches`: `RegoCache`. It keeps each compiled policy with its rule indexes, which the evaluator builds.
  * - `rego4k`: `Rego`, the entry point. No other layer uses it.
  *
@@ -34,6 +36,7 @@ class PackageDependenciesTest {
     private val packages = mapOf(
         "rego4k" to arrayOf("rego4k"),
         "caches" to arrayOf("rego4k.caches.."),
+        "partial" to arrayOf("rego4k.partial.."),
         "evaluator" to arrayOf("rego4k.evaluator.."),
         "compiler" to arrayOf("rego4k.compiler", "rego4k.compiler.resolution..", "rego4k.compiler.safety..", "rego4k.compiler.checks..", "rego4k.compiler.typecheck..", "rego4k.compiler.stages.."),
         "compiled" to arrayOf("rego4k.compiler.compiled.."),
@@ -49,7 +52,8 @@ class PackageDependenciesTest {
     )
 
     private val uses = mapOf(
-        "rego4k" to listOf("caches", "evaluator", "compiler", "parser"),
+        "rego4k" to listOf("caches", "partial", "evaluator", "compiler", "parser"),
+        "partial" to listOf("evaluator", "compiler"),
         "caches" to listOf("evaluator", "parser", "compiler"),
         "evaluator" to listOf("compiled", "builtins"),
         "compiler" to listOf("compiled", "errors", "types"),

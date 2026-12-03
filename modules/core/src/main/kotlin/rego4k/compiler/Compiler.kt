@@ -41,6 +41,12 @@ interface Compiler {
     /** Compiles a query against [policy]. The arities of the functions of [policy] show the output argument of a call. */
     fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery
 
+    /**
+     * Compiles a query for a partial evaluation against [policy]: as [compileQuery], but without the vars that capture
+     * the values of its expressions, as OPA's `rego` package compiles a query for `Partial`.
+     */
+    fun compilePartialQuery(body: Body, policy: CompiledPolicy): CompiledQuery
+
     companion object {
         /**
          * The compiler of rego4k, with the type checker of OPA. [builtins] are the types of the builtins, by name.
@@ -82,7 +88,9 @@ class RegoCompiler @Rego4kVolatile constructor(
 
     override fun compile(modules: List<Module>): CompiledPolicy = PolicyCompile(this, modules).compile()
 
-    override fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery = QueryCompile(this, body, policy).compile()
+    override fun compileQuery(body: Body, policy: CompiledPolicy): CompiledQuery = QueryCompile(this, body, policy, capture = true).compile()
+
+    override fun compilePartialQuery(body: Body, policy: CompiledPolicy): CompiledQuery = QueryCompile(this, body, policy, capture = false).compile()
 
     override fun equals(other: Any?) =
         this === other || other is RegoCompiler && signatures == other.signatures && generative == other.generative && typeChecker == other.typeChecker

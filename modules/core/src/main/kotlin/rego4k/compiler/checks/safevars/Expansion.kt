@@ -219,7 +219,7 @@ import rego4k.compiler.checks.safevars.vars.safetyVars
             }
             is Logic -> {
                 suspend fun operand(op: Expr) = (op.kind as? Block)?.let { op.copy(kind = Block(body(it.body))) }
-                    ?: expr(op).let { if (it.size == 1) it.single() else Expr(Block(it), location = op.location) }
+                    ?: expr(op).let { if (it.size == 1) it.single() else Expr(Block(it), location = op.location, generated = true) }
                 when (k) {
                     is Logic.And -> Logic.And(operand(k.left), operand(k.right))
                     is Logic.Or -> Logic.Or(operand(k.left), operand(k.right))

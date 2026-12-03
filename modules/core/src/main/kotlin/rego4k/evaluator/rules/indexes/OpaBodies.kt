@@ -89,7 +89,12 @@ import rego4k.optins.Rego4kVolatile
     private suspend fun DeepRecursiveScope<Expr, List<Expr>>.operand(e: Expr): Expr {
         val block = e.kind as? Block
         val body = (block?.body ?: listOf(e)).flatMap { callRecursive(it) }
-        return if (block == null && body.size == 1) body.single() else Expr(Block(body))
+        return when {
+            block == null && body.size == 1 -> body.single()
+            // The braces of a block that the rewrites make are not in the source: OPA's operand is not explicit.
+            block == null -> Expr(Block(body), generated = true)
+            else -> e.copy(kind = Block(body))
+        }
     }
 
     /** The ref that `some k, v in xs` iterates: `xs[k]`. Without a key, k is a new local. */
@@ -110,7 +115,7 @@ import rego4k.optins.Rego4kVolatile
      */
     private fun expand(t: Term, moved: MutableList<Expr>, origin: Expr): Term = DeepRecursiveFunction<Term, Term> { x ->
         when (x) {
-            is Call -> local().also { out -> moved += Expr(TermExpr(x.copy(args = x.args.map { callRecursive(it) } + out)), origin.with, x.location ?: origin.location) }
+            is Call -> local().also { out -> moved += Expr(TermExpr(x.copy(args = x.args.map { callRecursive(it) } + out)), origin.with, x.location ?: origin.location, generated = true) }
             is Ref -> {
                 val head = callRecursive(x.head)
                 val path = x.path.map { callRecursive(it) }
@@ -171,7 +176,7 @@ import rego4k.optins.Rego4kVolatile
 
     /** A new local, and the expression `local = t` in [moved], with the `with` modifiers of [origin] and the location of [t]. */
     private fun move(t: Term, moved: MutableList<Expr>, origin: Expr): Var =
-        local().also { moved += Expr(TermExpr(eq(it, t)), origin.with, t.location ?: origin.location) }
+        local().also { moved += Expr(TermExpr(eq(it, t)), origin.with, t.location ?: origin.location, generated = true) }
 }
 
 private fun eq(a: Term, b: Term) = Call(Ref(Var("eq"), emptyList()), listOf(a, b))

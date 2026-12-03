@@ -22,6 +22,11 @@ data class Expr(
     /** The `with target as value` modifiers. The evaluator applies them in order. */
     val with: List<With> = emptyList(),
     val location: Location? = null,
+    /**
+     * True for an expression that OPA's compiler makes, for example `__local0__ = input.x` for a ref in an operand. OPA
+     * keeps the flag in its AST JSON (`generated`). It does not take part in `equals` and `hashCode`.
+     */
+    val generated: Boolean = false,
 ) {
     // The parts computed their hashes when they were made, so this needs no recursion. The hash leaves out the location:
     // the hash of its text takes time in proportion to the length of the text, and equal expressions still have equal hashes.

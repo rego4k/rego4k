@@ -27,14 +27,15 @@ import rego4k.compiler.resolution.resolveQuery
 import rego4k.values.Str
 
 /**
- * One compile of the query [body] against the [policy] by the [compiler]. [compile] runs the stages in the order of OPA's
+ * One compile of the query [body] against the [policy] by the [compiler]. If [capture] is true, the compile captures
+ * the values of the expressions of the query (see [QueryCaptures]). [compile] runs the stages in the order of OPA's
  * query compiler. A stage with an error stops the compile, and throws its errors. The arities of the functions of
  * [policy] show the output argument of a call.
  *
  * The stages share the state of the compile, for example the unique names of the vars. Thus each stage is a private
  * function: a stage out of its order breaks the state of the later stages.
  */
-class QueryCompile(private val compiler: RegoCompiler, private val body: Body, private val policy: CompiledPolicy) {
+class QueryCompile(private val compiler: RegoCompiler, private val body: Body, private val policy: CompiledPolicy, private val capture: Boolean) {
     private val names = UniqueNames()
     private val arity = { name: String -> policy.functionArity(name) ?: compiler.builtinArity(name) }
     private val captures = QueryCaptures(arity, compiler.generative, names)
@@ -47,7 +48,7 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
         val expanded = rewrite()
         checkRewrites(expanded)
         checkWithTargets()
-        val captured = captures.captured(body)
+        val captured = captured()
         val resolved = resolve(captured.body)
         checkFunctionCalls()
         val ordered = checkSafety(expanded)
@@ -59,7 +60,13 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
     }
 
     /** Captures the values of the query (see [QueryCaptures]), and does the rewrites of OPA (`checks/safevars/Expansion.kt`). */
-    private fun rewrite(): Body = expansion.query(captures.captured(body).body)
+    private fun rewrite(): Body = expansion.query(captured().body)
+
+    /**
+     * The query with the vars that capture the values of its expressions (see [QueryCaptures]), if the compile [capture]s
+     * them. A query for a partial evaluation has no captures, as in OPA's `rego` package.
+     */
+    private fun captured(): QueryCaptures.Captured = if (capture) captures.captured(body) else QueryCaptures.Captured(body, null)
 
     /** Examines the parts of template strings, then the arguments of `print`, in the [expanded] query. */
     private fun checkRewrites(expanded: Body) {

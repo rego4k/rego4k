@@ -12,8 +12,9 @@ import rego4k.optins.Rego4kVolatile
 /**
  * Writes a parsed module, or a node of it, as OPA AST JSON, as `opa parse --format json` does.
  * If [notNodes] is true, each `not` becomes a `not` node, as in a module that enables `not { }`
- * (see [Import.enablesNotBodies]). If not, it becomes a negated expression. [varName] gives the name of each var, for
- * example OPA's name of a var that the compiler made. By default, it gives OPA's name of a wildcard of the parser: `$0`.
+ * (see [Import.enablesNotBodies]). If not, it becomes a negated expression. A `not` with a body is always a `not` node.
+ * [varName] gives the name of each var, for example OPA's name of a var that the compiler made. By default, it gives
+ * OPA's name of a wildcard of the parser: `$0`.
  */
 @Rego4kVolatile class AstJson(private val notNodes: Boolean, private val varName: (String) -> String = { name -> WILDCARD.replace(name) { "$" + it.groupValues[1] } }) {
     private fun t(type: String, value: Value? = null): Obj =
@@ -49,7 +50,7 @@ import rego4k.optins.Rego4kVolatile
     fun expr(e: Expr, i: Int): Value {
         // A negated expression of OPA has the `with` modifiers of the `not`.
         val negated = e.kind as? Not
-        if (negated != null && !notNodes) return (expr(negated.expr.copy(with = e.with), i) as Obj).with(Str("negated"), Bool.TRUE)
+        if (negated != null && !notNodes && negated.expr.kind !is Block) return (expr(negated.expr.copy(with = e.with), i) as Obj).with(Str("negated"), Bool.TRUE)
         val terms: Value = when (val k = e.kind) {
             is TermExpr -> (k.term as? Call)?.let { c -> Arr(listOf(term(c.op)) + c.args.map { term(it) }) } ?: term(k.term)
             is SomeDecl -> Obj.of("symbols" to Arr(k.vars.map { term(it) }))
@@ -57,9 +58,16 @@ import rego4k.optins.Rego4kVolatile
             is Every -> Obj.of("key" to (k.key?.let { term(it) } ?: Null), "value" to term(k.value), "domain" to term(k.domain), "body" to body(k.body))
             is Block -> t("block", body(k.body))
             is Not -> notNode(k.expr)
-            is Logic -> Obj.of("type" to Str(when (k) { is Logic.And -> "and"; is Logic.Or -> "or" }), "lhs" to operand(k.left), "rhs" to operand(k.right))
+            is Logic -> Obj(listOfNotNull(
+                Str("type") to Str(when (k) { is Logic.And -> "and"; is Logic.Or -> "or" }),
+                Str("lhs") to operand(k.left),
+                Str("rhs") to operand(k.right),
+                if (k.left.kind is Block && !k.left.generated) Str("explicit_lhs") to Bool.TRUE else null,
+                if (k.right.kind is Block && !k.right.generated) Str("explicit_rhs") to Bool.TRUE else null,
+            ))
         }
         val out = mutableListOf<Pair<Value, Value>>(Str("index") to Num(i), Str("terms") to terms)
+        if (e.generated) out += Str("generated") to Bool.TRUE
         if (e.with.isNotEmpty()) out += Str("with") to Arr(e.with.map { Obj.of("target" to term(it.target), "value" to term(it.value)) })
         return Obj(out)
     }

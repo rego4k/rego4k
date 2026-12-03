@@ -1,6 +1,9 @@
 package rego4k
 
 import rego4k.ast.Module
+import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.Ref
+import rego4k.ast.terms.Var
 import rego4k.builtins.Builtin
 import rego4k.builtins.BuiltinException
 import rego4k.builtins.Builtins
@@ -16,6 +19,9 @@ import rego4k.compiler.compiled.CompiledPolicy
 import rego4k.compiler.compiled.CompiledQuery
 import rego4k.evaluator.Evaluator
 import rego4k.evaluator.QueryResult
+import rego4k.partial.PartialEvaluator
+import rego4k.partial.PartialResult
+import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.Tracer
 import rego4k.parser.grammar.Parser
 import rego4k.types.Type
@@ -120,6 +126,24 @@ interface Rego {
         /** Evaluates [query] and returns the value of its single expression. If the value is undefined, returns null. */
         fun eval(query: String, input: Value? = null, data: Value = Obj.EMPTY): Value? =
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
+
+        /**
+         * Evaluates [query] partially, as `opa eval --partial` does: the documents at the [unknowns] (refs such as
+         * `input.document`) are unknown. The result has the conditions on the unknown documents that make the query
+         * true: the residual queries, and the support modules that they refer to. See [PartialResult].
+         */
+        fun partial(query: String, input: Value? = null, data: Value = Obj.EMPTY, unknowns: List<String> = listOf("input")): PartialResult {
+            val compiledQuery = rego.compiler.compilePartialQuery(rego.parser.parseQuery(query), compiled)
+            val refs = unknowns.map { unknown ->
+                when (val t = (rego.parser.parseQuery(unknown).single().kind as TermExpr).term) {
+                    is Ref -> t
+                    is Var -> Ref(t, emptyList())
+                    else -> throw RegoException(RegoException.TYPE, "unknown must be a ref: $unknown", null)
+                }
+            }
+            val context = BuiltinContext(rego.builtins, rego.clock.instant(), rego.localZone, rego.runtime, ImpureCalls.LIVE, PrintHook.NONE)
+            return PartialEvaluator(compiled, rego.builtins, context, strict = false).partial(compiledQuery, input, data, refs)
+        }
 
         /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
         fun prepare(query: String): Prepared = Prepared(rego.compiler.compileQuery(rego.parser.parseQuery(query), compiled))

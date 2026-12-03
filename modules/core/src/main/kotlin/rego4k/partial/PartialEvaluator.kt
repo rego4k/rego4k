@@ -1,0 +1,73 @@
+package rego4k.partial
+
+import rego4k.ast.Body
+import rego4k.ast.Expr
+import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.Ref
+import rego4k.ast.terms.Scalar
+import rego4k.ast.terms.Var
+import rego4k.builtins.Builtins
+import rego4k.builtins.contexts.BuiltinContext
+import rego4k.compiler.compiled.CompiledPolicy
+import rego4k.compiler.compiled.CompiledQuery
+import rego4k.partial.bindings.Bindings
+import rego4k.partial.copypropagation.CopyPropagator
+import rego4k.partial.evaluation.Eval
+import rego4k.partial.evaluation.Shared
+import rego4k.partial.evaluation.eq
+import rego4k.partial.forms.OpaForm
+import rego4k.partial.forms.OpaNames
+import rego4k.partial.forms.OpaNode
+import rego4k.partial.saves.InliningControl
+import rego4k.partial.saves.SaveSet
+import rego4k.partial.terms.exprVars
+import rego4k.evaluator.rules.indexes.OpaRewrites
+import rego4k.values.Value
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * The partial evaluation of a [query] against a [policy], as OPA's `PartialRun` does it (see "Partial evaluation
+ * (design)" in `HANDOFF.md`). [unknowns] are the refs of the unknown documents, for example `input.document`. The
+ * builtins get the [builtinContext]. If [strict] is true, an error of a builtin stops the evaluation.
+ */
+class PartialEvaluator(
+    private val policy: CompiledPolicy,
+    private val builtins: Builtins,
+    private val builtinContext: BuiltinContext,
+    private val strict: Boolean,
+) {
+    fun partial(query: CompiledQuery, input: Value?, data: Value, unknowns: List<Ref>): PartialResult {
+        val result = AtomicReference<Result<PartialResult>>()
+        val thread = Thread(null, { result.set(runCatching { run(query, input, data, unknowns) }) }, "partial-evaluation", STACK_SIZE)
+        thread.start()
+        thread.join()
+        return result.get().getOrThrow()
+    }
+
+    private fun run(query: CompiledQuery, input: Value?, data: Value, unknowns: List<Ref>): PartialResult {
+        val names = OpaNames("__localq", query.body.flatMapTo(HashSet()) { e -> exprVars(e).map { it.name } })
+        val arity = { name: String -> policy.functionArity(name) ?: builtins[name]?.arity }
+        val body = OpaForm(OpaRewrites(module = true, nested = true), names.renames(listOf(query.body)), arity).body(query.body)
+        val bindings = Bindings(0)
+        val shared = Shared(OpaNode.of(policy, arity), data, builtins, builtinContext, strict, SaveSet(unknowns, bindings), InliningControl(shallow = false))
+        val root = Eval(shared, body, shared.queryId(), bindings, input?.let(::Scalar), null, null)
+        val livevars = LinkedHashSet<Var>()
+        unknowns.forEach { (it.head as? Var)?.let(livevars::add) }
+        body.forEach { e -> exprVars(e).filterTo(livevars) { !it.name.startsWith("__local") } }
+        val propagator = CopyPropagator(livevars, shared::arity)
+        val queries = ArrayList<Body>()
+        root.run { e ->
+            val saved = shared.saveStack.peek().map { it.plug(e.bindings) }
+            val bound = ArrayList<Expr>()
+            e.bindings.forEach(e.bindings) { v, t -> bound += Expr(TermExpr(eq(v, t))) }
+            queries += propagator.apply(saved + bound.sortedWith(::compareExprs))
+        }
+        val support = shared.support.list.onEach { module -> module.rules.sortWith(::compareRules) }
+        return PartialResult(queries, support)
+    }
+
+    private companion object {
+        /** The size of the stack of the thread of a partial evaluation. The evaluator uses the stack of the JVM. */
+        const val STACK_SIZE = 1L shl 30
+    }
+}
