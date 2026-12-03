@@ -27,13 +27,8 @@ distributions {
     }
 }
 
-// The page `/lsp` shows the path of the start script of the language server. `just lsp` writes the script. The build
-// directory of the language server is next to the build directory of the demo, also in the devcontainer.
-val lspScript = layout.buildDirectory.file("../../lsp/build/install/rego4k-lsp/bin/rego4k-lsp")
-
 tasks.named<JavaExec>("run") {
     args(listOfNotNull(findProperty("port")?.toString()))
-    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Drego4k.lsp.script=${lspScript.get().asFile.toPath().normalize()}") })
 }
 
 dependencies {

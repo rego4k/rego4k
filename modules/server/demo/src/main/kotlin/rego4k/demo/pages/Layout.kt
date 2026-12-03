@@ -95,7 +95,6 @@ private fun FlowContent.navigation() {
         a("/") { +"Policies" }
         a("/debugger/") { +"Debugger" }
         a("/openapi") { +"OpenAPI" }
-        a("/lsp") { +"LSP" }
     }
 }
 

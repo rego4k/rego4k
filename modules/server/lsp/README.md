@@ -39,8 +39,7 @@ The server is a JVM program. It reads the protocol on its standard input and wri
 2. Configure your editor to start `modules/server/lsp/build/install/rego4k-lsp/bin/rego4k-lsp` for Rego files.
    In the examples below, `/path/to/rego4k-lsp` is the full path of this script.
 
-The tab **LSP** of the demo (`just demo`, then http://localhost:8181/lsp) shows these setups with the path of the script
-on your computer. It also has setups for VS Code, IntelliJ IDEA and Emacs.
+`just lsp` builds the script and prints its full path. The script needs Java 21. On Windows, use `rego4k-lsp.bat`.
 
 ### Neovim (0.11 or later)
 
@@ -73,9 +72,63 @@ auto-format = true
 
 ### VS Code
 
-VS Code needs an extension to start a language server, and this repository does not have one. Install a generic LSP
-client extension, and give it the command `/path/to/rego4k-lsp` for the language `rego`. To format on save, set
-`"editor.formatOnSave": true` for Rego files.
+VS Code starts a language server only from an extension. This extension of two files starts the script. Make the
+directory `~/.vscode/extensions/rego4k-lsp`, put the two files in it, run `npm install` in it, and restart VS Code.
+The extension also gives VS Code the language `rego`. To format on save, set `"editor.formatOnSave": true` for Rego
+files.
+
+`package.json`:
+
+```json
+{
+  "name": "rego4k-lsp",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": { "vscode": "^1.82.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:rego"],
+  "contributes": {
+    "languages": [{ "id": "rego", "aliases": ["Rego"], "extensions": [".rego"] }]
+  },
+  "dependencies": { "vscode-languageclient": "9.0.1" }
+}
+```
+
+`extension.js`:
+
+```js
+const { LanguageClient } = require('vscode-languageclient/node');
+
+let client;
+
+exports.activate = () => {
+  client = new LanguageClient('rego4k', 'rego4k', { command: '/path/to/rego4k-lsp' }, {
+    documentSelector: [{ scheme: 'file', language: 'rego' }],
+  });
+  return client.start();
+};
+
+exports.deactivate = () => client && client.stop();
+```
+
+### IntelliJ IDEA
+
+1. Install the plugin LSP4IJ of Red Hat.
+2. Open Settings, then Languages & Frameworks, then Language Servers. Click +.
+3. In the tab Server, set the name `rego4k` and the command `/path/to/rego4k-lsp`.
+4. In the tab Mappings, add the file name pattern `*.rego` with the language id `rego`.
+
+### Emacs (29 or later, with eglot)
+
+If you do not have `rego-mode`, the first two lines make a mode.
+
+```elisp
+(define-derived-mode rego-mode prog-mode "Rego")
+(add-to-list 'auto-mode-alist '("\\.rego\\'" . rego-mode))
+(with-eval-after-load 'eglot
+  (add-to-list 'eglot-server-programs '(rego-mode . ("/path/to/rego4k-lsp"))))
+(add-hook 'rego-mode-hook #'eglot-ensure)
+```
 
 ## A tour of the features
 

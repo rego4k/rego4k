@@ -111,15 +111,7 @@ the app here is `rego4k-demo`. If Heroku does not accept that name, use another 
    ```
 
 To change the memory options, set `JAVA_OPTS` on the app, for example `heroku config:set JAVA_OPTS="-Xmx350m" -a
-rego4k-demo`. The value replaces the value of the `Dockerfile`. The page `/lsp` of the deployed demo does not know the
-path of a start script of the language server, so it tells the user to run `just lsp`.
-
-## The language server
-
-The tab **LSP** tells how to set up an editor for the language server. The editor starts the language server itself, on
-its standard input and output. The language server does not connect to the demo. `./gradlew :server-demo:run` gives
-the demo the path of the start script in the system property `rego4k.lsp.script`. Run `just lsp` to write the script.
-If the demo does not know the path, for example in an IDE, the page tells you to run `just lsp`.
+rego4k-demo`. The value replaces the value of the `Dockerfile`.
 
 ## The bundles
 
@@ -162,7 +154,6 @@ client of the debugger (`/debugger/datastar.js`):
 | `POST /policies/{name}/decisions/examples/{example}` | Datastar: copy the example into the signal `input`. |
 | `POST /policies/{name}/api/texts/input` | Datastar: the errors of the input after a change, for the editor of the debugger (`textEditor`). |
 | `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`DEBUGGER_FRAME`). |
-| `GET /lsp` | How to set up VS Code, Neovim, IntelliJ IDEA, Helix and Emacs for the language server of [`rego4k-server-lsp`](../lsp/README.md). The link **LSP** of the navigation opens it. |
 | `GET /openapi` | The OpenAPI descriptions of the server and of the debugger (`ApiDocs` of [`rego4k-server-docs`](../docs/README.md)), inside the navigation of the demo (`DOCS_FRAME`). The link **OpenAPI** of the navigation opens it. |
 | Each other path | The decision server, for example `/v1/data/...`, `/bundles/{name}/v1/signed/data/...` and `/openapi.json`. |
 
@@ -188,6 +179,6 @@ Its root certificate is `root.pem` of the tests of `rego4k-signing-verifier`.
 on an example, and the debugger with an example (it steps to the result). On the page of the decisions, it examines
 the examples, the decision and the signed decision, an edited input, an input that is not JSON, the decision of the
 policy with `http.send`, which the server does not sign, and the link to the debugger with the edited input. It also opens the page of the OpenAPI
-descriptions and the page of the language server from the navigation.
+descriptions from the navigation.
 
 `DemoBundlesTest` runs the Rego tests of the bundles as JUnit tests, with [`rego4k-testing-junit`](../../testing/junit/README.md).
