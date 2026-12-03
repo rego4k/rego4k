@@ -1227,7 +1227,14 @@ The work that is planned, in order. The README's "Ideas to specify" has the idea
 2. **`opa test`**: a runner of the `test_` rules, with OPA's output, and a JUnit 5 bridge.
 3. **A command line that matches `opa`**: an uberjar with a `main` that has OPA's commands and flags for the
    capabilities that rego4k shares with OPA (`eval`, `check`, `fmt`, `parse`, `test`, `build` of a Rego bundle).
-   It needs items 1 and 2.
+   It needs items 1 and 2. The README of its module must say why it exists:
+   - It proves that rego4k matches OPA's capabilities, with no gaps. The same command lines, with the same files,
+     run through `opa` and through the jar, and a test compares the output and the exit codes. A capability that
+     rego4k does not have shows as a failed command, not as a gap that nobody saw.
+   - It is a replacement for `opa` where a JVM is already present: scripts, CI steps, pre-commit hooks and editor
+     plugins that call `opa fmt` or `opa check` work with no change.
+   - It needs no Go binary for each platform. One jar runs on each platform that has a JVM.
+   - It gives users a quick way to try rego4k on their own policies, before they write any Kotlin.
 4. **Partial evaluation** (`opa eval --partial`, the `/v1/compile` API). With `input.user` set to `"alice"` and
    `input.document` unknown, a policy that allows the owner or a public document gives
    `input.document.owner == "alice"` or `input.document.public == true`. An application changes this into a database
