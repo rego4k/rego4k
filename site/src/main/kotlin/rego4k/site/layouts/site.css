@@ -5,6 +5,8 @@
 body { margin: 0; background: var(--color-bg); color: var(--color-text); font: var(--weight-body) var(--text-base)/var(--leading-body) var(--font-body); }
 a { color: var(--color-accent); }
 code { font-family: var(--font-mono); font-size: var(--text-sm); }
+/* A long name in a line of text breaks, so that it does not go past the edge of a phone. A block of code scrolls instead. */
+:not(pre) > code { overflow-wrap: break-word; }
 .wrap { max-width: var(--page-max); margin: 0 auto; padding-inline: var(--gutter); }
 h1, h2, h3 { font-family: var(--font-display); font-weight: var(--weight-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); margin: 0 0 var(--space-4); text-wrap: balance; }
 h2 { font-size: var(--text-2xl); }
@@ -65,6 +67,8 @@ mark { background: var(--color-highlight); color: var(--color-highlight-text); p
   .band-split.flip { grid-template-columns: 7fr 5fr; }
   .band-split.flip > .band-example { order: -1; }
   .band-narrow { grid-template-columns: 4fr 8fr; }
+  /* The headline gets the wider column, so that the buttons are in the first screen at 1440 x 900. */
+  .hero { grid-template-columns: 7fr 5fr; }
 }
 
 /* Code block: a solid green block, with a file name and no window controls */
@@ -117,8 +121,8 @@ td code, th code { font-size: var(--text-xs); }
 .start { padding-block: var(--space-16) var(--space-24); }
 .start-grid { display: grid; gap: var(--space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-min)), 1fr)); align-items: start; }
 .paths { list-style: none; margin: 0; padding: 0; }
-.paths li { border-top: var(--line) solid var(--color-border); padding-block: var(--space-6); }
-.paths li:first-child { border-top: var(--line-strong) solid var(--color-text); }
+.paths > li { border-top: var(--line) solid var(--color-border); padding-block: var(--space-6); }
+.paths > li:first-child { border-top: var(--line-strong) solid var(--color-text); }
 .paths h3 { font-size: var(--text-lg); margin-bottom: var(--space-2); }
 .paths p { margin-bottom: var(--space-3); color: var(--color-muted); }
 .paths .tags { margin-bottom: var(--space-4); }

@@ -30,6 +30,20 @@ tasks.test {
     inputs.file("../modules/server/debugger/screenshot.png").withPropertyName("screenshot").withPathSensitivity(PathSensitivity.NONE)
 }
 
+// The checks of each page in a headless browser (`BrowserTest`), with a screenshot of each page, width and colour scheme
+// in `.scratch/site-shots/` of the repository. Look at the screenshots before the site goes out.
+tasks.register<Test>("shots") {
+    description = "Checks each page in a headless browser, and saves its screenshots to .scratch/site-shots"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching("rego4k.site.BrowserTest") }
+    systemProperty("rego4k.site.shots", rootDir.resolve(".scratch/site-shots").absolutePath)
+    outputs.upToDateWhen { false }
+    maxHeapSize = "2g"
+    testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(libs.commonmark)
@@ -49,6 +63,7 @@ dependencies {
     testImplementation(project(":server-policies"))
     testImplementation(project(":server-signing"))
     testImplementation(project(":server-debugger"))
+    testImplementation(testFixtures(project(":server-debugger")))
     testImplementation(project(":server-docs"))
     testImplementation(project(":testing-junit"))
     testImplementation(libs.http4k.format.jackson)

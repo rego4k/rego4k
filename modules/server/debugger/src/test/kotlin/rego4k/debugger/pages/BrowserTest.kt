@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
+import rego4k.debugger.browser.Browser
 import rego4k.debugger.server.Debugger
 import rego4k.encodings.JsonWriter
 import rego4k.stdlib.stdlib

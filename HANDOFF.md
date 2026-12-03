@@ -437,7 +437,10 @@ The modules are:
   - Each code block of a page that is Kotlin or a Gradle build file shows an example: the lines between
     `// example <name>` and `// example end` in a test of the module. The test compiles and runs it. A Rego block is an
     example or a fragment that `SiteTest` parses. `SiteTest` also checks the `h1` of each page, each link in the site,
-    each link to a file of the repository, and that a page loads nothing from another host except Fontshare.
+    each link to a file of the repository, the `alt` text of each image, and that a page loads nothing from another
+    host except Fontshare. `ContrastTest` checks the contrast of the colour tokens. `BrowserTest` loads each page in
+    the headless browser of the debugger at 390, 768 and 1440 px, in both themes. `./gradlew :site:shots` also saves
+    the screenshots to `.scratch/site-shots/`.
   - `./gradlew :site:site` writes the site to `site/build/site`. `just site` writes it and serves it with
     `java -m jdk.httpserver`. The workflow `site` runs the tests of the site, writes the site and publishes the output
     to GitHub Pages. The repository holds no generated HTML.
@@ -599,14 +602,17 @@ The modules are:
   - `PageTest`, `ReplayTest` and `ComponentsTest` use `DatastarWebDriver` (`http4k-testing-webdriver-datastar`): the
     page in memory, in the same process. It runs the Datastar attributes but no JavaScript, so it cannot press a key.
     Each key has a button with the same action.
-  - `BrowserTest` loads the page from the real server in a headless browser (`Browser`): the WebKit engine of JavaFX
+  - `BrowserTest` loads the page from the real server in a headless browser (`Browser`, in the test fixtures, so that
+    the tests of the site use it too): the WebKit engine of JavaFX
     (`WebView`) on Monocle. It tests only what the driver cannot: WebKit runs Datastar (ES modules, the streamed
     responses of `fetch`), and the keys work. Datastar is ready when it has bound the query field. The jars of JavaFX
     come from Maven Central, with the native libraries of each platform. The container has no Chromium and no Firefox.
   - The container has no Pango, so JavaFX writes errors of `libjavafx_font_pango` and `GlyphLayout` to the output of the
     tests. They do not stop the tests. Without Pango, WebKit draws no glyphs for the characters U+0070 to U+007F (`p` to `~`)
     in a font that has no glyph for U+007F. `BrowserTest` writes `build/screenshots/debugger.png`. For a screenshot with all
-    the glyphs in the container, run the test with a `FONTCONFIG_FILE` that selects fonts with a glyph for U+007F.
+    the glyphs in the container, run the test with a `FONTCONFIG_FILE` that selects fonts with a glyph for U+007F. The
+    container has no such font. A copy of DejaVu works if its `cmap` maps U+007F too: change the end of the segment
+    that ends at U+007E to U+007F, in the format 4 and the format 12 subtables.
   - Round trips (2026-12-02, load 3): 1.4 ms to 18 ms for the steps 10 to 10000, with the cache. See the module README.
 - `verification/benchmark`: The benchmark against native OPA and OPA wasm. See `verification/benchmark/README.md`.
   - `./gradlew benchGate` (every 10th case, about 6 minutes) and `./gradlew benchNightly` (all the cases) time native OPA

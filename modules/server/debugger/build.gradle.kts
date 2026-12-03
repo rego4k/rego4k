@@ -31,8 +31,9 @@ tasks.named<JavaExec>("run") {
     args(listOfNotNull(findProperty("port")?.toString()))
 }
 
-// The tests of the page run it in a headless browser: the WebKit engine of JavaFX (`WebView`) on Monocle, the headless
-// platform of JavaFX. Maven Central has a jar of JavaFX for each platform, with the native libraries of the platform.
+// The tests of the page run it in a headless browser (`Browser` in the test fixtures): the WebKit engine of JavaFX
+// (`WebView`) on Monocle, the headless platform of JavaFX. The tests of the site use the same browser.
+// Maven Central has a jar of JavaFX for each platform, with the native libraries of the platform.
 val javafxPlatform = System.getProperty("os.name").lowercase().let { os ->
     val arm = System.getProperty("os.arch") == "aarch64"
     when {
@@ -64,13 +65,13 @@ dependencies {
     testImplementation(libs.graal.polyglot)
     testImplementation(libs.graal.js)
     for (javafx in listOf(libs.javafx.base, libs.javafx.graphics, libs.javafx.controls, libs.javafx.media, libs.javafx.web)) {
-        testImplementation(variantOf(javafx) { classifier(javafxPlatform) })
+        testFixturesImplementation(variantOf(javafx) { classifier(javafxPlatform) })
     }
-    testImplementation(libs.openjfx.monocle)
+    testFixturesImplementation(libs.openjfx.monocle)
 }
 
 // `src/testFixtures/kotlin` holds `ExampleDebugger.kt`: a `main` that starts the debugger on a free port and opens the
-// page with its example in a browser. Run it from an IDE, or with `./gradlew :server-debugger:runExample`.
+// page with its example in a browser. It also holds `Browser`, the headless browser of the tests. Run it from an IDE, or with `./gradlew :server-debugger:runExample`.
 tasks.register<JavaExec>("runExample") {
     group = "application"
     description = "Starts the debugger with its example and opens it in a browser"

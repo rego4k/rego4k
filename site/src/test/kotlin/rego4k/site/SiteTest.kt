@@ -28,6 +28,13 @@ class SiteTest {
         site.html.forEach { (path, html) -> assertEquals(1, Regex("<h1[ >]").findAll(html).count(), path) }
     }
 
+    /** A reader who cannot see an image reads its `alt` text. An image for decoration has an empty `alt`. */
+    @Test
+    fun `each image has alt text`() {
+        val failures = site.html.flatMap { (path, html) -> Regex("<img\\b[^>]*>").findAll(html).map { it.value }.filter { !Regex("\\balt=\"").containsMatchIn(it) }.map { "$path: $it" }.toList() }
+        assertEquals(emptyList<String>(), failures)
+    }
+
     @Test
     fun `each link in the site goes to a page or a file of the site, and to an id of the page`() {
         val failures = references.flatMap { (page, refs) ->

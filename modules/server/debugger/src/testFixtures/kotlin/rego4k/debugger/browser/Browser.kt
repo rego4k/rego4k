@@ -1,5 +1,6 @@
-package rego4k.debugger.pages
+package rego4k.debugger.browser
 
+import com.sun.javafx.webkit.WebConsoleListener
 import javafx.application.Platform
 import javafx.concurrent.Worker
 import javafx.scene.Scene
@@ -7,6 +8,8 @@ import javafx.scene.web.WebView
 import javafx.stage.Stage
 import java.awt.image.BufferedImage
 import java.io.File
+import java.util.WeakHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -17,7 +20,8 @@ import javax.imageio.ImageIO
  * platform of JavaFX. It needs no display and no browser on the machine. Its JavaScript engine has the features of
  * Safari 18, for example `fetch`, `async` functions and `structuredClone`.
  *
- * Each browser has its own [storage] directory, so the local storage of one test does not change another test.
+ * Each browser has its own [storage] directory, so the local storage of one test does not change another test. The
+ * window is 1400 x 900 px, until [resize] changes it.
  *
  * ```
  * val browser = Browser(storage)
@@ -27,11 +31,31 @@ import javax.imageio.ImageIO
  * ```
  */
 class Browser(storage: File) {
-    private val view: WebView = onPage {
-        WebView().also { view ->
+    private val stage: Stage = onPage { Stage().apply { scene = Scene(WebView(), WIDTH, HEIGHT) }.also { it.show() } }
+    private val view = stage.scene.root as WebView
+    private val console = ConcurrentLinkedQueue<String>()
+
+    init {
+        onPage {
             view.engine.userDataDirectory = storage
-            Stage().apply { scene = Scene(view, WIDTH, HEIGHT) }.show()
+            consoles[view] = console
         }
+    }
+
+    /**
+     * Changes the size of the window, and thus of the viewport of the page, to [width] x [height] px. It waits until the
+     * page has the new size, and two frames more, so that the browser has drawn the page at that size. The window can be
+     * as tall as [MAX_HEIGHT] px.
+     */
+    fun resize(width: Int, height: Int) {
+        require(height <= MAX_HEIGHT) { "the window can be $MAX_HEIGHT px tall, not $height px" }
+        onPage {
+            stage.width = width.toDouble()
+            stage.height = height.toDouble()
+        }
+        waitUntil("innerWidth === $width && innerHeight === $height")
+        eval("window.testDrawn = false; requestAnimationFrame(() => requestAnimationFrame(() => window.testDrawn = true))")
+        waitUntil("window.testDrawn")
     }
 
     /**
@@ -49,6 +73,7 @@ class Browser(storage: File) {
                 state = next
                 if (next == Worker.State.SUCCEEDED || next == Worker.State.FAILED) loaded.countDown()
             }
+            console.clear()
             view.engine.load(url)
         }
         check(loaded.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) { "the page $url did not load" }
@@ -76,7 +101,10 @@ class Browser(storage: File) {
     /** The messages of the errors of the scripts of the page since the last [load]. */
     fun errors(): String = text("testErrors.join('\\n')")
 
-    /** Writes an image of the page to the PNG [file]. */
+    /** The messages of the console since the last [load], one on each line, each with its source and its line. */
+    fun console(): String = console.joinToString("\n")
+
+    /** Writes an image of the window to the PNG [file]. */
     fun screenshot(file: File) {
         val image = onPage { view.snapshot(null, null) }
         val png = BufferedImage(image.width.toInt(), image.height.toInt(), BufferedImage.TYPE_INT_ARGB)
@@ -90,16 +118,23 @@ class Browser(storage: File) {
         const val HEIGHT = 900.0
         const val TIMEOUT_SECONDS = 30L
         const val POLL_MILLIS = 20L
+        const val MAX_HEIGHT = 32000
+
+        /** The console of each browser, by its view. JavaFX has one listener of the console for all the views. */
+        val consoles = WeakHashMap<WebView, ConcurrentLinkedQueue<String>>()
 
         /** JavaFX starts one time in each JVM. Monocle draws the page in memory with the software renderer. */
         val platform: Unit by lazy {
             System.setProperty("glass.platform", "Monocle")
             System.setProperty("monocle.platform", "Headless")
+            // The screen of Monocle: a window that is larger than the screen fails to draw.
+            System.setProperty("headless.geometry", "1440x${MAX_HEIGHT}-32")
             System.setProperty("prism.order", "sw")
             val started = CountDownLatch(1)
             Platform.startup(started::countDown)
             started.await()
             Platform.setImplicitExit(false)
+            WebConsoleListener.setDefaultListener { view, message, line, source -> consoles[view]?.add("$source:$line: $message") }
         }
 
         /** Runs [f] on the thread of JavaFX, and returns its result. The page is only safe to use on that thread. */

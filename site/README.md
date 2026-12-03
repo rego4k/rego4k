@@ -57,6 +57,7 @@ refactor of the API changes the examples too, and a page cannot show code that d
 
 `SiteTest` checks the site that the generator writes:
 - Each page has one `h1`.
+- Each image has `alt` text.
 - Each link in the site goes to a page or a file of the site, and to an `id` of the page.
 - Each link to a file of the repository names a file or a directory that exists.
 - A page loads nothing from another host, except the fonts of Fontshare (see `DESIGN.md`).
@@ -65,6 +66,21 @@ refactor of the API changes the examples too, and a page cannot show code that d
 - Each fragment of Rego parses, as a module, as the rules of a module, or as a query. The fragments on the page of the
   divergences show behaviours that the tests of `rego4k-builtins-stdlib-impure` (`cases/`) check. Some of them do not
   compile in rego4k on purpose, for example an unsafe var that OPA accepts.
+
+`ContrastTest` checks the contrast of each pair of colour tokens that the site puts one on the other, in both themes:
+4.5:1 for text and 3:1 for a graphic.
+
+`BrowserTest` loads each page in a headless browser (the WebKit engine of JavaFX, `Browser` in the test fixtures of
+`rego4k-server-debugger`), at 390, 768 and 1440 px wide, in the light and the dark theme. On each page, at each width:
+- the page does not scroll sideways, and no element goes past the right edge, except in a box that scrolls (a block of
+  code or a table);
+- each image loads, and the console has no messages;
+- on the home page at 1440 x 900, the main button of the hero is in the first screen. This check runs only when the
+  fonts of Fontshare load, because the height of the headline depends on its font.
+
+Run `./gradlew :site:shots` to run `BrowserTest` and also save a screenshot of the full page for each page, width and
+theme in `.scratch/site-shots/` (`<page>-<width>-<theme>.png`). Look at them before the site goes out. Where a
+firewall blocks Fontshare, the screenshots show the fallback fonts of the tokens.
 
 A `gradle` example is in a test that checks that each artifact `dev.rego4k:rego4k-*` that it names is a module of the
 repository (`Artifacts`).
