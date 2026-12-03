@@ -1,5 +1,5 @@
-// The demo of the decision server: an application with pre-loaded bundles and pages to try them. It is not published
-// (see `gradle.properties`). `./gradlew :server-demo:run` starts it on http://localhost:8181. `-Pport=<port>` chooses
+// The demo of the decision server: an application with pre-loaded bundles and pages to try them. It is not published,
+// because it is outside `modules`. `./gradlew :demo:run` starts it on http://localhost:8181. `-Pport=<port>` chooses
 // another port.
 
 plugins {

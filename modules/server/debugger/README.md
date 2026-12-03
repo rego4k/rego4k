@@ -97,7 +97,7 @@ navigation and the breadcrumbs stay.
 ### The parts of the debugger on your own pages
 
 Your pages can also show the files of a bundle as the debugger shows them, without the debugger. The demo
-(`rego4k-server-demo`) does this on the page of each policy and on the page of its decisions. Use these parts:
+([`demo`](../../../demo/README.md)) does this on the page of each policy and on the page of its decisions. Use these parts:
 
 - `explorerRows` and `codeView` (package `pages`) make the models of the explorer and the code view from a list of
   `SourceFile`s. Give the actions of your own routes, with `Action(path)`. A null action makes a part read-only: a

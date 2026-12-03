@@ -8,7 +8,7 @@ import org.http4k.server.asServer
  * environment variable `PORT`, which Heroku sets. The default port is 8181.
  *
  * The demo reads its bundles, its key and its styles from the directory of `rego4k.demo.files.DemoFiles`. By default,
- * that is a path in the directory of the module, where `./gradlew :server-demo:run` and `just demo` start the demo.
+ * that is a path in the directory of the module, where `./gradlew :demo:run` and `just demo` start the demo.
  */
 fun main(args: Array<String>) {
     val port = (args.firstOrNull() ?: System.getenv("PORT"))?.toInt() ?: 8181

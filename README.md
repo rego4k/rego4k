@@ -221,7 +221,7 @@ fun policies() = RegoTests.junit(Rego(Builtins.stdlib), File("policies"))
 
 `just test-rego <path>` runs the tests on the command line, with the text and the exit codes of `opa test`. A test
 compares the two on 26 directories of policies. The bundles `http-api` and `expenses` of the
-[demo](modules/server/demo/README.md) have tests.
+[demo](demo/README.md) have tests.
 
 ### No limits from the stack
 
@@ -718,7 +718,7 @@ fuzz run does not fail the job. Examine its report.
 [.github/workflows/opa-latest.yml](.github/workflows/opa-latest.yml) runs each day the checks against the latest
 release of OPA. See [The latest release of OPA](#the-latest-release-of-opa).
 [.github/workflows/demo.yml](.github/workflows/demo.yml) deploys the demo to Heroku on each push to `main`. See
-[Deploy to Heroku](modules/server/demo/README.md#deploy-to-heroku).
+[Deploy to Heroku](demo/README.md#deploy-to-heroku).
 
 The jobs get the tools with `./gradlew fetchBenchTools` (pinned versions, with checksums). They keep the Gradle caches
 and `.bench-tools` between runs.
@@ -813,8 +813,8 @@ just bench             # the benchmark
 
 Nothing publishes today. The build can make the Maven artifacts, but it has no repository to upload them to.
 
-Each module in `modules` has the coordinates `dev.rego4k:rego4k-<module>:<version>`. The exception is the
-demo of the server (`modules/server/demo`), which has `published=false` in its `gradle.properties`. `gradle.properties` holds
+Each module in `modules` has the coordinates `dev.rego4k:rego4k-<module>:<version>`. The demo (`demo/`) is an
+application, not a library, so it is not published. `gradle.properties` holds
 the group (`group`) and the version (`version`). The group is the domain `rego4k.dev`, in reverse
 order. A module publishes its jar, a sources jar, an empty Javadoc jar, a POM
 and the Gradle module metadata. Maven Central accepts an empty Javadoc jar. The BOM

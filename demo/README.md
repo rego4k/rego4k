@@ -1,20 +1,18 @@
-# rego4k-server-demo
+# The demo of rego4k
 
 A demo of the decision server. It runs the server with all its modules (OPA's REST API, the signed decisions, the
 debugger and the page of the OpenAPI descriptions) and 5 bundles that show real uses of Rego. Pages in the browser list the policies, show the files and the
 example inputs of each policy, ask the server for the decision of an example, and open the debugger with an example.
 
-The demo is an application, not a library. It has `published=false` in its `gradle.properties`, so it has no Maven
-publication and the BOM does not name it. It is in `modules/server`, next to the modules that it shows, because it uses
-them as an application does and because the checks of the library modules (the package tree, the unused code) also
-apply to it.
+The demo is an application, not a library, so it is at the top of the repository, next to `modules`. The build does
+not publish it, and the BOM does not name it. It uses the modules of `modules/server` as any application does.
 
 ## Run it
 
 ```sh
 just demo                               # http://localhost:8181
-./gradlew :server-demo:run              # the same
-./gradlew :server-demo:run -Pport=9000  # another port
+./gradlew :demo:run              # the same
+./gradlew :demo:run -Pport=9000  # another port
 ```
 
 Open http://localhost:8181. Click **RBAC for an HTTP API**, then the example `carol-deletes-a-user`, then **Ask the
@@ -40,7 +38,7 @@ gives no port, the demo uses the environment variable `PORT`, and then 8181.
 
 ## The distribution
 
-`./gradlew :server-demo:installDist` writes the demo to `build/install/rego4k-demo`. The directory `files` holds a
+`./gradlew :demo:installDist` writes the demo to `build/install/rego4k-demo`. The directory `files` holds a
 copy of the files that the demo reads, without the Kotlin sources. The system property `rego4k.demo.files` tells the
 demo to read them there, so the installed demo does not need the source tree:
 
@@ -135,7 +133,7 @@ To add a bundle, add a directory with a `.manifest` and its examples, and add it
 
 The bundles `http-api` and `expenses` have Rego tests, as a team writes them: `policy_test.rego` (with test cases for
 the permissions) and `approval_test.rego` (with `http.send` replaced by `with`). Run them with
-`just test-rego -b modules/server/demo/src/main/kotlin/rego4k/demo/bundles/http-api`, or with `opa test -b`. The
+`just test-rego -b demo/src/main/kotlin/rego4k/demo/bundles/http-api`, or with `opa test -b`. The
 debugger offers the input of each test as an example.
 
 ## The pages

@@ -1,6 +1,6 @@
 # The image of the demo for the container stack of Heroku. The build context is the installed distribution of the demo:
-#   ./gradlew :server-demo:installDist
-#   docker build --file modules/server/demo/Dockerfile modules/server/demo/build/install/rego4k-demo
+#   ./gradlew :demo:installDist
+#   docker build --file demo/Dockerfile demo/build/install/rego4k-demo
 # `just demo-image` and the workflow `demo` do these steps. The image holds only a JRE and the distribution, so the
 # jars in the image are the jars that the tests of the build used.
 FROM eclipse-temurin:21-jre

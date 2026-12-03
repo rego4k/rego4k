@@ -15,7 +15,6 @@ The servers of rego4k. The servers are a group of modules:
 | [`debugger`](debugger/README.md) | `rego4k-server-debugger` | The policy debugger in the browser. It runs alone, or as the module `DebuggerModule` below a path of the server. |
 | [`docs`](docs/README.md) | `rego4k-server-docs` | The module `ApiDocs`: an HTML page at `/openapi` that shows the OpenAPI descriptions of the server, with a link to the JSON of each. |
 | [`all`](all/README.md) | `rego4k-server-all` | The default server: its `main` runs all the modules. |
-| [`demo`](demo/README.md) | `rego4k-server-demo`, not published | A demo: the server with 5 pre-loaded bundles, pages to try their example inputs, and the debugger. `just demo` starts it. |
 | [`lsp`](lsp/README.md) | `rego4k-server-lsp` | The language server for Rego, with lsp4j. Its `main` starts it for an editor. `./gradlew :server-lsp:installDist` writes the start script. |
 
 ## The modules of a server

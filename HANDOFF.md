@@ -386,10 +386,10 @@ The modules are:
     content, and each action patches only elements inside it. `HostApplicationTest` tests this below a deep prefix.
 - `modules/server/all` (`rego4k-server-all`): `main` runs all the modules, with OPA's builtins and the principal
   `rego4k-server`/`unauthenticated`, and reloads each bundle each 30 s. `--without=<module>` turns a module off.
-- `modules/server/demo` (`rego4k-server-demo`, not published): the server with all its modules, 5 bundles and pages to
-  try them. See its README. `./gradlew :server-demo:run` starts it on http://localhost:8181.
-  - `published=false` in its `gradle.properties` turns off the Maven publication (`library.gradle.kts`), and the BOM
-    leaves it out. The checks of `modules` (the package tree, the unused code) apply to it.
+- `demo` (`:demo`, at the top of the repository, not published): the server with all its modules, 5 bundles and pages
+  to try them. See its README. `./gradlew :demo:run` starts it on http://localhost:8181. It is outside `modules`,
+  because it is an application, not a library: the build does not publish it, the BOM does not name it, and the
+  package tree of `modules/README.md` does not list it.
   - The bundles are directories next to `DemoBundles.kt`. The `metadata` of each `.manifest` gives the title, the
     description and the path of the decision. The examples are `examples/<name>.input.json`, with sorted keys, because
     the debugger shows an input with sorted keys.
@@ -629,7 +629,7 @@ The modules are:
     release of OPA" and "Update the pinned version of OPA" in `README.md`.
   - `workflows/demo.yml`: on each push to `main`, the tests of the demo, the image of the demo, and its release on
     Heroku. If the variable `HEROKU_APP` is not set, the job does not run. Its actions have full commit SHAs, because
-    the job holds the secret `HEROKU_API_KEY`. See "Deploy to Heroku" in `modules/server/demo/README.md`.
+    the job holds the secret `HEROKU_API_KEY`. See "Deploy to Heroku" in `demo/README.md`.
   - `actions/setup` installs JDK 21 and Gradle with its caches. `actions/bench-tools` runs `fetchBenchTools` and keeps
     `.bench-tools` in a cache, with a key from the files that give the versions.
   - Nobody can push from the devcontainer, so the workflows did not run on GitHub yet. `actionlint` 1.7.12 found no
