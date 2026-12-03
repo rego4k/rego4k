@@ -1,0 +1,217 @@
+# Testing and verification
+
+This page tells how we measure the speed of rego4k, and how we check that rego4k gives the results of OPA.
+
+## Performance
+
+The benchmark times each conformance case that has a result, on native OPA, on OPA's WebAssembly build in GraalWasm,
+and on rego4k. It interleaves the engines over the same span of time and repeats each case, for statistical confidence.
+In the last full run (1135 cases, 4 passes), the geometric mean of rego4k's time was 0.27 of native OPA's time
+(95% CI 0.265–0.281). Native OPA with `opa build -O=1` and `GOGC=400` was at 0.38. The WebAssembly build was at 0.33,
+over the 732 cases that it supports without builtins from the host.
+
+That run was before commit `4e0921c` (2026-11-30), which made rego4k approximately 2.5 times slower: it built the
+rule index again for each evaluation. On 2026-12-02, after the fixes, three runs of `benchGate` gave a ratio of 0.23
+to 0.25 for rego4k on HotSpot (rego4k 3.4 µs to 3.6 µs, native OPA 13.6 µs to 15.7 µs). Before the fixes, the ratio
+was 0.67. See "Finding" in [HANDOFF.md](HANDOFF.md).
+
+These policies are small (microseconds for each evaluation), so the fixed cost of each evaluation is the largest part
+of the time. The results do not show the performance of large policies. See [verification/benchmark/README.md](verification/benchmark/README.md) for the method.
+
+## Verification
+
+Coding agents wrote most of the engine code of rego4k. If you doubt code that an agent wrote, we agree: do not trust
+it because it passes its own tests. Trust it only as far as independent evidence shows. The oracle for each layer
+below is the OPA 1.23.0 binary, or a published specification, not a test that the same agent wrote.
+
+### The layers
+
+1. **OPA's conformance suite.** All 2538 cases of OPA's v1 suite pass, with OPA's expected results and error codes.
+   `check` runs the suite again with a tracer on each evaluation, and again with each case shaken to only its
+   reachable rules and builtins. The results must not change.
+2. **Cases from the OPA binary.** About 2400 more cases in 72 YAML files, in the format of OPA's suite. Each expected
+   result or error comes from a run of the OPA binary, not from rego4k. They cover each fault that the other layers
+   found. `check` also runs them with the RE2 engine.
+3. **Differential fuzzing against the OPA binary.** The fuzzer generates programs from the types of the builtins, with
+   adversarial values, and runs each program in rego4k and in OPA. It also runs each program after transformations
+   that must not change its result: the same program with different line breaks, with the `with` modifiers in the
+   opposite order, in the body of a rule, and with strict builtin errors. It compares the raw JSON, the solutions as
+   a multiset, the error codes and the messages.
+   - The fuzz gate (4500 programs, about 25000 cases) runs before each commit. It fails for a new difference, and also
+     when a known difference disappears. Each of the 32 known differences has a reason: the documented regex engine of
+     `Builtins.stdlib`, the exact arithmetic of rego4k, or a fault in OPA (see [Divergences from OPA](/divergences/)).
+   - Each night, a run of 50000 programs uses a new seed.
+   - A separate mode (`-Pmode=index`) shows which rules each engine evaluates, to compare the rule index with OPA's.
+4. **Ports compared on many inputs.** When rego4k copies a Go library (for example gqlparser, jwx, `crypto/x509`,
+   `encoding/json` or gojsonschema), the port is compared with the OPA binary on many inputs. For example, about 4000
+   GraphQL schemas, and 193 JSON texts for `json.unmarshal`.
+5. **Old against new.** A large refactor of the parser, the compiler or the evaluator must give the same results as
+   the code before it, on tens of thousands of inputs, including inputs that fail. For example, the trampolined
+   evaluator ran about 68000 fuzz cases on both versions, and the parser changes ran up to 192000 inputs.
+6. **External tools.** OPA loads, runs and verifies the bundles that rego4k writes and signs. cosign verifies the
+   decisions that [`rego4k-signing-signer`](modules/signing/signer/README.md) signs.
+7. **Long and large inputs.** Tests run bodies of 20000 expressions, chains of 10000 rules, 10000 nested brackets and
+   collections of 100000 elements on a 512 KB stack. A test fails if the time of size n is more than 30 times the time
+   of size n / 10, so a quadratic or exponential step fails it on any machine.
+8. **Mutation testing.** PIT changes the code on purpose and checks that a test finds each change. The survivors show
+   the gaps in the tests.
+9. **Benchmark thresholds.** rego4k must not get much slower than native OPA, measured in the same run.
+10. **Static checks.** `check` fails for a warning of the compiler, a declaration that nothing uses, an unused
+    import, a package with more than 7 files, and a dependency between packages that the layers do not allow
+    (ArchUnit). These keep the code small enough for a person to read.
+
+Each divergence from OPA that is on purpose is in [Divergences from OPA](/divergences/), with its reason.
+
+### Humans design the API
+
+Agents built the engine: the parser, the compiler, the evaluator and the ports of the builtins. Their correctness
+comes from the layers above. A person designs the API that a user calls, because only a person can judge if an API is
+easy for a person to use. Examples of these decisions:
+- A document is a `Value`, and JSON is only at the edge.
+- A module has the types `RegoFileName` and `RegoFile`, not two strings that a caller can exchange by mistake.
+- Each builtin is `Builtin.Pure` or `Builtin.Impure`, and an application adds sets of builtins with `+`.
+- `RevisionHashTreatment` and `MetadataBlocks` are enums, so each call shows its choice.
+- Package names are plural, and the file system shows the concepts of the domain.
+
+### When the layers run
+
+rego4k must give the same results as OPA, and it must not get much slower without a decision. These layers run:
+
+| Layer | Command | When |
+|---|---|---|
+| The unit tests, the 2538 cases of OPA's conformance suite and the cases of rego4k | `./gradlew check` | each commit (pre-commit hook), each push |
+| The fuzz gate: 4500 generated programs, compared with native OPA | `./gradlew fuzzGate` | each commit (pre-commit hook), each push |
+| The benchmark thresholds on every 10th case | `./gradlew benchGate` | each push |
+| The benchmark thresholds on all the cases | `./gradlew benchNightly` | each night |
+| The long fuzz run: 50000 programs with the date as the seed | `./gradlew fuzzNightly` | each night |
+| The mutation testing of core and stdlib, against the tests and the fuzz gate | `./gradlew pitest` | each night |
+| The tests and the fuzz gate against the latest release of OPA, if it is not the pinned version | the workflow `opa-latest` | each day |
+
+### Benchmark thresholds
+
+The thresholds in [verification/benchmark/thresholds.txt](verification/benchmark/thresholds.txt) give the maximum
+ratio of the time of rego4k to the time of native OPA, for all the cases and for each group of categories, for
+example `strings` or `crypto`. The two engines run interleaved on the same machine, so the ratio changes much less
+than the times when the machine is slower. The margins find large changes only: on a machine with a low load,
+`benchGate` fails if rego4k becomes approximately 1.6 times slower. See "Thresholds" in
+[verification/benchmark/README.md](verification/benchmark/README.md).
+
+### Mutation testing
+
+`./gradlew pitest` runs [PIT](https://pitest.org) on the main code of [`rego4k-core`](modules/core/README.md) and [`rego4k-builtins-stdlib-pure`](modules/builtins/stdlib-pure/README.md).
+PIT makes small changes (mutants) to the bytecode, for example a changed operator or a removed call. Then it runs the
+tests against each mutant. A mutant that no test finds (a survivor) shows a gap in the tests. The report is in
+`verification/mutation/build/reports/pitest/`. `-Pmutate=rego4k.values.*` mutates only the classes of one package.
+`check` does not run PIT, because it is slow.
+
+All the classes take too long for one night. `rego4k.values` has 322 mutants and 2% of the bytecode, and PIT took
+2 h 27 min for it with 2 threads. Thus `-Pshard=k/50` divides the classes, sorted by name, into 50 shards with about the
+same size of bytecode. Each night mutates one shard, by the day of the year. Thus the nightly build mutates all the
+classes in 50 nights.
+
+The first run, on `rego4k.values`, killed 292 of the 322 mutants (91%). These are the scores of the runs of
+2026-12-03 (PIT counts a mutant that it stops at the time limit as killed), and the scores after the tests of the gaps:
+
+| package | mutants | killed | killed after the new tests |
+|---|---|---|---|
+| `rego4k.values` | 322 | 303 (94%) | 305 (95%) |
+| `rego4k.caches` | 61 | 51 (84%) | 55 (90%) |
+| `rego4k.builtins.contexts` | 16 | 8 (50%) | 13 (81%) |
+
+All the mutants that stay are equivalent: the change does not change the behaviour. Most of them remove a null check
+of the Kotlin compiler on a value that is never null. `HANDOFF.md` gives the reason for each mutant.
+
+PIT runs these layers against each mutant:
+- the tests of core, stdlib and impure. The tests of [`rego4k-builtins-stdlib-impure`](modules/builtins/stdlib-impure/README.md) have the conformance suite and the cases
+  of rego4k, because only that module has the full library,
+- the fuzz gate, as the JUnit test `FuzzGateTest` in `verification/mutation`.
+
+PIT runs the tests that cover a mutant from the fastest to the slowest, and it stops at the first test that fails.
+The fuzz gate takes about 30 s, so it runs only for the mutants that the faster tests do not find. A JUnit test is
+the simplest way to add this layer: PIT gives it this order with no plugin. The module `verification/mutation` holds
+the test, so that `check` does not need the opa binary.
+
+PIT does not run the benchmark against a mutant, for these reasons:
+- PIT changes a class only in its own JVM. The benchmark runs rego4k in a separate JVM, interleaved with native OPA.
+- A benchmark of one mutant takes minutes, and core and stdlib have thousands of mutants.
+- PIT stops a mutant that makes a test much slower. The mutant gets `TIMED_OUT`, and PIT counts it as found. The time
+  limit of a test is 1.25 times its normal time, plus 4 s.
+
+Thus a mutant that makes rego4k slower but not wrong, and that stays in this time limit, is not found. `benchNightly`
+finds such a change when somebody commits it.
+
+PIT has no support for Kotlin of its own. The Kotlin plugin of Arcmutate needs a paid licence, so the build uses plain
+PIT. PIT removes some mutants in the code that the Kotlin compiler generates, but not all. Thus some survivors are in
+generated code, for example in the `equals` of a data class.
+
+### The GitHub Actions build
+
+[.github/workflows/build.yml](.github/workflows/build.yml) runs for each push and pull request. It has three jobs that
+run in parallel, each on its own runner: `check`, `fuzz-gate` and `benchmark` (`benchPrepare`, then `benchGate`).
+Thus the benchmark does not share its runner with the other jobs.
+[.github/workflows/nightly.yml](.github/workflows/nightly.yml) runs each night at 02:00 UTC, and when you start it
+("Run workflow"). Its jobs are `benchmark` (`benchNightly`), `fuzz` (`fuzzNightly`) and `mutation` (`pitest`). A new difference in the long
+fuzz run does not fail the job. Examine its report.
+[.github/workflows/opa-latest.yml](.github/workflows/opa-latest.yml) runs each day the checks against the latest
+release of OPA. See [The latest release of OPA](/verification/#the-latest-release-of-opa).
+[.github/workflows/demo.yml](.github/workflows/demo.yml) deploys the demo to Heroku on each push to `main`. Its
+comments give the secret and the variable that it needs.
+
+The jobs get the tools with `./gradlew fetchBenchTools` (pinned versions, with checksums). They keep the Gradle caches
+and `.bench-tools` between runs.
+
+To see the results, do these steps:
+1. Open the "Actions" tab of the repository on GitHub, and select the workflow `build`, `nightly` or `opa-latest`.
+2. Select a run. The page shows each job with a mark for success or failure.
+3. Select a job to see its log. The log of `benchGate` and `benchNightly` has the table of the ratios and the maximums.
+4. Download the files from the "Artifacts" part at the bottom of the page of the run:
+   - `benchmark`: `report.html` and the results of the benchmark.
+   - `fuzz-nightly`: the report of the long fuzz run, with one YAML file for each group of differences.
+   - `mutation-report`: the report of PIT. Open `index.html`.
+   - `conformance-report`: the result of each conformance case. The `check` job keeps it only if it fails.
+   - `opa-latest`: the summary and the reports of the checks against the latest release of OPA.
+
+### The latest release of OPA
+
+The build uses the pinned version of OPA (`opaVersion` in `gradle.properties`). A new release of OPA can add cases to
+the conformance suite, change a builtin or add a builtin. [.github/workflows/opa-latest.yml](.github/workflows/opa-latest.yml)
+runs each day at 04:00 UTC, and when you start it. It does not change the pinned version. It has two jobs:
+1. `latest` gets the tag of the latest release from the GitHub API. If the tag is the pinned version, the job summary
+   says so, and the workflow passes.
+2. `compatibility` runs only if the latest release is not the pinned version. It does these steps:
+   1. `fetchOpa -PopaVersion=<tag>` downloads the opa binary of the release, and examines its published checksum.
+      `OPA_BIN` is this binary in all the later steps.
+   2. `tests`: `./gradlew test -PopaVersion=<tag>` runs the conformance suite of the release, and all the other tests.
+      These tests also compare rego4k with the new binary, for example `OpaContractTest` (`opa run --server`),
+      the contract tests of `verification/capabilities`, `OpaFormatTest` (`opa fmt`), `ParseModuleMessagesTest`, `BuiltinDescriptionsTest` (`opa capabilities`) and
+      `HttpSendOpaTest`.
+   3. `fuzz-gate`: the fuzz gate with the new binary. It compares the differences with `known-differences.txt` of
+      the pinned version. A known difference does not fail it. A new difference, a changed difference and a
+      difference that is gone fail it.
+   4. `fuzz`: `fuzzNightly`, with the date as the seed. A difference does not fail it.
+   5. `report`: [.github/scripts/opa-latest-report.py](.github/scripts/opa-latest-report.py) writes the job summary.
+      The summary lists the failed conformance cases (new, changed and unchanged cases), the other failed tests, the
+      output of the fuzz gate and the groups of the fuzz run. The step fails if one of the steps 2 to 4 failed.
+
+Thus the workflow fails each day until somebody updates rego4k to the new release. The artifact `opa-latest` holds
+the summary, the conformance report, the JUnit results, the output of the fuzz gate and the report of the fuzz run.
+
+To run the same checks locally against a release, do these steps:
+1. Download the binary of the release into a directory of your own, and examine its checksum.
+2. Set `OPA_BIN` to the binary.
+3. Run `./gradlew test fuzzGate -PopaVersion=<tag> --continue`.
+
+### Update the pinned version of OPA
+
+When the workflow `opa-latest` fails for a new release, do these steps:
+1. Set `opaVersion` in `gradle.properties` to the tag of the release.
+2. Set `OPA_VERSION` in `.devcontainer/Dockerfile` to the same tag. Then build the devcontainer again.
+3. Run `./gradlew fetchOpa`, or set `OPA_BIN` to the new binary. The repository has no checksum of the opa binary
+   to change: `fetchOpa` and the Dockerfile examine the checksum that OPA publishes with each release. The cache key
+   of `.bench-tools` holds `gradle.properties`, so the GitHub Actions build gets the new binary.
+4. Run `./gradlew check`. Correct rego4k for each conformance case and each test that fails.
+5. Run `./gradlew fuzzGate`. Examine each new, changed and gone difference. Correct rego4k, or document the
+   difference in [Divergences from OPA](/divergences/). Then run `./gradlew fuzzGate -Pupdate`.
+6. Run `./gradlew benchGate`. A new release of OPA can be faster or slower.
+7. Change the version in the text of `README.md` and `HANDOFF.md`, for example "2538 cases (OPA v1.23.0)".
+8. Add a note about the update to the status in `HANDOFF.md`: the version, and what changed for rego4k.

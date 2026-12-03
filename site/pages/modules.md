@@ -1,0 +1,40 @@
+# Modules
+
+rego4k is a group of modules. Each module is a Maven artifact in the group `dev.rego4k`, and the BOM
+`rego4k-bom` gives each module the same version. Choose the modules with the dependencies of your application. Each
+module has a README in the repository that explains its bounded context.
+
+| Module | Artifact | Contents |
+|---|---|---|
+| [`modules/core`](modules/core/README.md) | `rego4k-core` | Values, the AST, the parser, the compiler, the evaluator and `Rego`. It has no builtins, and its only dependency is parser4k. |
+| [`modules/builtins/stdlib-pure`](modules/builtins/stdlib-pure/README.md) | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library: `Builtins.stdlib`. No dependencies except core. |
+| [`modules/builtins/stdlib-provided`](modules/builtins/stdlib-provided/README.md) | `rego4k-builtins-stdlib-provided` | The provided builtins of OPA's standard library: `Builtins.provided`. `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and x509 certificates, and `opa.runtime`. |
+| [`modules/builtins/stdlib-impure`](modules/builtins/stdlib-impure/README.md) | `rego4k-builtins-stdlib-impure` | The impure builtins of OPA's standard library: `Builtins.impure`. `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122` and the `ES*` and `PS*` signatures of a JWT. |
+| [`modules/builtins/yaml`](modules/builtins/yaml/README.md) | `rego4k-builtins-yaml` | The `yaml.*` builtins: `Builtins.yaml`. The only module that uses snakeyaml. |
+| [`modules/builtins/re2`](modules/builtins/re2/README.md) | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) as the engine: `Builtins.re2`. The only module that uses re2j. |
+| [`modules/builtins/http4k-send`](modules/builtins/http4k-send/README.md) | `rego4k-builtins-http4k-send` | `Builtins.httpSend(handler)`: `http.send` on an http4k `HttpHandler`, with the results of OPA. |
+| [`modules/http4k-json`](modules/http4k-json/README.md) | `rego4k-http4k-json` | Conversion between the nodes of an http4k `Json` (Jackson, Gson, Moshi, ...) and Values. |
+| [`modules/bundles/core`](modules/bundles/core/README.md) | `rego4k-bundles-core` | OPA bundles: read a `.tar.gz` or a directory, write a deterministic `.tar.gz`, and tree shaking (`Bundle.shake`), with the list of the builtins that the shaken bundle needs. |
+| [`modules/opa/core`](modules/opa/core/README.md) | `rego4k-opa-core` | The capabilities of OPA as interfaces, for example `Evaluation` and `WasmBuilding`, and the sets `Toolchain` and `Opa`. Write against them, and choose OPA or rego4k as the engine. `WasmModules.rebuiltBy(opa)` gives a shaken bundle new wasm modules. |
+| [`modules/opa/command-line`](modules/opa/command-line/README.md) | `rego4k-opa-command-line` | `Opa.cli()`: all the capabilities, with the `opa` binary and the JDK's `ProcessBuilder`. |
+| [`modules/opa/server`](modules/opa/server/README.md) | `rego4k-opa-server` | `OpaServer`: the capabilities of OPA's REST API (evaluation and partial evaluation), through an http4k `HttpHandler`, for OPA's server or rego4k's server. |
+| [`modules/opa/embedded`](modules/opa/embedded/README.md) | `rego4k-opa-embedded` | `Toolchain.embedded(rego)`: the capabilities that rego4k shares with OPA, with rego4k in the process. |
+| [`modules/signing/utils`](modules/signing/utils/README.md) | `rego4k-signing-utils` | The JWS, the signature algorithms and the PEM keys of OPA, and the canonical JSON form of a value. Bundle signing and decision signing use them. |
+| [`modules/bundles/signing`](modules/bundles/signing/README.md) | `rego4k-bundles-signing` | The verification and the signing of OPA bundles, with the same algorithms and options as OPA. |
+| [`modules/signing/verifier`](modules/signing/verifier/README.md) | `rego4k-signing-verifier` | The verification of a signed decision by its signature, for a system that receives decisions. No engine, bundles or builtins. |
+| [`modules/signing/signer`](modules/signing/signer/README.md) | `rego4k-signing-signer` | Signed decisions: the output of a query as an in-toto attestation in a DSSE envelope, and its verification by a new evaluation. |
+| [`modules/server/core`](modules/server/core/README.md) | `rego4k-server-core` | The base of the decision server on http4k: `DecisionServer` and its modules, the hosted bundles, and the plumbing of OPA's REST API. See [`modules/server`](modules/server/README.md). |
+| [`modules/server/policies`](modules/server/policies/README.md) | `rego4k-server-policies` | OPA's Data API, Query API and health check for the bundles of the server. |
+| [`modules/testing/core`](modules/testing/core/README.md) | `rego4k-testing-core` | The Rego tests of policies, as `opa test` runs them: `TestRunner`, the results of the tests and test cases, and the text of `opa test` (`PrettyReport`). |
+| [`modules/testing/junit`](modules/testing/junit/README.md) | `rego4k-testing-junit` | `RegoTests.junit`: the Rego tests as JUnit 5 dynamic tests, with the file and the line of each test rule. |
+| [`modules/testing/command-line`](modules/testing/command-line/README.md) | `rego4k-testing-command-line` | `rego4k-test` (`just test-rego`): `opa test` with rego4k and OPA's builtins, with its text and exit codes. |
+| [`modules/formatter`](modules/formatter/README.md) | `rego4k-formatter` | A formatter for Rego v1 modules. Its output is the output of `opa fmt` of OPA 1.23.0, byte for byte. |
+| [`modules/server/lsp`](modules/server/lsp/README.md) | `rego4k-server-lsp` | A language server for Rego (LSP, with lsp4j): the diagnostics of the parser and the compiler, go to definition, references, hover, the outline and formatting. |
+| [`modules/server/debugger`](modules/server/debugger/README.md) | `rego4k-server-debugger` | A policy debugger in the browser: it steps through the Rego while the evaluator evaluates it, and shows the bindings, the part of the input that each step reads, and the output document as the rules make it. `./gradlew :server-debugger:run`. It can also run on the decision server, below a path such as `/debugger`, behind its authentication filter, with the bundles of the server. |
+| [`modules/server/signing`](modules/server/signing/README.md) | `rego4k-server-signing` | The signed decisions of the decision server, with a key and its certificate chain. Each signed decision names the principal that the authentication filter of the application gives. |
+| [`modules/server/all`](modules/server/all/README.md) | `rego4k-server-all` | The default decision server: its `main` runs all the modules of the server. |
+| [`modules/bom`](modules/bom/README.md) | `rego4k-bom` | A Maven BOM that names the same version for each module in `modules`. The build makes the list from the modules. |
+| [`verification/benchmark`](verification/benchmark/README.md) | | The benchmark against native OPA and OPA's WebAssembly build. |
+| [`verification/fuzz`](verification/fuzz/README.md) | | Differential testing against native OPA, with generated and mutated cases (`./gradlew fuzz`). |
+| [`verification/capabilities`](verification/capabilities/README.md) | | The contract tests of the capabilities of OPA: one suite of cases for each capability, against each engine. |
+| `verification/unused-code` | | The check that fails the build if a declaration has no use. |

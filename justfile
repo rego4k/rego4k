@@ -52,6 +52,17 @@ test-rego +args:
     cd {{quote(invocation_directory())}}
     "$script" "$@"
 
+# Write the website rego4k.dev, and serve it on http://localhost:<port> with the file server of the JDK.
+site port="8000":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ./gradlew :site:site
+    # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
+    build="site/build"
+    if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
+    echo "The site: http://localhost:{{port}}"
+    "${JAVA_HOME:+$JAVA_HOME/bin/}java" -m jdk.httpserver -d "$(cd "$build/site" && pwd)" -p {{port}}
+
 # Run all the checks: the tests, the OPA conformance suite and the checks of the code.
 check:
     ./gradlew check

@@ -1,0 +1,88 @@
+# Build a custom decision server
+
+The decision server of rego4k serves OPA's REST API on http4k, so an OPA client works with it. You build it from
+modules, and your application gets only the code and the dependencies of the modules that it uses. Use it if other
+services ask your policies over HTTP, or if you want signed decisions or the debugger behind your own authentication.
+
+Each block of Kotlin on this page runs in a test of the site, `ServerGuideTest`.
+
+## Add the dependencies
+
+Choose the modules with the dependencies of the application. `rego4k-server-policies` serves OPA's API, and brings
+`rego4k-server-core`, the base of the server.
+
+```gradle server-build-file
+```
+
+## Start a server with OPA's API
+
+`HostedBundles` holds the bundles of the server and the `Rego` that evaluates them. `OpaApi.module` serves
+`GET /health`, `GET /bundles`, the Data API, the Query API and the read part of the Policy API.
+
+```kotlin server-start
+```
+
+With the port 8181, an OPA client then asks the server as it asks OPA:
+
+```sh
+curl -X POST localhost:8181/v1/data/authz/allow -d '{"input": {"method": "GET", "user": {"roles": ["viewer"]}}}'
+```
+
+`HostedBundles` can host more than one bundle. Give the others by name: each has the same API below
+`/bundles/{name}`. `bundles.reload(name)` reads a bundle again, and `bundles.reloadEvery(period, scheduler, failed)`
+reads each bundle on an interval. A bundle that fails to load keeps its policy.
+
+## Authenticate each request
+
+The server does not authenticate a request itself. Your filter wraps the routes of each module. For signed
+decisions, the filter also names the principal that sent the request:
+
+```kotlin server-authentication
+```
+
+## Add the modules that you need
+
+Each module is a `ServerModule`. All the modules share one `HostedBundles`, so they see the same bundles and the same
+`Rego`. `GET /openapi.json` describes the routes of all the modules.
+
+```kotlin server-modules
+```
+
+- `SignedDecisions.module` serves `POST /v1/signed/data/{path}`. The response is a DSSE envelope with an in-toto
+  statement. See [Signed decisions](/signed-decisions/) and [the format of a signed decision](/decision/v1/).
+- `DebuggerModule.module` serves the debugger below `/debugger`, with the bundles of the server. See
+  [The debugger and the demo](/guides/debugger/).
+- `ApiDocs.module` serves `GET /openapi`, an HTML page of the OpenAPI descriptions with no JavaScript. Put it first in
+  the list, because it reads the descriptions of the modules after it.
+
+## Write a module of your own
+
+A module has a name and contract routes. This module adds a route that reads the default bundle again:
+
+```kotlin server-own-module
+```
+
+Use the lenses, the bodies and `ApiError` of `rego4k.server.api`. A route that throws an `ApiError` or a
+`RegoException` gets OPA's error body.
+
+## Serve the server below a path of your application
+
+The routes of the server start at `/`. `Mount` serves them below a path of a host application, behind its filters:
+
+```kotlin server-mount
+```
+
+`Mount` removes the prefix from each request. The modules use no absolute URLs and no global state.
+
+## Run the default server
+
+`rego4k-server-all` has a `main` that runs all the modules, with OPA's builtins. From the repository:
+
+```sh
+just server ./bundle 8181
+./gradlew :server-all:run --args="--key=/path/leaf.key --chain=/path/chain.pem --algorithm=ES256 /path/bundle.tar.gz 8181"
+```
+
+See the README of [`modules/server`](modules/server/README.md) for the options and the external dependencies of each
+module. The README of [`rego4k-server-policies`](modules/server/policies/README.md) lists the parts of OPA's REST API
+that the server copies.

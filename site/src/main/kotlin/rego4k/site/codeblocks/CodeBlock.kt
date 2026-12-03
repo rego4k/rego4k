@@ -1,0 +1,52 @@
+package rego4k.site.codeblocks
+
+import rego4k.site.examples.Example
+import rego4k.site.examples.Examples
+
+/**
+ * A block of code on a page, in the [language] of its Markdown fence, for example `kotlin`, `rego`, `sh` or `json`.
+ * A block shows an [example] of the test sources, or its own [code].
+ *
+ * Kotlin and a Gradle build file (`gradle`) must be an example, so a test compiles and runs each of them. A Rego block
+ * can be an example, or a fragment of its own: the tests parse each fragment.
+ */
+class CodeBlock private constructor(val language: String, val code: String, val example: Example?) {
+    /**
+     * The HTML of the block: the code on a green block, with the [caption] and the [note] above it. By default, the
+     * caption is `build.gradle.kts` for a Gradle build file, the file of the example for other examples, and else the
+     * language. The [layoutClass] places the block in a layout, for example `band-example` in a band of the home page.
+     */
+    fun html(caption: String = defaultCaption, note: String? = null, layoutClass: String? = null): String =
+        "<figure class=\"${listOfNotNull("code", layoutClass).joinToString(" ")}\"><figcaption><span>${Colours.escape(caption)}</span>" +
+            (note?.let { "<span>${Colours.escape(it)}</span>" } ?: "") +
+            "</figcaption><pre><code>${Colours.html(language, code)}</code></pre></figure>"
+
+    private val defaultCaption get() = if (language == "gradle") "build.gradle.kts" else example?.file?.name ?: language
+
+    companion object {
+        /** The languages that must be an example. */
+        private val examplesOnly = setOf("kotlin", "gradle")
+
+        /** The block that shows the example with the [name] of [examples], in the [language]. */
+        fun example(language: String, name: String, examples: Examples): CodeBlock = examples[name].let { CodeBlock(language, it.code, it) }
+
+        /**
+         * The block of a Markdown fence: the [info] string after the fence, and the [literal] text in the fence. The
+         * info string is the language, and the name of an example if the block shows one: ```` ```kotlin library-compile ````.
+         * Then the fence holds no text.
+         */
+        fun fenced(info: String, literal: String, examples: Examples): CodeBlock {
+            val words = info.trim().split(Regex("\\s+"))
+            val language = words.first()
+            val name = words.getOrNull(1)
+            require(words.size <= 2) { "A code block has a language and the name of an example, not \"$info\"." }
+            require(language.isNotEmpty()) { "A code block must name its language:\n$literal" }
+            if (name == null) {
+                require(language !in examplesOnly) { "A $language block must name an example of the test sources, so that a test runs it:\n$literal" }
+                return CodeBlock(language, literal.trimEnd(), null)
+            }
+            require(literal.isBlank()) { "The block of the example \"$name\" must hold no text: the example gives it." }
+            return example(language, name, examples)
+        }
+    }
+}

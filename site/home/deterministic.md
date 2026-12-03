@@ -1,0 +1,1 @@
+A year after a decision, an auditor evaluates the query again, and the clock gives a different result. Each builtin of rego4k is pure, provided or impure, and the kind is a type. The query records each provided value that it reads, so the auditor gets the same result.

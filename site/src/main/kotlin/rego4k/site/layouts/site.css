@@ -1,0 +1,160 @@
+/* The styles of the site, on the tokens of the design system (design-system/tokens.css). The home page came from
+   round 1 of the copy, variation v1. Each value is a token. */
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font: var(--weight-body) var(--text-base)/var(--leading-body) var(--font-body); }
+a { color: var(--color-accent); }
+code { font-family: var(--font-mono); font-size: var(--text-sm); }
+.wrap { max-width: var(--page-max); margin: 0 auto; padding-inline: var(--gutter); }
+h1, h2, h3 { font-family: var(--font-display); font-weight: var(--weight-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); margin: 0 0 var(--space-4); text-wrap: balance; }
+h2 { font-size: var(--text-2xl); }
+h3 { font-size: var(--text-xl); }
+h3 code { font-size: inherit; }
+p { max-width: var(--measure); margin: 0 0 var(--space-4); }
+.muted { color: var(--color-muted); }
+:focus-visible { outline: var(--focus-ring) solid var(--color-accent); outline-offset: var(--line-strong); }
+
+/* Brand: the mark inline, so that it follows the theme */
+.brand { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text); text-decoration: none; font: var(--weight-display) var(--text-xl)/var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); }
+.brand .wordmark span { color: var(--color-accent); }
+.mark { width: var(--mark-size); height: var(--mark-size); flex: none; fill: none; stroke-width: var(--mark-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.mark .brace { stroke: var(--color-accent); }
+.mark .check { stroke: var(--color-highlight-ink); }
+
+/* Site navigation */
+.site-nav { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8); align-items: center; justify-content: space-between; padding-block: var(--space-6); }
+.site-nav ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); list-style: none; margin: 0; padding: 0; }
+.site-nav a:not(.brand) { color: var(--color-text); text-decoration: none; font-weight: var(--weight-medium); font-size: var(--text-sm); }
+.site-nav a:not(.brand):hover { color: var(--color-accent); }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-6); border-radius: var(--radius-pill); border: var(--line-strong) solid transparent; font: var(--weight-bold) var(--text-base)/var(--leading-tight) var(--font-body); cursor: pointer; text-decoration: none; }
+.btn-primary { background: var(--color-accent); color: var(--color-accent-text); }
+.btn-secondary { background: transparent; color: var(--color-text); border-color: var(--color-text); }
+.btn-ghost { background: transparent; color: var(--color-accent); padding-inline: 0; }
+.btn-primary:hover { box-shadow: var(--shadow-card); }
+.btn-secondary:hover { background: var(--color-accent-soft); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: center; }
+
+/* Hero: what rego4k is, the call to action, and the stops of the tour */
+.hero { display: grid; gap: var(--space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-min)), 1fr)); align-items: center; padding-block: var(--space-8) var(--space-16); }
+.hero h1 { font-size: var(--text-3xl); line-height: var(--leading-display); margin-bottom: var(--space-6); }
+mark { background: var(--color-highlight); color: var(--color-highlight-text); padding-inline: var(--space-2); border-radius: var(--radius-sm); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.lede { font-size: var(--text-lg); margin-bottom: var(--space-8); }
+.lede code { font-size: var(--text-base); }
+.tour-index { background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-6) var(--space-8); }
+.tour-index p { margin-bottom: var(--space-3); font-size: var(--text-sm); }
+.tour-index ol { margin: 0; padding: 0; list-style: none; counter-reset: stop; }
+.tour-index li { counter-increment: stop; border-top: var(--line) solid var(--color-border); }
+.tour-index a { display: flex; gap: var(--space-4); padding-block: var(--space-2); color: var(--color-text); text-decoration: none; font-weight: var(--weight-medium); }
+.tour-index a::before { content: counter(stop); font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-accent); min-width: var(--space-4); }
+.tour-index a:hover { color: var(--color-accent); }
+
+/* The tour: one band for each property */
+.tour-head { border-top: var(--line-strong) solid var(--color-text); padding-top: var(--space-8); }
+.band { display: grid; gap: var(--space-8); align-items: start; padding-block: var(--space-16); border-bottom: var(--line) solid var(--color-border); }
+.band > * { min-width: 0; }
+.band-text p:last-child { margin-bottom: 0; }
+.band-wide .band-text { display: grid; gap: var(--space-4) var(--space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-min)), 1fr)); align-items: start; }
+.band-wide .band-text h3 { font-size: var(--text-2xl); margin: 0; }
+.band-surface { background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); padding-inline: var(--space-8); margin-block: var(--space-16); }
+
+/* 60rem: the width at which a band puts its text and its example side by side. A raw value is allowed for a breakpoint. */
+@media (min-width: 60rem) {
+  .band-split { grid-template-columns: 5fr 7fr; align-items: center; }
+  .band-split.flip { grid-template-columns: 7fr 5fr; }
+  .band-split.flip > .band-example { order: -1; }
+  .band-narrow { grid-template-columns: 4fr 8fr; }
+}
+
+/* Code block: a solid green block, with a file name and no window controls */
+.code { margin: 0; background: var(--color-block); color: var(--color-block-text); border-radius: var(--radius-lg); padding: var(--space-6) var(--space-8) var(--space-8); box-shadow: var(--shadow-card); min-width: 0; }
+.code + .code { margin-top: var(--space-4); }
+.code figcaption { font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-block-muted); padding-bottom: var(--space-4); margin-bottom: var(--space-4); border-bottom: var(--line) solid var(--color-block-muted); display: flex; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.code pre { margin: 0; overflow-x: auto; tab-size: 4; font: var(--weight-body) var(--text-sm)/var(--leading-code) var(--font-mono); }
+.code .kw { color: var(--color-code-keyword); }
+.code .str { color: var(--color-code-string); }
+.code .cm { color: var(--color-block-muted); }
+
+/* Screenshot: an image of the product at its own aspect, with a frame */
+.screenshot { margin: 0; }
+.screenshot img { display: block; width: 100%; height: auto; border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+
+/* Ledger: two rows that compare what each engine brings into an image */
+.ledger { margin: 0; display: grid; gap: var(--space-6); }
+.ledger > div { border-top: var(--line-strong) solid var(--color-text); padding-top: var(--space-4); }
+.ledger dt { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-muted); margin-bottom: var(--space-2); }
+.ledger dd { margin: 0; }
+.ledger .count { display: block; font: var(--weight-display) var(--text-2xl)/var(--leading-display) var(--font-display); letter-spacing: var(--tracking-display); margin-bottom: var(--space-2); }
+.ledger .rego4k { border-top-color: var(--color-accent); }
+.ledger .rego4k .count { color: var(--color-accent); }
+
+/* Table of the kinds of builtins */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+th, td { text-align: left; vertical-align: top; padding: var(--space-3) var(--space-4) var(--space-3) 0; border-bottom: var(--line) solid var(--color-border); }
+thead th { font-weight: var(--weight-bold); border-bottom: var(--line-strong) solid var(--color-text); }
+td code, th code { font-size: var(--text-xs); }
+.band-example > .table-wrap + .code { margin-top: var(--space-6); }
+
+/* Steps of a signed decision */
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: var(--space-3); }
+.steps li { counter-increment: step; display: grid; grid-template-columns: var(--space-8) 1fr; gap: var(--space-4); align-items: baseline; padding: var(--space-4) var(--space-6); background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-md); }
+.steps li::before { content: counter(step); font-family: var(--font-mono); font-weight: var(--weight-bold); color: var(--color-accent); }
+
+.tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
+.tag { display: inline-block; font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-accent); background: var(--color-accent-soft); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
+
+/* Proof: measured facts on a ruled strip */
+.proof { padding-block: var(--space-24) var(--space-16); }
+.facts { list-style: none; margin: 0; padding: var(--space-8); display: grid; gap: var(--space-8); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--fact-min)), 1fr)); background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); }
+.facts li { border-top: var(--line-strong) solid var(--color-accent); padding-top: var(--space-4); }
+.facts strong { display: block; font: var(--weight-display) var(--text-2xl)/var(--leading-display) var(--font-display); letter-spacing: var(--tracking-display); margin-bottom: var(--space-2); }
+.facts p { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.facts-note { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--color-muted); }
+
+/* Getting started: the paths, and the build file */
+.start { padding-block: var(--space-16) var(--space-24); }
+.start-grid { display: grid; gap: var(--space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-min)), 1fr)); align-items: start; }
+.paths { list-style: none; margin: 0; padding: 0; }
+.paths li { border-top: var(--line) solid var(--color-border); padding-block: var(--space-6); }
+.paths li:first-child { border-top: var(--line-strong) solid var(--color-text); }
+.paths h3 { font-size: var(--text-lg); margin-bottom: var(--space-2); }
+.paths p { margin-bottom: var(--space-3); color: var(--color-muted); }
+.paths .tags { margin-bottom: var(--space-4); }
+
+/* Footer */
+.site-footer { border-top: var(--line-strong) solid var(--color-text); padding-block: var(--space-12) var(--space-16); font-size: var(--text-sm); }
+.footer-grid { display: grid; gap: var(--space-8); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--card-min)), 1fr)); }
+.site-footer h2 { font-size: var(--text-lg); margin-bottom: var(--space-3); }
+.site-footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.site-footer a:not(.brand) { color: var(--color-text); }
+
+/* A page from Markdown: the article, and the list of the pages beside it */
+.doc { display: grid; gap: var(--space-12); padding-block: var(--space-8) var(--space-24); }
+.doc > * { min-width: 0; }
+/* 60rem: the width at which the list of the pages goes beside the article. A raw value is allowed for a breakpoint. */
+@media (min-width: 60rem) {
+  .doc { grid-template-columns: minmax(0, 1fr) var(--card-min); }
+}
+.doc-nav { font-size: var(--text-sm); }
+.doc-nav h2 { font-size: var(--text-lg); margin: var(--space-8) 0 var(--space-3); }
+.doc-nav h2:first-child { margin-top: 0; }
+.doc-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.doc-nav a { color: var(--color-text); text-decoration: none; }
+.doc-nav a:hover, .doc-nav a[aria-current="page"] { color: var(--color-accent); }
+.doc-nav a[aria-current="page"] { font-weight: var(--weight-bold); }
+
+.prose h1 { font-size: var(--text-2xl); line-height: var(--leading-tight); margin-bottom: var(--space-8); }
+.prose h2 { font-size: var(--text-xl); margin-top: var(--space-16); padding-top: var(--space-6); border-top: var(--line-strong) solid var(--color-text); }
+.prose h3 { font-size: var(--text-lg); margin-top: var(--space-12); }
+.prose h4 { font-size: var(--text-base); margin-top: var(--space-8); }
+.prose h2 code, .prose h3 code, .prose h4 code { font-size: inherit; }
+.prose ul, .prose ol { max-width: var(--measure); margin: 0 0 var(--space-4); padding-left: var(--space-6); }
+.prose li { margin-bottom: var(--space-2); }
+.prose li > ul, .prose li > ol { margin: var(--space-2) 0 0; }
+.prose .code { margin-block: var(--space-6) var(--space-8); }
+.prose table { display: block; overflow-x: auto; margin-block: var(--space-6) var(--space-8); }
+.prose blockquote { margin: 0 0 var(--space-4); border-left: var(--focus-ring) solid var(--color-highlight); padding: var(--space-2) var(--space-4); background: var(--color-surface); border-radius: var(--radius-sm); max-width: var(--measure); }
+.prose blockquote p:last-child { margin-bottom: 0; }
+.prose .screenshot { margin-block: var(--space-6) var(--space-8); }

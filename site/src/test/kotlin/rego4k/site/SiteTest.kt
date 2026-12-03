@@ -1,0 +1,104 @@
+package rego4k.site
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import rego4k.errors.RegoException
+import rego4k.parser.grammar.Parser
+import rego4k.site.markdown.RepositoryLinks
+import java.io.File
+import java.net.URI
+import java.nio.file.Files
+
+/**
+ * The site as the task `site` writes it: each page has one `h1`, each link in the site and each link to a file of the
+ * repository resolves, each page loads only files of the site and the fonts of Fontshare, and each block of code is tested.
+ */
+class SiteTest {
+    private val site = Site(File("."))
+    private val output = Files.createTempDirectory("site").toFile().also { site.write(it) }
+
+    /** Each attribute `href` and `src` of each page, by the path of the page. */
+    private val references = site.html.mapValues { (_, html) ->
+        Regex("""(?:href|src)="([^"]*)"""").findAll(html).map { it.groupValues[1].replace("&amp;", "&") }.toList()
+    }
+
+    @Test
+    fun `each page has one h1`() {
+        site.html.forEach { (path, html) -> assertEquals(1, Regex("<h1[ >]").findAll(html).count(), path) }
+    }
+
+    @Test
+    fun `each link in the site goes to a page or a file of the site, and to an id of the page`() {
+        val failures = references.flatMap { (page, refs) ->
+            refs.filter { it.startsWith("/") || it.startsWith("#") }.mapNotNull { ref ->
+                val path = ref.substringBefore('#').ifEmpty { page }
+                val anchor = ref.substringAfter('#', "")
+                val html = site.html[path]
+                when {
+                    html == null && !output.resolve(path.removePrefix("/")).isFile -> "$page: $ref: no page or file"
+                    anchor.isNotEmpty() && (html == null || "id=\"$anchor\"" !in html) -> "$page: $ref: no id $anchor"
+                    else -> null
+                }
+            }
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    @Test
+    fun `each link to a file of the repository names a file or a directory`() {
+        val failures = references.flatMap { (page, refs) ->
+            refs.filter { it.startsWith(RepositoryLinks.GITHUB_FILES) }
+                .filter { !File("..", it.removePrefix(RepositoryLinks.GITHUB_FILES).substringBefore('#')).exists() }
+                .map { "$page: $it" }
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    /**
+     * A page loads only the files of the site, and the fonts of Fontshare (`api.fontshare.com` and `cdn.fontshare.com`):
+     * the owner decided that Cabinet Grotesk and Satoshi load from Fontshare, because their licence forbids their
+     * distribution through a public repository. A link that the reader follows (`<a href>`) can go to any host.
+     */
+    @Test
+    fun `a page loads nothing from another host except the fonts of Fontshare`() {
+        val fontshare = setOf("api.fontshare.com", "cdn.fontshare.com")
+        val loads = site.html.flatMap { (page, html) ->
+            Regex("""<(link|script|img|iframe|source)\b[^>]*\b(?:href|src)="(https?:[^"]*)"""").findAll(html).map { page to it.groupValues[2] }.toList()
+        }
+        assertEquals(emptyList<Pair<String, String>>(), loads.filter { (_, url) -> URI(url.replace("&amp;", "&").replace("[", "%5B").replace("]", "%5D")).host !in fontshare })
+        val styles = output.walkTopDown().filter { it.extension == "css" }.filter { "url(\"http" in it.readText() || "url(http" in it.readText() || "@import" in it.readText() }.toList()
+        assertEquals(emptyList<File>(), styles)
+    }
+
+    @Test
+    fun `the families of the tokens are the families of the fonts`() {
+        val tokens = File("design-system/tokens.css").readText()
+        fun family(token: String) = Regex("""--$token: "([^"]+)"""").find(tokens)!!.groupValues[1]
+        assertTrue("font-family: '${family("font-mono")}'" in File("design-system/fonts/fonts.css").readText())
+        val fontshare = rego4k.site.layouts.Layout.FONTSHARE
+        assertTrue("f[]=${family("font-display").lowercase().replace(' ', '-')}@" in fontshare)
+        assertTrue("f[]=${family("font-body").lowercase().replace(' ', '-')}@" in fontshare)
+    }
+
+    @Test
+    fun `each example of the test sources is on a page`() {
+        assertEquals(site.exampleNames, site.codeBlocks.mapNotNull { it.example?.name }.toSet())
+    }
+
+    /** A Rego block that is not an example is a fragment: a module, the rules of a module, or a query. Each must parse. */
+    @Test
+    fun `each Rego fragment parses`() {
+        val parser = Parser()
+        val failures = site.codeBlocks.filter { it.language == "rego" && it.example == null }.mapNotNull { block ->
+            val forms = listOf(
+                { parser.parseModule(block.code, "fragment.rego") },
+                { parser.parseModule("package fragment\n\n" + block.code, "fragment.rego") },
+                { parser.parseQuery(block.code) },
+            )
+            val errors = forms.map { form -> try { form(); null } catch (e: RegoException) { e.message } }
+            if (errors.all { it != null }) "${block.code}\n${errors.last()}" else null
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+}

@@ -1,0 +1,5 @@
+When another team asks what your policy decided, a log line of your service is often the only record. `rego4k-signing-signer` signs each decision as an [in-toto Statement v1](https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md) in a [DSSE envelope](https://github.com/secure-systems-lab/dsse), the attestation format that supply-chain tools already read. The subject is the SHA-256 of the input, and the predicate type is `https://rego4k.dev/decision/v1`. The predicate holds the entrypoint, the output, the time, the hashes of the policy bundle and the data, the provided values that the query read, and the principal that sent the input.
+
+cosign verifies it with `verify-blob-attestation --type https://rego4k.dev/decision/v1`, and `rego4k-signing-verifier` verifies it in a JVM with only the certificate of your authority. A verifier can evaluate the query again with the same provided values and get the same output.
+
+`rego4k-server-signing` adds a route to the server that signs each decision for the principal of the caller.
