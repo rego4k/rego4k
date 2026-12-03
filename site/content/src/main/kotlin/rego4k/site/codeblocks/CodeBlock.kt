@@ -13,9 +13,10 @@ import rego4k.site.examples.Examples
 class CodeBlock private constructor(val language: String, val code: String, val example: Example?) {
     /**
      * The HTML of the block: the code on a green block, with the [caption] and the [note] above it. By default, the
-     * caption is `build.gradle.kts` for a Gradle build file, the file of the example for other examples, and else the
-     * language. The [layoutClass] places the block in a layout, for example `band-example` in a band of the home page.
-     * Below the code of an example, a link goes to its lines in the file on GitHub.
+     * caption is `build.gradle.kts` for a Gradle build file, and the name of the file of an example in the language of
+     * the block, for example `authz.rego`. Else the caption is the language, for example `rego` for a fragment of Rego
+     * in a Kotlin test. The [layoutClass] places the block in a layout, for example `band-example` in a band of the home
+     * page. Below the code of an example, a link goes to its lines in the file on GitHub.
      */
     fun html(caption: String = defaultCaption, note: String? = null, layoutClass: String? = null): String =
         "<figure class=\"${listOfNotNull("code", layoutClass).joinToString(" ")}\"><figcaption><span>${Colours.escape(caption)}</span>" +
@@ -24,9 +25,16 @@ class CodeBlock private constructor(val language: String, val code: String, val 
             (example?.let { "<a class=\"code-source\" href=\"${it.url}\">${Colours.escape(it.file.name)}, lines ${it.lines.first} to ${it.lines.last}, on GitHub</a>" } ?: "") +
             "</figure>"
 
-    private val defaultCaption get() = if (language == "gradle") "build.gradle.kts" else example?.file?.name ?: language
+    private val defaultCaption get() = when {
+        language == "gradle" -> "build.gradle.kts"
+        example != null && example.file.extension == extensions.getOrDefault(language, language) -> example.file.name
+        else -> language
+    }
 
     companion object {
+        /** The extension of the files of a language, if it is not the name of the language. */
+        private val extensions = mapOf("kotlin" to "kt")
+
         /** The languages that must be an example. */
         private val examplesOnly = setOf("kotlin", "gradle")
 

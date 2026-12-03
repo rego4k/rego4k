@@ -8,12 +8,7 @@ OPA computes `round`, `floor`, `ceil` and `abs` of a number outside the int32 ra
 numbers, with a Go `big.Float` (`arithmetic.go`). `SetString` gives this `big.Float` a mantissa of 64 bits, so OPA loses
 precision. rego4k computes these numbers exactly:
 
-```rego
-round(12345678901234567890123)  # OPA: 12345678901234567889920          rego4k: 12345678901234567890123
-floor(1e30 + 0.5)               # OPA: 1000000000000000000024696061952  rego4k: 10 to the power 30
-ceil(1e28)                      # OPA: 9999999999999999999731564544     rego4k: 10 to the power 28
-ceil(1e400)                     # OPA: 10000000000000000000281880683947... (401 digits)
-                                # rego4k: exactly 10 to the power 400
+```rego divergences-precision
 ```
 
 The two results differ only for a number that a mantissa of 64 bits cannot hold. Such a number has more than 19
@@ -24,11 +19,7 @@ significant digits, or an exponent of 28 or more.
 OPA uses Go's RE2 engine. `Builtins.stdlib` uses `java.util.regex`, because it has no dependencies. Its syntax, its
 semantics and its running time are different from RE2:
 
-```rego
-regex.is_valid("(?=a)")          # OPA: false  java.util.regex: true (a look-ahead)
-regex.match("[[:alpha:]]", "b")  # OPA: true   java.util.regex: false (it reads the characters : a l p h)
-regex.match("a$", "a\n")         # OPA: false  java.util.regex: true ($ also matches before a final \n)
-regex.match("^(.*a){12}$", x)    # x of 53 characters: OPA takes 10 ms, java.util.regex does not end in 60 s
+```rego divergences-regex
 ```
 
 For OPA's behaviour, use [`rego4k-builtins-re2`](modules/builtins/re2/README.md): `Rego(Builtins.stdlib + Builtins.re2)`. See its
@@ -39,10 +30,7 @@ For OPA's behaviour, use [`rego4k-builtins-re2`](modules/builtins/re2/README.md)
 OPA rejects this at compile time. rego4k gets the data only when it evaluates a query, so it does not reject it. The
 base data wins:
 
-```rego
-package p
-
-x := 1   # with the data {"p": {"x": 5}}: OPA gives a compile error, rego4k gives data.p.x == 5
+```rego divergences-base-data
 ```
 
 If you want OPA's behaviour, do not give base data and rules at the same path.
@@ -97,9 +85,7 @@ OPA's compiler gives each var that it makes the name `__localN__`, or `__localqN
 gives other numbers, and the vars of the traced evaluation have numbers from 1000000. The comparison renames the vars
 in the order of their first use.
 
-```rego
-count(input.xs) > 1   # OPA: __local0__ = input.xs; count(__local0__, __local1__); gt(__local1__, 1)
-                      # rego4k: __local1000000__ = input.xs; count(__local1000000__, __local3__); gt(__local3__, 1)
+```rego divergences-local-vars
 ```
 
 ### Template strings
@@ -107,9 +93,7 @@ count(input.xs) > 1   # OPA: __local0__ = input.xs; count(__local0__, __local1__
 OPA's compiler makes a template string a call of `internal.template_string`, with a set comprehension for each
 placeholder. rego4k evaluates the template string as one term, so its trace has fewer steps.
 
-```rego
-x := $"{input.a} {input.b}"   # OPA: Eval internal.template_string([__localq0__, " ", __localq2__], __localq4__)
-                              # rego4k: Eval __localq0__ = $"{{...}} {{...}}"
+```rego divergences-template-strings
 ```
 
 ### A collection with calls in the head of a rule
@@ -117,8 +101,7 @@ x := $"{input.a} {input.b}"   # OPA: Eval internal.template_string([__localq0__,
 OPA keeps the collection in the head, and evaluates only the calls in the body. rego4k evaluates the collection in an
 expression of its own, so its trace has one more `Eval` and `Redo`.
 
-```rego
-p := [count(a), count(b)] if { a := "x"; b := "yz" }   # rego4k: Eval __local4__ = [__local2__, __local3__]
+```rego divergences-head-collection
 ```
 
 ### `not` with calls, and `rego.metadata`
@@ -127,8 +110,7 @@ For `not` with calls in its expression, OPA's compiler makes a body of `not` wit
 expression. OPA gives the value of `rego.metadata.chain()` and `rego.metadata.rule()` in an expression of its own,
 and rego4k puts the value in the expression of the call.
 
-```rego
-not plus(input.x, input.y) = input.z   # OPA: Eval not {__local0__ = input.x; __local1__ = input.y; ...}
+```rego divergences-not-calls
 ```
 
 ### `with` that replaces a builtin or a function with a rule
@@ -136,8 +118,7 @@ not plus(input.x, input.y) = input.z   # OPA: Eval not {__local0__ = input.x; __
 rego4k evaluates the rule when it applies the `with`. OPA evaluates the rule when the expression calls the builtin.
 Thus the steps of the rule come at another place.
 
-```rego
-p if q with time.now_ns as f   # rego4k: the steps of f before q. OPA: the steps of f in q.
+```rego divergences-with-function
 ```
 
 ### Rules at constant keys of a ref head
@@ -145,10 +126,7 @@ p if q with time.now_ns as f   # rego4k: the steps of f before q. OPA: the steps
 For a ref with a key into rules at constant keys, OPA looks up the rules of each key, and its `Index` has the key.
 rego4k looks up all the rules of the ref one time.
 
-```rego
-q[1] := 1
-q[2] := 1
-p := count([x | q[x]])   # OPA: Index data.test.q[1] (matched 1 rule)   rego4k: Index data.test.q (matched 2 rules)
+```rego divergences-ref-head
 ```
 
 ### Unifications in the `debug` explanation
@@ -157,8 +135,7 @@ OPA gives a `Unify` event at each step of its unification, also for the keys and
 gives a `Unify` event for each unification of an expression (`=` and `:=`), and for the args of a function. Thus the
 `debug` explanation of rego4k has fewer lines. The other forms have no `Unify` events.
 
-```rego
-x := input.xs[i]   # OPA: Unify x = input.xs[i], Unify 0 = i, Unify 1 = x, ...   rego4k: Unify x = input.xs[i]
+```rego divergences-unify
 ```
 
 ### An error stops the trace
@@ -168,8 +145,7 @@ undefined. At the end, it gives the first error. rego4k stops at the error, so i
 `opa eval` evaluates the query a second time, and its explanation has the steps of both evaluations. The REST API
 gives no explanation with an error, as OPA's.
 
-```rego
-p if 1 / 0 == 1   # strict: OPA: Fail div(1, 0, __local0__), then more steps   rego4k: the trace ends at the call
+```rego divergences-error-trace
 ```
 
 ### The JSON form of an explanation
@@ -178,8 +154,7 @@ Without `pretty`, the REST API gives the events as JSON objects with the AST of 
 ref of the rule from `data`, and the `index` of each expression is 0. OPA gives the ref in the package and the index in
 the body. The names of the vars in a node are the names of the trace, not the names of OPA's compiler.
 
-```rego
-allow if input.user == "alice"   # OPA: {"head": {"name": "allow", "ref": [allow], ...}}   rego4k: the ref data.app.allow
+```rego divergences-json-explanation
 ```
 
 ## Partial evaluation
@@ -207,17 +182,14 @@ rego4k does not copy these faults of OPA 1.23.0:
 A `with` on a part of a document that another `with` replaces changes the source of the replacement, and the change
 stays after the `with`. In rego4k, a `with` changes only its target.
 
-```rego
-x with data.d as data.p.base with data.d.a as {}   # OPA also changes data.p.base
-t := 1 with input as data.d with input.a as 2      # after this query expression, data.d has the key a in OPA
+```rego divergences-with-source
 ```
 
 ### A ref in a `with` value stays a ref
 
 In some places, OPA does not evaluate a ref in a `with` value, and the value holds the ref. rego4k evaluates the ref.
 
-```rego
-every v in [1] { v; x := data.d with data.d.a as data.p.r; print(x) }   # OPA prints {"a": data.p.r}
+```rego divergences-with-ref
 ```
 
 If a builtin gets such a value, its result or its error is not correct. For example, `io.jwt.encode_sign` gives
@@ -230,28 +202,22 @@ a difference, for example the fuzz cases `g13-888` and `g15-5701`.
 A set term with two items that become equal gives each item when OPA iterates over it, but `count` gives 1. In rego4k,
 a set has no duplicates.
 
-```rego
-x = "p"; some y in {x, "p"}   # OPA: 2 solutions   rego4k: 1 solution
+```rego divergences-set-duplicates
 ```
 
 ### A var that an object key of its own pattern binds
 
-If OPA reads a var that an object key of its own pattern binds, OPA crashes. rego4k gives no solution for that
-expression, as OPA does, and it does not crash later.
+If OPA reads a var that an object key of its own pattern binds, OPA crashes. In both engines, the expression has a
+solution, and the var gets no value. If a later expression reads the var, rego4k gives an error: `var v is unbound`.
 
-```rego
-v = {v: 1}   # no solution in both engines; a later read of v crashes OPA
+```rego divergences-object-key-pattern
 ```
 
 ### An object term with equal keys
 
 An object term with two keys that become equal has one key and two values in OPA. In rego4k, the later key wins.
 
-```rego
-x = "a"
-o := {"a": 1, x: 2}   # both engines: o == {"a": 2} and count(o) == 1
-o.a                   # OPA: 1   rego4k: 2
-some v in o           # OPA: 1, two times   rego4k: 2, one time
+```rego divergences-object-duplicate-keys
 ```
 
 ### `print` and a comprehension in a `with` value
@@ -259,8 +225,7 @@ some v in o           # OPA: 1, two times   rego4k: 2, one time
 If an expression calls `print` and has a `with` value with a comprehension, a local var of the comprehension gets the
 argument of `print` in the result of the query. rego4k gives no binding.
 
-```rego
-print("p") with input.a as [x | y := 1]   # OPA gives the binding y = ["p"]
+```rego divergences-print-with
 ```
 
 ### `print` in the domain of `every` in a query
@@ -269,9 +234,7 @@ OPA's query compiler does not rewrite a `print` call in the domain of `every`. I
 into the domain of an `every`, and only the rule compiler walks each nested body again (`WalkBodies`). The same body in
 a rule has no error. rego4k gives the result of the rule.
 
-```rego
-every m in [1 | print(input.x, 0)] { m }   # OPA: "print: arity mismatch"
-every m in [1 | print(1)] { m }            # OPA: eval_internal_error
+```rego divergences-print-every
 ```
 
 ### `every` in the domain of `every` in a query
@@ -280,8 +243,7 @@ OPA's query compiler does not rewrite the vars of an `every` in a comprehension 
 the result of the query has bindings of these vars, with the values of other terms of the query. rego4k gives no
 binding.
 
-```rego
-every k in [1, 2] { k > 0 }; every e in [true | every i in [3] { i > 0 }] { e }   # OPA gives the binding i = [true]
+```rego divergences-every-every
 ```
 
 ### Outputs of a call that `every` gets
@@ -290,8 +252,7 @@ OPA's safety check keeps the outputs of a call that it cannot order yet in a buf
 it examines next (`outputVarsForExpr`). Thus a var can become safe without an expression that binds it. rego4k gives
 "var _ is unsafe", as OPA does without the `every`.
 
-```rego
-y[s] < sprintf(s, ["a"]); every z in ["p"] { y; z }; y = {"a": "a"}   # OPA accepts it, then eval_internal_error
+```rego divergences-every-outputs
 ```
 
 ### `every` before the last call of a body
@@ -301,9 +262,7 @@ last expression, and an `every` before it reads that var, the buffer still holds
 the `every` ("closure-self"), so it never adds the `every`. rego4k accepts the body, as OPA does if another expression
 follows the call.
 
-```rego
-every y in [1] { x == y }; abs(1, x)         # OPA: "var x is unsafe"   rego4k: x == 1
-every y in [1] { x == y }; abs(1, x); true   # both engines: x == 1
+```rego divergences-every-before-call
 ```
 
 ### An unsafe var with a closure
@@ -311,8 +270,7 @@ every y in [1] { x == y }; abs(1, x); true   # both engines: x == 1
 OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. rego4k
 gives "var unbound is unsafe".
 
-```rego
-q contains x if { x = 1; {"a" | x} > unbound }   # OPA accepts it, then eval_internal_error
+```rego divergences-unsafe-closure
 ```
 
 ## Faults in OPA that rego4k copies
@@ -325,15 +283,12 @@ result in both engines.
 Before it evaluates a body, OPA replaces each call of `rego.metadata.rule()` and `rego.metadata.chain()` with its
 value. It then drops the `not` and the `with` modifiers of that expression. rego4k gives the same results.
 
-```rego
-not rego.metadata.rule()                             # true, although rego.metadata.rule() always has a value
-rego.metadata.rule() with rego.metadata.chain as 1   # the with has no effect
+```rego divergences-metadata-not-with
 ```
 
 A policy has no reason to write `not rego.metadata.rule()`. With no `# METADATA` block, the value is `{}`, not
 undefined. In both engines, `not rego.metadata.rule()` is true also for a rule that has a block. To find a rule with no
 block, write this:
 
-```rego
-rego.metadata.rule() == {}
+```rego divergences-metadata-empty
 ```
