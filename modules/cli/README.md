@@ -1,0 +1,23 @@
+# cli
+
+The command line of rego4k: `rego4k`, one runnable jar. Each module of this group is the command line of one area of
+rego4k, and gives its commands as a list of `Command`s. `cli/full` puts the commands of all the modules in one
+command line, with OPA's builtins.
+
+| Module | Artifact | For |
+|---|---|---|
+| [`core`](core/README.md) | `rego4k-cli-core` | `Command`, `Flags` and `Cli`: a command, its flags as OPA reads them, and the dispatch of a command line to its command. |
+| [`opa`](opa/README.md) | `rego4k-cli-opa` | `opaCommands(rego)`: the commands of `opa` that rego4k shares with OPA (`eval`, `check`, `fmt`, `parse`, `test` and `build`), with OPA's flags, output and exit codes. |
+| [`full`](full/README.md) | `rego4k-cli-full` | `main`: the commands of all the modules, and the task that writes `rego4k.jar` and its start script (`just cli`). |
+
+## Why the modules are separate
+
+- Each area has its own dependencies. The commands of `opa` need the formatter and the test runner. Other areas will
+  need other modules, for example the signing of decisions or the decision server.
+- An application can make its own command line from the modules that it needs, with its own builtins:
+  `Cli(opaCommands(Rego(Builtins.stdlib + myBuiltins)))`.
+- `cli/full` is only the list of the commands of all the modules, and the jar. A new area adds a module, and adds its
+  commands to the list in `cli/full`.
+
+The later modules of this group will be the commands of signed decisions (`cli/decision-signing`), the options of the
+server, as `opa run --server` has them, and a command for tree shaking.

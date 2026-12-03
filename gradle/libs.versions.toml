@@ -29,6 +29,7 @@ kotlinx-html = { module = "org.jetbrains.kotlinx:kotlinx-html-jvm", version = "0
 parser4k = { module = "dev.forkhandles:parser4k", version = "3.2.1.2" }
 snakeyaml-engine = { module = "org.snakeyaml:snakeyaml-engine", version = "3.0.1" }
 re2j = { module = "com.google.re2j:re2j", version = "1.8" }
+diff-match-patch = { module = "org.bitbucket.cowwoc:diff-match-patch", version = "1.2" }
 lsp4j = { module = "org.eclipse.lsp4j:org.eclipse.lsp4j", version = "1.0.0" }
 archunit = { module = "com.tngtech.archunit:archunit", version = "1.5.1" }
 okeydoke = { module = "com.oneeyedmen:okeydoke", version = "2.0.3" }

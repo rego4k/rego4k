@@ -4,7 +4,7 @@ The modules of the rego4k library. Each directory with a `build.gradle.kts` is o
 `rego4k-<path>`, with `-` between the parts of its path. The demo of the server is an application, not a library,
 so it is in [`demo`](../demo/README.md) at the top of the repository. The modules that check the library (the fuzz gate, the
 benchmark, mutation testing) are in `verification/`, not here. The directories [`builtins`](builtins/README.md),
-[`bundles`](bundles/README.md), [`opa`](opa/README.md), [`signing`](signing/README.md), [`server`](server/README.md) and [`testing`](testing/README.md) are groups of
+[`bundles`](bundles/README.md), [`cli`](cli/README.md), [`opa`](opa/README.md), [`signing`](signing/README.md), [`server`](server/README.md) and [`testing`](testing/README.md) are groups of
 modules. Their READMEs tell why the modules of the group are separate. The module [`bom`](bom/README.md) is a Maven
 BOM. It has no code, and it names the version of each module.
 
@@ -229,9 +229,28 @@ rego4k.testing              `TestRunner`, `TestResult`, `Outcome` and `TestCase`
 rego4k.testing.junit        `RegoTests.junit`: a container for each package, and a dynamic test for each test rule
 ```
 
-[`testing/command-line`](testing/command-line/README.md): `rego4k-test`, the command line of `opa test`.
+[`cli/core`](cli/core/README.md): the base of the command line: a command, its flags, and the dispatch to the commands.
 ```text
-rego4k.testing.commandline  `main`, `TestOptions` and `TestCommand`: the flags, the text and the exit codes of `opa test`
+rego4k.cli                  `Cli`, `Command` and `Console`: the commands, with OPA's usage errors and exit codes
+└── flags                   `Flags` and `Flag`: the flags of a command, read as OPA's library pflag reads them
+```
+
+[`cli/opa`](cli/opa/README.md): the commands of `opa` with rego4k: `eval`, `check`, `fmt`, `parse`, `test` and `build`.
+```text
+rego4k.cli.opa              `opaCommands(rego)`: the commands of `opa` that rego4k shares with OPA
+├── eval                    `opa eval`: the results of a query in OPA's formats, with OPA's table for `--format pretty`
+├── check                   `opa check`: the errors of the parse and the compile of policy files
+├── fmt                     `opa fmt`: the format of files, with `-w`, `-l`, `-d` and `--fail`
+├── parse                   `opa parse`: OPA's AST JSON in OPA's order, and the tree of OPA's `ast.Pretty`
+├── test                    `opa test`: the Rego tests, with the text and the exit codes of `opa test`
+├── builds                  `opa build`: a Rego bundle as a `.tar.gz` file
+├── sources                 `PolicySources`: the files of `-d`, `-b` and the paths, as OPA's loader reads them
+└── outputs                 `OutputError` and `JsonStruct`: OPA's errors in text and in JSON, and JSON in the order of a struct
+```
+
+[`cli/full`](cli/full/README.md): `rego4k`, the command line with the commands of each module of `cli`, in one jar.
+```text
+rego4k.cli.full             `main`: the commands of each module of `cli`, with OPA's builtins
 ```
 
 [`signing/utils`](signing/utils/README.md): the cryptography that bundle signing and decision signing share.

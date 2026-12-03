@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runs rego4k's command line, as `opa` runs: for example `rego4k eval -d policies data.authz.allow`.
+# It runs rego4k.jar in the same directory, with the `java` of JAVA_HOME or of the PATH. JAVA_OPTS gives options to the JVM.
+script="$0"
+while [ -h "$script" ]; do
+  link=$(readlink "$script")
+  case "$link" in
+    /*) script="$link" ;;
+    *) script="$(dirname "$script")/$link" ;;
+  esac
+done
+java="java"
+if [ -n "$JAVA_HOME" ]; then java="$JAVA_HOME/bin/java"; fi
+# shellcheck disable=SC2086 # JAVA_OPTS can hold more than one option.
+exec "$java" $JAVA_OPTS -jar "$(dirname "$script")/rego4k.jar" "$@"

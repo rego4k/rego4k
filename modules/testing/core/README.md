@@ -71,8 +71,8 @@ We examined `opa test` of OPA 1.23.0 with the binary and with its source (`v1/te
 
 ## Tests
 
-`TestRunnerTest` runs a bundle. `ComparisonWithOpaTest` in [`rego4k-testing-command-line`](../command-line/README.md)
-compares the text and the exit codes with `opa test` on 26 directories of policies.
+`TestRunnerTest` runs a bundle. `ComparisonWithOpaTest` in [`rego4k-cli-opa`](../../cli/opa/README.md) compares the text and
+the exit codes of `rego4k test` with `opa test` on 26 directories of policies.
 
 ## Dependencies
 

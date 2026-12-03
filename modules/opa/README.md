@@ -105,10 +105,14 @@ OPA 1.23.0 as cases, one time, against the interfaces. Each engine runs each cas
 `Toolchain.embedded`. OPA's command line is the reference. A case that an engine does not pass names the engine and the
 reason.
 
+## The command line
+
+[`rego4k-cli-opa`](../cli/opa/README.md) is the command line of `opa` with rego4k. Its commands `check`, `fmt`, `parse` and
+`build` call the capabilities of `Toolchain.embedded`. `eval` calls `Rego` itself, because `opa eval` prints the value,
+the text and the location of each expression, and `Evaluation` gives only the bindings, as OPA's REST API does.
+
 ## Later work
 
-- A command line that matches `opa`: an uberjar with a `main` that has OPA's commands and flags. Each command calls one
-  capability of `Toolchain.embedded`, so the command line is a thin layer over the interfaces.
 - `opa test`: a capability `Testing` that runs the `test_` rules. The `opa test` runner can implement it in rego4k,
   and `Opa.cli()` can implement it with the binary.
 - Partial evaluation in rego4k: `Toolchain.embedded` can implement `PartialEvaluation`. The contract tests of

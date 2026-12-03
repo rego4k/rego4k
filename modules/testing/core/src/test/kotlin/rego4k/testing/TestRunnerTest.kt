@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
-/** The runner on a bundle. `ComparisonWithOpaTest` in `rego4k-testing-command-line` compares the runner with `opa test`. */
+/** The runner on a bundle. `ComparisonWithOpaTest` in `rego4k-cli-opa` compares the runner with `opa test`. */
 class TestRunnerTest {
     private val bundle = Bundle(
         modules = mapOf(

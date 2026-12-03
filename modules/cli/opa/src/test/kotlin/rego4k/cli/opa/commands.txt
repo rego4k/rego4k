@@ -1,0 +1,231 @@
+# The command lines that ComparisonWithOpaTest runs with opa and with rego4k, in a copy of the directory files/.
+# A word with spaces is in single quotes. `< file` at the end gives the file to the input stream of the command.
+# A line that starts with ! is a known difference. The comment above it tells why.
+
+# eval: the formats
+eval data.authz.allow
+eval -d authz data
+eval -d authz -i alice.json data.authz
+eval -b authz -i bob.json data.authz
+eval -d authz -i bob.json -f pretty data.authz
+eval -d authz -i bob.json -f raw data.authz.deny
+eval -d authz -i bob.json -f values data.authz.roles
+eval -d authz -i bob.json -f bindings 'x := data.authz.roles[_]'
+eval -d authz -i bob.json -f discard data.authz
+eval -d authz -i bob.json -f pretty 'x := data.authz.deny; y := 1; data.authz.roles[z]; false == false; 3'
+eval -d authz -i bob.json 'x := data.authz.deny; y := 1; data.authz.roles[z]; false == false; 3'
+eval -d authz -i bob.json -f raw 'x := data.authz.deny; y := 1; data.authz.roles[z]; 3'
+eval -d authz -i bob.json -f values 'x := data.authz.deny; data.authz.roles[z]'
+eval -f pretty 'x := [1, 2, 3][_]; x > 1'
+eval -f pretty 'x := [1, 2, 3][_]'
+eval -f pretty 'true; false == false'
+eval -f pretty '{"a": [1, {"b": null}], "<b>": {1, 2}}'
+eval -f pretty 'x := concat("", [s | some s in array.reverse(split("abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789", ""))])'
+eval -f raw '"a text"; 1; [1, "b"]'
+eval -f values 'x := 1; x + 1'
+eval -f bindings 'x := {"b": 1, "a": 2}; y := {3, 1}'
+eval 'x := {"b": 1, "a": 2}; y := {3, 1}'
+eval -f pretty data.nope
+eval -f raw data.nope
+eval -f values data.nope
+eval -f bindings data.nope
+eval -f discard data.nope
+eval 1 --format=raw
+eval -fraw 1
+eval -f=raw 1
+eval -d=authz -i=bob.json -fpretty data.authz.deny
+eval --stdin -f raw < query.txt
+eval -I -f raw input.user < bob.json
+eval --stdin-input -f raw input.user < alice.json
+
+# eval: the exit codes
+eval --fail data.nope
+eval --fail 1
+eval --fail false
+eval --fail-defined 1
+eval --fail-defined data.nope
+eval --fail=false data.nope
+eval --fail -f raw data.nope
+eval --fail-defined -f pretty 1
+
+# eval: explanations and print
+eval -d authz -i bob.json --explain full -f pretty data.authz.allow
+eval -d authz -i bob.json --explain notes -f pretty data.authz.allow
+eval -d authz -i bob.json --explain fails -f pretty data.authz.allow
+# rego4k's trace has no event for a unification of two scalars, for example `Unify "alice" = "alice"`.
+!eval -d authz -i alice.json --explain debug -f pretty data.authz.allow
+eval -d authz -i bob.json --explain off -f pretty data.authz.allow
+eval -d authz -i bob.json --explain full -f raw data.authz.allow
+eval -d print -i bob.json data.printer.hello
+eval -d print -i alice.json -f raw data.printer.hello
+
+# eval: errors
+eval -d builtin-error data.errors
+eval -d builtin-error --strict-builtin-errors data.errors.number
+eval -d builtin-error --strict-builtin-errors -f pretty data.errors
+eval -d builtin-error --strict-builtin-errors -f raw data.errors.parsed
+eval -d conflict -i ab.json data.conflict.x
+eval -d conflict -i ab.json -f pretty data.conflict.x
+eval -d parse-error data
+eval -d parse-error -f pretty data
+eval -d parse-error -d compile-error -f pretty data
+eval -d compile-error data
+eval -d compile-error -f raw data
+eval -d type-error data
+eval -d type-error -f pretty data
+eval 'x := 1 + "a"'
+eval -d missing data
+eval -f pretty -d missing data
+eval -b missing data
+eval -f pretty -b missing data
+eval -i missing.json 1
+eval 'x :='
+eval -f pretty 'x :='
+eval -f values 'y := x'
+eval '1 / 0'
+eval --strict-builtin-errors '1 / 0'
+eval --strict-builtin-errors -f pretty '1 / 0'
+
+# eval: errors of the command line
+eval
+eval 1 2
+eval -f xml 1
+eval --format=xml 1
+eval --explain=maybe 1
+eval --fail=maybe 1
+eval --fail=T -f raw 1
+eval --fail --fail-defined 1
+eval -f source 1
+eval -q 1
+eval --nothing 1
+eval -d
+eval --data
+eval --stdin 1
+
+# check
+check authz
+check -b authz
+check authz syntax print
+check compile-error
+check -f json compile-error
+check parse-error
+check -f json parse-error
+check -b parse-error
+check -b -f json parse-error
+check compile-error parse-error
+check type-error
+check -f json type-error
+check missing
+check -f json missing
+check -b missing
+check
+check -f yaml authz
+
+# fmt
+fmt authz/authz.rego
+fmt unformatted/messy.rego
+fmt unformatted authz
+fmt -l unformatted authz
+fmt -l authz
+fmt --list --fail unformatted authz
+fmt -d unformatted/messy.rego
+fmt --diff authz
+fmt -d --fail unformatted
+fmt --fail authz
+fmt --fail unformatted/messy.rego
+fmt -w unformatted
+fmt -w authz
+fmt --write --fail unformatted
+fmt -w -l unformatted
+fmt parse-error/bad.rego
+fmt parse-error authz
+fmt missing.rego
+fmt < unformatted/messy.rego
+fmt < parse-error/bad.rego
+fmt -x
+
+# parse
+parse authz/authz.rego
+parse --format json authz/authz.rego
+parse syntax/syntax.rego
+parse -f json syntax/syntax.rego
+parse -f pretty print/print.rego
+parse authz/authz.rego print/print.rego
+parse parse-error/bad.rego
+parse -f json parse-error/bad.rego
+parse missing.rego
+parse
+parse -f xml authz/authz.rego
+
+# build
+build -b authz
+build -b authz -o out.tar.gz
+build authz -o out.tar.gz
+build authz -o out.tar.gz --revision r1
+build -b authz -r r2 -o out.tar.gz
+build --bundle authz --output=out.tar.gz --revision=r3
+build authz print -o out.tar.gz
+build -b compile-error -o out.tar.gz
+build compile-error -o out.tar.gz
+build -b parse-error -o out.tar.gz
+build parse-error -o out.tar.gz
+build missing -o out.tar.gz
+build -b missing -o out.tar.gz
+build -o out.tar.gz
+build -b tests/bundle -o out.tar.gz
+
+# test
+test tests/outcomes
+test -v tests/outcomes
+test --run test_alice|test_false -v tests/outcomes
+test --run=nomatch tests/outcomes
+test tests/print
+test -v tests/print
+test tests/skipped
+test -v tests/skipped
+test -z tests/skipped
+test --run todo -z tests/skipped
+test tests/builtin-errors
+test -v tests/builtin-errors
+test --strict-builtin-errors tests/builtin-errors
+test --strict-builtin-errors -v tests/builtin-errors
+test tests/conflicts
+test -v tests/conflicts
+test tests/functions
+test -v tests/functions
+test tests/duplicates
+test -v tests/duplicates
+test tests/ref-heads
+test -v tests/ref-heads
+test tests/test-cases
+test -v tests/test-cases
+test -v tests/with
+test -v tests/data
+test tests/files
+test -v tests/files
+test -v tests/notes
+test -v tests/bodies
+test -v tests/imports
+test -v tests/multi-value
+test -v tests/else
+test tests/parse-error
+test tests/compile-error
+test tests/empty
+test --fail-on-empty tests/empty
+test -v tests/metadata
+test tests/all-pass
+test -v tests/all-pass
+test -v tests/packages
+test -v tests/long-paths
+test -b tests/bundle
+test --bundle -v tests/bundle
+test -b tests/bundle-roots
+test missing
+test
+
+# the commands of opa that rego4k does not have, and the flags of opa that rego4k does not support
+!version
+!eval --partial data.authz
+!check --strict authz
+!build -b authz -O 1 -e authz/allow -o out.tar.gz
+!test --format=json tests/all-pass

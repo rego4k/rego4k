@@ -38,19 +38,30 @@ lsp:
     if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
     echo "The start script of the language server: $(cd "$build/install/rego4k-lsp/bin" && pwd)/rego4k-lsp"
 
+# Build rego4k's command line, the commands of opa with rego4k, and print the path of its start script.
+# Run it as `opa` runs: `rego4k eval -d policies data.authz.allow`, `rego4k fmt -l policies` or `rego4k test policies`.
+cli:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ./gradlew -q :cli-full:cli
+    # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
+    build="modules/cli/full/build"
+    if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
+    echo "The start script of rego4k: $(cd "$build/cli" && pwd)/rego4k"
+
 # Run the Rego tests of policy files with rego4k, as `opa test` does, for example `just test-rego -v policies`.
 # The paths are relative to the directory of the shell. The exit code is the exit code of `opa test`.
 [positional-arguments]
 test-rego +args:
     #!/usr/bin/env bash
     set -euo pipefail
-    ./gradlew -q :testing-command-line:installDist
+    ./gradlew -q :cli-full:cli
     # In the devcontainer, Gradle writes the build directories below its own home (see settings.gradle.kts).
-    build="modules/testing/command-line/build"
+    build="modules/cli/full/build"
     if [ "${DEVCONTAINER:-}" = "true" ]; then build="${GRADLE_USER_HOME:-$HOME/.gradle}/builds{{justfile_directory()}}/$build"; fi
-    script="$(cd "$build/install/rego4k-test/bin" && pwd)/rego4k-test"
+    script="$(cd "$build/cli" && pwd)/rego4k"
     cd {{quote(invocation_directory())}}
-    "$script" "$@"
+    "$script" test "$@"
 
 # Write the website rego4k.dev, and serve it on http://localhost:<port> with the file server of the JDK.
 site port="8000":
