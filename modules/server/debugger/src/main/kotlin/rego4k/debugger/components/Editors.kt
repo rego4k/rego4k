@@ -11,6 +11,7 @@ import rego4k.encodings.JsonWriter
 import rego4k.values.Arr
 import rego4k.values.Num
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The editor of the [text]: a `textarea` over the coloured text of the [components]. The browser edits the text in the
@@ -45,7 +46,7 @@ fun FlowContent.textEditor(components: DebuggerComponents, text: EditorText) {
 }
 
 /** The coloured [text], in the element with the id `colours-<signal>` that a change of the text patches. */
-internal fun FlowContent.colours(components: DebuggerComponents, text: EditorText) {
+@Rego4kVolatile fun FlowContent.colours(components: DebuggerComponents, text: EditorText) {
     div("colours") {
         id = "colours-${text.field.signal}"
         attributes["aria-hidden"] = "true"
@@ -58,7 +59,7 @@ internal fun FlowContent.colours(components: DebuggerComponents, text: EditorTex
  * has the marks of the errors (`data-marks`, `[[offset, message], ...]`), and the hash of the text that has them
  * (`data-hash`, Java's `String.hashCode`). Thus `colours.js` shows the marks only on that text.
  */
-internal fun FlowContent.errors(components: DebuggerComponents, text: EditorText) {
+@Rego4kVolatile fun FlowContent.errors(components: DebuggerComponents, text: EditorText) {
     div("text-errors") {
         id = "errors-${text.field.signal}"
         attributes["data-hash"] = text.text.hashCode().toString()

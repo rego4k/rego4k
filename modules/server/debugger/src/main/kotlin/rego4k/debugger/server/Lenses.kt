@@ -13,54 +13,55 @@ import rego4k.debugger.replays.Command
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.readSignals
 import rego4k.debugger.signals.writeSignals
+import rego4k.optins.Rego4kVolatile
 
 // The typed lenses of the API of the debugger. A request that a lens cannot read gets the status 400.
 
 /** The body of each action: all the signals of the page, as Datastar sends them (see `SignalsJson.kt`). */
-internal val signals = Body.string(ContentType.APPLICATION_JSON, "All the Datastar signals of the page")
+@Rego4kVolatile val signals = Body.string(ContentType.APPLICATION_JSON, "All the Datastar signals of the page")
     .map(::readSignals, ::writeSignals).toLens()
 
 /** The body of each response of an action: Datastar events that patch the signals and the page. */
-internal val events = Body.datastarEvents().toLens()
+@Rego4kVolatile val events = Body.datastarEvents().toLens()
 
 /** The command in the path, for example `step_into`. */
-internal val command = Path.map(
+@Rego4kVolatile val command = Path.map(
     { name -> Command.entries.firstOrNull { it.pathName == name } ?: throw IllegalArgumentException("no command $name") },
     Command::pathName,
 ).of("command", "The command: ${Command.entries.joinToString(", ") { it.pathName }}")
 
 /** The index of a file in the path, or -1 for the query. */
-internal val file = Path.int().of("index", "The index of a file, or ${Signals.QUERY} for the query")
+@Rego4kVolatile val file = Path.int().of("index", "The index of a file, or ${Signals.QUERY} for the query")
 
 /** The number of a step of the replay in the path, from 1. */
-internal val step = Path.int().of("step", "The number of a step of the replay, from 1")
+@Rego4kVolatile val step = Path.int().of("step", "The number of a step of the replay, from 1")
 
 /** The name of a bundle of the catalog in the path. */
-internal val bundle = Path.of("name", "The name of a bundle of the catalog")
+@Rego4kVolatile val bundle = Path.of("name", "The name of a bundle of the catalog")
 
 /** The index of an example input of the files in the path. */
-internal val example = Path.int().of("index", "The index of an example input of the files")
+@Rego4kVolatile val example = Path.int().of("index", "The index of an example input of the files")
 
 /** The name of a bundle of the catalog, for the page. */
-internal val bundleName = Query.optional("bundle", "The name of a bundle of the catalog")
+@Rego4kVolatile val bundleName = Query.optional("bundle", "The name of a bundle of the catalog")
 
 /** The query of the page, for example `data.billing.allow`. */
-internal val query = Query.optional("query", "The Rego query")
+@Rego4kVolatile val query = Query.optional("query", "The Rego query")
 
 /** The input of the page, as JSON text. */
-internal val input = Query.optional("input", "The input document, as JSON text")
+@Rego4kVolatile val input = Query.optional("input", "The input document, as JSON text")
 
 /** The index of a folder of the explorer in the path. */
-internal val folder = Path.int().of("index", "The index of a folder of the explorer, in the order of the paths of the folders")
+@Rego4kVolatile val folder = Path.int().of("index", "The index of a folder of the explorer, in the order of the paths of the folders")
 
 /** The fields with colours. */
 private val COLOURED = listOf(Field.QUERY, Field.EDITOR, Field.INPUT)
 
 /** A field with colours in the path, for example `editor`: the query, the module of the editor, the input or the data. */
-internal val text = Path.map(
+@Rego4kVolatile val text = Path.map(
     { name -> COLOURED.firstOrNull { it.signal == name } ?: throw IllegalArgumentException("no field $name with colours") },
     Field::signal,
 ).of("field", "The field: ${COLOURED.joinToString(", ") { it.signal }}")
 
 /** The row of a line of the code view in the path, from 1. */
-internal val row = Path.int().of("row", "The line in the source of the tab, from 1")
+@Rego4kVolatile val row = Path.int().of("row", "The line in the source of the tab, from 1")

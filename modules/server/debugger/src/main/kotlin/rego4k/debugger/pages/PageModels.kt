@@ -45,12 +45,13 @@ import rego4k.values.Arr
 import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The models of the parts of the page in the [state], with the [colours] of the editors, and the bundles of the
  * [catalog] if the debugger has one.
  */
-internal fun pageModel(state: PageState, colours: Colours, catalog: BundleCatalog?): PageModel {
+@Rego4kVolatile fun pageModel(state: PageState, colours: Colours, catalog: BundleCatalog?): PageModel {
     val replayed = state.replayed
     val snapshot = replayed?.snapshot
     val read = snapshot?.read
@@ -100,7 +101,7 @@ private fun toolbar(state: PageState, colours: Colours): Toolbar {
 }
 
 /** The editors of the focused file and the input, with the example inputs of the files. */
-internal fun editors(signals: Signals, colours: Colours) = Editors(
+@Rego4kVolatile fun editors(signals: Signals, colours: Colours) = Editors(
     colours.file(SourceFile(signals.fileName, signals.editor)),
     colours.json(Field.INPUT, "the input", signals.input, readOnly = false),
     exampleInputs(signals.files).mapIndexed { i, example -> Example(example.name, Action.example(i)) },
@@ -108,7 +109,7 @@ internal fun editors(signals: Signals, colours: Colours) = Editors(
 )
 
 /** The coloured text of the [file] in the editor: Rego for a module, JSON for a data file and an example input. */
-internal fun Colours.file(file: SourceFile): EditorText =
+@Rego4kVolatile fun Colours.file(file: SourceFile): EditorText =
     if (file.isModule) module(file.name, file.text, readOnly = false) else json(Field.EDITOR, file.name, file.text, readOnly = false)
 
 private fun messages(state: PageState): Messages {

@@ -18,6 +18,7 @@ import rego4k.debugger.models.Field
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.signals.writeSignals
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The HTML of the page of the debugger, with the [components] and the bundles of the [catalog], if there is one, in
@@ -26,7 +27,7 @@ import rego4k.debugger.signals.writeSignals
  * the components. Each response of an action patches only the elements of the debugger (see [element] and [parts]), so
  * the parts of the frame stay.
  */
-internal class Pages(
+@Rego4kVolatile class Pages(
     private val components: DebuggerComponents,
     private val colours: Colours,
     private val catalog: BundleCatalog?,

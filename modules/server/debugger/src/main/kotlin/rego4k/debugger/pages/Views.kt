@@ -2,6 +2,7 @@ package rego4k.debugger.pages
 
 import rego4k.debugger.components.Part
 import rego4k.evaluator.tracers.TraceEvent
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The key of the content of each large part of the page in a replay of the [state]: the code view, the input, the data,
@@ -13,7 +14,7 @@ import rego4k.evaluator.tracers.TraceEvent
  * each step of a replay, so only their highlights are in the keys. Two contents with the same hash are possible but
  * rare (one in 2^32): then the part keeps the content of the step before, until the next change of its key.
  */
-internal fun views(state: PageState): Map<Part, String> {
+@Rego4kVolatile fun views(state: PageState): Map<Part, String> {
     val signals = state.signals
     val snapshot = state.replayed?.snapshot ?: return emptyMap()
     val examined = snapshot.read?.examined

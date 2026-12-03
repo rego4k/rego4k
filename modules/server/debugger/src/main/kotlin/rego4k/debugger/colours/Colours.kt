@@ -11,6 +11,7 @@ import rego4k.encodings.JsonReader
 import rego4k.errors.RegoException
 import rego4k.parser.grammar.RegoTokenKind
 import rego4k.parser.grammar.RegoTokens
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The coloured texts of the editors. The tokens come from the scanner of rego4k (`RegoTokens`) for Rego, and from
@@ -18,7 +19,7 @@ import rego4k.parser.grammar.RegoTokens
  * the text with a port of the same scanners (`components/colours.js`). The parse errors come from the parser of [rego], with OPA's messages, and mark the token at
  * their position.
  */
-internal class Colours(private val rego: Rego) {
+@Rego4kVolatile class Colours(private val rego: Rego) {
     /** The coloured [text] of the module [name], with its parse errors. */
     fun module(name: String, text: String, readOnly: Boolean): EditorText =
         rego(Field.EDITOR, text, readOnly, errors { rego.parser.parseModule(text, name) })
@@ -51,10 +52,10 @@ internal class Colours(private val rego: Rego) {
  * The coloured lines of the Rego [text], with no errors: one list of spans for each line. A token on more than one line,
  * for example a raw string, has a span on each of its lines. The code view of a replay shows these lines.
  */
-internal fun regoLines(text: String): List<List<Span>> = lines(text, regoTokens(text))
+@Rego4kVolatile fun regoLines(text: String): List<List<Span>> = lines(text, regoTokens(text))
 
 /** The coloured lines of the JSON [text], with no errors, as [regoLines] gives them for Rego. */
-internal fun jsonLines(text: String): List<List<Span>> = lines(text, jsonTokens(text))
+@Rego4kVolatile fun jsonLines(text: String): List<List<Span>> = lines(text, jsonTokens(text))
 
 private fun lines(text: String, tokens: List<Token>): List<List<Span>> {
     val lines = mutableListOf(ArrayList<Span>())
@@ -71,7 +72,7 @@ private fun lines(text: String, tokens: List<Token>): List<List<Span>> {
 private fun regoTokens(text: String) = RegoTokens.of(text).map { Token(tokenClass(it.kind), it.start, it.end) }
 
 /** A token of the class [kind], from [start] (inclusive) to [end] (exclusive). The text between tokens has no class. */
-internal class Token(val kind: TokenClass?, val start: Int, val end: Int)
+@Rego4kVolatile class Token(val kind: TokenClass?, val start: Int, val end: Int)
 
 /** The errors of [parse]: none if it parses. */
 private fun errors(parse: () -> Unit): List<RegoException> = try {

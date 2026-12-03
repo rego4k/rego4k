@@ -22,6 +22,7 @@ import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.NodeKind
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * What each request of the page does: it gets the signals, and gives the state of the page after the request. It
@@ -31,7 +32,7 @@ import rego4k.values.Value
  * A request saves the editors into the files first (see [Signals.saved]). A module that does not compile, or an
  * input or a data file that is not JSON, gives a state with the error. Then the page edits again.
  */
-internal class Requests(private val rego: Rego, private val catalog: BundleCatalog?) {
+@Rego4kVolatile class Requests(private val rego: Rego, private val catalog: BundleCatalog?) {
     /** Starts a replay ([Command.START]) or continues it with the [command]. While the page edits, only a start has an effect. */
     fun command(signals: Signals, command: Command): PageState {
         val saved = signals.saved()

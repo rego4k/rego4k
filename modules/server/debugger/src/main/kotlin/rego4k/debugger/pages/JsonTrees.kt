@@ -9,6 +9,7 @@ import rego4k.values.Obj
 import rego4k.values.SetV
 import rego4k.values.Str
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The rows of the JSON [document], or no rows if there is no document. The rows at [hit] and below it are [TreeRow.hit],
@@ -16,7 +17,7 @@ import rego4k.values.Value
  *
  * A loop with a stack walks the document, so a deep document does not overflow the stack.
  */
-internal fun jsonTree(document: Value?, hit: List<Value>?, changed: List<Value>?): JsonTree {
+@Rego4kVolatile fun jsonTree(document: Value?, hit: List<Value>?, changed: List<Value>?): JsonTree {
     val rows = ArrayList<TreeRow>()
     fun row(depth: Int, key: String?, text: String, path: List<Value>) =
         rows.add(TreeRow(depth, key, text, path.startsWith(hit), path.startsWith(changed)))

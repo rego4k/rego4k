@@ -4,6 +4,7 @@ import kotlinx.html.FlowContent
 import kotlinx.html.div
 import kotlinx.html.id
 import rego4k.debugger.models.PageModel
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The parts of the [page], for [DebuggerComponents.layout]. Each function renders its part with the [components], at
@@ -20,7 +21,7 @@ import rego4k.debugger.models.PageModel
  * the response of a command patches only the parts that the command can change (see [Part]). Thus a layout places each
  * part one time.
  */
-class Parts internal constructor(private val components: DebuggerComponents, private val page: PageModel) {
+class Parts @Rego4kVolatile constructor(private val components: DebuggerComponents, private val page: PageModel) {
     /**
      * True in a replay, and false while the page edits. A layout can show the panels of a replay (the step, the
      * bindings, the documents, the result and the trace) only in a replay.
@@ -59,7 +60,7 @@ class Parts internal constructor(private val components: DebuggerComponents, pri
     fun FlowContent.trace() = part(Part.TRACE) { with(components) { trace(page.trace) } }
 
     /** Renders the [part] alone, for a patch of its element. */
-    internal fun FlowContent.render(part: Part) = when (part) {
+    @Rego4kVolatile fun FlowContent.render(part: Part) = when (part) {
         Part.TOOLBAR -> toolbar()
         Part.MESSAGES -> messages()
         Part.CATALOG -> catalog()

@@ -12,6 +12,10 @@ application {
     mainClass.set("rego4k.debugger.MainKt")
 }
 
+// The module declares volatile parts (`Rego4kVolatile`), and its packages use them. Thus the whole
+// module opts in.
+kotlin { compilerOptions { optIn.add("rego4k.optins.Rego4kVolatile") } }
+
 // The Datastar client and the stylesheet are in `src/main/kotlin`, next to the Kotlin code that reads them. The module
 // has no `resources` source set. This task copies them to an output directory of the main source set. Thus the classes,
 // the jar and the tests have them, and the server reads them from the classpath in any working directory.

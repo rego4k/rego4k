@@ -1,12 +1,13 @@
 package rego4k.debugger.colours
 
 import rego4k.debugger.models.TokenClass
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The tokens of a JSON text, to colour it: strings, numbers, `true`, `false` and `null`, and punctuation. It reads any
  * text, also a text that is not JSON: it never fails. A character that starts no token of JSON is [TokenClass.ILLEGAL].
  */
-internal fun jsonTokens(source: String): List<Token> {
+@Rego4kVolatile fun jsonTokens(source: String): List<Token> {
     val tokens = ArrayList<Token>()
     var i = 0
     while (i < source.length) {
