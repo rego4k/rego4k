@@ -1409,6 +1409,92 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
   - The error text for division by zero is "divide by zero".
   - `round` rounds half away from zero.
 
+## Partial evaluation (design)
+
+Partial evaluation gives the conditions on the unknown parts of the documents that make a query true, as
+`opa eval --partial --unknowns input.document --format json` gives them. This section is the specification of
+backlog item 4. The reference is OPA 1.23.0: `v1/topdown/eval.go` (the parts that examine `e.partial()` and the save
+set), `save.go`, `bindings.go`, `copypropagation/` and `query.go` (`PartialRun`), and `v1/rego/rego.go` (`Partial`).
+
+### A second evaluator
+The evaluator of rego4k computes `Value`s. A partial evaluation must keep terms that it cannot compute, for example
+`input.document.owner` or a var that is bound to it. Thus partial evaluation is a second evaluator in
+`evaluator/partial/`. It is a port of OPA's evaluator `topdown`, and it evaluates terms of the AST, not `Value`s:
+- A binding list (`Bindings`) maps a var to a term and to the binding list of that term, as in OPA. Each query, rule
+  body and comprehension body has its own binding list with its own number. When a saved term leaves its binding
+  list, the evaluator adds the number to the name of each local var (`x` becomes `x3`), so that the vars of two rule
+  bodies do not mix (OPA's `PlugNamespaced`).
+- A ground value is a `Scalar` that holds the `Value`, also for an array, a set or an object. A collection with a var
+  stays an `ArrayTerm`, a `SetTerm` or an `ObjectTerm`.
+- The evaluator uses JVM recursion. It runs on a thread with a large stack, because a partial evaluation is not on
+  the hot path. The normal evaluator does not change, and it has no new checks.
+
+The evaluator evaluates the bodies in OPA's form (`OpaRewrites`, as the trace does), so that the saved expressions
+are OPA's expressions. The query gets OPA's stage `RewriteEquals` of a partial query: `==` with two operands becomes
+`=`. The query does not get the vars that capture the values of its expressions. The vars get OPA's names: a var
+that the compiler made and a var that `:=` or `some` declares is `__localN__` in a rule and `__localqN__` in the query.
+A wildcard is `$N`.
+
+### How unknown values travel
+- **The save set** holds the unknowns (refs such as `input.document`) and the vars that a saved expression binds. A
+  ref is in the save set if it has a prefix in the set, or is a prefix of a ref in the set. A var is in it if it is in
+  the set with the same binding list, or if it is bound to a term that is in the set.
+- **The save stack** holds the saved expressions of the current query. When the query ends, the evaluator plugs the
+  saved expressions with the bindings, and adds an expression `v = t` for each binding of a var of the query. The
+  result is one residual query. Each solution of the query gives one residual query.
+- **The support modules** hold the rules that the residual queries refer to, in the package `partial.<package>`.
+
+### Each construct
+- **A ref to an unknown**, or a unification with a term that is in the save set: the evaluator saves the
+  unification (`input.document.owner = "alice"`), and adds its vars to the save set.
+- **A ref that iterates** over a known collection, for example `input.x[k]` with a known `input.x`: the evaluator
+  binds `k` to each key, as in a normal evaluation. If a key is unknown below a known prefix (`input` is known and
+  `input.y` is unknown), the evaluator saves the ref for that key too.
+- **A builtin** with an operand that is in the save set: the evaluator saves the call. Any builtin can take an unknown
+  operand, because the evaluator does not call it. The nondeterministic builtins (`http.send`, `rand.intn`,
+  `time.now_ns`, `uuid.rfc4122`, `opa.runtime`, `net.lookup_ip_addr` and the JWT builtins that OPA lists in
+  `IgnoreDuringPartialEval`) are always saved.
+- **A rule** whose body refers to an unknown: the evaluator inlines the body. Each solution of the body continues
+  the query with the saved expressions of the body. A rule is not inlined, and the evaluator writes support rules,
+  in these cases:
+  - A complete rule with a `default`, if the query can see the default value.
+  - A partial set or a partial object that the query reads as a whole document.
+  - A function with a `default`.
+  - A ref or a function in `--disable-inlining`, or each rule with `--shallow-inlining`. `opa eval --partial` has
+    neither option by default.
+  - A rule with `else` and an unknown in its ref: the evaluator saves the ref to the rule as it is.
+- **`not`** with an unknown: the evaluator evaluates the negated expression partially. If the result is small (at most
+  16 expressions in the product) and simple (no nested refs or calls), it inlines the complement of each residual
+  query (`not input.x = 1` for `input.x = 1`). If not, it writes a support rule `__notN_N_N__` and saves `not` of it.
+- **Comprehensions** with an unknown: the evaluator saves the comprehension, with the bindings of its vars as
+  expressions in its body.
+- **`every`** with an unknown: if the domain is known and has at most 32 items, the evaluator unrolls the body for
+  each item. If not, it saves the `every` expression.
+- **`with`**: if the value of a `with` on `input` or `data` is unknown, the evaluator saves the expression with its
+  `with` modifiers. If not, it evaluates the expression with the value, and does not inline the refs of the expression.
+- **Functions and rules with errors**: as in OPA, a builtin error makes the call undefined.
+
+### Copy propagation
+OPA's default for `opa eval --partial` is no shallow inlining. Then each residual query and each support rule gets
+OPA's copy propagation: the evaluator removes the vars that only carry a value, and puts the value in their place.
+`__local0__ = input.x; __local0__ > 1` becomes `input.x > 1`. The vars of the query (but not the vars that the
+compiler made) and the vars of the head of a support rule stay.
+
+### The output
+`PartialResult` has the residual queries (each a body) and the support modules. `rego4k-opa-embedded` writes them as
+OPA's AST JSON. The command line names the support modules `modules`, and the Compile API names them `support`.
+
+### The comparison with OPA
+`OpaPartialEvaluationTest` (in `rego4k-builtins-stdlib-impure`) runs each case through `opa eval --partial --format
+json` and through rego4k, and compares the JSON. Before the comparison it gives each var a name in the order of its
+first use in each body, except `input`, `data` and the vars of the query. The two evaluators number the binding lists
+and the generated vars in other ways. Some support rules (and the queries of OPA) can have another order, because
+OPA's order depends on these names. Thus the support rules of a module are compared in a sorted order. The cases are:
+1. The policies in its directory `partial/`, with the data-filtering examples of OPA's documentation.
+2. Each case of OPA's conformance suite, with `input` unknown.
+A file lists the cases that are different, with the reasons. The test fails if a case that is not in the list is
+different, and if a case in the list is the same.
+
 ## Backlog
 
 The work that is planned, in order. "Ideas to specify" in `site/pages/project.md` has the ideas that need a specification first.
@@ -1448,7 +1534,7 @@ The work that is planned, in order. "Ideas to specify" in `site/pages/project.md
    how to compare the output with OPA's on many policies (there is no conformance suite for it), which builtins can
    take an unknown value, and how an application gives the unknown parts of the input. When it exists,
    `Toolchain.embedded` implements `PartialEvaluation`, and `PartialEvaluationTest` of `verification/capabilities` runs
-   against it.
+   against it. The design is in "Partial evaluation (design)".
 5. **Done: signed input, for authority from end to end.** An upstream system signs the input that it sends to the
    signed-decision route, and the signed decision holds the signed input. One verifier checks the whole chain. See
    "A signed input" and "The chain of authority" in `modules/signing/verifier/README.md`, and "Signed input from an
