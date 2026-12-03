@@ -1,0 +1,20 @@
+{
+  "zone": "Europe/London",
+  "window": {
+    "days": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday"
+    ],
+    "from_hour": 9,
+    "to_hour": 16
+  },
+  "freezes": [
+    {
+      "from": "2026-12-18T17:00:00Z",
+      "to": "2027-01-04T09:00:00Z",
+      "reason": "the holiday freeze"
+    }
+  ]
+}

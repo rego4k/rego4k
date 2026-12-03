@@ -1,5 +1,6 @@
 // The conventions for each rego4k module: Kotlin on JVM 21, names, JUnit, the OPA conformance suite for tests, and
-// the Maven publication of each module in `modules`. Thus most module build files hold only dependencies.
+// the Maven publication of each module in `modules`, unless the module has `published=false`. Thus most module build
+// files hold only dependencies.
 
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import rego4k.gradle.checks.PackageSize
@@ -95,7 +96,8 @@ if (projectDir.startsWith(modulesDir)) {
         modules.set(rootProject.subprojects.map { it.projectDir }.filter { it.startsWith(modulesDir) }.map { it.relativeTo(modulesDir).invariantSeparatorsPath })
     }
     tasks.check { dependsOn(packageTree) }
-    apply(plugin = "published")
+    // A module that is not for users, for example the demo of the server, has `published=false` in its `gradle.properties`.
+    if (findProperty("published") != "false") apply(plugin = "published")
 }
 
 // --- Debug helpers, for modules whose tests define them -------------------------------------------

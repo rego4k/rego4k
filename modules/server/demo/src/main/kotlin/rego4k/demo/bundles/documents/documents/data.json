@@ -1,0 +1,40 @@
+{
+  "library": [
+    {
+      "id": "eng-1",
+      "title": "Architecture overview",
+      "department": "engineering",
+      "classification": "internal"
+    },
+    {
+      "id": "eng-2",
+      "title": "Security incident report",
+      "department": "engineering",
+      "classification": "confidential"
+    },
+    {
+      "id": "fin-1",
+      "title": "Travel policy",
+      "department": "finance",
+      "classification": "public"
+    },
+    {
+      "id": "fin-2",
+      "title": "Budget 2027",
+      "department": "finance",
+      "classification": "internal"
+    },
+    {
+      "id": "fin-3",
+      "title": "Salaries",
+      "department": "finance",
+      "classification": "confidential"
+    },
+    {
+      "id": "hr-1",
+      "title": "Holiday calendar",
+      "department": "hr",
+      "classification": "public"
+    }
+  ]
+}

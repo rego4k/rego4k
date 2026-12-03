@@ -1,0 +1,48 @@
+{
+  "roles": {
+    "viewer": [
+      {
+        "method": "GET",
+        "path": "/reports/*"
+      }
+    ],
+    "editor": [
+      {
+        "method": "GET",
+        "path": "/reports/*"
+      },
+      {
+        "method": "PUT",
+        "path": "/reports/*"
+      }
+    ],
+    "admin": [
+      {
+        "method": "GET",
+        "path": "/users/*"
+      },
+      {
+        "method": "DELETE",
+        "path": "/users/*"
+      }
+    ]
+  },
+  "users": {
+    "alice": {
+      "roles": [
+        "viewer"
+      ]
+    },
+    "bob": {
+      "roles": [
+        "editor"
+      ]
+    },
+    "carol": {
+      "roles": [
+        "viewer",
+        "admin"
+      ]
+    }
+  }
+}

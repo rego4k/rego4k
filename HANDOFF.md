@@ -351,6 +351,15 @@ The modules are:
     content, and each action patches only elements inside it. `HostApplicationTest` tests this below a deep prefix.
 - `modules/server/all` (`rego4k-server-all`): `main` runs all the modules, with OPA's builtins and the principal
   `rego4k-server`/`unauthenticated`, and reloads each bundle each 30 s. `--without=<module>` turns a module off.
+- `modules/server/demo` (`rego4k-server-demo`, not published): the server with all its modules, 5 bundles and pages to
+  try them. See its README. `./gradlew :server-demo:run` starts it on http://localhost:8181.
+  - `published=false` in its `gradle.properties` turns off the Maven publication (`library.gradle.kts`), and the BOM
+    leaves it out. The checks of `modules` (the package tree, the unused code) apply to it.
+  - The bundles are directories next to `DemoBundles.kt`. The `metadata` of each `.manifest` gives the title, the
+    description and the path of the decision. The examples are `examples/<name>.input.json`, with sorted keys, because
+    the debugger shows an input with sorted keys.
+  - The pages ask the `DecisionServer` in the same process. `DebuggerModule.module(bundles, path, frame)` puts the
+    debugger in the navigation of the demo. `DemoTest` drives all of it with `DatastarWebDriver`.
 - `modules/bundles/signing` (`rego4k-bundles-signing`): `SignedBundle.read` and `Bundle.writeSigned`, with the 13 algorithms,
   the 8 file hashes and the options of OPA. It uses only the JDK. Its layers are `files`, `config`, `jwt`, then the API.
   - The JWS, the algorithms, the PEM keys and the canonical JSON are in `rego4k-signing-utils`. They throw a `SigningException`.

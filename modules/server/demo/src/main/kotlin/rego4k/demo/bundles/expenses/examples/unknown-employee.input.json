@@ -1,0 +1,7 @@
+{
+  "expense": {
+    "amount": 50,
+    "approver": "carol",
+    "employee": "zoe"
+  }
+}

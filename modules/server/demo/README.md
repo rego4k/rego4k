@@ -1,0 +1,83 @@
+# rego4k-server-demo
+
+A demo of the decision server. It runs the server with all its modules (OPA's REST API, the signed decisions and the
+debugger) and 5 bundles that show real uses of Rego. Pages in the browser list the policies, show the files and the
+example inputs of each policy, ask the server for the decision of an example, and open the debugger with an example.
+
+The demo is an application, not a library. It has `published=false` in its `gradle.properties`, so it has no Maven
+publication and the BOM does not name it. It is in `modules/server`, next to the modules that it shows, because it uses
+them as an application does and because the checks of the library modules (the package tree, the unused code) also
+apply to it.
+
+## Run it
+
+```sh
+just demo                               # http://localhost:8181
+./gradlew :server-demo:run              # the same
+./gradlew :server-demo:run -Pport=9000  # another port
+```
+
+Open http://localhost:8181. Click **RBAC for an HTTP API**, then the example `carol-deletes-a-user`, then **Ask the
+decision server**. The page shows the response of `POST /bundles/default/v1/data/httpapi/authz/decision`:
+`{"allow": true, "roles": ["viewer", "admin"]}`. Below it is the signed decision: the in-toto statement that the
+server signed, with the output, the hashes of the input and the bundle, and the principal `visitor`.
+
+Click **Open in the debugger**. The debugger opens with the files of the bundle, the query
+`decision := data.httpapi.authz.decision` and the example as the input. Press Ctrl+Enter, then F11 to step.
+
+The other paths go to the decision server, so an OPA client works too:
+
+```sh
+curl -X POST localhost:8181/v1/data/httpapi/authz/decision -d '{"input": {"user": "alice", "method": "PUT", "path": "/reports/q3"}}'
+curl localhost:8181/bundles
+```
+
+Gradle runs the demo in the directory of the module. The demo reads its bundles, its styles and its signing key from
+`src/main/kotlin/rego4k/demo`, so start `main` in that directory, also from an IDE.
+
+## The bundles
+
+Each bundle is a directory in [`src/main/kotlin/rego4k/demo/bundles`](src/main/kotlin/rego4k/demo/bundles). It has its
+modules, its data files, a `.manifest` and the example inputs `examples/<name>.input.json`. The `metadata` of the
+manifest gives the title, the description and the path of the decision:
+
+```json
+{"roots": ["httpapi"], "metadata": {"title": "RBAC for an HTTP API", "description": "...", "decision": "httpapi/authz/decision"}}
+```
+
+| Bundle | Decision | Examples | It shows |
+|---|---|---|---|
+| `default` (directory `http-api`) | `httpapi/authz/decision` | `alice-reads-a-report`, `alice-edits-a-report`, `bob-reads-his-profile`, `carol-deletes-a-user`, `unknown-user` | RBAC: roles and permissions in `data`, `glob.match` on the path. It is the default bundle, so `/v1/data/...` serves it too. |
+| `kubernetes` | `kubernetes/admission/review` | `compliant-pod`, `privileged-pod-from-docker-hub`, `init-container-without-limit` | A validating admission webhook: `deny` messages and the AdmissionReview response. |
+| `documents` | `documents/filter/visible` | `engineer`, `finance-manager`, `auditor`, `contractor` | Data filtering: the policy gives the documents that the user can read, not yes or no. |
+| `change-windows` | `changes/window/decision` | `standard-change`, `emergency-change`, `emergency-without-approval` | `time.now_ns`, `time.clock` and `time.weekday` in `Europe/London`. These builtins are provided, so the signed decision records the time and the version of the zone data. |
+| `expenses` | `expenses/approval/decision` | `manager-approves`, `self-approval`, `over-the-limit`, `unknown-employee` | `http.send` to a staff directory. `StaffDirectory` answers in memory. `http.send` is impure, so the server does not sign the decision: the signed decision gives 500. |
+
+To add a bundle, add a directory with a `.manifest` and its examples, and add its name in `DemoBundles`.
+
+## The pages
+
+`PolicyPages` writes the pages with kotlinx.html. The buttons use Datastar, as the debugger does, with the Datastar
+client of the debugger (`/debugger/datastar.js`):
+
+| Request | Response |
+|---|---|
+| `GET /` | The list of the policies. |
+| `GET /policies/{name}` | The page of a policy: its files, its examples and the first example. |
+| `POST /policies/{name}/examples/{example}` | Datastar: choose an example. The response replaces the element `example`. |
+| `POST /policies/{name}/examples/{example}/decision` | Datastar: the decision and the signed decision of the example, from the decision server. |
+| `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`DEBUGGER_FRAME`). |
+| Each other path | The decision server, for example `/v1/data/...`, `/bundles/{name}/v1/signed/data/...` and `/openapi.json`. |
+
+The pages get the files of a bundle from `ServerCatalog`, the catalog that the debugger also uses. A link to the debugger
+is `/debugger/?bundle=<name>&query=<query>&input=<input>`, so the debugger opens the same bundle with the same input.
+
+The demo authenticates nobody. Each signed decision names the principal `{"issuer": "rego4k-demo", "subject": "visitor"}`.
+The signing key in `src/main/kotlin/rego4k/demo/keys` is the test key of `rego4k-signing-verifier`. It is not a secret.
+Its root certificate is `root.pem` of the tests of `rego4k-signing-verifier`.
+
+## Tests
+
+`DemoTest` drives the pages with `DatastarWebDriver` of http4k: the list of the policies, the page of a policy, a click
+on an example, the debugger with an example (it steps to the result), the decision and the signed decision, and the
+decision of the policy with `http.send`, which the server does not sign.

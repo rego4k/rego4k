@@ -707,7 +707,8 @@ module build files hold only dependencies. Configuration that only one module ne
 
 Nothing publishes today. The build can make the Maven artifacts, but it has no repository to upload them to.
 
-Each module in `modules` has the coordinates `io.github.savagematt:rego4k-<module>:<version>`. `gradle.properties` holds
+Each module in `modules` has the coordinates `io.github.savagematt:rego4k-<module>:<version>`. The exception is the
+demo of the server (`modules/server/demo`), which has `published=false` in its `gradle.properties`. `gradle.properties` holds
 the group (`group`) and the version (`version`). Maven Central gives the namespace `io.github.<user>` to the owner of the
 GitHub account, so the namespace needs no domain. A module publishes its jar, a sources jar, an empty Javadoc jar, a POM
 and the Gradle module metadata. Maven Central accepts an empty Javadoc jar. The BOM

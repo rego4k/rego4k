@@ -1,7 +1,8 @@
 # packages
 
 The modules of the rego4k library. Each directory with a `build.gradle.kts` is one module, and it is published as
-`rego4k-<path>`, with `-` between the parts of its path. The modules that check the library (the fuzz gate, the
+`rego4k-<path>`, with `-` between the parts of its path. The exception is [`server/demo`](server/demo/README.md):
+it has `published=false` in its `gradle.properties`, because it is an application to try the server, not a library. The modules that check the library (the fuzz gate, the
 benchmark, mutation testing) are in `verification/`, not here. The directories [`builtins`](builtins/README.md),
 [`bundles`](bundles/README.md), [`signing`](signing/README.md) and [`server`](server/README.md) are groups of
 modules. Their READMEs tell why the modules of the group are separate. The module [`bom`](bom/README.md) is a Maven
@@ -250,6 +251,13 @@ rego4k.server.debugger      `DebuggerModule`: the debugger below a path of the s
 [`server/all`](server/all/README.md): the default decision server, with all the modules.
 ```text
 rego4k.server.all           `main`: the server with the modules that its command line does not turn off
+```
+
+[`server/demo`](server/demo/README.md): the demo of the decision server, with pre-loaded bundles and their example inputs. It is not published.
+```text
+rego4k.demo                 `Demo` and `main`: the decision server with all its modules, the pages of the policies and the debugger
+├── pages                   `PolicyPages`: the list of the policies, the page of a policy, its examples and its decisions
+└── bundles                 `DemoBundles`: the bundles next to the code, their metadata and the staff directory of `http.send`
 ```
 
 [`http4k-json`](http4k-json/README.md): the values of http4k JSON nodes.

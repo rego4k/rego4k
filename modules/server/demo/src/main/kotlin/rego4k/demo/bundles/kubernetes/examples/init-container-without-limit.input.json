@@ -1,0 +1,40 @@
+{
+  "apiVersion": "admission.k8s.io/v1",
+  "kind": "AdmissionReview",
+  "request": {
+    "kind": {
+      "group": "",
+      "kind": "Pod",
+      "version": "v1"
+    },
+    "namespace": "shop",
+    "object": {
+      "metadata": {
+        "name": "search",
+        "namespace": "shop"
+      },
+      "spec": {
+        "containers": [
+          {
+            "image": "ghcr.io/example/search:2.0.0",
+            "name": "search",
+            "resources": {
+              "limits": {
+                "cpu": "500m",
+                "memory": "256Mi"
+              }
+            }
+          }
+        ],
+        "initContainers": [
+          {
+            "image": "ghcr.io/example/search-migrate:2.0.0",
+            "name": "migrate"
+          }
+        ]
+      }
+    },
+    "operation": "CREATE",
+    "uid": "9e4b7a20-6393-11e8-b7cc-42010a800002"
+  }
+}

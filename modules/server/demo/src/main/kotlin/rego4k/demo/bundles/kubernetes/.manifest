@@ -1,0 +1,11 @@
+{
+  "revision": "2026-12-03",
+  "roots": [
+    "kubernetes"
+  ],
+  "metadata": {
+    "title": "Kubernetes admission",
+    "description": "A validating admission webhook. The API server sends an AdmissionReview of a pod. The policy refuses a pod with an image from an untrusted registry, a privileged container, or a container with no memory limit.",
+    "decision": "kubernetes/admission/review"
+  }
+}

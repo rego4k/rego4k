@@ -1,0 +1,8 @@
+{
+  "user": {
+    "clearance": "internal",
+    "department": "engineering",
+    "name": "alice",
+    "role": "engineer"
+  }
+}

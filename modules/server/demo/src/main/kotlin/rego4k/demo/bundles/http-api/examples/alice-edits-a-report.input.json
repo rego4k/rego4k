@@ -1,0 +1,5 @@
+{
+  "method": "PUT",
+  "path": "/reports/q3",
+  "user": "alice"
+}

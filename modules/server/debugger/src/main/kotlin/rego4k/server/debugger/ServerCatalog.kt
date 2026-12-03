@@ -11,7 +11,7 @@ import rego4k.server.bundles.HostedBundles
  * bundle, and its files: the modules, the data files and the example inputs. A YAML data file is a JSON data file in
  * the debugger, at the same path.
  */
-internal class ServerCatalog(private val bundles: HostedBundles) : BundleCatalog {
+class ServerCatalog(private val bundles: HostedBundles) : BundleCatalog {
     override fun bundles() = bundles.policies.map { CatalogBundle(it.name.value, it.revision, it.hash) }
 
     override fun files(name: String): List<SourceFile>? {

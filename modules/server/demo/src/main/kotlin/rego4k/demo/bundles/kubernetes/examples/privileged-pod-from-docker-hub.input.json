@@ -1,0 +1,37 @@
+{
+  "apiVersion": "admission.k8s.io/v1",
+  "kind": "AdmissionReview",
+  "request": {
+    "kind": {
+      "group": "",
+      "kind": "Pod",
+      "version": "v1"
+    },
+    "namespace": "shop",
+    "object": {
+      "metadata": {
+        "name": "debug",
+        "namespace": "shop"
+      },
+      "spec": {
+        "containers": [
+          {
+            "image": "docker.io/library/busybox:latest",
+            "name": "debug",
+            "resources": {
+              "limits": {
+                "cpu": "500m",
+                "memory": "256Mi"
+              }
+            },
+            "securityContext": {
+              "privileged": true
+            }
+          }
+        ]
+      }
+    },
+    "operation": "CREATE",
+    "uid": "8c2d3f1a-6393-11e8-b7cc-42010a800002"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "apiVersion": "admission.k8s.io/v1",
+  "kind": "AdmissionReview",
+  "request": {
+    "kind": {
+      "group": "",
+      "kind": "Pod",
+      "version": "v1"
+    },
+    "namespace": "shop",
+    "object": {
+      "metadata": {
+        "name": "checkout",
+        "namespace": "shop"
+      },
+      "spec": {
+        "containers": [
+          {
+            "image": "registry.example.com/shop/checkout:1.4.2",
+            "name": "checkout",
+            "resources": {
+              "limits": {
+                "cpu": "500m",
+                "memory": "256Mi"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "operation": "CREATE",
+    "uid": "705ab4f5-6393-11e8-b7cc-42010a800002"
+  }
+}

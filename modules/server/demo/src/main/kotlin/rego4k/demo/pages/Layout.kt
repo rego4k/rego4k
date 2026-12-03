@@ -1,0 +1,72 @@
+package rego4k.demo.pages
+
+import kotlinx.html.FlowContent
+import kotlinx.html.HEAD
+import kotlinx.html.MAIN
+import kotlinx.html.a
+import kotlinx.html.body
+import kotlinx.html.head
+import kotlinx.html.html
+import kotlinx.html.id
+import kotlinx.html.lang
+import kotlinx.html.main
+import kotlinx.html.meta
+import kotlinx.html.nav
+import kotlinx.html.script
+import kotlinx.html.stream.createHTML
+import kotlinx.html.style
+import kotlinx.html.title
+import kotlinx.html.unsafe
+import rego4k.debugger.components.DebuggerFrame
+import java.io.File
+
+// The layout of each page of the demo: the navigation at the top, and the content below it. The debugger has the same
+// navigation (see DEBUGGER_FRAME).
+
+/** A page of the demo with the [title] and the [content]. The page has the Datastar client of the debugger. */
+internal fun document(title: String, content: MAIN.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
+    lang = "en"
+    head {
+        common(title)
+        script(type = "module", src = "/debugger/datastar.js") {}
+    }
+    body(classes = "page") {
+        navigation()
+        main { content() }
+    }
+}
+
+/** The frame of the debugger of the demo: the navigation of the demo above the debugger. */
+val DEBUGGER_FRAME = DebuggerFrame { debugger ->
+    lang = "en"
+    head {
+        common("Debugger")
+        debugger.head(this)
+    }
+    body(classes = "with-debugger") {
+        navigation()
+        main { debugger.content(this) }
+    }
+}
+
+/** The parts of the `head` of each page: the character set, the [title] and the styles of the demo. */
+private fun HEAD.common(title: String) {
+    meta(charset = "utf-8")
+    meta(name = "viewport", content = "width=device-width, initial-scale=1")
+    title("$title - rego4k demo")
+    style { unsafe { +STYLESHEET } }
+}
+
+/** The navigation at the top of each page. */
+private fun FlowContent.navigation() {
+    nav {
+        id = "navigation"
+        a("/", classes = "home") { +"rego4k demo" }
+        a("/") { +"Policies" }
+        a("/debugger/") { +"Debugger" }
+        a("/openapi.json") { +"OpenAPI" }
+    }
+}
+
+/** The styles of the demo: `demo.css`, next to this file. Gradle runs the demo in the directory of the module. */
+private val STYLESHEET = File("src/main/kotlin/rego4k/demo/pages/demo.css").readText()

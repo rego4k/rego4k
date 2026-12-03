@@ -1,0 +1,36 @@
+package rego4k.demo.pages
+
+import rego4k.debugger.signals.SourceFile
+import rego4k.demo.bundles.DemoMetadata
+import java.net.URLEncoder
+
+/**
+ * A bundle of the demo as its pages show it: its [name], the [revision] of its manifest, its [metadata], and its
+ * [files] from the catalog of the debugger: the modules, the data files as JSON and the example inputs.
+ */
+internal class DemoPolicy(val name: String, val revision: String?, val metadata: DemoMetadata, val files: List<SourceFile>) {
+    /** The example inputs in the order of their names, for example `examples/alice-reads-a-report.input.json`. */
+    val examples: List<SourceFile> get() = files.filter { it.isExample }.sortedBy { it.exampleName }
+
+    /** The example input with the [name], for example `alice-reads-a-report`, or null if the bundle has no such example. */
+    fun example(name: String): SourceFile? = examples.firstOrNull { it.exampleName == name }
+
+    /** The path of the page of the policy. */
+    val path: String get() = "/policies/$name"
+
+    /** The path of the [decision][DemoMetadata.decision] in the Data API of the bundle, for example `/bundles/default/v1/data/httpapi/authz/decision`. */
+    val dataPath: String get() = "/bundles/$name/v1/data/${metadata.decision}"
+
+    /** The path of the signed decision of the bundle, for example `/bundles/default/v1/signed/data/httpapi/authz/decision`. */
+    val signedPath: String get() = "/bundles/$name/v1/signed/data/${metadata.decision}"
+
+    /**
+     * The URL of the debugger with the files of the bundle, the [example] as the input, and a query that binds the
+     * decision to the var `decision`, for example `decision := data.httpapi.authz.decision`. The debugger shows the
+     * bindings of the vars of a query as its result.
+     */
+    fun debuggerUrl(example: SourceFile): String =
+        "/debugger/?bundle=${encode(name)}&query=${encode("decision := ${metadata.query}")}&input=${encode(example.text)}"
+}
+
+private fun encode(text: String) = URLEncoder.encode(text, Charsets.UTF_8).replace("+", "%20")

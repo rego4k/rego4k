@@ -1,0 +1,11 @@
+{
+  "revision": "2026-12-03",
+  "roots": [
+    "documents"
+  ],
+  "metadata": {
+    "title": "Data filtering",
+    "description": "A document store asks which documents a user can read, and shows only those. Each document has a department and a classification. An auditor reads the documents of all departments, up to the clearance of the auditor.",
+    "decision": "documents/filter/visible"
+  }
+}

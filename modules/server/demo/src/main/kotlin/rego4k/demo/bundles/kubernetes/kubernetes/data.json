@@ -1,0 +1,6 @@
+{
+  "registries": [
+    "registry.example.com/",
+    "ghcr.io/example/"
+  ]
+}
