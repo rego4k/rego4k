@@ -28,7 +28,7 @@ import rego4k.optins.Rego4kVolatile
 // page that has the same id.
 
 /** The page with the list of the [policies]. A click on a policy opens its page. */
-internal fun policyList(policies: List<DemoPolicy>): String = document("Policies") {
+internal fun policyList(policies: List<DemoPolicy>): String = document("Policies", "page") {
     h1 { +"Policies" }
     p {
         +"The demo server hosts these bundles. Each bundle has example inputs. Open a policy to see its files, "
@@ -47,7 +47,7 @@ internal fun policyList(policies: List<DemoPolicy>): String = document("Policies
 }
 
 /** The page of the [policy], with the [example] chosen. */
-internal fun policyPage(policy: DemoPolicy, example: SourceFile): String = document(policy.metadata.title) {
+internal fun policyPage(policy: DemoPolicy, example: SourceFile): String = document(policy.metadata.title, "page") {
     h1 {
         id = "title"
         +policy.metadata.title
@@ -59,7 +59,7 @@ internal fun policyPage(policy: DemoPolicy, example: SourceFile): String = docum
         +", decision "; code { +policy.metadata.query }
     }
     h2 { +"Examples" }
-    example(policy, example, emptyList())
+    example(policy, example)
     h2 { +"Files" }
     files(policy, policy.firstModule)
 }
@@ -80,15 +80,15 @@ internal fun FlowContent.files(policy: DemoPolicy, file: SourceFile) {
     }
 }
 
-/** The components of the debugger that show the files. */
-private val COMPONENTS = DefaultComponents()
+/** The components of the debugger that show the files, the examples and the input. */
+internal val COMPONENTS = DefaultComponents()
 
 /**
- * The element `example`: the buttons of the examples of the [policy], with the [example] chosen, its input, a link that
- * opens the debugger with it, a button that asks for the decision, and the [calls] of that decision.
+ * The element `example`: the buttons of the examples of the [policy], with the [example] chosen, its input, and links
+ * that open the page of the decisions and the debugger with it.
  */
 @OptIn(Rego4kVolatile::class)
-internal fun FlowContent.example(policy: DemoPolicy, example: SourceFile, calls: List<Decisions.Call>) {
+internal fun FlowContent.example(policy: DemoPolicy, example: SourceFile) {
     section {
         id = "example"
         ul("examples") {
@@ -108,9 +108,8 @@ internal fun FlowContent.example(policy: DemoPolicy, example: SourceFile, calls:
             spans(jsonSpans(example.text))
         }
         p("actions") {
-            button {
+            a(policy.decisionsUrl(example), classes = "button") {
                 id = "decide"
-                attributes["data-on:click"] = "@post('${policy.path}/examples/${example.exampleName}/decision')"
                 +"Ask the decision server"
             }
             a(policy.debuggerUrl(example), classes = "button") {
@@ -118,6 +117,5 @@ internal fun FlowContent.example(policy: DemoPolicy, example: SourceFile, calls:
                 +"Open in the debugger"
             }
         }
-        decision(calls)
     }
 }

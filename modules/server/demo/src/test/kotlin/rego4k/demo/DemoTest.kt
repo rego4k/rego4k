@@ -1,7 +1,9 @@
 package rego4k.demo
 
 import org.http4k.core.Method.GET
+import org.http4k.core.Method.POST
 import org.http4k.core.Request
+import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.http4k.webdriver.datastar.DatastarWebDriver
@@ -9,17 +11,21 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
+import rego4k.debugger.models.Action
+import rego4k.debugger.models.Field
+import rego4k.encodings.JsonReader
 import java.io.File
+import java.net.URI
 import java.nio.file.Files
 
 /** The pages of the demo in the Datastar web driver: a user browses the policies, chooses examples and opens the debugger. */
 class DemoTest {
     private val demo = Demo(null)
 
-    private val driver = DatastarWebDriver({ request: Request ->
-        // The driver sends a relative URL as it is. Only the debugger uses relative URLs. A browser resolves them against
-        // the URL of the page of the debugger, as this does.
-        demo(if (request.uri.path.startsWith("/")) request else request.uri(request.uri.path("/debugger/${request.uri.path}")))
+    private val driver: DatastarWebDriver = DatastarWebDriver({ request: Request ->
+        // The driver sends a relative URL as it is, for example the actions of the debugger and of the editors. A browser
+        // resolves it against the URL of the page, as this does.
+        demo(if (request.uri.path.startsWith("/")) request else request.uri(request.uri.path(URI(driver.currentUrl).resolve(request.uri.path).path)))
     })
 
     private fun text(id: String) = driver.findElement(By.id(id)).text
@@ -86,25 +92,92 @@ class DemoTest {
     }
 
     @Test
-    fun `the decision server decides the example and signs the decision`() {
+    fun `the link from the page of a policy opens the page of the decisions with the chosen example`() {
         driver.get("/policies/default")
         driver.findElement(By.id("example-carol-deletes-a-user")).click()
+        driver.findElement(By.id("decide")).click()
+        assertEquals("/policies/default/decisions?example=carol-deletes-a-user", driver.currentUrl)
+        assertEquals("Decisions: RBAC for an HTTP API - rego4k demo", driver.title)
+        assertEquals(example("http-api", "carol-deletes-a-user"), input())
+        assertTrue(driver.findElements(By.cssSelector("#colours-input .tok-string")).isNotEmpty())
+    }
+
+    @Test
+    fun `a click on an example copies it into the input`() {
+        driver.get("/policies/kubernetes/decisions")
+        assertEquals(example("kubernetes", "compliant-pod"), input())
+        examples().first { it.text == "privileged-pod-from-docker-hub.input.json" }.click()
+        assertEquals(example("kubernetes", "privileged-pod-from-docker-hub"), input())
+    }
+
+    @Test
+    fun `Decide shows the decision and the signed decision`() {
+        driver.get("/policies/default/decisions?example=carol-deletes-a-user")
         driver.findElement(By.id("decide")).click()
         assertTrue(text("result").contains("\"allow\": true")) { text("result") }
         assertTrue(driver.findElements(By.cssSelector("#result .tok-string")).map { it.text }.contains("\"allow\""))
         assertEquals(listOf("200 OK", "200 OK"), driver.findElements(By.cssSelector("#decision .status")).map { it.text })
+        assertTrue(driver.findElements(By.cssSelector("#decision .time")).all { it.text.endsWith(" ms") })
         assertTrue(text("signed").contains("\"entrypoint\": \"httpapi/authz/decision\"")) { text("signed") }
         assertTrue(text("signed").contains("\"subject\": \"visitor\"")) { text("signed") }
     }
 
     @Test
-    fun `a policy that calls http send asks the staff directory, and the server does not sign its decision`() {
-        driver.get("/policies/expenses")
-        driver.findElement(By.id("example-self-approval")).click()
+    fun `an edited input gives another decision`() {
+        driver.get("/policies/default/decisions?example=carol-deletes-a-user")
+        type("""{"user": "bob", "method": "DELETE", "path": "/users/dave"}""")
+        driver.findElement(By.id("decide")).click()
+        assertTrue(text("result").contains("\"allow\": false")) { text("result") }
+    }
+
+    @Test
+    fun `an input that is not JSON shows the error, and the page does not call the server`() {
+        driver.get("/policies/default/decisions")
+        type("""{"user": """)
+        driver.findElement(By.id("decide")).click()
+        assertTrue(text("decision").startsWith("the input is not JSON")) { text("decision") }
+        assertTrue(driver.findElements(By.cssSelector("#decision .status")).isEmpty())
+    }
+
+    @Test
+    fun `after a change of the input, the editor gets its errors from a path relative to the page of the decisions`() {
+        // The driver does not send the action of an input event with a delay, so the test sends it.
+        val response = demo(Request(POST, URI("/policies/default/decisions").resolve(Action.text(Field.INPUT).path).path).header("Content-Type", "application/json").body("""{"input": "{\"user\": "}"""))
+        assertEquals(OK, response.status)
+        assertTrue(response.bodyString().contains("""id="errors-input"""")) { response.bodyString() }
+        assertTrue(response.bodyString().contains("the input is not JSON")) { response.bodyString() }
+        assertEquals(BAD_REQUEST, demo(Request(POST, "/policies/default/decisions").header("Content-Type", "application/json").body("{}")).status)
+    }
+
+    @Test
+    fun `a policy that calls http send asks the staff directory, and the server refuses to sign its decision`() {
+        driver.get("/policies/expenses/decisions?example=self-approval")
         driver.findElement(By.id("decide")).click()
         assertTrue(text("result").contains("only erin, the manager of carol, can approve")) { text("result") }
         assertEquals(listOf("200 OK", "500 Internal Server Error"), driver.findElements(By.cssSelector("#decision .status")).map { it.text })
         assertTrue(text("signed").contains("the query called an impure builtin")) { text("signed") }
+    }
+
+    @Test
+    fun `the link to the debugger carries the edited input`() {
+        val edited = """{"user": "bob", "method": "GET", "path": "/users/bob"}"""
+        driver.get("/policies/default/decisions")
+        type(edited)
+        driver.findElement(By.id("open-debugger")).click()
+        assertEquals("Debugger - rego4k demo", driver.title)
+        assertEquals("decision := data.httpapi.authz.decision", text("query"))
+        assertEquals(JsonReader.parse(edited), JsonReader.parse(text("input")))
+    }
+
+    private fun input() = text("input")
+
+    private fun examples() = driver.findElements(By.cssSelector("#explorer li.file"))
+
+    /** Replaces the text of the editor of the input with the [text], as a user types it. */
+    private fun type(text: String) {
+        val editor = driver.findElement(By.id("input"))
+        editor.clear()
+        editor.sendKeys(text)
     }
 
     @Test

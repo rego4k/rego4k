@@ -97,15 +97,21 @@ navigation and the breadcrumbs stay.
 ### The parts of the debugger on your own pages
 
 Your pages can also show the files of a bundle as the debugger shows them, without the debugger. The demo
-(`rego4k-server-demo`) does this on the page of each policy. Use these parts:
+(`rego4k-server-demo`) does this on the page of each policy and on the page of its decisions. Use these parts:
 
 - `explorerRows` and `codeView` (package `pages`) make the models of the explorer and the code view from a list of
   `SourceFile`s. Give the actions of your own routes, with `Action(path)`. A null action makes a part read-only: a
   folder that stays open, or a line with no breakpoint.
 - `DefaultComponents().explorer` and `DefaultComponents().code` write the HTML of the models.
 - `spans` writes coloured text, for example the spans of `jsonSpans` (package `colours`) in a `pre`.
+- `textEditor` writes an editor of Rego or JSON, for example the input of `Colours.json`. The editor posts the text to
+  the path `api/texts/<signal>`, relative to the page. Give a route at that path that writes the `errors` of the text.
+  The page needs the scripts `datastar.js` and `colours.js` of the debugger.
+- `on` and `bind` give an element an action of your own routes and a signal.
 - `sourceStyles` writes `sources.css` in the `head`: the colours of the light and the dark theme, the classes of the
-  tokens, the explorer and the code view. The debugger writes `debugger.css` after it.
+  tokens, the explorer, the code view and the editors. An element with the class `ide` is the layout of the debugger:
+  a grid of columns that fills its box, and each column scrolls in its own box. A narrow window stacks the columns.
+  The debugger writes `debugger.css` after it.
 
 ### Example inputs
 

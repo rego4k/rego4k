@@ -27,18 +27,21 @@ import java.io.File
 // navigation (see DEBUGGER_FRAME), and so has the page of the OpenAPI descriptions (see DOCS_FRAME).
 
 /**
- * A page of the demo with the [title] and the [content]. The page has the Datastar client of the debugger, and the
- * styles of its sources (`sourceStyles`): the colours, the coloured text, the explorer and the code view.
+ * A page of the demo with the [title], the [classes] of its `body` and the [content]. The page has the Datastar client
+ * and the colours of the editors of the debugger, and the styles of its sources (`sourceStyles`): the colours, the
+ * coloured text, the explorer, the code view, the editors and the IDE layout. A page of text has the class `page`. A
+ * page that fills the window, as the debugger, has the class `window` (see `demo.css`).
  */
 @OptIn(Rego4kVolatile::class)
-internal fun document(title: String, content: MAIN.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
+internal fun document(title: String, classes: String, content: MAIN.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
     lang = "en"
     head {
         sourceStyles()
         common(title)
         script(type = "module", src = "/debugger/datastar.js") {}
+        script(type = "module", src = "/debugger/colours.js") {}
     }
-    body(classes = "page") {
+    body(classes = classes) {
         navigation()
         main { content() }
     }
@@ -51,7 +54,7 @@ val DEBUGGER_FRAME = DebuggerFrame { debugger ->
         common("Debugger")
         debugger.head(this)
     }
-    body(classes = "with-debugger") {
+    body(classes = "window") {
         navigation()
         main { debugger.content(this) }
     }

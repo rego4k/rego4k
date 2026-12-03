@@ -27,6 +27,15 @@ internal class DemoPolicy(val name: String, val revision: String?, val metadata:
     /** The path of the action that shows the [file] in the code view, for example `/policies/kubernetes/files/admission.rego`. */
     fun filePath(file: SourceFile): String = "$path/files/${file.name}"
 
+    /** The path of the page that asks the decision server for decisions, for example `/policies/kubernetes/decisions`. */
+    val decisionsPath: String get() = "$path/decisions"
+
+    /** The URL of the page of the decisions with the input of the [example], for example `/policies/kubernetes/decisions?example=compliant-pod`. */
+    fun decisionsUrl(example: SourceFile): String = "$decisionsPath?example=${encode(example.exampleName)}"
+
+    /** The path of the action that copies the [example] into the input of the page of the decisions. */
+    fun examplePath(example: SourceFile): String = "$decisionsPath/examples/${example.exampleName}"
+
     /** The path of the [decision][DemoMetadata.decision] in the Data API of the bundle, for example `/bundles/default/v1/data/httpapi/authz/decision`. */
     val dataPath: String get() = "/bundles/$name/v1/data/${metadata.decision}"
 
@@ -34,12 +43,17 @@ internal class DemoPolicy(val name: String, val revision: String?, val metadata:
     val signedPath: String get() = "/bundles/$name/v1/signed/data/${metadata.decision}"
 
     /**
-     * The URL of the debugger with the files of the bundle, the [example] as the input, and a query that binds the
-     * decision to the var `decision`, for example `decision := data.httpapi.authz.decision`. The debugger shows the
-     * bindings of the vars of a query as its result.
+     * The query of the debugger: it binds the decision to the var `decision`, for example
+     * `decision := data.httpapi.authz.decision`. The debugger shows the bindings of the vars of a query as its result.
      */
+    val debuggerQuery: String get() = "decision := ${metadata.query}"
+
+    /** The URL of the debugger with the files of the bundle, the [debuggerQuery] and the [example] as the input. */
     fun debuggerUrl(example: SourceFile): String =
-        "/debugger/?bundle=${encode(name)}&query=${encode("decision := ${metadata.query}")}&input=${encode(example.text)}"
+        "$DEBUGGER?bundle=${encode(name)}&query=${encode(debuggerQuery)}&input=${encode(example.text)}"
 }
+
+/** The path of the page of the debugger. Its query parameters `bundle`, `query` and `input` give the files, the query and the input. */
+internal const val DEBUGGER = "/debugger/"
 
 private fun encode(text: String) = URLEncoder.encode(text, Charsets.UTF_8).replace("+", "%20")

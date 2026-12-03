@@ -1,0 +1,108 @@
+package rego4k.demo.pages
+
+import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
+import kotlinx.html.FormMethod
+import kotlinx.html.InputType
+import kotlinx.html.a
+import kotlinx.html.button
+import kotlinx.html.code
+import kotlinx.html.div
+import kotlinx.html.form
+import kotlinx.html.h1
+import kotlinx.html.h2
+import kotlinx.html.id
+import kotlinx.html.input
+import kotlinx.html.nav
+import kotlinx.html.p
+import kotlinx.html.section
+import kotlinx.html.span
+import kotlinx.html.title
+import rego4k.debugger.components.bind
+import rego4k.debugger.components.on
+import rego4k.debugger.components.textEditor
+import rego4k.debugger.models.Action
+import rego4k.debugger.models.EditorText
+import rego4k.debugger.models.Explorer
+import rego4k.debugger.models.Field
+import rego4k.debugger.models.Key
+import rego4k.debugger.pages.explorerRows
+import rego4k.optins.Rego4kVolatile
+
+// The page of the decisions of a policy: an IDE in the layout of the debugger. The input is in the Datastar signal
+// `input`, so the page has no state on the server. Each action sends the signal, and the response patches the page.
+
+/**
+ * The page of the decisions of the [policy] with the [input]. The element `main` holds the signal `input`, around the
+ * element `decisions` that the actions patch.
+ */
+internal fun decisionPage(policy: DemoPolicy, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions") {
+    attributes["data-signals"] = inputSignal(input.text)
+    decisions(policy, input, emptyList())
+}
+
+/**
+ * The element `decisions`, an IDE in three columns:
+ * - the examples of the [policy] in the explorer of the debugger (a click copies an example into the input), the paths
+ *   of the decision, and a link that opens the debugger with the input;
+ * - the [input] in the JSON editor of the debugger, and the button that asks for the decision;
+ * - the [calls] of the decision (see [decision]).
+ */
+@OptIn(Rego4kVolatile::class)
+internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls: List<Decisions.Call>) {
+    div("ide") {
+        id = "decisions"
+        nav("explorer") {
+            h1 {
+                id = "title"
+                a(policy.path) { +policy.metadata.title }
+            }
+            h2 { +"Examples" }
+            val examples = policy.examples
+            with(COMPONENTS) { explorer(Explorer(explorerRows(examples, -1, emptySet(), { Action(policy.examplePath(examples[it])) }) { null }, null, null)) }
+            h2 { +"Decision" }
+            p { code { +policy.dataPath } }
+            p { code { +policy.signedPath } }
+            debuggerLink(policy, input.text)
+        }
+        section("input") {
+            h2 { +"Input (JSON)" }
+            textEditor(COMPONENTS, input)
+            p("actions") {
+                button(classes = "decide") {
+                    id = "decide"
+                    title = "Ask the decision server (${DECIDE_KEY.label})"
+                    on(Action(policy.decisionsPath, DECIDE_KEY))
+                    +"Decide"
+                }
+                span("hint") { +DECIDE_KEY.label }
+            }
+        }
+        decision(input, calls)
+    }
+}
+
+/**
+ * A form that opens the debugger with the files of the [policy], its [query][DemoPolicy.debuggerQuery], and the input
+ * of the page: the field `input` of the form has the signal `input`. A form needs no script to build the URL.
+ *
+ * The field also has the [input] as its value. When a patch replaces the element `decisions`, Datastar copies the
+ * value of the new field into the signal. Without the value, the patch makes the input empty.
+ */
+private fun FlowContent.debuggerLink(policy: DemoPolicy, input: String) {
+    form(DEBUGGER, method = FormMethod.get) {
+        input(InputType.hidden, name = "bundle") { value = policy.name }
+        input(InputType.hidden, name = "query") { value = policy.debuggerQuery }
+        input(InputType.hidden, name = Field.INPUT.signal) {
+            value = input
+            bind(Field.INPUT)
+        }
+        button(type = ButtonType.submit, classes = "button") {
+            id = "open-debugger"
+            +"Open in the debugger"
+        }
+    }
+}
+
+/** The key that asks for the decision, as the key that starts a replay in the debugger. */
+internal val DECIDE_KEY = Key("Enter", ctrl = true)

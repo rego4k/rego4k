@@ -1,16 +1,16 @@
-/* The styles of the demo. The rules of the pages start with `.page`, so that they do not change the debugger. The
-   debugger has its own styles, below the element #debugger. Each page also has sources.css of the debugger before
-   this file: its colours (for example var(--panel)) in a light and a dark theme, the token classes, the explorer and
-   the code view. */
+/* The styles of the demo. The rules of the pages of text start with `.page`, and the rules of the page of the
+   decisions start with `.decisions`, so that they do not change the debugger. The debugger has its own styles, below
+   the element #debugger. Each page also has sources.css of the debugger before this file: its colours (for example
+   var(--panel)) in a light and a dark theme, the token classes, the explorer, the code view, the editors and the IDE. */
 body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--text); background: var(--bg); }
 #navigation { display: flex; gap: 20px; align-items: baseline; padding: 10px 24px; background: #24292f; }
 #navigation a { color: #d0d7de; text-decoration: none; }
 #navigation a:hover { color: #fff; }
 #navigation .home { color: #fff; font-weight: 600; margin-right: 12px; }
 
-/* The page of the debugger: the navigation, and the debugger in all the height below it. */
-body.with-debugger { display: flex; flex-direction: column; height: 100%; }
-body.with-debugger main { flex: 1; min-height: 0; }
+/* A page that fills the window, as the debugger: the navigation, and the content in all the height below it. */
+body.window { display: flex; flex-direction: column; height: 100vh; }
+body.window main { flex: 1; min-height: 0; }
 
 /* The pages of the policies. */
 .page main { max-width: 1100px; margin: 0 auto; padding: 8px 24px 40px; }
@@ -25,8 +25,8 @@ body.with-debugger main { flex: 1; min-height: 0; }
 .page .policies li { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; }
 .page .policies li a { font-weight: 600; font-size: 17px; }
 .page .examples { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.page button, .page .button { font: inherit; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); cursor: pointer; text-decoration: none; }
-.page button:hover, .page .button:hover { background: var(--bg); }
+.page button, .page .button, .decisions button { font: inherit; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); cursor: pointer; text-decoration: none; }
+.page button:hover, .page .button:hover, .decisions button:hover { background: var(--bg); }
 .page button.chosen { background: var(--read); border-color: var(--read-border); }
 .page .actions { display: flex; gap: 8px; margin: 8px 0; }
 .page #example { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 4px 16px 12px; }
@@ -35,3 +35,22 @@ body.with-debugger main { flex: 1; min-height: 0; }
 .page #files { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; align-items: start; }
 .page #files .code { max-height: 520px; padding: 6px 0; }
 @media (max-width: 700px) { .page #files { grid-template-columns: minmax(0, 1fr); } }
+
+/* The page of the decisions: an IDE (see sources.css) in all the height below the navigation. The editor of the input
+   fills its column. */
+.decisions main > .ide { height: 100%; }
+.decisions h1 { font-size: 16px; margin: 4px 8px 8px; }
+.decisions h2 { font-size: 13px; margin: 8px 8px 6px; color: var(--muted); font-weight: 600; }
+.decisions .explorer p, .decisions .explorer form { margin: 4px 8px; }
+.decisions .explorer code { font-size: 11px; word-break: break-all; }
+.decisions .input { display: flex; flex-direction: column; }
+.decisions .input h2 { margin-left: 0; }
+.decisions .input .text-editor { flex: 1 1 auto; min-height: 120px; }
+.decisions .input textarea.text { height: 100%; resize: none; }
+.decisions .actions { display: flex; gap: 8px; align-items: center; margin: 8px 0 0; }
+.decisions .hint, .decisions .time { color: var(--muted); }
+.decisions button.decide { background: var(--accent); color: #fff; border-color: var(--accent); }
+.decisions #decision h2 { margin-left: 0; }
+.decisions #decision code { font: 12px var(--mono); }
+.decisions #decision .status { font-weight: 600; }
+.decisions #decision pre { font: 12px/1.45 var(--mono); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; overflow: auto; margin: 4px 0 12px; }

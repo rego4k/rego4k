@@ -26,7 +26,7 @@ import java.io.File
 fun languageServerRoute(script: File?): RoutingHttpHandler =
     "/lsp" bind GET to { Response(OK).header("Content-Type", "text/html; charset=utf-8").body(languageServerPage(script)) }
 
-private fun languageServerPage(script: File?): String = document("Language server") {
+private fun languageServerPage(script: File?): String = document("Language server", "page") {
     val path = script?.path ?: "/path/to/rego4k-lsp"
     h1 { +"Language server" }
     p {

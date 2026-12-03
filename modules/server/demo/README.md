@@ -18,12 +18,14 @@ just demo                               # http://localhost:8181
 ```
 
 Open http://localhost:8181. Click **RBAC for an HTTP API**, then the example `carol-deletes-a-user`, then **Ask the
-decision server**. The page shows the response of `POST /bundles/default/v1/data/httpapi/authz/decision`:
-`{"allow": true, "roles": ["viewer", "admin"]}`. Below it is the signed decision: the in-toto statement that the
-server signed, with the output, the hashes of the input and the bundle, and the principal `visitor`.
+decision server**. The page of the decisions opens. It has the layout of the debugger: the examples on the left, the
+input in the middle, and the decision on the right. Click **Decide** or press Ctrl+Enter. The page shows the response
+of `POST /bundles/default/v1/data/httpapi/authz/decision`: `{"allow": true, "roles": ["viewer", "admin"]}`. Below it
+is the signed decision: the in-toto statement that the server signed, with the output, the hashes of the input and
+the bundle, and the principal `visitor`. Change the input, for example the user to `bob`, and decide again.
 
 Click **Open in the debugger**. The debugger opens with the files of the bundle, the query
-`decision := data.httpapi.authz.decision` and the example as the input. Press Ctrl+Enter, then F11 to step.
+`decision := data.httpapi.authz.decision` and the input of the page. Press Ctrl+Enter, then F11 to step.
 
 The other paths go to the decision server, so an OPA client works too:
 
@@ -72,8 +74,11 @@ client of the debugger (`/debugger/datastar.js`):
 | `GET /` | The list of the policies. |
 | `GET /policies/{name}` | The page of a policy: its files, its examples and the first example. |
 | `POST /policies/{name}/examples/{example}` | Datastar: choose an example. The response replaces the element `example`. |
-| `POST /policies/{name}/examples/{example}/decision` | Datastar: the decision and the signed decision of the example, from the decision server. |
 | `POST /policies/{name}/files/{path}` | Datastar: show the file with the path in the code view. The response replaces the element `files`. |
+| `GET /policies/{name}/decisions?example={example}` | The page of the decisions, with the input of the example. The link **Ask the decision server** opens it. |
+| `POST /policies/{name}/decisions` | Datastar: the decision and the signed decision of the input in the signals, from the decision server. If the input is not JSON, the page shows the error and does not call the server. |
+| `POST /policies/{name}/decisions/examples/{example}` | Datastar: copy the example into the signal `input`. |
+| `POST /policies/{name}/api/texts/input` | Datastar: the errors of the input after a change, for the editor of the debugger (`textEditor`). |
 | `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`DEBUGGER_FRAME`). |
 | `GET /lsp` | How to set up VS Code, Neovim, IntelliJ IDEA, Helix and Emacs for the language server of [`rego4k-server-lsp`](../lsp/README.md). The link **LSP** of the navigation opens it. |
 | `GET /openapi` | The OpenAPI descriptions of the server and of the debugger (`ApiDocs` of [`rego4k-server-docs`](../docs/README.md)), inside the navigation of the demo (`DOCS_FRAME`). The link **OpenAPI** of the navigation opens it. |
@@ -85,6 +90,12 @@ and JSON. The example input and the decisions are coloured JSON. Each page write
 (`sourceStyles`) before `demo.css`, so the demo has the colours of the debugger in a light and a dark theme. A link to the debugger
 is `/debugger/?bundle=<name>&query=<query>&input=<input>`, so the debugger opens the same bundle with the same input.
 
+The page of the decisions has the layout of the debugger: the class `ide` of `sources.css`. It fills the window below
+the navigation, and each column scrolls in its own box. Its parts are the parts of the debugger: the explorer with the
+examples, and the JSON editor (`textEditor`) of the input. The input is in the Datastar signal `input`, so the page has
+no state on the server. The link to the debugger is a form with the field `input`, which has the signal `input`. Thus
+the debugger opens with the input as it is on the page.
+
 The demo authenticates nobody. Each signed decision names the principal `{"issuer": "rego4k-demo", "subject": "visitor"}`.
 The signing key in `src/main/kotlin/rego4k/demo/keys` is the test key of `rego4k-signing-verifier`. It is not a secret.
 Its root certificate is `root.pem` of the tests of `rego4k-signing-verifier`.
@@ -92,6 +103,7 @@ Its root certificate is `root.pem` of the tests of `rego4k-signing-verifier`.
 ## Tests
 
 `DemoTest` drives the pages with `DatastarWebDriver` of http4k: the list of the policies, the page of a policy, a click
-on an example, the debugger with an example (it steps to the result), the decision and the signed decision, and the
-decision of the policy with `http.send`, which the server does not sign. It also opens the page of the OpenAPI
+on an example, and the debugger with an example (it steps to the result). On the page of the decisions, it examines
+the examples, the decision and the signed decision, an edited input, an input that is not JSON, the decision of the
+policy with `http.send`, which the server does not sign, and the link to the debugger with the edited input. It also opens the page of the OpenAPI
 descriptions and the page of the language server from the navigation.

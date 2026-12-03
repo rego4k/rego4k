@@ -2,11 +2,11 @@ package rego4k.demo.pages
 
 import kotlinx.html.FlowContent
 import kotlinx.html.code
-import kotlinx.html.div
-import kotlinx.html.h3
+import kotlinx.html.h2
 import kotlinx.html.id
 import kotlinx.html.p
 import kotlinx.html.pre
+import kotlinx.html.section
 import kotlinx.html.span
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.POST
@@ -15,33 +15,37 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import rego4k.debugger.colours.jsonSpans
 import rego4k.debugger.components.spans
-import rego4k.debugger.signals.SourceFile
+import rego4k.debugger.models.EditorText
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.optins.Rego4kVolatile
 import rego4k.values.Obj
 import rego4k.values.Str
+import java.time.Duration
 import java.util.Base64
 
 /**
- * The decision of a policy for an example input, from the decision server: the response of the Data API, and the
- * response of the signed decisions. The pages call the [server] in the same process, as a client calls it over HTTP.
+ * The decision of a policy for an input, from the decision server: the response of the Data API, and the response of
+ * the signed decisions. The pages call the [server] in the same process, as a client calls it over HTTP.
  */
 internal class Decisions(private val server: HttpHandler) {
-    /** The calls of the decision of the [policy] with the [example] as the input. */
-    fun of(policy: DemoPolicy, example: SourceFile): List<Call> {
-        val body = """{"input": ${example.text}}"""
-        return listOf(
-            Call("result", "The decision", policy.dataPath, server(Request(POST, policy.dataPath).body(body))),
-            Call("signed", "The signed decision", policy.signedPath, server(Request(POST, policy.signedPath).body(body))),
-        )
+    /** The calls of the decision of the [policy] with the JSON text [input] as the input. An empty text is no input. */
+    fun of(policy: DemoPolicy, input: String): List<Call> {
+        val body = if (input.isBlank()) "{}" else """{"input": $input}"""
+        return listOf(call("result", "The decision", policy.dataPath, body), call("signed", "The signed decision", policy.signedPath, body))
+    }
+
+    private fun call(id: String, title: String, path: String, body: String): Call {
+        val start = System.nanoTime()
+        val response = server(Request(POST, path).body(body))
+        return Call(id, title, path, response, Duration.ofNanos(System.nanoTime() - start))
     }
 
     /**
-     * A call of the decision server: the [id] and the [title] of its part of the page, the [path] of the request, and
-     * the [response].
+     * A call of the decision server: the [id] and the [title] of its part of the page, the [path] of the request, the
+     * [response], and the [time] that the server took to give it.
      */
-    class Call(val id: String, val title: String, val path: String, val response: Response) {
+    class Call(val id: String, val title: String, val path: String, val response: Response, val time: Duration) {
         /**
          * The body of the response as indented JSON. The body of a signed decision is a DSSE envelope, and its payload
          * is in base64. The page shows the payload, the in-toto statement with the decision.
@@ -56,17 +60,26 @@ internal class Decisions(private val server: HttpHandler) {
     }
 }
 
-/** The element `decision` with the [calls], or with no content if there are none. */
+/**
+ * The element `decision`: the [calls] of the decision of the [input]. If the input is not JSON, the element shows its
+ * errors, because the page does not call the server. If there are no calls, it tells how to ask for the decision.
+ */
 @OptIn(Rego4kVolatile::class)
-internal fun FlowContent.decision(calls: List<Decisions.Call>) {
-    div {
+internal fun FlowContent.decision(input: EditorText, calls: List<Decisions.Call>) {
+    section {
         id = "decision"
+        when {
+            input.errors.isNotEmpty() -> for (error in input.errors) p("text-error") { +error }
+            calls.isEmpty() -> p("hint") { +"Click Decide or press ${DECIDE_KEY.label} to ask the decision server." }
+        }
         for (call in calls) {
-            h3 { +call.title }
+            h2 { +call.title }
             p {
                 code { +"POST ${call.path}" }
                 +" "
                 span("status") { +call.response.status.toString() }
+                +" "
+                span("time") { +"${call.time.toMillis()} ms" }
             }
             pre {
                 id = call.id
