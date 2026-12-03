@@ -229,7 +229,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                     +"."
                 }
                 path("Build a custom decision server", listOf("rego4k-server-core", "rego4k-server-policies"), "/guides/server/", "Read the guide for the server") {
-                    +"If other services call OPA's REST API, keep it. Start from OPA's Data API, Query API and health check on http4k, and add the modules that you need, such as signed decisions or the debugger behind your authentication."
+                    +"If other services call OPA's REST API, serve the same API from your own http4k application. Then add what you need, such as signed decisions, or the debugger behind your own login."
                 }
                 path("Test your Rego with JUnit", listOf("rego4k-testing-junit"), "/guides/junit/", "Read the guide for tests") {
                     +"If "
