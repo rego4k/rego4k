@@ -13,7 +13,6 @@ import rego4k.fuzz.generation.indexes.IndexGenerator
 import rego4k.fuzz.generation.builtins.Arguments
 import rego4k.fuzz.generation.builtins.BuiltinSignature
 import rego4k.fuzz.generation.builtins.capabilities
-import rego4k.fuzz.generation.Program
 import rego4k.fuzz.generation.shrink
 import rego4k.fuzz.generation.transformations
 import rego4k.fuzz.suite.suiteCases
@@ -60,9 +59,7 @@ fun fuzz(argv: Array<String>): Boolean {
             val arguments = Arguments.read(slow = "slow" in flags)
             (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i -> { generated(seed, i, builtins, arguments) } }
         }
-        "index" -> (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i ->
-            { IndexGenerator(Random(seed * 1_000_003 + i)).program().let { listOf(Item(it.case("i$seed-$i"), it)) } }
-        }
+        "index" -> (flags["case"]?.toInt()?.let { listOf(it) } ?: (0 until (count ?: 1000))).map { i -> { listOf(indexed(seed, i)) } }
         "suite" -> suiteCases(File(argv[1]), Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)).let { if (count == null) it else it.take(count) }
             .map { c -> { listOf(Item(c, null)) } }
         else -> throw IllegalArgumentException("unknown mode $mode")
@@ -104,16 +101,14 @@ private fun inParallel(opa: File, workers: Int, n: Int, task: (Int, Engine, Engi
     failures.firstOrNull()?.let { throw IllegalStateException("a worker stopped, so the run is not complete", it) }
 }
 
-/** One case to run. If the case comes from a generated [Program], the shrinker can make it smaller. */
-private data class Item(val case: FuzzCase, val program: Program?) {
-    val size get() = case.modules.sumOf { it.length } + case.query.length
-}
-
 /** Returns the transformations of the generated program [index]. The seed of the program is ([seed], [index]). */
-private fun generated(seed: Long, index: Int, builtins: List<BuiltinSignature>, arguments: Arguments): List<Item> {
+fun generated(seed: Long, index: Int, builtins: List<BuiltinSignature>, arguments: Arguments): List<Item> {
     val program = Generator(Random(seed * 1_000_003 + index), builtins, arguments, Random(seed * 1_000_033 + index)).program()
     return transformations.mapNotNull { (name, transform) -> transform(program)?.let { Item(it.case("g$seed-$index/$name"), it) } }
 }
+
+/** Returns the program [index] of the rule index (see [IndexGenerator]). The seed of the program is ([seed], [index]). */
+fun indexed(seed: Long, index: Int): Item = IndexGenerator(Random(seed * 1_000_003 + index)).program().let { Item(it.case("i$seed-$index"), it) }
 
 /** The counts of a run, and the cases with a difference. */
 private class Tally {

@@ -19,16 +19,18 @@ class Opa(opa: File) : Engine, AutoCloseable {
     private val eval = OpaEval(opa)
 
     override fun eval(case: FuzzCase): Outcome =
-        if (needsEval(case)) eval.eval(case) else server.eval(case).let { if (it == OpaServer.NEEDS_EACH_OTHER || it == OpaServer.QUERY_REJECTED) eval.eval(case) else it }
-
-    private fun needsEval(case: FuzzCase) = case.strict || case.input == "null" || (case.modules + case.query).any { PRINT.containsMatchIn(it) }
+        if (!servable(case)) eval.eval(case) else server.eval(case).let { if (it == OpaServer.NEEDS_EACH_OTHER || it == OpaServer.QUERY_REJECTED) eval.eval(case) else it }
 
     override fun close() {
         server.close()
         eval.close()
     }
-
-    private companion object {
-        val PRINT = Regex("\\bprint\\(")
-    }
 }
+
+/**
+ * True if an [OpaServer] can give the correct outcome of the [case]. The server has no strict builtin errors, it removes
+ * the calls of `print`, and it reads the input `null` as no input. Thus such a case needs [OpaEval].
+ */
+fun servable(case: FuzzCase) = !case.strict && case.input != "null" && (case.modules + case.query).none { PRINT.containsMatchIn(it) }
+
+private val PRINT = Regex("\\bprint\\(")
