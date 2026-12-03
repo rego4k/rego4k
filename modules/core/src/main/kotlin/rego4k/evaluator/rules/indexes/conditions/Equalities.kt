@@ -43,7 +43,7 @@ private fun RefIndices.tryIndexWildcardRef(a: Term, b: Term, constants: Map<Stri
 private fun RefIndices.eqOperandsToRefAndValue(a: Term, b: Term, constants: MutableMap<String, Term>): Boolean {
     when (a) {
         is Var -> {
-            if (isConstant(b)) {
+            if (b.isConstant) {
                 constants[a.name] = b
             } else {
                 if (b is Var) {
@@ -82,18 +82,4 @@ private fun indexValue(b: Term): Term? = when (b) {
     is Scalar -> b.takeIf { scalarOf(it) != null }
     is ArrayTerm -> b.takeIf { it.items.all { item -> item is Var || scalarOf(item) != null } }
     else -> null
-}
-
-/** Returns true if [t] has no var, no ref, no call and no comprehension (OPA's `IsConstant`). */
-private fun isConstant(t: Term): Boolean = constant(t)
-
-/** The function of [isConstant]. It is deep-recursive, so a deep term does not overflow the stack. */
-private val constant = DeepRecursiveFunction<Term, Boolean> { t ->
-    when (t) {
-        is Scalar -> true
-        is ArrayTerm -> t.items.all { callRecursive(it) }
-        is SetTerm -> t.items.all { callRecursive(it) }
-        is ObjectTerm -> t.entries.all { (k, v) -> callRecursive(k) && callRecursive(v) }
-        else -> false
-    }
 }

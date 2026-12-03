@@ -153,7 +153,7 @@ private fun placeholderText(part: Term, value: Value): Str {
  * [evalTerm] gives, but one walk finds it. Thus arrays nested 10000 levels deep take linear time, not one walk of the
  * items for each level.
  */
-private fun groundValue(t: Term): Value? = if (t !is ArrayTerm && t !is SetTerm && t !is ObjectTerm) null else constantValue(t, null, 0)
+@Rego4kVolatile fun groundValue(t: Term): Value? = if (t !is ArrayTerm && t !is SetTerm && t !is ObjectTerm) null else constantValue(t, null, 0)
 
 /** The value of [t] if it has one without an evaluation: a constant or a bound var. If not, null. */
 @Rego4kVolatile fun knownValue(t: Term, env: Env): Value? = when (t) {

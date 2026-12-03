@@ -100,3 +100,17 @@ fun Term.text(varText: (Var) -> String = { it.name }): String = when (this) {
 }
 
 private val IDENTIFIER = Regex("[a-zA-Z_][a-zA-Z0-9_]*")
+
+/** True if the term has no var, no ref, no call and no comprehension (OPA's `IsConstant`), for example `[1, {"a": 2}]`. */
+val Term.isConstant: Boolean get() = constant(this)
+
+/** The function of [isConstant]. It is deep-recursive, so a deep term does not overflow the stack. */
+private val constant = DeepRecursiveFunction<Term, Boolean> { t ->
+    when (t) {
+        is Scalar -> true
+        is ArrayTerm -> t.items.all { callRecursive(it) }
+        is SetTerm -> t.items.all { callRecursive(it) }
+        is ObjectTerm -> t.entries.all { (k, v) -> callRecursive(k) && callRecursive(v) }
+        else -> false
+    }
+}

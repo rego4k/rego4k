@@ -1,6 +1,6 @@
 package rego4k.evaluator.rules.indexes.conditions
 
-import rego4k.ast.sources.Location
+import rego4k.ast.sources.compareLocations
 import rego4k.optins.Rego4kVolatile
 
 /**
@@ -48,12 +48,4 @@ import rego4k.optins.Rego4kVolatile
             .thenByDescending { counts[it] }
             .thenComparator { a, b -> compareLocations(a.location, b.location) }
     )
-}
-
-/** Compares two locations as OPA's `Location.Compare` does: by file, row and column. A null location comes last. */
-private fun compareLocations(a: Location?, b: Location?): Int = when {
-    a == null && b == null -> 0
-    a == null -> 1
-    b == null -> -1
-    else -> compareValuesBy(a, b, { it.file }, { it.row }, { it.col })
 }
