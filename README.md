@@ -227,7 +227,7 @@ fun policies() = RegoTests.junit(Rego(Builtins.stdlib), File("policies"))
 
 `just test-rego <path>` runs the tests on the command line, with the text and the exit codes of `opa test`. It runs
 `rego4k test`, the `test` command of [rego4k's command line](modules/cli/opa/README.md). A test compares the two on 26
-directories of policies. The bundles `http-api` and `expenses` of the
+directories of policies. The bundles `default`, `expenses` and `orders` of the
 [demo](demo/README.md) have tests.
 
 ### A command line like `opa`
