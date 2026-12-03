@@ -14,7 +14,7 @@ import java.io.File
  * (`site/examples`, next to this module), and the design system in `design-system/`.
  */
 class Site(private val module: File) {
-    private val examples = Examples.read(module.resolve("src/test/kotlin"), module.resolve("../examples/src"))
+    private val examples = Examples.read(module.resolve("../.."), module.resolve("src/test/kotlin"), module.resolve("../examples/src"))
     private val markdown = Markdown(examples)
     private val home = HomePage(examples, markdown, module.resolve("home"))
     private val pages = module.resolve("pages").let { dir ->

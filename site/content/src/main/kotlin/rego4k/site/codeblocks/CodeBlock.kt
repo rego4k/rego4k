@@ -15,11 +15,14 @@ class CodeBlock private constructor(val language: String, val code: String, val 
      * The HTML of the block: the code on a green block, with the [caption] and the [note] above it. By default, the
      * caption is `build.gradle.kts` for a Gradle build file, the file of the example for other examples, and else the
      * language. The [layoutClass] places the block in a layout, for example `band-example` in a band of the home page.
+     * Below the code of an example, a link goes to its lines in the file on GitHub.
      */
     fun html(caption: String = defaultCaption, note: String? = null, layoutClass: String? = null): String =
         "<figure class=\"${listOfNotNull("code", layoutClass).joinToString(" ")}\"><figcaption><span>${Colours.escape(caption)}</span>" +
             (note?.let { "<span>${Colours.escape(it)}</span>" } ?: "") +
-            "</figcaption><pre><code>${Colours.html(language, code)}</code></pre></figure>"
+            "</figcaption><pre><code>${Colours.html(language, code)}</code></pre>" +
+            (example?.let { "<a class=\"code-source\" href=\"${it.url}\">${Colours.escape(it.file.name)}, lines ${it.lines.first} to ${it.lines.last}, on GitHub</a>" } ?: "") +
+            "</figure>"
 
     private val defaultCaption get() = if (language == "gradle") "build.gradle.kts" else example?.file?.name ?: language
 

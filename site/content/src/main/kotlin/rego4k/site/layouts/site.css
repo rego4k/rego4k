@@ -83,6 +83,8 @@ mark { background: linear-gradient(transparent 16%, var(--color-highlight) 16%, 
 .code .kw { color: var(--color-code-keyword); }
 .code .str { color: var(--color-code-string); }
 .code .cm { color: var(--color-block-muted); }
+.code .code-source { display: block; margin-top: var(--space-4); padding-top: var(--space-4); border-top: var(--line) solid var(--color-block-muted); font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-block-muted); overflow-wrap: anywhere; }
+.code .code-source:hover { color: var(--color-block-text); }
 
 /* Screenshot: an image of the product at its own aspect, with a frame */
 .screenshot { margin: 0; }

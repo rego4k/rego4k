@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import rego4k.errors.RegoException
 import rego4k.parser.grammar.Parser
-import rego4k.site.markdown.RepositoryLinks
+import rego4k.site.examples.Example
 import java.io.File
 import java.net.URI
 import java.nio.file.Files
@@ -55,8 +55,8 @@ class SiteTest {
     @Test
     fun `each link to a file of the repository names a file or a directory`() {
         val failures = references.flatMap { (page, refs) ->
-            refs.filter { it.startsWith(RepositoryLinks.GITHUB_FILES) }
-                .filter { !File("../..", it.removePrefix(RepositoryLinks.GITHUB_FILES).substringBefore('#')).exists() }
+            refs.filter { it.startsWith(Example.GITHUB_FILES) }
+                .filter { !File("../..", it.removePrefix(Example.GITHUB_FILES).substringBefore('#')).exists() }
                 .map { "$page: $it" }
         }
         assertEquals(emptyList<String>(), failures)
@@ -91,6 +91,16 @@ class SiteTest {
     @Test
     fun `each example of the test sources is on a page`() {
         assertEquals(site.exampleNames, site.codeBlocks.mapNotNull { it.example?.name }.toSet())
+    }
+
+    /** The link under the code of an example goes to the lines of the file that hold the code. */
+    @Test
+    fun `the link of each example goes to the lines of its code`() {
+        val failures = site.codeBlocks.mapNotNull { it.example }.distinctBy { it.name }.filter { example ->
+            val lines = File("../..", example.path).readLines()
+            lines.subList(example.lines.first - 1, example.lines.last).joinToString("\n").trimIndent() != example.code
+        }
+        assertEquals(emptyList<String>(), failures.map { it.url })
     }
 
     /** A Rego block that is not an example is a fragment: a module, the rules of a module, or a query. Each must parse. */
