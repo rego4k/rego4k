@@ -1,0 +1,20 @@
+package rego4k.examples.decision
+
+import org.http4k.format.Jackson
+import rego4k.examples.signeddecisions.signingBundle
+import rego4k.examples.signeddecisions.signingKey
+import rego4k.examples.signeddecisions.signingRego
+import rego4k.signing.signer.DecisionSigner
+import rego4k.signing.verifier.Principal
+import rego4k.signing.verifier.Query
+import rego4k.signing.verifier.bundles.BundleName
+import rego4k.values.Obj
+import rego4k.values.Str
+import java.util.Base64
+
+/** The in-toto statement of a signed decision for alice, from the bundle `billing`: the payload of its DSSE envelope. */
+fun statement(): String {
+    val signer = DecisionSigner(signingBundle, signingRego, signingKey(), bundleName = BundleName("billing"))
+    val signed = signer.sign(Query.Entrypoint("authz/allow"), Obj.of("user" to Str("alice")), Obj.EMPTY, Principal("https://login.example.com", "billing"))
+    return String(Base64.getDecoder().decode(Jackson.parse(signed.envelope)["payload"].asText()))
+}

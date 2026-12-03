@@ -16,6 +16,8 @@ fragment.
 | `rego4k.examples.home` | [The home page](https://rego4k.dev/) | The code of each band: the parsed expression, the shaken bundle of `bundle/`, the pure engine, the decorator of the parser, the admin application and the decision for the JSON of a request. |
 | `rego4k.examples.why` | [Why rego4k](https://rego4k.dev/why/) | The shared rules of `lib/roles.rego` in a shaken bundle, the partial evaluation of `example.rego`, and `http.send` in memory. |
 | `rego4k.examples.builtins` | [Builtins: pure, provided and impure](https://rego4k.dev/builtins/) | The sets and the kinds of the builtins, the rules of `kinds.rego` and `questions.rego`, the provided values and `http.send`. |
+| `rego4k.examples.signeddecisions` | [Signed decisions](https://rego4k.dev/signed-decisions/) | A decision that the leaf key of the test certificates signs, that the root certificate verifies, and that the auditor reproduces. |
+| `rego4k.examples.decision` | [The format of a signed decision](https://rego4k.dev/decision/v1/) | The in-toto statement of a signed decision. `StatementTest` holds the statement of the page, and compares its fields with a signed statement. |
 | `rego4k.examples.docs.*` | [The docs](https://rego4k.dev/docs/) | One package for each page of the docs, for example `docs.engine` for "Rego and its parts". A test of each package runs its programs. |
 
 Each code block of a guide is the lines of a program between `// example <name>` and `// example end` (`#` in Rego).
