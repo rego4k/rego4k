@@ -114,6 +114,17 @@ class QueryResultTest {
     }
 
     @Test
+    fun `the provided values of a result give the same result again`() {
+        val prepared = policy.prepare("x := [now(), zone(\"Asia/Tokyo\"), local(), runtime()]")
+        val first = prepared.result()
+        val provided = first.provided
+        assertEquals(ZoneData.version, provided.zoneData)
+        val again = prepared.result(timestamp = provided.time!!, localZone = provided.localZone!!, runtime = provided.runtime!!)
+        assertEquals(first.solutions, again.solutions)
+        assertEquals(provided, again.provided)
+    }
+
+    @Test
     fun `a query can run again with the provided values of a result`() {
         val prepared = policy.prepare("x := [now(), local(), runtime()]")
         val earlier = Instant.parse("2020-01-01T00:00:00Z")
