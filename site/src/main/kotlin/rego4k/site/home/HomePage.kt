@@ -43,8 +43,8 @@ import java.io.File
 /**
  * The home page: a hero, a tour of eight properties that OPA does not have (one band for each), the facts that we
  * measured, and the paths to get started. The layout and the copy are the owner's choice from the rounds of the site
- * (layout v3, copy v1). The prose of each band is the Markdown file `<id>.md` in [prose]. The code of each band is an
- * example of the test sources.
+ * (layout v3, copy v1). The prose of each band is the Markdown file `<id>.md` in [prose], and the state of the release
+ * of the modules is `release.md`. The code of each band is an example of the test sources.
  */
 class HomePage(private val examples: Examples, private val markdown: Markdown, private val prose: File) {
     private val someIn = CodeBlock.example("rego", "home-some-in", examples)
@@ -218,7 +218,8 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         id = "start"
         attributes["aria-labelledby"] = "start-title"
         h2 { id = "start-title"; +"Start from the system that you run today" }
-        p("muted") { +"Each module is on Maven Central in the group "; code { +"dev.rego4k" }; +". The BOM gives each module the same version." }
+        // The state of the release is in one place, `release.md`. Change it when the first release is on Maven Central.
+        div("muted") { unsafe { +markdown.html(prose.resolve("release.md").readText()) } }
         div("start-grid") {
             ol("paths") {
                 path("Use the library in an existing application", listOf("rego4k-core", "rego4k-builtins-stdlib-pure"), "/guides/library/", "Read the guide for the library", primary = true) {

@@ -129,7 +129,6 @@ object Layout {
                     ul {
                         li { a(GITHUB) { +"github.com/rego4k/rego4k" } }
                         li { a(DEMO) { +"demo.rego4k.dev" } }
-                        li { a("https://central.sonatype.com/namespace/dev.rego4k") { +"dev.rego4k on Maven Central" } }
                     }
                 }
             }
