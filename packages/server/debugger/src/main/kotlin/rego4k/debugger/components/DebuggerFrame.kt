@@ -15,7 +15,8 @@ import kotlinx.html.title
  * document. It must call [DebuggerElements.head] in the `head`, and [DebuggerElements.content] one time in the `body`
  * at the place of the debugger.
  *
- * Each response of an action patches only the elements of the debugger, so the parts of the frame stay. [DEFAULT] is
+ * The debugger fills the height of its box, and the page does not scroll, so give the element around the content a
+ * height. Each response of an action patches only the elements of the debugger, so the parts of the frame stay. [DEFAULT] is
  * the frame of the debugger when it runs alone. [DebuggerComponents] gives the look of the parts of the debugger.
  *
  * ```

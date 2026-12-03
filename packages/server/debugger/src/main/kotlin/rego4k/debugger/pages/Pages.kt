@@ -41,7 +41,7 @@ internal class Pages(
                 with(components) { styles() }
             },
             content = {
-                div {
+                div(classes = SIGNALS) {
                     attributes["data-signals"] = writeSignals(state.signals)
                     unsafe { +element(state) }
                 }
@@ -77,6 +77,9 @@ internal class Pages(
     }
 
     companion object {
+        /** The class of the element that holds the signals of the page and the element [ID]. Its style fills its box. */
+        const val SIGNALS = "debugger-signals"
+
         /** The id of the element that holds the layout. */
         const val ID = "debugger"
     }

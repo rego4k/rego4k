@@ -56,7 +56,7 @@ body {
   font: 14px/1.4 system-ui, sans-serif;
 }
 
-header {
+:where(#debugger) header {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
@@ -65,8 +65,8 @@ header {
   border-bottom: 1px solid var(--border);
 }
 
-h1 { font-size: 16px; margin: 0; }
-h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+:where(#debugger) h1 { font-size: 16px; margin: 0; }
+:where(#debugger) h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
 
 .query { display: flex; gap: 6px; align-items: center; flex: 1 1 280px; }
 .query .text-editor { flex: 1; }
@@ -74,9 +74,9 @@ h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
 .query .text-errors { display: none; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 4px; }
-button { font: inherit; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); cursor: pointer; }
-button:disabled { opacity: 0.4; cursor: default; }
-button.start { background: var(--accent); color: #fff; border-color: var(--accent); }
+:where(#debugger) button { font: inherit; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); cursor: pointer; }
+:where(#debugger) button:disabled { opacity: 0.4; cursor: default; }
+:where(#debugger) button.start { background: var(--accent); color: #fff; border-color: var(--accent); }
 
 .status { padding: 6px 16px; font-family: var(--mono); font-size: 12px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }
 .status.error { color: var(--error); }
@@ -84,21 +84,23 @@ button.start { background: var(--accent); color: #fff; border-color: var(--accen
 
 /* The debugger fills the height of its box, and the page itself does not scroll: each column scrolls in its own box.
    Thus a step that changes the size of a panel does not move the layout, and the toolbar stays in view. A host page
-   that frames the debugger gives the box of #debugger a height. */
+   that frames the debugger gives the box of the debugger a height. The box is the element .debugger-signals, which holds
+   the signals of the page and the element #debugger. */
 html, body { height: 100%; }
+.debugger-signals { height: 100%; }
 #debugger { height: 100%; display: flex; flex-direction: column; }
 #debugger > header, #debugger > .status { flex: 0 0 auto; }
-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
-main > * { min-height: 0; overflow: auto; }
-main.editing { grid-template-columns: 200px minmax(0, 1fr); }
+:where(#debugger) main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
+:where(#debugger) main > * { min-height: 0; overflow: auto; }
+:where(#debugger) main.editing { grid-template-columns: 200px minmax(0, 1fr); }
 /* A narrow window stacks the parts, and each part still scrolls in its own box, so the page does not grow. */
 @media (max-width: 900px) {
-  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
-  main.editing { grid-template-rows: auto minmax(0, 1fr); }
-  main > nav { max-height: 120px; }
+  :where(#debugger) main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
+  :where(#debugger) main.editing { grid-template-rows: auto minmax(0, 1fr); }
+  :where(#debugger) main > nav { max-height: 120px; }
 }
 
-input, textarea { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+:where(#debugger) input, :where(#debugger) textarea { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
 
 /* An editor: a textarea with transparent text over the coloured text. Both have the same font, size, padding and line
    height, so that each character of the textarea is over its coloured character. */
@@ -187,8 +189,8 @@ input, textarea { background: var(--panel); color: var(--text); border: 1px soli
 .tree .row.changed { background: var(--changed); }
 .tree .key { color: var(--accent); }
 
-main.replaying .sources { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
-main.replaying .sources > .code { flex: 1 1 60%; min-height: 0; max-height: none; }
+:where(#debugger) main.replaying .sources { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+:where(#debugger) main.replaying .sources > .code { flex: 1 1 60%; min-height: 0; max-height: none; }
 .trace-panel { flex: 0 0 35%; min-height: 0; display: flex; flex-direction: column; }
 .trace { font-family: var(--mono); font-size: 12px; flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; }
 .trace { overflow-x: hidden; }

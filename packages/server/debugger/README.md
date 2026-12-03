@@ -77,6 +77,11 @@ client, the script that colours the editors, and the styles of the debugger. The
 the page patches only elements inside it, so your navigation and breadcrumbs never change. Without a frame, the
 debugger uses `DebuggerFrame.DEFAULT`, a page with only the debugger.
 
+The debugger fills the height of its box, and the page itself does not scroll: each column of the debugger scrolls in
+its own box, so the toolbar stays in view while you step. Give the element around `debugger.content` a height, for
+example with a flex layout of your page. The stylesheet of the debugger sets `html, body { height: 100% }`, and limits
+its other rules to the element `#debugger`, so it does not change your navigation.
+
 The page uses only relative URLs: its actions, `datastar.js`, `colours.js` and `openapi.json`. So it works below any
 prefix. The URL of the page must end with `/`. `Mount` redirects `/admin/policies/debug` to `/admin/policies/debug/`.
 
