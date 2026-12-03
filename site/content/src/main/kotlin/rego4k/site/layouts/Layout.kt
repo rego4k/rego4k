@@ -64,6 +64,7 @@ object Layout {
                     attributes["aria-label"] = "Main"
                     ul {
                         li { a("/#start") { +"Get started" } }
+                        li { a("/docs/") { +"Docs" } }
                         li { a("/#tour") { +"What it adds" } }
                         li { a("/#proof") { +"Facts" } }
                         li { a(DEMO) { +"Demo" } }
@@ -76,14 +77,29 @@ object Layout {
         }
     }
 
-    /** The page of a Markdown [page]: its article, and the list of the pages beside it. */
-    fun article(page: Page): String = document("${page.title} | rego4k", page.description) {
+    /**
+     * The page of a Markdown [page]: its article, and the list of the pages beside it. A page of the docs has the
+     * sidebar of the docs in place of the list.
+     */
+    fun article(page: Page): String = if (Contents.isDocs(page.path)) docsArticle(page) else document("${page.title} | rego4k", page.description) {
         main("wrap doc") {
             article("prose") { unsafe { +page.html } }
             nav("doc-nav") {
                 attributes["aria-label"] = "Pages"
                 contents("Get started", Contents.guides, page.path)
                 contents("Reference", Contents.reference, page.path)
+            }
+        }
+    }
+
+    /** A page of the docs: the sidebar with the sections of the docs, and the article. */
+    private fun docsArticle(page: Page): String = document("${page.title} | rego4k docs", page.description) {
+        main("wrap docs") {
+            article("prose") { unsafe { +page.html } }
+            nav("docs-nav") {
+                attributes["aria-label"] = "Docs"
+                p("docs-label") { +"Docs" }
+                for (section in Contents.docs) contents(section.heading, section.entries, page.path)
             }
         }
     }
@@ -119,6 +135,10 @@ object Layout {
                 div {
                     h2 { +"Get started" }
                     ul { for (entry in Contents.guides) li { a(entry.path) { +entry.label } } }
+                }
+                div {
+                    h2 { +"Docs" }
+                    ul { for (section in Contents.docs) li { a(section.entries.first().path) { +section.heading } } }
                 }
                 div {
                     h2 { +"Reference" }

@@ -93,6 +93,24 @@ class SiteTest {
         assertEquals(site.exampleNames, site.codeBlocks.mapNotNull { it.example?.name }.toSet())
     }
 
+    /**
+     * The docs show only code that a program of `site/examples` holds, and a test of that module runs the program. A
+     * block of another language can hold its own text only if it is not code of a program: a command line, a JSON
+     * document or plain text.
+     */
+    @Test
+    fun `each block of code of the docs is a part of a tested program of site examples`() {
+        val ownText = setOf("sh", "json", "text")
+        val failures = site.docsCodeBlocks.flatMap { (page, blocks) ->
+            blocks.filter { block ->
+                val example = block.example
+                if (example == null) block.language !in ownText else !example.path.startsWith("site/examples/")
+            }.map { "$page: ${it.language} ${it.example?.name ?: it.code.lineSequence().first()}" }
+        }
+        assertEquals(emptyList<String>(), failures)
+        assertTrue(site.docsCodeBlocks.isNotEmpty())
+    }
+
     /** The link under the code of an example goes to the lines of the file that hold the code. */
     @Test
     fun `the link of each example goes to the lines of its code`() {

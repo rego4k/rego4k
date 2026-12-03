@@ -155,6 +155,21 @@ td code, th code { font-size: var(--text-xs); }
 .doc-nav a:hover, .doc-nav a[aria-current="page"] { color: var(--color-accent); }
 .doc-nav a[aria-current="page"] { font-weight: var(--weight-bold); }
 
+/* A page of the docs: the sidebar of the sections, and the article. The sidebar goes before the article at 60rem. */
+.docs { display: grid; gap: var(--space-12); padding-block: var(--space-8) var(--space-24); }
+.docs > * { min-width: 0; }
+@media (min-width: 60rem) {
+  .docs { grid-template-columns: var(--card-min) minmax(0, 1fr); }
+  .docs-nav { order: -1; position: sticky; top: var(--space-8); align-self: start; max-height: calc(100vh - var(--space-16)); overflow-y: auto; }
+}
+.docs-nav { font-size: var(--text-sm); }
+.docs-label { font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-muted); margin: 0 0 var(--space-4); }
+.docs-nav h2 { font-size: var(--text-base); margin: var(--space-6) 0 var(--space-2); }
+.docs-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.docs-nav a { color: var(--color-text); text-decoration: none; }
+.docs-nav a:hover, .docs-nav a[aria-current="page"] { color: var(--color-accent); }
+.docs-nav a[aria-current="page"] { font-weight: var(--weight-bold); }
+
 .prose h1 { font-size: var(--text-2xl); line-height: var(--leading-tight); margin-bottom: var(--space-8); }
 .prose h2 { font-size: var(--text-xl); margin-top: var(--space-16); padding-top: var(--space-6); border-top: var(--line-strong) solid var(--color-text); }
 .prose h3 { font-size: var(--text-lg); margin-top: var(--space-12); }

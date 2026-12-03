@@ -24,7 +24,7 @@ class Site(private val module: File) {
 
     init {
         val paths = pages.map { it.path }.toSet()
-        val listed = (Contents.guides + Contents.reference).map { it.path }.toSet()
+        val listed = (Contents.guides + Contents.reference + Contents.docs.flatMap { it.entries }).map { it.path }.toSet()
         require(paths == listed) { "Each page needs an entry in Contents, and each entry a page. Pages without an entry: ${paths - listed}. Entries without a page: ${listed - paths}." }
     }
 
@@ -33,6 +33,9 @@ class Site(private val module: File) {
 
     /** Each code block of each page. */
     val codeBlocks: List<CodeBlock> = home.codeBlocks + pages.flatMap { it.codeBlocks }
+
+    /** Each code block of each page of the docs, by the path of its page. */
+    val docsCodeBlocks: Map<String, List<CodeBlock>> = pages.filter { Contents.isDocs(it.path) }.associate { it.path to it.codeBlocks }
 
     /** The names of the examples of the test sources and of the programs of the guides. */
     val exampleNames: Set<String> get() = examples.names
