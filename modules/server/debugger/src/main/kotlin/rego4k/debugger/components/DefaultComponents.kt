@@ -62,7 +62,7 @@ open class DefaultComponents : DebuggerComponents {
         }
         messages()
         // While the page edits, the page is an IDE: the explorer and the editors use all the space.
-        main(if (replaying) "replaying" else "editing") {
+        main(if (replaying) "ide replaying" else "ide editing") {
             nav("explorer") {
                 catalog()
                 explorer()
@@ -296,9 +296,10 @@ open class DefaultComponents : DebuggerComponents {
 
 /**
  * The styles of the sources, in a `style` element: the colours of the page in a light and a dark theme, the classes
- * of the tokens (see [spans]), and the [explorer][DefaultComponents.explorer] and the [code
- * view][DefaultComponents.code]. A host page that shows these parts without the debugger writes these styles in its
- * `head`. The stylesheet is `sources.css`, next to this file.
+ * of the tokens (see [spans]), the [explorer][DefaultComponents.explorer], the [code view][DefaultComponents.code],
+ * the editors (see [textEditor]), and the IDE layout: an element with the class `ide` is a grid of columns that fills
+ * its box, and each column scrolls in its own box. A host page that shows these parts without the debugger writes
+ * these styles in its `head`. The stylesheet is `sources.css`, next to this file.
  */
 @Rego4kVolatile fun HEAD.sourceStyles() {
     style { unsafe { +SOURCE_STYLESHEET } }

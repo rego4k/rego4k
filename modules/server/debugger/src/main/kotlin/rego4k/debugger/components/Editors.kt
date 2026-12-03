@@ -27,7 +27,7 @@ import rego4k.optins.Rego4kVolatile
  * element has the marks of the errors, and the script shows them on the text that the server examined.
  *
  * The `textarea` has the id of the signal of its field, for example `editor`. The CSS of the components must give the
- * `textarea` and the coloured text the same font, size, padding and line height (see `debugger.css`).
+ * `textarea` and the coloured text the same font, size, padding and line height (see `sources.css`).
  */
 fun FlowContent.textEditor(components: DebuggerComponents, text: EditorText) {
     val signal = text.field.signal

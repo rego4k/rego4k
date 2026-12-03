@@ -113,7 +113,7 @@ class PageTest {
         assertEquals(panels, panels.filter { page.driver.findElements(By.id(it)).isNotEmpty() })
         page.click("edit")
         assertEquals(emptyList<String>(), panels.filter { page.driver.findElements(By.id(it)).isNotEmpty() })
-        assertEquals("editing", page.driver.findElement(By.tagName("main")).getDomAttribute("class"))
+        assertEquals("ide editing", page.driver.findElement(By.tagName("main")).getDomAttribute("class"))
     }
 
     @Test

@@ -1,6 +1,6 @@
 /* The styles of the sources: the colours of the page, the classes of the tokens of Rego and JSON, the explorer of the
-   files and the code view. The debugger uses them with debugger.css. A host page that shows the explorer, the code view
-   or coloured text uses only this stylesheet (see sourceStyles in DefaultComponents.kt). */
+   files, the code view, the editors and the IDE layout. The debugger uses them with debugger.css. A host page that
+   shows these parts uses only this stylesheet (see sourceStyles in DefaultComponents.kt). */
 :root {
   --bg: #fbfbfa;
   --panel: #ffffff;
@@ -85,3 +85,28 @@
 .mark { outline: 1px solid var(--current-text); border-radius: 2px; }
 .line.skipped .text, .line.skipped .text span { color: var(--muted); text-decoration: line-through; }
 .line .note { color: var(--muted); font-family: system-ui, sans-serif; font-size: 11px; font-style: italic; padding-left: 8px; }
+
+/* An editor: a textarea with transparent text over the coloured text. Both have the same font, size, padding and line
+   height, so that each character of the textarea is over its coloured character. */
+.text-editor { position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }
+.text-editor .colours, .text-editor textarea.text {
+  font-family: var(--mono); font-size: 13px; line-height: 1.4; padding: 6px; tab-size: 4; white-space: pre;
+  overflow-wrap: normal; letter-spacing: normal;
+}
+.text-editor .colours { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--text); }
+.text-editor .colours pre { margin: 0; font: inherit; tab-size: inherit; }
+.text-editor textarea.text {
+  position: relative; display: block; box-sizing: border-box; width: 100%; margin: 0; border: 0; border-radius: 6px; background: transparent;
+  color: transparent; caret-color: var(--text); resize: vertical; overflow: auto;
+}
+.text-editor textarea.text::selection { background: rgba(84, 174, 255, 0.35); color: transparent; }
+.text-error { color: var(--error); font-family: var(--mono); font-size: 12px; margin-top: 2px; white-space: pre-wrap; }
+
+/* An IDE: a grid of columns that fills the height of its box. The page does not grow: each part scrolls in its own
+   box. Thus a change of a part does not move the layout. A narrow window stacks the parts. */
+.ide { box-sizing: border-box; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
+.ide > * { min-height: 0; overflow: auto; }
+@media (max-width: 900px) {
+  .ide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
+  .ide > nav { max-height: 120px; }
+}
