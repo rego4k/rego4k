@@ -69,6 +69,12 @@ reader can see that it is correct. We care about these qualities:
    - Mark a declaration that is volatile (it can change in any release, and it is not part of the stable API)
      with `@Rego4kVolatile`. This annotation requires an opt-in (`@OptIn(Rego4kVolatile::class)`), so a user
      must decide to depend on it. Internal components, for example the `TypeChecker` interface, are volatile.
+9. **Test each page as a user uses it.** Test each page of the demo and of each server module with http4k's
+   `DatastarWebDriver` (`http4k-testing-webdriver-datastar`).
+   - Open the page as a user does: from the navigation or from a link, not only from a URL with all its parameters.
+   - Use the controls as a user does: type, clear a field, choose, click. Then check what the page shows.
+   - Test the first view of a page, before the user types anything. Test each control with an empty field too.
+   - A test of a route alone does not show that its page works. If you add or change a page, add or change its test.
 
 ## Commits: make small, frequent commits
 
