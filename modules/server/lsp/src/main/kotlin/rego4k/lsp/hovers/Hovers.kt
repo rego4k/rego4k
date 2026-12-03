@@ -12,6 +12,7 @@ import rego4k.lsp.resolution.Occurrence
 import rego4k.lsp.resolution.Target
 import rego4k.values.Obj
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /** The hover of the name at [occurrence], in Markdown, or null if the editor has nothing to show. */
 fun hover(occurrence: Occurrence, index: Index, builtins: Builtins): Hover? {
@@ -31,7 +32,7 @@ fun hover(occurrence: Occurrence, index: Index, builtins: Builtins): Hover? {
  * then the description of the builtin as a paragraph, if it has one, and the type of each arg and of the result. A builtin
  * without names shows only the types.
  */
-private fun builtinText(builtin: Builtin): String {
+@Rego4kVolatile fun builtinText(builtin: Builtin): String {
     val result = builtin.type.result
     val lines = listOf("```rego", signature(builtin), "```") +
         listOfNotNull(builtin.description?.let { "\n$it\n" }) +

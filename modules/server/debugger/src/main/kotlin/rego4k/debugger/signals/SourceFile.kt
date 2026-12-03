@@ -4,6 +4,7 @@ import rego4k.encodings.JsonReader
 import rego4k.parser.grammar.RegoTokenKind
 import rego4k.parser.grammar.RegoTokens
 import rego4k.values.Str
+import rego4k.optins.Rego4kVolatile
 
 /**
  * A file of the page, as in a bundle: its path [name], for example `billing/policy.rego`, and its [text]. A file is a
@@ -54,7 +55,7 @@ data class SourceFile(val name: String, val text: String) {
  * The package path of the Rego [text], from its tokens: the vars and the strings of the ref after the keyword
  * `package`, on the same line. For example, `package a.b["c d"]` gives `["a", "b", "c d"]`. No package gives no path.
  */
-private fun packagePath(text: String): List<String> {
+@Rego4kVolatile fun packagePath(text: String): List<String> {
     val tokens = RegoTokens.of(text).filter { it.kind != RegoTokenKind.COMMENT }
     val start = tokens.indexOfFirst { it.kind == RegoTokenKind.KEYWORD && text.substring(it.start, it.end) == "package" }
     if (start < 0) return emptyList()

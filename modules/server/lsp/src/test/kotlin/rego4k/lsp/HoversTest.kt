@@ -5,6 +5,10 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import rego4k.builtins.Builtin
+import rego4k.lsp.hovers.builtinText
+import rego4k.types.ScalarType
+import rego4k.types.Type
 import rego4k.lsp.sessions.Workspaces
 import rego4k.lsp.sessions.Workspaces.APP
 import rego4k.lsp.sessions.Workspaces.LIB
@@ -30,6 +34,13 @@ class HoversTest {
                 "- `search`: `string`\n- `base`: `string`\n\nReturns `result`: `boolean`",
             hover("startswith"),
         )
+    }
+
+    @Test
+    fun `the text of a builtin shows its signature, its description and its types`() {
+        val builtin = Builtin.Pure("hash", Type.function("x" to ScalarType.STRING, result = "y" to ScalarType.STRING), description = "Hashes x.") { it[0] }
+        assertEquals("```rego\ny := hash(x)\n```\n\nHashes x.\n\n- `x`: `string`\n\nReturns `y`: `string`", builtinText(builtin))
+        assertEquals("```rego\nhash(any)\n```\n\nReturns `any`", builtinText(Builtin.Pure("hash", 1) { it[0] }))
     }
 
     @Test
