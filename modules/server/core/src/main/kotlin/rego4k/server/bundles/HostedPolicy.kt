@@ -6,13 +6,14 @@ import rego4k.bundles.hashing.RevisionHashTreatment
 import rego4k.bundles.hashing.hash
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.values.Value
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The policy and the [data] of the [bundle] that a [HostedBundles] hosts under the [name]. [rego] compiles the policy
  * and reads the data one time. A reload of the bundle makes a new `HostedPolicy`, so a module can keep the values that
  * it computes from one policy, for example a signer, as long as `HostedBundles` gives the same policy.
  */
-class HostedPolicy internal constructor(val name: BundleName, val bundle: Bundle, rego: Rego) {
+class HostedPolicy @Rego4kVolatile constructor(val name: BundleName, val bundle: Bundle, rego: Rego) {
     private val policy = bundle.compile(rego)
 
     /** The data of the bundle. */

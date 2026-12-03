@@ -6,6 +6,7 @@ import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.server.api.errors.ApiError
 import rego4k.values.*
+import rego4k.optins.Rego4kVolatile
 
 /** The body of a request of the Data API: `{"input": ...}`. A null [input] is undefined, as in OPA for a request with no input. */
 class DataRequest(val input: Value?) {
@@ -21,7 +22,7 @@ class QueryRequest(val query: String, val input: Value?) {
  * Reads the JSON bodies of the requests of OPA's REST API, as OPA reads them with Go's `json.Decoder`: the first JSON
  * value of the body, with OPA's error messages. A JSON `null` is the same as a missing value.
  */
-internal object RequestBodies {
+@Rego4kVolatile object RequestBodies {
     /**
      * The body of a request of the Data API. The input is the value of the key `input`, or null if the body is empty or
      * has no input. If the body is not a JSON object, this function throws an [ApiError].

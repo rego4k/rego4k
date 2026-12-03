@@ -10,6 +10,7 @@ import org.http4k.core.with
 import org.http4k.lens.LensFailure
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.errors.RegoException
+import rego4k.optins.Rego4kVolatile
 
 /**
  * An error of OPA's REST API: the HTTP [status], the [code] and the [message], and the [errors] of Rego that caused it.
@@ -49,7 +50,7 @@ class ApiError(val status: Status, val code: String, override val message: Strin
  *   `RequestBodies`). Thus the response has OPA's status, code and message, not the error of the contract.
  * - [filter] gives the response of an [ApiError] or a [RegoException] that a route throws.
  */
-internal object ApiErrors : ErrorResponseRenderer {
+@Rego4kVolatile object ApiErrors : ErrorResponseRenderer {
     override fun badRequest(lensFailure: LensFailure): Response =
         response(lensFailure.cause as? ApiError ?: ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, lensFailure.message.orEmpty()))
 

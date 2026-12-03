@@ -13,7 +13,7 @@ import org.http4k.format.autoBody
  * The body of an error of OPA's REST API: `{"code": ..., "message": ..., "errors": [...]}`. The [errors] are the errors
  * of Rego that caused it. The body has no `errors` if there are none.
  */
-internal data class ErrorBody(val code: String, val message: String, val errors: List<RegoError>?) {
+data class ErrorBody(val code: String, val message: String, val errors: List<RegoError>?) {
     companion object {
         /** The body of [error]. */
         fun of(error: ApiError) = ErrorBody(
@@ -25,10 +25,10 @@ internal data class ErrorBody(val code: String, val message: String, val errors:
 }
 
 /** An error of Rego in an [ErrorBody]: its code, its message and its location, if it has one. */
-internal data class RegoError(val code: String, val message: String, val location: ErrorLocation?)
+data class RegoError(val code: String, val message: String, val location: ErrorLocation?)
 
 /** The location of a [RegoError]: the file, and the row and the column from 1. */
-internal data class ErrorLocation(val file: String, val row: Int, val col: Int)
+data class ErrorLocation(val file: String, val row: Int, val col: Int)
 
 /** The Kondor converter of an [ErrorBody]. */
 private object JErrorBody : JAny<ErrorBody>() {
@@ -56,4 +56,4 @@ private object JErrorLocation : JAny<ErrorLocation>() {
 }
 
 /** The body of an error, as OPA writes it: `{"code": ..., "message": ..., "errors": [...]}`. */
-internal val errorBody = JErrorBody.autoBody("An error of OPA's REST API", renderStyle = JsonStyle.compact).toLens()
+val errorBody = JErrorBody.autoBody("An error of OPA's REST API", renderStyle = JsonStyle.compact).toLens()

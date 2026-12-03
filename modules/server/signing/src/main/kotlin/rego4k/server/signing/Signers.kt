@@ -11,6 +11,7 @@ import rego4k.server.bundles.HostedBundles
 import rego4k.server.bundles.HostedPolicy
 import rego4k.values.Value
 import java.util.concurrent.ConcurrentHashMap
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The signers of the [bundles], with the [signingKey]. A signer names its bundle in each decision. If
@@ -19,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
  * A signer holds the compiled policy and the hash of one bundle. Each bundle has the signer of the policy that the
  * [bundles] give now. After a reload, they give a new policy, and the next decision makes a new signer.
  */
-internal class Signers(private val bundles: HostedBundles, private val signingKey: SigningKey, private val pure: Boolean) {
+@Rego4kVolatile class Signers(private val bundles: HostedBundles, private val signingKey: SigningKey, private val pure: Boolean) {
     private class Signer(val policy: HostedPolicy, val signer: DecisionSigner)
 
     private val signers = ConcurrentHashMap<BundleName, Signer>()
