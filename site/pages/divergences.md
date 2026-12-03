@@ -89,7 +89,7 @@ rego4k gives the first line, without the `:` and the list. The conformance suite
 The tracer gives the events of OPA's trace, and `Explanation` gives OPA's text of `opa eval --explain` (see
 [`rego4k-core`](modules/core/README.md)). `OpaExplanationTest` compares the forms `full`, `notes` and `fails` with OPA
 on its own policies, and the form `full` on each case of OPA's conformance suite. In 2045 of the 2193 cases without an
-expected error, the text is the same. `explanations/differences.txt` lists the other cases. These are the differences.
+expected error, the text is the same. [`explanations/differences.txt`](https://github.com/rego4k/rego4k/blob/main/modules/builtins/stdlib-impure/src/test/kotlin/rego4k/tracers/explanations/differences.txt) lists the other cases. These are the differences.
 
 ### The numbers of the vars of the compiler
 
