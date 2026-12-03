@@ -81,6 +81,9 @@ minimum, so that it causes few alerts:
     `values4k`. The debugger renders its HTML with
     [kotlinx.html](https://github.com/Kotlin/kotlinx.html), which depends only on the Kotlin standard library. It
     serves the Datastar client (one JavaScript file, MIT licence) from its own module, and it has no other JavaScript.
+  - [`rego4k-server-docs`](modules/server/docs/README.md) shows the OpenAPI descriptions of the server as an HTML page,
+    with kotlinx.html and no JavaScript. We did not use Swagger UI or Redoc: the browser loads them from a CDN, or
+    http4k serves them from a webjar of more than 1 MB of JavaScript.
   - [`rego4k-server-lsp`](modules/server/lsp/README.md): [lsp4j](https://github.com/eclipse-lsp4j/lsp4j), the Eclipse implementation of the Language Server
     Protocol for Java. It reads and writes the JSON-RPC messages between the editor and the language server, so that
     [`rego4k-server-lsp`](modules/server/lsp/README.md) holds only the Rego part.

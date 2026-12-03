@@ -13,6 +13,7 @@ The servers of rego4k. The servers are a group of modules:
 | [`policies`](policies/README.md) | `rego4k-server-policies` | The module `OpaApi`: OPA's Data API and Query API, `/health` and `GET /bundles`. |
 | [`signing`](signing/README.md) | `rego4k-server-signing` | The module `SignedDecisions`: `/v1/signed/data/...` and the same routes below `/bundles/{name}`. |
 | [`debugger`](debugger/README.md) | `rego4k-server-debugger` | The policy debugger in the browser. It runs alone, or as the module `DebuggerModule` below a path of the server. |
+| [`docs`](docs/README.md) | `rego4k-server-docs` | The module `ApiDocs`: an HTML page at `/openapi` that shows the OpenAPI descriptions of the server, with a link to the JSON of each. |
 | [`all`](all/README.md) | `rego4k-server-all` | The default server: its `main` runs all the modules. |
 | [`demo`](demo/README.md) | `rego4k-server-demo`, not published | A demo: the server with 5 pre-loaded bundles, pages to try their example inputs, and the debugger. `just demo` starts it. |
 | [`lsp`](lsp/README.md) | `rego4k-server-lsp` | The language server for Rego, with lsp4j. Its `main` starts it for an editor. `./gradlew :server-lsp:installDist` writes the start script. |
@@ -39,6 +40,9 @@ server.asServer(SunHttp(8181)).start()
   authenticate a request itself. For a signed decision, the filter sets `SignedDecisions.principal`.
 - `GET /openapi.json` describes the routes of all the modules. The routes of the debugger are not in the contract of
   the server. The debugger has its own description below its path.
+- `GET /openapi` is an HTML page of the descriptions, with a link to the JSON of each, if the server has the module
+  `ApiDocs.module(listOf("/openapi.json", "/debugger/openapi.json"))` of [`rego4k-server-docs`](docs/README.md). Put it
+  first in the list, because it reads the descriptions from the modules after it.
 - All the modules use one `HostedBundles`, so they see the same bundles and the same `Rego` with its `RegoCache`.
   `bundles.reload(name)` reads a bundle again.
 - To write a module, make a `ServerModule` with contract routes. Use the lenses, the bodies and `ApiError` of
@@ -87,6 +91,7 @@ Choose the modules with the dependencies of the application:
 - Only OPA's REST API: depend on `rego4k-server-policies`. Give the server `OpaApi.module(bundles)`.
 - With signed decisions: also depend on `rego4k-server-signing`, and add `SignedDecisions.module(bundles, signingKey)`.
 - With the debugger: also depend on `rego4k-server-debugger`, and add `DebuggerModule.module(bundles)`.
+- With the HTML page of the OpenAPI descriptions: also depend on `rego4k-server-docs`, and add `ApiDocs.module()` first.
 - All the modules: depend on `rego4k-server-all`.
 
 ## Run the default server
@@ -113,5 +118,6 @@ module also has the external dependencies of the modules that it depends on.
 | `policies` | No other external dependencies. |
 | `signing` | No other external dependencies. `rego4k-signing-signer` uses only the JDK. |
 | `debugger` | `kotlinx-html-jvm`, `http4k-web-datastar` (with `values4k`), and `snakeyaml-engine` (through `rego4k-builtins-yaml`, for the builtins of its `main`). |
+| `docs` | `kotlinx-html-jvm`. The page has no JavaScript, and it loads nothing from a CDN. See [why](docs/README.md#why-a-page-of-our-own). |
 | `all` | No other external dependencies. |
 | `lsp` | `org.eclipse.lsp4j` (with `org.eclipse.lsp4j.jsonrpc` and gson), and `snakeyaml-engine` (through `rego4k-builtins-yaml`, for the builtins of its `main`). It does not depend on `core` of the server or on http4k. |

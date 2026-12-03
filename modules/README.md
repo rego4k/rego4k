@@ -250,6 +250,13 @@ rego4k.debugger             `main`: it starts the debugger with the builtins of 
 rego4k.server.debugger      `DebuggerModule`: the debugger below a path of the server, with the bundles as its catalog
 ```
 
+[`server/docs`](server/docs/README.md): an HTML page of the OpenAPI descriptions of the decision server.
+```text
+rego4k.server.docs          `ApiDocs`: the module with the page, and a link to the JSON of each description
+├── pages                   The HTML of the page with kotlinx.html, and the `DocsFrame` around it
+└── descriptions            `Description`: the operations, parameters, bodies, responses and schemas of an OpenAPI description
+```
+
 [`server/all`](server/all/README.md): the default decision server, with all the modules.
 ```text
 rego4k.server.all           `main`: the server with the modules that its command line does not turn off
