@@ -19,3 +19,8 @@ cases:
 - note: "every/the vars of every in the domain of every in a query are not bindings"
   query: "every k in [1, 2] { k > 0 }; every e in [true | every i in [3] { i > 0 }] { e }"
   want_result: [{}]
+# OPA's safety check gives "var x is unsafe", because a buffer still holds the output of the last call when it examines
+# the every. This is a fault of OPA (see "Faults in OPA" in README.md). With `; true` at the end, OPA gives this result.
+- note: "every/a var that the last call of the query binds"
+  query: "every y in [1] { x == y }; abs(1, x)"
+  want_result: [{"x":1}]

@@ -1149,6 +1149,18 @@ it examines next (`outputVarsForExpr`). Thus a var can become safe without an ex
 y[s] < sprintf(s, ["a"]); every z in ["p"] { y; z }; y = {"a": "a"}   # OPA accepts it, then eval_internal_error
 ```
 
+#### `every` before the last call of a body
+
+The same buffer of `outputVarsForExpr` can also make OPA reject a safe body. If a call with an output argument is the
+last expression, and an `every` before it reads that var, the buffer still holds the var. OPA reads it as an output of
+the `every` ("closure-self"), so it never adds the `every`. rego4k accepts the body, as OPA does if another expression
+follows the call.
+
+```rego
+every y in [1] { x == y }; abs(1, x)         # OPA: "var x is unsafe"   rego4k: x == 1
+every y in [1] { x == y }; abs(1, x); true   # both engines: x == 1
+```
+
 #### An unsafe var with a closure
 
 OPA's safety check does not find an unsafe var of an expression with a closure that reads a var of the body. rego4k
