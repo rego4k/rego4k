@@ -1,8 +1,9 @@
 # The demo of rego4k
 
 A demo of the decision server. It runs the server with all its modules (OPA's REST API, the signed decisions, the
-debugger and the page of the OpenAPI descriptions) and 5 bundles that show real uses of Rego. Pages in the browser list the policies, show the files and the
-example inputs of each policy, ask the server for the decision of an example, and open the debugger with an example.
+debugger, the tree shaking page and the page of the OpenAPI descriptions) and 6 bundles that show real uses of Rego. Pages in the browser list the policies, show the files and the
+example inputs of each policy, ask the server for the decision of an example, open the debugger with an example, and
+show what tree shaking does to a bundle for its decision.
 
 The demo is an application, not a library, so it is at the top of the repository, next to `modules`. The build does
 not publish it, and the BOM does not name it. It uses the modules of `modules/server` as any application does.
@@ -24,6 +25,13 @@ the bundle, and the principal `visitor`. Change the input, for example the user 
 
 Click **Open in the debugger**. The debugger opens with the files of the bundle, the query
 `decision := data.httpapi.authz.decision` and the input of the page. Press Ctrl+Enter, then F11 to step.
+
+Go back to the list, and click **Order approval with a shared library**, then **Show tree shaking for the decision**.
+The tree shaking page opens with the bundle `orders` and the entrypoint `orders/approval/decision`. The explorer strikes
+through the files that tree shaking removes: the unused module `lib/strings.rego` and the tests. The code view strikes
+through each line that tree shaking deletes, for example the rule `can_read` and the functions of `lib/money.rego` that
+the decision does not call. Click **Shaken** to see the text of the shaken file. On the right are the counts, the
+builtins that the shaken bundle needs, and a legend.
 
 The other paths go to the decision server, so an OPA client works too:
 
@@ -104,12 +112,14 @@ manifest gives the title, the description and the path of the decision:
 | `kubernetes` | `kubernetes/admission/review` | `compliant-pod`, `privileged-pod-from-docker-hub`, `init-container-without-limit` | A validating admission webhook: `deny` messages and the AdmissionReview response. |
 | `documents` | `documents/filter/visible` | `engineer`, `finance-manager`, `auditor`, `contractor` | Data filtering: the policy gives the documents that the user can read, not yes or no. |
 | `change-windows` | `changes/window/decision` | `standard-change`, `emergency-change`, `emergency-without-approval` | `time.now_ns`, `time.clock` and `time.weekday` in `Europe/London`. These builtins are provided, so the signed decision records the time and the version of the zone data. |
+| `orders` | `orders/approval/decision` | `within-the-limit`, `over-the-limit`, `not-a-buyer` | Tree shaking: a shared library (`lib/roles.rego`, `lib/money.rego`, `lib/strings.rego`) of which the decision uses a few rules, a rule `can_read` that the decision does not use, and data (`tax`, `suppliers`) that it does not read. Open the tree shaking page from the page of the policy. |
 | `expenses` | `expenses/approval/decision` | `manager-approves`, `self-approval`, `over-the-limit`, `unknown-employee` | `http.send` to a staff directory. `StaffDirectory` answers in memory. `http.send` is impure, so the server does not sign the decision: the signed decision gives 500. |
 
 To add a bundle, add a directory with a `.manifest` and its examples, and add its name in `DemoBundles`.
 
-The bundles `http-api` and `expenses` have Rego tests, as a team writes them: `policy_test.rego` (with test cases for
-the permissions) and `approval_test.rego` (with `http.send` replaced by `with`). Run them with
+The bundles `http-api`, `expenses` and `orders` have Rego tests, as a team writes them: `policy_test.rego` (with test cases for
+the permissions), `approval_test.rego` of `expenses` (with `http.send` replaced by `with`) and `approval_test.rego` of
+`orders`. Run them with
 `just test-rego -b demo/src/main/kotlin/rego4k/demo/bundles/http-api`, or with `opa test -b`. The
 debugger offers the input of each test as an example.
 
@@ -128,7 +138,8 @@ client of the debugger (`/debugger/datastar.js`):
 | `POST /policies/{name}/decisions` | Datastar: the decision and the signed decision of the input in the signals, from the decision server. If the input is not JSON, the page shows the error and does not call the server. |
 | `POST /policies/{name}/decisions/examples/{example}` | Datastar: copy the example into the signal `input`. |
 | `POST /policies/{name}/api/texts/input` | Datastar: the errors of the input after a change, for the editor of the debugger (`textEditor`). |
-| `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`DEBUGGER_FRAME`). |
+| `/debugger/` | The debugger of `DebuggerModule`, inside the navigation of the demo (`PAGE_FRAME`). |
+| `/shaking/?bundle={name}&entrypoint={decision}` | The tree shaking page of `TreeShaking` ([`rego4k-server-shaking`](../modules/server/shaking/README.md)), inside the same frame as the debugger (`PAGE_FRAME`). The link **Show tree shaking for the decision** of the page of a policy opens it, with the path of the decision as the entrypoint. |
 | `GET /openapi` | The OpenAPI descriptions of the server and of the debugger (`ApiDocs` of [`rego4k-server-docs`](../modules/server/docs/README.md)), inside the navigation of the demo (`DOCS_FRAME`). The link **OpenAPI** of the navigation opens it. |
 | Each other path | The decision server, for example `/v1/data/...`, `/bundles/{name}/v1/signed/data/...` and `/openapi.json`. |
 
@@ -154,6 +165,7 @@ Its root certificate is `root.pem` of the tests of `rego4k-signing-verifier`.
 on an example, and the debugger with an example (it steps to the result). On the page of the decisions, it examines
 the examples, the decision and the signed decision, an edited input, an input that is not JSON, the decision of the
 policy with `http.send`, which the server does not sign, and the link to the debugger with the edited input. It also opens the page of the OpenAPI
-descriptions from the navigation.
+descriptions from the navigation, and the tree shaking page from the page of each policy. For the bundle `orders`, it
+checks the removed files and the deleted lines.
 
 `DemoBundlesTest` runs the Rego tests of the bundles as JUnit tests, with [`rego4k-testing-junit`](../modules/testing/junit/README.md).

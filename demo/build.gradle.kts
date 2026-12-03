@@ -85,6 +85,7 @@ dependencies {
     implementation(project(":server-policies"))
     implementation(project(":server-signing"))
     implementation(project(":server-debugger"))
+    implementation(project(":server-shaking"))
     implementation(project(":server-docs"))
     implementation(project(":builtins-stdlib-pure"))
     implementation(project(":builtins-stdlib-provided"))

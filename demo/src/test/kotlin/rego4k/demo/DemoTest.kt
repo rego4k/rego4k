@@ -15,6 +15,9 @@ import rego4k.debugger.models.Action
 import rego4k.debugger.models.Field
 import rego4k.demo.files.DemoFiles
 import rego4k.encodings.JsonReader
+import rego4k.values.Arr
+import rego4k.values.Obj
+import rego4k.values.Str
 import java.net.URI
 
 /** The pages of the demo in the Datastar web driver: a user browses the policies, chooses examples and opens the debugger. */
@@ -35,7 +38,7 @@ class DemoTest {
     fun `the list shows each policy, and a click opens the page of the policy`() {
         driver.get("/")
         assertEquals("Policies - rego4k demo", driver.title)
-        val titles = listOf("RBAC for an HTTP API", "Kubernetes admission", "Data filtering", "Change windows", "Expense approval with http.send")
+        val titles = listOf("RBAC for an HTTP API", "Kubernetes admission", "Data filtering", "Change windows", "Expense approval with http.send", "Order approval with a shared library")
         assertEquals(titles, driver.findElements(By.cssSelector("#policies li a")).map { it.text })
         driver.findElement(By.linkText("Kubernetes admission")).click()
         assertEquals("Kubernetes admission", text("title"))
@@ -80,7 +83,7 @@ class DemoTest {
         driver.findElement(By.id("example-auditor")).click()
         driver.findElement(By.id("open-debugger")).click()
         assertEquals("Debugger - rego4k demo", driver.title)
-        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
+        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "Tree shaking", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
         assertTrue(driver.findElement(By.cssSelector("link[rel=icon]")).getAttribute("href")!!.startsWith("data:image/svg+xml;base64,"))
         assertEquals(1, driver.findElements(By.cssSelector("#navigation .home svg")).size)
         val files = driver.findElements(By.cssSelector("#explorer li.file")).map { it.text }
@@ -186,10 +189,39 @@ class DemoTest {
         driver.get("/")
         driver.findElement(By.linkText("OpenAPI")).click()
         assertEquals("OpenAPI - rego4k demo", driver.title)
-        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
+        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "Tree shaking", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
         assertEquals(listOf("/openapi.json", "/debugger/openapi.json"), driver.findElements(By.cssSelector(".json a")).map { it.text })
         val operations = driver.findElements(By.cssSelector(".operations a")).map { it.text }
         assertTrue(operations.containsAll(listOf("POST /v1/data/{path}", "POST /v1/signed/data/{path}", "POST /api/format"))) { operations.toString() }
+    }
+
+    @Test
+    fun `the link from the page of a policy opens tree shaking for its decision, in the navigation of the demo`() {
+        driver.get("/policies/orders")
+        driver.findElement(By.id("open-shaking")).click()
+        assertEquals("/shaking/?bundle=orders&entrypoint=orders%2Fapproval%2Fdecision", driver.currentUrl)
+        assertEquals("Tree shaking - rego4k demo", driver.title)
+        assertEquals("Tree shaking", driver.findElements(By.cssSelector("#navigation a"))[3].text)
+        assertEquals("orders/approval/decision", driver.findElement(By.id("entrypoints")).getAttribute("value"))
+        assertEquals(listOf("strings.rego", "approval_test.rego"), driver.findElements(By.cssSelector("#explorer li.removed")).map { it.text })
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "approval.rego" }.click()
+        val deleted = driver.findElements(By.cssSelector("#code .line.deleted .text")).map { it.text.trim() }
+        assertTrue(deleted.contains("can_read if roles.is_admin(input.user)")) { deleted.toString() }
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "roles.rego" }.click()
+        val kept = driver.findElements(By.cssSelector("#code .line:not(.deleted):not(.added) .text")).map { it.text.trim() }
+        assertTrue(kept.contains("is_buyer(user) if \"buyer\" in user.roles") && !kept.contains("is_auditor(user) if \"auditor\" in user.roles")) { kept.toString() }
+    }
+
+    @Test
+    fun `tree shaking for the decision of each policy keeps the files that the decision needs`() {
+        for (name in listOf("default", "kubernetes", "documents", "change-windows", "expenses", "orders")) {
+            driver.get("/policies/$name")
+            driver.findElement(By.id("open-shaking")).click()
+            assertTrue(text("status").startsWith("Tree shaking for ")) { "$name: ${text("status")}" }
+            assertTrue(driver.findElements(By.cssSelector("#explorer li.file:not(.removed)")).isNotEmpty()) { name }
+        }
+        val dryRun = JsonReader.parse(demo(Request(GET, "/bundles/orders/v1/shaking?entrypoint=orders/approval/decision")).bodyString()) as Obj
+        assertEquals(listOf("orders/approval_test.rego", "lib/strings.rego"), (dryRun["removedFiles"] as Arr).map { (it as Str).value }.sortedDescending())
     }
 
     @Test

@@ -17,6 +17,7 @@ import rego4k.server.DecisionServer
 import rego4k.server.debugger.DebuggerModule
 import rego4k.server.docs.ApiDocs
 import rego4k.server.opa.OpaApi
+import rego4k.server.shaking.TreeShaking
 import rego4k.server.signing.SignedDecisions
 import rego4k.signing.algorithms.SignatureAlgorithm
 import rego4k.signing.signer.SigningKey
@@ -27,10 +28,12 @@ import rego4k.signing.verifier.Principal
  * The demo: the decision server with all its modules and the bundles of [DemoBundles], and the pages of the policies.
  * - `GET /` lists the policies, and `GET /policies/{name}` shows a policy with its examples (see [PolicyPages]).
  * - `/debugger/` is the debugger, with the bundles as its catalog and the navigation of the demo around it.
+ * - `/shaking/` is the tree shaking page: what tree shaking does to each file of a bundle, for an entrypoint. It has
+ *   the navigation of the demo around it, as the debugger has.
  * - `GET /openapi` shows the OpenAPI descriptions of the server and of the debugger, with the navigation of the demo.
  * - All the other paths go to the decision server: OPA's REST API, for example `POST /v1/data/httpapi/authz/decision`
  *   and `POST /bundles/kubernetes/v1/data/kubernetes/admission/review`, the signed decisions below
- *   `/v1/signed/data`, and `GET /openapi.json`.
+ *   `/v1/signed/data`, the dry run of tree shaking at `/v1/shaking`, and `GET /openapi.json`.
  *
  * The demo authenticates nobody. Each signed decision names the principal [VISITOR]. The signing key is the key of the
  * tests of `rego4k-signing-verifier`, in `keys/`: it is not a secret.
@@ -45,6 +48,7 @@ class Demo : HttpHandler {
             OpaApi.module(bundles),
             SignedDecisions.module(bundles, SigningKey("rego4k-demo", Key(key("demo.key"), SignatureAlgorithm.ES256), key("demo-chain.pem"))),
             DebuggerModule.module(bundles, "/debugger", PAGE_FRAME),
+            TreeShaking.module(bundles, "/shaking", PAGE_FRAME),
         ),
     )
 

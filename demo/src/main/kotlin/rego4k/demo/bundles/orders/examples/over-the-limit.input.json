@@ -1,0 +1,13 @@
+{
+  "order": {
+    "amount": 2500,
+    "department": "sales"
+  },
+  "user": {
+    "department": "sales",
+    "name": "bob",
+    "roles": [
+      "buyer"
+    ]
+  }
+}

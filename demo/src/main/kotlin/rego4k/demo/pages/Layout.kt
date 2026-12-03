@@ -94,6 +94,7 @@ private fun FlowContent.navigation() {
         }
         a("/") { +"Policies" }
         a("/debugger/") { +"Debugger" }
+        a("/shaking/") { +"Tree shaking" }
         a("/openapi") { +"OpenAPI" }
         a("https://rego4k.dev", classes = "outside") { +"rego4k.dev" }
         a("https://github.com/rego4k/rego4k") { +"GitHub" }

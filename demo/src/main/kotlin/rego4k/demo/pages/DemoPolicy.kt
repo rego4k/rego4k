@@ -51,7 +51,13 @@ internal class DemoPolicy(val name: String, val revision: String?, val metadata:
     /** The URL of the debugger with the files of the bundle, the [debuggerQuery] and the [example] as the input. */
     fun debuggerUrl(example: SourceFile): String =
         "$DEBUGGER?bundle=${encode(name)}&query=${encode(debuggerQuery)}&input=${encode(example.text)}"
+
+    /** The URL of the tree shaking page with the bundle, and the [decision][DemoMetadata.decision] as the entrypoint. */
+    val shakingUrl: String get() = "$SHAKING?bundle=${encode(name)}&entrypoint=${encode(metadata.decision)}"
 }
+
+/** The path of the tree shaking page. Its query parameters `bundle` and `entrypoint` give the bundle and the entrypoint. */
+internal const val SHAKING = "/shaking/"
 
 /** The path of the page of the debugger. Its query parameters `bundle`, `query` and `input` give the files, the query and the input. */
 internal const val DEBUGGER = "/debugger/"

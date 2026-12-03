@@ -22,6 +22,7 @@ import rego4k.yaml.yaml
  * - `documents`: a policy that filters the documents that a user can read.
  * - `change-windows`: a policy that reads the time with `time.now_ns`, a provided builtin.
  * - `expenses`: a policy that calls `http.send`. The [StaffDirectory] answers in memory.
+ * - `orders`: a policy that uses a few rules of a shared library. Tree shaking removes the other rules.
  */
 object DemoBundles {
     /**
@@ -31,7 +32,7 @@ object DemoBundles {
     fun hosted(): HostedBundles = HostedBundles(
         Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml + Builtins.httpSend(StaffDirectory), cache = RegoCache()),
         { read("http-api") },
-        listOf("kubernetes", "documents", "change-windows", "expenses").associate { BundleName(it) to { read(it) } },
+        listOf("kubernetes", "documents", "change-windows", "expenses", "orders").associate { BundleName(it) to { read(it) } },
     )
 
     /** The bundle in the directory [name], next to this file. */

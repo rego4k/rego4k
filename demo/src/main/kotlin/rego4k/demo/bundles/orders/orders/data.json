@@ -1,0 +1,5 @@
+{
+  "limits": {"engineering": 5000, "finance": 20000, "sales": 2000},
+  "tax": {"de": 0.19, "uk": 0.2, "us": 0},
+  "suppliers": ["acme", "globex", "initech"]
+}

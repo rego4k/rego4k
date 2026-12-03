@@ -61,6 +61,12 @@ internal fun policyPage(policy: DemoPolicy, example: SourceFile): String = docum
     h2 { +"Examples" }
     example(policy, example)
     h2 { +"Files" }
+    p("actions") {
+        a(policy.shakingUrl, classes = "button") {
+            id = "open-shaking"
+            +"Show tree shaking for the decision"
+        }
+    }
     files(policy, policy.firstModule)
 }
 
