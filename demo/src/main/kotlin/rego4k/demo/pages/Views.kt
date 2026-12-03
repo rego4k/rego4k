@@ -72,7 +72,7 @@ internal fun policyPage(policy: DemoPolicy, example: SourceFile): String = docum
 internal fun FlowContent.files(policy: DemoPolicy, file: SourceFile) {
     section {
         id = "files"
-        val rows = explorerRows(policy.files, policy.files.indexOf(file), emptySet(), { Action(policy.filePath(policy.files[it])) }) { null }
+        val rows = explorerRows(policy.files, policy.files.indexOf(file), emptySet(), emptySet(), { Action(policy.filePath(policy.files[it])) }) { null }
         with(COMPONENTS) {
             nav("explorer") { explorer(Explorer(rows, null, null)) }
             code(codeView(file, null, emptySet(), emptySet()) { null })

@@ -37,6 +37,7 @@ import rego4k.debugger.pages.views
 import rego4k.debugger.replays.Breakpoint
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.writeSignals
+import rego4k.optins.Rego4kVolatile
 
 /**
  * The HTTP server of the debugger: the page, the Datastar client, and the actions of the page. The server keeps no
@@ -203,10 +204,11 @@ class Debugger(
 private val KONDOR = KondorJson()
 
 /**
- * The Datastar client: `datastar.js`, next to this file. The build copies it to the classes (see `debugger.gradle.kts`),
- * so that the debugger works in any working directory, also in the jar of an application.
+ * The Datastar client: `datastar.js`, next to this file. The build copies it to the classes (see `build.gradle.kts`),
+ * so that the debugger works in any working directory, also in the jar of an application. Another page of the
+ * components serves it too, for example the tree shaking page of `rego4k-server-shaking`.
  */
-private val DATASTAR = Debugger::class.java.getResource("datastar.js")!!.readText()
+@Rego4kVolatile val DATASTAR = Debugger::class.java.getResource("datastar.js")!!.readText()
 
 /** The colours of the editors in the browser: `components/colours.js`, from the classes as [DATASTAR]. */
 private val COLOURS = DefaultComponents::class.java.getResource("colours.js")!!.readText()

@@ -10,6 +10,9 @@ class CodeView(val lines: List<CodeLine>)
  * - [breakpoint]: the line has a breakpoint. [toggle] sets or removes it. It is null if the line cannot have a
  *   breakpoint, for example in a read-only code view.
  * - [skipped]: at an `Index` step, the rule index skips the rule on this line.
+ * - [deleted] and [added]: a comparison of two texts deletes the line of the first text, or adds the line of the second
+ *   text, for example the dry run of tree shaking in `rego4k-server-shaking`. The [row] of an added line is its row in the
+ *   second text.
  */
 class CodeLine(
     val row: Int,
@@ -19,6 +22,8 @@ class CodeLine(
     val current: Boolean,
     val breakpoint: Boolean,
     val skipped: Boolean,
+    val deleted: Boolean,
+    val added: Boolean,
     val toggle: Action?,
 )
 

@@ -146,13 +146,16 @@ open class DefaultComponents : DebuggerComponents {
             for (row in explorer.rows) {
                 val classes = when (row) {
                     is FolderRow -> listOfNotNull("folder", "open".takeIf { row.open })
-                    is FileRow -> listOfNotNull("file", row.kind.name.lowercase(), "focused".takeIf { row.focused })
+                    is FileRow -> listOfNotNull("file", row.kind.name.lowercase(), "focused".takeIf { row.focused }, "removed".takeIf { row.removed })
                 }
                 li(classes.joinToString(" ")) {
                     style = "padding-left: calc(8px + ${row.depth}em)"
                     when (row) {
                         is FolderRow -> row.toggle?.let { toggle -> title = if (row.open) "Close the folder" else "Open the folder"; on(toggle) }
-                        is FileRow -> on(row.focus)
+                        is FileRow -> {
+                            if (row.removed) title = "Removed"
+                            on(row.focus)
+                        }
                     }
                     +row.name
                 }
@@ -194,13 +197,23 @@ open class DefaultComponents : DebuggerComponents {
         div("code") {
             id = "code"
             for (line in code.lines) {
-                val classes = listOfNotNull("line", "current".takeIf { line.current }, "breakpoint".takeIf { line.breakpoint }, "skipped".takeIf { line.skipped })
+                val classes = listOfNotNull(
+                    "line",
+                    "current".takeIf { line.current },
+                    "breakpoint".takeIf { line.breakpoint },
+                    "skipped".takeIf { line.skipped },
+                    "deleted".takeIf { line.deleted },
+                    "added".takeIf { line.added },
+                )
                 div(classes.joinToString(" ")) {
                     if (line.current) scrollIntoView()
                     if (line.skipped) title = "The rule index skips this rule: its conditions cannot hold."
+                    if (line.deleted) title = "Deleted"
+                    if (line.added) title = "Added"
                     span(if (line.toggle == null) "number" else "number toggle") {
                         line.toggle?.let { toggle -> title = "Toggle a breakpoint"; on(toggle) }
-                        +line.row.toString()
+                        // An added line has no row in the first text.
+                        +if (line.added) "+" else line.row.toString()
                     }
                     span("text") {
                         spans(line.before)

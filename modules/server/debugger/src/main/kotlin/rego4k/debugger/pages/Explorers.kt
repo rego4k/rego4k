@@ -11,7 +11,8 @@ import rego4k.optins.Rego4kVolatile
 
 /**
  * The rows of an explorer of the [files]: each folder with its folders first, then its files, in the order of their
- * names. The rows in a [closed] folder do not show. The file at the index [focus] of [files] is focused.
+ * names. The rows in a [closed] folder do not show. The file at the index [focus] of [files] is focused, and the files at
+ * the indexes in [removed] are removed (see [FileRow]).
  * - [focusFile] gives the action of the file at an index of [files].
  * - [toggleFolder] gives the action of the folder at an index of [folders], or null if the folder stays open, for
  *   example in a read-only explorer.
@@ -20,6 +21,7 @@ import rego4k.optins.Rego4kVolatile
     files: List<SourceFile>,
     focus: Int,
     closed: Set<List<String>>,
+    removed: Set<Int>,
     focusFile: (Int) -> Action,
     toggleFolder: (Int) -> Action?,
 ): List<ExplorerRow> {
@@ -38,7 +40,7 @@ import rego4k.optins.Rego4kVolatile
                 file.isExample -> FileKind.EXAMPLE
                 else -> FileKind.MODULE
             }
-            rows += FileRow(folder.size, file.name.substringAfterLast('/'), kind, i == focus, focusFile(i))
+            rows += FileRow(folder.size, file.name.substringAfterLast('/'), kind, i == focus, i in removed, focusFile(i))
         }
     }
     add(emptyList())

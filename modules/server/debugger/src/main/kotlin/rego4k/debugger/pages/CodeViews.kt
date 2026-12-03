@@ -34,6 +34,8 @@ import rego4k.optins.Rego4kVolatile
                 current = mark != null,
                 breakpoint = row in breakpoints,
                 skipped = row in skipped,
+                deleted = false,
+                added = false,
                 toggle = toggle(row),
             )
         },

@@ -28,8 +28,18 @@ sealed interface ExplorerRow {
  */
 class FolderRow(override val depth: Int, override val name: String, val open: Boolean, val toggle: Action?) : ExplorerRow
 
-/** A file of the [kind], with the last part of its path as its [name]. The [focused] file shows in the main pane. */
-class FileRow(override val depth: Int, override val name: String, val kind: FileKind, val focused: Boolean, val focus: Action) : ExplorerRow
+/**
+ * A file of the [kind], with the last part of its path as its [name]. The [focused] file shows in the main pane. A
+ * [removed] file is a file that a change removes, for example tree shaking in `rego4k-server-shaking`.
+ */
+class FileRow(
+    override val depth: Int,
+    override val name: String,
+    val kind: FileKind,
+    val focused: Boolean,
+    val removed: Boolean,
+    val focus: Action,
+) : ExplorerRow
 
 /** The kind of a file of the [Explorer]. */
 enum class FileKind {

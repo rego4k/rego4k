@@ -124,8 +124,8 @@ private fun messages(state: PageState): Messages {
 
 /** The explorer of the files. In a replay, the query is the first row. While the page edits, a file can be added or removed. */
 private fun explorer(signals: Signals): Explorer {
-    val query = FileRow(0, "Query", FileKind.QUERY, signals.focus == Signals.QUERY, Action.focus(Signals.QUERY)).takeIf { !signals.editing }
-    val rows = listOfNotNull(query) + explorerRows(signals.files, signals.focus, signals.closed, { Action.focus(it) }, { Action.folder(it) })
+    val query = FileRow(0, "Query", FileKind.QUERY, signals.focus == Signals.QUERY, false, Action.focus(Signals.QUERY)).takeIf { !signals.editing }
+    val rows = listOfNotNull(query) + explorerRows(signals.files, signals.focus, signals.closed, emptySet(), { Action.focus(it) }, { Action.folder(it) })
     if (!signals.editing) return Explorer(rows, null, null)
     return Explorer(rows, Action.addModule, Action.removeFile.takeIf { signals.files.size > 1 })
 }
