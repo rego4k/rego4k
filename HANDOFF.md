@@ -587,13 +587,21 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
       `if` that do not hold a set, `, v in xs` after a term, or a block `{ ... }` without `and` or `or` after it.
       As in OPA, the next `_` then gets the name that it had before the try.
   - `ParseModuleMessagesTest` mutates each module of the conformance suite one time, and compares the message of
-    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (46 of 2513 modules). The
+    `rego.parse_module` with OPA. `parse-module-differences.txt` lists the known differences (41 of 2513 modules). The
     test needs the opa binary. On 14520 sources (the modules and queries of the suite, and 12000 mutations of them),
-    rego4k gives OPA's message for 14296 (98.5%). The largest groups of differences that remain:
-    - The notes of sets and calls ("non-terminated set", `expected "," or ")"`) in some places.
+    rego4k gives OPA's message for 14318 (98.6%). The largest groups of differences that remain:
+    - One more "illegal token" or note after an error of the scanner, for example after `__local|1__` or a template
+      string without an end (20 sources).
+    - OPA cannot write the AST of some modules as JSON, for example a number `.0` (12 sources). rego4k gives the AST.
+    - The notes of sets and calls (`expected "," or ")"`) in some places, and the hint of `in` for a comma before a
+      membership. A look-ahead after each comma made the parse of nested comprehensions take exponential time.
+    - OPA's term cache adds an error again, for example `obj == {` before `+: "a"`.
+    - `import future.keywords.or` enables `and` too in rego4k. In OPA it enables only `or`.
     - After a recorded error, OPA stops at the next statement that is not a rule, and gives no error for it.
       rego4k continues, and can give one more error.
     A module without `package` is "empty module" or "package expected", but a parse error of its statements comes first.
+    As in OPA, the path of a package is a term: a call after it fails at the token after the call, and OPA examines
+    the keys in brackets after it reads the whole path. `package` before a `.` or a `[` is the head of a ref.
     As in OPA, a `-` after a package or an import is "unexpected minus token" (`endedBeforeMinus`), also on a later line.
     As in OPA, a rule without `contains` and without a body is a body statement. Thus `p := 1; q := 2` is one body
     with two expressions ("multiple expressions cannot be used for rule head").

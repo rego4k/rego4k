@@ -40,6 +40,10 @@ import rego4k.parser.grammar.lineSpace
 import rego4k.parser.grammar.parser
 import rego4k.parser.grammar.space
 import rego4k.parser.grammar.token
+import rego4k.parser.grammar.tokenAt
+import rego4k.parser.grammar.keyEnd
+import rego4k.parser.grammar.commaList
+import rego4k.parser.terms.infixTerm
 
 /**
  * Parses the source text as a module: `package`, then imports and rules. If [context] is not null, the `# METADATA` blocks
@@ -49,7 +53,9 @@ internal fun Grammar.parseModule(context: PureBuiltinContext?): Module {
     val start = space.parse(Input(src, if (src.startsWith('\uFEFF')) 1 else 0))!!.nextInput
     // As in OPA, the first statement is a statement too, so a keyword at its start cannot be the name of a rule: `package := 1`.
     checkKeywordRuleName(start.offset, default = false)
-    if (keyword("package").parse(start) == null) missingPackage(start.offset)
+    // As in OPA, `package` before a `.` or a `[` is the head of a ref, not a package: `package.x := 1`.
+    val packageKeyword = keyword("package").parse(start)
+    if (packageKeyword == null || src.getOrNull(packageKeyword.nextInput.offset)?.let { it in ".[" } == true) missingPackage(start.offset)
     var packageSpan: Span? = null
     val pkg = Parser { input ->
         packageDecl.parse(input)?.also { packageSpan = Span(input.offset, it.nextInput.offset) }
@@ -188,11 +194,20 @@ private fun statementName(statement: Any) = when (statement) {
  * A `-` cannot come after the package ([endedBeforeMinus]).
  */
 private val Grammar.packageDecl: Parser<Ref> by parser {
+    val call = inOrder(char('('), space, commaList(term, ")"), space, token(")"))
     val path = Parser { input ->
         val head = located(anyWord.map { Var(it) }).parse(input) ?: return@Parser null
         val keys = zeroOrMore(packageKey).parse(head.nextInput) ?: return@Parser null
         // As in OPA, a `.` or a `[` after the path starts a key, and the package fails if the key fails.
         if (src.getOrNull(keys.nextInput.offset)?.let { it in ".[" } == true) return@Parser null
+        // As in OPA, the path is a term, and a `(` after it starts a call. A call is not a path: the error is at the token after it.
+        if (src.startsWith("(", keys.nextInput.offset)) {
+            val at = space.parse((call.parse(keys.nextInput) ?: return@Parser null).nextInput)!!.nextInput.offset
+            throw error(at, "unexpected ${tokenAt(at)}")
+        }
+        // As in OPA, each key in brackets must be a string. OPA examines the keys after it reads the whole path.
+        keys.payload.firstOrNull { !(it is Scalar && it.value is Str) }
+            ?.let { throw error(offset(it.location!!), "unexpected ${it.typeName} token: expecting string") }
         Output(Ref(head.payload, keys.payload, location(input.offset, keys.nextInput.offset)), keys.nextInput)
     }
     endedBeforeMinus(inOrder(keyword("package"), space, path).map { (_, _, ref) -> ref })
@@ -209,17 +224,11 @@ internal fun <T> Grammar.endedBeforeMinus(parser: Parser<T>): Parser<T> = Parser
     }
 }
 
-/** `.name` or `[term]`. As in OPA, a term in brackets that is not a string is a parse error. */
+/** `.name` or `[term]`. As in OPA, the term in brackets can have operators, and [packageDecl] requires a string. */
 private val Grammar.packageKey: Parser<Term> by parser {
-    val key = Parser { input ->
-        term.parse(input)?.also {
-            val t = it.payload
-            if (!(t is Scalar && t.value is Str)) throw error(input.offset, "unexpected ${t.typeName} token: expecting string")
-        }
-    }
     oneOf(
         inOrder(char('.'), located(dotKey.map { Scalar(Str(it)) })).map { (_, key) -> key },
-        inOrder(char('['), space, key, space, token("]")).map { (_, _, t, _, _) -> t },
+        inOrder(char('['), space, infixTerm, space, keyEnd).map { (_, _, t, _, _) -> t },
     )
 }
 

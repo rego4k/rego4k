@@ -644,3 +644,18 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "rego.parse_module: 1 error occurred: a.rego:4: rego_parse_error: unexpected some keyword\n\t  { some n in %1, 2, 3]; n > 0 } and true\n\t    ^"
+- note: "parse-errors/a call after the path of a package is a term of OPA"
+  query: "x := rego.parse_module(\"a.rego\", \"package a(b\\n\\np := 1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: unexpected identifier token: expected \",\" or \")\"\n\tp := 1\n\t^"
+- note: "parse-errors/the key of a package in brackets ends with a bracket before OPA examines it"
+  query: "x := rego.parse_module(\"a.rego\", \"package a[b\\n\\np := 1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 1 error occurred: a.rego:3: rego_parse_error: unexpected identifier token: expected [\n\tp := 1\n\t^"
+- note: "parse-errors/package before a bracket is a ref"
+  query: "x := rego.parse_module(\"a.rego\", \"package[ a\\n\\np := 1\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "rego.parse_module: 2 errors occurred:\na.rego:3: rego_parse_error: unexpected identifier token: expected [\n\tp := 1\n\t^\na.rego:3: rego_parse_error: unexpected identifier token: expected rule head name\n\tp := 1\n\t^"
