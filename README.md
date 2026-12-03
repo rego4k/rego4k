@@ -91,6 +91,26 @@ The parser and the compiler give typed Kotlin data, not text. An application can
 needs, for example to find the rules that read a part of the input, or to check a policy against the rules of a team.
 [`rego4k-lsp`](packages/lsp/README.md) is a language server that is built on it.
 
+### Each part can be replaced
+
+Each component of rego4k is an interface, also when it has only one implementation: `Rego`, the `Parser`, the
+`Compiler`, the `TypeChecker`, the `Evaluator` and the `RegoCache`, and so on. The default of each comes from a
+function that reads like a constructor, for example `Parser()`. `Rego` gets its parts by constructor injection, so
+an application can replace or decorate any part and still compose a working system:
+
+```kotlin
+val parser = Parser()
+val rego = Rego(
+    builtins = Builtins.stdlib,
+    parser = { source -> logTime("parse") { parser.parse(source) } },   // a decorator of the default parser
+    cache = RegoCache(maxBytes = 64_000_000),
+)
+```
+
+rego4k also hides little. A declaration is private only if a use from outside is dangerous. A part that can change
+in any release is marked `@Rego4kVolatile`: you can use it, but you must opt in (`@OptIn(Rego4kVolatile::class)`),
+so that you know that you depend on it. Thus you can build what we did not expect from the parts that we use.
+
 ### Tree shaking
 
 `Bundle.shake` keeps only the rules that an entrypoint can reach, and lists the builtins that they call. Then an

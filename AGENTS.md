@@ -47,6 +47,22 @@ reader can see that it is correct. We care about these qualities:
    cast of parsed YAML). Then put the suppression on the smallest declaration.
 6. **Show that a refactor keeps the behaviour.** The conformance suite must pass. For a large refactor of the
    parser or the compiler, also compare the old and the new code on many inputs, and include inputs that fail.
+7. **Each component is an interface, and the user composes the system.** A user must be able to replace or
+   decorate each part of rego4k, and still build a working system from the parts by constructor injection.
+   - Make each component an interface, also when it has only one implementation: for example `Rego`, `Parser`,
+     `Compiler`, `TypeChecker`, `Evaluator` and `RegoCache`. Data (values, the AST, compiled policies) stays data.
+   - Give the default implementation through `Companion.invoke`, so that `Parser()` reads like a constructor. If the
+     default has no state, make it an `object`. Use this pattern for each default implementation.
+   - Give a component its parts as constructor parameters, with the defaults as default values. Do not create a
+     part inside a component where a user cannot replace it.
+   - Do not use a nullable part for "no part". Give a no-op implementation, for example a cache that keeps nothing.
+8. **Make the code available to the user.** Do not make a declaration `internal` or `private` to hide it from the
+   users. A user can find a use for a part that we did not expect, and we want rego4k to be as useful as possible.
+   - Make a declaration `private` only if a use from outside is dangerous, for example a function that breaks an
+     invariant of its class. Say why in its KDoc.
+   - Mark a declaration that is volatile (it can change in any release, and it is not part of the stable API)
+     with `@Rego4kVolatile`. This annotation requires an opt-in (`@OptIn(Rego4kVolatile::class)`), so a user
+     must decide to depend on it. Internal components, for example the `TypeChecker` interface, are volatile.
 
 ## Commits: make small, frequent commits
 
