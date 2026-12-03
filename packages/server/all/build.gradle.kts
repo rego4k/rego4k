@@ -7,7 +7,7 @@ plugins {
 
 application {
     applicationName = "rego4k-server"
-    mainClass.set("rego4k.server.MainKt")
+    mainClass.set("rego4k.server.all.MainKt")
 }
 
 dependencies {
