@@ -153,6 +153,22 @@ sealed interface TraceEvent {
     }
 
     /**
+     * The builtin `internal.test_case` gives the [path] of a test case. A test rule with a ref head calls it, and OPA's
+     * test runner finds the test cases that the rule reaches from these events. As in OPA, the event has no location.
+     */
+    data class TestCase(
+        override val queryId: Int,
+        override val parentId: Int,
+        override val depth: Int,
+        val path: Value,
+    ) : TraceEvent {
+        override val location: Location? get() = null
+        override val op get() = Op.TEST_CASE
+        override fun toString() = text(depth)
+        override fun text(depth: Int) = line(depth, "TestCase internal.test_case(${RegoText.format(path)})")
+    }
+
+    /**
      * A ref reads the [value] at [path] in the value of its head var [root]: `input`, `data` or a local var. For a ref
      * with a var in its path, each value has a read, with its keys.
      *

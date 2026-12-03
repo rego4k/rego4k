@@ -54,7 +54,7 @@ class Recording(input: Value?, data: Value) {
                 output.add(event.path, event.member)
                 changed = event.path
             }
-            is TraceEvent.Index, is TraceEvent.Note, is TraceEvent.Error -> {}
+            is TraceEvent.Index, is TraceEvent.Note, is TraceEvent.TestCase, is TraceEvent.Error -> {}
         }
     }
 

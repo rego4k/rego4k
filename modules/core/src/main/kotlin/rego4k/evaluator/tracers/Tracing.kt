@@ -178,6 +178,13 @@ import rego4k.optins.Rego4kVolatile
         }
     }
 
+    fun testCase(path: Value) {
+        if (mutes == 0) {
+            val f = frame
+            tracer.trace(TraceEvent.TestCase(f.id, f.parentId, f.depth, path))
+        }
+    }
+
     fun read(location: Location?, root: String, base: Value?, path: List<Value>, value: Value) {
         if (mutes == 0) {
             val f = frame

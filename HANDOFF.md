@@ -1143,7 +1143,7 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
 - **The tracer** (`evaluator/tracers/`): a `Tracer` gets each step as a `TraceEvent`. `TracingEvaluation` makes the
   events. `Tracing` holds the tracer and the current query of one evaluation.
   - Events: the events of OPA's trace (`topdown.Event`), in OPA's order: `Step` (`Enter`, `Exit`, `Eval`, `Redo`,
-    `Fail`, `Duplicate` of a query, a rule or an expression), `Unify`, `Index` and `Note`. Each event has the id of its
+    `Fail`, `Duplicate` of a query, a rule or an expression), `Unify`, `Index`, `Note` and `TestCase` (of `internal.test_case`, for the test runner). Each event has the id of its
     query and of the parent query, as in OPA. A query is the query of the evaluation, a rule body, the body of `not`, a
     comprehension or the body of `every`. The events of rego4k only are `Read` (with the exact path, and the value of a
     local var as its `base`), `RuleValue`, `RuleMember` and `Error`. `Index` gives the rules and `else` branches that

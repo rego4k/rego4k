@@ -273,9 +273,13 @@ import rego4k.optins.Rego4kVolatile
 
     override fun functionCalled(node: RuleNode, path: List<String>, args: List<Value>, ctx: Ctx) = traceIndex(node, path.map(::Str), candidates(node, args, ctx))
 
-    /** The builtin `trace` gives a [TraceEvent.Note] with its message, as in OPA. */
+    /**
+     * The builtin `trace` gives a [TraceEvent.Note] with its message, and `internal.test_case` a [TraceEvent.TestCase]
+     * with its path, as in OPA.
+     */
     override fun builtinCalled(name: String, args: List<Value>, location: Location?) {
         if (name == "trace") (args.firstOrNull() as? Str)?.let { tracing.note(location, it.value) }
+        if (name == "internal.test_case") args.firstOrNull()?.let(tracing::testCase)
     }
 
     override fun ruleValue(location: Location?, prefix: List<Value>, path: List<Value>, value: Value) =

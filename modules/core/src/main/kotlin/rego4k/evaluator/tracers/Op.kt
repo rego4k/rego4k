@@ -43,6 +43,9 @@ enum class Op(val text: String) {
     /** The builtin `trace` gives its message. */
     NOTE("Note"),
 
+    /** The builtin `internal.test_case` gives the path of a test case. */
+    TEST_CASE("TestCase"),
+
     /** The rule index selects the rules of a ref. */
     INDEX("Index"),
 
