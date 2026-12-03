@@ -1,8 +1,6 @@
 package rego4k.lsp.workspaces
 
 import rego4k.Rego
-import rego4k.RegoFile
-import rego4k.RegoFileName
 import rego4k.ast.Module
 import rego4k.errors.RegoException
 
@@ -14,7 +12,7 @@ class ParsedFile private constructor(val source: SourceFile, val module: Module?
     companion object {
         fun parse(source: SourceFile, rego: Rego): ParsedFile =
             try {
-                ParsedFile(source, rego.parse(RegoFileName(source.uri), RegoFile(source.text)), null)
+                ParsedFile(source, rego.parser.parseModule(source.text, source.uri), null)
             } catch (e: RegoException) {
                 ParsedFile(source, null, e)
             }

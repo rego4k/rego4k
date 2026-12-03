@@ -48,7 +48,7 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - `./gradlew -q regoEval -Pq='<query>'` evaluates a query with strict errors.
 - Only `rego4k-builtins-re2` depends on re2j.
 - Only `rego4k-builtins-yaml` depends on `snakeyaml-engine` (CVE surface). The parser reads `# METADATA` with the `yaml.unmarshal` builtin of the engine, so annotations need that module.
-  `Rego(builtins, MetadataBlocks.COMMENTS)` parses the blocks as comments (`RegoParser.parseModuleWithoutAnnotations`), with no YAML.
+  `Rego(builtins, parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS))` parses the blocks as comments, with no YAML.
   Only `rego.metadata.*` and tree shaking read annotations. The compiler does not use `schemas` or `entrypoint`.
 - Some builtins are partial ports by intention. They pass the suite, but they are not complete re-implementations:
   - graphql.*: The gqlparser parser, the query validation (the walker and the 27 default rules, with all errors and suggestions)
@@ -147,8 +147,8 @@ The modules are:
     with the metadata of the rule. In a query, a call gives an error of the builtin, as in OPA.
   - `Rego(..., cache = RegoCache(maxBytes, maxEntries, clock))` keeps compiled policies (`caches/`). By default, a `Rego`
     has no cache. `RegoCache.global` is an opt-in cache for the JVM. The key is a SHA-256 hash of the modules,
-    `MetadataBlocks` and the name, type and kind of each builtin (`CanonicalForm`). The key (`PolicyKey`) also holds the
-    `Builtin` objects that the parser calls: `yaml.unmarshal` and the builtins that it calls. The cache keeps a `CachedPolicy`:
+    and the name, type and kind of each builtin (`CanonicalForm`). The key (`PolicyKey`) also holds the parser. Two
+    `RegoParser`s are equal if they have the same `MetadataBlocks` and call the same `Builtin` objects: `yaml.unmarshal` and the builtins that it calls. The cache keeps a `CachedPolicy`:
     the `CompiledPolicy`, its `RuleIndexes`, its estimated size and its last use. Each `Rego` wraps it in its own `Policy`,
     so it evaluates with its own builtins. If a limit is exceeded, the cache evicts the policy with the earliest last
     use. `Prepared.result` and a compile that gives the policy are uses. A `TreeMap` of `Use`s (the time, then the number
@@ -563,7 +563,7 @@ These files are in `packages/core/src/main/kotlin/rego4k` and `packages/builtins
     The location does not take part in `equals` and `hashCode`, so the compiler can compare terms. `copy` keeps it.
   - An error of an evaluation in a query gives the text of the term, for example `x / 0: eval_builtin_error: ...`.
     A parse error and a compile error give `row:col` in a query (`Location.position`), as in OPA.
-- `parser/`: The parser4k grammar. `grammar/` has `RegoParser` (the entry points), `RegoTokens` (the tokens of any text, for editors), `Grammar`, `Scanner.kt` (OPA's scanner) and `Lexical.kt`. `annotations/` reads the `# METADATA` blocks.
+- `parser/`: The parser4k grammar. `grammar/` has `Parser` (the interface of the parser, `MetadataBlocks` and `RegoParser`, the default parser), `RegoTokens` (the tokens of any text, for editors), `Grammar`, `Scanner.kt` (OPA's scanner) and `Lexical.kt`. `annotations/` reads the `# METADATA` blocks.
   - `parser/`, `parser/terms/` and `parser/exprkinds/` have the same structure as the AST packages. The parser for an
     AST class is in the file with the same name. `Brackets.kt`, `Braces.kt` and `Some.kt` are named for their syntax,
     because each of them reads more than one AST class that starts in the same way.

@@ -1,5 +1,7 @@
 package rego4k.formatter
 
+import rego4k.parser.grammar.Parser
+import rego4k.parser.grammar.MetadataBlocks
 import rego4k.ast.Expr
 import rego4k.ast.Import
 import rego4k.ast.Module
@@ -18,7 +20,6 @@ import rego4k.ast.terms.SetCompr
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.errors.RegoException
-import rego4k.parser.grammar.RegoParser
 import rego4k.values.Str
 
 /**
@@ -36,9 +37,9 @@ object Formatter {
      * not parse.
      */
     fun format(source: String, file: String = "policy.rego"): String {
-        val result = layout(RegoParser.parseModuleWithoutAnnotations(source, file), source)
+        val result = layout(Parser(metadataBlocks = MetadataBlocks.COMMENTS).parseModule(source, file), source)
         try {
-            RegoParser.parseModuleWithoutAnnotations(result, file)
+            Parser(metadataBlocks = MetadataBlocks.COMMENTS).parseModule(result, file)
         } catch (e: RegoException) {
             throw FormatException("$file was formatted, but the result does not parse: ${e.message}")
         }

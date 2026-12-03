@@ -1,5 +1,7 @@
 package rego4k.debugger.inputs
 
+import rego4k.parser.grammar.Parser
+import rego4k.parser.grammar.MetadataBlocks
 import rego4k.ast.Rule
 import rego4k.ast.terms.ArrayTerm
 import rego4k.ast.terms.ObjectTerm
@@ -10,7 +12,6 @@ import rego4k.ast.terms.Var
 import rego4k.debugger.signals.SourceFile
 import rego4k.encodings.JsonWriter
 import rego4k.errors.RegoException
-import rego4k.parser.grammar.RegoParser
 import rego4k.values.Arr
 import rego4k.values.Obj
 import rego4k.values.Value
@@ -32,7 +33,7 @@ fun exampleInputs(files: List<SourceFile>): List<ExampleInput> =
 /** The inputs of the test rules of the module [file]. A module that does not parse has none. */
 private fun testInputs(file: SourceFile): List<ExampleInput> {
     val module = try {
-        RegoParser.parseModuleWithoutAnnotations(file.text, file.name)
+        Parser(metadataBlocks = MetadataBlocks.COMMENTS).parseModule(file.text, file.name)
     } catch (_: RegoException) {
         return emptyList()
     }

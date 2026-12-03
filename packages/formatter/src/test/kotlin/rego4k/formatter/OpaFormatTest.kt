@@ -1,12 +1,13 @@
 package rego4k.formatter
 
+import rego4k.parser.grammar.Parser
+import rego4k.parser.grammar.MetadataBlocks
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import rego4k.errors.RegoException
-import rego4k.parser.grammar.RegoParser
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.Callable
@@ -71,7 +72,7 @@ class OpaFormatTest {
         }.distinct().toList()
 
     private fun parses(text: String) = try {
-        RegoParser.parseModuleWithoutAnnotations(text, "policy.rego")
+        Parser(metadataBlocks = MetadataBlocks.COMMENTS).parseModule(text, "policy.rego")
         true
     } catch (_: RegoException) {
         false

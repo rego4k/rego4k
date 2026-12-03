@@ -50,7 +50,7 @@ class PackageDependenciesTest {
 
     private val uses = mapOf(
         "rego4k" to listOf("caches", "evaluator", "compiler", "parser"),
-        "caches" to listOf("evaluator"),
+        "caches" to listOf("evaluator", "parser"),
         "evaluator" to listOf("compiled", "builtins"),
         "compiler" to listOf("compiled", "errors", "types", "optins"),
         "compiled" to listOf("ast", "types"),

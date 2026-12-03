@@ -1,11 +1,12 @@
 package rego4k.caches
 
+import rego4k.parser.grammar.Parser
+import rego4k.parser.grammar.MetadataBlocks
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import rego4k.MetadataBlocks
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
@@ -54,7 +55,7 @@ class RegoCacheTest {
             Rego(hello, cache = cache).compile(modules("package p\n\ngreeting := hello(\"alice\")\n")),
             Rego(hello, cache = cache).compile(mapOf(RegoFileName("other.rego") to policy.values.single())),
             Rego(hello, cache = cache).compile(policy + modules("package q\n", "package r\n")),
-            Rego(hello, MetadataBlocks.COMMENTS, cache = cache).compile(policy),
+            Rego(hello, parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS), cache = cache).compile(policy),
             Rego(hello + Builtin.Pure("bye", 1) { Str("bye") }, cache = cache).compile(policy),
             Rego(Builtins.of(Builtin.Pure("hello", Type.function(ScalarType.STRING, result = ScalarType.STRING)) { args -> Str(args.str(0)) }), cache = cache).compile(policy),
             Rego(Builtins.of(Builtin.Pure("hello", Type.function("name" to ScalarType.STRING, result = "greeting" to ScalarType.STRING)) { args -> Str(args.str(0)) }), cache = cache).compile(policy),
@@ -82,8 +83,8 @@ class RegoCacheTest {
         assertSame(first, Rego(Builtins.of(yaml), cache = cache).compile(annotated).compiled)
         assertNotSame(first, Rego(Builtins.of(otherYaml), cache = cache).compile(annotated).compiled)
 
-        val comments = Rego(Builtins.of(yaml), MetadataBlocks.COMMENTS, cache = cache).compile(annotated).compiled
-        assertSame(comments, Rego(Builtins.of(otherYaml), MetadataBlocks.COMMENTS, cache = cache).compile(annotated).compiled)
+        val comments = Rego(Builtins.of(yaml), parser = Parser(Builtins.of(yaml), MetadataBlocks.COMMENTS), cache = cache).compile(annotated).compiled
+        assertSame(comments, Rego(Builtins.of(otherYaml), parser = Parser(Builtins.of(otherYaml), MetadataBlocks.COMMENTS), cache = cache).compile(annotated).compiled)
     }
 
     @Test

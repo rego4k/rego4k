@@ -1,5 +1,6 @@
 package rego4k.largeinputs
 
+import rego4k.parser.grammar.Parser
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.params.ParameterizedTest
@@ -9,7 +10,6 @@ import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
 import rego4k.errors.RegoException
-import rego4k.parser.grammar.RegoParser
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.time.Duration
@@ -92,7 +92,7 @@ class LongInputsTest {
 
     /** The module of the rule `x := term`, or its parse error. */
     private fun parse(term: String): Any = try {
-        RegoParser.parseModule("package p\n\nx := $term\n")
+        Parser().parseModule("package p\n\nx := $term\n", "module.rego")
     } catch (e: RegoException) {
         e
     }

@@ -1,9 +1,9 @@
 package rego4k.parser
 
+import rego4k.parser.grammar.Parser
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import rego4k.ast.sources.Span
-import rego4k.parser.grammar.RegoParser
 
 class SpanTest {
     private val source = """
@@ -22,13 +22,13 @@ class SpanTest {
         }
     """.trimIndent()
 
-    private val module = RegoParser.parseModule(source)
+    private val module = Parser().parseModule(source, "module.rego")
 
     private fun text(span: Span?) = source.substring(span!!.start, span.end)
 
     @Test
     fun `each part of a rule head and of a package path has a location with its text`() {
-        val parsed = RegoParser.parseModule("package app.authz[\"x\"]\n\nusers.admin[name] := true if name := \"a\"\n")
+        val parsed = Parser().parseModule("package app.authz[\"x\"]\n\nusers.admin[name] := true if name := \"a\"\n", "module.rego")
         val pkg = parsed.pkg
         assertEquals(listOf("app.authz[\"x\"]", "app", "authz", "\"x\""), (listOf(pkg, pkg.head) + pkg.path).map { it.location!!.text.toString() })
         val head = parsed.rules.single().head.ref

@@ -34,7 +34,7 @@ import rego4k.parser.annotations.annotation
 import rego4k.parser.annotations.statementBlocks
 import rego4k.parser.annotations.withAnnotations
 import rego4k.parser.grammar.Grammar
-import rego4k.parser.grammar.RegoParser
+import rego4k.parser.grammar.KEYWORDS
 import rego4k.parser.grammar.anyWord
 import rego4k.parser.grammar.dotKey
 import rego4k.parser.grammar.keyword
@@ -49,7 +49,7 @@ import rego4k.parser.terms.infixTerm
 
 /**
  * Parses the source text as a module: `package`, then imports and rules. If [context] is not null, the `# METADATA` blocks
- * become annotations (see [rego4k.parser.grammar.RegoParser.parseModule]). If it is null, the blocks stay comments.
+ * become annotations (see [rego4k.parser.grammar.RegoParser]). If it is null, the blocks stay comments.
  */
 internal fun Grammar.parseModule(context: PureBuiltinContext?): Module {
     val start = space.parse(Input(src, if (src.startsWith('\uFEFF')) 1 else 0))!!.nextInput
@@ -151,7 +151,7 @@ private fun termStatement(t: Term, location: Location): Misplaced {
         t is Call && (t.opName == "eq" || t.opName == "assign") -> error("${t.args[0].typeName} cannot be used for rule name")
         t is Call -> error("rule name conflicts with built-in function")
         t is Ref && t.path.size >= 2 -> if (t.head is Var) rule(listOf("rule must have value assignment and/or body declaration")) else error("invalid rule head: ${t.text()}")
-        t is Ref -> rule(listOfNotNull(t.head.text().takeIf { it in RegoParser.KEYWORDS }?.let { "$it keyword cannot be used for rule name" }, "`contains` keyword is required for partial set rules"))
+        t is Ref -> rule(listOfNotNull(t.head.text().takeIf { it in KEYWORDS }?.let { "$it keyword cannot be used for rule name" }, "`contains` keyword is required for partial set rules"))
         t is Var && t.name in setOf("input", "data") -> error("refs cannot be used for rule head")
         else -> error("${t.typeName} cannot be used for rule name")
     }

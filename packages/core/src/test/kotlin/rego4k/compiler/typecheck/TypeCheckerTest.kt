@@ -1,5 +1,6 @@
 package rego4k.compiler.typecheck
 
+import rego4k.parser.grammar.Parser
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
@@ -10,7 +11,6 @@ import rego4k.compiler.checks.RuleGraph
 import rego4k.compiler.functionTypes
 import rego4k.errors.RegoException
 import rego4k.optins.Rego4kVolatile
-import rego4k.parser.grammar.RegoParser
 import rego4k.types.ScalarType
 import rego4k.types.Type
 
@@ -18,7 +18,7 @@ import rego4k.types.Type
 class TypeCheckerTest {
     private val builtins = mapOf("plus" to Type.function(ScalarType.NUMBER, ScalarType.NUMBER, result = ScalarType.NUMBER))
 
-    private val module = RegoParser.parseModule("package p\n\nx := plus(\"a\", 1)\n")
+    private val module = Parser().parseModule("package p\n\nx := plus(\"a\", 1)\n", "module.rego")
 
     @Test
     fun `the type checker of OPA finds a type error`() {

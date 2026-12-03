@@ -14,6 +14,7 @@ class PackageDependenciesTest {
     /**
      * Bundles use these packages of core:
      * - `rego4k`: the engine. A YAML data file needs the `yaml.unmarshal` builtin of the engine.
+ * - `parser.grammar`: the `Parser` of the engine parses the modules of a bundle.
      * - `values` and `encodings`: the data documents, and the JSON files.
      * - `ast` and `compiler.compiled`: tree shaking reads the spans and the imports of the parsed modules,
      *   and the resolved refs in the rule tree of the compiled policy.
@@ -25,7 +26,7 @@ class PackageDependenciesTest {
         classes().that().resideInAPackage("rego4k.bundles..")
             .should().onlyDependOnClassesThat(
                 resideOutsideOfPackage("rego4k..").or(
-                    resideInAnyPackage("rego4k.bundles..", "rego4k", "rego4k.values..", "rego4k.encodings..", "rego4k.ast..", "rego4k.compiler.compiled..", "rego4k.errors..", "rego4k.builtins.."),
+                    resideInAnyPackage("rego4k.bundles..", "rego4k", "rego4k.parser.grammar", "rego4k.values..", "rego4k.encodings..", "rego4k.ast..", "rego4k.compiler.compiled..", "rego4k.errors..", "rego4k.builtins.."),
                 ),
             )
             .check(module)

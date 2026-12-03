@@ -1,8 +1,6 @@
 package rego4k.debugger.colours
 
 import rego4k.Rego
-import rego4k.RegoFile
-import rego4k.RegoFileName
 import rego4k.ast.sources.Location
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Field
@@ -11,7 +9,6 @@ import rego4k.debugger.models.Span
 import rego4k.debugger.models.TokenClass
 import rego4k.encodings.JsonReader
 import rego4k.errors.RegoException
-import rego4k.parser.grammar.RegoParser
 import rego4k.parser.grammar.RegoTokenKind
 import rego4k.parser.grammar.RegoTokens
 
@@ -24,11 +21,11 @@ import rego4k.parser.grammar.RegoTokens
 internal class Colours(private val rego: Rego) {
     /** The coloured [text] of the module [name], with its parse errors. */
     fun module(name: String, text: String, readOnly: Boolean): EditorText =
-        rego(Field.EDITOR, text, readOnly, errors { rego.parse(RegoFileName(name), RegoFile(text)) })
+        rego(Field.EDITOR, text, readOnly, errors { rego.parser.parseModule(text, name) })
 
     /** The coloured query [text], with its parse errors. */
     fun query(text: String, readOnly: Boolean): EditorText =
-        rego(Field.QUERY, text, readOnly, errors { RegoParser.parseQuery(text) })
+        rego(Field.QUERY, text, readOnly, errors { rego.parser.parseQuery(text) })
 
     /** The coloured JSON [text] of the [field] (the input or a data file) with the [name], and the error if it is not JSON. */
     fun json(field: Field, name: String, text: String, readOnly: Boolean): EditorText {

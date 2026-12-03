@@ -68,7 +68,7 @@ private class Scanner(private val source: String) {
                 c == '$' && (next == '"' || next == '`') -> i = template(i)
                 isIdentStart(c) -> {
                     val end = (i + 1 until source.length).firstOrNull { !isIdentPart(source[it]) } ?: source.length
-                    val kind = if (source.substring(i, end) in RegoParser.KEYWORDS) RegoTokenKind.KEYWORD else RegoTokenKind.VAR
+                    val kind = if (source.substring(i, end) in KEYWORDS) RegoTokenKind.KEYWORD else RegoTokenKind.VAR
                     i = add(kind, i, end)
                 }
                 c in '0'..'9' -> i = add(RegoTokenKind.NUMBER, i, numberEnd(source, i))

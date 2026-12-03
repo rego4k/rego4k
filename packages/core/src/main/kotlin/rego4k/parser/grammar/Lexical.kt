@@ -52,7 +52,7 @@ internal fun Grammar.keyword(word: String): Parser<String> = Parser { input ->
 /** True if a suffix that makes a keyword the head of a ref starts at [i]: `.identifier` or `[`. */
 private fun refSuffixAt(s: String, i: Int) = (i + 1 < s.length && s[i] == '.' && isIdentStart(s[i + 1])) || s.getOrNull(i) == '['
 
-internal fun Grammar.isReserved(name: String) = name in RegoParser.KEYWORDS || (logicOps && (name == "and" || name == "or"))
+internal fun Grammar.isReserved(name: String) = name in KEYWORDS || (logicOps && (name == "and" || name == "or"))
 
 /** Any word, keywords included. Refs, packages and imports allow keywords after a `.`. */
 internal val Grammar.anyWord: Parser<String> by parser {

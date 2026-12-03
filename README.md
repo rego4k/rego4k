@@ -426,7 +426,7 @@ uses `yaml.unmarshal` if the engine has it:
 An application whose policies have `# METADATA` blocks, but do not read them, can parse them as comments:
 
 ```kotlin
-val rego = Rego(Builtins.stdlib, MetadataBlocks.COMMENTS)
+val rego = Rego(Builtins.stdlib, parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS))
 ```
 
 Then the engine needs no YAML. The option is explicit, because a policy that reads its annotations gives a different

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * The module uses only the public API of core:
- * - `Rego` parses and compiles the modules. The errors of the parser and the compiler give the diagnostics.
+ * - `Rego` parses (with its `Parser`) and compiles the modules. The errors of the parser and the compiler give the diagnostics.
  * - The resolution of names reads the AST and its source locations, and the builtins and their types for the hovers.
  * - `rego4k` is the package of `Rego`, and `values` holds the strings of the AST and of the `# METADATA` blocks.
  * - `formats` uses the formatter of `rego4k-formatter`.
@@ -33,7 +33,7 @@ class PackageDependenciesTest {
         classes().that().resideInAPackage("rego4k.lsp..")
             .should().onlyDependOnClassesThat(
                 resideOutsideOfPackage("rego4k..").or(
-                    resideInAnyPackage("rego4k", "rego4k.lsp..", "rego4k.ast..", "rego4k.builtins..", "rego4k.errors..", "rego4k.values..", "rego4k.types..", "rego4k.formatter", "rego4k.stdlib", "rego4k.provided", "rego4k.impure", "rego4k.yaml"),
+                    resideInAnyPackage("rego4k", "rego4k.parser.grammar", "rego4k.lsp..", "rego4k.ast..", "rego4k.builtins..", "rego4k.errors..", "rego4k.values..", "rego4k.types..", "rego4k.formatter", "rego4k.stdlib", "rego4k.provided", "rego4k.impure", "rego4k.yaml"),
                 ),
             )
             .check(module)

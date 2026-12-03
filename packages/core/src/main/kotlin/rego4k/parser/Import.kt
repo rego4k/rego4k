@@ -10,7 +10,7 @@ import rego4k.ast.terms.typeName
 import rego4k.parser.terms.refTerm
 import rego4k.ast.sources.Span
 import rego4k.parser.grammar.Grammar
-import rego4k.parser.grammar.RegoParser
+import rego4k.parser.grammar.KEYWORDS
 import rego4k.parser.grammar.anyWord
 import rego4k.parser.grammar.identifier
 import rego4k.parser.grammar.keyword
@@ -74,7 +74,7 @@ private fun Grammar.checkImport(decl: Import, at: Int, aliasAt: Int?) {
             if (decl.alias == "input" || decl.alias == "data")
                 reject("unexpected import alias, must not be a reserved name, got: ${decl.alias}", aliasAt!!)
             val last = keys.lastOrNull() ?: root
-            if (decl.alias == null && last in RegoParser.KEYWORDS)
+            if (decl.alias == null && last in KEYWORDS)
                 reject("unexpected import path, must not end with a keyword, got: $last (hint: import a different path or use an alias)", offset((decl.path.path.lastOrNull() ?: decl.path.head).location!!))
         }
     }

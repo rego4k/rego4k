@@ -108,7 +108,7 @@ data class Bundle(
 
     /** Parses each module, and checks that its package is under a root of the manifest. */
     internal fun parse(rego: Rego): Map<RegoFileName, Module> = modules.mapValues { (name, file) ->
-        rego.parse(name, file).also { module -> roots.checkPackage(name.value, module.packagePath()) }
+        rego.parser.parseModule(file.source, name.value).also { module -> roots.checkPackage(name.value, module.packagePath()) }
     }
 
     /** The roots of the manifest. A bundle with no manifest owns the whole data document. */

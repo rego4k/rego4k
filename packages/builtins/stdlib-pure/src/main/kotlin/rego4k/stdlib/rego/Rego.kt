@@ -1,11 +1,12 @@
 package rego4k.stdlib.rego
 
+import rego4k.parser.grammar.Parser
+import rego4k.parser.grammar.MetadataBlocks
 import rego4k.types.ScalarType
 import rego4k.types.Type
 import rego4k.builtins.*
 import rego4k.errors.RegoException
 import rego4k.values.*
-import rego4k.parser.grammar.RegoParser
 
 /** `rego.parse_module` returns the parsed module as OPA AST JSON. This object also has the query-level fallbacks for `rego.metadata.*`. */
 internal object Rego {
@@ -15,7 +16,7 @@ internal object Rego {
             val filename = args.str(0)
             val text = (args[1] as? Str)?.value ?: throw typeError(1, args[1], "string")
             val m = try {
-                RegoParser.parseModuleWithoutAnnotations(text, filename)
+                Parser(metadataBlocks = MetadataBlocks.COMMENTS).parseModule(text, filename)
             } catch (e: RegoException) {
                 // OPA gives a list of errors, as Go's `ast.Errors` writes it. For an empty module, it gives one error without the prefix.
                 throw BuiltinException(if (e.message == "empty module") e.fullMessage else e.report)

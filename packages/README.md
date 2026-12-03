@@ -24,7 +24,7 @@ module.
 
 [`core`](core/README.md): the Rego engine. It parses, compiles and evaluates Rego, with no builtins of its own.
 ```text
-rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileName` and `MetadataBlocks`
+rego4k                      `Rego`, the entry point, with `RegoFile` and `RegoFileName`
 ├── caches                  `RegoCache`: compiled policies by the hash of their inputs, evicted by their last use
 ├── evaluator               `Evaluator` and `QueryResult`: bodies, terms, calls, unification and `with` modifiers
 │   ├── rules               The values of complete rules, partial rules and functions, and the early exit
@@ -45,7 +45,7 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 │   ├── exprkinds           The parsers of the kinds of expressions: `some`, `every`, `and`, `or` and `not`
 │   ├── terms               The parsers of terms: scalars, refs, calls, collections, comprehensions and operators
 │   ├── annotations         The `# METADATA` blocks: their YAML, their fields, their scope and their statement
-│   └── grammar             `RegoParser`, `RegoTokens`, the state of one parse, OPA's scanner and the lexical rules
+│   └── grammar             `Parser`, `RegoTokens`, the state of one parse, OPA's scanner and the lexical rules
 ├── builtins                `Builtin` and `Builtins`: the API of builtins, with their errors
 │   └── contexts            The context of each kind of builtin, the provided values and their record, and `ZoneData`
 ├── errors                  `RegoException`: an error with an OPA error code

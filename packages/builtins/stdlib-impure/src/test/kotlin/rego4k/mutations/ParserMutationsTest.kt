@@ -1,10 +1,11 @@
 package rego4k.mutations
 
+import rego4k.parser.grammar.Parser
+import rego4k.parser.grammar.MetadataBlocks
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import rego4k.errors.RegoException
-import rego4k.parser.grammar.RegoParser
 import kotlin.random.Random
 
 /**
@@ -35,8 +36,8 @@ class ParserMutationsTest {
             }
         }
         val thread = Thread(null, {
-            suite.queries.forEach { examine(it, RegoParser::parseQuery) }
-            suite.modules.forEach { examine(it) { source -> RegoParser.parseModuleWithoutAnnotations(source, "m.rego") } }
+            suite.queries.forEach { examine(it, Parser()::parseQuery) }
+            suite.modules.forEach { examine(it) { source -> Parser(metadataBlocks = MetadataBlocks.COMMENTS).parseModule(source, "m.rego") } }
         }, "mutations", 64L * 1024 * 1024)
         thread.start()
         thread.join()

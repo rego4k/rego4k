@@ -53,14 +53,14 @@ it unless you give it.
 
 The key is a SHA-256 hash of a canonical form of all the inputs of the compile:
 - the name and the text of each module, in the order of the map;
-- `MetadataBlocks`;
 - the name, the type (with the names of the args) and the kind (generative or not) of each builtin.
 
 The compiler reads only these parts of a builtin. Thus many `Rego`s can share a cache. Each `Rego` evaluates a cached
 policy with its own builtins.
 
 The parser runs the code of some builtins: `yaml.unmarshal` for a `# METADATA` block, and each builtin that it calls
-(`Builtin.calls`). Thus the key also holds these `Builtin` objects, and a `Builtin` is equal only to itself. Two `Rego`s
+(`Builtin.calls`). Thus the key also holds the parser. Two `RegoParser`s are equal if they have the same `MetadataBlocks`
+and call the same `Builtin` objects, and a `Builtin` is equal only to itself. Two `Rego`s
 with different implementations of `yaml.unmarshal` do not share a policy. Two `Rego`s with `Builtins.yaml` share it,
 because `Builtins.yaml` is one object. With `MetadataBlocks.COMMENTS`, the parser calls no builtin.
 
@@ -133,6 +133,7 @@ graph TD
     rego4k --> compiler
     rego4k --> parser
     caches --> evaluator
+    caches --> parser
     evaluator --> compiled
     evaluator --> builtins
     compiler --> compiled

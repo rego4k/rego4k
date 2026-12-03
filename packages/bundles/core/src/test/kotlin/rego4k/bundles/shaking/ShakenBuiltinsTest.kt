@@ -1,8 +1,9 @@
 package rego4k.bundles.shaking
 
+import rego4k.parser.grammar.Parser
+import rego4k.parser.grammar.MetadataBlocks
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import rego4k.MetadataBlocks
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.bundleOf
@@ -58,7 +59,7 @@ class ShakenBuiltinsTest {
     @Test
     fun `with MetadataBlocks COMMENTS, a METADATA block does not need yaml unmarshal`() {
         val metadata = "package authz\n\n# METADATA\n# title: Allow\nallow := true\n"
-        assertEquals(emptySet<String>(), bundleOf(mapOf("authz/policy.rego" to metadata)).shake(Rego(all, MetadataBlocks.COMMENTS), "authz/allow").builtins)
+        assertEquals(emptySet<String>(), bundleOf(mapOf("authz/policy.rego" to metadata)).shake(Rego(all, parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS)), "authz/allow").builtins)
     }
 
     @Test

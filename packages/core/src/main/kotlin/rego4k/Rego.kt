@@ -18,7 +18,7 @@ import rego4k.evaluator.QueryResult
 import rego4k.evaluator.rules.RuleIndexes
 import rego4k.evaluator.tracers.Tracer
 import rego4k.evaluator.tracers.TracingEvaluator
-import rego4k.parser.grammar.RegoParser
+import rego4k.parser.grammar.Parser
 import rego4k.types.Type
 import rego4k.values.Obj
 import rego4k.values.Value
@@ -43,8 +43,9 @@ import java.time.ZoneId
  * val allowed = policy.eval("data.example.allow", input = Obj.of("user" to Str("bob")))
  * ```
  *
- * [metadataBlocks] tells the parser what to do with a `# METADATA` block. By default, it reads the annotations of the block,
- * with the `yaml.unmarshal` builtin. With [MetadataBlocks.COMMENTS], the blocks stay comments and the engine needs no YAML.
+ * The [parser] parses the modules and the queries. By default, it reads each `# METADATA` block with the `yaml.unmarshal`
+ * builtin of [builtins]. With `Parser(metadataBlocks = MetadataBlocks.COMMENTS)`, the blocks stay comments and the engine
+ * needs no YAML. A user can replace the parser or decorate it.
  *
  * The runtime provides values to the provided builtins (see [Builtin.Provided]). A test can fix each value:
  * - [timestamps] gives the time of each query, for example for `time.now_ns`. The engine reads it one time when the
@@ -67,7 +68,8 @@ import java.time.ZoneId
  */
 class Rego(
     builtins: Builtins = Builtins.NONE,
-    private val metadataBlocks: MetadataBlocks = MetadataBlocks.ANNOTATIONS,
+    /** Parses the modules of [compile], and each query. */
+    val parser: Parser = Parser(builtins),
     val timestamps: InstantSource = InstantSource.system(),
     val localZone: ZoneId = ZoneId.systemDefault(),
     val runtime: Value = Obj.EMPTY,
@@ -110,18 +112,17 @@ class Rego(
         throw BuiltinException("the $name function must only be called within the scope of a rule")
 
     /**
-     * Parses and compiles [modules]. See [parse] for the `# METADATA` blocks.
+     * Parses and compiles [modules] with the [parser] and the compiler.
      *
      * If the `Rego` has a [cache], the key of the compiled policy is a SHA-256 hash of all the inputs of the compile:
      * - the name and the text of each module, in the order of [modules];
-     * - [metadataBlocks];
      * - the name, the type and the kind (generative or not) of each builtin. The compiler reads only these parts of a builtin.
      *
-     * The key also holds the [parserBuiltins] objects, because the parser runs their code. Thus two `Rego`s with different
-     * implementations of `yaml.unmarshal` do not share a policy.
+     * The key also holds the [parser]: two `Rego`s share a policy only if their parsers are equal. For example, two
+     * `RegoParser`s with different implementations of `yaml.unmarshal` are not equal.
      */
     fun compile(modules: Map<RegoFileName, RegoFile>): Policy {
-        val parse = { modules.map { (name, file) -> parse(name, file) } }
+        val parse = { modules.map { (name, file) -> parser.parseModule(file.source, name.value) } }
         return if (cache == null) compileModules(parse()) else Policy(cache.policy(cacheKey(modules)) {
             compiler.compile(
                 parse()
@@ -129,7 +130,7 @@ class Rego(
         })
     }
 
-    /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile, and the [parserBuiltins]. See [compile]. */
+    /** The key of [modules] in the [cache]: the SHA-256 hash of the inputs of the compile, and the [parser]. See [compile]. */
     private fun cacheKey(modules: Map<RegoFileName, RegoFile>): PolicyKey = CanonicalForm().run {
         text(compileOptions)
         size(modules.size)
@@ -137,32 +138,15 @@ class Rego(
             text(name.value)
             text(file.source)
         }
-        PolicyKey(sha256(), parserBuiltins)
+        PolicyKey(sha256(), parser)
     }
 
     /**
-     * The builtins that the parser calls: `yaml.unmarshal` for a `# METADATA` block, and each builtin that it calls (see
-     * [Builtin.calls]). With [MetadataBlocks.COMMENTS], the parser calls no builtin.
-     */
-    private val parserBuiltins: Set<Builtin> by lazy {
-        val called = mutableSetOf<Builtin>()
-        if (metadataBlocks == MetadataBlocks.ANNOTATIONS) {
-            val pending = ArrayDeque(listOf("yaml.unmarshal"))
-            while (pending.isNotEmpty()) {
-                val builtin = builtins[pending.removeFirst()] ?: continue
-                if (called.add(builtin)) pending += builtin.calls
-            }
-        }
-        called
-    }
-
-    /**
-     * The SHA-256 hash of the options that change a compile: [metadataBlocks], and the name, the type and the kind of each
-     * builtin. The `Rego` computes it one time, at its first [compile] with a cache, so a cache hit does not hash the builtins.
+     * The SHA-256 hash of the options that change a compile: the name, the type and the kind of each builtin. The `Rego`
+     * computes it one time, at its first [compile] with a cache, so a cache hit does not hash the builtins.
      */
     private val compileOptions: String by lazy {
         CanonicalForm().run {
-            text(metadataBlocks.name)
             val types = builtins.types.toSortedMap()
             val generative = builtins.generative
             size(types.size)
@@ -173,15 +157,6 @@ class Rego(
             }
             sha256()
         }
-    }
-
-    /**
-     * Parses one module. With [MetadataBlocks.ANNOTATIONS], a `# METADATA` block needs the `yaml.unmarshal` builtin
-     * (`rego4k-builtins-yaml`). With [MetadataBlocks.COMMENTS], a block stays a comment.
-     */
-    fun parse(name: RegoFileName, file: RegoFile): Module = when (metadataBlocks) {
-        MetadataBlocks.ANNOTATIONS -> RegoParser.parseModule(file.source, name.value, builtins)
-        MetadataBlocks.COMMENTS -> RegoParser.parseModuleWithoutAnnotations(file.source, name.value)
     }
 
     fun compileModules(modules: List<Module>): Policy = Policy(compiler.compile(modules))
@@ -224,7 +199,7 @@ class Rego(
             query("__result__ = ($query)", input, data).firstOrNull()?.get("__result__")
 
         /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
-        fun prepare(query: String): Prepared = Prepared(compiler.compileQuery(RegoParser.parseQuery(query), compiled))
+        fun prepare(query: String): Prepared = Prepared(compiler.compileQuery(parser.parseQuery(query), compiled))
 
         inner class Prepared internal constructor(private val query: CompiledQuery) {
             /** Evaluates the query. See [Policy.query]. */
