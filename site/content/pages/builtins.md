@@ -25,10 +25,7 @@ the later builtin replaces the earlier one.
 
 Some builtins read more than their arguments. Compare these three rules:
 
-```rego
-expired if time.now_ns() > input.token.exp * 1000000000                  # reads the time of the query
-late if time.clock([time.now_ns(), "America/Mexico_City"])[0] >= 18      # also reads the time zone data
-ticket := uuid.rfc4122("ticket")                                         # reads a random value
+```rego builtins-kinds-rules
 ```
 
 A year later, an auditor evaluates `expired` again with the same token, and gets `true`. On the day of the decision,
@@ -110,12 +107,7 @@ Six months after a decision, an auditor asks why the policy allowed Alice to rea
 the input and the data of that day. You evaluate the query again, and the policy now denies her. Nothing is wrong
 with the policy. The query read something that is not in the input:
 
-```rego
-token_valid if time.now_ns() < input.token.exp * 1000000000             # the clock moved on
-
-on_call if http.send({"method": "GET", "url": "https://rota.example/today"}).body.on_call  # the rota changed
-
-working_hours if time.clock([time.now_ns(), "Europe/London"])[0] < 18   # the time zone data changed
+```rego builtins-same-question
 ```
 
 A test has the same problem. A test of `token_valid` passes today and fails next month, when the token in the test

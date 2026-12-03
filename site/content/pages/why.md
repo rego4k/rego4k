@@ -110,12 +110,7 @@ read all of them.
 `Bundle.shake` does that work. It follows the references from each entrypoint, and it makes a bundle with only the
 rules and the data that the entrypoints can reach:
 
-```rego
-# lib/roles.rego                                # The shaken bundle keeps this file without `can_audit`:
-package lib.roles
-
-is_admin(user) if user in data.roles.admins     # reachable: authz.allow calls it
-can_audit(user) if user in data.roles.auditors  # not reachable
+```rego why-lib-roles
 ```
 
 ```kotlin shake
@@ -230,18 +225,7 @@ conditions on the unknown documents that make the query true: the residual queri
 refer to. An application changes them into a filter of a database query. This is the data-filtering example of OPA's
 documentation, with `input.document` unknown:
 
-```rego
-package example
-
-allow if {
-	input.method == "GET"
-	input.document.owner == input.user
-}
-
-allow if {
-	input.method == "GET"
-	input.document.public == true
-}
+```rego why-data-filtering
 ```
 
 ```kotlin partial-evaluation
