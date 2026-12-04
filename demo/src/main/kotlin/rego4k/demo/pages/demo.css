@@ -52,6 +52,11 @@ body {
 #navigation .home .brace { stroke: var(--color-accent); }
 #navigation .home .check { stroke: var(--color-highlight-ink); }
 #navigation .outside { margin-left: auto; }
+/* The control of the theme: three buttons in one pill, as a segmented control. The pressed button has the accent. */
+#navigation .theme-choice { display: inline-flex; border: var(--line) solid var(--color-border); border-radius: var(--radius-pill); overflow: hidden; }
+#navigation .theme-choice button { font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-body); padding: var(--space-1) var(--space-2); border: 0; border-radius: 0; background: transparent; color: var(--color-muted); cursor: pointer; }
+#navigation .theme-choice button:hover { color: var(--color-text); }
+#navigation .theme-choice button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-text); }
 
 /* A page that fills the window, as the debugger: the navigation, and the content in all the height below it. */
 body.window { display: flex; flex-direction: column; height: 100vh; }

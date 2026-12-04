@@ -27,6 +27,8 @@ import kotlinx.html.unsafe
 import rego4k.debugger.components.PageFrame
 import rego4k.debugger.components.sourceStyles
 import rego4k.demo.files.DemoFiles
+import rego4k.demo.themes.themeChoice
+import rego4k.demo.themes.themeScript
 import rego4k.optins.Rego4kVolatile
 import rego4k.server.styles.Tokens
 import rego4k.server.docs.pages.DocsFrame
@@ -141,6 +143,7 @@ internal fun FlowContent.docsLink(link: DocsLink) {
 private fun HTML.demoHead(title: String, indexed: Boolean, page: HEAD.() -> Unit) = head {
     meta(charset = "utf-8")
     meta(name = "viewport", content = "width=device-width, initial-scale=1")
+    themeScript()
     if (!indexed) meta(name = "robots", content = "noindex")
     title("$title - rego4k demo")
     link(rel = "icon", type = "image/svg+xml", href = "/design-system/assets/favicon.svg")
@@ -162,7 +165,7 @@ internal const val FONTSHARE = "https://api.fontshare.com/v2/css?f[]=cabinet-gro
 
 /**
  * The navigation at the top of each page, in the look of rego4k.dev: the mark and the wordmark, the pages of the demo,
- * then the site and the code of rego4k on the right.
+ * then the site and the code of rego4k on the right, and the control of the theme (see `themeChoice`).
  */
 private fun FlowContent.navigation() {
     nav {
@@ -179,6 +182,7 @@ private fun FlowContent.navigation() {
         a("/openapi") { +"OpenAPI" }
         a("https://rego4k.dev", classes = "outside") { +"rego4k.dev" }
         a("https://github.com/rego4k/rego4k") { +"GitHub" }
+        themeChoice()
     }
 }
 

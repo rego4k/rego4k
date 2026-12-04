@@ -64,6 +64,37 @@ class BrowserTest {
     }
 
     @Test
+    fun `the control of the theme sets data-theme, keeps the choice after a reload, and System follows the system again`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        val base = "http://localhost:${server.address.port}"
+        browser.open(base, "/")
+        fun theme() = browser.text("document.documentElement.dataset.theme || 'none'")
+        fun stored() = browser.text("localStorage.getItem('rego4k-theme') || 'none'")
+        fun pressed() = browser.text("Array.from(document.querySelectorAll('[aria-pressed=true]')).map(b => b.id).join()")
+        assertEquals(listOf("none", "none", "theme-system"), listOf(theme(), stored(), pressed()))
+        browser.eval("document.getElementById('theme-dark').click()")
+        assertEquals(listOf("dark", "dark", "theme-dark"), listOf(theme(), stored(), pressed()))
+        browser.open(base, "/debugger/")
+        assertEquals(listOf("dark", "theme-dark"), listOf(theme(), pressed()))
+        browser.eval("document.getElementById('theme-light').click()")
+        assertEquals(listOf("light", "light", "theme-light"), listOf(theme(), stored(), pressed()))
+        browser.eval("document.getElementById('theme-system').click()")
+        assertEquals(listOf("none", "none", "theme-system"), listOf(theme(), stored(), pressed()))
+    }
+
+    @Test
+    fun `the coloured text of the editor, the code view and the panels follow the chosen theme`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        browser.open("http://localhost:${server.address.port}", "/debugger/")
+        val selectors = listOf(".text-editor", ".text-editor .tok-keyword", ".explorer", "#tools")
+        val colours = listOf("light", "dark").map { theme ->
+            browser.eval("document.getElementById('theme-$theme').click()")
+            selectors.map { selector -> browser.text("(e => { const s = getComputedStyle(e); return s.backgroundColor + ' ' + s.color })(document.querySelector('$selector'))") }
+        }
+        selectors.forEachIndexed { i, selector -> assertTrue(colours[0][i] != colours[1][i]) { "$selector: ${colours[0][i]}" } }
+    }
+
+    @Test
     fun `the tokens of the demo replace the default tokens of the modules, in each theme`(@TempDir storage: File) {
         val browser = Browser(storage)
         browser.open("http://localhost:${server.address.port}", "/debugger/")

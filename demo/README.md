@@ -82,6 +82,13 @@ The signed decision also links to the page of its format. All the links are in `
 needs one change in the demo. `DocsLinksTest` reads the pages of the site in `site/content/pages`, and fails if a page
 or a heading of a link does not exist.
 
+The navigation of each page has a control of the theme: **Light**, **Dark** and **System**. A choice is the attribute
+`data-theme` on `<html>`, as on rego4k.dev, and the browser keeps it in `localStorage` with the key `rego4k-theme`.
+**System** removes it, and the pages follow `prefers-color-scheme`. The script `themes/theme.js` runs in the `head`
+before the first paint. It is a file, because the Content-Security-Policy of the demo allows no inline script. The
+tokens of the site and of the server modules (`pages/tokens.css`) follow the attribute, so the editors, the code views
+and the panels change too.
+
 The footer of each page names the modules of rego4k that the demo is built from, each as a chip that links to its
 section on https://rego4k.dev/docs/modules/. The list is `DocsLinks.MODULES`. `DocsLinksTest` checks that it is the
 list of the projects in the `dependencies` of `build.gradle.kts`, so add a module to both.
