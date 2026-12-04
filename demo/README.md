@@ -319,6 +319,7 @@ client of the debugger (`/debugger/datastar.js`):
 | `GET /policies/{name}` | The page of a policy: its files, its examples and the first example. |
 | `POST /policies/{name}/examples/{example}` | Datastar: choose an example. The response replaces the element `example`. |
 | `POST /policies/{name}/files/{path}` | Datastar: show the file with the path in the code view. The response replaces the element `files`. |
+| `GET /decisions?bundle={name}&example={example}` | A redirect to the page of the decisions of the bundle and the example. Without parameters, it opens the first bundle with its first example. The link **Decisions** of the navigation and the list **Bundle** of the page of the decisions open it. |
 | `GET /policies/{name}/decisions?example={example}` | The page of the decisions, with the input of the example. The link **Ask the decision server** opens it. |
 | `POST /policies/{name}/decisions` | Datastar: the decision and the signed decision of the input in the signals, from the decision server. If the input is not JSON, the page shows the error and does not call the server. |
 | `POST /policies/{name}/decisions/examples` | Datastar: save the input as the new example with the name in the signal `newExample`. The response replaces the element `decisions`. |

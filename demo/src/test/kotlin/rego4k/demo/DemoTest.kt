@@ -90,7 +90,7 @@ class DemoTest {
         driver.findElement(By.id("example-auditor")).click()
         driver.findElement(By.id("open-debugger")).click()
         assertEquals("Debugger - rego4k demo", driver.title)
-        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "Tree shaking", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
+        assertEquals(listOf("rego4k demo", "Policies", "Decisions", "Debugger", "Tree shaking", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
         assertEquals("/design-system/assets/favicon.svg", driver.findElement(By.cssSelector("link[rel=icon]")).getAttribute("href"))
         assertEquals(1, driver.findElements(By.cssSelector("#navigation .home svg")).size)
         val files = driver.findElements(By.cssSelector("#explorer li.file")).map { it.text }
@@ -287,6 +287,22 @@ class DemoTest {
     private fun chosenBundle() = driver.findElements(By.cssSelector("#bundle-choice a.chosen")).map { it.text }
 
     @Test
+    fun `Decisions in the navigation of each page opens the decisions of the first bundle with its first example`() {
+        for (page in listOf("/", "/debugger/")) {
+            driver.get(page)
+            driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Decisions" }.click()
+            assertEquals("/policies/default/decisions", driver.currentUrl) { page }
+            assertEquals("Decisions: RBAC for an HTTP API - rego4k demo", driver.title)
+            assertEquals(listOf("default"), chosenBundle())
+            assertEquals(example("default", "alice-edits-a-report"), input())
+            assertEquals("Example: alice-edits-a-report", driver.findElement(By.cssSelector("#example-description h2")).text)
+            assertEquals("docs-decisions", driver.findElement(By.cssSelector(".docs-link")).getDomAttribute("id"))
+        }
+        driver.findElement(By.id("decide")).click()
+        assertTrue(text("signed").contains("\"entrypoint\": \"httpapi/authz/decision\"")) { text("signed") }
+    }
+
+    @Test
     fun `a click on an example copies it into the input`() {
         driver.get("/policies/kubernetes/decisions")
         assertEquals(example("kubernetes", "compliant-pod"), input())
@@ -472,7 +488,7 @@ class DemoTest {
         driver.get("/")
         driver.findElement(By.linkText("OpenAPI")).click()
         assertEquals("OpenAPI - rego4k demo", driver.title)
-        assertEquals(listOf("rego4k demo", "Policies", "Debugger", "Tree shaking", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
+        assertEquals(listOf("rego4k demo", "Policies", "Decisions", "Debugger", "Tree shaking", "OpenAPI", "rego4k.dev", "GitHub"), driver.findElements(By.cssSelector("#navigation a")).map { it.text })
         assertEquals(listOf("/openapi.json", "/debugger/openapi.json"), driver.findElements(By.cssSelector(".json a")).map { it.text })
         val operations = driver.findElements(By.cssSelector(".operations a")).map { it.text }
         assertTrue(operations.containsAll(listOf("POST /v1/data/{path}", "POST /v1/signed/data/{path}", "POST /api/format"))) { operations.toString() }
@@ -532,7 +548,7 @@ class DemoTest {
         driver.findElement(By.id("open-shaking")).click()
         assertEquals("/shaking/?bundle=orders&entrypoint=orders%2Fapproval%2Fdecision", driver.currentUrl)
         assertEquals("Tree shaking - rego4k demo", driver.title)
-        assertEquals("Tree shaking", driver.findElements(By.cssSelector("#navigation a"))[3].text)
+        assertEquals("Tree shaking", driver.findElements(By.cssSelector("#navigation a"))[4].text)
         assertEquals("orders/approval/decision", driver.findElement(By.id("entrypoints")).getAttribute("value"))
         assertEquals(listOf("strings.rego", "approval_test.rego"), driver.findElements(By.cssSelector("#explorer li.removed")).map { it.text })
         driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "approval.rego" }.click()

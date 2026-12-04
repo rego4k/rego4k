@@ -165,7 +165,7 @@ internal const val FONTSHARE = "https://api.fontshare.com/v2/css?f[]=cabinet-gro
 
 /**
  * The navigation at the top of each page, in the look of rego4k.dev: the mark and the wordmark, the pages of the demo,
- * then the site and the code of rego4k on the right, and the control of the theme (see `themeChoice`).
+ * with Decisions on the first bundle and its first example (see [DECISIONS]), then the site and the code of rego4k on the right, and the control of the theme (see `themeChoice`).
  */
 private fun FlowContent.navigation() {
     nav {
@@ -177,6 +177,7 @@ private fun FlowContent.navigation() {
             span("product") { +"demo" }
         }
         a("/") { +"Policies" }
+        a(DECISIONS) { +"Decisions" }
         a("/debugger/") { +"Debugger" }
         a("/shaking/") { +"Tree shaking" }
         a("/openapi") { +"OpenAPI" }
