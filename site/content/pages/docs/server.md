@@ -74,8 +74,10 @@ We chose [http4k](https://www.http4k.org) and [Datastar](https://data-star.dev) 
 - a small surface for **CVEs**;
 - parts that you **extend** instead of fork.
 
-`http4k-core` depends only on the Kotlin standard library and two small libraries of Fork Handles (`result4k` and
-`values4k`). The same collection gives rego4k its parser, `parser4k`. Datastar is one script of **14 KB** when
+`http4k-core` depends only on the Kotlin standard library and two small libraries of [Fork Handles](https://github.com/fork-handles/forkhandles)
+([`result4k`](https://github.com/fork-handles/forkhandles/tree/trunk/result4k) and
+[`values4k`](https://github.com/fork-handles/forkhandles/tree/trunk/values4k)). The same collection gives rego4k its
+parser, [`parser4k`](https://github.com/fork-handles/forkhandles/tree/trunk/parser4k). Datastar is one script of **14 KB** when
 compressed.
 
 Each module of the server has typed **contract routes** and an **OpenAPI** description.
