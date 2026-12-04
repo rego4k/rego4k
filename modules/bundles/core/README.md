@@ -90,7 +90,8 @@ compares the results with all the builtins and with only the listed builtins.
 deletes and adds, and its shaken text. A file that the shaken bundle does not have is removed, and each of its lines is
 deleted. The `DryRun` also has the builtins of the shaken bundle, and the numbers of the kept, deleted and added lines and
 of the kept and removed files. `Bundle.entrypoints` lists the paths of the packages and the rules of a bundle, in the
-form that `Bundle.shake` accepts.
+form that `Bundle.shake` accepts. `Bundle.keptRules` gives each rule that the shaken bundle keeps, with its rows and the
+entrypoints that reach it. Thus a tool can show why a rule stays when you shake a bundle for more than one entrypoint.
 
 ```kotlin
 val dryRun = bundle.shakeDryRun(rego, "authz/allow")

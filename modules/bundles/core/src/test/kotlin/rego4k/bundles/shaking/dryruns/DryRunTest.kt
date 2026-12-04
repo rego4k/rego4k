@@ -125,6 +125,19 @@ class DryRunTest {
     }
 
     @Test
+    fun `each kept rule has the entrypoints that reach it, and a rule that two entrypoints use has the two`() {
+        assertEquals(
+            listOf(
+                KeptRule("authz/policy.rego", 6..6, listOf("authz/allow")),
+                KeptRule("authz/policy.rego", 8..8, listOf("authz/allow")),
+                KeptRule("lib/roles.rego", 4..4, listOf("authz/allow", "lib/roles")),
+                KeptRule("lib/roles.rego", 7..7, listOf("lib/roles")),
+            ),
+            bundle.keptRules(rego, "authz/allow", "lib/roles", "authz/allow"),
+        )
+    }
+
+    @Test
     fun `an entrypoint with no rules and no data is the error of shake`() {
         val e = assertThrows<BundleException> { bundle.shakeDryRun(rego, "authz/nothing") }
         assertEquals("the bundle has no rules and no data at the entrypoint authz/nothing", e.message)
