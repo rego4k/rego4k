@@ -59,8 +59,8 @@ import rego4k.optins.Rego4kVolatile
  * not data.d[input.k]          # $local0 = input.k; not data.d[$local0]
  * ```
  *
- * In a module, OPA first changes `a == b` to the unification `a = b` (its `RewriteEquals` stage). Its compiler of queries
- * has no such stage. Thus in a rule, the refs of `not a == b` stay in the `not`, and in a query they do not:
+ * In a module, OPA first changes `a == b` to the unification `a = b` (its `RewriteEquals` stage, see [order]). Its
+ * compiler of queries has no such stage. Thus in a rule, the refs of `not a == b` stay in the `not`, and in a query they do not:
  * ```rego
  * not input.x == 1             # in a rule: not eq(input.x, 1), true if input.x is undefined
  *                              # in a query: $local0 = input.x; not equal($local0, 1), undefined if input.x is undefined
@@ -89,7 +89,7 @@ import rego4k.optins.Rego4kVolatile
         else -> dynamics(t)
     }
     if (term is Call) {
-        val equality = term.opName == "eq" || term.opName == "assign" || (pkg != null && term.opName == "equal" && term.args.size == 2)
+        val equality = term.opName == "eq" || term.opName == "assign"
         Call(term.op, term.args.map { if (equality) dynamicsIn(it) else dynamics(it) }, term.location)
     } else dynamicsIn(term)
 }

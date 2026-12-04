@@ -1,10 +1,12 @@
 package rego4k.bundles.shaking
 
 import rego4k.Rego
+import rego4k.ast.terms.Call
 import rego4k.ast.terms.Ref
 import rego4k.ast.terms.Term
 import rego4k.ast.terms.Var
 import rego4k.ast.terms.refToName
+import rego4k.ast.traversals.terms
 import rego4k.bundles.Bundle
 import rego4k.compiler.compiled.CompiledRule
 import rego4k.optins.Rego4kVolatile
@@ -15,6 +17,8 @@ import rego4k.optins.Rego4kVolatile
  * - Each builtin that a term of a kept rule names. This includes a call of the builtin, the target or the value of a
  *   `with` modifier, and an operator such as `+` (`plus`) or `in` (`internal.member_2`). The calls in a template string,
  *   in a call of `print` and in a user function are terms of a rule too.
+ * - `equal`, if a shaken module has `==`. The compiler changes `a == b` in a module to `a = b`, but it examines the
+ *   call of `equal` first.
  * - `yaml.unmarshal`, if the parser of [rego] reads a `# METADATA` block of a shaken module, or if a shaken data file is YAML.
  * - Each builtin that a builtin of the list calls (see `Builtin.calls`), for example `yaml.unmarshal` for `http.send`.
  *
@@ -30,7 +34,8 @@ import rego4k.optins.Rego4kVolatile
     val parsed = shaken.parse(rego).values
     val readsYaml = parsed.any { m -> m.annotations.isNotEmpty() || m.rules.any { it.annotations.isNotEmpty() } } ||
         shaken.dataFiles.keys.any { !it.isJson }
-    val pending = ArrayDeque(named + listOfNotNull("yaml.unmarshal".takeIf { readsYaml }))
+    val comparesEqual = parsed.any { m -> m.rules.any { r -> r.terms().any { it is Call && it.opName == "equal" } } }
+    val pending = ArrayDeque(named + listOfNotNull("yaml.unmarshal".takeIf { readsYaml }, "equal".takeIf { comparesEqual }))
     val builtins = sortedSetOf<String>()
     while (pending.isNotEmpty()) {
         val name = pending.removeFirst()

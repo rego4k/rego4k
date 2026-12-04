@@ -386,3 +386,34 @@ cases:
   query: "[1, data.p.r] = [2, x]"
   want_error_code: eval_conflict_error
   want_error: "rule data.p.r produced conflicting values:\n  \"a\" at test-0.rego:3\n  \"b\" at test-0.rego:5"
+# In a module, OPA changes `a == b` to `a = b`. Then it evaluates the refs of a composite operand first, and a conflict
+# of such a rule occurs even when the other operand is undefined. A query keeps `==`, and evaluates the operands in order.
+- note: "conflicts/a ref in a composite operand of == in a rule is evaluated first"
+  modules:
+  - |
+    package p
+
+    r0 := 1
+
+    r0 := 2 if input.x
+
+    r2 := [3] if input.y
+
+    r1 if { r2 == [r0] }
+  input: {"x": true}
+  query: "x := data.p.r1"
+  want_error_code: eval_conflict_error
+  want_error: "rule data.p.r0 produced conflicting values"
+- note: "conflicts/a ref in a composite operand of == in a query is evaluated in order"
+  modules:
+  - |
+    package p
+
+    r0 := 1
+
+    r0 := 2 if input.x
+
+    r2 := [3] if input.y
+  input: {"x": true}
+  query: "data.p.r2 == [data.p.r0]"
+  want_result: []
