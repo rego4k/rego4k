@@ -6,6 +6,7 @@ import kotlinx.html.HTML
 import kotlinx.html.MAIN
 import kotlinx.html.a
 import kotlinx.html.body
+import kotlinx.html.div
 import kotlinx.html.head
 import kotlinx.html.html
 import kotlinx.html.id
@@ -30,13 +31,14 @@ import rego4k.server.docs.pages.DocsFrame
 // navigation (see PAGE_FRAME), and so has the page of the OpenAPI descriptions (see DOCS_FRAME).
 
 /**
- * A page of the demo with the [title], the [classes] of its `body` and the [content]. The page has the Datastar client
+ * A page of the demo with the [title], the [classes] of its `body`, the [docs] of the page on rego4k.dev below the
+ * navigation, and the [content]. The page has the Datastar client
  * and the colours of the editors of the debugger, and the styles of its sources (`sourceStyles`): the colours, the
  * coloured text, the explorer, the code view, the editors and the IDE layout. A page of text has the class `page`. A
  * page that fills the window, as the debugger, has the class `window` (see `demo.css`).
  */
 @OptIn(Rego4kVolatile::class)
-internal fun document(title: String, classes: String, content: MAIN.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
+internal fun document(title: String, classes: String, docs: List<DocsLink>, content: MAIN.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
     lang = "en"
     demoHead(title) {
         sourceStyles()
@@ -45,16 +47,27 @@ internal fun document(title: String, classes: String, content: MAIN.() -> Unit):
     }
     body(classes = classes) {
         navigation()
+        docsLinks(docs)
         main { content() }
     }
 }
 
-/** The frame of the pages of the components, for example the debugger: the navigation of the demo above the page. */
+/**
+ * The frame of the pages of the components, for example the debugger: the navigation of the demo above the page, and the
+ * links to the docs of the page, by its title.
+ */
 val PAGE_FRAME = PageFrame { page ->
     lang = "en"
     demoHead(page.title) { page.head(this) }
     body(classes = "window") {
         navigation()
+        docsLinks(
+            when (page.title) {
+                "Debugger" -> listOf(DocsLinks.DEBUGGER, DocsLinks.EDITOR)
+                "Tree shaking" -> listOf(DocsLinks.SHAKING)
+                else -> emptyList()
+            },
+        )
         main { page.content(this) }
     }
 }
@@ -65,7 +78,24 @@ val DOCS_FRAME = DocsFrame { docs ->
     demoHead("OpenAPI") { docs.head(this) }
     body {
         navigation()
+        docsLinks(listOf(DocsLinks.OPENAPI))
         main { docs.content(this) }
+    }
+}
+
+/** The [links] of a page to the docs on rego4k.dev, in a line below the navigation. No links give no line. */
+internal fun FlowContent.docsLinks(links: List<DocsLink>) {
+    if (links.isEmpty()) return
+    div("docs-links") {
+        for (link in links) docsLink(link)
+    }
+}
+
+/** The [link] to a page of the docs, with an arrow before its label. */
+internal fun FlowContent.docsLink(link: DocsLink) {
+    a(link.href, classes = "docs-link") {
+        id = link.id
+        +"→ ${link.label}"
     }
 }
 

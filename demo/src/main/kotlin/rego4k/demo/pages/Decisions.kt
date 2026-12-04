@@ -74,6 +74,8 @@ internal fun FlowContent.decision(input: EditorText, calls: List<Decisions.Call>
         }
         for (call in calls) {
             h2 { +call.title }
+            // The signed decision links to the page of its format.
+            if (call.id == "signed") p("docs") { docsLink(DocsLinks.SIGNED_DECISION) }
             p {
                 code { +"POST ${call.path}" }
                 +" "

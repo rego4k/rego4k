@@ -32,7 +32,7 @@ import rego4k.optins.Rego4kVolatile
  * The page with the list of the [policies] and the [errors] of the bundles that the demo cannot read. A click on a
  * policy opens its page. If the directory is [writable], the page can make a new bundle.
  */
-internal fun policyList(policies: List<DemoPolicy>, errors: List<String>, writable: Boolean): String = document("Policies", "page") {
+internal fun policyList(policies: List<DemoPolicy>, errors: List<String>, writable: Boolean): String = document("Policies", "page", listOf(DocsLinks.POLICIES)) {
     h1 { +"Policies" }
     p {
         +"The demo server hosts these bundles. Each bundle has example inputs. Open a policy to see its files, "
@@ -83,7 +83,7 @@ internal fun FlowContent.bundles(policies: List<DemoPolicy>, errors: List<String
 internal const val NEW_BUNDLE = "newBundle"
 
 /** The page of the [policy], with the [example] chosen, or null if the policy has no examples. */
-internal fun policyPage(policy: DemoPolicy, example: SourceFile?): String = document(policy.metadata.title, "page") {
+internal fun policyPage(policy: DemoPolicy, example: SourceFile?): String = document(policy.metadata.title, "page", listOf(DocsLinks.POLICY)) {
     h1 {
         id = "title"
         +policy.metadata.title

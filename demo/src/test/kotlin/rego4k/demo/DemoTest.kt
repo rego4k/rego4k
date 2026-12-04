@@ -247,6 +247,32 @@ class DemoTest {
     }
 
     @Test
+    fun `each screen links to its docs on rego4k_dev`() {
+        fun links() = driver.findElements(By.cssSelector(".docs-link")).map { it.getDomAttribute("id") + " " + it.getDomAttribute("href") }
+        driver.get("/")
+        assertEquals(listOf("docs-policies https://rego4k.dev/docs/server/"), links())
+        driver.findElement(By.linkText("RBAC for an HTTP API")).click()
+        assertEquals(listOf("docs-policy https://rego4k.dev/docs/bundles/"), links())
+        driver.findElement(By.id("example-carol-deletes-a-user")).click()
+        driver.findElement(By.id("decide")).click()
+        assertEquals(listOf("docs-decisions https://rego4k.dev/docs/server/#the-hosted-bundles"), links())
+        driver.findElement(By.id("decide")).click()
+        assertEquals(
+            listOf("docs-decisions https://rego4k.dev/docs/server/#the-hosted-bundles", "docs-signed-decision https://rego4k.dev/decision/v1/"),
+            links(),
+        )
+        driver.findElement(By.id("open-debugger")).click()
+        val debugger = listOf("docs-debugger https://rego4k.dev/docs/debugger/", "docs-editor https://rego4k.dev/guides/debugger/#step-through-a-policy")
+        assertEquals(debugger, links())
+        driver.findElement(By.id("start")).click()
+        assertEquals(debugger, links())
+        driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Tree shaking" }.click()
+        assertEquals(listOf("docs-shaking https://rego4k.dev/docs/bundles/#tree-shaking"), links())
+        driver.findElement(By.linkText("OpenAPI")).click()
+        assertEquals(listOf("docs-openapi https://rego4k.dev/docs/server/#the-modules"), links())
+    }
+
+    @Test
     fun `the navigation opens the OpenAPI descriptions of the server and of the debugger`() {
         driver.get("/")
         driver.findElement(By.linkText("OpenAPI")).click()

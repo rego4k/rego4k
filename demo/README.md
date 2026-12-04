@@ -57,6 +57,11 @@ demo. `./gradlew :demo:run` and the tests set the property. To start `main` from
 `-Drego4k.demo.files=<path>`. If the arguments give no port, the demo uses the environment variable `PORT`, and then
 8181.
 
+Each screen links to its docs on rego4k.dev, in a line below the navigation, for example "→ How the debugger works".
+The signed decision also links to the page of its format. All the links are in `DocsLinks`, so a change of the site
+needs one change in the demo. `DocsLinksTest` reads the pages of the site in `site/content/pages`, and fails if a page
+or a heading of a link does not exist.
+
 ## The distribution
 
 `./gradlew :demo:installDist` writes the demo to `build/install/rego4k-demo`. The directory `files` holds the

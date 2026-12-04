@@ -37,7 +37,7 @@ import rego4k.optins.Rego4kVolatile
  * The page of the decisions of the [policy] with the [input]. The element `main` holds the signal `input`, around the
  * element `decisions` that the actions patch.
  */
-internal fun decisionPage(policy: DemoPolicy, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions") {
+internal fun decisionPage(policy: DemoPolicy, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions", listOf(DocsLinks.DECISIONS)) {
     attributes["data-signals"] = inputSignal(input.text)
     decisions(policy, input, emptyList(), null)
 }
