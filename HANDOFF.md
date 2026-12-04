@@ -582,7 +582,7 @@ The modules are:
     `build` call the capabilities of `Toolchain.embedded`. `eval` calls `Rego`, because it prints the value of each
     expression of the query (`QueryResult.expressions`). `fmt -d` uses `org.bitbucket.cowwoc:diff-match-patch`, the Java
     port of the diff of OPA's go-diff.
-  - `ComparisonWithOpaTest` of `cli/opa` runs the 205 lines of `commands.txt` with `opa` and with the commands in a new
+  - `ComparisonWithOpaTest` of `cli/opa` runs the 216 lines of `commands.txt` with `opa` and with the commands in a new
     JVM, each in a copy of `files/`, and compares the exit codes, the outputs and the written files. A line with `!` is
     a known difference. It takes about 15 s.
   - `cli/full` (`rego4k-cli-full`): `main` with the commands of each module and OPA's builtins. `./gradlew :cli-full:cli`

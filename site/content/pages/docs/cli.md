@@ -2,7 +2,7 @@
 
 `rego4k` is a command line with the commands of `opa` that rego4k shares with OPA, with OPA's flags, output and exit
 codes, and the commands of rego4k: signed decisions, tree shaking and the decision server. A test of
-`rego4k-cli-opa` runs 205 command lines through `opa` and `rego4k`, and compares them.
+`rego4k-cli-opa` runs 216 command lines through `opa` and `rego4k`, and compares them.
 
 ## Run it
 
