@@ -5,9 +5,13 @@
 
 Kotlin-native Rego, running in your process.
 
-A JVM application runs OPA as a sidecar, a server or a WebAssembly build. rego4k is a Kotlin library that evaluates
+A JVM application runs [OPA](https://www.openpolicyagent.org) as a sidecar, a server or a WebAssembly build. rego4k is a Kotlin library that evaluates
 [Rego](https://www.openpolicyagent.org/docs/latest/policy-language/) (v1 syntax) in the JVM process of the
 application, with the same results as OPA. It passes all 2538 cases of OPA's v1 conformance suite (OPA v1.23.0).
+
+rego4k is a set of modules that you choose from: the engine, the builtins, the bundles, the servers, the debugger, the
+command line and the JUnit runner. Each component is an interface, so you can replace or decorate it. The tables of
+modules in [Modules](#modules) list the parts.
 
 The website https://rego4k.dev has the guides and the reference. The demo is https://demo.rego4k.dev.
 
@@ -45,7 +49,7 @@ gives one solution.
 - [http4k and Datastar integrations](https://rego4k.dev/guides/server/): OPA's REST API, signed decisions, the
   debugger and the API docs as http4k modules, and `http.send` on an http4k `HttpHandler`.
 
-[Why rego4k](https://rego4k.dev/why/) also tells about the Rego tests in JUnit, the command line `rego4k` with the
+[Why rego4k](https://rego4k.dev/why/) also describes the Rego tests in JUnit, the command line `rego4k` with the
 commands of `opa`, and why a deep policy does not overflow the stack.
 
 ## Get started

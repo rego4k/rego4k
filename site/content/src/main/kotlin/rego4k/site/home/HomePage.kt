@@ -2,6 +2,7 @@ package rego4k.site.home
 
 import kotlinx.html.ARTICLE
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrInteractiveOrPhrasingContent
 import kotlinx.html.H3
 import kotlinx.html.HtmlBlockTag
 import kotlinx.html.ThScope
@@ -39,6 +40,7 @@ import rego4k.site.codeblocks.CodeBlock
 import rego4k.site.examples.Examples
 import rego4k.site.layouts.Layout
 import rego4k.site.markdown.Markdown
+import rego4k.site.pages.Contents
 import java.io.File
 
 /**
@@ -67,7 +69,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
 
     fun html(): String = Layout.document(
         "rego4k: Rego in the JVM",
-        "rego4k is a Kotlin library that evaluates Rego in your JVM process, with the same results as OPA.",
+        "rego4k is Kotlin-native Rego as a hackable toolkit: the engine, the builtins, the bundles, the servers and the debugger are separate modules and interfaces, with the same results as OPA.",
     ) {
         main {
             hero()
@@ -82,11 +84,10 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         div {
             h1 {
                 id = "hero-title"
-                +"Kotlin-native Rego, "
-                mark { +"running in your process" }
-                +"."
+                +"Kotlin-native Rego as a "
+                mark { +"hackable toolkit" }
             }
-            p("lede") { +"A JVM application runs OPA as a sidecar, a server or a WebAssembly build. rego4k is a Kotlin library that evaluates Rego with the same results as OPA. It also adds helpful new capabilities beyond what is possible with OPA." }
+            p("lede") { +"A JVM application runs "; a(Layout.OPA) { +"OPA" }; +" as a sidecar, a server, or a WebAssembly build that requires "; a("https://www.graalvm.org/webassembly/") { +"GraalWasm" }; +". rego4k is a "; strong { +"Kotlin library" }; +" that evaluates Rego in your process, with the "; strong { +"same results as OPA" }; +". It also adds helpful new capabilities beyond what is possible with OPA." }
             div("actions") {
                 a("#start", classes = "btn btn-primary") { +"Add rego4k to your application" }
                 a(Layout.DEMO, classes = "btn btn-secondary") { +"Debug a policy in the demo" }
@@ -106,12 +107,12 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         id = "tour"
         attributes["aria-labelledby"] = "tour-title"
         div("tour-head") {
-            h2 { id = "tour-title"; +"What changes when the engine is in your process" }
+            h2 { id = "tour-title"; +"What changes when the engine is JVM-native?" }
             p("muted") { +"Each band starts from a situation that a JVM team has with OPA today, and shows a real example from the repository." }
         }
-        band("debugger", "band band-wide", { +"A step-through debugger: Datastar routes for your web app, or a server of its own" }, wide = true) {
+        band("debugger", "band band-wide", { +"A step-through debugger you can host in your JVM/Datastar app" }, wide = true) {
             figure("screenshot band-example") {
-                img(src = "/images/debugger.png", alt = "The debugger of the demo paused at a breakpoint on line 12 of approval.rego, not money.within_limit(...), for an order of 2500 over the limit. The code view marks the line, and the Input panel marks the part of the input that the line reads.") {
+                for (scheme in listOf("light", "dark")) img(src = "/images/debugger-$scheme.png", alt = DEBUGGER_ALT, classes = scheme) {
                     width = "1400"
                     height = "900"
                 }
@@ -164,10 +165,10 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
             +"Signed "; a("https://in-toto.io") { +"in-toto" }; +" statements for "; a("https://slsa.dev") { +"SLSA" }; +", for each decision"
         }) {
             ol("steps band-example") {
-                li { span { +"The query gives its output and the provided values that it read." } }
-                li { span { +"The signer adds the hashes of the policy, the input and the data." } }
-                li { span { +"The in-toto statement goes into a DSSE envelope, signed with your key, with its certificate chain in "; code { +"x5c" }; +"." } }
-                li { span { +"A receiver verifies it with only the certificate of the authority, or with cosign." } }
+                li { span { +"The "; strong { +"query" }; +" gives its "; strong { +"output" }; +" and the "; strong { +"provided" }; +" values that it read." } }
+                li { span { +"The "; strong { +"signer" }; +" adds the "; strong { +"hashes" }; +" of the policy, the input and the data." } }
+                li { span { +"The in-toto "; strong { +"statement" }; +" goes into a DSSE "; strong { +"envelope" }; +", signed with your key, with its certificate chain in "; code { +"x5c" }; +"." } }
+                li { span { +"A "; strong { +"receiver" }; +" verifies it with only the certificate of the authority, or with cosign." } }
             }
         }
         band("parts", "band band-split flip", { +"Hackable, composable, pluggable" }) {
@@ -243,9 +244,9 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         div("muted") { unsafe { +markdown.html(prose.resolve("release.md").readText()) } }
         div("start-grid") {
             ol("paths") {
-                path("Use the library in an existing application", listOf("rego4k-core", "rego4k-builtins-stdlib-pure"), "/guides/library/", "Read the guide for the library", primary = true) {
+                path("Use the library in an existing application", listOf("rego4k-core", "rego4k-builtins-stdlib-pure"), "/guides/library/", "Read the guide for the library") {
                     +"If your service is currently calling an OPA sidecar, evaluate the same policies in its process. Use "
-                    code { +"rego4k-http4k-json" }
+                    chip("rego4k-http4k-json")
                     +" to convert JSON from a request, using any popular JSON library."
                 }
                 path("Build a custom decision server", listOf("rego4k-server-core", "rego4k-server-policies"), "/guides/server/", "Read the guide for the server") {
@@ -267,14 +268,20 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         }
     }
 
-    private fun kotlinx.html.OL.path(title: String, modules: List<String>, href: String, link: String, primary: Boolean = false, text: kotlinx.html.P.() -> Unit) = li {
+    private fun kotlinx.html.OL.path(title: String, modules: List<String>, href: String, link: String, text: kotlinx.html.P.() -> Unit) = li {
         h3 { +title }
         p { text() }
-        if (modules.isNotEmpty()) ul("tags") { for (module in modules) li("tag") { +module } }
-        a(href, classes = if (primary) "btn btn-primary" else "btn btn-ghost") { +link }
+        if (modules.isNotEmpty()) ul("chips") { for (module in modules) li { chip(module) } }
+        a(href, classes = "cta-link") { span { attributes["aria-hidden"] = "true"; +"→" }; +link }
     }
 
+    /** The name of the module [artifactId] as a chip: a link to its section of the docs. */
+    private fun FlowOrInteractiveOrPhrasingContent.chip(artifactId: String) = a(Contents.module(artifactId), classes = "chip") { +artifactId }
+
     private companion object {
+        /** The text of the screenshot of the debugger, in the light and in the dark theme. */
+        const val DEBUGGER_ALT = "The debugger of the demo paused at a breakpoint on line 12 of approval.rego, not money.within_limit(...), for an order of 2500 over the limit. The code view marks the line, and the Input panel marks the part of the input that the line reads."
+
         /** The stops of the tour: the id of each band, and its name in the tour index. */
         val stops = listOf(
             "debugger" to "A step-through debugger for your web app",
