@@ -355,7 +355,10 @@ import rego4k.optins.Rego4kVolatile
     /** The name of a function, for example `object.get` or `data.a.f`. */
     private fun namesFunction(t: Term) = t is Ref && t.head is Var && t.path.all { it is Scalar && it.value is Str } && arity(refToName(t)) != null
 
-    /** OPA's `requiresEval`: the term has a ref or a closure. */
+    /**
+     * OPA's `requiresEval`: the term has a ref or a closure. A var `input` or `data` is a ref in OPA. For example, OPA
+     * moves the `with` value `{input: y}` into the expression `__local0__ = {input: y}`, and then `y` has any type.
+     */
     private val requiresEval = DeepRecursiveFunction<Term, Boolean> { t ->
         when (t) {
             is Ref, is ArrayCompr, is SetCompr, is ObjectCompr -> true
@@ -363,7 +366,8 @@ import rego4k.optins.Rego4kVolatile
             is SetTerm -> t.items.any { callRecursive(it) }
             is ObjectTerm -> t.entries.any { callRecursive(it.first) || callRecursive(it.second) }
             is Call -> t.args.any { callRecursive(it) }
-            is Var, is Scalar, is TemplateString -> false
+            is Var -> t.name in UnsafeVars.RESERVED
+            is Scalar, is TemplateString -> false
         }
     }
 }

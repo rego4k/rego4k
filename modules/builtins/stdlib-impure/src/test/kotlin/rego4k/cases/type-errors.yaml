@@ -512,3 +512,22 @@ cases:
   query: "x := 1"
   want_error_code: rego_type_error
   want_error: "time.format: invalid argument(s)"
+# In OPA, the var `input` or `data` is a ref. Thus OPA moves a `with` value that has it into an expression before the
+# type check, and the vars of the value get any type there.
+- note: "typeerrors/a with value with input gives its vars any type"
+  modules:
+  - |
+    package p
+
+    g(y) := y if { "p" != crypto.sha256(y) with input.a as {input: y}; some z, k in y }
+  query: "x := 1"
+  want_result: [{"x": 1}]
+- note: "typeerrors/a with value without a ref does not give its vars a type"
+  modules:
+  - |
+    package p
+
+    c(y) := y if { "p" != crypto.sha256(y) with input.a as {"a": y}; some z, k in y }
+  query: "x := 1"
+  want_error_code: rego_type_error
+  want_error: "undefined ref: y[z]"
