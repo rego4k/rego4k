@@ -1775,3 +1775,23 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
    and fix rego4k if the case fails. Give each case the number of the issue in its note. This item reads thousands of
    issues, so it costs many tokens: do it last, and in batches (for example by label, or 200 issues at a time), with a
    record of the last issue that a batch read.
+
+10. **Lazy input and data, with a record of the reads.** The specification is "Lazy input and data, with a record of
+    the reads" in `site/content/pages/project.md`. A spike on 2026-12-04 tested it. Its patch is
+    `/workspace/.scratch/lazy-input-spike.patch` (a lazy `Obj`, a resolver, a record, and the tests `LazySpikeTest`,
+    `LazyDebugTest` and `LazyCostTest`). The patch does not pass `check`: it has no KDoc for the owner's API, and the
+    names are the names of the spike. The owner must answer the open questions of the specification first. Do the
+    work in these steps, and commit after each step:
+    1. Move `CanonicalJson` from `rego4k-signing-utils` to `rego4k.encodings` in core.
+    2. Add `deferred` to `Value` as a field, and compute it in the loop of the hash of `Obj`, `Arr` and `SetV`. Make
+       `Obj` open. Run `benchGate` before and after, and compare the ratios.
+    3. Add the package `rego4k.sources`: `Source`, `Node`, `Read`, `Aspect`, `ReadRecorder`, `ReadRecord` and the lazy
+       `Obj` and `Arr`. Add the identity key of a lazy arg to the cache of functions.
+    4. Add a lazy mode to `OpaConformanceTest`, with the check of the spike: an input and data that keep only the parts
+       that the record names give the same outcome. Add a test that calls each public member of `Obj` on a lazy object.
+    5. Add `evalRecorded` to `Prepared`, and close the record after the output.
+    6. Add the builders: `ObjectSource` for Kotlin objects, `Sources.obj` for raw values, and `JsonSources` in
+       `rego4k-http4k-json` for any http4k `Json<NODE>`.
+    7. Add `DirtyCheck` with the two phases, and tests with a source that changes.
+    8. Add `reads` to a signed decision (`decision/v2`), with the verifier and `reproduce-decision` for a partial input.
+    9. Add the highlight of the reads to the debugger and the demo, with a test in `DatastarWebDriver`.
