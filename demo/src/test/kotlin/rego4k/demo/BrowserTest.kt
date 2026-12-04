@@ -122,6 +122,12 @@ class BrowserTest {
                     browser.click("step_into", "document.getElementById('status').textContent !== window.testStatus")
                 }
             },
+            "tests" to { browser, base ->
+                browser.open(base, "/policies/default")
+                browser.open(base, browser.text("document.getElementById('open-debugger').getAttribute('href')"))
+                browser.click("tool-test", "document.getElementById('tests') !== null")
+                browser.eval("document.getElementById('tools').scrollIntoView()")
+            },
             "shaking" to { browser, base -> browser.open(base, "/shaking/?bundle=orders&entrypoint=orders%2Fapproval%2Fdecision") },
             "openapi" to { browser, base -> browser.load("$base/openapi") },
         )

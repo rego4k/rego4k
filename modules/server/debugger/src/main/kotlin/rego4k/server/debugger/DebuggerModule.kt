@@ -2,6 +2,8 @@ package rego4k.server.debugger
 
 import rego4k.debugger.signals.EditorLimits
 import org.http4k.core.Filter
+import rego4k.debugger.tools.DebuggerTool
+import rego4k.debugger.tools.opa.OPA_TOOLS
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.PageFrame
 import rego4k.debugger.server.Debugger
@@ -25,7 +27,8 @@ object DebuggerModule {
     /**
      * The module with the debugger of the [bundles] below the [path], in the [frame]. The [catalog] gives the bundles
      * that the page opens. An application can give its own, for example a `WritableCatalog` of the files of the
-     * bundles, so that the page saves them. The [limits] limit the files of the page (see [EditorLimits]).
+     * bundles, so that the page saves them. The [limits] limit the files of the page (see [EditorLimits]). The [tools] are the tools of the page,
+     * for example the tests (see `DebuggerTool`). Give another list to leave out a tool or to add one.
      */
     fun module(
         bundles: HostedBundles,
@@ -33,8 +36,9 @@ object DebuggerModule {
         frame: PageFrame = PageFrame.DEFAULT,
         catalog: BundleCatalog = ServerCatalog(bundles),
         limits: EditorLimits = EditorLimits.NONE,
+        tools: List<DebuggerTool> = OPA_TOOLS,
     ): ServerModule {
-        val mount = Mount(path, Debugger(bundles.rego, catalog = catalog, frame = frame, limits = limits))
+        val mount = Mount(path, Debugger(bundles.rego, catalog = catalog, frame = frame, limits = limits, tools = tools))
         return ServerModule("debugger", emptyList(), Filter { next -> { request -> if (mount.contains(request)) mount(request) else next(request) } })
     }
 }

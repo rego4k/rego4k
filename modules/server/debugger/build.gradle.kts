@@ -54,6 +54,7 @@ dependencies {
     implementation(libs.commonmark)
     implementation(project(":builtins-stdlib"))
     implementation(project(":builtins-re2"))
+    api(project(":testing-core"))
 
     testImplementation(project(":builtins-http4k-send"))
     testImplementation(project(":server-policies"))

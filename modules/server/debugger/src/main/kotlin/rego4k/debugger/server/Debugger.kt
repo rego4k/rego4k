@@ -38,6 +38,8 @@ import rego4k.debugger.replays.Breakpoint
 import rego4k.debugger.signals.EditorLimits
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.writeSignals
+import rego4k.debugger.tools.DebuggerTool
+import rego4k.debugger.tools.opa.OPA_TOOLS
 import rego4k.optins.Rego4kVolatile
 
 /**
@@ -67,6 +69,7 @@ import rego4k.optins.Rego4kVolatile
  * - `POST /api/save`: write the files that the user changed to the [catalog], if it is a `WritableCatalog`.
  * - `POST /api/texts/{field}`: the parse errors of the text of an editor, after a change of the text. The response
  *   patches only the errors, and not the signals, so that it cannot change the text of the editor.
+ * - `POST /api/tools/{name}`: run a tool of the debugger, for example `api/tools/test` (see [DebuggerTool]).
  * - `GET /openapi.json`: the OpenAPI description of the actions.
  *
  * The [rego] compiles the modules at each action. Give it a `RegoCache`, so that it compiles the same modules only one
@@ -75,6 +78,8 @@ import rego4k.optins.Rego4kVolatile
  * The [frame] writes the document around the debugger, for example the navigation of a host application (see
  * [PageFrame]). If the signals of an action have more than the [limits], the action does nothing, and the page shows why
  * (see [EditorLimits]).
+ * The [tools] run on the files, the query and the input, for example the tests (see [DebuggerTool]). By
+ * default, they are the tools of OPA's command line ([OPA_TOOLS]). Give another list to leave out a tool or to add one.
  */
 class Debugger(
     rego: Rego,
@@ -82,9 +87,10 @@ class Debugger(
     catalog: BundleCatalog? = null,
     frame: PageFrame = PageFrame.DEFAULT,
     private val limits: EditorLimits = EditorLimits.NONE,
+    private val tools: List<DebuggerTool> = OPA_TOOLS,
 ) : HttpHandler {
     private val requests = Requests(rego, catalog)
-    private val pages = Pages(components, Colours(rego), catalog, frame)
+    private val pages = Pages(components, Colours(rego), catalog, frame, tools)
 
     private val actions = contract {
         renderer = OpenApi3(
@@ -142,6 +148,10 @@ class Debugger(
             summary = "Show a step of the replay, for example the step of a line of the trace"
             example()
         } bindContract POST to { step -> { request -> act(request) { requests.step(it, step) } } }
+        routes += Action.TOOLS / tool meta {
+            summary = "Run a tool of the debugger on the files, the query and the input, for example the tests"
+            example()
+        } bindContract POST to { name -> { request -> act(request) { requests.tool(it, tool(name)) } } }
         routes += Action.BUNDLES / bundle meta {
             summary = "Open a bundle of the catalog: its files, the package of its first module as the query, and its first example input"
             example()
@@ -178,6 +188,9 @@ class Debugger(
     )
 
     override fun invoke(request: Request) = routes(request)
+
+    /** The tool with the [name]. If there is no such tool, the lens fails, and the response has the status 400. */
+    private fun tool(name: String): DebuggerTool = tools.firstOrNull { it.name == name } ?: throw IllegalArgumentException("no tool $name")
 
     /**
      * The page with the [signals], for example from [Signals.of]. An application gives it at the path of the debugger,

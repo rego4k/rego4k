@@ -55,3 +55,35 @@ class BreakpointRow(val file: String, val row: Int, val focus: Action?, val remo
  * closed), and the sections [variables], [callStack] and [breakpoints] of a replay.
  */
 class LayoutToggles(val explorer: Toggle, val bundles: Toggle, val variables: Toggle, val callStack: Toggle, val breakpoints: Toggle)
+
+/**
+ * The output of a tool of the debugger (`rego4k.debugger.tools.DebuggerTool`): the [label] of the tool, a [summary] in one line, red if the tool [failed], and the
+ * output itself:
+ * - [text]: a text in a code view, for example the AST of a module. If [json], the code view colours it as JSON.
+ * - [tests]: the result of each test, for the tool that runs the tests.
+ */
+class ToolOutput(
+    val label: String,
+    val summary: String,
+    val failed: Boolean,
+    val text: String = "",
+    val json: Boolean = false,
+    val tests: List<TestRow> = emptyList(),
+)
+
+/**
+ * The result of one test: its [name] (the package and the rule, for example `data.authz_test.test_allow`), its
+ * [location] as `file:row`, its [outcome] as `opa test` writes it (`PASS`, `FAIL`, `ERROR` or `SKIPPED`), and its
+ * [message]: the error of a test that has one, and the output of `print`.
+ */
+class TestRow(val name: String, val location: String, val outcome: String, val message: String)
+
+/**
+ * The panel of the tools below the editors: a button for each tool, and the [output] of the last tool, or null if no
+ * tool ran in the last request. The [text] is the text of the output in spans, with the colours of JSON if the text is
+ * JSON.
+ */
+class ToolsPanel(val buttons: List<ToolButton>, val output: ToolOutput?, val text: List<Span>)
+
+/** The button of a tool: its [id] `tool-<name>`, its [label], its [title], and the [action] that runs the tool. */
+class ToolButton(val id: String, val label: String, val title: String, val action: Action)

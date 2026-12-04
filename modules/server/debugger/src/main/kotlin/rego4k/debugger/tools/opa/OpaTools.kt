@@ -1,0 +1,10 @@
+package rego4k.debugger.tools.opa
+
+import rego4k.debugger.tools.DebuggerTool
+
+/**
+ * The tools of the debugger by default. Each tool does what a command of OPA's command line does with the files of the
+ * page: `opa test`.
+ */
+val OPA_TOOLS: List<DebuggerTool> = listOf(Tests())
+

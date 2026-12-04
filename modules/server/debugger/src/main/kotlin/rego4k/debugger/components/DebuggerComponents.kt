@@ -15,6 +15,7 @@ import rego4k.debugger.models.Messages
 import rego4k.debugger.models.StepPanel
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
+import rego4k.debugger.models.ToolsPanel
 
 /**
  * The HTML of each part of the page of the debugger, as kotlinx.html builders. Each part gets a typed model of its
@@ -106,4 +107,7 @@ interface DebuggerComponents {
 
     /** The breakpoints, each with its file and row, and a way to remove it. */
     fun FlowContent.breakpoints(breakpoints: Breakpoints)
+
+    /** The buttons of the tools of the debugger, and the output of the last tool (see `rego4k.debugger.tools`). */
+    fun FlowContent.tools(tools: ToolsPanel)
 }

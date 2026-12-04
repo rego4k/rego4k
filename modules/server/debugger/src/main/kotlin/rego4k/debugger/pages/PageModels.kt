@@ -5,6 +5,8 @@ import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.catalogs.WritableCatalog
 import rego4k.debugger.catalogs.canSave
 import rego4k.debugger.colours.Colours
+import rego4k.debugger.colours.jsonSpans
+import rego4k.debugger.models.Span
 import rego4k.debugger.models.Action
 import rego4k.debugger.inputs.descriptionHtml
 import rego4k.debugger.inputs.exampleInputs
@@ -46,12 +48,15 @@ import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 import rego4k.optins.Rego4kVolatile
+import rego4k.debugger.tools.DebuggerTool
+import rego4k.debugger.models.ToolButton
+import rego4k.debugger.models.ToolsPanel
 
 /**
  * The models of the parts of the page in the [state], with the [colours] of the editors, and the bundles of the
- * [catalog] if the debugger has one.
+ * [catalog] if the debugger has one, and a button for each of the [tools].
  */
-@Rego4kVolatile fun pageModel(state: PageState, colours: Colours, catalog: BundleCatalog?): PageModel {
+@Rego4kVolatile fun pageModel(state: PageState, colours: Colours, catalog: BundleCatalog?, tools: List<DebuggerTool>): PageModel {
     val replayed = state.replayed
     val snapshot = replayed?.snapshot
     val read = snapshot?.read
@@ -107,6 +112,11 @@ import rego4k.optins.Rego4kVolatile
             },
         ),
         toggles = layout,
+        tools = ToolsPanel(
+            tools.map { ToolButton("tool-${it.name}", it.label, it.title, Action.tool(it.name)) },
+            state.tool,
+            state.tool?.let { if (it.json) jsonSpans(it.text) else listOf(Span(it.text, null, null)) }.orEmpty().filter { it.text.isNotEmpty() },
+        ),
         open = toggles.states,
     )
 }

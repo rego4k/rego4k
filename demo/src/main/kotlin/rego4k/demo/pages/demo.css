@@ -43,7 +43,7 @@ body {
 /* Code is on the green block of the design system, as on rego4k.dev: the code view, the editors and each `pre` of the
    pages. The keywords and the strings have the colours of the site. DESIGN.md gives the contrast of each colour on
    the block and on the current line (`--color-block-line`). */
-.code, .text-editor, .page pre, .decisions #decision pre, .api-docs pre {
+.code, .text-editor, .tool-text, .page pre, .decisions #decision pre, .api-docs pre {
   --panel: var(--color-block);
   --text: var(--color-block-text);
   --muted: var(--color-block-muted);

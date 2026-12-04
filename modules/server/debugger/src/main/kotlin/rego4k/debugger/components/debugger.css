@@ -97,6 +97,26 @@ html, body { height: 100%; }
 
 .part { display: contents; }
 
+/* The tools below the editors: a bar of buttons, then the output of the last tool. A text output is a code view that
+   scrolls in its own box. Each test is a row with its outcome, its name and its location, and its message below. */
+.tools { border-top: 1px solid var(--border); padding-top: 8px; }
+.tool-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tool-bar .label { color: var(--muted); font-size: 13px; margin-right: 4px; }
+:where(#debugger) .tool-bar button { padding: 1px 10px; font-size: 12px; }
+.tool-summary { margin: 8px 0 4px; font-size: 13px; }
+.tool-summary.error { color: var(--error); }
+.tool-summary .tool-name { font-weight: 600; margin-right: 4px; }
+.tool-text { font-family: var(--mono); font-size: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 0; max-height: 360px; overflow: auto; }
+.tests { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.tests .test { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; padding: 2px 8px 2px 0; border-bottom: 1px solid var(--border); }
+.tests .outcome { font: 600 11px var(--mono); min-width: 4.5em; }
+.tests .pass .outcome { color: var(--accent); }
+.tests .fail .outcome, .tests .error .outcome { color: var(--error); }
+.tests .skipped .outcome { color: var(--muted); }
+.tests .name { font-family: var(--mono); overflow-wrap: anywhere; min-width: 0; }
+.tests .location { color: var(--muted); font-size: 12px; margin-left: auto; }
+.tests .message { flex-basis: 100%; margin: 2px 0 2px 4.5em; font: 12px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+
 /* The panel on the left: the tabs and the button that closes the panel, then the bundles or the files. */
 .explorer { display: flex; flex-direction: column; padding: 0; overflow: hidden; align-self: stretch; }
 .panel-bar { display: flex; align-items: stretch; padding: 0 4px; border-bottom: 1px solid var(--border); flex: none; }

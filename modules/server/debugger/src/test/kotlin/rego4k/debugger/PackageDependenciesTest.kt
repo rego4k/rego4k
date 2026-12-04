@@ -17,11 +17,12 @@ import org.junit.jupiter.api.Test
  *   of the signals. `errors` holds the errors of the parser, the compiler and the evaluator.
  * - The `main` function uses `Builtins.stdlib(Re2Engine)` of `rego4k-builtins-stdlib` and `rego4k-builtins-re2`.
  * - `optins`: `Rego4kVolatile` marks the volatile parts of the module.
+ * - The tools use `rego4k-testing-core` (`testing`), the test runner of `opa test`.
  *
  * Inside the module, the packages are layers, from the bottom up: `recordings` (the state of an evaluation from its
  * trace), `replays` (the replay of a query to a step), `signals` (the state of the page), `catalogs` (the bundles of
  * the application) and `inputs` (the example inputs of the files), `models` (the typed models of
- * the parts of the page), `colours` (the tokens and the errors of the editors), `components` (the HTML of the parts),
+ * the parts of the page), `tools` (the tools on the files of the page), `colours` (the tokens and the errors of the editors), `components` (the HTML of the parts),
  * `pages` (the page from the signals and a replay),
  * `server` (the actions), and the `main` function.
  */
@@ -43,6 +44,7 @@ class PackageDependenciesTest {
                     resideInAnyPackage(
                         "rego4k", "rego4k.debugger..", "rego4k.ast", "rego4k.ast.terms", "rego4k.evaluator", "rego4k.evaluator.tracers", "rego4k.values..", "rego4k.ast.sources", "rego4k.caches", "rego4k.parser.grammar",
                         "rego4k.encodings..", "rego4k.errors..", "rego4k.builtins..", "rego4k.stdlib", "rego4k.full", "rego4k.re2", "rego4k.optins",
+                        "rego4k.testing",
                     ),
                 ),
             )
@@ -58,8 +60,9 @@ class PackageDependenciesTest {
         layer("inputs", "signals", "replays")
         layer("models", "replays")
         layer("colours", "models")
+        layer("tools", "signals", "replays", "models")
         layer("components", "models")
-        layer("pages", "recordings", "replays", "signals", "catalogs", "inputs", "models", "colours", "components")
-        layer("server", "recordings", "replays", "signals", "catalogs", "inputs", "models", "colours", "components", "pages")
+        layer("pages", "recordings", "replays", "signals", "catalogs", "inputs", "models", "tools", "colours", "components")
+        layer("server", "recordings", "replays", "signals", "catalogs", "inputs", "models", "tools", "colours", "components", "pages")
     }
 }

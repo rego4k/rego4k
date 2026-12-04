@@ -37,6 +37,7 @@ import rego4k.debugger.models.StepPanel
 import rego4k.debugger.models.Toggle
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
+import rego4k.debugger.models.ToolsPanel
 import rego4k.optins.Rego4kVolatile
 
 /**
@@ -71,6 +72,8 @@ open class DefaultComponents : DebuggerComponents {
             section("sources") {
                 div("source-bar") { toolbar() }
                 source()
+                // A tool runs on the sources of the editors, so the tools show only while the page edits.
+                if (!replaying) tools()
             }
             if (replaying) {
                 section("panels") {
@@ -399,6 +402,56 @@ open class DefaultComponents : DebuggerComponents {
                     span("operation op-${line.operation.lowercase()}") { +line.operation }
                     span("text") { style = "--depth: ${maxOf(0, line.depth - 1)}"; +line.text }
                     span("location") { +line.location }
+                }
+            }
+        }
+    }
+
+    /**
+     * The [tools]: a bar with a button for each tool, then the output of the last tool.
+     * The output has a summary, the result of each test, or a text in a code view. The elements have fixed ids, for
+     * example `tool-test`, `tool-summary`, `tests` and `tool-text`, so that a test can find them.
+     */
+    override fun FlowContent.tools(tools: ToolsPanel) {
+        div("tools") {
+            id = "tools"
+            div("tool-bar") {
+                span("label") { +"Tools" }
+                for (tool in tools.buttons) {
+                    button(classes = "tool") {
+                        id = tool.id
+                        title = tool.title
+                        on(tool.action)
+                        +tool.label
+                    }
+                }
+            }
+            val output = tools.output ?: return@div
+            div("tool-output") {
+                id = "tool-output"
+                div(if (output.failed) "tool-summary error" else "tool-summary") {
+                    id = "tool-summary"
+                    span("tool-name") { +output.label }
+                    +" ${output.summary}"
+                }
+                if (output.tests.isNotEmpty()) {
+                    ul("tests") {
+                        id = "tests"
+                        for (test in output.tests) {
+                            li("test ${test.outcome.lowercase()}") {
+                                span("outcome") { +test.outcome }
+                                span("name") { +test.name }
+                                span("location") { +test.location }
+                                if (test.message.isNotEmpty()) pre("message") { +test.message }
+                            }
+                        }
+                    }
+                }
+                if (tools.text.isNotEmpty()) {
+                    pre("tool-text") {
+                        id = "tool-text"
+                        spans(tools.text)
+                    }
                 }
             }
         }

@@ -253,6 +253,20 @@ The sections on the right show the state at the current step. A click on the tit
 
 The page has no watch of expressions.
 
+### Tools
+
+Below the editors, the bar **Tools** has a button for each tool of the debugger. A tool runs on the files, the query
+and the input of the page, and its output shows below the bar. A tool runs while the page edits, so a click in a
+replay ends the replay. The tools by default are `OPA_TOOLS` (package `rego4k.debugger.tools.opa`):
+- **Test** runs the tests of the modules, as `opa test` does (`TestRunner` of `rego4k-testing-core`), with the data
+  files as the data. Each test shows its outcome (`PASS`, `FAIL`, `ERROR` or `SKIPPED`), its name, its file and line,
+  and its error or the output of `print`.
+
+A tool is a `DebuggerTool`: a name, a label, a title and a function from the `Rego` and the signals to the new signals
+and a `ToolOutput`. `Debugger(rego, tools = ...)` and `DebuggerModule.module(..., tools = ...)` take the list, so a
+host application can leave out a tool, decorate it, or add its own. Each tool has the route `POST api/tools/{name}`.
+`ToolsTest` clicks each tool in `DatastarWebDriver`.
+
 The browser opens and closes the sections, the trees, the tabs and the panel on the left with no request. A step
 keeps them as you left them.
 

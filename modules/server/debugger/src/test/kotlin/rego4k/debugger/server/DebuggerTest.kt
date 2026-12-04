@@ -58,7 +58,7 @@ class DebuggerTest {
     fun `in a replay, a step patches only the parts that change, and a start or an edit replaces the layout`() {
         val (started, layout) = post("/api/commands/start", Signals.EXAMPLE)
         assertTrue(layout.startsWith("""<div id="debugger">""")) { layout }
-        assertEquals(setOf("source", "input", "data", "output", "result", "catalog"), started.views.keys)
+        assertEquals(setOf("source", "input", "data", "output", "result", "catalog", "tools"), started.views.keys)
         // Step 2 is in the query too, and reads no document. Thus the source, the input, the data, the output and the result stay.
         val (stepped, parts) = post("/api/commands/step_into", started)
         assertEquals(listOf("toolbar", "messages", "explorer", "step", "bindings", "trace", "breakpoints"), Regex("id=\"part-([a-z]+)\"").findAll(parts).map { it.groupValues[1] }.toList())

@@ -25,6 +25,7 @@ import rego4k.debugger.signals.dataDocument
 import rego4k.debugger.signals.newFile
 import rego4k.debugger.signals.pathError
 import rego4k.debugger.signals.prettyJson
+import rego4k.debugger.tools.DebuggerTool
 import rego4k.encodings.JsonReader
 import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.TraceEvent
@@ -206,6 +207,15 @@ import rego4k.optins.Rego4kVolatile
         } catch (e: SaveException) {
             PageState(saved, e.message, null)
         }
+    }
+
+    /**
+     * Runs the [tool] on the files, the query and the input, and shows its output. The page edits: if it was in a
+     * replay, the replay ends.
+     */
+    fun tool(signals: Signals, tool: DebuggerTool): PageState {
+        val run = tool.run(rego, editing(signals.saved()))
+        return PageState(run.signals, null, null, tool = run.output)
     }
 
     /** Shows the vars that the compiler made in the bindings, or hides them. */

@@ -110,6 +110,18 @@ class DemoTest {
         assertTrue(text("example-description").startsWith("Mallory is not in data.httpapi.users")) { text("example-description") }
     }
 
+    @Test
+    fun `Test in the debugger runs the tests of the bundle, and shows each test with its outcome`() {
+        driver.get("/policies/default")
+        driver.findElement(By.id("open-debugger")).click()
+        assertTrue(driver.findElements(By.id("tool-output")).isEmpty())
+        driver.findElement(By.id("tool-test")).click()
+        assertTrue(text("tool-summary").startsWith("Test PASS: ")) { text("tool-summary") }
+        val names = driver.findElements(By.cssSelector("#tests .name")).map { it.text }
+        assertTrue("data.httpapi.authz_test.test_viewer_reads_a_report" in names) { names.toString() }
+        assertEquals(setOf("PASS"), driver.findElements(By.cssSelector("#tests .outcome")).map { it.text }.toSet())
+    }
+
     /** The texts of the elements that match the CSS [selector] and that show. */
     private fun shown(selector: String) = driver.findElements(By.cssSelector(selector)).filter { it.isDisplayed }.map { it.text }
 

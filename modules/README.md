@@ -342,7 +342,9 @@ rego4k.debugger             `main`: it starts the debugger with the builtins of 
 ├── catalogs                `BundleCatalog`: the bundles of the application that the page can open
 ├── signals                 `Signals`: all the state of the page, as Datastar signals, and their files and JSON
 ├── replays                 `Replay`: an evaluation to a step, with the recorded provided values and impure calls
-└── recordings              `Recording` and `Snapshot`: the state of an evaluation, from its trace events
+├── recordings              `Recording` and `Snapshot`: the state of an evaluation, from its trace events
+└── tools                   `DebuggerTool`: a tool on the files, the query and the input, with its output below the editors
+    └── opa                 `OPA_TOOLS`: the tools of OPA's command line, for example the tests of `opa test`
 rego4k.server.debugger      `DebuggerModule`: the debugger below a path of the server, with the bundles as its catalog
 ```
 

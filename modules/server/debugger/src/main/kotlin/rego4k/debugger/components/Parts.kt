@@ -68,6 +68,9 @@ class Parts @Rego4kVolatile constructor(private val components: DebuggerComponen
 
     fun FlowContent.breakpoints() = part(Part.BREAKPOINTS) { with(components) { breakpoints(page.breakpoints) } }
 
+    /** The buttons of the tools of the debugger, and the output of the last tool. */
+    fun FlowContent.tools() = part(Part.TOOLS) { with(components) { tools(page.tools) } }
+
     /** Renders the [part] alone, for a patch of its element. */
     @Rego4kVolatile fun FlowContent.render(part: Part) = when (part) {
         Part.TOOLBAR -> toolbar()
@@ -83,6 +86,7 @@ class Parts @Rego4kVolatile constructor(private val components: DebuggerComponen
         Part.RESULT -> result()
         Part.TRACE -> trace()
         Part.BREAKPOINTS -> breakpoints()
+        Part.TOOLS -> tools()
     }
 
     /** The element of the [part], with its [content]. */

@@ -6,7 +6,7 @@ import rego4k.optins.Rego4kVolatile
 
 /**
  * The key of the content of each large part of the page in a replay of the [state]: the code view, the input, the data,
- * the output document, the result and the catalog. Two states with the same key give the same content of the part. The server
+ * the output document, the result, the catalog and the tools. Two states with the same key give the same content of the part. The server
  * keeps no state: the page sends the keys of what it shows in the signal `views`, and the response of a command
  * patches only the parts whose key changes. The other parts are small, and each response patches them.
  *
@@ -26,6 +26,7 @@ import rego4k.optins.Rego4kVolatile
         Part.OUTPUT to key(snapshot.output, snapshot.changed),
         Part.RESULT to key(snapshot.status.name, snapshot.results),
         Part.CATALOG to key(signals.bundle),
+        Part.TOOLS to key(state.tool),
     )
 }
 

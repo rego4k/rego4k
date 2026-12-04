@@ -42,6 +42,9 @@ import rego4k.optins.Rego4kVolatile
 /** The index of an entrypoint of the page in the path. */
 @Rego4kVolatile val entrypoint = Path.int().of("index", "The index of an entrypoint: the example entrypoints of the bundle, then the packages of the modules")
 
+/** The name of a tool of the debugger in the path, for example `test`. */
+@Rego4kVolatile val tool = Path.of("name", "The name of a tool of the debugger")
+
 /** The index of an example input of the files in the path. */
 @Rego4kVolatile val example = Path.int().of("index", "The index of an example input of the files")
 

@@ -19,10 +19,11 @@ import rego4k.debugger.models.PageModel
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.writeSignals
 import rego4k.optins.Rego4kVolatile
+import rego4k.debugger.tools.DebuggerTool
 
 /**
  * The HTML of the page of the debugger, with the [components] and the bundles of the [catalog], if there is one, in
- * the [frame]. The debugger gives the frame its elements: in the `head` the Datastar client, the colours and the
+ * the [frame], with a button for each of the [tools]. The debugger gives the frame its elements: in the `head` the Datastar client, the colours and the
  * styles, and in the `body` an element with the signals around the element with the id [ID] that holds the layout of
  * the components. Each response of an action patches only the elements of the debugger (see [element] and [parts]), so
  * the parts of the frame stay.
@@ -32,9 +33,10 @@ import rego4k.optins.Rego4kVolatile
     private val colours: Colours,
     private val catalog: BundleCatalog?,
     private val frame: PageFrame,
+    private val tools: List<DebuggerTool>,
 ) {
     /** The models of the parts of the page in the [state]. */
-    fun model(state: PageState): PageModel = pageModel(state, colours, catalog)
+    fun model(state: PageState): PageModel = pageModel(state, colours, catalog, tools)
 
     /** The whole page in the [state]. */
     fun document(state: PageState): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {

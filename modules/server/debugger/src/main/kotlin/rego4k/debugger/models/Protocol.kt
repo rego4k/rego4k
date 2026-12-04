@@ -56,6 +56,7 @@ class Action(val path: String, val key: Key? = null) {
         const val REMOVE_BREAKPOINT = "api/breakpoints/remove"
         const val TEXTS = "api/texts"
         const val SAVE = "api/save"
+        const val TOOLS = "api/tools"
 
         /** The [command], for example `api/commands/step_into`. */
         fun command(command: Command) = Action("$COMMANDS/${command.pathName}", keys[command])
@@ -98,6 +99,9 @@ class Action(val path: String, val key: Key? = null) {
 
         /** Copies the example input [index] into the editor of the input. */
         fun example(index: Int) = Action("$EXAMPLES/$index")
+
+        /** Runs the tool with the [name] (see `rego4k.debugger.tools.DebuggerTool`), for example `api/tools/test`. */
+        fun tool(name: String) = Action("$TOOLS/${URLEncoder.encode(name, Charsets.UTF_8)}")
 
         /** Colours the new text of the [field], and marks its errors. */
         fun text(field: Field) = Action("$TEXTS/${field.signal}")
