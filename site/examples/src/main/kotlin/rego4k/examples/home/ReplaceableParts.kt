@@ -17,7 +17,8 @@ fun timedRego(log: (String) -> Unit): Rego {
     val parser = Parser(Builtins.Pure.stdlib(Re2Engine))
     val rego = Rego(
         builtins = Builtins.Pure.stdlib(Re2Engine),
-        parser = object : Parser by parser {   // a decorator of the default parser
+        // a decorator of the default parser
+        parser = object : Parser by parser {
             override fun parseModule(source: String, file: String) =
                 logTime("parse") { parser.parseModule(source, file) }
         },

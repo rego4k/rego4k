@@ -24,10 +24,14 @@ class OnPurposeTest {
     fun `rego4k computes the numbers exactly`() {
         val fragment = """
             # example divergences-precision
-            round(12345678901234567890123)  # OPA: 12345678901234567889920          rego4k: 12345678901234567890123
-            floor(1e30 + 0.5)               # OPA: 1000000000000000000024696061952  rego4k: 10 to the power 30
-            ceil(1e28)                      # OPA: 9999999999999999999731564544     rego4k: 10 to the power 28
-            ceil(1e400)                     # OPA: 10000000000000000000281880683947... (401 digits)
+            # OPA: 12345678901234567889920   rego4k: 12345678901234567890123
+            round(12345678901234567890123)
+            # OPA: 1000000000000000000024696061952   rego4k: 10 to the power 30
+            floor(1e30 + 0.5)
+            # OPA: 9999999999999999999731564544   rego4k: 10 to the power 28
+            ceil(1e28)
+            # OPA: 10000000000000000000281880683947... (401 digits)
+            ceil(1e400)
                                             # rego4k: exactly 10 to the power 400
             # example end
         """.trimIndent()
@@ -39,10 +43,14 @@ class OnPurposeTest {
     fun `java util regex gives other results than RE2`() {
         val fragment = """
             # example divergences-regex
-            regex.is_valid("(?=a)")          # OPA: false  java.util.regex: true (a look-ahead)
-            regex.match("[[:alpha:]]", "b")  # OPA: true   java.util.regex: false (it reads the characters : a l p h)
-            regex.match("a$", "a\n")         # OPA: false  java.util.regex: true ($ also matches before a final \n)
-            regex.match("^(.*a){12}$", x)    # x of 53 characters: OPA takes 10 ms, java.util.regex does not end in 60 s
+            # OPA: false   java.util.regex: true (a look-ahead)
+            regex.is_valid("(?=a)")
+            # OPA: true   java.util.regex: false (it reads the characters : a l p h)
+            regex.match("[[:alpha:]]", "b")
+            # OPA: false   java.util.regex: true ($ also matches before a final \n)
+            regex.match("a$", "a\n")
+            # x of 53 characters: OPA takes 10 ms, java.util.regex does not end in 60 s
+            regex.match("^(.*a){12}$", x)
             # example end
         """.trimIndent()
         // The fourth call does not end in 60 s with java.util.regex, so the test does not run it.
@@ -58,7 +66,9 @@ class OnPurposeTest {
             # example divergences-base-data
             package p
 
-            x := 1   # with the data {"p": {"x": 5}}: OPA gives a compile error, rego4k gives data.p.x == 5
+            # with the data {"p": {"x": 5}}: OPA gives a compile error,
+            # rego4k gives data.p.x == 5
+            x := 1
             # example end
         """.trimIndent()
         val data = Value.of(mapOf("p" to mapOf("x" to 5)))
@@ -70,8 +80,10 @@ class OnPurposeTest {
         val query = """
             # example divergences-term-order
             x := "a"
-            some k, v in {x: 1, "b": 2}   # OPA: k = "b" first, because a string term comes before a var term
-            to_number(k)                  # strict: OPA: the error for "b"   rego4k: the error for "a"
+            # OPA: k = "b" first, because a string term comes before a var term
+            some k, v in {x: 1, "b": 2}
+            # strict: OPA: the error for "b"   rego4k: the error for "a"
+            to_number(k)
             # example end
         """.trimIndent()
         val error = assertThrows<RegoException> { rego.compile(emptyMap()).query(query, strictBuiltinErrors = true) }

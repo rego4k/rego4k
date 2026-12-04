@@ -29,13 +29,19 @@ fun fixedProviders(): Pair<ProvidedValues, Boolean> {
     // example builtins-providers
     val rego = Rego(
         Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib,
-        clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")),   // the time of each query
-        localZone = ZoneId.of("Europe/London"),                                 // the zone of "Local"
-        runtime = Obj.of("env" to Obj.EMPTY),                                   // the value of opa.runtime
+        // the time of each query
+        clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")),
+        // the zone of "Local"
+        localZone = ZoneId.of("Europe/London"),
+        // the value of opa.runtime
+        runtime = Obj.of("env" to Obj.EMPTY),
     )
     val result = rego.compile(modules).prepare("data.authz.late").result(input)
-    val provided = result.provided              // the time 2026-01-15T09:00:00Z, and the version of the zone data, for example 2026e
-    val impure = result.calledImpureBuiltin     // false
+    // the time 2026-01-15T09:00:00Z, and the version of the zone data,
+    // for example 2026e
+    val provided = result.provided
+    // false
+    val impure = result.calledImpureBuiltin
     // example end
     return provided to impure
 }
@@ -49,9 +55,12 @@ fun reproducedResult(input: Value): Triple<ProvidedValues, Boolean, Boolean> {
     val data = Obj.EMPTY
     // example reproduced-result
     val result = policy.prepare("data.authz.token_valid").result(input, data)
-    val provided = result.provided              // the time 2026-01-15T09:00:00Z
-    val impure = result.calledImpureBuiltin     // false
-    val again = policy.prepare("data.authz.token_valid").result(input, data, timestamp = Instant.parse("2026-01-15T09:00:00Z"))
+    // the time 2026-01-15T09:00:00Z
+    val provided = result.provided
+    // false
+    val impure = result.calledImpureBuiltin
+    val again = policy.prepare("data.authz.token_valid")
+        .result(input, data, timestamp = Instant.parse("2026-01-15T09:00:00Z"))
     // the same solutions, on any day
     // example end
     return Triple(provided, impure, again.solutions == result.solutions)

@@ -17,7 +17,8 @@ class BuildFilesTest {
                 implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
                 implementation("dev.rego4k:rego4k-core")
                 implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
-                implementation("dev.rego4k:rego4k-builtins-re2")            // the regex engine of OPA
+                // the regex engine of OPA
+                implementation("dev.rego4k:rego4k-builtins-re2")
                 testImplementation("dev.rego4k:rego4k-testing-junit")
             }
             // example end
@@ -33,9 +34,12 @@ class BuildFilesTest {
                 implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
                 implementation("dev.rego4k:rego4k-core")
                 implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
-                implementation("dev.rego4k:rego4k-builtins-re2")            // the regex engine of OPA
-                implementation("dev.rego4k:rego4k-http4k-json")             // only to convert the JSON of http4k
-                implementation("org.http4k:http4k-format-moshi")            // your JSON library, for example Moshi or Kondor
+                // the regex engine of OPA
+                implementation("dev.rego4k:rego4k-builtins-re2")
+                // only to convert the JSON of http4k
+                implementation("dev.rego4k:rego4k-http4k-json")
+                // your JSON library, for example Moshi or Kondor
+                implementation("org.http4k:http4k-format-moshi")
             }
             // example end
         """
@@ -48,12 +52,17 @@ class BuildFilesTest {
             // example server-build-file
             dependencies {
                 implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
-                implementation("dev.rego4k:rego4k-server-policies")      // OPA's REST API
-                implementation("dev.rego4k:rego4k-server-signing")       // signed decisions, if you need them
-                implementation("dev.rego4k:rego4k-server-debugger")      // the debugger, if you need it
-                implementation("dev.rego4k:rego4k-server-docs")          // the page of the OpenAPI descriptions
+                // OPA's REST API
+                implementation("dev.rego4k:rego4k-server-policies")
+                // signed decisions, if you need them
+                implementation("dev.rego4k:rego4k-server-signing")
+                // the debugger, if you need it
+                implementation("dev.rego4k:rego4k-server-debugger")
+                // the page of the OpenAPI descriptions
+                implementation("dev.rego4k:rego4k-server-docs")
                 implementation("dev.rego4k:rego4k-builtins-stdlib-provided")
-                implementation("dev.rego4k:rego4k-builtins-re2")         // the regex engine of OPA
+                // the regex engine of OPA
+                implementation("dev.rego4k:rego4k-builtins-re2")
             }
             // example end
         """
@@ -68,7 +77,8 @@ class BuildFilesTest {
                 implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
                 implementation("dev.rego4k:rego4k-core")
                 implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
-                implementation("dev.rego4k:rego4k-builtins-re2")            // the regex engine of OPA
+                // the regex engine of OPA
+                implementation("dev.rego4k:rego4k-builtins-re2")
                 testImplementation("dev.rego4k:rego4k-testing-junit")
                 testImplementation("org.junit.jupiter:junit-jupiter")
             }

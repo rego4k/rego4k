@@ -15,9 +15,16 @@ fun authentication(tokens: Map<String, Token>): Filter {
     // example server-authentication
     val authentication = Filter { next ->
         { request ->
-            val token = request.header("Authorization")?.removePrefix("Bearer ")?.let(tokens::get)   // your own check
+            // your own check
+            val token = request.header("Authorization")
+                ?.removePrefix("Bearer ")
+                ?.let(tokens::get)
             if (token == null) Response(UNAUTHORIZED)
-            else next(request.with(SignedDecisions.principal of Principal(token.issuer, token.subject)))
+            else next(
+                request.with(
+                    SignedDecisions.principal of Principal(token.issuer, token.subject)
+                )
+            )
         }
     }
     // example end

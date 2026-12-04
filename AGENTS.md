@@ -45,6 +45,7 @@ reader can see that it is correct. We care about these qualities:
    - Do not suppress the check. Delete the declaration, or use it.
    - `./gradlew check` also fails for an import that the file does not use (task `unusedImports`). An unused import
      can hide a dependency that the package rules forbid, because ArchUnit reads only the bytecode.
+   - In a program that the site shows, put a comment on its own line above the code that it explains.
 5. **No warnings.** The compiler treats all warnings, the extra warnings included, as errors. Correct the cause.
    Do not suppress a warning unless the code cannot be correct in a different way (for example an unchecked
    cast of parsed YAML). Then put the suppression on the smallest declaration.

@@ -19,11 +19,16 @@ import kotlin.io.path.readText
  */
 fun decisionServer(authentication: Filter, bundles: HostedBundles, leafKey: Path, chain: String): DecisionServer {
     // example server-modules
-    val signingKey = SigningKey("decisions-2026", Key(leafKey.readText(), SignatureAlgorithm.ES256), chain)
+    val signingKey = SigningKey(
+        "decisions-2026",
+        Key(leafKey.readText(), SignatureAlgorithm.ES256),
+        chain
+    )
     val server = DecisionServer(
         authentication,
         listOf(
-            ApiDocs.module(listOf("/openapi.json", "/debugger/openapi.json")),   // first: it reads the modules after it
+            // first: it reads the modules after it
+            ApiDocs.module(listOf("/openapi.json", "/debugger/openapi.json")),
             OpaApi.module(bundles),
             SignedDecisions.module(bundles, signingKey),
             DebuggerModule.module(bundles, "/debugger"),

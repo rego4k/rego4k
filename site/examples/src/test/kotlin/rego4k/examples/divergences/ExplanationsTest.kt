@@ -32,8 +32,10 @@ class ExplanationsTest {
 
             p if {
                 # example divergences-local-vars
-                count(input.xs) > 1   # OPA: __local0__ = input.xs; count(__local0__, __local1__); gt(__local1__, 1)
-                                      # rego4k: __local1000000__ = input.xs; count(__local1000000__, __local1__); gt(__local1__, 1)
+                # OPA: __local0__ = input.xs; count(__local0__, __local1__); gt(__local1__, 1)
+                count(input.xs) > 1
+                                      # rego4k: __local1000000__ = input.xs;
+                                      # count(__local1000000__, __local1__); gt(__local1__, 1)
                 # example end
             }
         """.trimIndent()
@@ -47,7 +49,8 @@ class ExplanationsTest {
     fun `rego4k evaluates a template string as one term`() {
         val query = """
             # example divergences-template-strings
-            x := $"{input.a} {input.b}"   # OPA: Eval internal.template_string([__localq0__, " ", __localq2__], __localq4__)
+            # OPA: Eval internal.template_string([__localq0__, " ", __localq2__], __localq4__)
+            x := $"{input.a} {input.b}"
                                           # rego4k: Eval __localq8__ = $"{{...}} {{...}}"
             # example end
         """.trimIndent()
@@ -62,7 +65,8 @@ class ExplanationsTest {
             package test
 
             # example divergences-head-collection
-            p := [count(a), count(b)] if { a := "x"; b := "yz" }   # rego4k: Eval __local4__ = [__local5__, __local6__]
+            # rego4k: Eval __local4__ = [__local5__, __local6__]
+            p := [count(a), count(b)] if { a := "x"; b := "yz" }
             # example end
         """.trimIndent()
         val lines = explain(module, "data.test.p")
@@ -73,7 +77,8 @@ class ExplanationsTest {
     fun `rego4k keeps the expression of not`() {
         val query = """
             # example divergences-not-calls
-            not plus(input.x, input.y) = input.z   # OPA: Eval not {__local0__ = input.x; __local1__ = input.y; ...}
+            # OPA: Eval not {__local0__ = input.x; __local1__ = input.y; ...}
+            not plus(input.x, input.y) = input.z
             # example end
         """.trimIndent()
         val lines = explain("package test\n", query)
@@ -90,7 +95,8 @@ class ExplanationsTest {
             f := 1
 
             # example divergences-with-function
-            p if q with time.now_ns as f   # rego4k: the steps of f before q. OPA: the steps of f in q.
+            # rego4k: the steps of f before q. OPA: the steps of f in q.
+            p if q with time.now_ns as f
             # example end
         """.trimIndent()
         val lines = explain(module, "data.test.p")
@@ -105,7 +111,9 @@ class ExplanationsTest {
             # example divergences-ref-head
             q[1] := 1
             q[2] := 1
-            p := count([x | q[x]])   # OPA: Index data.test.q[1] (matched 1 rule)   rego4k: Index data.test.q (matched 2 rules)
+            # OPA: Index data.test.q[1] (matched 1 rule)
+            # rego4k: Index data.test.q (matched 2 rules)
+            p := count([x | q[x]])
             # example end
         """.trimIndent()
         val lines = explain(module, "data.test.p")
@@ -116,7 +124,9 @@ class ExplanationsTest {
     fun `the debug explanation has one unification for each expression`() {
         val query = """
             # example divergences-unify
-            x := input.xs[i]   # OPA: Unify x = input.xs[i], Unify 0 = i, Unify 1 = x, ...   rego4k: Unify x = input.xs[i]
+            # OPA: Unify x = input.xs[i], Unify 0 = i, Unify 1 = x, ...
+            # rego4k: Unify x = input.xs[i]
+            x := input.xs[i]
             # example end
         """.trimIndent()
         val lines = explain("package test\n", query, Explanation.DEBUG)
@@ -129,7 +139,9 @@ class ExplanationsTest {
             package test
 
             # example divergences-error-trace
-            p if 1 / 0 == 1   # strict: OPA: Fail div(1, 0, __local0__), then more steps   rego4k: the trace ends at the call
+            # strict: OPA: Fail div(1, 0, __local0__), then more steps
+            # rego4k: the trace ends at the call
+            p if 1 / 0 == 1
             # example end
         """.trimIndent()
         assertThrows<RegoException> { policy(module).query("data.test.p", strictBuiltinErrors = true) }
@@ -144,7 +156,9 @@ class ExplanationsTest {
             package app
 
             # example divergences-json-explanation
-            allow if input.user == "alice"   # OPA: {"head": {"name": "allow", "ref": [allow], ...}}   rego4k: the ref data.app.allow
+            # OPA: {"head": {"name": "allow", "ref": [allow], ...}}
+            # rego4k: the ref data.app.allow
+            allow if input.user == "alice"
             # example end
         """.trimIndent()
         val events = trace(module, "data.app.allow", Value.of(mapOf("user" to "alice")))

@@ -19,7 +19,9 @@ fun serverWithReload(bundles: HostedBundles): DecisionServer {
     val reload = ServerModule(
         "reload",
         listOf(
-            "/admin/reload" meta { summary = "Reads the default bundle again" } bindContract POST to { _: Request ->
+            "/admin/reload" meta {
+                summary = "Reads the default bundle again"
+            } bindContract POST to { _: Request ->
                 bundles.reload()
                 Response(NO_CONTENT)
             },

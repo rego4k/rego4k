@@ -14,7 +14,13 @@ import rego4k.server.opa.OpaApi
 fun serverWithDebugger(rego: Rego, authentication: Filter, frame: PageFrame): DecisionServer {
     // example debugger-module
     val bundles = HostedBundles(rego, { Bundle.read(policies) })
-    val server = DecisionServer(authentication, listOf(OpaApi.module(bundles), DebuggerModule.module(bundles, "/debugger", frame)))
+    val server = DecisionServer(
+        authentication,
+        listOf(
+            OpaApi.module(bundles),
+            DebuggerModule.module(bundles, "/debugger", frame)
+        )
+    )
     // example end
     return server
 }

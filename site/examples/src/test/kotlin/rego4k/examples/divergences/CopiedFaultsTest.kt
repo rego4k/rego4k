@@ -14,8 +14,10 @@ class CopiedFaultsTest {
 
             r if {
                 # example divergences-metadata-not-with
-                not rego.metadata.rule()                             # true, although rego.metadata.rule() always has a value
-                rego.metadata.rule() with rego.metadata.chain as 1   # the with has no effect
+                # true, although rego.metadata.rule() always has a value
+                not rego.metadata.rule()
+                # the with has no effect
+                rego.metadata.rule() with rego.metadata.chain as 1
                 # example end
             }
         """.trimIndent()

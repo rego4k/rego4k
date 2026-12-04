@@ -14,7 +14,10 @@ import rego4k.re2.Re2Engine
 /** Starts the debugger alone on [port]. A user pastes or uploads the policies and the input in the browser. */
 fun startDebugger(port: Int): Http4kServer {
     // example debugger-alone
-    val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 256))
+    val rego = Rego(
+        Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib,
+        cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 256),
+    )
     val server = Debugger(rego).asServer(SunHttp(port)).start()
     // example end
     return server

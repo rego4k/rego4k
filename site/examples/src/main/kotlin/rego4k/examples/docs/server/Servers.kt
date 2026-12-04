@@ -22,14 +22,20 @@ import rego4k.re2.Re2Engine
  */
 fun hostedBundles(defaultPath: Path, billingPath: Path, scheduler: ScheduledExecutorService, log: (String) -> Unit): HostedBundles {
     // example docs-server-bundles
-    val rego = Rego.standard(Re2Engine, cache = RegoCache(maxBytes = 64L * 1024 * 1024))   // a reload of the same modules is a hit
+    // a reload of the same modules is a hit
+    val rego = Rego.standard(Re2Engine, cache = RegoCache(maxBytes = 64L * 1024 * 1024))
     val bundles = HostedBundles(
         rego,
-        { Bundle.read(defaultPath) },                                           // /v1/data/...
-        mapOf(BundleName("billing") to { Bundle.read(billingPath) }),           // /bundles/billing/v1/data/...
+        // /v1/data/...
+        { Bundle.read(defaultPath) },
+        // /bundles/billing/v1/data/...
+        mapOf(BundleName("billing") to { Bundle.read(billingPath) }),
     )
-    bundles.reload(BundleName("billing"))                                       // read it again now
-    bundles.reloadEvery(Duration.ofMinutes(1), scheduler) { name, error -> log("$name: ${error.message}") }
+    // read it again now
+    bundles.reload(BundleName("billing"))
+    bundles.reloadEvery(Duration.ofMinutes(1), scheduler) { name, error ->
+        log("$name: ${error.message}")
+    }
     // example end
     return bundles
 }
@@ -40,9 +46,11 @@ fun decisionServer(bundles: HostedBundles, authentication: Filter): DecisionServ
     val server = DecisionServer(
         authentication,
         listOf(
-            ApiDocs.module(),                    // first: it reads the descriptions of the modules after it
+            // first: it reads the descriptions of the modules after it
+            ApiDocs.module(),
             OpaApi.module(bundles),
-            TreeShaking.module(bundles),         // /v1/shaking and the page /shaking
+            // /v1/shaking and the page /shaking
+            TreeShaking.module(bundles),
         ),
     )
     // example end

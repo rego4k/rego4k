@@ -26,8 +26,10 @@ import rego4k.re2.Re2Engine
 fun testResults(): Pair<List<TestResult>, String> {
     // example docs-testing-runner
     val runner = TestRunner(Rego.standard(Re2Engine))
-    val results = runner.run(PolicyFiles.read(policies))           // as `opa test policies`
-    val report = PrettyReport.text(results, verbose = true)        // the text of `opa test -v`
+    // as `opa test policies`
+    val results = runner.run(PolicyFiles.read(policies))
+    // the text of `opa test -v`
+    val report = PrettyReport.text(results, verbose = true)
     val passed = results.all { it.outcome == Outcome.PASS }
     // example end
     check(passed) { report }
@@ -38,15 +40,22 @@ fun testResults(): Pair<List<TestResult>, String> {
 fun managerOfAlice(): Any? {
     // example docs-testing-http-send
     val staffDirectory = routes(
-        "/staff/{id}" bind GET to { Response(OK).header("Content-Type", "application/json").body("""{"manager": "bob"}""") },
+        "/staff/{id}" bind GET to {
+            Response(OK)
+                .header("Content-Type", "application/json")
+                .body("""{"manager": "bob"}""")
+        },
     )
     val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.httpSend(staffDirectory))
     val policy = rego.compile(
         RegoFileName("staff.rego") to RegoFile(
-            "package staff\n\nmanager := http.send({\"method\": \"GET\", \"url\": \"https://directory/staff/alice\"}).body.manager\n",
+            "package staff\n\nmanager := http.send(" +
+                "{\"method\": \"GET\", \"url\": \"https://directory/staff/alice\"}" +
+                ").body.manager\n",
         ),
     )
-    val manager = policy.eval("data.staff.manager")?.toKotlin()    // "bob"
+    // "bob"
+    val manager = policy.eval("data.staff.manager")?.toKotlin()
     // example end
     return manager
 }

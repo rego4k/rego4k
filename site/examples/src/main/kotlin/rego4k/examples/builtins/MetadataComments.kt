@@ -10,7 +10,10 @@ import rego4k.re2.Re2Engine
 /** An engine whose parser reads each `# METADATA` block as comments, so that it needs no YAML. */
 fun metadataAsComments(): Rego {
     // example metadata-comments
-    val rego = Rego(Builtins.Pure.stdlib(Re2Engine), parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS))
+    val rego = Rego(
+        Builtins.Pure.stdlib(Re2Engine),
+        parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS),
+    )
     // example end
     return rego
 }

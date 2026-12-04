@@ -124,4 +124,61 @@ class SiteTest {
         }
         assertEquals(emptyList<String>(), failures.map { it.url })
     }
+
+    /**
+     * A comment in a block of code is on its own line, above the code that it explains. A comment at the end of a line
+     * of code makes the line long, and on a phone the reader must scroll to see it. The check removes the strings of a
+     * line first, so that `//` in a URL and `#` in a Rego string do not count.
+     */
+    @Test
+    fun `no line of a block of code has a comment after its code`() {
+        val marker = mapOf("kotlin" to "//", "gradle" to "//", "rego" to "#")
+        val strings = Regex("\"\"\".*?\"\"\"|\"(\\\\.|[^\"\\\\])*\"|`[^`]*`")
+        val failures = site.codeBlocks.flatMap { (page, blocks) ->
+            blocks.flatMap { block ->
+                val comment = marker[block.language] ?: return@flatMap emptyList()
+                block.code.lines().filter { line ->
+                    val code = line.replace(strings, "\"\"")
+                    comment in code && code.substringBefore(comment).isNotBlank()
+                }.map { "$page: $it" }
+            }
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    /**
+     * Each line of a block of code has at most [CODE_COLUMNS] characters. At 1440 px, a block of code on a page is 768 px
+     * wide, and a line of JetBrains Mono at `--text-sm` (15 px) holds 85 characters. Thus the reader does not scroll
+     * sideways on a desktop. A narrow column of the home page can still scroll its block.
+     */
+    @Test
+    fun `each line of a block of code fits the width of a block on a desktop`() {
+        val failures = site.codeBlocks.flatMap { (page, blocks) ->
+            blocks.filter { it.language in setOf("kotlin", "gradle", "rego") }.flatMap { block ->
+                block.code.lines().filter { it.replace("\t", "    ").length > CODE_COLUMNS }.map { "$page: ${block.example?.name}: $it" }
+            }
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    /**
+     * Each module of the repository (each directory below `modules` with a `build.gradle.kts`) has a section in the docs,
+     * at [rego4k.site.pages.Contents.module]. Thus a new module fails this test until the docs describe it. The test
+     * `each link in the site goes to a page or a file of the site, and to an id of the page` checks each link to a section.
+     */
+    @Test
+    fun `each module of the repository has a section in the docs`() {
+        val modules = File("../../modules")
+        val artifactIds = modules.walkTopDown().onEnter { it.name != "build" && it.name != "src" }
+            .filter { it.name == "build.gradle.kts" }
+            .map { "rego4k-" + it.parentFile.relativeTo(modules).invariantSeparatorsPath.replace('/', '-') }.toList()
+        val page = site.html.getValue("/docs/modules/")
+        assertEquals(emptyList<String>(), artifactIds.filter { "id=\"$it\"" !in page })
+        assertTrue(artifactIds.size > 30)
+    }
+
+    private companion object {
+        /** The most characters in a line of a block of code: the width of a block on a page at 1440 px. */
+        const val CODE_COLUMNS = 84
+    }
 }

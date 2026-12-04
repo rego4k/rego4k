@@ -17,7 +17,17 @@ import rego4k.re2.Re2Engine
 /** Makes an engine whose `http.send` calls a handler in memory, and an engine whose `http.send` calls a client with the [token]. */
 fun httpSendEngines(token: String) {
     // example http-send-handlers
-    Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.httpSend(routes("/users/{id}" bind GET to { Response(OK).body("{}") })))   // a test, in memory
-    Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.httpSend(ClientFilters.BearerAuth(token).then(JavaHttpClient())))         // production
+    // a test, in memory
+    Rego(
+        Builtins.Pure.stdlib(Re2Engine) +
+            Builtins.httpSend(
+                routes("/users/{id}" bind GET to { Response(OK).body("{}") }),
+            ),
+    )
+    // production
+    Rego(
+        Builtins.Pure.stdlib(Re2Engine) +
+            Builtins.httpSend(ClientFilters.BearerAuth(token).then(JavaHttpClient())),
+    )
     // example end
 }

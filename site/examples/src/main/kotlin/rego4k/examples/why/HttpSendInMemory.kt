@@ -20,7 +20,11 @@ import rego4k.re2.Re2Engine
 fun managerOfAlice(): Value? {
     // example http-send-in-memory
     val staffDirectory: HttpHandler = routes(
-        "/staff/{id}" bind GET to { Response(OK).header("Content-Type", "application/json").body("""{"manager": "bob"}""") },
+        "/staff/{id}" bind GET to {
+            Response(OK)
+                .header("Content-Type", "application/json")
+                .body("""{"manager": "bob"}""")
+        },
     )
     val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.httpSend(staffDirectory))
     // example end

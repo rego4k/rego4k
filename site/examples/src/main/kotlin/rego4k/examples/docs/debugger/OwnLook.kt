@@ -18,12 +18,20 @@ import rego4k.debugger.models.Toolbar
 import rego4k.debugger.server.Debugger
 
 // example docs-debugger-components
-/** The look of the debugger, with plain buttons in the toolbar. The other parts keep the look of [DefaultComponents]. */
+/**
+ * The look of the debugger, with plain buttons in the toolbar.
+ * The other parts keep the look of [DefaultComponents].
+ */
 class PlainButtons : DefaultComponents() {
     override fun FlowContent.toolbar(toolbar: Toolbar) {
         textEditor(this@PlainButtons, toolbar.query)
         for (command in toolbar.buttons) {
-            button(classes = "my-button") { id = command.id; disabled = !command.enabled; on(command.action); +command.label }
+            button(classes = "my-button") {
+                id = command.id
+                disabled = !command.enabled
+                on(command.action)
+                +command.label
+            }
         }
     }
 }
@@ -40,7 +48,8 @@ fun ownLook(rego: Rego): Debugger {
         body {
             header { +"My application" }
             main {
-                style = "--accent: #0b7a53; --mono: ui-monospace, monospace"   // the colours and the fonts of the debugger
+                // the colours and the fonts of the debugger
+                style = "--accent: #0b7a53; --mono: ui-monospace, monospace"
                 debugger.content(this)
             }
         }

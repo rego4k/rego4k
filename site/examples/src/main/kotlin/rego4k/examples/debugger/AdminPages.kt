@@ -30,11 +30,16 @@ import rego4k.server.mounts.Mount
 fun adminPages(rego: Rego, authzPolicy: String, adminLogin: Filter, adminHome: HttpHandler): HttpHandler {
     // example debugger-host
     val catalog = object : BundleCatalog {
-        override fun bundles() = listOf(CatalogBundle("authz", revision = "42", hash = "6c1f"))
-        override fun files(name: String) = if (name != "authz") null else listOf(
-            SourceFile("authz/policy.rego", authzPolicy),
-            SourceFile("authz/examples/viewer-reads.input.json", """{"method": "GET", "user": {"roles": ["viewer"]}}"""),
-        )
+        override fun bundles() =
+            listOf(CatalogBundle("authz", revision = "42", hash = "6c1f"))
+        override fun files(name: String) =
+            if (name != "authz") null else listOf(
+                SourceFile("authz/policy.rego", authzPolicy),
+                SourceFile(
+                    "authz/examples/viewer-reads.input.json",
+                    """{"method": "GET", "user": {"roles": ["viewer"]}}""",
+                ),
+            )
     }
 
     val frame = PageFrame { debugger ->

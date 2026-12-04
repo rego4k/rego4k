@@ -20,12 +20,15 @@ import rego4k.re2.Re2Engine
 /** The engines of "Rego and its parts": the standard engine, and an engine with other builtins and other values. */
 fun engines(): List<Rego> {
     // example docs-engine-make
-    val standard = Rego.standard(Re2Engine)                                 // Rego(Builtins.Pure.stdlib(Re2Engine))
+    // Rego(Builtins.Pure.stdlib(Re2Engine))
+    val standard = Rego.standard(Re2Engine)
     val reproducible = Rego(
-        Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib,         // and time.now_ns, time.date, opa.runtime ...
+        // and time.now_ns, time.date, opa.runtime ...
+        Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib,
         clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")),
         localZone = ZoneId.of("Europe/London"),
-        pure = true,                                                        // reject each impure builtin
+        // reject each impure builtin
+        pure = true,
     )
     // example end
     return listOf(standard, reproducible)
@@ -35,7 +38,8 @@ fun engines(): List<Rego> {
 fun compiledPolicies(source: String): List<Rego.Policy> {
     val rego = Rego.standard(Re2Engine)
     // example docs-engine-compile
-    val fromFiles = rego.compile(policies)                                  // each .rego file below the directory
+    // each .rego file below the directory
+    val fromFiles = rego.compile(policies)
     val fromText = rego.compile(RegoFileName("authz.rego") to RegoFile(source))
     // example end
     return listOf(fromFiles, fromText)
@@ -46,10 +50,13 @@ fun cacheStatistics(): CacheStatistics {
     // example docs-engine-cache
     val cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100)
     val rego = Rego.standard(Re2Engine, cache = cache)
-    val policy = rego.compile(policies)             // a miss: the engine compiles the modules
-    val again = rego.compile(policies)              // a hit: the same compiled policy
+    // a miss: the engine compiles the modules
+    val policy = rego.compile(policies)
+    // a hit: the same compiled policy
+    val again = rego.compile(policies)
     check(policy.compiled === again.compiled)
-    val statistics = cache.statistics               // hits, misses, evictions, entries and bytes
+    // hits, misses, evictions, entries and bytes
+    val statistics = cache.statistics
     // example end
     return statistics
 }
@@ -61,8 +68,10 @@ fun parsedModules(): List<String> {
     val parser = Parser(Builtins.Pure.stdlib(Re2Engine))
     val rego = Rego(
         Builtins.Pure.stdlib(Re2Engine),
-        parser = object : Parser by parser {        // a decorator of the default parser
-            override fun parseModule(source: String, file: String) = parser.parseModule(source, file).also { parsed += file }
+        // a decorator of the default parser
+        parser = object : Parser by parser {
+            override fun parseModule(source: String, file: String) =
+                parser.parseModule(source, file).also { parsed += file }
         },
     )
     rego.compile(policies)

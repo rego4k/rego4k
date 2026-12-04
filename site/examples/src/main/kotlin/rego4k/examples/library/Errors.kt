@@ -17,9 +17,11 @@ fun interface Log {
 fun compileOrLog(source: String, log: Log): Rego.Policy {
     // example library-errors
     try {
-        return Rego.standard(Re2Engine).compile(RegoFileName("broken.rego") to RegoFile(source))
+        return Rego.standard(Re2Engine)
+            .compile(RegoFileName("broken.rego") to RegoFile(source))
     } catch (e: RegoException) {
-        log.error("${e.code}: ${e.message}")      // rego_parse_error: unexpected eof token
+        // rego_parse_error: unexpected eof token
+        log.error("${e.code}: ${e.message}")
         throw e
     }
     // example end

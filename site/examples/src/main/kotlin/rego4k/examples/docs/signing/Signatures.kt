@@ -40,10 +40,17 @@ fun signedDecision(input: Value, clock: InstantSource): SignedDecision {
     val key = SigningKey(
         "decisions-2026",
         Key(certificates.resolve("leaf.key").readText(), SignatureAlgorithm.ES256),
-        certificates.resolve("leaf.pem").readText() + certificates.resolve("intermediate.pem").readText(),  // the chain
+        // the chain
+        certificates.resolve("leaf.pem").readText() +
+            certificates.resolve("intermediate.pem").readText(),
     )
     val signer = DecisionSigner(bundle, rego, key)
-    val signed = signer.sign(Query.Entrypoint("authz/allow"), input, bundle.data(rego), Principal("https://login.example.com", "billing"))
+    val signed = signer.sign(
+        Query.Entrypoint("authz/allow"),
+        input,
+        bundle.data(rego),
+        Principal("https://login.example.com", "billing"),
+    )
     // example end
     return signed
 }
@@ -51,11 +58,18 @@ fun signedDecision(input: Value, clock: InstantSource): SignedDecision {
 /** Verifies the [envelope] with the root certificate, and evaluates its query again with the [input]. */
 fun verifiedDecision(envelope: String, input: Value, clock: InstantSource): Decision {
     // example docs-signing-verify
-    val verifier = DecisionVerifier(Trust.Authorities(certificates.resolve("root.pem").readText(), SignatureAlgorithm.ES256))
-    val decision = verifier.verify(envelope)             // the certificate chain and the signature, or a DecisionException
+    val verifier = DecisionVerifier(
+        Trust.Authorities(
+            certificates.resolve("root.pem").readText(),
+            SignatureAlgorithm.ES256,
+        ),
+    )
+    // the certificate chain and the signature, or a DecisionException
+    val decision = verifier.verify(envelope)
     val rego = Rego(Builtins.Pure.stdlib(Re2Engine), clock = clock)
     val bundle = Bundle.read(policies)
-    decision.reproduce(bundle, rego, input, bundle.data(rego))   // the same output at the time of the decision
+    // the same output at the time of the decision
+    decision.reproduce(bundle, rego, input, bundle.data(rego))
     // example end
     return decision
 }
@@ -65,9 +79,16 @@ fun signedInput(input: Value, clock: InstantSource): Pair<Obj, SignedInput> {
     val upstreamKey = SigningKey("billing-2026", Key(certificates.resolve("leaf.key").readText(), SignatureAlgorithm.ES256), null)
     val upstreamPublicKey = Key(certificates.resolve("leaf.pem").readText(), SignatureAlgorithm.ES256)
     // example docs-signing-input
-    val envelope = InputSigner(upstreamKey, clock).sign(Query.Entrypoint("authz/allow"), input)   // the upstream system
-    val body = Obj.of("input" to input, "signedInput" to JsonReader.parse(envelope))      // POST /v1/signed/data/authz/allow
-    val verified = SignedInput.verify(envelope, Trust.Keys(mapOf("billing-2026" to upstreamPublicKey)))  // the server
+    // the upstream system
+    val envelope = InputSigner(upstreamKey, clock)
+        .sign(Query.Entrypoint("authz/allow"), input)
+    // POST /v1/signed/data/authz/allow
+    val body = Obj.of("input" to input, "signedInput" to JsonReader.parse(envelope))
+    // the server
+    val verified = SignedInput.verify(
+        envelope,
+        Trust.Keys(mapOf("billing-2026" to upstreamPublicKey)),
+    )
     // example end
     return body to verified
 }

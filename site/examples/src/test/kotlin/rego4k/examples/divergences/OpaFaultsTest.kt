@@ -19,8 +19,10 @@ class OpaFaultsTest {
         val query = """
             x := true
             # example divergences-with-source
-            x with data.d as data.p.base with data.d.a as {}   # OPA also changes data.p.base
-            t := 1 with input as data.d with input.a as 2      # after this query expression, data.d has the key a in OPA
+            # OPA also changes data.p.base
+            x with data.d as data.p.base with data.d.a as {}
+            # after this query expression, data.d has the key a in OPA
+            t := 1 with input as data.d with input.a as 2
             # example end
             base := data.p.base
             d := data.d
@@ -35,7 +37,8 @@ class OpaFaultsTest {
     fun `rego4k evaluates a ref in a with value`() {
         val query = """
             # example divergences-with-ref
-            every v in [1] { v; x := data.d with data.d.a as data.p.r; print(x) }   # OPA prints {"a": data.p.r}
+            # OPA prints {"a": data.p.r}
+            every v in [1] { v; x := data.d with data.d.a as data.p.r; print(x) }
             # example end
         """.trimIndent()
         val printed = mutableListOf<String>()
@@ -48,7 +51,8 @@ class OpaFaultsTest {
     fun `a set has no duplicates`() {
         val query = """
             # example divergences-set-duplicates
-            x = "p"; some y in {x, "p"}   # OPA: 2 solutions   rego4k: 1 solution
+            # OPA: 2 solutions   rego4k: 1 solution
+            x = "p"; some y in {x, "p"}
             # example end
         """.trimIndent()
         assertEquals(1, solutions(query).size)
@@ -58,7 +62,8 @@ class OpaFaultsTest {
     fun `a var that an object key of its own pattern binds gets no value`() {
         val query = """
             # example divergences-object-key-pattern
-            v = {v: 1}   # rego4k: a solution without v; opa eval crashes when it writes v
+            # rego4k: a solution without v; opa eval crashes when it writes v
+            v = {v: 1}
             # example end
         """.trimIndent()
         assertEquals(listOf(emptyMap<String, Value>()), solutions(query))
@@ -71,9 +76,12 @@ class OpaFaultsTest {
         val query = """
             # example divergences-object-duplicate-keys
             x = "a"
-            o := {"a": 1, x: 2}   # both engines: o == {"a": 2} and count(o) == 1
-            o.a                   # OPA: 1   rego4k: 2
-            some v in o           # OPA: 1, two times   rego4k: 2, one time
+            # both engines: o == {"a": 2} and count(o) == 1
+            o := {"a": 1, x: 2}
+            # OPA: 1   rego4k: 2
+            o.a
+            # OPA: 1, two times   rego4k: 2, one time
+            some v in o
             # example end
         """.trimIndent()
         val o = Value.of(mapOf("a" to 2))
@@ -85,7 +93,8 @@ class OpaFaultsTest {
     fun `print with a comprehension in a with value gives no binding`() {
         val query = """
             # example divergences-print-with
-            print("p") with input.a as [x | y := 1]   # OPA gives the binding y = ["p"]
+            # OPA gives the binding y = ["p"]
+            print("p") with input.a as [x | y := 1]
             # example end
         """.trimIndent()
         assertEquals(listOf(emptyMap<String, Value>()), solutions(query))
@@ -95,8 +104,10 @@ class OpaFaultsTest {
     fun `print in the domain of every in a query gives the result of the rule`() {
         val query = """
             # example divergences-print-every
-            every m in [1 | print(input.x, 0)] { m }   # OPA: "print: arity mismatch"
-            every m in [1 | print(1)] { m }            # OPA: eval_internal_error
+            # OPA: "print: arity mismatch"
+            every m in [1 | print(input.x, 0)] { m }
+            # OPA: eval_internal_error
+            every m in [1 | print(1)] { m }
             # example end
         """.trimIndent()
         val input = Value.of(mapOf("x" to 1))
@@ -107,7 +118,8 @@ class OpaFaultsTest {
     fun `every in the domain of every in a query gives no binding`() {
         val query = """
             # example divergences-every-every
-            every k in [1, 2] { k > 0 }; every e in [true | every i in [3] { i > 0 }] { e }   # OPA gives the binding i = [true]
+            # OPA gives the binding i = [true]
+            every k in [1, 2] { k > 0 }; every e in [true | every i in [3] { i > 0 }] { e }
             # example end
         """.trimIndent()
         assertEquals(listOf(emptyMap<String, Value>()), solutions(query))
@@ -117,7 +129,8 @@ class OpaFaultsTest {
     fun `an output of a call does not make a var safe for every`() {
         val query = """
             # example divergences-every-outputs
-            y[s] < sprintf(s, ["a"]); every z in ["p"] { y; z }; y = {"a": "a"}   # OPA accepts it, then eval_internal_error
+            # OPA accepts it, then eval_internal_error
+            y[s] < sprintf(s, ["a"]); every z in ["p"] { y; z }; y = {"a": "a"}
             # example end
         """.trimIndent()
         val error = assertThrows<RegoException> { solutions(query) }
@@ -128,8 +141,10 @@ class OpaFaultsTest {
     fun `every before the last call of a body is safe`() {
         val query = """
             # example divergences-every-before-call
-            every y in [1] { x == y }; abs(1, x)         # OPA: "var x is unsafe"   rego4k: x == 1
-            every y in [1] { x == y }; abs(1, x); true   # both engines: x == 1
+            # OPA: "var x is unsafe"   rego4k: x == 1
+            every y in [1] { x == y }; abs(1, x)
+            # both engines: x == 1
+            every y in [1] { x == y }; abs(1, x); true
             # example end
         """.trimIndent()
         assertEquals(listOf(Num(1), Num(1)), code(query).map { solutions(it).single()["x"] })
@@ -144,7 +159,8 @@ class OpaFaultsTest {
         """.trimIndent()
         val query = """
             # example divergences-every-after-read
-            every v in [1] { not k; data.p.r == v }; k; is_string(1, k)   # OPA: no solution   rego4k: a conflict error
+            # OPA: no solution   rego4k: a conflict error
+            every v in [1] { not k; data.p.r == v }; k; is_string(1, k)
             # example end
         """.trimIndent()
         val error = assertThrows<RegoException> { policy(module).query(query) }
@@ -155,7 +171,8 @@ class OpaFaultsTest {
     fun `an undeclared var of a template string in a query has the name of the source`() {
         val query = """
             # example divergences-template-query-name
-            some x in [input.b[_]]; y := $"{x[0]}"   # OPA: "var __localq2__ is undeclared"   rego4k: "var x is undeclared"
+            # OPA: "var __localq2__ is undeclared"   rego4k: "var x is undeclared"
+            some x in [input.b[_]]; y := $"{x[0]}"
             # example end
         """.trimIndent()
         val error = assertThrows<RegoException> { solutions(query) }
@@ -168,7 +185,8 @@ class OpaFaultsTest {
             package p
 
             # example divergences-unsafe-closure
-            q contains x if { x = 1; {"a" | x} > unbound }   # OPA accepts it, then eval_internal_error
+            # OPA accepts it, then eval_internal_error
+            q contains x if { x = 1; {"a" | x} > unbound }
             # example end
         """.trimIndent()
         val error = assertThrows<RegoException> { policy(module) }

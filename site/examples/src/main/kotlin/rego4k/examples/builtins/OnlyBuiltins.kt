@@ -11,8 +11,13 @@ import rego4k.re2.Re2Engine
 /** The builtins that the entrypoint `authz/allow` of the [bundle] can call, and an engine with only these builtins. */
 fun onlyBuiltins(bundle: Bundle): Pair<Set<String>, Rego> {
     // example builtins-only
-    val shaken = bundle.shake(Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml), "authz/allow")
-    val rego = Rego((Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml).only(shaken.builtins))
+    val shaken = bundle.shake(
+        Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml),
+        "authz/allow",
+    )
+    val rego = Rego(
+        (Builtins.Pure.stdlib(Re2Engine) + Builtins.yaml).only(shaken.builtins),
+    )
     // example end
     return shaken.builtins to rego
 }

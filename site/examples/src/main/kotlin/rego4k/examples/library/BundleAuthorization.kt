@@ -11,9 +11,11 @@ import rego4k.re2.Re2Engine
 class BundleAuthorization(bundlePath: Path) {
     // example library-bundle
     private val rego = Rego.standard(Re2Engine)
-    private val bundle = Bundle.read(bundlePath)      // a directory or a .tar.gz file
+    // a directory or a .tar.gz file
+    private val bundle = Bundle.read(bundlePath)
     private val policy = bundle.compile(rego)
-    val data = bundle.data(rego)                      // the data files of the bundle, as one document
+    // the data files of the bundle, as one document
+    val data = bundle.data(rego)
 
     fun allowed(input: Value): Boolean = policy.allowed("data.authz.allow", input, data)
     // example end

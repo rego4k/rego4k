@@ -26,9 +26,12 @@ import rego4k.re2.Re2Engine
 fun allowedByBundle(bundlePath: Path, input: Value): Boolean {
     // example docs-bundles-read
     val rego = Rego.standard(Re2Engine)
-    val bundle = Bundle.read(bundlePath)                     // a directory or a .tar.gz file
-    val policy = bundle.compile(rego)                        // checks the roots of the manifest too
-    val data = bundle.data(rego)                             // the data files, as one document
+    // a directory or a .tar.gz file
+    val bundle = Bundle.read(bundlePath)
+    // checks the roots of the manifest too
+    val policy = bundle.compile(rego)
+    // the data files, as one document
+    val data = bundle.data(rego)
     val allowed = policy.allowed("data.authz.allow", input, data)
     // example end
     return allowed
@@ -38,8 +41,10 @@ fun allowedByBundle(bundlePath: Path, input: Value): Boolean {
 fun writtenBundle(bundlePath: Path, archive: Path): Pair<BundleHash, BundleHash> {
     val bundle = Bundle.read(bundlePath)
     // example docs-bundles-write
-    archive.outputStream().use { bundle.write(it) }          // the same bundle gives the same bytes
-    val hash = bundle.hash(RevisionHashTreatment.EXCLUDED)   // the hash of the contents, without the revision
+    // the same bundle gives the same bytes
+    archive.outputStream().use { bundle.write(it) }
+    // the hash of the contents, without the revision
+    val hash = bundle.hash(RevisionHashTreatment.EXCLUDED)
     // example end
     return hash to Bundle.read(archive).hash(RevisionHashTreatment.EXCLUDED)
 }
@@ -49,8 +54,10 @@ fun shakenBundle(bundlePath: Path): Pair<Bundle, DryRun> {
     val rego = Rego.standard(Re2Engine)
     val bundle = Bundle.read(bundlePath)
     // example docs-bundles-shake
-    val shaken = bundle.shake(rego, "authz/allow")           // the bundle, and the builtins that it needs
-    val dryRun = bundle.shakeDryRun(rego, "authz/allow")     // the lines that tree shaking keeps, deletes and adds
+    // the bundle, and the builtins that it needs
+    val shaken = bundle.shake(rego, "authz/allow")
+    // the lines that tree shaking keeps, deletes and adds
+    val dryRun = bundle.shakeDryRun(rego, "authz/allow")
     // example end
     return shaken.bundle to dryRun
 }
@@ -61,9 +68,17 @@ fun signedBundle(bundlePath: Path, privateKey: Path, publicKey: Path): Bundle {
     val bundle = Bundle.read(bundlePath)
     // example docs-bundles-sign
     val out = ByteArrayOutputStream()
-    bundle.writeSigned(out, SigningConfig(privateKey.readText(), algorithm = "ES256", keyId = "global_key"), rego)
-    val config = VerificationConfig(mapOf("global_key" to KeyConfig(publicKey.readText(), algorithm = "ES256")))
-    val verified = SignedBundle.read(ByteArrayInputStream(out.toByteArray()), config, rego)   // or a BundleException
+    bundle.writeSigned(
+        out,
+        SigningConfig(privateKey.readText(), algorithm = "ES256", keyId = "global_key"),
+        rego,
+    )
+    val config = VerificationConfig(
+        mapOf("global_key" to KeyConfig(publicKey.readText(), algorithm = "ES256")),
+    )
+    // or a BundleException
+    val verified =
+        SignedBundle.read(ByteArrayInputStream(out.toByteArray()), config, rego)
     // example end
     return verified
 }

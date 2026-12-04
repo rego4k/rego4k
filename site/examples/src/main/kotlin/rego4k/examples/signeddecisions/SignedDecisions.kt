@@ -50,10 +50,22 @@ fun signAndVerify(): Decision {
     val issuer = "https://login.example.com"
     val subject = "billing"
     // example sign-and-verify
-    val key = SigningKey("decisions-2026", Key(privateKey, SignatureAlgorithm.ES256), certificateChain)
-    val signed = DecisionSigner(bundle, rego, key).sign(Query.Entrypoint("authz/allow"), input, data, Principal(issuer, subject))
-    val decision = DecisionVerifier(Trust.Authorities(authorityCertificate, SignatureAlgorithm.ES256)).verify(signed.envelope)
-    decision.reproduce(bundle, rego, input, data)      // evaluates the query again with the provided values of the decision
+    val key = SigningKey(
+        "decisions-2026",
+        Key(privateKey, SignatureAlgorithm.ES256),
+        certificateChain
+    )
+    val signed = DecisionSigner(bundle, rego, key).sign(
+        Query.Entrypoint("authz/allow"),
+        input,
+        data,
+        Principal(issuer, subject)
+    )
+    val decision = DecisionVerifier(
+        Trust.Authorities(authorityCertificate, SignatureAlgorithm.ES256)
+    ).verify(signed.envelope)
+    // evaluates the query again with the provided values of the decision
+    decision.reproduce(bundle, rego, input, data)
     // example end
     return decision
 }

@@ -25,11 +25,16 @@ fun forms(): List<Any?> {
     val policy = Rego.standard(Re2Engine).compile(policies)
     val input = viewerReads
     // example docs-queries-forms
-    val allowed = policy.allowed("data.authz.allow", input)                  // true
-    val reasons = policy.eval("data.authz.reasons", input)                   // {"the user is not an admin"}
-    val solutions = policy.query("some reason in data.authz.reasons", input) // [{reason="the user is not an admin"}]
-    val allow = policy.prepare("data.authz.allow")                           // parse and compile one time ...
-    val again = allow.allowed(input)                                         // ... and evaluate for each request
+    // true
+    val allowed = policy.allowed("data.authz.allow", input)
+    // {"the user is not an admin"}
+    val reasons = policy.eval("data.authz.reasons", input)
+    // [{reason="the user is not an admin"}]
+    val solutions = policy.query("some reason in data.authz.reasons", input)
+    // parse and compile one time ...
+    val allow = policy.prepare("data.authz.allow")
+    // ... and evaluate for each request
+    val again = allow.allowed(input)
     // example end
     return listOf(allowed, reasons, solutions, again)
 }
@@ -39,11 +44,15 @@ fun resultAt(time: Instant): Triple<List<List<Value>>, ProvidedValues, Boolean> 
     val source = "package hours\n\nhour := time.clock([time.now_ns(), \"UTC\"])[0]\n"
     // example docs-queries-result
     val rego = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib)
-    val hour = rego.compile(RegoFileName("hours.rego") to RegoFile(source)).prepare("data.hours.hour")
+    val hour = rego.compile(RegoFileName("hours.rego") to RegoFile(source))
+        .prepare("data.hours.hour")
     val result = hour.result(timestamp = time)
-    val values = result.expressions                 // [[9]]: the value of each expression, for each solution
-    val provided = result.provided                  // ProvidedValues(time=2026-01-15T09:30:00Z): what the query read
-    val reproducible = !result.calledImpureBuiltin  // true: the same time gives the same result
+    // [[9]]: the value of each expression, for each solution
+    val values = result.expressions
+    // ProvidedValues(time=2026-01-15T09:30:00Z): what the query read
+    val provided = result.provided
+    // true: the same time gives the same result
+    val reproducible = !result.calledImpureBuiltin
     // example end
     return Triple(values, provided, reproducible)
 }
@@ -53,12 +62,14 @@ fun builtinError(): Pair<Value?, RegoException> {
     val policy = Rego.standard(Re2Engine).compile(RegoFileName("numbers.rego") to RegoFile("package numbers\n\nn := to_number(input.text)\n"))
     val input = Value.of(mapOf("text" to "twelve"))
     // example docs-queries-errors
-    val undefined = policy.eval("data.numbers.n", input)                     // null: the builtin error makes n undefined
+    // null: the builtin error makes n undefined
+    val undefined = policy.eval("data.numbers.n", input)
     val error = try {
         policy.prepare("data.numbers.n").result(input, strictBuiltinErrors = true)
         throw IllegalStateException("the query must fail")
     } catch (e: RegoException) {
-        e                                                                    // eval_builtin_error: to_number: ...
+        // eval_builtin_error: to_number: ...
+        e
     }
     // example end
     return undefined to error
@@ -71,7 +82,8 @@ fun explanation(): List<String> {
     // example docs-queries-trace
     val events = ArrayList<TraceEvent>()
     policy.query("data.authz.allow", input, tracer = events::add)
-    val lines = Explanation.FULL.lines(events)         // the lines of `opa eval --explain full --format pretty`
+    // the lines of `opa eval --explain full --format pretty`
+    val lines = Explanation.FULL.lines(events)
     // example end
     return lines
 }

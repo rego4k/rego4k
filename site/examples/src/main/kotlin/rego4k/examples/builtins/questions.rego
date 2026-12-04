@@ -1,9 +1,15 @@
 package questions
 
 # example builtins-same-question
-token_valid if time.now_ns() < input.token.exp * 1000000000             # the clock moved on
+# the clock moved on
+token_valid if time.now_ns() < input.token.exp * 1000000000
 
-on_call if http.send({"method": "GET", "url": "https://rota.example/today"}).body.on_call  # the rota changed
+# the rota changed
+on_call if http.send({
+	"method": "GET",
+	"url": "https://rota.example/today",
+}).body.on_call
 
-working_hours if time.clock([time.now_ns(), "Europe/London"])[0] < 18   # the time zone data changed
+# the time zone data changed
+working_hours if time.clock([time.now_ns(), "Europe/London"])[0] < 18
 # example end

@@ -12,9 +12,11 @@ import rego4k.re2.Re2Engine
 /** The decision of the policy [source] for the JSON body of a request, [requestBody]. */
 fun allowed(source: String, requestBody: String): Boolean {
     // example home-authz
-    val policy = Rego.standard(Re2Engine).compile(RegoFileName("authz.rego") to RegoFile(source))
+    val policy = Rego.standard(Re2Engine)
+        .compile(RegoFileName("authz.rego") to RegoFile(source))
 
-    val input = Moshi.parseValue(requestBody)                    // rego4k-http4k-json
+    // rego4k-http4k-json
+    val input = Moshi.parseValue(requestBody)
     val allowed = policy.allowed("data.authz.allow", input)
     // example end
     return allowed

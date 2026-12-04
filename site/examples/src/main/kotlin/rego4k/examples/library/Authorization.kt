@@ -26,8 +26,10 @@ class Authorization {
     fun answer(requestBody: String): Answer {
         val input = Moshi.parseValue(requestBody)
         // example library-decide
-        val allowed = policy.allowed("data.authz.allow", input)              // true only if the value is true
-        val reasons = policy.eval("data.authz.reasons", input)?.toKotlin()   // any value, as Kotlin data
+        // true only if the value is true
+        val allowed = policy.allowed("data.authz.allow", input)
+        // any value, as Kotlin data
+        val reasons = policy.eval("data.authz.reasons", input)?.toKotlin()
         // example end
         return Answer(allowed, reasons)
     }
@@ -35,13 +37,19 @@ class Authorization {
     /** True if the policy allows bob, a viewer, to delete. */
     fun bobCanDelete(): Boolean {
         // example library-values
-        val bob = Value.of(mapOf("method" to "DELETE", "user" to mapOf("name" to "bob", "roles" to listOf("viewer"))))
+        val bob = Value.of(
+            mapOf(
+                "method" to "DELETE",
+                "user" to mapOf("name" to "bob", "roles" to listOf("viewer"))
+            )
+        )
         // example end
         return allowed(bob)
     }
 
     // example library-prepare
-    private val allow = policy.prepare("data.authz.allow")     // parses and compiles the query one time
+    // parses and compiles the query one time
+    private val allow = policy.prepare("data.authz.allow")
 
     fun allowed(input: Value): Boolean = allow.allowed(input)
     // example end
@@ -50,8 +58,10 @@ class Authorization {
 /** The value of the JSON [requestBody], read with Moshi and with Kondor. The two values are the same. */
 fun inputs(requestBody: String): Pair<Value, Value> {
     // example library-input
-    val withMoshi = Moshi.parseValue(requestBody)              // http4k-format-moshi
-    val withKondor = KondorJson().parseValue(requestBody)      // http4k-format-kondor-json
+    // http4k-format-moshi
+    val withMoshi = Moshi.parseValue(requestBody)
+    // http4k-format-kondor-json
+    val withKondor = KondorJson().parseValue(requestBody)
     // example end
     return withMoshi to withKondor
 }

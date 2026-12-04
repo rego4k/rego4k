@@ -22,18 +22,27 @@ import rego4k.re2.Re2Engine
 class PolicyTests {
     // example junit-policies
     @TestFactory
-    fun policies() = RegoTests.junit(Rego.standard(Re2Engine), File("src/main/kotlin/rego4k/examples/policies"))
+    fun policies() = RegoTests.junit(
+        Rego.standard(Re2Engine),
+        File("src/main/kotlin/rego4k/examples/policies"),
+    )
     // example end
 
     // example junit-bundle
     @TestFactory
-    fun bundle() = RegoTests.junit(TestRunner(Rego.standard(Re2Engine), traced = true), PolicyFiles.bundle(Path.of("src/main/kotlin/rego4k/examples/policies")))
+    fun bundle() = RegoTests.junit(
+        TestRunner(Rego.standard(Re2Engine), traced = true),
+        PolicyFiles.bundle(Path.of("src/main/kotlin/rego4k/examples/policies")),
+    )
     // example end
 
     // example junit-clock
     @TestFactory
     fun hours() = RegoTests.junit(
-        Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib, clock = InstantSource.fixed(Instant.parse("2026-01-15T10:00:00Z"))),
+        Rego(
+            Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib,
+            clock = InstantSource.fixed(Instant.parse("2026-01-15T10:00:00Z")),
+        ),
         File("src/test/kotlin/rego4k/examples/junit/hours"),
     )
     // example end
