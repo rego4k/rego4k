@@ -112,5 +112,10 @@ private fun CompiledRegex.group(name: String): Int {
 /** The index after the code point at [pos], or `pos + 1` at the end of [input]. */
 private fun nextCodePoint(input: String, pos: Int) = if (pos < input.length) input.offsetByCodePoints(pos, 1) else pos + 1
 
-/** Go's `QuoteMeta`: a pattern that matches [text] literally. */
-@Rego4kVolatile fun quoteMeta(text: String): String = text.replace(Regex("""[\\.+*?()|\[\]{}^$]""")) { "\\" + it.value }
+/** Go's `QuoteMeta`: a pattern that matches the bytes [text] literally. It keeps each byte that is not UTF-8. */
+@Rego4kVolatile fun quoteMeta(text: ByteArray): ByteArray = java.io.ByteArrayOutputStream().apply {
+    for (b in text) {
+        if (b.toInt().toChar() in """\.+*?()|[]{}^$""") write('\\'.code)
+        write(b.toInt())
+    }
+}.toByteArray()

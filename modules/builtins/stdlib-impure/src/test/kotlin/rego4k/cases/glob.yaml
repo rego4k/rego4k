@@ -72,3 +72,8 @@ cases:
   query: 'x := glob.match("é[é-ü]?", ["😀"], "éüx")'
   want_result:
   - x: true
+- note: "glob/the type of the match comes before the syntax of the pattern"
+  query: "x := glob.match(\"[]a]\", [], json.unmarshal(\"{}\"))"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "glob.match: operand 3 must be string but got object"

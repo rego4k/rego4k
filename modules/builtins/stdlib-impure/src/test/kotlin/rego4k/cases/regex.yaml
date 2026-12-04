@@ -670,3 +670,18 @@ cases:
   strict_error: true
   want_error_code: eval_type_error
   want_error: "regex.replace: operand 3 must be string but got number"
+- note: "regex.template_match/a delimiter can be a byte that is not UTF-8"
+  query: "x := regex.template_match(hex.decode(\"c3\"), \"a\", \"{\", hex.decode(\"c3\"))"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: unbalanced braces in \"\\xc3\""
+- note: "regex.template_match/a template with a byte that is not UTF-8 is not a valid regex"
+  query: "x := regex.template_match(hex.decode(\"fe\"), \"a\", \"{\", \"}\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "regex.template_match: error parsing regexp: invalid UTF-8: `�$`"
+- note: "regex.template_match/the type of the end delimiter comes before the length of the start delimiter"
+  query: "x := regex.template_match(\"a\", \"a\", \"ab\", json.unmarshal(\"1\"))"
+  strict_error: true
+  want_error_code: eval_type_error
+  want_error: "regex.template_match: operand 4 must be string but got number"

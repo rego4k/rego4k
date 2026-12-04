@@ -49,13 +49,14 @@ import rego4k.optins.Rego4kVolatile
             regexes.compile(pattern).replaceAll(s, value)
         },
         Builtin.Pure("regex.template_match", Type.function("template" to ScalarType.STRING, "value" to ScalarType.STRING, "delimiter_start" to ScalarType.STRING, "delimiter_end" to ScalarType.STRING, result = "result" to ScalarType.BOOLEAN), description = "Matches a string against a pattern, where the pattern may be glob-like") { args ->
-            val pattern = args.str(0)
+            val template = args.strValue(0)
             val match = args.str(1)
             // OPA counts bytes. Its message for the end delimiter gives the length of the start delimiter.
-            val startLength = args.bytes(2).size
-            if (startLength != 1) throw BuiltinException("start delimiter has to be exactly one character long but is $startLength long")
-            if (args.bytes(3).size != 1) throw BuiltinException("end delimiter has to be exactly one character long but is $startLength long")
-            Bool(regexes.compile(RegexTemplate.pattern(regexes, pattern, args.str(2)[0], args.str(3)[0])).find(match, 0) != null)
+            val start = args.bytes(2)
+            val end = args.bytes(3)
+            if (start.size != 1) throw BuiltinException("start delimiter has to be exactly one character long but is ${start.size} long")
+            if (end.size != 1) throw BuiltinException("end delimiter has to be exactly one character long but is ${start.size} long")
+            Bool(regexes.compile(RegexTemplate.pattern(regexes, template, start[0], end[0])).find(match, 0) != null)
         },
     )
 }
