@@ -130,6 +130,7 @@ Code, identifiers, Rego and command lines are not prose. Do not change them to o
     - staccato runs of short fragments, and em dashes;
     - superlatives that we cannot verify, such as "the only library that";
     - "asks" for a program that calls a service: write "calls", "evaluates" or "gets".
+    - "tells" for a text that explains: write "explains", "shows", "says" or "describes".
 
 ### Examples
 
