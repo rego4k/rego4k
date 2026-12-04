@@ -3,8 +3,8 @@
 rego4k can sign each decision of a policy, so that another system can verify which policy gave which output.
 
 The **format** is an [in-toto](https://in-toto.io/) Statement in a [DSSE](https://github.com/secure-systems-lab/dsse)
-envelope, with the predicate type `https://rego4k.dev/decision/v1`. in-toto is a framework and a format for software
-attestations. DSSE is a simple envelope format for signatures. See [The format of a signed decision](/decision/v1/).
+envelope, with the predicate type `https://rego4k.dev/decision/v2`. in-toto is a framework and a format for software
+attestations. DSSE is a simple envelope format for signatures. See [The format of a signed decision](/decision/v2/).
 
 ## What a signed decision holds
 

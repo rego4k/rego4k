@@ -8,22 +8,30 @@ import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 
-/** The statement of the page "The format of a signed decision" (`site/content/pages/decision/v1.md`). */
+/** The statement of the page "The format of a signed decision" (`site/content/pages/decision/v2.md`). */
 class StatementTest {
     /** The statement that the page shows, without the lines of the example markers. */
     private val page = """
-        // example decision-v1-statement
+        // example decision-v2-statement
         {
           "_type": "https://in-toto.io/Statement/v1",
           "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
-          "predicateType": "https://rego4k.dev/decision/v1",
+          "predicateType": "https://rego4k.dev/decision/v2",
           "predicate": {
             "entrypoint": "authz/allow",
             "output": true,
             "timestamp": "2026-12-01T10:00:00.123456789Z",
             "provided": {"time": "2026-12-01T10:00:00.123456789Z", "zoneData": "2026e"},
-            "policy": {"sha256": "9a1c...", "bundle": "billing"},
-            "data": {"sha256": "4413..."},
+            "input": {"value": {"user": "alice"}},
+            "policy": {
+              "sha256": "9a1c...",
+              "bundle": "billing",
+              "source": {
+                "sha256": "c3f0...",
+                "files": {"authz/policy.rego": "package authz\n\nallow if time.clock([time.now_ns(), \"Europe/London\"])[0] >= 8\n"}
+              }
+            },
+            "data": {"sha256": "4413...", "value": {}},
             "principal": {"issuer": "https://login.example.com", "subject": "billing"},
             "rego4kVersion": "0.1.0-SNAPSHOT",
             "calledImpureBuiltin": false

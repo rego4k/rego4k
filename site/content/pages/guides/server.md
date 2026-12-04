@@ -60,7 +60,7 @@ same `Rego`. **`GET /openapi.json`** describes the routes of all the modules.
 - **`SignedDecisions.module`** serves `POST /v1/signed/data/{path}`. The response is a
   [DSSE](https://github.com/secure-systems-lab/dsse) envelope, a standard format for a signed message. The envelope
   holds an [in-toto](https://in-toto.io/) statement, the attestation format of the in-toto supply chain framework. See
-  [Signed decisions](/signed-decisions/) and [the format of a signed decision](/decision/v1/).
+  [Signed decisions](/signed-decisions/) and [the format of a signed decision](/decision/v2/).
 - **`DebuggerModule.module`** serves the debugger below `/debugger`, with the bundles of the server. See
   [The debugger and the demo](/guides/debugger/).
 - **`ApiDocs.module`** serves `GET /openapi`, an HTML page of the OpenAPI descriptions with no JavaScript. Put it

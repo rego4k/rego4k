@@ -14,6 +14,7 @@ import rego4k.signing.verifier.*
 import rego4k.signing.verifier.envelopes.Envelope
 import rego4k.signing.verifier.inputs.InputClaim
 import rego4k.signing.verifier.inputs.SignedInput
+import rego4k.signing.verifier.inclusions.Inclusion
 import rego4k.signing.algorithms.SignatureAlgorithm
 import rego4k.signing.encodings.CanonicalJson
 import rego4k.stdlib.stdlib
@@ -62,6 +63,14 @@ class CosignTest {
         assertVerifies(dir, key, options)
     }
 
+    /** cosign does not read the predicate, so it verifies a decision that includes the input, the data and the policy source. */
+    @Test
+    fun `cosign verifies a signed decision with values`(@TempDir dir: Path) {
+        val keys = TestKeys.of(SignatureAlgorithm.ES256)
+        dir.resolve("key.pem").writeText(keys.verification.text)
+        assertVerifies(dir, SigningKey("decisions", keys.signing, null), listOf("--key", "key.pem"), Inclusion.entries.toSet())
+    }
+
     /** cosign verifies a signed input of [InputSigner] as it verifies a decision, with the predicate type of an input. */
     @Test
     fun `cosign verifies a signed input with the public key`(@TempDir dir: Path) {
@@ -99,10 +108,13 @@ class CosignTest {
         assertEquals(Instant.parse("2026-12-01T10:00:00Z"), signed.claim.timestamp)
     }
 
-    /** Signs a decision with [key], and checks that cosign verifies it with the [options], and rejects an other input. */
-    private fun assertVerifies(dir: Path, key: SigningKey, options: List<String>) {
+    /**
+     * Signs a decision with [key] and the values of [include], and checks that cosign verifies it with the [options],
+     * and rejects an other input.
+     */
+    private fun assertVerifies(dir: Path, key: SigningKey, options: List<String>, include: Set<Inclusion> = emptySet()) {
         assumeTrue(cosign != null, "COSIGN_BIN is not set")
-        val signed = DecisionSigner(bundle, Rego(Builtins.Pure.stdlib(Re2Engine)), key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, null)
+        val signed = DecisionSigner(bundle, Rego(Builtins.Pure.stdlib(Re2Engine)), key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, null, include = include)
         dir.resolve("decision.json").writeText(signed.envelope)
         writeInputs(dir)
         val (verified, output) = verify(dir, "decision.json", Decision.PREDICATE_TYPE, options, "input.json")

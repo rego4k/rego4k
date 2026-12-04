@@ -153,7 +153,7 @@ class DecisionTest {
             { it.with(Str("output"), Bool.FALSE) },
             { it.with(Str("timestamp"), Str("2026-12-01T11:00:00Z")) },
             { it.with(Str("provided"), Obj.of("time" to Str("2026-12-01T11:00:00Z"))) },
-            { it.with(Str("policy"), Obj.of("sha256" to Str("0".repeat(64)))) },
+            { it.with(Str("policy"), (it["policy"] as Obj).with(Str("sha256"), Str("0".repeat(64)))) },
             { it.with(Str("data"), Obj.of("sha256" to Str("0".repeat(64)))) },
             { it.with(Str("calledImpureBuiltin"), Bool.TRUE) },
         )

@@ -42,7 +42,7 @@ the command of cosign v2 that verifies them:
 
 ```sh
 cosign verify-blob-attestation --key demo.pub --signature decision.json \
-  --type https://rego4k.dev/decision/v1 --insecure-ignore-tlog=true input.json
+  --type https://rego4k.dev/decision/v2 --insecure-ignore-tlog=true input.json
 ```
 
 The page keeps the envelope in the Datastar signal `envelope`, so the server keeps no state.

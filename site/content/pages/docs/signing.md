@@ -7,7 +7,7 @@ artifact. It is in a [DSSE](https://github.com/secure-systems-lab/dsse) **envelo
 [cosign](https://docs.sigstore.dev/cosign/), the signing tool of the [Sigstore](https://www.sigstore.dev/) project, can
 **verify** it.
 
-The **predicate type** is [`https://rego4k.dev/decision/v1`](/decision/v1/). [Signed decisions](/signed-decisions/)
+The **predicate type** is [`https://rego4k.dev/decision/v2`](/decision/v2/). [Signed decisions](/signed-decisions/)
 explains why and when to sign.
 
 | Module | What it holds |

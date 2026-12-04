@@ -32,13 +32,14 @@ class PackageDependenciesTest {
      * - `envelopes`, `certificates` and `encodings`: the DSSE envelope, the certificate chain of a key, and the JSON
      *   form of the provided values. They do not know decisions.
      * - `statements`: the in-toto Statement, in the payload of an envelope.
-     * - `decisions`: the decision, the signed input (`inputs`), the trust and the verifier. A decision holds a signed
-     *   input, and a signed input uses the trust and the digest of the decision. Thus they are one layer.
+     * - `decisions`: the decision, the signed input (`inputs`), the included values (`inclusions`), the trust and the
+     *   verifier. A decision holds a signed input and included values, and they use the trust and the digest of the
+     *   decision. Thus they are one layer.
      */
     @Test
     fun `the packages of the module are layers`() {
         layeredArchitecture().consideringOnlyDependenciesInLayers()
-            .layer("decisions").definedBy("rego4k.signing.verifier", "rego4k.signing.verifier.inputs..")
+            .layer("decisions").definedBy("rego4k.signing.verifier", "rego4k.signing.verifier.inputs..", "rego4k.signing.verifier.inclusions..")
             .layer("envelopes").definedBy("rego4k.signing.verifier.envelopes..")
             .layer("statements").definedBy("rego4k.signing.verifier.statements..")
             .layer("certificates").definedBy("rego4k.signing.verifier.certificates..")

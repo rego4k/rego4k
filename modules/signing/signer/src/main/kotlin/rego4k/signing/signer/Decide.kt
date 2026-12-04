@@ -17,15 +17,16 @@ import java.time.ZoneId
 
 /**
  * Evaluates [query] with [input] and [data] at [timestamp], with the [localZone] and the [runtime], and gives the
- * decision for [principal]. [policy] is the hash of the bundle of this policy, and [bundle] is its name, if it has one.
+ * decision for [principal]. [policy] is the hash of the bundle of this policy, [bundle] is its name, if it has one, and
+ * [policySource] is the SHA-256 of its source (see `PolicySource`). The decision includes no values.
  * The principal and the name have no effect on the evaluation. The output is the JSON form of the value, so a set becomes an array, as in the signed statement.
  */
 fun Rego.Policy.decide(
-    policy: Sha256, bundle: BundleName?, query: Query, input: Value, data: Value, principal: Principal?, timestamp: Instant, localZone: ZoneId, runtime: Value,
+    policy: Sha256, bundle: BundleName?, policySource: Sha256, query: Query, input: Value, data: Value, principal: Principal?, timestamp: Instant, localZone: ZoneId, runtime: Value,
 ): Decision {
     val result = prepare(query.source).result(input, data, timestamp = timestamp, localZone = localZone, runtime = runtime)
     val output = query.output(result.solutions)?.let { JsonReader.parse(CanonicalJson.write(it)) }
-    return Decision(query, output, timestamp, result.provided, policy, bundle, Sha256.of(input), Sha256.of(data), principal, REGO4K_VERSION, result.calledImpureBuiltin)
+    return Decision(query, output, timestamp, result.provided, policy, bundle, policySource, Sha256.of(input), Sha256.of(data), principal, REGO4K_VERSION, result.calledImpureBuiltin)
 }
 
 /** The hash of this bundle as the policy of a decision: `Bundle.hash` with the revision of the manifest. */

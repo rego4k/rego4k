@@ -12,8 +12,9 @@ import rego4k.signing.verifier.statements.Statement
  * 2. If the decision holds a signed input and the verifier has the trust of the [upstreams], [verify] also checks the
  *    signed input. Then the decision proves the whole chain: the upstream signed this input, and this policy gave
  *    this output for it.
- * 3. If the verifier has the policy, the input and the data, `Decision.reproduce` (`rego4k-signing-signer`)
- *    evaluates the query again at the timestamp of the decision, and compares the output.
+ * 3. If the verifier has the policy, the input and the data, or the decision includes their values,
+ *    `Decision.reproduce` (`rego4k-signing-signer`) evaluates the query again at the timestamp of the decision, and
+ *    compares the output.
  *
  * ```
  * val verifier = DecisionVerifier(Trust.Authorities(File("authority.pem").readText(), SignatureAlgorithm.ES256))
@@ -28,8 +29,9 @@ class DecisionVerifier @JvmOverloads constructor(private val trust: Trust, priva
      * The decision in the DSSE [envelope]. The envelope must have the payload type of an in-toto Statement, and a
      * signature that the [trust] verifies at the timestamp of the decision. If the decision holds a signed input and
      * the verifier has [upstreams], a signature of the signed input must verify with the [upstreams] at its own
-     * timestamp, and the signed input must be for the input digest and the entrypoint of the decision. If not, this
-     * function throws a [DecisionException] with the reason.
+     * timestamp, and the signed input must be for the input digest and the entrypoint of the decision. Each value that
+     * the decision includes must have the SHA-256 of its item (see [Decision.of]). If not, this function throws a
+     * [DecisionException] with the reason.
      */
     fun verify(envelope: String): Decision {
         val parsed = Envelope.parse(envelope)

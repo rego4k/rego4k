@@ -11,7 +11,7 @@ import rego4k.values.*
  * ```
  * {"_type": "https://in-toto.io/Statement/v1",
  *  "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
- *  "predicateType": "https://rego4k.dev/decision/v1",
+ *  "predicateType": "https://rego4k.dev/decision/v2",
  *  "predicate": {...}}
  * ```
  * A reader also accepts the `_type` of version 0.1, [TYPE_V01]. Version 1 has the same fields as version 0.1, and

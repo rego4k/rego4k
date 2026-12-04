@@ -2,7 +2,7 @@
 
 `rego4k-signing-verifier` verifies signed decisions for a system that receives them. It verifies the signature of a signed
 decision and gives the `Decision`: the output, the query, the timestamp, the hash of the policy, the digests of the
-input and the data, and the principal that sent the input. It does not evaluate Rego. [`rego4k-signing-signer`](../signer/README.md) signs decisions.
+input and the data, the principal that sent the input, and the values that the decision includes. It does not evaluate Rego. [`rego4k-signing-signer`](../signer/README.md) signs decisions.
 
 ## Contents
 
@@ -15,6 +15,9 @@ input and the data, and the principal that sent the input. It does not evaluate 
 - `inputs/`: `SignedInput`, an input that an upstream system signed, and `InputClaim`, what the upstream says about
   it. See [A signed input](#a-signed-input).
 - `bundles/`: `BundleName`, the name of a bundle in a server that hosts more than one bundle.
+- `inclusions/`: `IncludedValues`, the values of the input, the data and the policy source that a decision can
+  include, `Inclusion`, the names of these items, and `PolicySource`, the `.rego` files and the `.manifest` of a bundle.
+  See [Values in a signed decision](#values-in-a-signed-decision).
 - `Key` is a key that signs or verifies decisions. `Sha256` is a digest.
 - `envelopes/`: the DSSE envelope. `statements/`: the in-toto Statement. `certificates/`: `CertificateChain`, the
   certificate chain of a key and its check. `errors/`: `DecisionException`.
@@ -35,7 +38,7 @@ Decision decision = verifier.verify(envelope);    // throws a DecisionException 
 ```
 
 To evaluate the query again, use `Decision.reproduce` of `rego4k-signing-signer`. It needs the bundle, the input and
-the data.
+the data, or the values that the decision includes.
 
 ## A signed decision
 
@@ -47,13 +50,13 @@ statement is the input. The predicate is the decision:
 {
   "_type": "https://in-toto.io/Statement/v1",
   "subject": [{"name": "input", "digest": {"sha256": "5e8f..."}}],
-  "predicateType": "https://rego4k.dev/decision/v1",
+  "predicateType": "https://rego4k.dev/decision/v2",
   "predicate": {
     "entrypoint": "authz/allow",
     "output": true,
     "timestamp": "2026-12-01T10:00:00.123456789Z",
     "provided": {"time": "2026-12-01T10:00:00.123456789Z", "zoneData": "2026e"},
-    "policy": {"sha256": "9a1c...", "bundle": "billing"},
+    "policy": {"sha256": "9a1c...", "bundle": "billing", "source": {"sha256": "c3f0..."}},
     "data": {"sha256": "4413..."},
     "principal": {"issuer": "https://login.example.com", "subject": "billing"},
     "rego4kVersion": "0.1.0-SNAPSHOT",
@@ -71,8 +74,11 @@ statement is the input. The predicate is the decision:
   `"Local"`) and `runtime` (the value of `opa.runtime`). A query that read none has an empty object.
   `Decision.provided` gives them, and `decision.reproduce` of `rego4k-signing-signer` gives them to the query again.
   See [The signature covers the provided values](#the-signature-covers-the-provided-values).
-- `policy`: `Bundle.hash` with the revision of the manifest (`RevisionHashTreatment.INCLUDED`), and `bundle`, the
-  name of the bundle, if the signer names one (`Decision.bundle`). A server that hosts more than one bundle names it.
+- `policy`: `sha256`, the `Bundle.hash` with the revision of the manifest (`RevisionHashTreatment.INCLUDED`), and
+  `bundle`, the name of the bundle, if the signer names one (`Decision.bundle`). A server that hosts more than one
+  bundle names it. `Bundle.hash` covers all the files of the bundle, also the data files and the examples.
+  `source` has the `sha256` of the source of the policy: the canonical JSON form of an object with the path of each
+  `.rego` file and of the `.manifest` as a key, and the text of the file as its value (`PolicySource`).
 - `input` (the subject) and `data`: the SHA-256 of the canonical JSON form that bundle signing hashes for a structured
   file (`CanonicalJson`). Thus a change to the whitespace or the key order of a JSON document does not change the digest.
 - `principal`: the security principal of the system that sent the input, if the signer names one. See
@@ -82,6 +88,40 @@ statement is the input. The predicate is the decision:
   [A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)). Nobody can reproduce such an output.
 - `signedInput`: the DSSE envelope of the input as an upstream system signed it, if the request had one. This field is
   optional. See [The chain of authority](#the-chain-of-authority).
+
+A decision can also include values. Then it has `input` with `value`, `value` in `data`, and `files` in the `source`
+of `policy`. See [Values in a signed decision](#values-in-a-signed-decision).
+
+## Values in a signed decision
+
+By default, a decision holds only the SHA-256 of the input, of the data and of the policy. The signer can also
+include the value of each of these items (`DecisionSigner.sign(..., include = setOf(Inclusion.INPUT, Inclusion.POLICY))`).
+Then a reader has the facts of the decision without access to the system that made it:
+
+```json
+"input": {"value": {"user": "alice"}},
+"policy": {"sha256": "9a1c...", "bundle": "billing",
+           "source": {"sha256": "c3f0...", "files": {".manifest": "{\"revision\": \"r1\"}", "authz/policy.rego": "package authz\n..."}}},
+"data": {"sha256": "4413...", "value": {"admins": ["alice"]}}
+```
+
+- `input.value`: the input. The subject keeps the SHA-256 of the input, so cosign verifies the decision as before.
+- `data.value`: the data that the query got, the whole data document. The data can hold secrets. Thus a decision server
+  includes it only with the option `dangerouslyAllowDataInAttestations` (see
+  [`rego4k-server-signing`](../../server/signing/README.md)).
+- `policy.source.files`: the `.rego` files and the `.manifest` of the bundle, by path. It does not hold the data
+  files, the wasm modules or the examples. Some teams keep their Rego confidential. Thus a decision server includes it
+  only with the option `dangerouslyAllowPolicyInAttestations`.
+
+`Decision.of` computes the SHA-256 of each included value again: the canonical JSON form of the input and of the
+data, and of the object of the files. If a SHA-256 is not the SHA-256 in the decision, the verification fails, for
+example with `the SHA-256 of the included input is not the digest of the subject input`. Thus a decision with values
+stays verifiable. `Bundle.hash` covers the data files too, so a verifier cannot compute it from the source alone. The
+SHA-256 of the source is the digest that the files prove.
+
+`Decision.included` gives the values. `Decision.reproduce` uses an included value if the caller does not give the item.
+A decision that includes the input, the data and the policy source reproduces itself:
+`decision.reproduce(null, rego, null, null)`.
 
 ## The signature covers the provided values
 
@@ -96,17 +136,21 @@ We do not add a digest of the provided values to the subject or to the predicate
   verifier must read the payload to get the provided values, and the signature already covers the payload.
 - The subject is the artifact that the decision is about: the input. cosign compares the digest of a subject with a
   file that the caller has. The caller has no file of the provided values. It gets them from the decision.
-- `policy` and `data` are digests because the bundle and the data are large, and can be secret. The provided values
-  are small, and a verifier needs their values, not a digest, to reproduce the decision.
+- `policy` and `data` are digests by default because the bundle and the data are large, and can be secret. The
+  provided values are small, and a verifier needs their values, not a digest, to reproduce the decision.
 
 ## The version of the predicate
 
-The predicate type ends with the version of the format: `https://rego4k.dev/decision/v1`. A change that a verifier of
+The predicate type ends with the version of the format: `https://rego4k.dev/decision/v2`. A change that a verifier of
 the old version cannot read, for example a new required field, gets a new version. A verifier rejects a statement of
 another version, with the message `the predicate type is not https://rego4k.dev/decision/v<n>`.
 
 An optional field can come without a new version, as the name of the bundle in `policy` and `signedInput` did. A verifier that does not
 know it ignores it. The signature covers it, as it covers all the statement.
+
+Version 2 added the required `source` of `policy`, and the values of the input, the data and the policy source. A
+verifier of version 1 would read a decision with values, but it would not check the values against their SHA-256.
+Version 1 is removed: the signer writes only version 2, and the verifier reads only version 2.
 
 ## The principal
 
@@ -172,10 +216,14 @@ in files (`CosignTest` in `rego4k-signing-signer`):
 cosign verify-blob-attestation --certificate leaf.pem --certificate-chain intermediate-and-root.pem \
   --certificate-identity https://decisions.example.com --certificate-oidc-issuer-regexp '.*' \
   --insecure-ignore-sct=true --insecure-ignore-tlog=true \
-  --signature decision.json --type https://rego4k.dev/decision/v1 input.json
+  --signature decision.json --type https://rego4k.dev/decision/v2 input.json
 ```
 
 cosign needs a chain that ends with the root. `Trust.Authorities` can also trust an intermediate.
+
+cosign does not read the predicate. It checks the signature, the predicate type and the digest of the subject. Thus
+it verifies a decision with values in the same way (`CosignTest`). It does not check the included values against
+their SHA-256. `rego4k-signing-verifier` does.
 
 ## Why DSSE and in-toto, not a JWS
 
@@ -196,7 +244,7 @@ cosign v2 verifies a signed decision with a key (`CosignTest` in `rego4k-signing
 
 ```sh
 cosign verify-blob-attestation --key public_key.pem --signature decision.json \
-  --type https://rego4k.dev/decision/v1 --insecure-ignore-tlog=true input.json
+  --type https://rego4k.dev/decision/v2 --insecure-ignore-tlog=true input.json
 ```
 
 `input.json` must hold the canonical JSON form of the input, because cosign compares its SHA-256 with the subject.

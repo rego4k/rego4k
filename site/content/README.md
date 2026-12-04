@@ -1,7 +1,7 @@
 # site/content
 
 The website https://rego4k.dev: the home page, the pages of the reference, the guides, and the page of the format of
-a signed decision (`/decision/v1`, the predicate type of a signed decision). A small Kotlin generator writes the pages
+a signed decision (`/decision/v2`, the predicate type of a signed decision). A small Kotlin generator writes the pages
 from Markdown with the design system. The site is a module of the repository, so that a test compiles and runs each
 example of code that a page shows. The build does not publish the module.
 

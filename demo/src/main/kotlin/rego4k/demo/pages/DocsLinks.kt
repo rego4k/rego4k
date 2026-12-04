@@ -28,7 +28,7 @@ object DocsLinks {
     val DECISIONS = DocsLink("docs-decisions", "The bundles of the decision server", "/docs/server/", "the-hosted-bundles")
 
     /** The signed decision on the page of the decisions: the format of the statement. */
-    val SIGNED_DECISION = DocsLink("docs-signed-decision", "The format of a signed decision", "/decision/v1/")
+    val SIGNED_DECISION = DocsLink("docs-signed-decision", "The format of a signed decision", "/decision/v2/")
 
     /** The debugger in a replay. */
     val DEBUGGER = DocsLink("docs-debugger", "How the debugger works", "/docs/debugger/")
