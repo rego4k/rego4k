@@ -50,10 +50,15 @@ compiled key terms.
 A **cached read** of the same rule, and every other set or object, iterates in the **order of values**. rego4k always
 iterates a set or an object in the order of values.
 
-The **solutions** are the same. Only the **order of errors** can differ, for example which of two operand errors comes
-first in strict mode:
+The two engines give the same **set of solutions**, but the **order of the solutions** can differ. Thus the
+**order of errors** can differ, for example which of two operand errors comes first in strict mode:
 
 ```rego divergences-term-order
+```
+
+The order of the solutions also shows in the **value of an array comprehension**:
+
+```rego divergences-term-order-values
 ```
 
 To copy OPA, a set or an object value would need a second order that each cache and builtin removes.
@@ -297,13 +302,38 @@ The same body in a rule has no error. rego4k gives the **result of the rule**.
 ```rego divergences-print-every
 ```
 
-### `every` in the domain of `every` in a query
+### `every` in a comprehension in `every` in a query
 
 OPA's **query compiler** does not rewrite the vars of an `every` in a comprehension in the domain of another `every`.
 Then the result of the query has **bindings** of these vars, with the values of other terms of the query. rego4k gives
 **no binding**.
 
 ```rego divergences-every-every
+```
+
+The same occurs for an `every` in a comprehension in the **body** of another `every`:
+
+```rego divergences-every-every-body
+```
+
+### The index of a comprehension
+
+OPA keeps the values of a comprehension in an **index**, by the values of the outer vars that its body reads. To make
+the index, OPA evaluates the body with these vars **unbound**. Thus the body can call a builtin or read a rule for a
+value that the outer var does not have.
+
+If that call gives an **error** in strict mode, or the rule has a **conflict**, OPA gives the error. rego4k evaluates
+the body only with the value of the outer var:
+
+```rego divergences-comprehension-index
+```
+
+### The time of a UUID of version 1 or 2
+
+The field `time` of `uuid.parse` is the time of the UUID in nanoseconds since 1970. OPA computes it in an **int64**.
+For a time before the year 1678, the value **overflows**. rego4k gives the exact number, which is negative:
+
+```rego divergences-uuid-time
 ```
 
 ### Outputs of a call that `every` gets

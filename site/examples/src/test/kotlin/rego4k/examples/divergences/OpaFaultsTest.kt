@@ -11,6 +11,7 @@ import rego4k.examples.divergences.Fragments.policy
 import rego4k.examples.divergences.Fragments.solutions
 import rego4k.values.Num
 import rego4k.values.Value
+import java.math.BigInteger
 
 /** The fragments of the faults of OPA that rego4k does not copy. Each test checks the result of rego4k that the page states. */
 class OpaFaultsTest {
@@ -123,6 +124,42 @@ class OpaFaultsTest {
             # example end
         """.trimIndent()
         assertEquals(listOf(emptyMap<String, Value>()), solutions(query))
+    }
+
+    @Test
+    fun `every in a comprehension in the body of every in a query gives no binding`() {
+        val query = """
+            # example divergences-every-every-body
+            # OPA gives the binding e = [3]
+            every m in [3] { x1 := {"p": m | every e, s in {} { e != {m}; t := s }} }
+            # example end
+        """.trimIndent()
+        assertEquals(listOf(emptyMap<String, Value>()), solutions(query))
+    }
+
+    @Test
+    fun `the body of a comprehension sees only the value of the outer var`() {
+        val query = """
+            # example divergences-comprehension-index
+            # data {"d": {"a": "x"}}, strict: OPA: the error of to_number   rego4k: k = []
+            y := data.d[x]
+            k := [to_number("a") | x = "p"]
+            # example end
+        """.trimIndent()
+        val data = Value.of("d" to Value.of("a" to "x"))
+        val solution = Fragments.rego.compile(emptyMap()).query(query, data = data, strictBuiltinErrors = true).single()
+        assertEquals(Value.of(emptyList<Any>()), solution["k"])
+    }
+
+    @Test
+    fun `the time of a UUID before 1678 is negative`() {
+        val query = """
+            # example divergences-uuid-time
+            # OPA: x = 6227451273709551616   rego4k: x = -12219292800000000000
+            x := uuid.parse("00000000-0000-2000-8000-000000000000").time
+            # example end
+        """.trimIndent()
+        assertEquals(Value.of(BigInteger("-12219292800000000000")), solutions(query).single()["x"])
     }
 
     @Test

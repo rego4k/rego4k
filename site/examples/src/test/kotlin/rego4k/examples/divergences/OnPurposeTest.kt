@@ -70,4 +70,16 @@ class OnPurposeTest {
         val error = assertThrows<RegoException> { rego.compile(emptyMap()).query(query, strictBuiltinErrors = true) }
         assertEquals("to_number: strconv.ParseFloat: parsing \"a\": invalid syntax", error.message)
     }
+
+    @Test
+    fun `rego4k gives the items of a set term to an array comprehension in the order of values`() {
+        val query = """
+            # example divergences-term-order-values
+            # with the data {"n": 1}: OPA: x = [3, 1]   rego4k: x = [1, 3]
+            x := [z | some z in {3, data.n}]
+            # example end
+        """.trimIndent()
+        val solution = Fragments.solutions(query, data = Value.of("n" to 1)).single()
+        assertEquals(Value.of(listOf(1, 3)), solution["x"])
+    }
 }
