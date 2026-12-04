@@ -118,3 +118,25 @@ cases:
   query: "y := data.p.r"
   strict_error: true
   want_result: [{"y": {"b": {"c": null}}}]
+# OPA moves the value of a head into the body (`rewriteRefsInHead`). Thus an undefined value is a body without a
+# solution, and the evaluation continues with the next `else` branch.
+- note: "complete rules/an else branch with an undefined value goes to the next else branch"
+  modules:
+  - |
+    package p
+
+    r0 if false
+
+    r4 if { false } else := r0 if { true } else if { true }
+  query: "x := data.p.r4"
+  want_result: [{"x": true}]
+- note: "complete rules/a function branch with an undefined value goes to the next else branch"
+  modules:
+  - |
+    package p
+
+    r0 if false
+
+    f(x) := r0 if { x == 1 } else := 2
+  query: "x := data.p.f(1)"
+  want_result: [{"x": 2}]

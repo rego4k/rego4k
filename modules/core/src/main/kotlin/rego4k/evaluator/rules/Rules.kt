@@ -126,7 +126,8 @@ import rego4k.optins.Rego4kVolatile
  * Evaluates the [branches] of a complete rule: the rule and its `else` branches. For each solution, calls [emit] with the value.
  * If the evaluation stops after the first solution of the rules, [early] is true.
  * If [emit] returns false, the evaluation stops.
- * The evaluator tries the next `else` branch only if the branch before it has no solution.
+ * The evaluator tries the next `else` branch only if the branch before it has no solution. A solution whose value is
+ * undefined is not a solution: OPA moves the value into the body (`rewriteRefsInHead`).
  *
  * ```rego
  * grade := "A" if input.score >= 90
@@ -140,7 +141,7 @@ private suspend fun Evaluation.evalRuleChain(branches: List<Rule.Defined>, early
     for (branch in branches) {
         var any = false
         val env = Env()
-        evalRuleBody(branch, branch.body, early, ctx, env) { any = true; evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env) { v -> emit(branch, v) } }
+        evalRuleBody(branch, branch.body, early, ctx, env) { evalTerm(branch.head.value ?: Scalar(Bool.TRUE), ctx, env) { v -> any = true; emit(branch, v) } }
         if (any) return
     }
 }
