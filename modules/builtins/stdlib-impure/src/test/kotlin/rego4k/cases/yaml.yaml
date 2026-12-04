@@ -216,6 +216,37 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "yaml.unmarshal: yaml: line 2: mapping values are not allowed in this context"
+- note: "yaml.unmarshal/an LS is a line break"
+  query: "x := yaml.unmarshal(\"\\u2028\")"
+  want_result: [{"x": null}]
+- note: "yaml.unmarshal/the value keeps an LS"
+  query: "x := [yaml.unmarshal(\"a\\u2028b\"), yaml.unmarshal(\"a\\n\\u2028b\"), yaml.unmarshal(\"a\\u2028\\nb\"), yaml.unmarshal(\"a\\r\\u2028b\")]"
+  want_result: [{"x": ["a\u2028b", "a\u2028b", "a\u2028\nb", "a\u2028b"]}]
+- note: "yaml.unmarshal/an LS ends a mapping value"
+  query: "x := yaml.unmarshal(\"a: b\\u2028c: d\")"
+  want_result: [{"x": {"a": "b", "c": "d"}}]
+- note: "yaml.unmarshal/a PS ends a sequence entry"
+  query: "x := yaml.unmarshal(\"- a\\u2029- b\")"
+  want_result: [{"x": ["a", "b"]}]
+- note: "yaml.unmarshal/a quoted scalar keeps an LS"
+  query: "x := [yaml.unmarshal(\"\\\"a\\u2028 b\\\"\"), yaml.unmarshal(\"'a\\u2029\\u2029b'\"), yaml.unmarshal(\"\\\"a\\\\\\u2028 b\\\"\")]"
+  want_result: [{"x": ["a\u2028b", "a\u2029\u2029b", "ab"]}]
+- note: "yaml.unmarshal/a block scalar keeps an LS"
+  query: "x := [yaml.unmarshal(\">\\n a\\u2028 b\"), yaml.unmarshal(\">\\n a\\n b\\u2028\"), yaml.unmarshal(\"|+\\n a\\u2029\\u2029\")]"
+  want_result: [{"x": ["a\u2028b", "a b\u2028", "a\u2029\u2029"]}]
+- note: "yaml.is_valid/an LS after a mapping indicator is a line break"
+  query: "x := yaml.is_valid(\"a:\\u2028b\")"
+  want_result: [{"x": false}]
+- note: "yaml.unmarshal/the escape of a slash is an error"
+  query: "x := yaml.unmarshal(\"\\\"\\\\/\\\"\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: found unknown escape character"
+- note: "yaml.unmarshal/a tab in the indentation of a block scalar is an error"
+  query: "x := yaml.unmarshal(\"a: |\\n  b\\n\\tc\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: line 3: found a tab character where an indentation space is expected"
 - note: "yaml.unmarshal/a surrogate escape is an error"
   query: "x := yaml.unmarshal(\"a: \\\"\\\\uD800\\\"\")"
   strict_error: true

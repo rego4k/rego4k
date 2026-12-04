@@ -29,29 +29,30 @@ import rego4k.optins.Rego4kVolatile
  * The first document of the YAML stream [text], as go-yaml's parser makes it, or null if the stream has no document.
  * As in OPA, the other documents must be well-formed too.
  *
- * libyaml reads a NEL (U+0085) as a line break, as YAML 1.1 says, and reads it as a line feed. snakeyaml follows
- * YAML 1.2, where a NEL is not a line break. Thus snakeyaml gets a line feed for each NEL, or a carriage return after
- * a carriage return, because a carriage return and a line feed are one line break.
+ * libyaml reads a NEL (U+0085), an LS (U+2028) and a PS (U+2029) as line breaks, as YAML 1.1 says. snakeyaml
+ * follows YAML 1.2, where they are not line breaks. Thus snakeyaml gets a line feed for each of them, or a carriage
+ * return after a carriage return, because a carriage return and a line feed are one line break. [LibyamlScalars]
+ * gives the values of the scalars from the original text.
  */
 @OptIn(Rego4kVolatile::class)
 fun firstDocument(text: String): Node? = try {
-    DocumentParser(text.replace(NEL_AFTER_CR, "\r").replace('\u0085', '\n')).firstDocument()
+    DocumentParser(text).firstDocument()
 } catch (e: MarkedYamlEngineException) {
     throw parseError(e)
 } catch (_: ReaderException) {
     throw BuiltinException("yaml: control characters are not allowed")
 }
 
-private val NEL_AFTER_CR = Regex("(?<=\r)\u0085")
-
-private fun String.hasLoneSurrogate() = indices.any { i ->
-    this[i].isHighSurrogate() && getOrNull(i + 1)?.isLowSurrogate() != true || this[i].isLowSurrogate() && getOrNull(i - 1)?.isHighSurrogate() != true
-}
+private val BREAK_AFTER_CR = Regex("(?<=\r)[\u0085\u2028\u2029]")
+private val YAML_1_1_BREAK = Regex("[\u0085\u2028\u2029]")
 
 /** Makes the [Node]s from the events of snakeyaml's parser. */
 @OptIn(Rego4kVolatile::class)
 private class DocumentParser(text: String) {
-    private val events = ParserImpl(SETTINGS, LibyamlScanner(ScannerImpl(SETTINGS, StreamReader(SETTINGS, text))))
+    private val events = ParserImpl(SETTINGS, LibyamlScanner(
+        ScannerImpl(SETTINGS, StreamReader(SETTINGS, text.replace(BREAK_AFTER_CR, "\r").replace(YAML_1_1_BREAK, "\n"))),
+        LibyamlScalars(text.codePoints().toArray()),
+    ))
 
     /** The anchored nodes by name. As in go-yaml, an anchor of a document stays for the next documents. */
     private val anchors = HashMap<String, Node>()
@@ -80,10 +81,6 @@ private class DocumentParser(text: String) {
                 Node.Alias(name, anchors[name] ?: throw BuiltinException("yaml: unknown anchor '$name' referenced"), line)
             }
             is ScalarEvent -> {
-                if (event.value.hasLoneSurrogate()) {
-                    // snakeyaml decodes the escape `\uD800`, but libyaml rejects a surrogate.
-                    throw parseError("found invalid Unicode character escape code", line - 1, line - 1, scanner = true)
-                }
                 val plain = event.scalarStyle == ScalarStyle.PLAIN
                 val explicitTag = event.tag.getOrNull()?.takeIf { it != "!" }
                 val tag = when {

@@ -49,14 +49,18 @@ OPA 1.23.0 uses go-yaml v3 (`go.yaml.in/yaml/v3`), with some changes in `interna
 snakeyaml-engine scans and parses the text, and gives events. go-yaml ports libyaml, and libyaml and snakeyaml both
 come from PyYAML. Thus they accept almost the same texts, and they find the same problems. `nodes/ParseErrors.kt`
 gives the message of libyaml for each problem. `nodes/LibyamlScanner.kt` adds the checks of libyaml that snakeyaml
-does not have. snakeyaml follows YAML 1.2, and libyaml follows YAML 1.1. `nodes/Documents.kt` changes each NEL
-(U+0085) to a line feed, because a NEL is a line break in YAML 1.1.
+does not have. snakeyaml follows YAML 1.2, and libyaml follows YAML 1.1. In YAML 1.1, a NEL (U+0085), an LS (U+2028)
+and a PS (U+2029) are line breaks. Thus `nodes/Documents.kt` gives snakeyaml a line feed for each of them.
+libyaml keeps an LS or a PS in the value of a scalar, and it does not fold it into a space. `nodes/LibyamlScalars.kt`
+ports the loops of libyaml that read the values of the scalars, and it reads them from the original text.
 
 ## Known differences from OPA
 
 - snakeyaml rejects a tab after `:` (`a:\tb`). libyaml accepts it.
 - libyaml has two other messages for a tab in an indentation.
-- libyaml reads U+2028 and U+2029 as line breaks. snakeyaml does not.
+- In a plain scalar, a line that starts with `---` or `...` ends the scalar in snakeyaml, also without a blank after
+  it (`a`, a line break, `---x`). In libyaml, the line continues the scalar. Then rego4k gives an error.
+- snakeyaml rejects a tab at the start of a line that continues a plain scalar. libyaml accepts it.
 - libyaml accepts a `%YAML` directive after a document without `...`. snakeyaml does not.
 - A key with the tag `!!timestamp` gives an error message with other text.
 - go-yaml rejects a document with more than 10000 levels of nesting (`exceeded max depth of 10000`). rego4k accepts it.
