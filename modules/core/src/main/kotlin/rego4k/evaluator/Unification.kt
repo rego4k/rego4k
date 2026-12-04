@@ -12,6 +12,8 @@ import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.analysis.canEval
 import rego4k.evaluator.analysis.evaluatesInLoop
+import rego4k.evaluator.documents.isPattern
+import rego4k.ast.RuleKind
 import rego4k.optins.Rego4kVolatile
 
 // Unification of terms with terms and with values: `=`, `:=`, function args, and patterns in refs and `some ... in`.
@@ -124,6 +126,7 @@ private suspend fun replaced(t: Term, values: IdentityHashMap<Term, Value>): Ter
             }
         }
     }
+    for ((ref, other) in listOf(a to b, b to a)) if (ref is Ref && ref.path.isNotEmpty()) unifySetItem(ref, other, ctx, env, k)?.let { return it }
     if (canEval(a, env)) return evalTerm(a, ctx, env) { v -> unifyValue(b, v, ctx, env, k) }
     if (canEval(b, env)) return evalTerm(b, ctx, env) { v -> unifyValue(a, v, ctx, env, k) }
     for ((v, t) in listOf(a to b, b to a)) {
@@ -131,6 +134,40 @@ private suspend fun replaced(t: Term, values: IdentityHashMap<Term, Value>): Ter
         return evalList(parts, ctx, env) { k() }
     }
     throw RegoException(RegoException.UNSAFE_VAR, "cannot unify ${a.text()} with ${b.text()}: no side can be evaluated")
+}
+
+/**
+ * Unifies [ref], whose last term is a pattern, with [other], as OPA does (`evalTerm.enumerate`). If [other] is not a
+ * ref, OPA has its value before the ref. If the ref selects a set, OPA looks up that value in the set, and does not
+ * try each item. Thus the pattern gets the value of [other], not the item of the set. The two can be equal numbers with
+ * different text. Returns null if [ref] is not such a ref (see [setOf]), or if [other] is a ref.
+ *
+ * ```rego
+ * s contains 1.0
+ * s[e] = 1     # e = 1, not 1.0
+ * ```
+ */
+private suspend fun Evaluation.unifySetItem(ref: Ref, other: Term, ctx: Ctx, env: Env, k: Continuation): Boolean? {
+    if (isDocumentRef(other) || !canEval(other, env)) return null
+    val last = ref.path.last().takeIf { isPattern(it, env) } ?: return null
+    val set = setOf(ref, ctx, env) ?: return null
+    return evalTerm(other, ctx, env) { want ->
+        evalTerm(set, ctx, env) { s -> if (s is SetV && want in s) unifyValue(last, want, ctx, env, k) else true }
+    }
+}
+
+/**
+ * The term of the set that [ref] selects with its last term, or null if the evaluator cannot know before it evaluates the
+ * ref that it is a set. It knows a local var bound to a set, as in `x[e]`, and the partial set rules at a constant path
+ * of `data` without `with` values of `data`, as in `data.p.s[e]`.
+ */
+private fun Evaluation.setOf(ref: Ref, ctx: Ctx, env: Env): Term? {
+    val head = ref.head as? Var ?: return null
+    if (ref.path.size == 1 && env[head.name] is SetV) return head
+    if (head.name != "data" || env.isBound("data") || ctx.dataOverrides.isNotEmpty() || ctx.lazyOverrides.isNotEmpty()) return null
+    val path = ref.path.dropLast(1).map { ((it as? Scalar)?.value as? Str)?.value ?: return null }
+    val rules = root.find(path)?.rules.orEmpty()
+    return if (rules.isNotEmpty() && rules.all { it.kind == RuleKind.MULTI && it.suffix.isEmpty() }) Ref(head, ref.path.dropLast(1), ref.location) else null
 }
 
 /**

@@ -10,3 +10,21 @@ cases:
 - note: "sets/intersection of a set of sets keeps the item of the smaller set"
   query: "x := intersection({{1}, {null, 1.0}})"
   want_result: [{"x": [1]}]
+# In `s[e] = v`, OPA looks up the value of `v` in the set `s`. Thus `e` gets the value of `v`, not the item of the set.
+# If `v` is a ref, OPA tries each item.
+- note: "sets/a pattern key of a partial set gets the value of the other operand"
+  modules:
+  - |
+    package p
+
+    r1 contains input
+  input: 1.0
+  query: "data.p.r1[e] = 1"
+  want_result: [{"e": 1}]
+- note: "sets/a pattern key of a set on the right of = gets the value of the other operand"
+  query: "x := {1.0}; 1 = x[e]"
+  want_result: [{"e": 1, "x": [1.0]}]
+- note: "sets/a pattern key of a set gets the item if the other operand is a ref"
+  input: {"a": 1}
+  query: "x := {1.0}; x[e] = input.a"
+  want_result: [{"e": 1.0, "x": [1.0]}]
