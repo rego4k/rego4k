@@ -39,6 +39,9 @@ class FilesTest {
         assertEquals(listOf("app", "policy.rego", "lib", "new.rego", "data.json"), page.texts("#explorer li"))
         assertEquals("new.rego", page.texts("#explorer .focused").single())
         assertEquals("lib/new.rego", page.text("file-name"))
+        // The path is a breadcrumb of its parts, and no part is a link.
+        assertEquals(listOf("lib", "new.rego"), page.texts("#file-name .crumb"))
+        assertEquals(emptyList<String>(), page.texts("#file-name a"))
         assertEquals("lib/new.rego", path())
         assertEquals("package lib", page.text("editor").trim())
 

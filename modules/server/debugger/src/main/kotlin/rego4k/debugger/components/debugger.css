@@ -73,8 +73,10 @@ html, body { height: 100%; }
 .sources { display: flex; flex-direction: column; gap: 10px; }
 .module { margin-top: 4px; }
 #editor { height: 360px; }
-.name { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
-.name .path { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: baseline; color: var(--muted); font-family: var(--mono); font-size: 13px; margin-bottom: 4px; }
+.breadcrumb .separator { padding: 0 6px; }
+.breadcrumb .crumb { overflow-wrap: anywhere; }
+.breadcrumb .crumb:last-child { color: var(--text); }
 .documents .label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px; }
 .documents textarea.text { height: 120px; }
 :where(#debugger) main.replaying .sources { overflow: hidden; }

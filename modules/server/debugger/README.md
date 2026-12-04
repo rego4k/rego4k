@@ -215,7 +215,7 @@ debugger has a catalog: **Bundles** opens a bundle, and **Files** shows the file
 tab **Files**, which shows the name of the bundle above its tree. The button with the arrow closes the panel, and the source then gets its width. The explorer in the
 tab **Files** is a tree of folders. A module is in the folder of its
 package, so `package billing.rules` is in `billing/rules`. A data file is a `data.json` in the folder of its path in
-the data document, as in a bundle. Click a file to edit it. The field above the tree adds, renames and deletes files
+the data document, as in a bundle. Click a file to edit it. The path of the file shows as a breadcrumb above the editor, for example `lib / roles.rego`. The field above the tree adds, renames and deletes files
 (see "Add, rename and delete files"). The editors colour Rego and JSON as you type, and mark parse errors with a red wavy line, with OPA's message below the editor. The **Format** button indents the JSON
 documents.
 

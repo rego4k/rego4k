@@ -243,9 +243,14 @@ open class DefaultComponents : DebuggerComponents {
     }
 
     override fun FlowContent.editors(editors: Editors) {
-        div("name") {
-            +"File "
-            span("path") { id = "file-name"; +editors.path }
+        // The path of the file as a breadcrumb, for example lib / roles / roles.rego. Its parts are not links.
+        div("breadcrumb") {
+            id = "file-name"
+            title = "The path of the file"
+            editors.path.split('/').forEachIndexed { i, part ->
+                if (i > 0) span("separator") { +"/" }
+                span("crumb") { +part }
+            }
         }
         div("module") { textEditor(this@DefaultComponents, editors.file) }
         div("documents") {
