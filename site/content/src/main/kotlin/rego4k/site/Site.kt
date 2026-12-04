@@ -6,6 +6,7 @@ import rego4k.site.home.HomePage
 import rego4k.site.layouts.Layout
 import rego4k.site.markdown.Declarations
 import rego4k.site.markdown.Markdown
+import rego4k.site.markdown.ModuleChips
 import rego4k.site.modules.ModuleFacts
 import rego4k.site.modules.Modules
 import rego4k.site.pages.Contents
@@ -21,7 +22,7 @@ class Site(private val module: File) {
     private val examples = Examples.read(module.resolve("../.."), module.resolve("src/test/kotlin"), module.resolve("../examples/src"))
     private val modules = Modules(module.resolve("../.."))
     private val facts = ModuleFacts(modules)
-    private val markdown = Markdown(examples, Declarations(module.resolve("../..")))
+    private val markdown = Markdown(examples, Declarations(module.resolve("../..")), ModuleChips(modules.byArtifactId.keys))
     private val home = HomePage(examples, markdown, module.resolve("home"))
     private val pages = module.resolve("pages").let { dir ->
         dir.walkTopDown().filter { it.isFile }.sortedBy { it.path }

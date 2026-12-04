@@ -136,9 +136,10 @@ td code, th code { font-size: var(--text-xs); }
 .steps li { counter-increment: step; display: grid; grid-template-columns: var(--space-8) 1fr; gap: var(--space-4); align-items: baseline; padding: var(--space-4) var(--space-6); background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-md); }
 .steps li::before { content: counter(step); font-family: var(--font-mono); font-weight: var(--weight-bold); color: var(--color-accent); }
 
-/* A chip: the name of a module, as a link to its section of the docs. The code inside a chip has no box of its own. */
+/* A chip: the name of a module, as a link to its section of the docs. The code inside a chip has no box of its own.
+   The name of a module in a heading, or in the text of another link, is a chip too: a `code` with the class `chip`. */
 .chip { display: inline-block; font: var(--weight-medium) var(--text-xs)/var(--leading-tight) var(--font-mono); color: var(--color-accent); background: var(--color-accent-soft); border: var(--line) solid var(--color-code-inline-border); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); text-decoration: none; white-space: nowrap; }
-.chip:hover { border-color: var(--color-accent); }
+a.chip:hover { border-color: var(--color-accent); }
 .chip code { font: inherit; background: none; border: 0; padding: 0; color: inherit; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
 
@@ -202,6 +203,9 @@ td code, th code { font-size: var(--text-xs); }
 .prose h3 { font-size: var(--text-lg); margin-top: var(--space-12); }
 .prose h4 { font-size: var(--text-base); margin-top: var(--space-8); }
 .prose h2 code, .prose h3 code, .prose h4 code { font-size: inherit; }
+/* A chip in a heading has the weight of the heading. It is smaller than the heading, because the mono font is wide, and
+   a long name can break, so that it fits a phone. */
+.prose h2 .chip, .prose h3 .chip, .prose h4 .chip { font-size: var(--text-base); font-weight: inherit; white-space: normal; overflow-wrap: anywhere; }
 .prose ul, .prose ol { max-width: var(--measure); margin: 0 0 var(--space-4); padding-left: var(--space-6); }
 .prose li { margin-bottom: var(--space-2); }
 .prose li > ul, .prose li > ol { margin: var(--space-2) 0 0; }

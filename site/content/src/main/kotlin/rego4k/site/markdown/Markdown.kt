@@ -18,15 +18,15 @@ import rego4k.site.pages.Page
 /**
  * The Markdown of the pages, as CommonMark with tables (commonmark-java). Each heading gets an `id` from its text, as on
  * GitHub. Each fenced block becomes a [CodeBlock] with its example from [examples]. A link to a file of the repository
- * goes to GitHub ([RepositoryLinks]). A link to a module in the docs is a chip ([ModuleChips]). A link to `decl:<name>` goes to the declaration on GitHub ([Declarations]). HTML in the Markdown stays as it is.
+ * goes to GitHub ([RepositoryLinks]). The name of a module is a chip ([ModuleChips]). A link to `decl:<name>` goes to the declaration on GitHub ([Declarations]). HTML in the Markdown stays as it is.
  */
-class Markdown(private val examples: Examples, private val declarations: Declarations) {
+class Markdown(private val examples: Examples, private val declarations: Declarations, private val chips: ModuleChips) {
     private val extensions = listOf(TablesExtension.create(), HeadingAnchorExtension.create())
-    private val parser = Parser.builder().extensions(extensions).build()
+    private val parser = Parser.builder().extensions(extensions).postProcessor(chips).build()
     private val renderer = HtmlRenderer.builder().extensions(extensions)
         .nodeRendererFactory { CodeBlockRenderer(it, examples) }
         .attributeProviderFactory { RepositoryLinks }
-        .attributeProviderFactory { ModuleChips }
+        .attributeProviderFactory { chips }
         .attributeProviderFactory { declarations }
         .build()
     private val text = TextContentRenderer.builder().build()

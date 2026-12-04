@@ -180,6 +180,21 @@ class SiteTest {
         assertTrue(artifactIds.size > 30)
     }
 
+    /**
+     * Each module name in the prose of a page is a chip: a link chip in a line of text, and a `code` chip in a heading.
+     * A heading keeps its `id`. A block of code (`pre`) has no chips.
+     */
+    @Test
+    fun `each module name in the prose is a chip`() {
+        val page = site.html.getValue("/docs/modules/")
+        assertTrue("<h3 id=\"rego4k-core\"><code class=\"chip\">rego4k-core</code></h3>" in page)
+        val failures = site.html.flatMap { (path, html) ->
+            val prose = html.replace(Regex("(?s)<pre.*?</pre>"), "").replace(Regex("""<a [^>]*class="chip"[^>]*><code>[^<]*</code></a>"""), "")
+            Regex("""<code>rego4k-[\w-]+</code>""").findAll(prose).map { "$path: ${it.value}" }.toList()
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
     private companion object {
         /** The most characters in a line of a block of code: the width of a block on a page at 1440 px. */
         const val CODE_COLUMNS = 84
