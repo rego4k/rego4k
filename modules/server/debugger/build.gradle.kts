@@ -3,6 +3,8 @@
 
 plugins {
     id("library")
+    // The Datastar client, `colours.js` and the stylesheets go to the classpath.
+    id("page-files")
     application
     `java-test-fixtures`
 }
@@ -15,17 +17,6 @@ application {
 // The module declares volatile parts (`Rego4kVolatile`), and its packages use them. Thus the whole
 // module opts in.
 kotlin { compilerOptions { optIn.add("rego4k.optins.Rego4kVolatile") } }
-
-// The Datastar client and the stylesheet are in `src/main/kotlin`, next to the Kotlin code that reads them. The module
-// has no `resources` source set. This task copies them to an output directory of the main source set. Thus the classes,
-// the jar and the tests have them, and the server reads them from the classpath in any working directory.
-val pageFiles = tasks.register<Sync>("pageFiles") {
-    description = "Copies the JavaScript and the CSS of the page to the classpath"
-    from("src/main/kotlin") { include("**/*.js", "**/*.css") }
-    includeEmptyDirs = false
-    into(layout.buildDirectory.dir("page-files"))
-}
-sourceSets.named("main") { output.dir(mapOf("builtBy" to pageFiles), layout.buildDirectory.dir("page-files")) }
 
 tasks.named<JavaExec>("run") {
     args(listOfNotNull(findProperty("port")?.toString()))

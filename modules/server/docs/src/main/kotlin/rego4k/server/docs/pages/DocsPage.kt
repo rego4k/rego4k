@@ -23,18 +23,19 @@ import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.html.unsafe
 import rego4k.encodings.JsonWriter
+import rego4k.server.styles.Tokens
 import rego4k.server.docs.descriptions.Description
 import rego4k.server.docs.descriptions.MediaType
 import rego4k.server.docs.descriptions.Operation
 import rego4k.server.docs.descriptions.Schema
 
 /**
- * The HTML document of the [descriptions] in the [frame]. The page is at [pagePath] on the server. Its links to the JSON
+ * The HTML document of the [descriptions] in the [frame], with the design [tokens]. The page is at [pagePath] on the server. Its links to the JSON
  * of each description are relative, so that the page also works below a `Mount`. The page has no JavaScript.
  */
-internal fun docsPage(pagePath: String, descriptions: List<Description>, frame: DocsFrame): String =
+internal fun docsPage(pagePath: String, descriptions: List<Description>, frame: DocsFrame, tokens: Tokens): String =
     "<!doctype html>\n" + createHTML(prettyPrint = false).html {
-        frame.page(this, DocsElements({ style { unsafe { +STYLESHEET } } }, { content(pagePath, descriptions) }))
+        frame.page(this, DocsElements({ unsafe { +tokens.head }; style { unsafe { +DOCS_STYLESHEET } } }, { content(pagePath, descriptions) }))
     }
 
 /** Each description: its title, the link to its JSON, the list of its operations, and each operation. */
@@ -118,17 +119,20 @@ private fun FlowContent.members(schema: Schema) {
 /** The URL of the [path] on the server, relative to the page at [pagePath]. For example `openapi.json` from `/openapi`. */
 private fun relative(pagePath: String, path: String): String = "../".repeat(pagePath.count { it == '/' } - 1) + path.removePrefix("/")
 
-/** The styles of the page. Each rule starts with `.api-docs`, so that the styles do not change the frame. */
-private val STYLESHEET = """
-    .api-docs { max-width: 1100px; margin: 0 auto; padding: 8px 24px 40px; font: 15px/1.5 system-ui, sans-serif; }
-    .api-docs code, .api-docs pre { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .api-docs pre { background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 6px; padding: 8px 12px; overflow: auto; max-height: 320px; }
-    .api-docs .version { color: #57606a; font-weight: normal; font-size: 15px; }
+/**
+ * The styles of the page. Each rule starts with `.api-docs`, so that the styles do not change the frame. Its colours,
+ * fonts and radius come from the design tokens (see `Tokens`).
+ */
+val DOCS_STYLESHEET = """
+    .api-docs { max-width: 1100px; margin: 0 auto; padding: 8px 24px 40px; font: 15px/1.5 var(--sans); color: var(--text); }
+    .api-docs code, .api-docs pre { font: 13px/1.45 var(--mono); }
+    .api-docs pre { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; overflow: auto; max-height: 320px; }
+    .api-docs .version { color: var(--muted); font-weight: normal; font-size: 15px; }
     .api-docs .operations { list-style: none; padding: 0; }
-    .api-docs .operation { border-top: 1px solid #d0d7de; margin-top: 24px; }
+    .api-docs .operation { border-top: 1px solid var(--border); margin-top: 24px; }
     .api-docs .method { display: inline-block; min-width: 56px; font-weight: 600; font-size: 13px; }
     .api-docs .status { font-weight: 600; }
     .api-docs table { display: block; overflow-x: auto; border-collapse: collapse; }
-    .api-docs th, .api-docs td { text-align: left; vertical-align: top; padding: 4px 12px 4px 0; border-bottom: 1px solid #eaeef2; }
+    .api-docs th, .api-docs td { text-align: left; vertical-align: top; padding: 4px 12px 4px 0; border-bottom: 1px solid var(--border); }
     .api-docs .schema { margin: 0; }
 """.trimIndent()

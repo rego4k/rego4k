@@ -70,8 +70,32 @@ The **authentication filter** of the server checks each request to the debugger 
 
 ## Your own look
 
-The stylesheets of the debugger take each colour and font from a **custom property**, for example `--bg`, `--panel`,
-`--accent` and `--mono`. Set them on an element around the debugger.
+The stylesheets of the debugger, the tree shaking page and the page of the OpenAPI descriptions take each colour, font
+and radius from a **design token**: a custom property of `tokens.css` in `rego4k-server-core` (`Tokens` of the package `rego4k.server.styles`).
+The tokens have a **light and a dark theme**. The dark theme applies when the system prefers it and `<html>` has no
+`data-theme="light"`, or when `<html>` has `data-theme="dark"`, as on this site.
+
+| Token | What it colours or sets |
+|---|---|
+| `--bg`, `--panel` | The page, and a panel on it: the explorer, an editor, the code view |
+| `--text`, `--muted`, `--border` | The text, the text of less importance, and the lines |
+| `--accent`, `--accent-text` | The accent, for example the **Debug** button, and the text on it |
+| `--current`, `--current-text` | The line of the current step, and the box around the source text of the step |
+| `--read`, `--read-border` | The part of the input or the data that the last read examined |
+| `--changed`, `--added`, `--deleted` | A value that a rule gave, an added line, a deleted line |
+| `--breakpoint`, `--error` | A breakpoint, and an error |
+| `--tok-keyword`, `--tok-string`, `--tok-number`, `--tok-comment`, `--tok-var`, `--tok-operator`, `--tok-punctuation` | The tokens of Rego and JSON |
+| `--selection`, `--shadow` | The selected text of an editor, and the shadow of a list over the page |
+| `--sans`, `--mono` | The font of the text and the font of the code |
+| `--radius-mark`, `--radius-control`, `--radius`, `--radius-group` | The radius of a mark, a small control, a panel, a group of controls |
+
+Give the pages **your own stylesheet** of tokens. The pages load it after the default tokens, so a rule in it changes
+any token. `DebuggerModule.module`, `TreeShaking.module` and `ApiDocs.module` take the same `tokens`.
+
+```kotlin docs-debugger-tokens
+```
+
+You can also set a token on an element around the debugger, as the frame below does.
 
 [`DebuggerComponents`](decl:DebuggerComponents) changes the **HTML of the parts** of the debugger. It has one kotlinx.html function for each part,
 and `DefaultComponents` is the look of the screenshot. A **subclass** can draw one part again, for example the toolbar

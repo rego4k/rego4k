@@ -1,0 +1,102 @@
+/* The design tokens of the pages of the server modules: the debugger, the tree shaking page, the editors and the code
+   views on the pages of a host, and the page of the OpenAPI descriptions. Each colour, font and radius of their
+   stylesheets comes from one of these custom properties (see Tokens.kt).
+
+   A host gives the pages its own look with a stylesheet of its own after this file (`Tokens(stylesheets)`). Its rules
+   on :root, or on an element around the parts, change any token. The light theme is the default. The dark theme
+   applies when the system prefers it and the page does not choose the light theme with `data-theme="light"` on
+   <html>, or when the page chooses it with `data-theme="dark"`. The design system of rego4k.dev uses the same rules.
+   The rules of the dark theme have the specificity of :root (`:where`), so a rule of a host on :root after this file
+   wins in both themes. A host that wants other values in the dark theme writes its own rules for it. */
+:root {
+  /* The page, a panel on it, the text, the muted text, the lines, and the accent with the text on it. */
+  --bg: #fbfbfa;
+  --panel: #ffffff;
+  --text: #1f2328;
+  --muted: #6e7781;
+  --border: #d8dee4;
+  --accent: #0969da;
+  --accent-text: #ffffff;
+  /* The current step and its mark, the part that a step reads, a changed value, a deleted and an added line. */
+  --current: #fff3bf;
+  --current-text: #ffd33d;
+  --read: #ddf4ff;
+  --read-border: #54aeff;
+  --changed: #dafbe1;
+  --deleted: #ffebe9;
+  --added: #dafbe1;
+  /* A breakpoint and an error. */
+  --breakpoint: #cf222e;
+  --error: #cf222e;
+  /* The tokens of Rego and JSON in the editors and the code views. */
+  --tok-keyword: #cf222e;
+  --tok-string: #0a3069;
+  --tok-number: #0550ae;
+  --tok-comment: #6e7781;
+  --tok-var: #1f2328;
+  --tok-operator: #8250df;
+  --tok-punctuation: #57606a;
+  /* The selected text of an editor, and the shadow of a list that opens over the page. */
+  --selection: rgba(84, 174, 255, 0.35);
+  --shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  /* The fonts of the text and of the code. */
+  --sans: system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The radii of a mark, of a small control, of a panel, and of a group of controls. */
+  --radius-mark: 2px;
+  --radius-control: 4px;
+  --radius: 6px;
+  --radius-group: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --text: #e6edf3;
+    --muted: #8d96a0;
+    --border: #30363d;
+    --accent: #4493f8;
+    --current: #3b2e00;
+    --current-text: #9e6a03;
+    --read: #0c2d6b;
+    --read-border: #1f6feb;
+    --changed: #033a16;
+    --deleted: #3d1418;
+    --added: #033a16;
+    --breakpoint: #f85149;
+    --error: #f85149;
+    --tok-keyword: #ff7b72;
+    --tok-string: #a5d6ff;
+    --tok-number: #79c0ff;
+    --tok-comment: #8b949e;
+    --tok-var: #e6edf3;
+    --tok-operator: #d2a8ff;
+    --tok-punctuation: #8b949e;
+  }
+}
+
+:root:where([data-theme="dark"]) {
+  --bg: #0d1117;
+  --panel: #161b22;
+  --text: #e6edf3;
+  --muted: #8d96a0;
+  --border: #30363d;
+  --accent: #4493f8;
+  --current: #3b2e00;
+  --current-text: #9e6a03;
+  --read: #0c2d6b;
+  --read-border: #1f6feb;
+  --changed: #033a16;
+  --deleted: #3d1418;
+  --added: #033a16;
+  --breakpoint: #f85149;
+  --error: #f85149;
+  --tok-keyword: #ff7b72;
+  --tok-string: #a5d6ff;
+  --tok-number: #79c0ff;
+  --tok-comment: #8b949e;
+  --tok-var: #e6edf3;
+  --tok-operator: #d2a8ff;
+  --tok-punctuation: #8b949e;
+}

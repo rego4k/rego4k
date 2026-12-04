@@ -28,11 +28,21 @@ import rego4k.debugger.components.PageFrame
 import rego4k.debugger.components.sourceStyles
 import rego4k.demo.files.DemoFiles
 import rego4k.optins.Rego4kVolatile
+import rego4k.server.styles.Tokens
 import rego4k.server.docs.pages.DocsFrame
 
 // The layout of each page of the demo: the navigation at the top, the content below it, and the modules of the demo in
 // the footer. The debugger has the same
 // navigation (see PAGE_FRAME), and so has the page of the OpenAPI descriptions (see DOCS_FRAME).
+
+/** The path of the design tokens of the server modules in the demo: `tokens.css`, next to this file. */
+const val TOKENS_PATH = "/tokens.css"
+
+/**
+ * The design tokens of the pages of the server modules in the demo: the default tokens, then `tokens.css`, which gives
+ * each token a token of the design system of rego4k.dev (see `Tokens`).
+ */
+val DEMO_TOKENS = Tokens(listOf(TOKENS_PATH))
 
 /**
  * A page of the demo with the [title], the [classes] of its `body`, the [docs] of the page on rego4k.dev below the
@@ -46,7 +56,7 @@ import rego4k.server.docs.pages.DocsFrame
 internal fun document(title: String, classes: String, docs: List<DocsLink>, indexed: Boolean = true, content: MAIN.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
     lang = "en"
     demoHead(title, indexed) {
-        sourceStyles()
+        sourceStyles(DEMO_TOKENS)
         script(type = "module", src = "/debugger/datastar.js") {}
         script(type = "module", src = "/debugger/colours.js") {}
     }

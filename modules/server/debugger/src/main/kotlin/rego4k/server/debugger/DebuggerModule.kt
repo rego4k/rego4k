@@ -5,11 +5,13 @@ import org.http4k.core.Filter
 import rego4k.debugger.tools.DebuggerTool
 import rego4k.debugger.tools.opa.OPA_TOOLS
 import rego4k.debugger.catalogs.BundleCatalog
+import rego4k.debugger.components.DefaultComponents
 import rego4k.debugger.components.PageFrame
 import rego4k.debugger.server.Debugger
 import rego4k.server.ServerModule
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.mounts.Mount
+import rego4k.server.styles.Tokens
 
 /**
  * The module `debugger`: the policy debugger below a path of the server, for example `/debugger`. The debugger is
@@ -28,7 +30,8 @@ object DebuggerModule {
      * The module with the debugger of the [bundles] below the [path], in the [frame]. The [catalog] gives the bundles
      * that the page opens. An application can give its own, for example a `WritableCatalog` of the files of the
      * bundles, so that the page saves them. The [limits] limit the files of the page (see [EditorLimits]). The [tools] are the tools of the page,
-     * for example the tests (see `DebuggerTool`). Give another list to leave out a tool or to add one.
+     * for example the tests (see `DebuggerTool`). Give another list to leave out a tool or to add one. The
+     * [tokens] give the colours, the fonts and the radii of the page (see [Tokens]).
      */
     fun module(
         bundles: HostedBundles,
@@ -37,8 +40,9 @@ object DebuggerModule {
         catalog: BundleCatalog = ServerCatalog(bundles),
         limits: EditorLimits = EditorLimits.NONE,
         tools: List<DebuggerTool> = OPA_TOOLS,
+        tokens: Tokens = Tokens.DEFAULT,
     ): ServerModule {
-        val mount = Mount(path, Debugger(bundles.rego, catalog = catalog, frame = frame, limits = limits, tools = tools))
+        val mount = Mount(path, Debugger(bundles.rego, DefaultComponents(tokens), catalog, frame, limits, tools))
         return ServerModule("debugger", emptyList(), Filter { next -> { request -> if (mount.contains(request)) mount(request) else next(request) } })
     }
 }

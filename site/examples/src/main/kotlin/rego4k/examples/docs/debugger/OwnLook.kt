@@ -16,6 +16,7 @@ import rego4k.debugger.components.on
 import rego4k.debugger.components.textEditor
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.server.Debugger
+import rego4k.server.styles.Tokens
 
 // example docs-debugger-components
 /**
@@ -55,6 +56,16 @@ fun ownLook(rego: Rego): Debugger {
         }
     }
     val debugger = Debugger(rego, PlainButtons(), frame = frame)
+    // example end
+    return debugger
+}
+
+/** The debugger with the design tokens of an application: its stylesheet `/brand/tokens.css` after the default tokens. */
+fun brandedLook(rego: Rego): Debugger {
+    // example docs-debugger-tokens
+    // /brand/tokens.css has :root { --accent: #7b1fa2; --radius: 2px; }
+    val tokens = Tokens(listOf("/brand/tokens.css"))
+    val debugger = Debugger(rego, DefaultComponents(tokens))
     // example end
     return debugger
 }

@@ -16,6 +16,10 @@ own. The other modules of the server add their routes to it.
 - `rego4k.server.api` is the plumbing of OPA's REST API for the modules: the lenses, the request bodies, the
   descriptions of the errors, `DocumentPaths` and `ApiError` with OPA's error body.
 - `Mount(prefix, handler)` serves a handler below a path of a host application.
+- `Tokens(stylesheets)` (`styles/`) are the design tokens of the pages of the modules: the debugger, the tree shaking
+  page and the page of the OpenAPI descriptions. `tokens.css` lists each custom property for a colour, a font and a
+  radius, with a light and a dark theme. A host gives its own stylesheets, which the pages load after the default
+  tokens, so that a rule of the host changes any token. See "Your own look" in the README of `rego4k-server-debugger`.
 - `RequestSizeLimit(maxBytes)` (`filters/`) rejects a request with a body of more than `maxBytes` with 413. It reads at
   most `maxBytes` and one byte, also without a `Content-Length`. Put it in front of a server on the internet.
 
@@ -55,6 +59,8 @@ The host can put its own filters around it.
   filter, the OpenAPI description, OPA's error bodies and the names of the modules.
 - `HostedBundlesTest` reads two bundles, reloads each on its own, also on an interval, and hosts a new bundle. A bundle that fails keeps
   its policy.
+- `TokensTest` checks the order of the tokens and the stylesheets of a host, the two rules of the dark theme, and the
+  check that a stylesheet takes each colour, font and radius from a token (`Tokens.literals`).
 - `MountTest` mounts a server below a path of a host, next to an other route and behind a filter of the host.
 
 ## Dependencies

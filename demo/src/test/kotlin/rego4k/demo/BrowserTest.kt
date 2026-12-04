@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer
 import org.http4k.server.HttpExchangeHandler
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import rego4k.debugger.browser.Browser
@@ -60,6 +61,21 @@ class BrowserTest {
             }
         }
         assertEquals(emptyList<String>(), failures)
+    }
+
+    @Test
+    fun `the tokens of the demo replace the default tokens of the modules, in each theme`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        browser.open("http://localhost:${server.address.port}", "/debugger/")
+        val values = SCHEMES.associateWith { scheme ->
+            browser.eval("document.documentElement.dataset.theme = '$scheme'")
+            listOf("--panel" to "--color-surface", "--accent" to "--color-accent").map { (module, site) ->
+                browser.text("getComputedStyle(document.documentElement).getPropertyValue('$module').trim()") to
+                    browser.text("getComputedStyle(document.documentElement).getPropertyValue('$site').trim()")
+            }
+        }
+        for ((scheme, pairs) in values) for ((module, site) in pairs) assertEquals(site, module) { scheme }
+        assertTrue(values.getValue("light") != values.getValue("dark")) { values.toString() }
     }
 
     /**

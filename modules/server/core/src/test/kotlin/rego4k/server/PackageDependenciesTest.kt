@@ -10,8 +10,9 @@ class PackageDependenciesTest {
 
     /**
      * The packages of the module are layers. From the bottom up, the layers are these:
-     * - `api`, `bundles`, `mounts` and `filters`: the plumbing of OPA's REST API, the bundles that a server hosts, the
-     *   mount of a handler below a path, and the filters of a server on the internet. They do not know each other.
+     * - `api`, `bundles`, `mounts`, `filters` and `styles`: the plumbing of OPA's REST API, the bundles that a server
+     *   hosts, the mount of a handler below a path, the filters of a server on the internet, and the design tokens of
+     *   the pages. They do not know each other.
      * - `server`: `DecisionServer` and `ServerModule`.
      */
     @Test
@@ -22,11 +23,13 @@ class PackageDependenciesTest {
             .layer("bundles").definedBy("rego4k.server.bundles..")
             .layer("mounts").definedBy("rego4k.server.mounts..")
             .layer("filters").definedBy("rego4k.server.filters..")
+            .layer("styles").definedBy("rego4k.server.styles..")
             .whereLayer("server").mayNotBeAccessedByAnyLayer()
             .whereLayer("api").mayOnlyBeAccessedByLayers("server")
             .whereLayer("bundles").mayNotBeAccessedByAnyLayer()
             .whereLayer("mounts").mayNotBeAccessedByAnyLayer()
             .whereLayer("filters").mayNotBeAccessedByAnyLayer()
+            .whereLayer("styles").mayNotBeAccessedByAnyLayer()
             .check(module)
     }
 }

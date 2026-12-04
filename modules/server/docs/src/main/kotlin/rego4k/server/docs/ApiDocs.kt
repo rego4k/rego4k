@@ -11,6 +11,7 @@ import rego4k.encodings.JsonReader
 import rego4k.server.ServerModule
 import rego4k.server.docs.descriptions.Description
 import rego4k.server.docs.pages.DocsFrame
+import rego4k.server.styles.Tokens
 import rego4k.server.docs.pages.docsPage
 
 /**
@@ -24,14 +25,20 @@ import rego4k.server.docs.pages.docsPage
 object ApiDocs {
     /**
      * The module with the page at [path] of the [descriptions], in the [frame]. Each description is a path of the server,
-     * for example `/openapi.json` or `/debugger/openapi.json`.
+     * for example `/openapi.json` or `/debugger/openapi.json`. The [tokens] give the colours, the fonts and the radius
+     * of the page (see [Tokens]).
      */
-    fun module(descriptions: List<String> = listOf("/openapi.json"), path: String = "/openapi", frame: DocsFrame = DocsFrame.DEFAULT): ServerModule =
+    fun module(
+        descriptions: List<String> = listOf("/openapi.json"),
+        path: String = "/openapi",
+        frame: DocsFrame = DocsFrame.DEFAULT,
+        tokens: Tokens = Tokens.DEFAULT,
+    ): ServerModule =
         ServerModule("docs", emptyList(), Filter { next ->
             { request ->
                 if (request.method != GET || request.uri.path != path) next(request)
                 else Response(OK).header("Content-Type", "text/html; charset=utf-8")
-                    .body(docsPage(path, descriptions.map { description(next, request.uri(Uri.of(it))) }, frame))
+                    .body(docsPage(path, descriptions.map { description(next, request.uri(Uri.of(it))) }, frame, tokens))
             }
         })
 

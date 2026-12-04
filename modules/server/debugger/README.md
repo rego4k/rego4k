@@ -189,6 +189,20 @@ the user can still add, rename and delete files to debug a change, but the chang
 
 ### Your own look
 
+The colours, the fonts and the radii of the pages are design tokens: the custom properties of `tokens.css` in
+`rego4k-server-core` (`Tokens`), with a light and a dark theme. Give the pages your own stylesheet after them, and
+change any token there. The pages load it after the default tokens:
+
+```kotlin
+// /brand/tokens.css: :root { --accent: #7b1fa2; --mono: "JetBrains Mono", monospace; --radius: 2px; }
+DebuggerModule.module(bundles, tokens = Tokens(listOf("/brand/tokens.css")))
+Debugger(rego, DefaultComponents(Tokens(listOf("/brand/tokens.css"))))
+```
+
+The dark theme applies when the system prefers it and `<html>` has no `data-theme="light"`, or when `<html>` has
+`data-theme="dark"`. `StylesheetTest` checks that `sources.css` and `debugger.css` take each colour, font and radius
+from a token. The section "Your own look" of `site/content/pages/docs/debugger.md` lists each token.
+
 `PageFrame` changes the page around the debugger. `DebuggerComponents` changes the debugger itself. It has one
 kotlinx.html function for each part of the page, and each part gets a typed model. `DefaultComponents` is the look of
 the screenshot. A subclass can change one part:

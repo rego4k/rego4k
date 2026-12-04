@@ -1,4 +1,8 @@
-plugins { id("library") }
+plugins {
+    id("library")
+    // The default design tokens of the pages, `styles/tokens.css`, go to the classpath.
+    id("page-files")
+}
 
 // The module declares volatile parts (`Rego4kVolatile`), and its packages use them. Thus the whole
 // module opts in.

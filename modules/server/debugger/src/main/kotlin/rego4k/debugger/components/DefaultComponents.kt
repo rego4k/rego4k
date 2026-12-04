@@ -39,20 +39,22 @@ import rego4k.debugger.models.Toolbar
 import rego4k.debugger.models.Trace
 import rego4k.debugger.models.ToolsPanel
 import rego4k.optins.Rego4kVolatile
+import rego4k.server.styles.Tokens
 
 /**
  * The look of the debugger, in the layout of the debuggers of IDEs. The explorer is on the left, with a tab for the
  * bundles and a tab for the files. The query and the step buttons are above the source. In a replay, the sections on
  * the right show the variables, the call stack and the breakpoints. The variables are a tree of the locals, the input,
  * the data, the output document and the result. The stylesheets `sources.css` and `debugger.css` are next to this
- * file. They have a light and a dark theme. Each method is open, so that a subclass can change one part.
+ * file. Their colours, fonts and radii are the design [tokens] (see [Tokens]), with a light and a dark theme. Each
+ * method is open, so that a subclass can change one part.
  *
  * The elements have fixed ids, for example `status`, `code`, `bindings` and `input-tree`, so that a test can find them.
  */
-open class DefaultComponents : DebuggerComponents {
-    /** The styles of the sources (see [sourceStyles]), then the stylesheet of the debugger, in `style` elements. */
+open class DefaultComponents(private val tokens: Tokens = Tokens.DEFAULT) : DebuggerComponents {
+    /** The [tokens] and the styles of the sources (see [sourceStyles]), then the stylesheet of the debugger. */
     override fun HEAD.styles() {
-        sourceStyles()
+        sourceStyles(tokens)
         style { unsafe { +STYLESHEET } }
     }
 
@@ -534,13 +536,14 @@ private val ICONS = mapOf(
 )
 
 /**
- * The styles of the sources, in a `style` element: the colours of the page in a light and a dark theme, the classes
+ * The design [tokens] (see [Tokens]), then the styles of the sources, in a `style` element: the classes
  * of the tokens (see [spans]), the [explorer][DefaultComponents.explorer], the [code view][DefaultComponents.code],
  * the editors (see [textEditor]), and the IDE layout: an element with the class `ide` is a grid of columns that fills
  * its box, and each column scrolls in its own box. A host page that shows these parts without the debugger writes
  * these styles in its `head`. The stylesheet is `sources.css`, next to this file.
  */
-@Rego4kVolatile fun HEAD.sourceStyles() {
+@Rego4kVolatile fun HEAD.sourceStyles(tokens: Tokens = Tokens.DEFAULT) {
+    unsafe { +tokens.head }
     style { unsafe { +SOURCE_STYLESHEET } }
 }
 

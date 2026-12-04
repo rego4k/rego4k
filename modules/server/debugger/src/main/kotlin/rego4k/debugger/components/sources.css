@@ -2,64 +2,9 @@
    files, the code view, the editors and the IDE layout. The debugger uses them with debugger.css. A host page that
    shows these parts uses only this stylesheet (see sourceStyles in DefaultComponents.kt).
 
-   The rules take each colour and font from the custom properties below. A host gives the parts its own look when it
-   sets these properties on an element around them, for example on its body: an element gets the value of its
-   nearest ancestor, so the values of the host win over the values of :root. The demo of rego4k does this (demo.css). */
-:root {
-  --bg: #fbfbfa;
-  --panel: #ffffff;
-  --text: #1f2328;
-  --muted: #6e7781;
-  --border: #d8dee4;
-  --accent: #0969da;
-  --accent-text: #ffffff;
-  --current: #fff3bf;
-  --current-text: #ffd33d;
-  --read: #ddf4ff;
-  --read-border: #54aeff;
-  --changed: #dafbe1;
-  --deleted: #ffebe9;
-  --added: #dafbe1;
-  --breakpoint: #cf222e;
-  --error: #cf222e;
-  --tok-keyword: #cf222e;
-  --tok-string: #0a3069;
-  --tok-number: #0550ae;
-  --tok-comment: #6e7781;
-  --tok-var: #1f2328;
-  --tok-operator: #8250df;
-  --tok-punctuation: #57606a;
-  --sans: system-ui, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1117;
-    --panel: #161b22;
-    --text: #e6edf3;
-    --muted: #8d96a0;
-    --border: #30363d;
-    --accent: #4493f8;
-    --current: #3b2e00;
-    --current-text: #9e6a03;
-    --read: #0c2d6b;
-    --read-border: #1f6feb;
-    --changed: #033a16;
-    --deleted: #3d1418;
-    --added: #033a16;
-    --breakpoint: #f85149;
-    --error: #f85149;
-    --tok-keyword: #ff7b72;
-    --tok-string: #a5d6ff;
-    --tok-number: #79c0ff;
-    --tok-comment: #8b949e;
-    --tok-var: #e6edf3;
-    --tok-operator: #d2a8ff;
-    --tok-punctuation: #8b949e;
-  }
-}
-
+   The rules take each colour, font and radius from the design tokens of rego4k-server-core (`tokens.css`, see Tokens.kt),
+   which the page writes before this stylesheet. A host gives the parts its own look with its own tokens: a stylesheet
+   after the default tokens, or the properties on an element around the parts. The demo of rego4k does this. */
 /* The default frame of a page (PageFrame.DEFAULT), where the page is the whole document, gives its body the class alone. */
 body.alone { margin: 0; background: var(--bg); }
 
@@ -72,7 +17,7 @@ body.alone { margin: 0; background: var(--bg); }
 .tok-punctuation { color: var(--tok-punctuation); }
 .tok-illegal { color: var(--error); }
 .tok-error { text-decoration: underline wavy var(--error); text-decoration-skip-ink: none; }
-.explorer { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 0; align-self: start; font-size: 13px; }
+.explorer { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 0; align-self: start; font-size: 13px; }
 /* The actions on the files: the field of the path on its own line, then the buttons. */
 .explorer .bundle-name { padding: 0 8px 6px; font-weight: 600; overflow-wrap: anywhere; }
 .tree-actions { display: flex; flex-wrap: wrap; gap: 4px 3px; padding: 0 6px 6px; }
@@ -94,7 +39,7 @@ body.alone { margin: 0; background: var(--bg); }
 .files .query { font-style: italic; }
 .files .focused { background: var(--current); font-weight: 600; }
 .files .removed { color: var(--muted); text-decoration: line-through; }
-.code { font-family: var(--mono); font-size: 13px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; overflow: auto; max-height: 100%; }
+.code { font-family: var(--mono); font-size: 13px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; max-height: 100%; }
 .line { display: flex; white-space: pre; }
 .line .number { flex: 0 0 48px; text-align: right; padding-right: 10px; color: var(--muted); user-select: none; position: relative; }
 /* A number with a toggle sets or removes the breakpoint of its line. A read-only code view has no toggles. */
@@ -103,7 +48,7 @@ body.alone { margin: 0; background: var(--bg); }
 .line.breakpoint .number::before { content: ""; position: absolute; left: 6px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--breakpoint); }
 .line.current { background: var(--current); }
 .line .text { padding-right: 12px; }
-.mark { outline: 1px solid var(--current-text); border-radius: 2px; }
+.mark { outline: 1px solid var(--current-text); border-radius: var(--radius-mark); }
 .line.skipped .text, .line.skipped .text span { color: var(--muted); text-decoration: line-through; }
 /* A comparison of two texts: a deleted line is struck through and muted, and an added line is green. */
 .line.deleted { background: var(--deleted); }
@@ -113,7 +58,7 @@ body.alone { margin: 0; background: var(--bg); }
 
 /* An editor: a textarea with transparent text over the coloured text. Both have the same font, size, padding and line
    height, so that each character of the textarea is over its coloured character. */
-.text-editor { position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }
+.text-editor { position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
 .text-editor .colours, .text-editor textarea.text {
   font-family: var(--mono); font-size: 13px; line-height: 1.4; padding: 6px; tab-size: 4; white-space: pre;
   overflow-wrap: normal; letter-spacing: normal;
@@ -121,10 +66,10 @@ body.alone { margin: 0; background: var(--bg); }
 .text-editor .colours { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--text); }
 .text-editor .colours pre { margin: 0; font: inherit; tab-size: inherit; }
 .text-editor textarea.text {
-  position: relative; display: block; box-sizing: border-box; width: 100%; margin: 0; border: 0; border-radius: 6px; background: transparent;
+  position: relative; display: block; box-sizing: border-box; width: 100%; margin: 0; border: 0; border-radius: var(--radius); background: transparent;
   color: transparent; caret-color: var(--text); resize: vertical; overflow: auto;
 }
-.text-editor textarea.text::selection { background: rgba(84, 174, 255, 0.35); color: transparent; }
+.text-editor textarea.text::selection { background: var(--selection); color: transparent; }
 .text-error { color: var(--error); font-family: var(--mono); font-size: 12px; margin-top: 2px; white-space: pre-wrap; }
 
 /* An IDE: a grid of columns that fills the height of its box. The page does not grow: each part scrolls in its own

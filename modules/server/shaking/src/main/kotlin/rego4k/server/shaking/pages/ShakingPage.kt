@@ -34,6 +34,7 @@ import rego4k.debugger.components.PageFrame
 import rego4k.debugger.components.sourceStyles
 import rego4k.debugger.server.DATASTAR
 import rego4k.server.bundles.HostedBundles
+import rego4k.server.styles.Tokens
 
 /**
  * The tree shaking page of the [bundles]: choose a bundle and its entrypoints, and see what tree shaking does to each
@@ -57,6 +58,7 @@ import rego4k.server.bundles.HostedBundles
 class ShakingPage(
     private val bundles: HostedBundles,
     private val frame: PageFrame = PageFrame.DEFAULT,
+    private val tokens: Tokens = Tokens.DEFAULT,
     private val components: DebuggerComponents = DefaultComponents(),
 ) : HttpHandler {
     private val routes = ServerFilters.CatchLensFailure().then(
@@ -93,7 +95,7 @@ class ShakingPage(
             title = "Tree shaking",
             head = {
                 script(type = "module", src = "datastar.js") {}
-                sourceStyles()
+                sourceStyles(tokens)
                 style { unsafe { +STYLES } }
             },
             content = {

@@ -12,7 +12,8 @@ class PackageDependenciesTest {
     private val module = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("rego4k.server.shaking")
 
     /**
-     * The module uses the public API of the server (`ServerModule`, the bundles, the plumbing of the contract and `Mount`)
+     * The module uses the public API of the server (`ServerModule`, the bundles, the plumbing of the contract, `Mount` and the design
+     * tokens)
      * and the parts of the debugger that show files: the components, the models, the explorer, the colours, the files and
      * the Datastar client. It does not use the replays of the debugger.
      */
@@ -22,7 +23,7 @@ class PackageDependenciesTest {
             .should().onlyDependOnClassesThat(
                 resideOutsideOfPackages("rego4k.server..", "rego4k.debugger..").or(
                     resideInAnyPackage(
-                        "rego4k.server", "rego4k.server.shaking..", "rego4k.server.api..", "rego4k.server.bundles..", "rego4k.server.mounts..",
+                        "rego4k.server", "rego4k.server.shaking..", "rego4k.server.api..", "rego4k.server.bundles..", "rego4k.server.mounts..", "rego4k.server.styles..",
                         "rego4k.debugger.components..", "rego4k.debugger.models..", "rego4k.debugger.pages..", "rego4k.debugger.colours..",
                         "rego4k.debugger.signals..", "rego4k.debugger.server..",
                     ),

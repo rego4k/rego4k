@@ -174,7 +174,8 @@ Some resolutions have no lock:
   build files hold only dependencies.
 - Configuration that only one module needs is in the `build.gradle.kts` of that module, for example the tasks of
   `verification/benchmark` and `verification/fuzz`.
-- The convention plugins are `library` and `published`.
+- The convention plugins are `library`, `published` and `page-files` (the JavaScript and the CSS next to the Kotlin code
+  of a module go to its classpath: `rego4k-server-core` and `rego4k-server-debugger`).
 - `library` applies `published` to each module in `modules`: the Maven publication, the POM and the signing. The
   module `modules/bom` (`bom`) is the BOM, with a constraint for each module in `modules`. See "Publishing" in `site/content/pages/project.md`.
 - `published` also applies the plugin `com.gradleup.nmcp` (nmcp 1.6.2). The BOM applies `com.gradleup.nmcp.aggregation`

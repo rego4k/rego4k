@@ -22,7 +22,9 @@ import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
 import rego4k.debugger.components.PageFrame
 import rego4k.server.DecisionServer
+import rego4k.server.shaking.pages.STYLES
 import rego4k.server.shaking.pages.ShakingModel
+import rego4k.server.styles.Tokens
 
 /** The tree shaking page below `/shaking/`, in the Datastar web driver. */
 class ShakingPageTest {
@@ -39,6 +41,14 @@ class ShakingPageTest {
 
     /** The rows of the code view, as the text of each line without its number. */
     private fun lines(selector: String) = driver.findElements(By.cssSelector("#code $selector .text")).map { it.text.trim() }
+
+    @Test
+    fun `each colour, font family and radius of the page comes from a design token, and a host stylesheet comes after them`() {
+        assertEquals(emptyList<String>(), Tokens.literals(STYLES))
+        val page = TreeShaking.module(ShakingServers.bundles(), tokens = Tokens(listOf("/brand/tokens.css")))
+        val html = DecisionServer(Filter.NoOp, listOf(page))(Request(GET, "/shaking/")).bodyString()
+        assertTrue(html.indexOf(Tokens.DEFAULT_CSS) in 0 until html.indexOf("""<link rel="stylesheet" href="/brand/tokens.css">""")) { html }
+    }
 
     @Test
     fun `the page shows the files of the dry run, with each deleted line marked and each removed file struck through`() {

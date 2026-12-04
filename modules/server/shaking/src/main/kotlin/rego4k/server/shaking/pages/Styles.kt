@@ -13,13 +13,13 @@ html, body { height: 100%; }
 #shaking h1 { font-size: 16px; margin: 0; }
 #shaking h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
 #shaking label { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
-#shaking input, #shaking select, #shaking button { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); }
+#shaking input, #shaking select, #shaking button { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--text); }
 #shaking input { font-family: var(--mono); width: 280px; max-width: 100%; }
 #shaking button { cursor: pointer; }
-#shaking .entrypoint-field { display: inline-flex; width: 340px; max-width: 100%; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+#shaking .entrypoint-field { display: inline-flex; width: 340px; max-width: 100%; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
 #shaking .entrypoint-field:focus-within { border-color: var(--accent); }
 #shaking .entrypoint-field input { flex: 1 1 auto; min-width: 0; width: auto; border: 0; background: transparent; outline: none; }
-#shaking .entrypoint-field button.shake { flex: 0 0 auto; margin: 2px; padding: 2px 10px; border-radius: 4px; }
+#shaking .entrypoint-field button.shake { flex: 0 0 auto; margin: 2px; padding: 2px 10px; border-radius: var(--radius-control); }
 #shaking button.shake, #shaking .views button.chosen { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 #shaking .views { display: flex; gap: 4px; }
 #shaking .status { flex: 0 0 auto; padding: 6px 16px; font-family: var(--mono); font-size: 12px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }
@@ -29,7 +29,7 @@ html, body { height: 100%; }
 #shaking .removed-file { color: var(--muted); padding: 12px; }
 #shaking .line.deleted .text, #shaking .line.deleted .text span { text-decoration: none; }
 #shaking .files .removed { text-decoration: line-through var(--error) 2px; }
-#shaking .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; }
+#shaking .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; margin-bottom: 12px; }
 #shaking .counts td { padding: 2px 12px 2px 0; }
 #shaking .counts td.number { text-align: right; font-family: var(--mono); }
 #shaking .builtins { margin: 0; padding-left: 18px; font-family: var(--mono); font-size: 12px; }

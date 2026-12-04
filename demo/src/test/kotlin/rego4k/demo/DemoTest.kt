@@ -16,6 +16,7 @@ import rego4k.debugger.models.Field
 import rego4k.demo.files.DemoFiles
 import rego4k.demo.pages.DocsLinks
 import rego4k.demo.pages.FONTSHARE
+import rego4k.demo.pages.TOKENS_PATH
 import rego4k.encodings.JsonReader
 import rego4k.values.Arr
 import rego4k.values.Obj
@@ -459,16 +460,24 @@ class DemoTest {
     }
 
     @Test
-    fun `each page loads the fonts and the tokens of the design system, and nothing from another host except Fontshare`() {
+    fun `each page loads the fonts and the tokens of the design system, then the tokens of the modules, and nothing from another host except Fontshare`() {
         val pages = listOf("/", "/policies/kubernetes", "/policies/default/decisions", "/debugger/", "/shaking/", "/openapi")
         for (page in pages) {
             driver.get(page)
             val stylesheets = driver.findElements(By.cssSelector("link[rel=stylesheet]")).map { it.getAttribute("href") }
-            assertEquals(listOf(FONTSHARE, "/design-system/fonts/fonts.css", "/design-system/tokens.css"), stylesheets) { page }
+            assertEquals(listOf(FONTSHARE, "/design-system/fonts/fonts.css", "/design-system/tokens.css", TOKENS_PATH), stylesheets) { page }
             val loads: List<String> = driver.findElements(By.cssSelector("link[href], script[src], img[src], iframe[src]")).map { it.getAttribute("href") ?: it.getAttribute("src")!! }
             val hosts = loads.mapNotNull { Regex("^(?:https?:)?//([^/]+)").find(it)?.groupValues?.get(1) }.toSet()
             assertEquals(setOf("api.fontshare.com", "cdn.fontshare.com"), hosts) { page }
         }
+    }
+
+    @Test
+    fun `the demo serves the tokens of the modules, which take the tokens of the site`() {
+        val response = demo(Request(GET, TOKENS_PATH))
+        assertEquals(OK, response.status)
+        assertTrue(response.header("content-type")!!.startsWith("text/css"))
+        assertTrue(response.bodyString().contains("--panel: var(--color-surface);")) { response.bodyString() }
     }
 
     @Test

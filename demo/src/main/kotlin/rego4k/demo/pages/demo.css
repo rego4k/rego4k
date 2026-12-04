@@ -4,70 +4,15 @@
    classes, the explorer, the code view, the editors and the IDE. This file comes last in the head of each page, so a
    rule here wins over a rule of the debugger, the tree shaking page or the OpenAPI page with the same specificity. */
 
-/* The look of the debugger in the demo. The rules of sources.css, debugger.css and the tree shaking page take each
-   colour and font from a custom property. Here each property takes a token. The properties are on the body, so they
-   win over the values of :root in sources.css. The debugger keeps its own look when it runs alone or in another host,
-   because only the demo loads this file. */
+/* The page: the colours and the font of the site. The tokens of the debugger, of tree shaking and of the OpenAPI page
+   are in tokens.css next to this file, which those pages load after their default tokens. */
 body {
-  --bg: var(--color-bg);
-  --panel: var(--color-surface);
-  --text: var(--color-text);
-  --muted: var(--color-muted);
-  --border: var(--color-border);
-  --accent: var(--color-accent);
-  --accent-text: var(--color-accent-text);
-  --current: var(--color-accent-soft);
-  --current-text: var(--color-accent);
-  --read: var(--color-accent-soft);
-  --read-border: var(--color-accent);
-  --changed: var(--color-accent-soft);
-  --added: var(--color-accent-soft);
-  --deleted: var(--color-surface);
-  --breakpoint: var(--color-error);
-  --error: var(--color-error);
-  --tok-keyword: var(--color-accent);
-  --tok-string: var(--color-accent);
-  --tok-number: var(--color-accent);
-  --tok-comment: var(--color-muted);
-  --tok-var: var(--color-text);
-  --tok-operator: var(--color-text);
-  --tok-punctuation: var(--color-muted);
-  --sans: var(--font-body);
-  --mono: var(--font-mono);
   margin: 0;
   background: var(--color-bg);
   color: var(--color-text);
   font: var(--weight-body) var(--text-base)/var(--leading-body) var(--font-body);
 }
 
-/* Code is on the green block of the design system, as on rego4k.dev: the code view, the editors and each `pre` of the
-   pages. The keywords and the strings have the colours of the site. DESIGN.md gives the contrast of each colour on
-   the block and on the current line (`--color-block-line`). */
-.code, .text-editor, .tool-text, .page pre, .decisions #decision pre, .api-docs pre {
-  --panel: var(--color-block);
-  --text: var(--color-block-text);
-  --muted: var(--color-block-muted);
-  --border: var(--color-block);
-  --current: var(--color-block-line);
-  --current-text: var(--color-block-text);
-  --added: var(--color-block-line);
-  --deleted: color-mix(in srgb, var(--color-error) 45%, black);
-  --breakpoint: var(--color-code-error);
-  --error: var(--color-code-error);
-  --tok-keyword: var(--color-code-keyword);
-  --tok-string: var(--color-code-string);
-  --tok-number: var(--color-block-text);
-  --tok-comment: var(--color-block-muted);
-  --tok-var: var(--color-block-text);
-  --tok-operator: var(--color-block-text);
-  --tok-punctuation: var(--color-block-muted);
-  background: var(--color-block);
-  color: var(--color-block-text);
-  border-color: var(--color-block);
-}
-
-/* The shapes of the design system in the IDE pages: the debugger, the tree shaking page and the page of the decisions. */
-.explorer, .code, .text-editor, .panel, .panels, #shaking .panel { border-radius: var(--radius-md); }
 .text-editor textarea.text { border-radius: var(--radius-md); }
 #debugger button, #shaking button, .decisions button, .page button, .page .button { border-radius: var(--radius-pill); }
 #debugger input, #shaking input, #shaking select, .page input, .decisions input { border-radius: var(--radius-sm); }

@@ -14,7 +14,9 @@ import org.junit.jupiter.api.assertThrows
 import org.openqa.selenium.By
 import rego4k.encodings.JsonReader
 import rego4k.server.DecisionServer
+import rego4k.server.docs.pages.DOCS_STYLESHEET
 import rego4k.server.mounts.Mount
+import rego4k.server.styles.Tokens
 import rego4k.values.Obj
 import rego4k.values.Str
 
@@ -24,6 +26,17 @@ class ApiDocsTest {
         Filter.NoOp,
         listOf(ApiDocs.module(listOf("/openapi.json", "/inner/openapi.json")), TestModules.inner, TestModules.echo),
     )
+
+    @Test
+    fun `each colour, font family and radius of the page comes from a design token, and a host stylesheet changes them`() {
+        assertEquals(emptyList<String>(), Tokens.literals(DOCS_STYLESHEET))
+        val branded = DecisionServer(Filter.NoOp, listOf(ApiDocs.module(tokens = Tokens(listOf("/brand/tokens.css")))))
+        val driver = DatastarWebDriver(branded)
+        driver.get("/openapi")
+        assertEquals(listOf("/brand/tokens.css"), driver.findElements(By.cssSelector("link[rel=stylesheet]")).map { it.getAttribute("href") })
+        val page = branded(Request(GET, "/openapi")).bodyString()
+        assertTrue(page.indexOf(Tokens.DEFAULT_CSS) in 0 until page.indexOf("/brand/tokens.css")) { page }
+    }
 
     @Test
     fun `the page is HTML, links to the JSON, and names each path of the description`() {

@@ -1,0 +1,59 @@
+/* The design tokens of the server modules in the demo: each token takes a token of the design system of rego4k.dev
+   (design-system/tokens.css, which the demo serves). The pages of the debugger, of tree shaking and of the OpenAPI
+   descriptions load this file after their default tokens (`Tokens` of rego4k-server-core). The demo serves it at
+   `/tokens.css`. The tokens of the site follow `data-theme` and `prefers-color-scheme`, so these tokens follow them too. */
+:root {
+  --bg: var(--color-bg);
+  --panel: var(--color-surface);
+  --text: var(--color-text);
+  --muted: var(--color-muted);
+  --border: var(--color-border);
+  --accent: var(--color-accent);
+  --accent-text: var(--color-accent-text);
+  --current: var(--color-accent-soft);
+  --current-text: var(--color-accent);
+  --read: var(--color-accent-soft);
+  --read-border: var(--color-accent);
+  --changed: var(--color-accent-soft);
+  --added: var(--color-accent-soft);
+  --deleted: var(--color-surface);
+  --breakpoint: var(--color-error);
+  --error: var(--color-error);
+  --tok-keyword: var(--color-accent);
+  --tok-string: var(--color-accent);
+  --tok-number: var(--color-accent);
+  --tok-comment: var(--color-muted);
+  --tok-var: var(--color-text);
+  --tok-operator: var(--color-text);
+  --tok-punctuation: var(--color-muted);
+  --shadow: var(--shadow-card);
+  --sans: var(--font-body);
+  --mono: var(--font-mono);
+  --radius: var(--radius-md);
+}
+
+/* Code is on the green block of the design system, as on rego4k.dev: the code view, the editors, the output of a tool
+   and each `pre` of the pages. The keywords and the strings have the colours of the site. DESIGN.md gives the contrast
+   of each colour on the block and on the current line (`--color-block-line`). */
+.code, .text-editor, .tool-text, .page pre, .decisions #decision pre, .api-docs pre {
+  --panel: var(--color-block);
+  --text: var(--color-block-text);
+  --muted: var(--color-block-muted);
+  --border: var(--color-block);
+  --current: var(--color-block-line);
+  --current-text: var(--color-block-text);
+  --added: var(--color-block-line);
+  --deleted: color-mix(in srgb, var(--color-error) 45%, black);
+  --breakpoint: var(--color-code-error);
+  --error: var(--color-code-error);
+  --tok-keyword: var(--color-code-keyword);
+  --tok-string: var(--color-code-string);
+  --tok-number: var(--color-block-text);
+  --tok-comment: var(--color-block-muted);
+  --tok-var: var(--color-block-text);
+  --tok-operator: var(--color-block-text);
+  --tok-punctuation: var(--color-block-muted);
+  background: var(--color-block);
+  color: var(--color-block-text);
+  border-color: var(--color-block);
+}

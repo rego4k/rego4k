@@ -1,5 +1,7 @@
 package rego4k.examples.docs.debugger
 
+import org.http4k.core.Method.GET
+import org.http4k.core.Request
 import org.http4k.webdriver.datastar.DatastarWebDriver
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -10,6 +12,7 @@ import rego4k.Rego
 import rego4k.caches.RegoCache
 import rego4k.engines.standard
 import rego4k.re2.Re2Engine
+import rego4k.server.styles.Tokens
 
 /**
  * The program of the section "Your own look" of the docs page "The debugger" (`site/content/pages/docs/debugger.md`).
@@ -51,5 +54,14 @@ class OwnLookTest {
         driver.findElement(By.id("start")).click()
         assertEquals("1 error occurred: 1:1: rego_parse_error: unexpected eof token", status())
         assertEquals(listOf("Debug"), buttons().map { it.text })
+    }
+
+    @Test
+    fun `the debugger with the tokens of an application loads its stylesheet after the default tokens`() {
+        val branded = brandedLook(Rego.standard(Re2Engine, cache = RegoCache()))
+        val page = DatastarWebDriver(branded).apply { get("/") }
+        assertEquals(listOf("/brand/tokens.css"), page.findElements(By.cssSelector("link[rel=stylesheet]")).map { it.getAttribute("href") })
+        val html = branded(Request(GET, "/")).bodyString()
+        assertTrue(html.indexOf(Tokens.DEFAULT_CSS) in 0 until html.indexOf("/brand/tokens.css")) { html }
     }
 }

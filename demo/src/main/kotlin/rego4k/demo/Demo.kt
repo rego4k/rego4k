@@ -3,6 +3,8 @@ package rego4k.demo
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Request
+import org.http4k.core.Status.Companion.OK
+import org.http4k.core.Method.GET
 import org.http4k.core.Response
 import org.http4k.core.then
 import org.http4k.core.with
@@ -20,7 +22,9 @@ import rego4k.budgets.Budget
 import rego4k.demo.files.DemoFiles
 import rego4k.demo.filters.ClientAddress
 import rego4k.demo.limits.DemoLimits
+import rego4k.demo.pages.DEMO_TOKENS
 import rego4k.demo.pages.PAGE_FRAME
+import rego4k.demo.pages.TOKENS_PATH
 import rego4k.demo.pages.DOCS_FRAME
 import rego4k.demo.pages.PolicyPages
 import rego4k.demo.verifications.DemoKeys
@@ -68,13 +72,13 @@ class Demo(
     private val server = DecisionServer(
         Filter { next -> { request -> next(request.with(SignedDecisions.principal of VISITOR)) } },
         listOf(
-            ApiDocs.module(listOf("/openapi.json", "/debugger/openapi.json"), frame = DOCS_FRAME),
+            ApiDocs.module(listOf("/openapi.json", "/debugger/openapi.json"), frame = DOCS_FRAME, tokens = DEMO_TOKENS),
             OpaApi.module(bundles),
             SignedDecisions.module(bundles, DemoKeys.signingKey),
             // The debugger can save only to a writable directory. With the built-in bundles, it changes the files only on
             // the page, and it has no Save and no note.
-            DebuggerModule.module(bundles, "/debugger", PAGE_FRAME, if (directory.writable) catalog else object : BundleCatalog by catalog {}, DemoLimits.EDITOR),
-            TreeShaking.module(bundles, "/shaking", PAGE_FRAME),
+            DebuggerModule.module(bundles, "/debugger", PAGE_FRAME, if (directory.writable) catalog else object : BundleCatalog by catalog {}, DemoLimits.EDITOR, tokens = DEMO_TOKENS),
+            TreeShaking.module(bundles, "/shaking", PAGE_FRAME, DEMO_TOKENS),
         ),
     )
 
@@ -83,6 +87,7 @@ class Demo(
             PolicyPages(directory, catalog, bundles, server).routes,
             Robots.route,
             "/design-system" bind static(ResourceLoader.Directory(DemoFiles.file("design-system").path)),
+            TOKENS_PATH bind GET to { Response(OK).header("Content-Type", "text/css; charset=utf-8").body(DemoFiles.file("pages/tokens.css").readText()) },
             orElse bind server,
         ),
     )
