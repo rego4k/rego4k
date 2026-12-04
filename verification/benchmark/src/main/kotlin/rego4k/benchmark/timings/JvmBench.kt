@@ -3,14 +3,13 @@ package rego4k.benchmark.timings
 import rego4k.benchmark.*
 import rego4k.benchmark.engines.OpaWasm
 import rego4k.values.*
-import rego4k.yaml.yaml
 import rego4k.*
 import rego4k.builtins.Builtins
-import rego4k.impure.impure
-import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import java.io.File
 import kotlin.random.Random
+import rego4k.re2.Re2Engine
+import rego4k.full.all
 
 /**
  * Times rego4k and OPA-wasm-on-GraalWasm over the benchmark cases.
@@ -157,7 +156,7 @@ interface Runner { val label: String; fun open(c: BenchCase): Instance }
 
 class Rego4kRunner : Runner {
     override val label = "rego4k (${System.getProperty("java.vm.name")} ${System.getProperty("java.specification.version")})"
-    private val engine = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)
+    private val engine = Rego(Builtins.stdlib.all(Re2Engine))
     override fun open(c: BenchCase): Instance {
         val prepared = engine.compile(c.modules()).prepare("__r = $QUERY")
         val data = parseJson(c.dataJson)

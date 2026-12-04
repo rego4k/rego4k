@@ -10,6 +10,7 @@ import rego4k.server.DecisionServer
 import rego4k.server.bundles.HostedBundles
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.stdlib.stdlib
+import rego4k.re2.Re2Engine
 
 /** The server of the tests: the module `shaking` with the example of "Tree shaking" in the README of `rego4k-bundles-core`. */
 object ShakingServers {
@@ -25,7 +26,7 @@ object ShakingServers {
 
     /** The bundles: the default bundle has the [files], and the bundle `billing` has the policy of the example of the README. */
     fun bundles() = HostedBundles(
-        Rego(Builtins.stdlib, cache = RegoCache()),
+        Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()),
         { Bundle.of(files.map { (path, text) -> path to text.toByteArray() }) },
         mapOf(BundleName("billing") to { Bundle.of(listOf("billing/policy.rego" to "package billing\n\nallow if input.amount < 100\n\naudit if input.amount > 1000\n".toByteArray())) }),
     )

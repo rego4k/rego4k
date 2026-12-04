@@ -11,18 +11,19 @@ import rego4k.caches.RegoCache
 import rego4k.compile
 import rego4k.values.Obj
 import rego4k.values.Str
+import rego4k.stdlib.regex.JavaRegexEngine
 
 class StandardRegoTest {
     @Test
     fun `the standard engine has the pure builtins of OPA's standard library`() {
-        val policy = Rego.standard().compile(RegoFileName("p.rego") to RegoFile("package p\n\ngreeting := upper(input.name)\n"))
+        val policy = Rego.standard(JavaRegexEngine).compile(RegoFileName("p.rego") to RegoFile("package p\n\ngreeting := upper(input.name)\n"))
         assertEquals(Str("ALICE"), policy.eval("data.p.greeting", Obj.of("name" to Str("alice"))))
     }
 
     @Test
     fun `each call gives a new engine, with the cache that it gets`() {
-        assertNotSame(Rego.standard(), Rego.standard())
+        assertNotSame(Rego.standard(JavaRegexEngine), Rego.standard(JavaRegexEngine))
         val cache = RegoCache()
-        assertSame(cache, Rego.standard(cache = cache).cache)
+        assertSame(cache, Rego.standard(JavaRegexEngine, cache = cache).cache)
     }
 }

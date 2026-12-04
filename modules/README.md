@@ -78,10 +78,15 @@ rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileN
 └── trampolines             `Trampoline`: it moves a deep recursion from the stack of the JVM to the heap
 ```
 
+[`builtins/stdlib`](builtins/stdlib/README.md): all the builtins of OPA's library that rego4k has.
+```text
+rego4k.full                 `Builtins.stdlib.all(regex)`: the pure, provided, impure and `yaml.*` builtins
+```
+
 [`builtins/stdlib-pure`](builtins/stdlib-pure/README.md): the pure builtins of OPA's library.
 ```text
-rego4k.engines              `Rego.standard()`: a new engine with `Builtins.stdlib`
-rego4k.stdlib               `Builtins.stdlib`, `Builtins.regex` for another regex engine, and `clockBuiltins`
+rego4k.engines              `Rego.standard(regex)`: a new engine with `Builtins.stdlib.pure(regex)`
+rego4k.stdlib               `Builtins.stdlib`, with `Builtins.stdlib.pure(regex)`, and `clockBuiltins`
 ├── comparisons             `==`, `!=`, `<`, `<=`, `>` and `>=`, in the order of Rego values
 ├── numbers                 Arithmetic, rounding, ranges and OPA's limit on a number from a string
 ├── aggregates              `count`, `sum`, `product`, `max`, `min`, `sort` and the `in` operator
@@ -89,7 +94,7 @@ rego4k.stdlib               `Builtins.stdlib`, `Builtins.regex` for another rege
 ├── sets                    `&`, `|`, `intersection` and `union`
 ├── objects                 `object.*`, `json.filter`, `json.remove`, `json.patch` and JSON Schema
 ├── strings                 `concat`, `split`, `sprintf` and `strings.*`, on bytes or on runes as in Go
-├── regex                   `regex.*`, the `RegexEngine` interface and `java.util.regex` as the default engine
+├── regex                   `regex.*`, the `RegexEngine` interface and `JavaRegexEngine`, with `java.util.regex`
 ├── globs                   `glob.match` and `glob.quote_meta`, with the glob patterns of gobwas/glob
 ├── bits                    `bits.and`, `bits.or`, `bits.xor`, `bits.negate`, `bits.lsh` and `bits.rsh`
 ├── conversions             `to_number`
@@ -143,7 +148,7 @@ rego4k.stdlib               `Builtins.stdlib`, `Builtins.regex` for another rege
 
 [`builtins/stdlib-provided`](builtins/stdlib-provided/README.md): the provided builtins of OPA's library.
 ```text
-rego4k.provided             `Builtins.provided`: the provided builtins, in the order of the OPA policy reference
+rego4k.provided             `Builtins.stdlib.provided`: the provided builtins, in the order of the OPA policy reference
 ├── time                    The builtins that read the clock, with the time of the query and the time zone data
 ├── opa                     `opa.runtime`, which gives the runtime value of `Rego`
 └── go.zoneinfo             The time zone data: the zones of the JVM, `Local` and Go's zone abbreviations
@@ -151,7 +156,7 @@ rego4k.provided             `Builtins.provided`: the provided builtins, in the o
 
 [`builtins/stdlib-impure`](builtins/stdlib-impure/README.md): the impure builtins of OPA's library.
 ```text
-rego4k.impure               `Builtins.impure`: the impure builtins, in the order of the OPA policy reference
+rego4k.impure               `Builtins.stdlib.impure`: the impure builtins, in the order of the OPA policy reference
 ├── numbers                 `rand.intn`
 ├── tokens                  `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`, also with `ES*` and `PS*`
 ├── http                    `http.send`, with `java.net.http`
@@ -169,9 +174,9 @@ rego4k.yaml                 `Builtins.yaml`: `yaml.unmarshal`, `yaml.marshal` an
 └── golang                  `GoValue`, and Go's text of floats and of values in Go syntax
 ```
 
-[`builtins/re2`](builtins/re2/README.md): the builtins that compile a regex, with RE2.
+[`builtins/re2`](builtins/re2/README.md): the regex engine of OPA, RE2.
 ```text
-rego4k.re2                  `Builtins.re2`: the regex builtins with re2j, and the limits of Go's regex parser
+rego4k.re2                  `Re2Engine`: the regex engine of OPA with re2j, and the limits of Go's regex parser
 ```
 
 [`builtins/http4k-send`](builtins/http4k-send/README.md): `http.send` on an http4k `HttpHandler`.

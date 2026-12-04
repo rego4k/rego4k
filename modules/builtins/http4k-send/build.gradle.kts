@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":builtins-stdlib-pure"))
     api(libs.http4k.core)
 
+    testImplementation(project(":builtins-re2"))
     testImplementation(project(":builtins-yaml"))
     testImplementation(libs.snakeyaml.engine)
     testImplementation(libs.archunit)

@@ -8,6 +8,7 @@ import rego4k.engines.standard
 import rego4k.examples.policies
 import rego4k.http4k.parseValue
 import rego4k.values.Value
+import rego4k.re2.Re2Engine
 
 /** The answer of the policy to a request: whether it allows the request, and the reasons, as Kotlin data. */
 data class Answer(val allowed: Boolean, val reasons: Any?)
@@ -18,7 +19,7 @@ data class Answer(val allowed: Boolean, val reasons: Any?)
  */
 class Authorization {
     // example library-compile
-    private val policy = Rego.standard().compile(policies)
+    private val policy = Rego.standard(Re2Engine).compile(policies)
     // example end
 
     /** The answer of the policy to the request with the JSON [requestBody]. */

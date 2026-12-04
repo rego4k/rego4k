@@ -14,7 +14,7 @@ evaluate the query again and compare the output.
 - `InputSigner` signs the input of an upstream system for a decision. See [Sign an input](#sign-an-input).
 
 ```kotlin
-val rego = Rego(Builtins.stdlib, clock = InstantSource.system())
+val rego = Rego(Builtins.stdlib.pure(Re2Engine), clock = InstantSource.system())
 val bundle = Bundle.read(Path.of("bundle.tar.gz"))
 val data = bundle.data(rego)
 

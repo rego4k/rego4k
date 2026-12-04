@@ -26,6 +26,7 @@ import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.outputStream
 import kotlin.io.path.writeText
+import rego4k.re2.Re2Engine
 
 /**
  * These tests run the opa binary in `OPA_BIN` or in `.bench-tools/opa`. Without it, the tests that need it do not run.
@@ -34,7 +35,7 @@ import kotlin.io.path.writeText
  */
 class CommandLineOpaTest {
     private val binary = File(System.getenv("OPA_BIN") ?: "../../../.bench-tools/opa")
-    private val rego = Rego(Builtins.stdlib)
+    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
 
     private val sources = Bundle.of(listOf(
         ".manifest" to """{"revision": "r1", "roots": ["authz", "lib", "roles"]}""",

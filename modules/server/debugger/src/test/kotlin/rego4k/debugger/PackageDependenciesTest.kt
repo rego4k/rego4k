@@ -15,8 +15,7 @@ import org.junit.jupiter.api.Test
  *   parses the test rules of a module, for their example inputs (`ast` and `ast.terms`).
  * - The events of the trace hold `values` and source locations (`ast.sources`). `encodings` reads and writes the JSON
  *   of the signals. `errors` holds the errors of the parser, the compiler and the evaluator.
- * - The `main` function uses the builtins of `rego4k-builtins-stdlib-pure`, `rego4k-builtins-stdlib-provided`,
- *   `rego4k-builtins-stdlib-impure` and `rego4k-builtins-yaml`.
+ * - The `main` function uses `Builtins.stdlib.all(Re2Engine)` of `rego4k-builtins-stdlib` and `rego4k-builtins-re2`.
  * - `optins`: `Rego4kVolatile` marks the volatile parts of the module.
  *
  * Inside the module, the packages are layers, from the bottom up: `recordings` (the state of an evaluation from its
@@ -43,7 +42,7 @@ class PackageDependenciesTest {
                 resideOutsideOfPackage("rego4k..").or(
                     resideInAnyPackage(
                         "rego4k", "rego4k.debugger..", "rego4k.ast", "rego4k.ast.terms", "rego4k.evaluator", "rego4k.evaluator.tracers", "rego4k.values..", "rego4k.ast.sources", "rego4k.caches", "rego4k.parser.grammar",
-                        "rego4k.encodings..", "rego4k.errors..", "rego4k.builtins..", "rego4k.stdlib", "rego4k.provided", "rego4k.impure", "rego4k.yaml", "rego4k.optins",
+                        "rego4k.encodings..", "rego4k.errors..", "rego4k.builtins..", "rego4k.stdlib", "rego4k.full", "rego4k.re2", "rego4k.optins",
                     ),
                 ),
             )

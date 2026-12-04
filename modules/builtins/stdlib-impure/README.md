@@ -1,35 +1,36 @@
 # rego4k-builtins-stdlib-impure
 
-`rego4k-builtins-stdlib-impure` holds the impure builtins of OPA's standard library: `Builtins.impure`.
+`rego4k-builtins-stdlib-impure` holds the impure builtins of OPA's standard library: `Builtins.stdlib.impure`.
 
 ## Contents
 
 An impure builtin depends on something that the runtime cannot give again: randomness or the network. A query that
 calls it cannot be reproduced (see [A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)).
-`Builtins.impure` holds these builtins:
+`Builtins.stdlib.impure` holds these builtins:
 - **The network:** `http.send`, with `java.net.http`, and `net.lookup_ip_addr`, with the DNS of the host.
 - **Randomness:** `rand.intn` and `uuid.rfc4122`. One query gives the same value for the same arguments.
 - **Random signatures:** `io.jwt.encode_sign` and `io.jwt.encode_sign_raw`, also with `ES*` and `PS*`. These
   signatures use a random value, so two signatures of the same token differ.
 
-The JWT builtins replace the pure builtins with the same names in `Builtins.stdlib`. Thus add `Builtins.impure` after
-`Builtins.stdlib`:
+The JWT builtins replace the pure builtins with the same names in `Builtins.stdlib.pure(regex)`. Thus add
+`Builtins.stdlib.impure` after `Builtins.stdlib.pure(regex)`:
 
 ```kotlin
+import rego4k.full.all
 import rego4k.impure.impure
-import rego4k.provided.provided
+import rego4k.re2.Re2Engine
 import rego4k.stdlib.stdlib
 
-val rego = Rego(Builtins.stdlib + Builtins.impure)                                       // the pure and the impure builtins
-val full = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)   // OPA's full library
+val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.impure)   // the pure and the impure builtins
+val full = Rego(Builtins.stdlib.all(Re2Engine))                             // all the builtins of OPA's library
 ```
 
 For `http.send` on an http4k `HttpHandler`, add `Builtins.httpSend(handler)` of [`rego4k-builtins-http4k-send`](../http4k-send/README.md)
-after `Builtins.impure`.
+after `Builtins.stdlib.impure`.
 
 ## Why it is a separate module
 
-An application that must give reproducible results uses only `Builtins.stdlib` and `Builtins.provided`. Without this module, it does not get
+An application that must give reproducible results uses only `Builtins.stdlib.pure(regex)` and `Builtins.stdlib.provided`. Without this module, it does not get
 the code of the impure builtins. Its dependencies show that it cannot call an impure builtin by mistake.
 
 The module holds only impure builtins. `PackageDependenciesTest` fails if the module uses `Builtin.Pure` or
@@ -37,10 +38,10 @@ The module holds only impure builtins. `PackageDependenciesTest` fails if the mo
 
 ## Tests
 
-The tests of this module have the full library (they also depend on `rego4k-builtins-stdlib-provided`). Thus they hold
+The tests of this module have the full library (they also depend on `rego4k-builtins-stdlib`). Thus they hold
 the tests that need all the builtins of OPA:
-- `OpaConformanceTest`: the 2538 cases of OPA's conformance suite and the cases of rego4k in `cases/`. Each run
-  writes `build/opa-report.tsv`.
+- `OpaConformanceTest`: the 2538 cases of OPA's conformance suite and the cases of rego4k in `cases/`, with `Re2Engine`
+  and with `JavaRegexEngine`. Each run writes `build/opa-report.tsv`.
 - `ShakenBuiltinsConformanceTest`: the builtins that a shaken bundle lists, for each case of the suite.
 - `rego4k.kinds`: the kind of each builtin against the lists in `README.md`, a pure `Rego`, and the pure JWT builtins
   against the impure ones.

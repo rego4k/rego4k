@@ -5,7 +5,7 @@ import rego4k.stdlib.tokens.jwtSigningBuiltins
 
 /**
  * `io.jwt.encode_sign_raw` and `io.jwt.encode_sign`, also with the `ES*` and `PS*` signatures. They replace the pure
- * builtins of `Builtins.stdlib`, which do not sign with `ES*` and `PS*`. They are impure, because these signatures use a
+ * builtins of `Builtins.stdlib.pure(regex)`, which do not sign with `ES*` and `PS*`. They are impure, because these signatures use a
  * random value: two signatures of the same token differ.
  */
 object Tokens {

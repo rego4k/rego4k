@@ -15,6 +15,7 @@ import rego4k.stdlib.stdlib
 import java.nio.file.Path
 import java.time.Instant
 import java.time.InstantSource
+import rego4k.re2.Re2Engine
 
 /** The bundle, the bundles and the authentication filter of the tests of the server. */
 object TestServers {
@@ -31,7 +32,7 @@ object TestServers {
     val authentication = Filter { next -> { request -> if (request.header("Authorization") == null) Response(UNAUTHORIZED) else next(request) } }
 
     /** A `Rego` with OPA's builtins, the [timestamp] and a cache. */
-    fun rego() = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, clock = InstantSource.fixed(timestamp), cache = RegoCache())
+    fun rego() = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure, clock = InstantSource.fixed(timestamp), cache = RegoCache())
 
     /** A bundles with the [bundle] as the default bundle. */
     fun bundles(bundle: () -> Bundle = { Bundle.read(this.bundle) }) = HostedBundles(rego(), bundle)

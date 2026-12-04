@@ -12,6 +12,7 @@ import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.io.File
 import java.time.ZoneId
+import rego4k.re2.Re2Engine
 
 /**
  * Go's `time.Parse` looks for a zone abbreviation in the zone of the host (`TZ`), and `"Local"` is that zone. rego4k
@@ -43,7 +44,7 @@ class LocalZoneTest {
 
     /** The value of `x` in rego4k, with the local zone [tz]. */
     private fun regoValue(tz: String): Value? =
-        Rego(Builtins.stdlib + Builtins.provided, localZone = ZoneId.of(tz)).compile(emptyMap()).query(query, strictBuiltinErrors = true).single()["x"]
+        Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, localZone = ZoneId.of(tz)).compile(emptyMap()).query(query, strictBuiltinErrors = true).single()["x"]
 
     @TestFactory
     fun `the zone abbreviations and Local come from the zone of the host`(): List<DynamicTest> {

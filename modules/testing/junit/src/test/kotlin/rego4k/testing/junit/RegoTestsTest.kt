@@ -13,9 +13,10 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.stdlib.stdlib
 import java.io.File
+import rego4k.re2.Re2Engine
 
 class RegoTestsTest {
-    private val rego = Rego(Builtins.stdlib)
+    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
 
     /** The Rego tests of `policies/passing`, as a user runs them. JUnit shows `todo_test_vouchers` as skipped. */
     @TestFactory

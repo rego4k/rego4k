@@ -8,8 +8,6 @@ import rego4k.RegoFile
 import rego4k.RegoFileName
 import rego4k.builtins.Builtins
 import rego4k.errors.RegoException
-import rego4k.impure.impure
-import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.Arr
 import rego4k.values.Obj
@@ -17,6 +15,8 @@ import rego4k.values.Str
 import rego4k.yaml.yaml
 import java.io.File
 import kotlin.math.sqrt
+import rego4k.re2.Re2Engine
+import rego4k.full.all
 
 /**
  * Compares the estimated size of a compiled policy (`CacheStatistics.bytes`) with its real retained size. JOL (Java
@@ -25,7 +25,7 @@ import kotlin.math.sqrt
  * `PolicySizes.kt` in core gives the results.
  */
 class OpaPolicySizeTest {
-    private val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)
+    private val rego = Rego(Builtins.stdlib.all(Re2Engine))
 
     @Test
     fun `the estimate tracks the real size`() {

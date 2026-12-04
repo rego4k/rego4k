@@ -4,6 +4,7 @@
 # To regenerate this file, run: ./gradlew :server-lsp:dependencies --write-locks
 com.google.code.gson:gson:2.15.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.google.errorprone:error_prone_annotations:2.50.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+com.google.re2j:re2j:1.8=runtimeClasspath,testRuntimeClasspath
 com.gradleup.gratatouille:gratatouille-tasks-runtime:0.2.3=nmcpTasks
 com.gradleup.nmcp:nmcp-tasks:1.6.2=nmcpTasks
 com.squareup.okhttp3:okhttp-jvm:5.4.0=nmcpTasks

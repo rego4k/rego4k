@@ -49,7 +49,7 @@ import kotlin.io.path.isDirectory
  *
  * ```
  * val bundle = Bundle.read(File("bundle.tar.gz").inputStream())
- * val rego = Rego(Builtins.stdlib)
+ * val rego = Rego(Builtins.stdlib.pure(Re2Engine))
  * val policy = bundle.compile(rego)
  * val allowed = policy.eval("data.authz.allow", input, bundle.data(rego))
  * ```

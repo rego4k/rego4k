@@ -7,10 +7,11 @@ import rego4k.builtins.Builtins
 import rego4k.bundles.shaking.modules.changesLanguage
 import rego4k.bundles.shaking.modules.groundPath
 import rego4k.stdlib.stdlib
+import rego4k.re2.Re2Engine
 
 /** The tests of [Reachability.rulesOf], [changesLanguage] and [groundPath]. */
 class ReachabilityTest {
-    private val rego = Rego(Builtins.stdlib)
+    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
 
     private val module = rego.parser.parseModule(
         """

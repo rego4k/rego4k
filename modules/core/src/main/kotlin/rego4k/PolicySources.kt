@@ -15,7 +15,7 @@ import kotlin.io.path.readText
  * example `policies/authz.rego`. This is how `opa eval -d <path>` names a module.
  *
  * ```
- * val policy = Rego.standard().compile(Path.of("policies"))
+ * val policy = Rego.standard(Re2Engine).compile(Path.of("policies"))
  * ```
  */
 fun Rego.compile(vararg paths: Path): Rego.Policy =
@@ -26,7 +26,7 @@ fun Rego.compile(vararg paths: Path): Rego.Policy =
  * name and the source.
  *
  * ```
- * val policy = Rego.standard().compile(RegoFileName("authz.rego") to RegoFile(source))
+ * val policy = Rego.standard(Re2Engine).compile(RegoFileName("authz.rego") to RegoFile(source))
  * ```
  */
 fun Rego.compile(vararg modules: Pair<RegoFileName, RegoFile>): Rego.Policy = compile(modules.toMap())

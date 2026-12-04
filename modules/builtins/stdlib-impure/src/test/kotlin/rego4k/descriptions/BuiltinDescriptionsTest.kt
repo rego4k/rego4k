@@ -8,7 +8,6 @@ import rego4k.builtins.Builtins
 import rego4k.encodings.JsonReader
 import rego4k.impure.impure
 import rego4k.provided.provided
-import rego4k.re2.re2
 import rego4k.stdlib.stdlib
 import rego4k.values.Arr
 import rego4k.values.Obj
@@ -16,6 +15,7 @@ import rego4k.values.Str
 import rego4k.yaml.yaml
 import java.io.File
 import java.util.concurrent.TimeUnit
+import rego4k.re2.Re2Engine
 
 /**
  * Each builtin of rego4k has the description of the builtin of OPA with the same name, or no description if OPA has none.
@@ -35,12 +35,12 @@ class BuiltinDescriptionsTest {
             .toMap()
     }
 
-    /** Each `Builtins` separately, because a later `Builtins` replaces some builtins of `Builtins.stdlib`. */
+    /** Each `Builtins` separately, because a later `Builtins` replaces some pure builtins. */
     @TestFactory
     fun `each builtin has the description of OPA`(): List<DynamicTest> {
         assumeTrue(opa.canExecute(), "no opa binary")
         val expected = opaDescriptions()
-        return listOf(Builtins.stdlib, Builtins.provided, Builtins.impure, Builtins.yaml, Builtins.re2).flatMap { builtins ->
+        return listOf(Builtins.stdlib.pure(Re2Engine), Builtins.stdlib.provided, Builtins.stdlib.impure, Builtins.yaml).flatMap { builtins ->
             builtins.types.keys.map { name -> DynamicTest.dynamicTest(name) { assertEquals(expected[name], builtins[name]!!.description) } }
         }
     }

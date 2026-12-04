@@ -6,14 +6,13 @@ import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
 import rego4k.debugger.server.Debugger
-import rego4k.impure.impure
-import rego4k.provided.provided
 import rego4k.stdlib.stdlib
-import rego4k.yaml.yaml
+import rego4k.re2.Re2Engine
+import rego4k.full.all
 
 /**
  * Starts the debugger on the port in the first argument (default 8181), with the builtins of OPA:
- * `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. Start it in the directory of the module,
+ * `Builtins.stdlib.all(Re2Engine)`. Start it in the directory of the module,
  * because it reads its files from there. `./gradlew :server-debugger:run` does this.
  *
  * The server keeps no state. One `Rego` with a `RegoCache` compiles the modules of all the requests, so that each step
@@ -22,7 +21,7 @@ import rego4k.yaml.yaml
  */
 fun main(args: Array<String>) {
     val port = args.firstOrNull()?.toInt() ?: 8181
-    val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml, cache = RegoCache(CACHE_BYTES, CACHED_POLICIES))
+    val rego = Rego(Builtins.stdlib.all(Re2Engine), cache = RegoCache(CACHE_BYTES, CACHED_POLICIES))
     Debugger(rego).asServer(SunHttp(port)).start()
     println("rego4k debugger: http://localhost:$port")
 }

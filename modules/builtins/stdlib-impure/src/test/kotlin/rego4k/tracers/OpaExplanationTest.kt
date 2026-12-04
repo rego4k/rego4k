@@ -14,9 +14,7 @@ import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.evaluator.tracers.explanations.Explanation
-import rego4k.impure.impure
 import rego4k.loadCases
-import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.toValue
 import rego4k.values.Obj
@@ -26,6 +24,8 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import rego4k.re2.Re2Engine
+import rego4k.full.all
 
 /**
  * Compares the explanations of rego4k with the explanations of OPA (`opa eval --explain <form> --format pretty`). The
@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit
  */
 class OpaExplanationTest {
     private val opa = File(System.getenv("OPA_BIN") ?: "../../../.bench-tools/opa")
-    private val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)
+    private val rego = Rego(Builtins.stdlib.all(Re2Engine))
 
     /** A query of the comparison: the [modules] in the directory [dir] by their file names, the [query], the [input] and the [data]. */
     private class Case(val dir: File, val modules: Map<String, String>, val query: String, val input: Value?, val data: Value)

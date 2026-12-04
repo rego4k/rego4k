@@ -9,6 +9,7 @@ import rego4k.RegoFileName
 import rego4k.builtins.Builtins
 import rego4k.stdlib.stdlib
 import rego4k.values.*
+import rego4k.stdlib.regex.JavaRegexEngine
 
 /**
  * A large array, set or object must not use the stack in proportion to its size, and its time must grow linearly with
@@ -17,7 +18,7 @@ import rego4k.values.*
  * made an array literal of [N] numbers take 30 s.
  */
 class LargeCollectionsTest {
-    private val rego = Rego(Builtins.stdlib)
+    private val rego = Rego(Builtins.stdlib.pure(JavaRegexEngine))
 
     /** A case: its name, and its module (or none), query, input and expected value of `x` for a size. */
     class Case(val name: String, val of: (size: Int) -> Sized) {

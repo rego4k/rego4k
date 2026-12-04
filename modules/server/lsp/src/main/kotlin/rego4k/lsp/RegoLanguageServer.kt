@@ -37,6 +37,7 @@ import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import rego4k.optins.Rego4kVolatile
+import rego4k.re2.Re2Engine
 
 /**
  * A language server for Rego v1 files. It gives the diagnostics of the parser and the compiler, the definitions and the
@@ -55,7 +56,7 @@ import rego4k.optins.Rego4kVolatile
  * ```
  */
 class RegoLanguageServer(
-    val builtins: Builtins = Builtins.stdlib + Builtins.provided + Builtins.impure,
+    val builtins: Builtins = Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure,
     debounce: Duration = 200.milliseconds,
     private val onExit: () -> Unit = {},
 ) : LanguageServer, LanguageClientAware {

@@ -9,13 +9,14 @@ import org.openqa.selenium.By
 import rego4k.Rego
 import rego4k.caches.RegoCache
 import rego4k.engines.standard
+import rego4k.re2.Re2Engine
 
 /**
  * The program of the section "Your own look" of the docs page "The debugger" (`site/content/pages/docs/debugger.md`).
  * `DatastarWebDriver` runs the Datastar attributes of the page, and sends each action to the debugger in the same process.
  */
 class OwnLookTest {
-    private val driver = DatastarWebDriver(ownLook(Rego.standard(cache = RegoCache()))).apply { get("/") }
+    private val driver = DatastarWebDriver(ownLook(Rego.standard(Re2Engine, cache = RegoCache()))).apply { get("/") }
 
     private fun buttons() = driver.findElements(By.cssSelector("button.my-button"))
 

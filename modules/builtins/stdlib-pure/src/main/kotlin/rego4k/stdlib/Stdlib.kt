@@ -18,7 +18,6 @@ import rego4k.stdlib.objects.JsonSchema
 import rego4k.stdlib.objects.Objects
 import rego4k.stdlib.providers.Providers
 import rego4k.stdlib.regex.GlobsMatch
-import rego4k.stdlib.regex.JavaRegexEngine
 import rego4k.stdlib.regex.Regex
 import rego4k.stdlib.regex.RegexCache
 import rego4k.stdlib.regex.RegexEngine
@@ -35,8 +34,11 @@ import rego4k.stdlib.units.Units
 import rego4k.stdlib.uri.Uri
 import rego4k.stdlib.uuid.Uuid
 
-/** The pure builtins of each category, in the order of the OPA policy reference. */
-private val stdlib by lazy {
+/**
+ * The pure builtins of each category, in the order of the OPA policy reference, without the builtins that compile a
+ * regex.
+ */
+private val pureWithoutRegex by lazy {
     Builtins.of(
         Comparisons.all +
             Numbers.all +
@@ -64,30 +66,50 @@ private val stdlib by lazy {
             Semver.all +
             Rego.all +
             Tracing.all
-    ) + Builtins.of(clockBuiltins { name, type, description, fn -> Builtin.Pure(name, type, description = description) { args -> fn(FixedClock, args) } }) +
-        Builtins.regex(JavaRegexEngine)
+    ) + Builtins.of(clockBuiltins { name, type, description, fn -> Builtin.Pure(name, type, description = description) { args -> fn(FixedClock, args) } })
 }
 
 /**
- * The pure builtins of OPA's standard library (see `Builtin.Pure`), without the `yaml.*` builtins. A query that calls
- * only these builtins gives the same result for the same input and data.
+ * OPA's standard library. To use it, `import rego4k.stdlib.stdlib`. Its sets of builtins are:
+ * - `Builtins.stdlib.pure(regex)`, in this module.
+ * - `Builtins.stdlib.provided`, in the module `rego4k-builtins-stdlib-provided`.
+ * - `Builtins.stdlib.impure`, in the module `rego4k-builtins-stdlib-impure`.
+ * - `Builtins.stdlib.all(regex)`, in the module `rego4k-builtins-stdlib`: all the builtins of OPA's library that
+ *   rego4k has.
  *
- * The builtins that read the clock (see [clockBuiltins]) know only UTC and the fixed offsets of a timestamp text, and
- * they do not know the time of the query. For the time of the query and the time zone data, add `Builtins.provided` of
- * the module `rego4k-builtins-stdlib-provided`. For the impure builtins of OPA, add `Builtins.impure` of the module
- * `rego4k-builtins-stdlib-impure`. OPA's full library is `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`.
+ * You must give a [RegexEngine] to get the pure builtins. The builtins that compile a regex use it, and the engines
+ * give different results:
+ * - `JavaRegexEngine` uses `java.util.regex`. It needs no dependency, but it differs from OPA in syntax, in semantics
+ *   and in running time. The README of `modules/builtins/re2` gives the differences.
+ * - `Re2Engine`, in the module `rego4k-builtins-re2`, gives OPA's regex behaviour.
  *
- * The builtins that compile a regex use `java.util.regex`, which is not RE2. For OPA's regex semantics, add the
- * builtins of `rego4k-builtins-re2`: `Builtins.stdlib + Builtins.re2`.
+ * ```
+ * Builtins.stdlib.pure(Re2Engine)                              // the pure builtins, with OPA's regex behaviour
+ * Builtins.stdlib.pure(JavaRegexEngine)                        // the pure builtins, with a regex behaviour that differs from OPA
+ * Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided   // and the provided builtins
+ * Builtins.stdlib.all(Re2Engine)                               // all the builtins of OPA's library
+ * ```
  */
-val Builtins.Companion.stdlib
-    get() = rego4k.stdlib.stdlib
-
-/**
- * The builtins that compile a regex, with [engine]: the `regex.*` builtins except `regex.globs_match`, and
- * `json.verify_schema` and `json.match_schema`. Add them after `Builtins.stdlib` to replace its builtins with the same names.
- */
-fun Builtins.Companion.regex(engine: RegexEngine): Builtins {
-    val regexes = RegexCache(engine)
-    return Builtins.of(Regex.all(regexes) + JsonSchema(regexes).all)
+object Stdlib {
+    /**
+     * The pure builtins of OPA's standard library (see `Builtin.Pure`), without the `yaml.*` builtins. A query that
+     * calls only these builtins gives the same result for the same input and data.
+     *
+     * The builtins that compile a regex use [regex]: the `regex.*` builtins except `regex.globs_match`, and
+     * `json.verify_schema` and `json.match_schema`. `JavaRegexEngine` differs from OPA in syntax, in semantics and in
+     * running time (see the README of `modules/builtins/re2`). `Re2Engine` gives OPA's regex behaviour. Each call
+     * gives new regex builtins, with their own cache of compiled patterns.
+     *
+     * The builtins that read the clock (see [clockBuiltins]) know only UTC and the fixed offsets of a timestamp text,
+     * and they do not know the time of the query. For the time of the query and the time zone data, add
+     * `Builtins.stdlib.provided`. For the impure builtins of OPA, add `Builtins.stdlib.impure`.
+     */
+    fun pure(regex: RegexEngine): Builtins {
+        val regexes = RegexCache(regex)
+        return pureWithoutRegex + Builtins.of(Regex.all(regexes) + JsonSchema(regexes).all)
+    }
 }
+
+/** OPA's standard library (see [Stdlib]). */
+val Builtins.Companion.stdlib: Stdlib
+    get() = Stdlib

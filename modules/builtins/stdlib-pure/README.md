@@ -5,49 +5,51 @@ the impure builtins and the `yaml.*` builtins.
 
 ## Contents
 
-`Builtins.stdlib` holds the pure builtins. Examples are the operators (`==`, `+`, ...), aggregates, strings, regex,
-collections, encoding, time, net, URLs, JWTs, AWS signatures, X.509, JSON Schema and GraphQL. A pure builtin depends
+`Builtins.stdlib.pure(regex)` holds the pure builtins, with the regex engine `regex` (see [The regex engine](#the-regex-engine)).
+Examples are the operators (`==`, `+`, ...), aggregates, strings, regex, collections, encoding, time, net, URLs, JWTs, AWS signatures, X.509, JSON Schema and GraphQL. A pure builtin depends
 only on its arguments (see
 [A builtin is pure, provided or impure](https://rego4k.dev/builtins/#a-builtin-is-pure-provided-or-impure)).
 
-`Rego.standard()` (in the package `rego4k.engines`) gives a new engine with `Builtins.stdlib`. It is
-`Rego(Builtins.stdlib)`. For other builtins, give a sum of builtins to `Rego(...)`.
+`Rego.standard(regex)` (in the package `rego4k.engines`) gives a new engine with `Builtins.stdlib.pure(regex)`. It is
+`Rego(Builtins.stdlib.pure(regex))`. For other builtins, give a sum of builtins to `Rego(...)`.
 
 ```kotlin
 import rego4k.engines.standard
+import rego4k.re2.Re2Engine
 
-val policy = Rego.standard().compile(Path.of("policies"))
+val policy = Rego.standard(Re2Engine).compile(Path.of("policies"))
 val allowed = policy.allowed("data.authz.allow", input)
 ```
 
-Some builtins are pure only for some arguments. `Builtins.stdlib` has a pure version of each of them:
+Some builtins are pure only for some arguments. `Builtins.stdlib.pure(regex)` has a pure version of each of them:
 - The builtins that read the clock (`clockBuiltins`) do not know the time of the query. They are `time.now_ns`,
   `io.jwt.decode_verify` and the verification of x509 certificate chains. Without the time in their arguments (the
   constraint `time` or the option `CurrentTime`), they fail with the message
-  `the time of the query is a provided value: add Builtins.provided`.
+  `the time of the query is a provided value: add Builtins.stdlib.provided`.
 - `time.parse_ns`, `time.date`, `time.clock`, `time.weekday`, `time.format`, `time.add_date` and `time.diff` know
   only UTC and the fixed offsets of a timestamp text, for example `+02:00`. With a named zone, `"Local"` or a zone
-  abbreviation, they fail with the message `time zone "Europe/Paris" needs the time zone data: add Builtins.provided`.
+  abbreviation, they fail with the message `time zone "Europe/Paris" needs the time zone data: add Builtins.stdlib.provided`.
 - `io.jwt.encode_sign` and `io.jwt.encode_sign_raw` sign with `HS*`, `RS*` and `EdDSA`. With `ES*` or `PS*`, they
   fail, because these signatures use a random value.
 
 The versions of these builtins with the time of the query and the time zone data are in
 [`rego4k-builtins-stdlib-provided`](../stdlib-provided/README.md). The impure builtins and the random signatures are in
-[`rego4k-builtins-stdlib-impure`](../stdlib-impure/README.md). The full OPA library is
-`Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. See [`rego4k-builtins-yaml`](../yaml/README.md).
+[`rego4k-builtins-stdlib-impure`](../stdlib-impure/README.md). All the builtins of OPA's library are
+`Builtins.stdlib.all(regex)` of [`rego4k-builtins-stdlib`](../stdlib/README.md).
 
 ## The regex engine
 
 The builtins that compile a regex (`regex.*` except `regex.globs_match`, `json.verify_schema` and
-`json.match_schema`) use a `RegexEngine`. `Builtins.regex(engine)` gives these builtins with an engine.
-`Builtins.stdlib` uses `java.util.regex`, because it has no dependencies.
-
-`java.util.regex` is not RE2, the engine of OPA. Its syntax, its semantics and its running time are different.
-It backtracks, so some patterns take exponential time. For OPA's behaviour, add the builtins of
-[`rego4k-builtins-re2`](../re2/README.md):
+`json.match_schema`) use a `RegexEngine`. `Builtins.stdlib` has no pure builtins without an engine. Thus each
+application chooses its engine explicitly:
+- `Re2Engine` of [`rego4k-builtins-re2`](../re2/README.md) is RE2, the engine of OPA. It gives OPA's regex behaviour.
+- `JavaRegexEngine` of this module uses `java.util.regex`, which needs no dependency. It is not RE2. Its syntax, its
+  semantics and its running time are different from OPA. It backtracks, so some patterns take exponential time. The
+  README of `rego4k-builtins-re2` gives the differences.
 
 ```kotlin
-val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml + Builtins.re2)
+val rego = Rego(Builtins.stdlib.pure(Re2Engine))           // OPA's regex behaviour
+val java = Rego(Builtins.stdlib.pure(JavaRegexEngine))     // no dependency, but a regex behaviour that differs from OPA
 ```
 
 An engine only compiles a pattern and finds the next match. The builtins supply the rest of Go's `regexp` package

@@ -20,11 +20,12 @@ import java.io.ByteArrayOutputStream
 import java.nio.file.Path
 import kotlin.io.path.outputStream
 import kotlin.io.path.readText
+import rego4k.re2.Re2Engine
 
 /** True if the bundle at [bundlePath] allows the [input]. */
 fun allowedByBundle(bundlePath: Path, input: Value): Boolean {
     // example docs-bundles-read
-    val rego = Rego.standard()
+    val rego = Rego.standard(Re2Engine)
     val bundle = Bundle.read(bundlePath)                     // a directory or a .tar.gz file
     val policy = bundle.compile(rego)                        // checks the roots of the manifest too
     val data = bundle.data(rego)                             // the data files, as one document
@@ -45,7 +46,7 @@ fun writtenBundle(bundlePath: Path, archive: Path): Pair<BundleHash, BundleHash>
 
 /** The bundle at [bundlePath], shaken for the entrypoint `authz/allow`, and the dry run of the same tree shaking. */
 fun shakenBundle(bundlePath: Path): Pair<Bundle, DryRun> {
-    val rego = Rego.standard()
+    val rego = Rego.standard(Re2Engine)
     val bundle = Bundle.read(bundlePath)
     // example docs-bundles-shake
     val shaken = bundle.shake(rego, "authz/allow")           // the bundle, and the builtins that it needs
@@ -56,7 +57,7 @@ fun shakenBundle(bundlePath: Path): Pair<Bundle, DryRun> {
 
 /** Signs the bundle at [bundlePath] with the PEM key [privateKey], and reads it again with the certificate [publicKey]. */
 fun signedBundle(bundlePath: Path, privateKey: Path, publicKey: Path): Bundle {
-    val rego = Rego.standard()
+    val rego = Rego.standard(Re2Engine)
     val bundle = Bundle.read(bundlePath)
     // example docs-bundles-sign
     val out = ByteArrayOutputStream()

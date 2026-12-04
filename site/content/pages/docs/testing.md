@@ -15,7 +15,7 @@ its outcome (`PASS`, `FAIL`, `SKIPPED` or `ERROR`), its duration, its error, its
 ```
 
 The engine gives the builtins of the tests. A test rule with test cases (`test_sums[tc.note] if { ... }`) needs
-`internal.test_case`, and `Builtins.stdlib` has it. The README of
+`internal.test_case`, and `Builtins.stdlib.pure(regex)` has it. The README of
 [`rego4k-testing-core`](modules/testing/core/README.md#the-behaviour-of-opa-test) tells each rule of `opa test` that
 the runner copies, and the differences, for example the flags `--coverage` and `--bench`, which rego4k does not have.
 

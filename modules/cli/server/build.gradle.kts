@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":cli-opa"))
     implementation(project(":cli-decision-signing"))
 
+    testImplementation(project(":builtins-re2"))
     testImplementation(project(":builtins-stdlib-pure"))
     testImplementation(project(":builtins-stdlib-provided"))
     testImplementation(project(":builtins-stdlib-impure"))

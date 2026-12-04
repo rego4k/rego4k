@@ -12,12 +12,13 @@ import rego4k.values.Str
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
+import rego4k.re2.Re2Engine
 
 /** The command line of an application: the commands of `opa`, with a builtin of the application. */
 fun commandLine(): Cli {
     // example docs-cli-own
     val hello = Builtin.Pure("greetings.hello", 1) { args -> Str("hello ${args.str(0)}") }
-    val cli = Cli(opaCommands(Rego(Builtins.stdlib + hello)))
+    val cli = Cli(opaCommands(Rego(Builtins.stdlib.pure(Re2Engine) + hello)))
     // fun main(args: Array<String>) { exitProcess(cli.run(args.toList(), Console.standard())) }
     // example end
     return cli

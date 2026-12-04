@@ -3,10 +3,14 @@ package rego4k.examples.divergences
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import rego4k.Rego
+import rego4k.builtins.Builtins
 import rego4k.errors.RegoException
 import rego4k.examples.divergences.Fragments.code
 import rego4k.examples.divergences.Fragments.policy
 import rego4k.examples.divergences.Fragments.rego
+import rego4k.stdlib.regex.JavaRegexEngine
+import rego4k.stdlib.stdlib
 import rego4k.values.Bool
 import rego4k.values.Num
 import rego4k.values.Value
@@ -43,7 +47,9 @@ class OnPurposeTest {
         """.trimIndent()
         // The fourth call does not end in 60 s with java.util.regex, so the test does not run it.
         val calls = code(fragment).take(3)
-        assertEquals(listOf(Bool.TRUE, Bool.FALSE, Bool.TRUE), calls.map { rego.evalTerm(it) })
+        val java = Rego(Builtins.stdlib.pure(JavaRegexEngine))
+        assertEquals(listOf(Bool.TRUE, Bool.FALSE, Bool.TRUE), calls.map { java.evalTerm(it) })
+        assertEquals(listOf(Bool.FALSE, Bool.TRUE, Bool.FALSE), calls.map { rego.evalTerm(it) })
     }
 
     @Test

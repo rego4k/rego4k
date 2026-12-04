@@ -22,6 +22,7 @@ import java.io.PrintStream
 import java.nio.file.Path
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
+import rego4k.re2.Re2Engine
 
 /**
  * The commands sign an input as an upstream, sign a decision that holds it, verify the whole chain, and reproduce the
@@ -34,7 +35,7 @@ class DecisionSigningCommandsTest {
 
     private val certificates = "../../signing/verifier/src/test/kotlin/rego4k/signing/verifier/certificates"
     private val bundle = "../../server/policies/src/test/kotlin/rego4k/server/bundle"
-    private val cli = Cli(decisionSigningCommands(Rego(Builtins.stdlib + Builtins.provided + Builtins.impure)))
+    private val cli = Cli(decisionSigningCommands(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure)))
 
     /** The exit code, the output and the errors of the command line [args]. */
     private class Run(val exitCode: Int, val out: String, val err: String)

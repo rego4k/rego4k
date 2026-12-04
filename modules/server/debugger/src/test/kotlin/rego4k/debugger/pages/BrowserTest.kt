@@ -19,6 +19,7 @@ import rego4k.encodings.JsonWriter
 import rego4k.stdlib.stdlib
 import rego4k.values.Str
 import java.io.File
+import rego4k.re2.Re2Engine
 
 /**
  * The page in a real browser engine (see [Browser]), with the real server on a free port. `DatastarWebDriver` tests
@@ -32,7 +33,7 @@ class BrowserTest {
 
     @BeforeEach
     fun start(@TempDir storage: File) {
-        val debugger = Debugger(Rego(Builtins.stdlib, cache = RegoCache()))
+        val debugger = Debugger(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()))
         // The debugger at `/`, and below the path `/debugger/`, as an application mounts it.
         val mounted = { request: Request ->
             if (request.uri.path.startsWith("/debugger/")) debugger(request.uri(request.uri.path(request.uri.path.removePrefix("/debugger")))) else debugger(request)

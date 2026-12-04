@@ -9,6 +9,7 @@ import rego4k.examples.home.homeBundle
 import rego4k.stdlib.stdlib
 import java.nio.file.Path
 import kotlin.io.path.readBytes
+import rego4k.re2.Re2Engine
 
 /** The shared rules of the page "Why rego4k". Gradle runs the programs and the tests in the directory of the module. */
 val sharedRoles: Path = Path.of("src/main/kotlin/rego4k/examples/why/lib/roles.rego")
@@ -24,5 +25,5 @@ fun shakenRoles(): String {
             "authz/policy.rego" to homeBundle.resolve("authz/policy.rego").readBytes(),
         ),
     )
-    return bundle.shake(Rego(Builtins.stdlib), "authz/allow").bundle.modules.getValue(RegoFileName("lib/roles.rego")).source
+    return bundle.shake(Rego(Builtins.stdlib.pure(Re2Engine)), "authz/allow").bundle.modules.getValue(RegoFileName("lib/roles.rego")).source
 }

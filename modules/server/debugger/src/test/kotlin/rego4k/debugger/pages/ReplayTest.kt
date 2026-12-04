@@ -14,6 +14,7 @@ import rego4k.httpsend.httpSend
 import rego4k.impure.impure
 import rego4k.stdlib.stdlib
 import java.util.concurrent.atomic.AtomicInteger
+import rego4k.re2.Re2Engine
 
 /**
  * Each step replays the query from the start. The replays of a policy with `rand.intn` and `http.send` must give the
@@ -23,7 +24,7 @@ class ReplayTest {
     /** The number of requests of `http.send`. Each request gets a new count, so a second request gives another value. */
     private val requests = AtomicInteger()
     private val rego = Rego(
-        Builtins.stdlib + Builtins.impure + Builtins.httpSend { Response(OK).header("Content-Type", "application/json").body("""{"count": ${requests.incrementAndGet()}}""") },
+        Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.impure + Builtins.httpSend { Response(OK).header("Content-Type", "application/json").body("""{"count": ${requests.incrementAndGet()}}""") },
         cache = RegoCache(),
     )
     private val page = DebuggerPage(Debugger(rego))

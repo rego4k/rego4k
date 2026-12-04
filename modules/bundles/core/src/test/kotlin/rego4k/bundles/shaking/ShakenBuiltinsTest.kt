@@ -7,14 +7,14 @@ import org.junit.jupiter.api.Test
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.bundles.bundleOf
-import rego4k.impure.impure
-import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
+import rego4k.re2.Re2Engine
+import rego4k.full.all
 
 class ShakenBuiltinsTest {
-    private val all = Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml
+    private val all = Builtins.stdlib.all(Re2Engine)
     private val rego = Rego(all)
 
     private fun builtins(vararg files: Pair<String, String>, entrypoint: String = "authz/allow") =

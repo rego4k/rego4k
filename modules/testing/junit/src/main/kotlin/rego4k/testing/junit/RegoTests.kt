@@ -23,7 +23,7 @@ import java.net.URI
  *
  * ```
  * @TestFactory
- * fun policies() = RegoTests.junit(Rego(Builtins.stdlib), File("policies"))
+ * fun policies() = RegoTests.junit(Rego(Builtins.stdlib.pure(Re2Engine)), File("policies"))
  * ```
  *
  * The runner runs all the tests when JUnit calls the factory. Then each dynamic test gives the outcome of one test:

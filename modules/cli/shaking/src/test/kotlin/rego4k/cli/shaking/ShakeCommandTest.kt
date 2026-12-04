@@ -27,13 +27,14 @@ import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.writeText
+import rego4k.re2.Re2Engine
 
 /** `rego4k shake` writes the shaken bundle, prints the dry run, and gives the shaken bundle to `opa build -t wasm`. */
 class ShakeCommandTest {
     @TempDir
     lateinit var dir: Path
 
-    private val rego = Rego(Builtins.stdlib)
+    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
     private val cli = Cli(shakingCommands(rego))
     private val bundle by lazy { dir.resolve("bundle").toString() }
 

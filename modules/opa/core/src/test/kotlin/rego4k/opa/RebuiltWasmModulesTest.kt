@@ -11,6 +11,7 @@ import rego4k.bundles.shaking.WasmModules
 import rego4k.bundles.shaking.shake
 import rego4k.opa.capabilities.WasmBuilding
 import rego4k.stdlib.stdlib
+import rego4k.re2.Re2Engine
 
 class RebuiltWasmModulesTest {
     private val bundle = Bundle.of(listOf(
@@ -35,7 +36,7 @@ class RebuiltWasmModulesTest {
     @Test
     fun `the shaken bundle gets the wasm modules and the wasm entries that the Opa builds from the shaken Rego`() {
         val opa = FakeOpa()
-        val shaken = bundle.shake(Rego(Builtins.stdlib), "authz/allow", wasm = WasmModules.rebuiltBy(opa)).bundle
+        val shaken = bundle.shake(Rego(Builtins.stdlib.pure(Re2Engine)), "authz/allow", wasm = WasmModules.rebuiltBy(opa)).bundle
 
         val (sent, entrypoints) = opa.received.single()
         assertEquals(listOf("authz/allow"), entrypoints)

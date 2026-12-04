@@ -12,6 +12,7 @@ import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.stdlib.stdlib
 import java.io.File
+import rego4k.re2.Re2Engine
 
 /**
  * The OpenAPI description of the actions of the debugger is the approved file next to this test,
@@ -25,7 +26,7 @@ class OpenApiApprovalTest {
 
     @Test
     fun description(approver: Approver) {
-        val description = Debugger(Rego(Builtins.stdlib))(Request(GET, "/openapi.json")).bodyString()
+        val description = Debugger(Rego(Builtins.stdlib.pure(Re2Engine)))(Request(GET, "/openapi.json")).bodyString()
         approver.assertApproved(JsonWriter.pretty(JsonReader.parse(description), "", "  "))
     }
 }

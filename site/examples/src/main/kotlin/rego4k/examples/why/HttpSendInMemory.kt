@@ -14,6 +14,7 @@ import rego4k.compile
 import rego4k.httpsend.httpSend
 import rego4k.stdlib.stdlib
 import rego4k.values.Value
+import rego4k.re2.Re2Engine
 
 /** The manager of alice: a policy calls `http.send`, and a staff directory in memory gives the answer. */
 fun managerOfAlice(): Value? {
@@ -21,7 +22,7 @@ fun managerOfAlice(): Value? {
     val staffDirectory: HttpHandler = routes(
         "/staff/{id}" bind GET to { Response(OK).header("Content-Type", "application/json").body("""{"manager": "bob"}""") },
     )
-    val rego = Rego(Builtins.stdlib + Builtins.httpSend(staffDirectory))
+    val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.httpSend(staffDirectory))
     // example end
     val policy = rego.compile(
         RegoFileName("staff.rego") to RegoFile("package staff\n\nmanager := http.send({\"method\": \"GET\", \"url\": \"https://directory/staff/alice\"}).body.manager\n"),

@@ -11,6 +11,7 @@ import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.Obj
 import rego4k.values.Value
+import rego4k.re2.Re2Engine
 
 /**
  * The fragments of Rego of the page "Divergences from OPA" (`site/content/pages/divergences.md`). The tests of this
@@ -19,7 +20,7 @@ import rego4k.values.Value
  */
 object Fragments {
     /** The engine of the fragments: the pure and the provided builtins of OPA's library. */
-    val rego: Rego = Rego(Builtins.stdlib + Builtins.provided)
+    val rego: Rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided)
 
     /** The [module], compiled alone as `fragment.rego`. */
     fun policy(module: String): Rego.Policy = rego.compile(RegoFileName("fragment.rego") to RegoFile(module))

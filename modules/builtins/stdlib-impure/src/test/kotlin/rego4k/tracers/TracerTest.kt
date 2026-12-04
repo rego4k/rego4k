@@ -12,6 +12,7 @@ import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.stdlib.stdlib
 import java.io.File
+import rego4k.re2.Re2Engine
 
 /**
  * Compares the trace of each policy in `traces/` with its golden file. A policy `name.rego` has its query in the comment
@@ -22,7 +23,7 @@ import java.io.File
  * the change of each golden file with `git diff`.
  */
 class TracerTest {
-    private val rego = Rego(Builtins.stdlib)
+    private val rego = Rego(Builtins.stdlib.pure(Re2Engine))
 
     @TestFactory
     fun traces(): List<DynamicTest> = File(TRACES).listFiles { f -> f.extension == "rego" }!!.sorted().map { file ->

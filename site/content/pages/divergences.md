@@ -16,13 +16,14 @@ significant digits, or an exponent of 28 or more.
 
 ## Regex with `java.util.regex`
 
-OPA uses Go's RE2 engine. `Builtins.stdlib` uses `java.util.regex`, because it has no dependencies. Its syntax, its
+OPA uses Go's RE2 engine. `JavaRegexEngine` uses `java.util.regex`, because it has no dependencies. Its syntax, its
 semantics and its running time are different from RE2:
 
 ```rego divergences-regex
 ```
 
-For OPA's behaviour, use [`rego4k-builtins-re2`](modules/builtins/re2/README.md): `Rego(Builtins.stdlib + Builtins.re2)`. See its
+`Builtins.stdlib.pure(regex)` needs a regex engine, so each application chooses one. For OPA's behaviour, use
+`Re2Engine` of [`rego4k-builtins-re2`](modules/builtins/re2/README.md): `Rego(Builtins.stdlib.pure(Re2Engine))`. See its
 [README](modules/builtins/re2/README.md).
 
 ## A rule and base data at the same path

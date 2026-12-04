@@ -12,6 +12,7 @@ import rego4k.stdlib.stdlib
 import rego4k.values.*
 import rego4k.yaml.yaml
 import java.io.File
+import rego4k.re2.Re2Engine
 
 /**
  * rego4k's OpenAPI description has the routes, the parameters and the response codes of OPA's community OpenAPI
@@ -76,7 +77,7 @@ class OpenApiCompatibilityTest {
     }
 
     /** The YAML [text] as a value, with the builtin `yaml.unmarshal` of rego4k. */
-    private fun yaml(text: String): Obj = Rego(Builtins.stdlib + Builtins.yaml).compile(emptyMap()).eval("yaml.unmarshal(input)", Str(text)) as Obj
+    private fun yaml(text: String): Obj = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml).compile(emptyMap()).eval("yaml.unmarshal(input)", Str(text)) as Obj
 
     /** The facts of each operation of the OpenAPI description [doc], with the `$ref` of each parameter resolved. */
     private fun facts(doc: Obj): Map<Operation, Facts> {

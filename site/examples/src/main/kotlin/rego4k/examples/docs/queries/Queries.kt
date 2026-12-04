@@ -15,13 +15,14 @@ import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.Value
 import java.time.Instant
+import rego4k.re2.Re2Engine
 
 /** The input of a viewer who reads, as the guides use it. */
 val viewerReads: Value = Value.of(mapOf("method" to "GET", "user" to mapOf("roles" to listOf("viewer"))))
 
 /** The results of the forms of a query, for a viewer who reads. */
 fun forms(): List<Any?> {
-    val policy = Rego.standard().compile(policies)
+    val policy = Rego.standard(Re2Engine).compile(policies)
     val input = viewerReads
     // example docs-queries-forms
     val allowed = policy.allowed("data.authz.allow", input)                  // true
@@ -37,7 +38,7 @@ fun forms(): List<Any?> {
 fun resultAt(time: Instant): Triple<List<List<Value>>, ProvidedValues, Boolean> {
     val source = "package hours\n\nhour := time.clock([time.now_ns(), \"UTC\"])[0]\n"
     // example docs-queries-result
-    val rego = Rego(Builtins.stdlib + Builtins.provided)
+    val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided)
     val hour = rego.compile(RegoFileName("hours.rego") to RegoFile(source)).prepare("data.hours.hour")
     val result = hour.result(timestamp = time)
     val values = result.expressions                 // [[9]]: the value of each expression, for each solution
@@ -49,7 +50,7 @@ fun resultAt(time: Instant): Triple<List<List<Value>>, ProvidedValues, Boolean> 
 
 /** The error of a builtin, first as an undefined value, then as a [RegoException]. */
 fun builtinError(): Pair<Value?, RegoException> {
-    val policy = Rego.standard().compile(RegoFileName("numbers.rego") to RegoFile("package numbers\n\nn := to_number(input.text)\n"))
+    val policy = Rego.standard(Re2Engine).compile(RegoFileName("numbers.rego") to RegoFile("package numbers\n\nn := to_number(input.text)\n"))
     val input = Value.of(mapOf("text" to "twelve"))
     // example docs-queries-errors
     val undefined = policy.eval("data.numbers.n", input)                     // null: the builtin error makes n undefined
@@ -65,7 +66,7 @@ fun builtinError(): Pair<Value?, RegoException> {
 
 /** The lines of `opa eval --explain full` for a viewer who deletes. */
 fun explanation(): List<String> {
-    val policy = Rego.standard().compile(policies)
+    val policy = Rego.standard(Re2Engine).compile(policies)
     val input = Value.of(mapOf("method" to "DELETE", "user" to mapOf("roles" to listOf("viewer"))))
     // example docs-queries-trace
     val events = ArrayList<TraceEvent>()

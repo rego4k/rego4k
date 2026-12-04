@@ -10,6 +10,7 @@ import rego4k.builtins.Builtins
 import rego4k.errors.RegoException
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
+import rego4k.re2.Re2Engine
 
 /** rego4k gives OPA's results for the cases of `http-send.yaml`, with the [testApp] in memory. */
 class HttpSendTest {
@@ -19,7 +20,7 @@ class HttpSendTest {
     }
 
     private fun outcome(case: HttpSendCase): HttpSendOutcome {
-        val policy = Rego(Builtins.stdlib + Builtins.yaml + Builtins.httpSend(testApp()))
+        val policy = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml + Builtins.httpSend(testApp()))
             .compile(case.modules?.let { mapOf(RegoFileName("p.rego") to RegoFile(case.fill(it, HOST, OTHER))) } ?: emptyMap())
         val outcome = try {
             HttpSendOutcome(policy.query(case.fill(case.query, HOST, OTHER), strictBuiltinErrors = true).single().getValue("x"), null)

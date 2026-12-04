@@ -27,7 +27,7 @@ This is the policy of the guides, `authz.rego`. An admin can do anything, and a 
 ```
 
 Make one `Rego` and compile the modules when the application starts. A `Rego` is the engine: its builtins, its
-parser, its compiler and its evaluator. `Rego.standard()` gives a new engine with the pure builtins of OPA's standard
+parser, its compiler and its evaluator. `Rego.standard(Re2Engine)` gives a new engine with the pure builtins of OPA's standard
 library. Use the same compiled policy for all the requests. Do not compile it again for each request.
 
 ```kotlin library-compile
@@ -38,7 +38,7 @@ the module is its path, as in `opa eval -d policies`. To compile one file, give 
 name and the text of each module: `rego.compile(RegoFileName("authz.rego") to RegoFile(source))`. `RegoFileName`
 and `RegoFile` are two types, so a call cannot exchange the name and the source of a module by mistake. For other
 builtins or parts, use `Rego(...)` with named arguments, for example
-`Rego(Builtins.stdlib + Builtins.provided, clock = clock)`.
+`Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = clock)`.
 
 If your policies are an OPA bundle, read the bundle. `Bundle` is in `rego4k-bundles-core`:
 

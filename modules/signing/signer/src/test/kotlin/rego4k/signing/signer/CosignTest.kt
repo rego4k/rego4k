@@ -22,6 +22,7 @@ import java.io.File
 import java.nio.file.Path
 import java.time.Instant
 import kotlin.io.path.writeText
+import rego4k.re2.Re2Engine
 
 /**
  * cosign v2 (https://github.com/sigstore/cosign) verifies a signed decision and a signed input, as in-toto attestations
@@ -101,7 +102,7 @@ class CosignTest {
     /** Signs a decision with [key], and checks that cosign verifies it with the [options], and rejects an other input. */
     private fun assertVerifies(dir: Path, key: SigningKey, options: List<String>) {
         assumeTrue(cosign != null, "COSIGN_BIN is not set")
-        val signed = DecisionSigner(bundle, Rego(Builtins.stdlib), key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, null)
+        val signed = DecisionSigner(bundle, Rego(Builtins.stdlib.pure(Re2Engine)), key).sign(Query.Entrypoint("authz/allow"), input, Obj.EMPTY, null)
         dir.resolve("decision.json").writeText(signed.envelope)
         writeInputs(dir)
         val (verified, output) = verify(dir, "decision.json", Decision.PREDICATE_TYPE, options, "input.json")

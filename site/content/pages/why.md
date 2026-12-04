@@ -53,7 +53,7 @@ minimum, so that it causes few alerts:
     parser.
   - [`rego4k-builtins-re2`](modules/builtins/re2/README.md): [re2j](https://github.com/google/re2j), Google's port of the RE2 regex engine to Java. OPA
     uses Go's RE2, so re2j gives OPA's regex syntax and results, and a time that grows linearly with the input.
-    Without it, `Builtins.stdlib` uses `java.util.regex`, which differs from RE2 (see
+    `JavaRegexEngine` uses `java.util.regex`, which differs from RE2 (see
     [Regex with `java.util.regex`](/divergences/#regex-with-javautilregex)).
   - [`rego4k-http4k-json`](modules/http4k-json/README.md), [`rego4k-builtins-http4k-send`](modules/builtins/http4k-send/README.md), [`rego4k-server-policies`](modules/server/policies/README.md) and [`rego4k-server-debugger`](modules/server/debugger/README.md):
     [http4k](https://www.http4k.org), an HTTP toolkit for Kotlin. [`rego4k-http4k-json`](modules/http4k-json/README.md) converts the JSON of http4k to

@@ -8,7 +8,7 @@
 
 ```kotlin
 val bundles = HostedBundles(
-    Rego(Builtins.stdlib + Builtins.yaml, cache = RegoCache()),
+    Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml, cache = RegoCache()),
     { Bundle.read(Path.of("bundle")) },                         // a directory, or { File("bundle.tar.gz").inputStream().use { Bundle.read(it) } }
 )
 DecisionServer(authentication, listOf(OpaApi.module(bundles))).asServer(SunHttp(8181)).start()

@@ -14,6 +14,7 @@ import rego4k.lsp.outlines.outline
 import rego4k.lsp.sessions.position
 import rego4k.lsp.workspaces.Workspace
 import rego4k.stdlib.stdlib
+import rego4k.re2.Re2Engine
 
 /**
  * A module with chains of [N] operators. The parser makes a tree of calls that is [N] - 1 levels deep for each chain.
@@ -30,12 +31,12 @@ class LongInputsTest {
     /** The steps of the requests on the module of size [n]. */
     private fun requests(n: Int) {
         val module = module(n)
-        val rego = Rego(Builtins.stdlib)
+        val rego = Rego(Builtins.stdlib.pure(Re2Engine))
         val workspace = Workspace(rego)
         workspace.edit(URI, module)
         val files = workspace.files()
         assertEquals(mapOf(URI to emptyList<Any>()), diagnostics(files, rego))
-        val index = Index(files, Builtins.stdlib)
+        val index = Index(files, Builtins.stdlib.pure(Re2Engine))
 
         val a = index.at(URI, position(module, "a + a"))!!
         assertEquals(listOf(varAt(module, "a := 1")), index.definitions(a.target))
@@ -44,7 +45,7 @@ class LongInputsTest {
         assertEquals(3 * n / 4 + 1, index.references(b.target, includeDeclarations = true).size)
         val deepest = index.at(URI, position(module, "[z", offset = 1))!!
         assertEquals(listOf(varAt(module, "z := 1")), index.definitions(deepest.target))
-        assertEquals("rule `data.p.ones`", hover(index.at(URI, position(module, "ones"))!!, index, Builtins.stdlib)!!.contents.right.value.lines().first())
+        assertEquals("rule `data.p.ones`", hover(index.at(URI, position(module, "ones"))!!, index, Builtins.stdlib.pure(Re2Engine))!!.contents.right.value.lines().first())
         assertEquals(listOf("ones", "sum", "collections", "nested"), outline(index.definitionsIn(URI)).single().children.map { it.name })
     }
 

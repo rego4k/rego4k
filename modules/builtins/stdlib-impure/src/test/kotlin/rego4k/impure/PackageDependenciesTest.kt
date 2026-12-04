@@ -15,6 +15,7 @@ class PackageDependenciesTest {
     /**
      * The impure builtins use only the API of core that a builtin of a user can use, and the public API of the standard library:
      * - `builtins`, `types`, `values` and `encodings` of core: the builtin API, the types of the builtins, the values and JSON.
+     * - `stdlib`: `Stdlib`, which `Builtins.stdlib.impure` extends.
      * - `stdlib.http`: the check of the request object of `http.send`, which `providers.aws.sign_req` also uses.
      * - `stdlib.go.net`: Go's IP addresses, which the `net.*` builtins of the standard library also use.
      * - `stdlib.tokens`: the builtins that sign a token, with the random signatures.
@@ -25,7 +26,7 @@ class PackageDependenciesTest {
         classes().that().resideInAPackage("rego4k.impure..")
             .should().onlyDependOnClassesThat(resideOutsideOfPackage("rego4k..").or(resideInAnyPackage(
                 "rego4k.impure..", "rego4k.builtins..", "rego4k.types..", "rego4k.values..", "rego4k.encodings..",
-                "rego4k.stdlib.http", "rego4k.stdlib.go.net", "rego4k.stdlib.tokens", "rego4k.optins..",
+                "rego4k.stdlib", "rego4k.stdlib.http", "rego4k.stdlib.go.net", "rego4k.stdlib.tokens", "rego4k.optins..",
             )))
             .check(module)
     }

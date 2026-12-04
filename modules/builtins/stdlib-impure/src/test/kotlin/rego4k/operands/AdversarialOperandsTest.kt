@@ -5,14 +5,13 @@ import org.junit.jupiter.api.Test
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.errors.RegoException
-import rego4k.impure.impure
-import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.Arr
 import rego4k.values.Value
-import rego4k.yaml.yaml
 import java.io.File
 import kotlin.random.Random
+import rego4k.re2.Re2Engine
+import rego4k.full.all
 
 /**
  * A builtin must give a value, be undefined, or fail with a builtin error. No Java exception may escape it: an escaped
@@ -23,7 +22,7 @@ import kotlin.random.Random
  * 300 calls have random operands.
  */
 class AdversarialOperandsTest {
-    private val builtins = Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml
+    private val builtins = Builtins.stdlib.all(Re2Engine)
     private val policy = Rego(builtins).compile(emptyMap())
 
     /**

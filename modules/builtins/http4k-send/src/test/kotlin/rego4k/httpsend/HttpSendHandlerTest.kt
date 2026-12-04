@@ -23,6 +23,7 @@ import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.net.http.HttpClient
 import java.time.Duration
+import rego4k.re2.Re2Engine
 
 /**
  * The behaviour of `http.send` that the cases of `http-send.yaml` cannot show, because OPA's server cannot fail on
@@ -31,7 +32,7 @@ import java.time.Duration
  */
 class HttpSendHandlerTest {
     private fun query(handler: HttpHandler, query: String, strict: Boolean = true) =
-        Rego(Builtins.stdlib + Builtins.httpSend(handler)).compile(emptyMap()).query(query, strictBuiltinErrors = strict).singleOrNull()?.get("x")
+        Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.httpSend(handler)).compile(emptyMap()).query(query, strictBuiltinErrors = strict).singleOrNull()?.get("x")
 
     private fun json(text: String) = JsonReader.parse(text)
 

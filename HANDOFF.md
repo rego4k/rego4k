@@ -43,8 +43,9 @@ Make an idiomatic Kotlin library for Rego (OPA v1 syntax).
   - JDK crypto is permitted. (Later: a third-party library is permitted in its own module, see "Scope".)
 - `./gradlew test` passes:
   - **All 2538 OPA v1.23.0 cases pass** in approximately 3 s.
-  - `OpaConformanceTest` runs all the cases two times: with `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`, and with
-    `Builtins.re2` added. The cases in `cases/re2/` run only with RE2. The report puts `re2:` before the id of a case of the second run.
+  - `OpaConformanceTest` runs all the cases with `Builtins.stdlib.all(Re2Engine)`, and again with
+    `Builtins.stdlib.all(JavaRegexEngine)`. The cases in `cases/re2/` run only with RE2. The report puts `java-regex:`
+    before the id of a case of the second run.
   - `RegoApiTest` passes. It has round trips with Jackson, Gson and Moshi, and a custom builtin.
   - Each run writes `modules/builtins/stdlib-impure/build/opa-report.tsv`. Each line has the format `PASS|FAIL <file#idx> <note> <detail>`.
 - Debug helpers:
@@ -186,7 +187,7 @@ Some resolutions have no lock:
 
 The modules are:
 - `modules/core` (`rego4k-core`): Values, AST, parser, compiler, evaluator, `Rego`, and JSON encoding (`rego4k.encodings`). It has no dependency on http4k or snakeyaml.
-  - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `Builtins.stdlib + Builtin.Pure(...)`.
+  - **This module has no builtins.** Even `==` and `+` are builtins. You give the builtins to `Rego` as a `Builtins` value, for example `Builtins.stdlib.pure(Re2Engine) + Builtin.Pure(...)`.
   - Each builtin is `Builtin.Pure`, `Builtin.Provided` or `Builtin.Impure` (see "A builtin is pure, provided or impure"
     in `site/content/pages/builtins.md`). The contexts are in `builtins/contexts/`:
     - A pure builtin gets a `PureBuiltinContext`: only `call` for pure builtins.
@@ -235,11 +236,14 @@ The modules are:
     - The debugger is the first user: it compiles the same modules on each request.
     - `Bundle.compile` checks the roots of the manifest against `CompiledPolicy.packages`, so a hit does not parse.
       If the compile fails, it parses and checks each module, so the errors are in the order of the modules.
-- `modules/builtins/stdlib-pure` (`rego4k-builtins-stdlib-pure`): The pure builtins of the OPA standard library, in `Builtins.stdlib`.
-  - `Builtins.stdlib` is an extension property in `Stdlib.kt`. To use it, `import rego4k.stdlib.stdlib`.
+- `modules/builtins/stdlib-pure` (`rego4k-builtins-stdlib-pure`): The pure builtins of the OPA standard library, in `Builtins.stdlib.pure(regex)`.
+  - `Builtins.stdlib` is an extension property in `Stdlib.kt`. Its value is the object `Stdlib`. To use it,
+    `import rego4k.stdlib.stdlib`.
+  - `Stdlib.pure(regex)` needs a `RegexEngine`, so that each application chooses its regex engine explicitly (owner's
+    decision). `Re2Engine` gives OPA's regex behaviour. `JavaRegexEngine` differs from OPA.
   - The builtins that read the clock (`clockBuiltins` in `ClockBuiltins.kt`: `time.now_ns`, the 7 time builtins that
     read a zone, `io.jwt.decode_verify` and the 2 x509 verifications) get a `time.Clock`: the time of the query and the
-    zones. `Builtins.stdlib` gives them `FixedClock`: no time of the query, and only UTC and the fixed offsets of a
+    zones. `Builtins.stdlib.pure(regex)` gives them `FixedClock`: no time of the query, and only UTC and the fixed offsets of a
     timestamp text (`go/zoneinfo/FixedTimeZones.kt`). The pure JWT builtins do not sign with `ES*` and `PS*`.
   - `PackageDependenciesTest` fails if the module uses `Builtin.Provided` or `Builtin.Impure`.
   - It uses only the public API of core. It has no privileged access. Thus a user builtin can do all the things that a standard builtin can do.
@@ -251,8 +255,8 @@ The modules are:
       before a connection. Both `http.send` builtins use them.
     - `go.net.parseIp` and `go.net.ipString`: Go's IP addresses, for `net.lookup_ip_addr`.
     - `clockBuiltins`, `time.Clock`, `time.ClockBuiltin` and `go.zoneinfo.TimeZones`: the builtins that read the clock.
-      `Builtins.stdlib` makes them with `FixedClock`, as pure builtins.
-    - `tokens.jwtSigningBuiltins`: the 2 builtins that sign a JWT. `Builtins.stdlib` makes them without the `ES*` and
+      `Builtins.stdlib.pure(regex)` makes them with `FixedClock`, as pure builtins.
+    - `tokens.jwtSigningBuiltins`: the 2 builtins that sign a JWT. `Builtins.stdlib.pure(regex)` makes them without the `ES*` and
       `PS*` signatures, as pure builtins.
     - The clock builtins and the JWT builtins take a function that makes the builtin (`Builtin.Pure`,
       `Builtin.Provided` or `Builtin.Impure`). Thus the code of these builtins is in one place, and stdlib has only
@@ -260,9 +264,9 @@ The modules are:
     - `http.send` reads a text `timeout` with the builtin `time.parse_duration_ns` (`PureBuiltinContext.call`), so
       `go/time` stays internal.
 - `modules/builtins/stdlib-provided` (`rego4k-builtins-stdlib-provided`): The provided builtins of the OPA standard
-  library, in `Builtins.provided`. It depends on `rego4k-builtins-stdlib-pure` (`api`).
-  - `Builtins.provided` is an extension property in `Provided.kt`. To use it, `import rego4k.provided.provided`.
-  - `Builtins.provided` holds the clock builtins of stdlib with `ProvidedClock` (the time and the zones of the
+  library, in `Builtins.stdlib.provided`. It depends on `rego4k-builtins-stdlib-pure` (`api`).
+  - `Builtins.stdlib.provided` is an extension property of `Stdlib` in `Provided.kt`. To use it, `import rego4k.provided.provided`.
+  - `Builtins.stdlib.provided` holds the clock builtins of stdlib with `ProvidedClock` (the time and the zones of the
     `ProvidedBuiltinContext`), and `opa.runtime` (the `runtime` of `Rego`).
   - `go/zoneinfo/` holds the time zone data: `TimeZoneData.kt` (Go's `time.LoadLocation`, a class over the context),
     `ZoneFiles.kt` (the TZif files of the host), `Tzif.kt` (Go's `LoadLocationFromTZData`) and
@@ -279,10 +283,10 @@ The modules are:
   - `PackageDependenciesTest` fails if the module uses `Builtin.Pure` or `Builtin.Impure`.
   - `QueryTimestampTest` tests the time of a query and its record. `PureTimeTest` compares the pure time builtins of
     stdlib with OPA in 5 time zones of the host (`TZ`).
-- `modules/builtins/stdlib-impure` (`rego4k-builtins-stdlib-impure`): The impure builtins of the OPA standard library, in `Builtins.impure`.
+- `modules/builtins/stdlib-impure` (`rego4k-builtins-stdlib-impure`): The impure builtins of the OPA standard library, in `Builtins.stdlib.impure`.
   It depends on `rego4k-builtins-stdlib-pure` (`api`).
-  - `Builtins.impure` is an extension property in `Impure.kt`. To use it, `import rego4k.impure.impure`.
-  - `Builtins.impure` holds `rand.intn`, `uuid.rfc4122`, `http.send` (with `java.net.http`) and `net.lookup_ip_addr`.
+  - `Builtins.stdlib.impure` is an extension property of `Stdlib` in `Impure.kt`. To use it, `import rego4k.impure.impure`.
+  - `Builtins.stdlib.impure` holds `rand.intn`, `uuid.rfc4122`, `http.send` (with `java.net.http`) and `net.lookup_ip_addr`.
     It also replaces the 2 builtins that sign a JWT.
   - The packages have the names of the categories, as in stdlib.
   - `PackageDependenciesTest` fails if the module uses `Builtin.Pure` or `Builtin.Provided`, and it lists the packages of stdlib that the module uses.
@@ -298,7 +302,7 @@ The modules are:
   documents of an application that uses an http4k `Json`. It holds the Jackson, Gson, Moshi and Kondor round-trip tests.
 - `modules/builtins/http4k-send` (`rego4k-builtins-http4k-send`): `Builtins.httpSend(handler)` (`HttpSend.kt`,
   package `rego4k.httpsend`) is an `http.send` that sends each request to an http4k `HttpHandler`.
-  Add it after `Builtins.impure`. It copies OPA: the request object, the checks and messages, the response object,
+  Add it after `Builtins.stdlib.impure`. It copies OPA: the request object, the checks and messages, the response object,
   the decode of the body, `raise_error: false`, the redirects, the retries and the cache of a query. The handler has the
   TLS configuration and the time-outs. The module README lists the differences from OPA.
   - `exchanges/` holds the steps of the builtin, and `go/` holds the ports of Go that it needs (`strconv`, `time.ParseDuration`,
@@ -307,7 +311,7 @@ The modules are:
     the URL that Go sends, without the user and the fragment. An IPv6 address is in brackets.
   - An http4k `Method` is an enum, and a `Request` cannot carry another method. Thus a method that Go sends but http4k
     does not have, for example `PROPFIND`, is a network error (`http4k has no method "PROPFIND"`). The error comes where
-    Go sends the request, after all the checks of OPA and Go. The `java.net.http` version of `Builtins.impure` sends
+    Go sends the request, after all the checks of OPA and Go. The `java.net.http` version of `Builtins.stdlib.impure` sends
     each token except `CONNECT`.
   - OPA puts the location of the call in some errors with `raise_error: false`. `BuiltinContext.location` gives it.
   - `http-send.yaml` holds the cases with OPA's results. `HttpSendOpaTest` compares them with OPA on a local server (it
@@ -316,10 +320,12 @@ The modules are:
   - Other code uses `yaml.unmarshal` through `PureBuiltinContext.call` if the engine has it: the parser for `# METADATA`
     (without it, a block is a parse error, unless `MetadataBlocks.COMMENTS`), and `http.send` for YAML responses (without it, no decode).
     `rego.parse_module` does not read annotations, so it does not call `yaml.unmarshal`.
-  - The full OPA library is `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. The conformance tests, the fuzz tests and the bench use it.
-- `modules/builtins/re2` (`rego4k-builtins-re2`): `Builtins.re2`, the builtins that compile a regex, with re2j (RE2) as the engine.
-  - `Builtins.stdlib` uses `java.util.regex`. Its syntax, its semantics and its running time are not Go's. With
-    `Builtins.stdlib + Builtins.re2`, the regex builtins behave as in OPA.
+- `modules/builtins/stdlib` (`rego4k-builtins-stdlib`): `Builtins.stdlib.all(regex)` in `All.kt` (package
+  `rego4k.full`): the pure, provided, impure and `yaml.*` builtins. It has `api` dependencies on the modules of these
+  sets. The conformance tests, the fuzz tests and the bench use `Builtins.stdlib.all(Re2Engine)`.
+- `modules/builtins/re2` (`rego4k-builtins-re2`): `Re2Engine`, the regex engine of OPA, with re2j (RE2).
+  - `JavaRegexEngine` uses `java.util.regex`. Its syntax, its semantics and its running time are not Go's. With
+    `Builtins.stdlib.pure(Re2Engine)`, the regex builtins behave as in OPA.
   - `Re2Engine.kt` is the engine. `GoParserLimits.kt` applies the limits of Go's parser, which re2j does not have.
     Without them, a short pattern can use all the memory or overflow the stack.
   - The remaining differences from OPA are in its README.
@@ -605,7 +611,7 @@ The modules are:
     AST (`Locations.kt`). If the parser changes a location, run `OpaFormatTest`.
 - `modules/server/lsp` (`rego4k-server-lsp`): A language server for Rego v1 files, with Eclipse lsp4j. See its README.
   - `RegoLanguageServer(builtins, debounce)` is an lsp4j `LanguageServer`. `main` starts it on stdio with
-    `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. `./gradlew :server-lsp:installDist` writes the start script.
+    `Builtins.stdlib.all(Re2Engine)`. `./gradlew :server-lsp:installDist` writes the start script.
   - Diagnostics: the server compiles all the files of the workspace (the workspace folders and the open documents)
     together, after the changes stop for the `debounce` time. If a file does not parse, it publishes only the parse errors.
   - Names: `resolution/` resolves each name of a module to a `Target` (a data path, a local var of a `Scope`, or a builtin),
@@ -1099,7 +1105,7 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
   - A set term and an object term evaluate their items in OPA's order of terms, not in the order of the source.
   - If base data and rules have the same path, the base data wins. OPA rejects such a policy.
   - Packages and the parents of functions exist as `{}`.
-- `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib` from the builtins of the categories.
+- `stdlib/`: The standard library. `Stdlib.kt` makes `Builtins.stdlib.pure(regex)` from the builtins of the categories.
   - Each category of builtins in the OPA policy reference has a package, for example `strings/`, `numbers/` and `tokens/`.
   - Each category package has an object with the name of the category, for example `Strings`. Its `all` property holds
     the pure builtins. The provided and the impure builtins are in `rego4k-builtins-stdlib-provided` and
@@ -1137,12 +1143,12 @@ These files are in `modules/core/src/main/kotlin/rego4k` and `modules/builtins/s
     `crypto/internal/fips140/rsa`, with the errors of `bigmod` ("input overflows the modulus").
   - `codepoints/` holds the functions for the code points of a string.
   - `regex/` holds the regex builtins. They compile a pattern with a `RegexEngine` (`RegexEngine.kt`).
-    `Builtins.regex(engine)` in `Stdlib.kt` gives the builtins that compile a regex, the JSON Schema builtins too.
-    - `JavaRegexEngine` is the engine of `Builtins.stdlib`.
+    `Stdlib.pure(regex)` in `Stdlib.kt` gives them the engine `regex`, and the JSON Schema builtins too.
+    - `JavaRegexEngine` is the engine with `java.util.regex`. `Re2Engine` of `rego4k-builtins-re2` is the engine of OPA.
     - `GoRegexp.kt` holds the functions of Go's `regexp` package that do not depend on the engine: `FindAll`, `Split`,
       `ReplaceAll` and `Expand`, with Go's rules for empty matches.
     - `RegexTemplate.kt` makes the pattern of `regex.template_match`, as OPA does.
-- `Rego.kt`: The public API on Values (`Rego(Builtins.stdlib + Builtin.Pure(...)).compile(...).query(...)`).
+- `Rego.kt`: The public API on Values (`Rego(Builtins.stdlib.pure(Re2Engine) + Builtin.Pure(...)).compile(...).query(...)`).
   It is the only file in the root package `rego4k`.
   - `Policy.prepare(query)` parses and compiles a query one time for repeated `eval` calls. This is like PrepareForEval in OPA.
 - `encodings/`: `JsonReader` and `JsonWriter`, each in its file (JSON text, as Go's `encoding/json`).
@@ -1556,8 +1562,8 @@ addition is a function, not a new type:
 
 | Before | After | Where |
 |---|---|---|
-| `Rego(Builtins.stdlib)` | `Rego.standard()` | `rego4k.engines`, `rego4k-builtins-stdlib-pure` |
-| `Rego(Builtins.stdlib, cache = c)` | `Rego.standard(cache = c)` | the same |
+| `Rego(Builtins.stdlib.pure(regex))` | `Rego.standard(regex)` | `rego4k.engines`, `rego4k-builtins-stdlib-pure` |
+| `Rego(Builtins.stdlib.pure(regex), cache = c)` | `Rego.standard(regex, cache = c)` | the same |
 | `rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(File(dir, "authz.rego").readText())))` | `rego.compile(Path.of("policies"))` | `rego4k`, core |
 | `rego.compile(mapOf(RegoFileName("a.rego") to RegoFile(source)))` | `rego.compile(RegoFileName("a.rego") to RegoFile(source))` | `rego4k`, core |
 | `Jackson.toValue(Jackson.parse(body))` | `Jackson.parseValue(body)` | `rego4k.http4k` |
@@ -1565,7 +1571,7 @@ addition is a function, not a new type:
 | `policy.eval(q, input)?.let { Jackson.fromValue(it) }` | `policy.eval(q, input)?.toKotlin()` | `rego4k.values`, core |
 | `Bundle.read(File("bundle.tar.gz").inputStream())` | `Bundle.read(Path.of("bundle.tar.gz"))` (this function was there before) | `rego4k-bundles-core` |
 
-- `Rego.standard()` gives a new engine at each call (owner's decision). It is in the package `rego4k.engines`,
+- `Rego.standard(regex)` gives a new engine at each call (owner's decision). It is in the package `rego4k.engines`,
   because the package rules do not let a builtin use the engine.
 - `Rego.compile(vararg paths: Path)` reads each `.rego` file below a directory, in order. The name of a module is its
   path, as `opa eval -d` names it. It takes `Path`, as `Bundle.read` and `PolicyFiles.read` do. It does not take a `File`.

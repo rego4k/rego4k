@@ -10,18 +10,18 @@ import rego4k.types.Type
 
 /**
  * The `http.send` builtin, which sends each request of a policy to [handler]. It replaces the `http.send` of
- * `Builtins.impure`, which uses `java.net.http`. Add it after `Builtins.impure`, because a later builtin replaces an
- * earlier builtin with the same name. `Builtins.stdlib` has no `http.send`, because the builtin is impure.
+ * `Builtins.stdlib.impure`, which uses `java.net.http`. Add it after `Builtins.stdlib.impure`, because a later builtin replaces an
+ * earlier builtin with the same name. `Builtins.stdlib.pure(regex)` has no `http.send`, because the builtin is impure.
  *
  * A test can give an in-memory handler. Then a policy that calls `http.send` runs in the same process, with no network:
  * ```
  * val users = routes("/users/{id}" bind GET to { Response(OK).header("Content-Type", "application/json").body("""{"admin": true}""") })
- * val rego = Rego(Builtins.stdlib + Builtins.httpSend(users))
+ * val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.httpSend(users))
  * ```
  * A production engine can give an http4k client, with filters for authentication, time-outs and metrics:
  * ```
  * val client = ClientFilters.BearerAuth(token).then(JavaHttpClient(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()))
- * val rego = Rego(Builtins.stdlib + Builtins.yaml + Builtins.httpSend(client))
+ * val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml + Builtins.httpSend(client))
  * ```
  *
  * The builtin gives the same results as OPA's `http.send`: the same response object, the same errors and messages, the

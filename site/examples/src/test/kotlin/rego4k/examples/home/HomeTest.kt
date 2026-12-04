@@ -22,6 +22,7 @@ import rego4k.parser.grammar.Parser
 import rego4k.provided.provided
 import rego4k.stdlib.stdlib
 import rego4k.values.Bool
+import rego4k.re2.Re2Engine
 
 /** The programs of the home page (`site/content/src/main/kotlin/rego4k/site/home/HomePage.kt`). */
 class HomeTest {
@@ -45,7 +46,7 @@ class HomeTest {
     @Test
     fun `a pure engine rejects an impure builtin`() {
         assertEquals(Bool.TRUE, auditedRego().evalTerm("time.now_ns() > 0"))
-        assertThrows<IllegalArgumentException> { Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, pure = true) }
+        assertThrows<IllegalArgumentException> { Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure, pure = true) }
     }
 
     @Test

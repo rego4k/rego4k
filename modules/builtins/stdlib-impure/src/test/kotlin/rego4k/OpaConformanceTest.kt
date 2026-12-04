@@ -3,8 +3,6 @@ package rego4k
 import rego4k.encodings.JsonWriter
 import rego4k.errors.RegoException
 import rego4k.values.*
-import rego4k.re2.re2
-import rego4k.yaml.yaml
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.DynamicContainer
 import org.junit.jupiter.api.DynamicNode
@@ -13,8 +11,9 @@ import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.TestInstance
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
-import rego4k.impure.impure
-import rego4k.provided.provided
+import rego4k.full.all
+import rego4k.re2.Re2Engine
+import rego4k.stdlib.regex.JavaRegexEngine
 import rego4k.stdlib.stdlib
 import rego4k.tracers.TraceChecker
 import java.io.File
@@ -30,9 +29,10 @@ import java.util.concurrent.TimeoutException
  * The cases of rego4k have the same format as the cases of OPA. Each expected result comes from OPA, for example from
  * `verification/fuzz`. Add a case there for each difference from OPA that you fix.
  *
- * The test runs all the cases four times: with the `java.util.regex` engine of `Builtins.stdlib` ([opa]), with
- * the RE2 engine of `rego4k-builtins-re2` ([re2]), with a tracer ([traced]), and with a `RegoCache` ([cached]). The
- * cases in `cases/re2/` run only with RE2. They examine Go's regex syntax, semantics and running time, which `java.util.regex` does not have.
+ * The test runs all the cases four times: with the RE2 engine of `rego4k-builtins-re2` ([opa]), with the
+ * `java.util.regex` engine of `rego4k-builtins-stdlib-pure` ([javaRegex]), with a tracer ([traced]), and with a
+ * `RegoCache` ([cached]). The cases in `cases/re2/` run only in [opa]. They examine Go's regex syntax, semantics and
+ * running time, which `java.util.regex` does not have.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OpaConformanceTest {
@@ -44,11 +44,18 @@ class OpaConformanceTest {
     private val executor = Executors.newCachedThreadPool { r -> Thread(null, r, "opa-case", 512L * 1024 * 1024).apply { isDaemon = true } }
 
     @TestFactory
-    fun opa(): List<DynamicNode> = suite("", Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml))
+    fun opa(): List<DynamicNode> {
+        val engine = Rego(Builtins.stdlib.all(Re2Engine))
+        return suite("", engine) + container("", "rego4k-re2", File(REGO4K_CASES, "re2"), engine)
+    }
+
+    /** The OPA suite and the cases of rego4k with `JavaRegexEngine`, without the cases in `cases/re2/`. */
+    @TestFactory
+    fun javaRegex(): List<DynamicNode> = suite("java-regex:", Rego(Builtins.stdlib.all(JavaRegexEngine)))
 
     /** The OPA suite and the cases of rego4k with a tracer. A tracer must not change a result (see [TraceChecker]). */
     @TestFactory
-    fun traced(): List<DynamicNode> = suite("traced:", Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml), traced = true)
+    fun traced(): List<DynamicNode> = suite("traced:", Rego(Builtins.stdlib.all(Re2Engine)), traced = true)
 
     /**
      * The OPA suite and the cases of rego4k with a small cache that evicts often. Each case runs two times, so the
@@ -56,13 +63,7 @@ class OpaConformanceTest {
      */
     @TestFactory
     fun cached(): List<DynamicNode> =
-        suite("cached:", Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml, cache = RegoCache(maxEntries = 4)), runs = 2)
-
-    @TestFactory
-    fun re2(): List<DynamicNode> {
-        val engine = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml + Builtins.re2)
-        return suite("re2:", engine) + container("re2:", "rego4k-re2", File(REGO4K_CASES, "re2"), engine)
-    }
+        suite("cached:", Rego(Builtins.stdlib.all(Re2Engine), cache = RegoCache(maxEntries = 4)), runs = 2)
 
     /**
      * The OPA suite and the cases of rego4k with [engine]. The report puts [prefix] before the id of each case.

@@ -3,6 +3,7 @@
 plugins { id("library") }
 
 dependencies {
+    testImplementation(project(":builtins-re2"))
     testImplementation(project(":opa-command-line"))
     testImplementation(project(":opa-embedded"))
     testImplementation(project(":opa-server"))

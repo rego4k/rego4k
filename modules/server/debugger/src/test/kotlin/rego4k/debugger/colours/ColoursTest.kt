@@ -17,10 +17,11 @@ import rego4k.debugger.models.TokenClass.PUNCTUATION
 import rego4k.debugger.models.TokenClass.STRING
 import rego4k.debugger.models.TokenClass.VAR
 import rego4k.stdlib.stdlib
+import rego4k.re2.Re2Engine
 
 /** The colours of the editors: the tokens of Rego and JSON, and the marks of the errors. */
 class ColoursTest {
-    private val colours = Colours(Rego(Builtins.stdlib))
+    private val colours = Colours(Rego(Builtins.stdlib.pure(Re2Engine)))
 
     /** The class and the text of each span that has a class. */
     private fun tokens(text: EditorText): List<Pair<TokenClass, String>> = text.spans.mapNotNull { span -> span.token?.let { it to span.text } }

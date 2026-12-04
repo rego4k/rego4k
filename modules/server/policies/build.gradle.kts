@@ -8,6 +8,7 @@ dependencies {
     api(project(":server-core"))
     implementation(libs.http4k.format.kondor.json)
 
+    testImplementation(project(":builtins-re2"))
     testImplementation(project(":builtins-stdlib-pure"))
     testImplementation(project(":builtins-stdlib-provided"))
     testImplementation(project(":builtins-stdlib-impure"))

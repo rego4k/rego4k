@@ -17,6 +17,7 @@ class BuildFilesTest {
                 implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
                 implementation("dev.rego4k:rego4k-core")
                 implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
+                implementation("dev.rego4k:rego4k-builtins-re2")            // the regex engine of OPA
                 testImplementation("dev.rego4k:rego4k-testing-junit")
             }
             // example end
@@ -32,6 +33,7 @@ class BuildFilesTest {
                 implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
                 implementation("dev.rego4k:rego4k-core")
                 implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
+                implementation("dev.rego4k:rego4k-builtins-re2")            // the regex engine of OPA
                 implementation("dev.rego4k:rego4k-http4k-json")             // only to convert the JSON of http4k
                 implementation("org.http4k:http4k-format-moshi")            // your JSON library, for example Moshi or Kondor
             }
@@ -51,6 +53,7 @@ class BuildFilesTest {
                 implementation("dev.rego4k:rego4k-server-debugger")      // the debugger, if you need it
                 implementation("dev.rego4k:rego4k-server-docs")          // the page of the OpenAPI descriptions
                 implementation("dev.rego4k:rego4k-builtins-stdlib-provided")
+                implementation("dev.rego4k:rego4k-builtins-re2")         // the regex engine of OPA
             }
             // example end
         """
@@ -65,6 +68,7 @@ class BuildFilesTest {
                 implementation(platform("dev.rego4k:rego4k-bom:$rego4kVersion"))
                 implementation("dev.rego4k:rego4k-core")
                 implementation("dev.rego4k:rego4k-builtins-stdlib-pure")
+                implementation("dev.rego4k:rego4k-builtins-re2")            // the regex engine of OPA
                 testImplementation("dev.rego4k:rego4k-testing-junit")
                 testImplementation("org.junit.jupiter:junit-jupiter")
             }

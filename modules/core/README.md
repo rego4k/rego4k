@@ -49,10 +49,10 @@ modules again. Give a `Rego` the cache of `RegoCache(...)`, an `LruCache`, and i
 
 ```kotlin
 val cache = RegoCache(maxBytes = 64L * 1024 * 1024, maxEntries = 100)
-val rego = Rego.standard(cache = cache)       // rego4k-builtins-stdlib-pure
-val policy = rego.compile(modules)       // a miss: rego4k compiles the modules
-val again = rego.compile(modules)        // a hit: the same compiled policy
-println(cache.statistics)                // hits, misses, evictions, entries and bytes
+val rego = Rego.standard(Re2Engine, cache = cache)  // rego4k-builtins-stdlib-pure
+val policy = rego.compile(modules)                  // a miss: rego4k compiles the modules
+val again = rego.compile(modules)                   // a hit: the same compiled policy
+println(cache.statistics)                           // hits, misses, evictions, entries and bytes
 ```
 
 rego4k has no global state. `RegoCache.global` is one cache for the whole JVM, with a limit of 256 MiB. No `Rego` uses
@@ -191,9 +191,9 @@ Core is the engine with no builtins, not even `==` or `+`. It has no dependencie
 Keep core tight. Put builtins and integrations in other modules.
 
 Give the engine the builtins that it needs:
-- `Builtins.stdlib` from [`rego4k-builtins-stdlib-pure`](../builtins/stdlib-pure/README.md), for the pure builtins of OPA's
+- `Builtins.stdlib.pure(regex)` from [`rego4k-builtins-stdlib-pure`](../builtins/stdlib-pure/README.md), for the pure builtins of OPA's
   standard library.
-- `Builtins.impure` from [`rego4k-builtins-stdlib-impure`](../builtins/stdlib-impure/README.md), for the impure builtins of OPA's
+- `Builtins.stdlib.impure` from [`rego4k-builtins-stdlib-impure`](../builtins/stdlib-impure/README.md), for the impure builtins of OPA's
   standard library.
 - `Builtins.yaml` from [`rego4k-builtins-yaml`](../builtins/yaml/README.md), for the `yaml.*` builtins.
 - Your own `Builtin`s.

@@ -18,6 +18,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
+import rego4k.re2.Re2Engine
 
 /**
  * `rego.parse_module` must give the message of OPA for each mutated module. The test mutates each module of OPA's
@@ -70,7 +71,7 @@ class ParseModuleMessagesTest {
 
     /** The message of rego4k's `rego.parse_module` for each module, or `OK`. A deep nesting needs a large stack. */
     private fun rego4kOutcomes(modules: List<String>): List<String> {
-        val query = Rego(Builtins.stdlib).compile(emptyMap()).prepare(QUERY)
+        val query = Rego(Builtins.stdlib.pure(Re2Engine)).compile(emptyMap()).prepare(QUERY)
         val outcomes = ArrayList<String>()
         val thread = Thread(null, {
             modules.forEach { module ->

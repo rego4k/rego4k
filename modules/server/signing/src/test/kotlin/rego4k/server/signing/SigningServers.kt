@@ -25,6 +25,7 @@ import java.io.File
 import java.nio.file.Path
 import java.time.Instant
 import java.time.InstantSource
+import rego4k.re2.Re2Engine
 
 /** The bundle, the keys and the authentication filter of the tests of the signed decisions. */
 object SigningServers {
@@ -66,7 +67,7 @@ object SigningServers {
 
     /** A bundles with the [bundle] as the default bundle and the [others], with OPA's builtins and the [timestamp]. */
     fun bundles(others: Map<BundleName, () -> Bundle> = emptyMap()) = HostedBundles(
-        Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, clock = InstantSource.fixed(timestamp), cache = RegoCache()),
+        Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure, clock = InstantSource.fixed(timestamp), cache = RegoCache()),
         { Bundle.read(bundle) },
         others,
     )

@@ -6,11 +6,12 @@ import org.junit.jupiter.params.provider.CsvSource
 import rego4k.builtins.Builtins
 import rego4k.stdlib.stdlib
 import rego4k.values.*
+import rego4k.stdlib.regex.JavaRegexEngine
 
 /** `sprintf` cases that are not in the OPA suite. The expected values are the output of Go's `fmt`. */
 class SprintfTest {
     private fun sprintf(format: String, arg: String): String {
-        val out = Rego(Builtins.stdlib).compile(emptyMap()).eval("sprintf(\"$format\", [$arg])")
+        val out = Rego(Builtins.stdlib.pure(JavaRegexEngine)).compile(emptyMap()).eval("sprintf(\"$format\", [$arg])")
         return (out as Str).value
     }
 

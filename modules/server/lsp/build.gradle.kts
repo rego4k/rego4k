@@ -19,10 +19,8 @@ dependencies {
     api(project(":core"))
     api(libs.lsp4j)
     implementation(project(":formatter"))
-    implementation(project(":builtins-stdlib-pure"))
-    implementation(project(":builtins-stdlib-provided"))
-    implementation(project(":builtins-stdlib-impure"))
-    implementation(project(":builtins-yaml"))
+    implementation(project(":builtins-stdlib"))
+    implementation(project(":builtins-re2"))
 
     testImplementation(libs.snakeyaml.engine)
     testImplementation(libs.archunit)

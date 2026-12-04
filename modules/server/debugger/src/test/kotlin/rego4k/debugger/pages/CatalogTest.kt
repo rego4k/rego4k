@@ -17,6 +17,7 @@ import rego4k.debugger.catalogs.WritableCatalog
 import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.server.Debugger
 import rego4k.stdlib.stdlib
+import rego4k.re2.Re2Engine
 
 /** The page with a catalog of bundles: it opens a bundle, and picks an example input. */
 class CatalogTest {
@@ -58,7 +59,7 @@ class CatalogTest {
         }
     }
 
-    private val debugger = Debugger(Rego(Builtins.stdlib, cache = RegoCache()), catalog = catalog)
+    private val debugger = Debugger(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()), catalog = catalog)
     private val page = DebuggerPage(debugger)
 
     @Test

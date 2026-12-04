@@ -6,7 +6,7 @@ injection, with the defaults as default values. Thus you can replace or decorate
 
 ## Make an engine
 
-`Rego.standard()` of `rego4k-builtins-stdlib-pure` gives a new engine with the pure builtins of OPA's standard library.
+`Rego.standard(Re2Engine)` of `rego4k-builtins-stdlib-pure` gives a new engine with the pure builtins of OPA's standard library.
 For other builtins or parts, give named arguments to `Rego(...)`:
 
 ```kotlin docs-engine-make

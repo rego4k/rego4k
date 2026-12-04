@@ -120,10 +120,8 @@ benchThresholds.configure { mustRunAfter("benchReport") }
 graalBenchTask("wasmProbe", "rego4k.benchmark.timings.WasmProbeKt", "Times the wasm policy of one case on GraalWasm in detail")
 
 dependencies {
-    implementation(project(":builtins-stdlib-pure"))
-    implementation(project(":builtins-stdlib-provided"))
-    implementation(project(":builtins-stdlib-impure"))
-    implementation(project(":builtins-yaml"))
+    implementation(project(":builtins-stdlib"))
+    implementation(project(":builtins-re2"))
     implementation(libs.snakeyaml.engine)
     implementation(libs.graal.polyglot)
     implementation(libs.graal.wasm)

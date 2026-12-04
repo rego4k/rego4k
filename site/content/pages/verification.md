@@ -38,8 +38,8 @@ below is the OPA 1.23.0 binary, or a published specification, not a test that th
    opposite order, in the body of a rule, and with strict builtin errors. It compares the raw JSON, the solutions as
    a multiset, the error codes and the messages.
    - The fuzz gate (4500 programs, about 25000 cases) runs before each commit. It fails for a new difference, and also
-     when a known difference disappears. Each of the 32 known differences has a reason: the documented regex engine of
-     `Builtins.stdlib`, the exact arithmetic of rego4k, or a fault in OPA (see [Divergences from OPA](/divergences/)).
+     when a known difference disappears. Each of the 18 known differences has a reason: the exact arithmetic of rego4k,
+     or a fault in OPA (see [Divergences from OPA](/divergences/)). The gate uses `Re2Engine`, the regex engine of OPA.
    - Each night, a run of 50000 programs uses a new seed.
    - A separate mode (`-Pmode=index`) shows which rules each engine evaluates, to compare the rule index with OPA's.
 4. **Ports compared on many inputs.** When rego4k copies a Go library (for example gqlparser, jwx, `crypto/x509`,

@@ -8,8 +8,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import rego4k.builtins.Builtin
 import rego4k.builtins.Builtins
-import rego4k.yaml.yaml
 import java.io.File
+import rego4k.re2.Re2Engine
+import rego4k.full.all
 
 /**
  * The kind of each builtin of OPA's library, against the lists in the section "A builtin is pure, provided or impure"
@@ -26,7 +27,7 @@ class BuiltinKindsTest {
     /** The impure builtins of OPA's library. The page names each of them. */
     private val impure = setOf("rand.intn", "uuid.rfc4122", "io.jwt.encode_sign", "io.jwt.encode_sign_raw", "http.send", "net.lookup_ip_addr")
 
-    private val library = Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml
+    private val library = Builtins.stdlib.all(Re2Engine)
 
     /** The kind of each builtin, by name. */
     private val kinds: Map<String, String> = library.types.keys.associateWith { name ->
@@ -61,10 +62,10 @@ class BuiltinKindsTest {
 
     @Test
     fun `each module holds the builtins of one kind`() {
-        assertTrue(Builtins.stdlib.types.keys.all { Builtins.stdlib[it] is Builtin.Pure })
-        assertEquals(provided, Builtins.provided.types.keys)
-        assertTrue(provided.all { Builtins.provided[it] is Builtin.Provided })
-        assertEquals(impure, Builtins.impure.types.keys)
-        assertTrue(impure.all { Builtins.impure[it] is Builtin.Impure })
+        assertTrue(Builtins.stdlib.pure(Re2Engine).types.keys.all { Builtins.stdlib.pure(Re2Engine)[it] is Builtin.Pure })
+        assertEquals(provided, Builtins.stdlib.provided.types.keys)
+        assertTrue(provided.all { Builtins.stdlib.provided[it] is Builtin.Provided })
+        assertEquals(impure, Builtins.stdlib.impure.types.keys)
+        assertTrue(impure.all { Builtins.stdlib.impure[it] is Builtin.Impure })
     }
 }

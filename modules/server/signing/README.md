@@ -27,7 +27,7 @@ val authentication = Filter { next ->
     }
 }
 
-val catalog = HostedBundles(Rego(Builtins.stdlib + Builtins.yaml, clock = InstantSource.system(), cache = RegoCache()), { Bundle.read(Path.of("bundle")) })
+val catalog = HostedBundles(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml, clock = InstantSource.system(), cache = RegoCache()), { Bundle.read(Path.of("bundle")) })
 val signingKey = SigningKey("decisions-2026", Key(File("leaf.key").readText(), SignatureAlgorithm.ES256), File("chain.pem").readText())
 DecisionServer(authentication, listOf(OpaApi.module(catalog), SignedDecisions.module(catalog, signingKey))).asServer(SunHttp(8181)).start()
 ```

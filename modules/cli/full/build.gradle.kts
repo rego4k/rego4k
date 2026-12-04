@@ -8,10 +8,8 @@ dependencies {
     implementation(project(":cli-decision-signing"))
     implementation(project(":cli-shaking"))
     implementation(project(":cli-server"))
-    implementation(project(":builtins-stdlib-pure"))
-    implementation(project(":builtins-stdlib-provided"))
-    implementation(project(":builtins-stdlib-impure"))
-    implementation(project(":builtins-yaml"))
+    implementation(project(":builtins-stdlib"))
+    implementation(project(":builtins-re2"))
 }
 
 // One runnable jar with the classes of the module and of all its dependencies: `java -jar rego4k.jar eval ...`. No

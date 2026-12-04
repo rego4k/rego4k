@@ -21,9 +21,10 @@ import rego4k.values.Str
 import java.time.Instant
 import java.time.InstantSource
 import kotlin.io.path.readText
+import rego4k.re2.Re2Engine
 
 /** The engine of the signed decisions: the test certificates are valid from 2026 to 2036, so the clock is in 2026. */
-val signingRego: Rego = Rego(Builtins.stdlib + Builtins.provided, clock = InstantSource.fixed(Instant.parse("2026-12-01T10:00:00Z")))
+val signingRego: Rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = InstantSource.fixed(Instant.parse("2026-12-01T10:00:00Z")))
 
 /** The bundle of the signed decisions: `authz/allow` is true after 8 in London. */
 val signingBundle: Bundle = Bundle.of(

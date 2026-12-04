@@ -27,9 +27,10 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.inputStream
 import kotlin.io.path.readText
 import kotlin.io.path.writeBytes
+import rego4k.re2.Re2Engine
 
 class SignedBundleTest {
-    private val rego = Rego(Builtins.stdlib + Builtins.yaml)
+    private val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)
 
     /** The example bundles and keys. See `examples/README.md`. Gradle runs the tests in the directory of the module. */
     private val examples = Path.of("src/test/kotlin/rego4k/bundles/signing/examples")

@@ -2,6 +2,7 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :site-content:dependencies --write-locks
+com.google.re2j:re2j:1.8=testRuntimeClasspath
 com.ubertob.kondor:kondor-core:4.2.0=testRuntimeClasspath
 com.ubertob.kondor:kondor-outcome:4.2.0=testRuntimeClasspath
 dev.forkhandles:parser4k:3.2.1.2=runtimeClasspath,testRuntimeClasspath

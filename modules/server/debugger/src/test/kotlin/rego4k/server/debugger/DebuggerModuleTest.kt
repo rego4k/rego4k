@@ -34,6 +34,7 @@ import rego4k.stdlib.stdlib
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
+import rego4k.re2.Re2Engine
 
 /** The decision server with the debugger module below `/debugger`. */
 class DebuggerModuleTest {
@@ -45,7 +46,7 @@ class DebuggerModuleTest {
         dir.resolve("billing/data.json").writeText("""{"limit": 100}""")
         dir.resolve("billing/examples").createDirectories().resolve("small.input.json").writeText("""{"amount": 5}""")
         val bundles = HostedBundles(
-            Rego(Builtins.stdlib, cache = RegoCache()),
+            Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()),
             { Bundle.of(listOf("authz/policy.rego" to "package authz\n\nallow := true\n".toByteArray())) },
             mapOf(BundleName("billing") to { Bundle.read(dir) }),
         )
@@ -102,7 +103,7 @@ class DebuggerModuleTest {
 
     @Test
     fun `the frame of the application is around the debugger`(@TempDir dir: Path) {
-        val bundles = HostedBundles(Rego(Builtins.stdlib, cache = RegoCache()), { Bundle.read(dir) })
+        val bundles = HostedBundles(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()), { Bundle.read(dir) })
         val frame = PageFrame { debugger ->
             head { title("Policies"); debugger.head(this) }
             body { nav { +"Home" }; main { debugger.content(this) } }

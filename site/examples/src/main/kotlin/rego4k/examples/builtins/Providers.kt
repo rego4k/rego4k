@@ -14,6 +14,7 @@ import java.time.Instant
 import java.time.InstantSource
 import java.time.ZoneId
 import kotlin.io.path.readText
+import rego4k.re2.Re2Engine
 
 /** The policy of the provided values: the rules `late` and `token_valid`. Gradle runs the programs in the directory of the module. */
 val providedPolicy: Path = Path.of("src/main/kotlin/rego4k/examples/builtins/authz.rego")
@@ -27,7 +28,7 @@ fun fixedProviders(): Pair<ProvidedValues, Boolean> {
     val input = Obj.EMPTY
     // example builtins-providers
     val rego = Rego(
-        Builtins.stdlib + Builtins.provided,
+        Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided,
         clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")),   // the time of each query
         localZone = ZoneId.of("Europe/London"),                                 // the zone of "Local"
         runtime = Obj.of("env" to Obj.EMPTY),                                   // the value of opa.runtime
@@ -44,7 +45,7 @@ fun fixedProviders(): Pair<ProvidedValues, Boolean> {
  * whether the query gives the same solutions again at the recorded time.
  */
 fun reproducedResult(input: Value): Triple<ProvidedValues, Boolean, Boolean> {
-    val policy = Rego(Builtins.stdlib + Builtins.provided, clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z"))).compile(providedModules())
+    val policy = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z"))).compile(providedModules())
     val data = Obj.EMPTY
     // example reproduced-result
     val result = policy.prepare("data.authz.token_valid").result(input, data)

@@ -16,6 +16,7 @@ import rego4k.values.Obj
 import rego4k.yaml.yaml
 import java.nio.file.Path
 import kotlin.io.path.readText
+import rego4k.re2.Re2Engine
 
 /** The layout of a directory of bundles: the two forms of a bundle, the examples, the README and the errors. */
 class BundleDirectoryTest {
@@ -31,7 +32,7 @@ class BundleDirectoryTest {
         assertFalse(payments.isArchive)
         val bundle = payments.bundle()
         assertEquals(listOf("payments/policy.rego"), bundle.modules.keys.map { it.value })
-        assertEquals(Obj.of("payments" to Obj.of("limit" to Num(100), "limits" to Obj.of("daily" to Num(500)))), bundle.data(Rego(Builtins.stdlib + Builtins.yaml)))
+        assertEquals(Obj.of("payments" to Obj.of("limit" to Num(100), "limits" to Obj.of("daily" to Num(500)))), bundle.data(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)))
         assertEquals(listOf("payments"), bundle.manifest!!.roots.paths.map { it.joinToString("/") })
         assertEquals(mapOf("small" to """{"amount": 5}"""), payments.examples())
         assertTrue(bundle.exampleInputs.isEmpty())

@@ -13,6 +13,7 @@ import java.io.File
 import java.nio.file.Path
 import java.time.Instant
 import java.time.InstantSource
+import rego4k.re2.Re2Engine
 
 /**
  * The Rego tests of the guide "Test your Rego with JUnit" (`site/content/pages/guides/junit.md`), as JUnit tests. A Rego
@@ -21,18 +22,18 @@ import java.time.InstantSource
 class PolicyTests {
     // example junit-policies
     @TestFactory
-    fun policies() = RegoTests.junit(Rego.standard(), File("src/main/kotlin/rego4k/examples/policies"))
+    fun policies() = RegoTests.junit(Rego.standard(Re2Engine), File("src/main/kotlin/rego4k/examples/policies"))
     // example end
 
     // example junit-bundle
     @TestFactory
-    fun bundle() = RegoTests.junit(TestRunner(Rego.standard(), traced = true), PolicyFiles.bundle(Path.of("src/main/kotlin/rego4k/examples/policies")))
+    fun bundle() = RegoTests.junit(TestRunner(Rego.standard(Re2Engine), traced = true), PolicyFiles.bundle(Path.of("src/main/kotlin/rego4k/examples/policies")))
     // example end
 
     // example junit-clock
     @TestFactory
     fun hours() = RegoTests.junit(
-        Rego(Builtins.stdlib + Builtins.provided, clock = InstantSource.fixed(Instant.parse("2026-01-15T10:00:00Z"))),
+        Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = InstantSource.fixed(Instant.parse("2026-01-15T10:00:00Z"))),
         File("src/test/kotlin/rego4k/examples/junit/hours"),
     )
     // example end

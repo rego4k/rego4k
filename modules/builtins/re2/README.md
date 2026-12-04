@@ -1,27 +1,27 @@
 # rego4k-builtins-re2
 
-`rego4k-builtins-re2` holds the builtins that compile a regex, with RE2 as the regex engine. It gives the regex
-syntax, the regex semantics and the linear running time of OPA.
+`rego4k-builtins-re2` holds `Re2Engine`, the RE2 regex engine. With it, the builtins that compile a regex have the
+regex syntax, the regex semantics and the linear running time of OPA.
 
 ## Contents
 
-`Builtins.re2` holds these builtins:
+`Re2Engine` is a `RegexEngine` of `rego4k-builtins-stdlib-pure`. Give it to the pure builtins:
+
+```kotlin
+import rego4k.re2.Re2Engine
+import rego4k.stdlib.stdlib
+
+val rego = Rego(Builtins.stdlib.pure(Re2Engine))
+```
+
+These builtins use the engine:
 - `regex.match`, `regex.is_valid`, `regex.find_n`, `regex.find_all_string_submatch_n`, `regex.split`,
   `regex.replace` and `regex.template_match`.
 - `json.verify_schema` and `json.match_schema`, for the `pattern` and `patternProperties` keywords.
 
-Add them after `Builtins.stdlib`. A later builtin replaces an earlier builtin with the same name:
-
-```kotlin
-import rego4k.re2.re2
-import rego4k.stdlib.stdlib
-
-val rego = Rego(Builtins.stdlib + Builtins.re2)
-```
-
 ## The problem
 
-OPA compiles a regex with Go's `regexp` package. It is an implementation of RE2. `Builtins.stdlib` compiles a regex
+OPA compiles a regex with Go's `regexp` package. It is an implementation of RE2. `JavaRegexEngine` compiles a regex
 with `java.util.regex`. The two engines are different:
 - **Running time.** `java.util.regex` backtracks. For example, `regex.match("^(.*a){12}$", "aaa…ab")` with 52 `a`s
   does not finish in 60 s. OPA takes 10 ms. RE2 matches in linear time. If a policy takes a pattern from its input,
@@ -59,5 +59,5 @@ before re2j compiles a pattern.
 
 ## Dependencies
 
-- [`rego4k-builtins-stdlib-pure`](../stdlib-pure/README.md) (`api`): `Builtins.regex(engine)` and the API of a regex engine.
+- [`rego4k-builtins-stdlib-pure`](../stdlib-pure/README.md) (`api`): the API of a regex engine, and `Builtins.stdlib.pure(regex)`.
 - re2j (`com.google.re2j:re2j`).

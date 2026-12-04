@@ -13,6 +13,7 @@ import rego4k.errors.RegoException
 import rego4k.stdlib.stdlib
 import rego4k.values.*
 import java.time.Duration
+import rego4k.stdlib.regex.JavaRegexEngine
 
 /**
  * A long rule body, a long query, a long chain of operators and a policy with many rules must not use the stack in
@@ -41,7 +42,7 @@ import java.time.Duration
  * 10000 levels deep overflowed the stack in the hash of the term.
  */
 class LongInputsTest {
-    private val rego = Rego(Builtins.stdlib)
+    private val rego = Rego(Builtins.stdlib.pure(JavaRegexEngine))
 
     /** A case: its name, its size, and its module (or none), query and expected value of `x` for a size. */
     class Case(val name: String, val size: Int, val of: (size: Int) -> Sized) {

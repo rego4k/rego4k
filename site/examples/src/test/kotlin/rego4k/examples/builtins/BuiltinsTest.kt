@@ -35,6 +35,7 @@ import java.nio.file.Path
 import java.time.Instant
 import java.time.InstantSource
 import kotlin.io.path.readText
+import rego4k.re2.Re2Engine
 
 /** The programs of the page "Builtins: pure, provided and impure" (`site/content/pages/builtins.md`). */
 class BuiltinsTest {
@@ -42,7 +43,7 @@ class BuiltinsTest {
     fun `an engine gets its builtins as a value`() {
         builtinSets()
         // The last two engines of the example: a builtin of your own, and only your own builtins.
-        val hello = Rego(Builtins.stdlib + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })
+        val hello = Rego(Builtins.stdlib.pure(Re2Engine) + Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") })
         val pick = Rego(Builtins.of(Builtin.Pure("pick", 3) { args -> if (args.bool(0)) args[1] else args[2] }))
         assertEquals(Str("hello bob"), hello.evalTerm("hello(\"bob\")"))
         assertEquals(Num(2), pick.evalTerm("pick(false, 1, 2)"))
@@ -60,16 +61,16 @@ class BuiltinsTest {
     @Test
     fun `the dependencies show the kinds of the builtins`() {
         builtinKinds()
-        val error = assertThrows<RegoException> { Rego(Builtins.stdlib).compileModules(emptyList()).prepare("x := time.now_ns()").result(strictBuiltinErrors = true) }
-        assertTrue("add Builtins.provided" in error.message, error.message)
-        assertEquals(Bool.TRUE, Rego(Builtins.stdlib + Builtins.provided).evalTerm("time.now_ns() > 0"))
-        assertEquals(Bool.TRUE, Rego(Builtins.stdlib + Builtins.provided + Builtins.impure).evalTerm("rand.intn(\"x\", 10) < 10"))
-        assertThrows<IllegalArgumentException> { Rego(Builtins.stdlib + Builtins.impure, pure = true) }
+        val error = assertThrows<RegoException> { Rego(Builtins.stdlib.pure(Re2Engine)).compileModules(emptyList()).prepare("x := time.now_ns()").result(strictBuiltinErrors = true) }
+        assertTrue("add Builtins.stdlib.provided" in error.message, error.message)
+        assertEquals(Bool.TRUE, Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided).evalTerm("time.now_ns() > 0"))
+        assertEquals(Bool.TRUE, Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure).evalTerm("rand.intn(\"x\", 10) < 10"))
+        assertThrows<IllegalArgumentException> { Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.impure, pure = true) }
     }
 
     /** The rules of `kinds.rego` and `questions.rego` read the time, the time zone data or a value that changes. */
     private val rotaRego = Rego(
-        Builtins.stdlib + Builtins.provided + Builtins.impure +
+        Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure +
             Builtins.httpSend(routes("/today" bind GET to { Response(OK).header("Content-Type", "application/json").body("""{"on_call": true}""") })),
         clock = InstantSource.fixed(Instant.parse("2026-01-15T09:00:00Z")),
     )
@@ -117,7 +118,7 @@ class BuiltinsTest {
         assertFalse(impure)
         assertTrue(same)
         // On another day, with the clock of the system, the recorded time gives the same solutions.
-        val later = Rego(Builtins.stdlib + Builtins.provided).compile(providedModules()).prepare("data.authz.token_valid")
+        val later = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided).compile(providedModules()).prepare("data.authz.token_valid")
         assertEquals(listOf(listOf(Bool.TRUE)), later.result(token, timestamp = Instant.parse("2026-01-15T09:00:00Z")).expressions)
     }
 
@@ -130,7 +131,7 @@ class BuiltinsTest {
     @Test
     fun `http send calls a handler in a test and a client in production`() {
         httpSendEngines("a token")
-        val test = Rego(Builtins.stdlib + Builtins.httpSend(routes("/users/{id}" bind GET to { Response(OK).body("{}") })))
+        val test = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.httpSend(routes("/users/{id}" bind GET to { Response(OK).body("{}") })))
         assertEquals(Str("{}"), test.evalTerm("http.send({\"method\": \"GET\", \"url\": \"https://users/users/alice\"}).raw_body"))
     }
 }

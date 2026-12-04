@@ -51,10 +51,8 @@ dependencies {
     implementation(libs.http4k.web.datastar)
     implementation(libs.http4k.api.openapi)
     implementation(libs.http4k.format.kondor.json)
-    implementation(project(":builtins-stdlib-pure"))
-    implementation(project(":builtins-stdlib-provided"))
-    implementation(project(":builtins-stdlib-impure"))
-    implementation(project(":builtins-yaml"))
+    implementation(project(":builtins-stdlib"))
+    implementation(project(":builtins-re2"))
 
     testImplementation(project(":builtins-http4k-send"))
     testImplementation(project(":server-policies"))

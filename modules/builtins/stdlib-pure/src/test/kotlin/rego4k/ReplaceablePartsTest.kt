@@ -14,6 +14,7 @@ import rego4k.parser.grammar.Parser
 import rego4k.stdlib.stdlib
 import rego4k.values.Bool
 import rego4k.values.Value
+import rego4k.stdlib.regex.JavaRegexEngine
 
 /** A `Rego` with parts that the application decorates, as "Hackable, composable, pluggable" on the site shows. */
 class ReplaceablePartsTest {
@@ -22,9 +23,9 @@ class ReplaceablePartsTest {
     private fun <T> logTime(name: String, block: () -> T): T = block().also { timed += name }
 
     private fun example(): Rego {
-        val parser = Parser(Builtins.stdlib)
+        val parser = Parser(Builtins.stdlib.pure(JavaRegexEngine))
         val rego = Rego(
-            builtins = Builtins.stdlib,
+            builtins = Builtins.stdlib.pure(JavaRegexEngine),
             parser = object : Parser by parser {   // a decorator of the default parser
                 override fun parseModule(source: String, file: String) = logTime("parse") { parser.parseModule(source, file) }
             },
@@ -50,7 +51,7 @@ class ReplaceablePartsTest {
                 context: BuiltinContext, strict: Boolean, tracer: Tracer?,
             ) = evaluator.query(policy, ruleIndexes, query, input, data, context, strict, tracer).also { queries += query }
         }
-        val rego = Rego(Builtins.stdlib, evaluator = counted)
+        val rego = Rego(Builtins.stdlib.pure(JavaRegexEngine), evaluator = counted)
         val compiled = mutableListOf<RegoFileName>()
         val logged = object : Rego by rego {
             override fun compile(modules: Map<RegoFileName, RegoFile>) = rego.compile(modules).also { compiled += modules.keys }

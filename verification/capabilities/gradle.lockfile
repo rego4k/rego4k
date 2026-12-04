@@ -2,6 +2,7 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :capabilities:dependencies --write-locks
+com.google.re2j:re2j:1.8=testRuntimeClasspath
 com.squareup.okhttp3:okhttp-jvm:5.5.0=testCompileClasspath,testRuntimeClasspath
 com.squareup.okio:okio-jvm:3.18.1=testCompileClasspath,testRuntimeClasspath
 com.squareup.okio:okio:3.18.1=testCompileClasspath,testRuntimeClasspath

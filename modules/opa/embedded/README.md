@@ -9,7 +9,7 @@ capabilities that rego4k shares with OPA: `Evaluation`, `Checking`, `Formatting`
 - `Toolchain.embedded(rego)`: the `Toolchain` of the engine `rego`. `EmbeddedToolchain` is its class.
 
 ```kotlin
-val engine: Toolchain = Toolchain.embedded(Rego(Builtins.stdlib + Builtins.yaml))
+val engine: Toolchain = Toolchain.embedded(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml))
 val allowed = engine.data(bundle, "authz/allow", input).result
 ```
 

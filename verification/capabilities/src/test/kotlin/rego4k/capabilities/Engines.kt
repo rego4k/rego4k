@@ -18,6 +18,7 @@ import rego4k.opa.server.OpaServer
 import rego4k.stdlib.stdlib
 import rego4k.yaml.yaml
 import java.io.File
+import rego4k.re2.Re2Engine
 
 /**
  * The engines of the tests, and the list of the engines of each capability. The engines that need the opa binary
@@ -48,10 +49,10 @@ object Engines {
     private val opaServer = Engine(OPA_SERVER) { OpaServer(OpaProcess.server(opaBinary())).withWasm(Opa.cli(opaBinary())) }
 
     /** `OpaServer` against the REST API of rego4k's server, in the process. */
-    private val rego4kServer = Engine(REGO4K_SERVER) { Rego4kServer.opaServer(Rego(Builtins.stdlib + Builtins.yaml)) }
+    private val rego4kServer = Engine(REGO4K_SERVER) { Rego4kServer.opaServer(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)) }
 
     /** `Toolchain.embedded`: rego4k in the process, with the pure builtins of OPA and the YAML builtins. */
-    private val embedded = Engine(EMBEDDED) { Toolchain.embedded(Rego(Builtins.stdlib + Builtins.yaml)) }
+    private val embedded = Engine(EMBEDDED) { Toolchain.embedded(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)) }
 
     val evaluation: List<Engine<Evaluation>> = listOf(commandLine, opaServer, rego4kServer, embedded)
     val checking: List<Engine<Checking>> = listOf(commandLine, embedded)

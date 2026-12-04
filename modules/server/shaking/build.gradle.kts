@@ -10,6 +10,7 @@ dependencies {
     implementation(libs.http4k.web.datastar)
     implementation(libs.http4k.format.kondor.json)
 
+    testImplementation(project(":builtins-re2"))
     testImplementation(project(":builtins-stdlib-pure"))
     testImplementation(libs.http4k.testing.webdriver.datastar)
     testImplementation(libs.archunit)

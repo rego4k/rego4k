@@ -5,7 +5,8 @@ import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
 
 /**
- * The regex engine of `Builtins.stdlib`: `java.util.regex`. It needs no dependency, but it is not RE2:
+ * A regex engine for `Builtins.stdlib.pure(JavaRegexEngine)`: `java.util.regex`. It needs no dependency, but it is not RE2,
+ * the engine of OPA. For OPA's regex behaviour, use `Re2Engine` of the module `rego4k-builtins-re2`. The differences:
  * - It backtracks. Thus a pattern such as `^(.*a){12}$` can take exponential time.
  * - Its syntax is different. For example, it accepts `(?=a)` and `\1`, and it rejects `[[:alpha:]]` and `a{,3}`.
  * - Some semantics are different. For example, `$` also matches before a final `\n`, and `\s` does not match `\v`.

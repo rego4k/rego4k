@@ -15,14 +15,14 @@ text of `opa test`.
 - `rules`: `TestRules` finds the test rules of parsed modules, and does the two rewrites of OPA's runner.
 
 ```kotlin
-val rego = Rego(Builtins.stdlib + Builtins.provided)
+val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided)
 val results = TestRunner(rego).run(PolicyFiles.read(Path.of("policies")))
 print(PrettyReport.text(results))
 if (results.any { it.outcome != Outcome.PASS }) exitProcess(2)
 ```
 
 The `Rego` gives the builtins. The tests need the builtins that the policies call, and `internal.test_case` for a test
-with test cases. `Builtins.stdlib` has `internal.test_case`.
+with test cases. `Builtins.stdlib.pure(regex)` has `internal.test_case`.
 
 ## The behaviour of `opa test`
 

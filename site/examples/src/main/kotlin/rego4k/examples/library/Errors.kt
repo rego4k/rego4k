@@ -6,6 +6,7 @@ import rego4k.RegoFileName
 import rego4k.compile
 import rego4k.engines.standard
 import rego4k.errors.RegoException
+import rego4k.re2.Re2Engine
 
 /** The log of the service. */
 fun interface Log {
@@ -16,7 +17,7 @@ fun interface Log {
 fun compileOrLog(source: String, log: Log): Rego.Policy {
     // example library-errors
     try {
-        return Rego.standard().compile(RegoFileName("broken.rego") to RegoFile(source))
+        return Rego.standard(Re2Engine).compile(RegoFileName("broken.rego") to RegoFile(source))
     } catch (e: RegoException) {
         log.error("${e.code}: ${e.message}")      // rego_parse_error: unexpected eof token
         throw e

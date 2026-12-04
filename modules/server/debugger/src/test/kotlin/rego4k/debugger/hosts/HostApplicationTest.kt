@@ -39,6 +39,7 @@ import rego4k.debugger.server.Debugger
 import rego4k.debugger.signals.SourceFile
 import rego4k.server.mounts.Mount
 import rego4k.stdlib.stdlib
+import rego4k.re2.Re2Engine
 
 /**
  * A host application that does more than Rego mounts the debugger below a deep path of its own, with its own catalog of
@@ -84,7 +85,7 @@ class HostApplicationTest {
 
     private val application = routes(
         "/home" bind GET to { Response(OK).body("home") },
-        authentication.then(Mount(prefix, Debugger(Rego(Builtins.stdlib, cache = RegoCache()), catalog = catalog, frame = frame)).route),
+        authentication.then(Mount(prefix, Debugger(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache()), catalog = catalog, frame = frame)).route),
     )
 
     private fun get(path: String) = Request(GET, path).cookie(Cookie("session", "alice"))

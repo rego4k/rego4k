@@ -37,8 +37,8 @@ val KEYWORDS = setOf(
  * YAML in the comments below it. It holds the annotations of the next rule or `package` declaration.
  *
  * ```
- * Rego(Builtins.stdlib + Builtins.yaml)                                                    // ANNOTATIONS: the default
- * Rego(Builtins.stdlib, parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS))        // no YAML: the blocks stay comments
+ * Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)                                              // ANNOTATIONS: the default
+ * Rego(Builtins.stdlib.pure(Re2Engine), parser = Parser(metadataBlocks = MetadataBlocks.COMMENTS))  // no YAML: the blocks stay comments
  * ```
  */
 enum class MetadataBlocks {

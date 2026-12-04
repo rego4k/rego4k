@@ -27,7 +27,7 @@ rego4k fmt -l policies
 ```
 
 See [`rego4k-cli-full`](../full/README.md) for the jar and its start script. An application can give its own builtins:
-`Cli(opaCommands(Rego(Builtins.stdlib + myBuiltins))).run(args, Console.standard())` runs a command with them.
+`Cli(opaCommands(Rego(Builtins.stdlib.pure(regex) + myBuiltins))).run(args, Console.standard())` runs a command with them.
 
 ## The commands and the flags
 

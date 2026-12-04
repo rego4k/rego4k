@@ -9,8 +9,6 @@ dependencies {
     implementation(libs.diff.match.patch)
 
     // The comparison with opa runs the commands with OPA's builtins.
-    testImplementation(project(":builtins-stdlib-pure"))
-    testImplementation(project(":builtins-stdlib-provided"))
-    testImplementation(project(":builtins-stdlib-impure"))
-    testImplementation(project(":builtins-yaml"))
+    testImplementation(project(":builtins-stdlib"))
+    testImplementation(project(":builtins-re2"))
 }

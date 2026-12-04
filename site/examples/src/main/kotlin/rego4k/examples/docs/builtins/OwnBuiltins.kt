@@ -18,6 +18,7 @@ import rego4k.values.Str
 import rego4k.values.Value
 import java.time.Instant
 import java.time.ZoneOffset
+import rego4k.re2.Re2Engine
 
 /** The greeting of a policy that calls a pure builtin of its own, for the [input]. */
 fun greeting(input: Value): Value? {
@@ -26,7 +27,7 @@ fun greeting(input: Value): Value? {
         "greetings.hello",
         Type.function("name" to ScalarType.STRING, result = "greeting" to ScalarType.STRING),
     ) { args -> Str("hello ${args.str(0)}") }
-    val rego = Rego(Builtins.stdlib + hello)
+    val rego = Rego(Builtins.stdlib.pure(Re2Engine) + hello)
     val policy = rego.compile(RegoFileName("greetings.rego") to RegoFile("package greetings\n\nmessage := greetings.hello(input.name)\n"))
     val message = policy.eval("data.greetings.message", input)       // "hello alice" for {"name": "alice"}
     // example end
@@ -39,7 +40,7 @@ fun officeOpen(at: Instant): Boolean {
     val open = Builtin.Provided("office.open", Type.function(result = "open" to ScalarType.BOOLEAN)) {
         Bool(time.atZone(ZoneOffset.UTC).hour in 9..17)              // the time of the query: the engine records it
     }
-    val policy = Rego(Builtins.stdlib + open).compile(RegoFileName("office.rego") to RegoFile("package office\n\nallow if office.open()\n"))
+    val policy = Rego(Builtins.stdlib.pure(Re2Engine) + open).compile(RegoFileName("office.rego") to RegoFile("package office\n\nallow if office.open()\n"))
     val result = policy.prepare("data.office.allow").result(timestamp = at)
     // example end
     return result.expressions == listOf(listOf(Bool.TRUE))
@@ -49,8 +50,8 @@ fun officeOpen(at: Instant): Boolean {
 fun onlyTheBuiltinsOfTheBundle(): Pair<Set<String>, Rego> {
     // example docs-builtins-only
     val bundle = Bundle.read(policies)
-    val shaken = bundle.shake(Rego(Builtins.stdlib), "authz/allow")
-    val rego = Rego(Builtins.stdlib.only(shaken.builtins))            // only "equal" (==) and "internal.member_2" (in)
+    val shaken = bundle.shake(Rego(Builtins.stdlib.pure(Re2Engine)), "authz/allow")
+    val rego = Rego(Builtins.stdlib.pure(Re2Engine).only(shaken.builtins))            // only "equal" (==) and "internal.member_2" (in)
     // example end
     return shaken.builtins to rego
 }

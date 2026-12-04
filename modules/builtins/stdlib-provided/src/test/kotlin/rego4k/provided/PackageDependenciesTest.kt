@@ -15,7 +15,8 @@ class PackageDependenciesTest {
     /**
      * The provided builtins use only the API of core that a builtin of a user can use, and the public API of the standard library:
      * - `builtins`, `types` and `values` of core: the builtin API, the types of the builtins and the values.
-     * - `stdlib` and `stdlib.time`: the builtins that read the clock (`clockBuiltins`), with the clock that this module gives.
+     * - `stdlib` and `stdlib.time`: `Stdlib`, which `Builtins.stdlib.provided` extends, and the builtins that read the clock
+     *   (`clockBuiltins`), with the clock that this module gives.
      * - `stdlib.go.zoneinfo`: the interface of the zones that this module gives.
      * - `optins` of core: `Rego4kVolatile` marks the volatile parts of the module.
      */

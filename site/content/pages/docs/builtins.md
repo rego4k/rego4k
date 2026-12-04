@@ -8,15 +8,20 @@ the set on the right replaces the other.
 
 | Set | Module | What it holds |
 |---|---|---|
-| `Builtins.stdlib` | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library, without `yaml.*`. |
-| `Builtins.provided` | `rego4k-builtins-stdlib-provided` | `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and certificates, and `opa.runtime`. |
-| `Builtins.impure` | `rego4k-builtins-stdlib-impure` | `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of a JWT. |
+| `Builtins.stdlib.all(regex)` | `rego4k-builtins-stdlib` | All the sets below, except `Builtins.httpSend(handler)`. |
+| `Builtins.stdlib.pure(regex)` | `rego4k-builtins-stdlib-pure` | The pure builtins of OPA's standard library, without `yaml.*`, with the regex engine `regex`. |
+| `Builtins.stdlib.provided` | `rego4k-builtins-stdlib-provided` | `time.now_ns`, the `time.*` builtins with the time zone data, the expiry checks of JWTs and certificates, and `opa.runtime`. |
+| `Builtins.stdlib.impure` | `rego4k-builtins-stdlib-impure` | `http.send`, `net.lookup_ip_addr`, `rand.intn`, `uuid.rfc4122`, and the `ES*` and `PS*` signatures of a JWT. |
 | `Builtins.yaml` | `rego4k-builtins-yaml` | The `yaml.*` builtins. The parser uses `yaml.unmarshal` for `# METADATA` blocks. |
-| `Builtins.re2` | `rego4k-builtins-re2` | The builtins that compile a regex, with RE2 (re2j) in place of `java.util.regex`. |
 | `Builtins.httpSend(handler)` | `rego4k-builtins-http4k-send` | `http.send` on an http4k `HttpHandler`. |
 
-OPA's full library is `Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml`. Each module is a
-dependency that you choose, so an application gets only the code and the dependencies of the builtins that it uses.
+Each module is a dependency that you choose, so an application gets only the code and the dependencies of the
+builtins that it uses.
+
+The pure builtins need a regex engine, because some of them compile a regex. `Re2Engine` of `rego4k-builtins-re2`
+gives OPA's regex behaviour. `JavaRegexEngine` of `rego4k-builtins-stdlib-pure` uses `java.util.regex`. It needs no
+dependency, but it differs from OPA in syntax, in semantics and in running time (see
+[Regex with `java.util.regex`](/divergences/#regex-with-javautilregex)).
 
 ## Pure, provided and impure
 

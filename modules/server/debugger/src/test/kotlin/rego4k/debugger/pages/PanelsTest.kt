@@ -10,6 +10,7 @@ import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
 import rego4k.debugger.server.Debugger
 import rego4k.stdlib.stdlib
+import rego4k.re2.Re2Engine
 
 /**
  * The panels of the page as in an IDE, in `DatastarWebDriver` (see [DebuggerPage]): the explorer panel that closes,
@@ -17,7 +18,7 @@ import rego4k.stdlib.stdlib
  * the browser, and a step keeps them as the user left them.
  */
 class PanelsTest {
-    private val page = DebuggerPage(Debugger(Rego(Builtins.stdlib, cache = RegoCache())))
+    private val page = DebuggerPage(Debugger(Rego(Builtins.stdlib.pure(Re2Engine), cache = RegoCache())))
 
     @Test
     fun `the first view edits the example, with the panel of the files open and no panels of a replay`() {

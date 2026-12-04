@@ -12,6 +12,7 @@ dependencies {
     api(libs.http4k.api.openapi)
     implementation(libs.http4k.format.kondor.json)
 
+    testImplementation(project(":builtins-re2"))
     testImplementation(project(":builtins-stdlib-pure"))
     testImplementation(libs.archunit)
 }

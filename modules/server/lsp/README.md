@@ -327,13 +327,14 @@ then finds the definitions and the uses of each data path.
 editor plugin that runs on the JVM:
 
 ```kotlin
-val server = RegoLanguageServer(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)
+val server = RegoLanguageServer(Builtins.stdlib.all(Re2Engine))
 val launcher = LSPLauncher.createServerLauncher(server, input, output)
 server.connect(launcher.remoteProxy)
 launcher.startListening()
 ```
 
-The default builtins are `Builtins.stdlib + Builtins.provided + Builtins.impure`. Without `Builtins.yaml`, a `# METADATA`
+The default builtins are `Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure`. Without
+`Builtins.yaml`, a `# METADATA`
 block is a parse error. The `main` function adds `Builtins.yaml`.
 
 ### Why it is a separate module

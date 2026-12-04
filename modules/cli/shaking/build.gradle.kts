@@ -7,5 +7,6 @@ dependencies {
     api(project(":bundles-core"))
     implementation(project(":opa-command-line"))
 
+    testImplementation(project(":builtins-re2"))
     testImplementation(project(":builtins-stdlib-pure"))
 }

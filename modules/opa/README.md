@@ -77,7 +77,7 @@ fun allowed(engine: Evaluation, bundle: Bundle, input: Value): Boolean =
 
 allowed(Opa.cli(), bundle, input)                                                   // the opa binary
 allowed(OpaServer(SetBaseUriFrom(Uri.of("http://localhost:8181")).then(OkHttp())), bundle, input)  // an OPA server
-allowed(Toolchain.embedded(Rego(Builtins.stdlib + Builtins.yaml)), bundle, input)   // rego4k in the process
+allowed(Toolchain.embedded(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)), bundle, input)   // rego4k in the process
 ```
 
 ## Why the modules are separate
@@ -89,7 +89,7 @@ it uses:
 - `rego4k-opa-server` needs http4k. The application gives the `HttpHandler`, for example an OkHttp client.
 - `rego4k-opa-embedded` needs the engine of rego4k and the formatter, and no OPA. It is named after OPA's "embedded"
   use, where an application runs OPA's Go library in its own process. It does not depend on the builtins: the
-  application gives the `Rego` with the builtins that it wants, for example `Builtins.stdlib + Builtins.yaml`.
+  application gives the `Rego` with the builtins that it wants, for example `Builtins.stdlib.pure(regex) + Builtins.yaml`.
 
 The interfaces depend on [`rego4k-bundles-core`](../bundles/core/README.md), because a capability takes a bundle. Thus
 `rego4k-bundles-core` cannot depend on them. `Bundle.shake` takes a `WasmModules` option, and `rego4k-opa-core` gives

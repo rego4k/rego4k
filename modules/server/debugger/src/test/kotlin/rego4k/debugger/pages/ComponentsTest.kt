@@ -25,6 +25,7 @@ import rego4k.debugger.models.Messages
 import rego4k.debugger.models.Toolbar
 import rego4k.debugger.server.Debugger
 import rego4k.stdlib.stdlib
+import rego4k.re2.Re2Engine
 
 /** A client can give its own components. The page then has the markup of the client, and still steps through a policy. */
 class ComponentsTest {
@@ -47,7 +48,7 @@ class ComponentsTest {
 
     @Test
     fun `custom components step through a policy`() {
-        val page = DebuggerPage(Debugger(Rego(Builtins.stdlib), Plain()))
+        val page = DebuggerPage(Debugger(Rego(Builtins.stdlib.pure(Re2Engine)), Plain()))
         page.write(POLICY, "x := data.app.allow")
         page.click("plain-start")
         assertEquals("Paused at step 1: Enter x = data.app.allow", page.text("plain-status"))

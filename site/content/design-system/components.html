@@ -158,7 +158,7 @@
     <figure class="code">
       <figcaption><span>Authz.kt</span><span>rego4k-core, rego4k-http4k-json</span></figcaption>
 <pre><code><span class="cm">// the pure builtins of OPA's library</span>
-<span class="kw">val</span> rego = Rego(Builtins.stdlib + Builtins.yaml)
+<span class="kw">val</span> rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.yaml)
 <span class="kw">val</span> policy = rego.compile(
     mapOf(RegoFileName(<span class="str">"authz.rego"</span>) to RegoFile(source))
 )

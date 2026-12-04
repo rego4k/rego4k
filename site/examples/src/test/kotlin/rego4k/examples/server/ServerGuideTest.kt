@@ -27,6 +27,7 @@ import java.nio.file.Path
 import java.time.Instant
 import java.time.InstantSource
 import kotlin.io.path.readText
+import rego4k.re2.Re2Engine
 
 /** The programs of the guide "Build a custom decision server" (`site/content/pages/guides/server.md`). */
 class ServerGuideTest {
@@ -46,7 +47,7 @@ class ServerGuideTest {
         val certificates = Path.of("../../modules/signing/verifier/src/test/kotlin/rego4k/signing/verifier/certificates")
         val chain = certificates.resolve("leaf.pem").readText() + certificates.resolve("intermediate.pem").readText()
         // The test certificates are valid from 2026 to 2036.
-        val rego = Rego(Builtins.stdlib + Builtins.provided, clock = InstantSource.fixed(Instant.parse("2026-12-01T10:00:00Z")), cache = RegoCache())
+        val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided, clock = InstantSource.fixed(Instant.parse("2026-12-01T10:00:00Z")), cache = RegoCache())
         val authentication = authentication(mapOf("a secret token" to Token("https://login.example.com", "billing")))
         val server = decisionServer(authentication, HostedBundles(rego, { Bundle.read(policies) }), certificates.resolve("leaf.key"), chain)
         val request = Request(POST, "/v1/signed/data/authz/allow").body(viewerReads)
@@ -61,7 +62,7 @@ class ServerGuideTest {
     @Test
     fun `a module of your own adds a route to the contract of the server`() {
         var reads = 0
-        val server = serverWithReload(HostedBundles(Rego.standard(), { reads++; Bundle.read(policies) }))
+        val server = serverWithReload(HostedBundles(Rego.standard(Re2Engine), { reads++; Bundle.read(policies) }))
         assertEquals(NO_CONTENT, server(Request(POST, "/admin/reload")).status)
         assertEquals(2, reads)
         assertTrue("/admin/reload" in server(Request(GET, "/openapi.json")).bodyString())
@@ -70,7 +71,7 @@ class ServerGuideTest {
     @Test
     fun `a host application serves the server below a path`() {
         val home: HttpHandler = { Response(OK).body("home") }
-        val application = hostApplication(Filter.NoOp, home, serverWithReload(HostedBundles(Rego.standard(), { Bundle.read(policies) })))
+        val application = hostApplication(Filter.NoOp, home, serverWithReload(HostedBundles(Rego.standard(Re2Engine), { Bundle.read(policies) })))
         assertEquals("home", application(Request(GET, "/home")).bodyString())
         assertEquals(OK, application(Request(GET, "/tools/policies/opa/health")).status)
     }

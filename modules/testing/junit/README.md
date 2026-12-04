@@ -11,7 +11,7 @@ gives the dynamic nodes for a `@TestFactory`:
 ```kotlin
 class PolicyTest {
     @TestFactory
-    fun policies() = RegoTests.junit(Rego.standard(), File("policies"))
+    fun policies() = RegoTests.junit(Rego.standard(Re2Engine), File("policies"))
 }
 ```
 

@@ -7,6 +7,7 @@ kotlin { compilerOptions { optIn.add("rego4k.optins.Rego4kVolatile") } }
 dependencies {
     api(project(":bundles-core"))
 
+    testImplementation(project(":builtins-re2"))
     testImplementation(project(":builtins-stdlib-pure"))
     testImplementation(project(":builtins-stdlib-provided"))
     testImplementation(project(":builtins-stdlib-impure"))

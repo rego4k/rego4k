@@ -14,6 +14,7 @@ import rego4k.signing.verifier.bundles.BundleName
 import java.nio.file.Path
 import java.time.Duration
 import java.util.concurrent.ScheduledExecutorService
+import rego4k.re2.Re2Engine
 
 /**
  * The hosted bundles of a server: the bundle at [defaultPath] as the default bundle, and the bundle at [billingPath] as
@@ -21,7 +22,7 @@ import java.util.concurrent.ScheduledExecutorService
  */
 fun hostedBundles(defaultPath: Path, billingPath: Path, scheduler: ScheduledExecutorService, log: (String) -> Unit): HostedBundles {
     // example docs-server-bundles
-    val rego = Rego.standard(cache = RegoCache(maxBytes = 64L * 1024 * 1024))   // a reload of the same modules is a hit
+    val rego = Rego.standard(Re2Engine, cache = RegoCache(maxBytes = 64L * 1024 * 1024))   // a reload of the same modules is a hit
     val bundles = HostedBundles(
         rego,
         { Bundle.read(defaultPath) },                                           // /v1/data/...

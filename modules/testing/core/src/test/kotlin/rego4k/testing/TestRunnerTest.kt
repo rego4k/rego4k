@@ -18,6 +18,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
+import rego4k.re2.Re2Engine
 
 /** The runner on a bundle. `ComparisonWithOpaTest` in `rego4k-cli-opa` compares the runner with `opa test`. */
 class TestRunnerTest {
@@ -46,7 +47,7 @@ class TestRunnerTest {
 
     @Test
     fun `the runner gives the outcome, the print output and the test cases of each test`() {
-        val results = TestRunner(Rego(Builtins.stdlib)).run(bundle)
+        val results = TestRunner(Rego(Builtins.stdlib.pure(Re2Engine))).run(bundle)
         assertEquals(listOf("test_admin", "test_sums", "todo_test_later"), results.map { it.name })
         assertEquals(listOf(Outcome.PASS, Outcome.FAIL, Outcome.SKIPPED), results.map { it.outcome })
         assertEquals("roles [\"admin\"]\n", results[0].output)
@@ -56,7 +57,7 @@ class TestRunnerTest {
 
     @Test
     fun `a traced runner keeps the trace of each test, and the filter selects the tests by their full names`() {
-        val results = TestRunner(Rego(Builtins.stdlib), filter = Regex("authz_test.test_admin$"), traced = true).run(bundle)
+        val results = TestRunner(Rego(Builtins.stdlib.pure(Re2Engine)), filter = Regex("authz_test.test_admin$"), traced = true).run(bundle)
         assertEquals(listOf("data.authz_test.test_admin"), results.map { it.fullName })
         assertTrue(results[0].trace.any { it is TraceEvent.Step })
     }

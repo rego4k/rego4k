@@ -20,11 +20,12 @@ import rego4k.testing.TestRunner
 import rego4k.testing.run
 import rego4k.testing.files.PolicyFiles
 import rego4k.testing.reports.PrettyReport
+import rego4k.re2.Re2Engine
 
 /** The results of the Rego tests of the policies of the guides, and the text of `opa test -v`. */
 fun testResults(): Pair<List<TestResult>, String> {
     // example docs-testing-runner
-    val runner = TestRunner(Rego.standard())
+    val runner = TestRunner(Rego.standard(Re2Engine))
     val results = runner.run(PolicyFiles.read(policies))           // as `opa test policies`
     val report = PrettyReport.text(results, verbose = true)        // the text of `opa test -v`
     val passed = results.all { it.outcome == Outcome.PASS }
@@ -39,7 +40,7 @@ fun managerOfAlice(): Any? {
     val staffDirectory = routes(
         "/staff/{id}" bind GET to { Response(OK).header("Content-Type", "application/json").body("""{"manager": "bob"}""") },
     )
-    val rego = Rego(Builtins.stdlib + Builtins.httpSend(staffDirectory))
+    val rego = Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.httpSend(staffDirectory))
     val policy = rego.compile(
         RegoFileName("staff.rego") to RegoFile(
             "package staff\n\nmanager := http.send({\"method\": \"GET\", \"url\": \"https://directory/staff/alice\"}).body.manager\n",

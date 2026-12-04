@@ -17,6 +17,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+import rego4k.re2.Re2Engine
 
 /**
  * `rego4k run --server` with the [args], on a free port of `localhost`, in a thread of the test. [close] interrupts the
@@ -63,7 +64,7 @@ class RunningServer(vararg args: String) : AutoCloseable {
 
     companion object {
         /** The command line with OPA's builtins and a cache, as `rego4k-cli-full` has them. */
-        val CLI = Cli(serverCommands(Rego(Builtins.stdlib + Builtins.provided + Builtins.impure, cache = RegoCache(maxBytes = 16L * 1024 * 1024))))
+        val CLI = Cli(serverCommands(Rego(Builtins.stdlib.pure(Re2Engine) + Builtins.stdlib.provided + Builtins.stdlib.impure, cache = RegoCache(maxBytes = 16L * 1024 * 1024))))
 
         private val CLIENT: HttpClient = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
     }

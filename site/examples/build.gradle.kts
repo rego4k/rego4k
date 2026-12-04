@@ -6,10 +6,8 @@ plugins { id("library") }
 
 dependencies {
     implementation(project(":core"))
-    implementation(project(":builtins-stdlib-pure"))
-    implementation(project(":builtins-stdlib-provided"))
-    implementation(project(":builtins-stdlib-impure"))
-    implementation(project(":builtins-yaml"))
+    implementation(project(":builtins-stdlib"))
+    implementation(project(":builtins-re2"))
     implementation(project(":http4k-json"))
     implementation(project(":bundles-core"))
     implementation(project(":signing-signer"))
