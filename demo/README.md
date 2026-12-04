@@ -44,6 +44,12 @@ cosign verify-blob-attestation --key demo.pub --signature decision.json \
 
 The page keeps the envelope in the Datastar signal `envelope`, so the server keeps no state.
 
+Turn on **Only pure builtins**, and click **Decide** again. The page also evaluates the decision with
+`Rego(..., pure = true)` (`PureDecisions`): an engine with only the pure and the provided builtins. For the policy
+**Expense approval with http.send**, the engine does not compile the bundle, because it has no `http.send`. The page
+shows the error of the engine below the decision of the server, which has all the builtins. For the other policies,
+the two decisions are the same. `time.now_ns` in **Change windows** is a provided builtin, so a pure engine accepts it.
+
 Click **Open in the debugger**. The debugger opens with the files of the bundle, the query
 `decision := data.httpapi.authz.decision` and the input of the page. Press Ctrl+Enter, then F11 to step. The panel on
 the left has two tabs: **Bundles** loads another bundle, and **Files** chooses a file of the bundle. The arrow at the

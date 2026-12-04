@@ -106,6 +106,12 @@ class BrowserTest {
                 browser.click("verify", "document.getElementById('cosign-command') !== null")
                 browser.eval("document.getElementById('verification').scrollIntoView()")
             },
+            "pure" to { browser, base ->
+                browser.open(base, "/policies/expenses/decisions?example=self-approval")
+                browser.eval("document.getElementById('pure').click()")
+                browser.click("decide", "document.getElementById('pure-error') !== null")
+                browser.eval("document.getElementById('pure-error').scrollIntoView()")
+            },
             "debugger" to { browser, base ->
                 browser.open(base, "/policies/documents")
                 browser.open(base, browser.text("document.getElementById('open-debugger').getAttribute('href')"))

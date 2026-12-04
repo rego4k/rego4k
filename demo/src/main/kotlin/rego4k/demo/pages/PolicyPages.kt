@@ -33,6 +33,8 @@ import rego4k.debugger.models.Action
 import rego4k.debugger.models.Field
 import rego4k.debugger.signals.SourceFile
 import rego4k.demo.bundles.DemoMetadata
+import rego4k.demo.bundles.PureDecision
+import rego4k.demo.bundles.PureDecisions
 import rego4k.demo.catalogs.DemoCatalog
 import rego4k.demo.directories.BundleDirectory
 import rego4k.demo.directories.DemoDirectory
@@ -44,6 +46,7 @@ import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
 import rego4k.optins.Rego4kVolatile
 import rego4k.server.bundles.HostedBundles
+import rego4k.values.Bool
 import rego4k.values.Obj
 import rego4k.values.Str
 
@@ -61,7 +64,8 @@ import rego4k.values.Str
  *   of the first example if there is no parameter `example`.
  * - `POST /policies/{name}/decisions`: ask the decision server for the decision of the input in the signals. The
  *   response replaces the element `decision`. If the input is not JSON, the page does not call the server.
- *   The response also patches the signal `envelope` with the DSSE envelope of the signed decision, or "" if the server
+ *   If the signal `pure` is true, the page also evaluates the decision with only the pure and the provided builtins
+ *   (see [PureDecisions]). The response also patches the signal `envelope` with the DSSE envelope of the signed decision, or "" if the server
  *   did not sign it.
  * - `POST /policies/{name}/decisions/verify`: verify the envelope in the signal `envelope` (see [Verification]), and
  *   compare its digests with the input in the signals. The response replaces the element `verification`.
@@ -73,7 +77,13 @@ import rego4k.values.Str
  *   The editor sends this action to a path relative to the page of the decisions.
  */
 @OptIn(Rego4kVolatile::class)
-class PolicyPages(private val directory: DemoDirectory, private val catalog: DemoCatalog, private val bundles: HostedBundles, server: HttpHandler) {
+class PolicyPages(
+    private val directory: DemoDirectory,
+    private val catalog: DemoCatalog,
+    private val bundles: HostedBundles,
+    server: HttpHandler,
+    private val pure: PureDecisions = PureDecisions(),
+) {
     private val calls = Decisions(server)
     private val colours = Colours(bundles.rego)
 
@@ -110,11 +120,12 @@ class PolicyPages(private val directory: DemoDirectory, private val catalog: Dem
             val input = input(signal(request, Field.INPUT.signal))
             when {
                 policy == null -> notFound
-                input.errors.isNotEmpty() -> patch(envelopeSignal("")) { decision(policy, input, emptyList()) }
+                input.errors.isNotEmpty() -> patch(envelopeSignal("")) { decision(policy, input, emptyList(), null) }
                 else -> {
                     val calls = calls.of(policy, input.text)
                     val signed = calls.firstOrNull { it.id == Decisions.SIGNED && it.response.status == OK }
-                    patch(envelopeSignal(signed?.response?.bodyString().orEmpty())) { decision(policy, input, calls) }
+                    val pure = if (flag(request, PURE)) pureDecision(policy, input.text) else null
+                    patch(envelopeSignal(signed?.response?.bodyString().orEmpty())) { decision(policy, input, calls, pure) }
                 }
             }
         },
@@ -155,6 +166,17 @@ class PolicyPages(private val directory: DemoDirectory, private val catalog: Dem
         },
         "/policies/{name}/${Action.text(Field.INPUT).path}" bind POST to { request -> patch { errors(COMPONENTS, input(signal(request, Field.INPUT.signal))) } },
     ))
+
+    /**
+     * The decision of the [policy] for the JSON [input] with only the pure and the provided builtins (see [PureDecisions]).
+     * The engine reads the bundle from the directory.
+     */
+    private fun pureDecision(policy: DemoPolicy, input: String): PureDecision = try {
+        val bundle = directory.bundle(policy.name)?.bundle() ?: return PureDecision.Refused("The demo has no bundle ${policy.name}.")
+        pure.of(bundle, policy.metadata.query, if (input.isBlank()) null else JsonReader.parse(input))
+    } catch (e: DirectoryException) {
+        PureDecision.Refused(e.message ?: "The demo cannot read the bundle ${policy.name}.")
+    }
 
     /** The JSON [text] of the input, coloured, with the error if it is not JSON. */
     private fun input(text: String) = colours.json(Field.INPUT, "the input", text, readOnly = false)
@@ -218,6 +240,14 @@ private fun signal(request: Request, name: String): String = Body.string(Content
     ((JsonReader.parse(json) as? Obj)?.get(name) as? Str)?.value ?: throw IllegalArgumentException("the signals have no $name")
 }.toLens()(request)
 
+/**
+ * The boolean signal [name] in the body of the Datastar action [request], or false if the body has no such boolean. A
+ * body that is not JSON makes the lens fail, and the response has the status 400.
+ */
+private fun flag(request: Request, name: String): Boolean = Body.string(ContentType.APPLICATION_JSON, "The Datastar signals of the page").map { json ->
+    ((JsonReader.parse(json) as? Obj)?.get(name) as? Bool)?.value ?: false
+}.toLens()(request)
+
 /** The name of a new example: it is the name of a file and a part of a URL. */
 private val EXAMPLE_NAME = Regex("[a-z0-9][a-z0-9-]{0,63}")
 
@@ -226,6 +256,9 @@ internal fun inputSignal(text: String): String = JsonWriter.write(Obj.of(Field.I
 
 /** The JSON of the signals with the [envelope] of the signed decision, as `data-signals` and a patch of the signals give them. */
 internal fun envelopeSignal(envelope: String): String = JsonWriter.write(Obj.of(ENVELOPE to Str(envelope)), escapeHtml = false).toString()
+
+/** The signal of the switch that also evaluates the decision with only the pure and the provided builtins. */
+internal const val PURE = "pure"
 
 /** The signal of the DSSE envelope of the last signed decision on the page of the decisions, or "" if there is none. */
 internal const val ENVELOPE = "envelope"

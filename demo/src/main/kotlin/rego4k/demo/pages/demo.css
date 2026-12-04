@@ -158,6 +158,13 @@ body.window main { flex: 1; min-height: 0; }
 .decisions #decision pre { font: var(--weight-body) var(--text-xs)/var(--leading-code) var(--font-mono); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); overflow: auto; margin: var(--space-1) 0 var(--space-3); }
 .decisions .text-error { color: var(--color-error); }
 
+/* The switch that also evaluates the decision with only the pure builtins, and the error of that engine. */
+.decisions .switch { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-muted); cursor: pointer; }
+.decisions .switch input { appearance: none; -webkit-appearance: none; width: 1rem; height: 1rem; margin: 0; border: var(--line-strong) solid var(--color-text); border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
+.decisions .switch input:checked { background: var(--color-accent); border-color: var(--color-accent); box-shadow: inset 0 0 0 2px var(--color-bg); }
+.decisions #decision .note { font-size: var(--text-sm); }
+.decisions #pure-error { white-space: pre-wrap; font: var(--text-xs)/var(--leading-code) var(--font-mono); overflow-wrap: anywhere; }
+
 /* The verification of the signed decision: the result, the facts in two columns, a mark for each digest, the files
    to download and the command of cosign. The command keeps its lines, and scrolls sideways on a narrow screen. */
 .decisions .verification { margin: 0 0 var(--space-4); font-size: var(--text-sm); }

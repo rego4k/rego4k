@@ -16,6 +16,7 @@ import org.http4k.core.Status.Companion.OK
 import rego4k.debugger.colours.jsonSpans
 import rego4k.debugger.components.spans
 import rego4k.debugger.models.Action
+import rego4k.demo.bundles.PureDecision
 import rego4k.debugger.models.EditorText
 import rego4k.encodings.JsonReader
 import rego4k.encodings.JsonWriter
@@ -80,11 +81,12 @@ internal class Decisions(private val server: HttpHandler) {
 
 /**
  * The element `decision`: the [calls] of the decision of the [input] for the [policy]. Below a signed decision, the
- * element `verification` verifies it (see [verification]). If the input is not JSON, the element shows its
+ * element `verification` verifies it (see [verification]). The [pure] decision, if there is one, comes last: the
+ * decision of an engine with only the pure and the provided builtins. If the input is not JSON, the element shows its
  * errors, because the page does not call the server. If there are no calls, it tells how to ask for the decision.
  */
 @OptIn(Rego4kVolatile::class)
-internal fun FlowContent.decision(policy: DemoPolicy, input: EditorText, calls: List<Decisions.Call>) {
+internal fun FlowContent.decision(policy: DemoPolicy, input: EditorText, calls: List<Decisions.Call>, pure: PureDecision?) {
     section {
         id = "decision"
         when {
@@ -109,6 +111,26 @@ internal fun FlowContent.decision(policy: DemoPolicy, input: EditorText, calls: 
             }
             if (call.id == Decisions.SIGNED && call.response.status == OK) verification(Action(policy.verifyPath), null)
         }
+        pure?.let { pureDecision(it) }
     }
 }
 
+/**
+ * The [decision] of an engine with only the pure and the provided builtins: its output, or the error of the engine. A
+ * policy that calls an impure builtin, for example `http.send`, does not compile.
+ */
+@OptIn(Rego4kVolatile::class)
+private fun FlowContent.pureDecision(decision: PureDecision) {
+    h2 { +"With only pure builtins" }
+    p { code { +"Rego(Builtins.stdlib + Builtins.provided + Builtins.yaml, pure = true)" } }
+    when (decision) {
+        is PureDecision.Output -> pre {
+            id = "pure-result"
+            spans(jsonSpans(JsonWriter.pretty(decision.value, "", "  ")))
+        }
+        is PureDecision.Refused -> {
+            p("note") { +"The engine does not compile the policy. It has no impure builtin, for example http.send, so each call or replacement of one is an error:" }
+            p("text-error") { id = "pure-error"; +decision.error }
+        }
+    }
+}

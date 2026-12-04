@@ -279,6 +279,31 @@ class DemoTest {
     }
 
     @Test
+    fun `the switch Only pure builtins is off at first, and on it shows that the pure engine does not compile a policy that calls http send`() {
+        driver.get("/policies/expenses")
+        driver.findElement(By.id("example-self-approval")).click()
+        driver.findElement(By.id("decide")).click()
+        assertEquals(null, driver.findElement(By.id("pure")).getAttribute("checked"))
+        driver.findElement(By.id("decide")).click()
+        assertTrue(driver.findElements(By.id("pure-error")).isEmpty())
+        driver.findElement(By.id("pure")).click()
+        driver.findElement(By.id("decide")).click()
+        assertTrue(text("result").contains("only erin, the manager of carol, can approve")) { text("result") }
+        assertTrue(text("pure-error").contains("rego_type_error")) { text("pure-error") }
+    }
+
+    @Test
+    fun `with the switch on, a policy with only pure and provided builtins gives the same decision`() {
+        driver.get("/policies/default/decisions?example=carol-deletes-a-user")
+        driver.findElement(By.id("pure")).click()
+        driver.findElement(By.id("decide")).click()
+        assertEquals(JsonReader.parse(text("result")), JsonReader.parse(text("pure-result")))
+        type("")
+        driver.findElement(By.id("decide")).click()
+        assertTrue(text("pure-result").isNotEmpty())
+    }
+
+    @Test
     fun `the link to the debugger carries the edited input`() {
         val edited = """{"user": "bob", "method": "GET", "path": "/users/bob"}"""
         driver.get("/policies/default/decisions")

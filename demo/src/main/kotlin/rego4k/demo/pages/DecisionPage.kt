@@ -14,6 +14,7 @@ import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.id
 import kotlinx.html.input
+import kotlinx.html.label
 import kotlinx.html.nav
 import kotlinx.html.p
 import kotlinx.html.section
@@ -35,10 +36,10 @@ import rego4k.optins.Rego4kVolatile
 
 /**
  * The page of the decisions of the [policy] with the [input]. The element `main` holds the signal `input`, around the
- * element `decisions` that the actions patch, and the signal `envelope` of the signed decision.
+ * element `decisions` that the actions patch, the signal `envelope` of the signed decision, and the switch `pure`.
  */
 internal fun decisionPage(policy: DemoPolicy, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions", listOf(DocsLinks.DECISIONS), indexed = false) {
-    attributes["data-signals"] = inputSignal(input.text).removeSuffix("}") + "," + envelopeSignal("").removePrefix("{")
+    attributes["data-signals"] = inputSignal(input.text).removeSuffix("}") + "," + envelopeSignal("").removePrefix("{").removeSuffix("}") + ""","$PURE": false}"""
     decisions(policy, input, emptyList(), null)
 }
 
@@ -79,9 +80,17 @@ internal fun FlowContent.decisions(policy: DemoPolicy, input: EditorText, calls:
                     +"Decide"
                 }
                 span("hint") { +DECIDE_KEY.label }
+                label("switch") {
+                    title = "Also evaluate the decision with Rego(..., pure = true): only the pure and the provided builtins"
+                    input(InputType.checkBox) {
+                        id = "pure"
+                        attributes["data-bind"] = PURE
+                    }
+                    +" Only pure builtins"
+                }
             }
         }
-        decision(policy, input, calls)
+        decision(policy, input, calls, null)
     }
 }
 
