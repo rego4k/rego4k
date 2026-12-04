@@ -28,6 +28,7 @@ class Markdown(private val examples: Examples, private val declarations: Declara
     private val renderer = HtmlRenderer.builder().extensions(extensions)
         .nodeRendererFactory { CodeBlockRenderer(it, examples) }
         .attributeProviderFactory { RepositoryLinks }
+        .attributeProviderFactory { DemoLinks }
         .attributeProviderFactory { chips }
         .attributeProviderFactory { declarations }
         .build()

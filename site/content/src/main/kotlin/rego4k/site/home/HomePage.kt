@@ -1,5 +1,6 @@
 package rego4k.site.home
 
+import rego4k.site.markdown.DemoLinks
 import kotlinx.html.ARTICLE
 import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrInteractiveOrPhrasingContent
@@ -92,7 +93,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
             p("lede") { +"It also adds helpful new capabilities beyond what is possible with OPA." }
             div("actions") {
                 a("#start", classes = "btn btn-primary") { +"Add rego4k to your application" }
-                a(Layout.DEMO, classes = "btn btn-secondary") { +"Debug a policy in the demo" }
+                a(Layout.DEMO, classes = "btn btn-secondary") { DemoLinks.newTab(attributes);  +"Debug a policy in the demo" }
             }
         }
         nav("tour-index") {
@@ -234,7 +235,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
             li { strong { +"48 hours" }; p { +"of fuzzing and mutation testing on an Apple M2 Max: 33 million generated cases compared with OPA, and "; a("https://pitest.org") { +"PIT" }; +" on each package. Each commit runs a fuzz gate of 25,642 cases, and each night runs 50,000 more. "; a("/verification/") { +"How we test rego4k" }; +"." } }
             li { strong { +"210 of 216" }; p { +"commands give the same output and exit code with "; code { +"rego4k" }; +" as with "; code { +"opa" }; +": "; code { +"eval" }; +", "; code { +"check" }; +", "; code { +"fmt" }; +", "; code { +"parse" }; +", "; code { +"test" }; +" and "; code { +"build" }; +". The other 6 use flags that rego4k does not support yet." } }
         }
-        p("facts-note") { +"To check a decision yourself, step through a policy in your browser at "; a(Layout.DEMO) { +"demo.rego4k.dev" }; +"." }
+        p("facts-note") { +"To check a decision yourself, step through a policy in your browser at "; a(Layout.DEMO) { DemoLinks.newTab(attributes);  +"demo.rego4k.dev" }; +"." }
     }
 
     private fun FlowContent.start() = section("wrap start") {
@@ -273,7 +274,7 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         h3 { +title }
         p { text() }
         if (modules.isNotEmpty()) ul("chips") { for (module in modules) li { chip(module) } }
-        a(href, classes = "cta-link") { span { attributes["aria-hidden"] = "true"; +"→" }; +link }
+        a(href, classes = "cta-link") { if (href.startsWith(Layout.DEMO)) DemoLinks.newTab(attributes); span { attributes["aria-hidden"] = "true"; +"→" }; +link }
     }
 
     /** The name of the module [artifactId] as a chip: a link to its section of the docs. */

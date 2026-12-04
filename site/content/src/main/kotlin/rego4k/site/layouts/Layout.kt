@@ -1,5 +1,6 @@
 package rego4k.site.layouts
 
+import rego4k.site.markdown.DemoLinks
 import kotlinx.html.BODY
 import java.io.File
 import java.security.MessageDigest
@@ -87,7 +88,7 @@ object Layout {
                         li { a("/#tour") { +"Features" } }
                         li { a("/#proof") { +"Correctness" } }
                         li { a("/docs/") { unsafe { +BOOK }; +"Docs" } }
-                        li { a(DEMO) { unsafe { +GLOBE }; +"Demo" } }
+                        li { a(DEMO) { DemoLinks.newTab(attributes);  unsafe { +GLOBE }; +"Demo" } }
                         li {
                             a(GITHUB, classes = "github") {
                                 attributes["aria-label"] = "GitHub"
@@ -210,7 +211,7 @@ object Layout {
                     h2 { +"Project" }
                     ul {
                         li { a(GITHUB) { +"github.com/rego4k/rego4k" } }
-                        li { a(DEMO) { +"demo.rego4k.dev" } }
+                        li { a(DEMO) { DemoLinks.newTab(attributes);  +"demo.rego4k.dev" } }
                     }
                 }
             }
