@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test
 import rego4k.Rego
 import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
+import rego4k.debugger.scripts.Script
 import rego4k.debugger.replays.Breakpoint
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.SourceFile
@@ -162,17 +163,21 @@ class DebuggerTest {
     }
 
     @Test
-    fun `the server serves the web component of the editors from the file next to the components`() {
-        val served = debugger(Request(GET, "/rego-editor.js"))
-        assertEquals(OK, served.status)
+    fun `the server serves each script from its file in the package scripts, and the page loads each script`() {
         val sha256 = { bytes: ByteArray -> MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } }
-        assertEquals(sha256(File("src/main/kotlin/rego4k/debugger/components/rego-editor.js").readBytes()), sha256(served.body.payload.array()))
-        assertTrue(debugger(Request(GET, "/")).bodyString().contains("""<script type="module" src="rego-editor.js"></script>"""))
+        val page = debugger(Request(GET, "/")).bodyString()
+        for (script in Script.entries) {
+            val served = debugger(Request(GET, "/${script.fileName}"))
+            assertEquals(OK, served.status)
+            assertEquals("text/javascript; charset=utf-8", served.header("Content-Type"))
+            assertEquals(sha256(File("src/main/kotlin/rego4k/debugger/scripts/${script.fileName}").readBytes()), sha256(served.body.payload.array()))
+            assertTrue(page.contains("""<script type="module" src="${script.fileName}"></script>""")) { script.fileName }
+        }
     }
 
     @Test
     fun `the file of Datastar is the bundle with Rocket of the release 1_0_5`() {
-        val digest = MessageDigest.getInstance("SHA-256").digest(File("src/main/kotlin/rego4k/debugger/server/datastar.js").readBytes())
+        val digest = MessageDigest.getInstance("SHA-256").digest(File("src/main/kotlin/rego4k/debugger/scripts/datastar.js").readBytes())
         assertEquals("9a79a02152dcb1fed31a8bb5352bc807fdf29f7ceb2e2c02732c9f9730ea5f93", digest.joinToString("") { "%02x".format(it) })
     }
 

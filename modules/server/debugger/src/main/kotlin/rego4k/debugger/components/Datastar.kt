@@ -58,20 +58,17 @@ fun Tag.classWhen(cssClass: String, toggle: Toggle, open: Boolean = true) {
 private fun signal(toggle: Toggle) = "\$open.${toggle.name}"
 
 /**
- * When the element shows, the browser scrolls the nearest box around it that can scroll, so that the element is in
+ * When this element shows, the browser scrolls the nearest box around it that can scroll, so that the element is in
  * view. It does not scroll the page or the other boxes around it, as `Element.scrollIntoView` does, so the toolbar of
- * the page stays in view.
+ * the page stays in view. The function writes the web component `<scroll-into-view>` (`scroll-into-view.js`) as a
+ * hidden child of this element, so a page with it loads that script of the debugger.
  */
-fun Tag.scrollIntoView() {
-    attributes["data-init"] = SCROLL_ITS_BOX
+fun FlowContent.scrollIntoView() {
+    webComponent(SCROLL_INTO_VIEW) { attributes["hidden"] = "" }
 }
 
-private const val SCROLL_ITS_BOX = "for (let box = el.parentElement; box; box = box.parentElement) {" +
-    " const style = getComputedStyle(box);" +
-    " if (!/(auto|scroll)/.test(style.overflowY) || box.scrollHeight <= box.clientHeight) continue;" +
-    " const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();" +
-    " if (r.top < b.top || r.bottom > b.bottom) box.scrollTop += r.top - b.top - (b.height - r.height) / 2;" +
-    " break; }"
+/** The tag of the web component of [scrollIntoView]. */
+const val SCROLL_INTO_VIEW = "scroll-into-view"
 
 /** The JavaScript condition that the `KeyboardEvent` `evt` is the [key]. */
 private fun pressed(key: Key): String = listOf(

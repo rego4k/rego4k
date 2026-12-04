@@ -13,7 +13,7 @@ import rego4k.parser.grammar.RegoTokens
 import java.io.File
 
 /**
- * The tokenizers of the browser (`components/rego-editor.js`) give the same tokens as the scanners of the server:
+ * The tokenizers of the browser (`scripts/rego-editor.js`) give the same tokens as the scanners of the server:
  * `RegoTokens` for Rego and [jsonTokens] for JSON. The test runs the file that the page loads in GraalJS, in this JVM.
  * GraalJS has no DOM, so the test replaces the import of Datastar with a `rocket` function that does nothing.
  * The texts are the modules and the queries of OPA's conformance suite (`fetchOpaTests` downloads it), and the tricky
@@ -24,7 +24,7 @@ import java.io.File
 class OpaColoursTest {
     private val context = Context.newBuilder("js").option("engine.WarnInterpreterOnly", "false").option("js.esm-eval-returns-exports", "true").build()
     private val script: Value = context.eval(
-        Source.newBuilder("js", withoutDatastar(File("src/main/kotlin/rego4k/debugger/components/rego-editor.js").readText()), "rego-editor.js")
+        Source.newBuilder("js", withoutDatastar(File("src/main/kotlin/rego4k/debugger/scripts/rego-editor.js").readText()), "rego-editor.js")
             .mimeType("application/javascript+module").build(),
     )
 

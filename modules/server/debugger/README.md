@@ -91,7 +91,7 @@ The stylesheets take each colour and font from a custom property of `sources.css
 set these properties on an element around the debugger, for example the `body`. Your values win over the defaults on
 `:root`. The demo of rego4k maps them to the tokens of its design system (see `demo.css` of the demo).
 
-The page uses only relative URLs: its actions, `datastar.js`, `rego-editor.js` and `openapi.json`. So it works below any
+The page uses only relative URLs: its actions, its scripts (`datastar.js` and the web components) and `openapi.json`. So it works below any
 prefix. The URL of the page must end with `/`. `Mount` redirects `/admin/policies/debug` to `/admin/policies/debug/`.
 
 `GET /admin/policies/debug/?bundle=billing&query=data.billing.allow` opens the bundle `billing` with that query. You can
@@ -122,6 +122,26 @@ Your pages can also show the files of a bundle as the debugger shows them, witho
   tokens, the explorer, the code view and the editors. An element with the class `ide` is the layout of the debugger:
   a grid of columns that fills its box, and each column scrolls in its own box. A narrow window stacks the columns.
   The debugger writes `debugger.css` after it.
+
+### The web components
+
+The pages have no JavaScript outside a web component of [Rocket](https://data-star.dev/reference/rocket), the
+components of Datastar. The server writes the element of each component and its children with kotlinx.html. The script
+of the component (package `scripts`, see `Script`) defines its tag in the browser. Each component imports
+`./datastar.js`. Thus a module serves the scripts of its components next to `datastar.js`, and each page loads one
+Datastar.
+
+| Tag | Script | Attributes | Signals | Kotlin |
+|---|---|---|---|---|
+| `<rego-editor>` | `rego-editor.js` | `language`: `rego`, `json` or `text`. `errors`: the id of the element with the parse errors. | The `textarea` binds the signal of its field, for example `editor`. | `textEditor` |
+| `<scroll-into-view>` | `scroll-into-view.js` | None. The element is hidden. | None. | `scrollIntoView` |
+
+To use a component on a page of your application, do these steps:
+
+1. Write its element with the Kotlin function of the table. `webComponent(tag) { ... }` writes the element of any
+   component.
+2. Load `datastar.js` and the script of the component as modules in the `head` of the page.
+3. Serve the scripts with `Script.route` at the same path, or load them from the path of the debugger.
 
 ### Example inputs
 
@@ -352,18 +372,18 @@ shows a note.
 
 The page uses [Datastar](https://data-star.dev) 1.0.5, in the bundle with Rocket (its web components). The server renders all the HTML with kotlinx.html. Each button
 has a `data-on:click` attribute with a `@post` action, and each response is a stream of Datastar events. The server
-serves `datastar.js` (with its licence in `server/datastar-LICENSE.md`) itself, so the debugger needs no network.
+serves `datastar.js` (with its licence in `scripts/datastar-LICENSE.md`) itself, so the debugger needs no network.
 `DebuggerTest` checks its SHA-256.
 
 Each editor is a `textarea` with transparent text over a `pre` with the coloured text (`components/Editors.kt`). The
 browser does the editing, the selection and the undo. At each key, the web component `<rego-editor>`
-(`components/rego-editor.js`, with a port of the scanners of the server) colours the text again. 200 ms after the last
+(`scripts/rego-editor.js`, with a port of the scanners of the server) colours the text again. 200 ms after the last
 key, the page gets the parse errors from the server, with OPA's messages. `OpaColoursTest` runs the scanners of
 `rego-editor.js` in GraalJS on the 2672 modules and queries of the conformance suite: the browser and the server give
 the same tokens for each text.
 
 The actions are an http4k contract with typed lenses (`server/Debugger.kt` and `server/Lenses.kt`). `GET /openapi.json`
-describes them, and Kondor writes the description. The Datastar client, the script and the stylesheets are next to the
+describes them, and Kondor writes the description. The scripts and the stylesheets are next to the
 Kotlin code that reads them. The task `pageFiles` copies them to the classpath, so the debugger works in any working
 directory and in a jar.
 

@@ -368,10 +368,10 @@ open class DefaultComponents(private val tokens: Tokens = Tokens.DEFAULT) : Debu
                     "added".takeIf { line.added },
                 )
                 div(classes.joinToString(" ")) {
-                    if (line.current) scrollIntoView()
                     if (line.skipped) title = "The rule index skips this rule: its conditions cannot hold."
                     if (line.deleted) title = "Deleted"
                     if (line.added) title = "Added"
+                    if (line.current) scrollIntoView()
                     span(if (line.toggle == null) "number" else "number toggle") {
                         line.toggle?.let { toggle -> title = "Toggle a breakpoint"; on(toggle) }
                         // An added line has no row in the first text.
@@ -424,9 +424,9 @@ open class DefaultComponents(private val tokens: Tokens = Tokens.DEFAULT) : Debu
             id = "trace"
             for (line in trace.lines.asReversed()) {
                 div(if (line.current) "frame current" else "frame") {
-                    if (line.current) scrollIntoView()
                     on(line.select)
                     title = "Show step ${line.step}"
+                    if (line.current) scrollIntoView()
                     span("number") { +line.step.toString() }
                     span("operation op-${line.operation.lowercase()}") { +line.operation }
                     span("text") { style = "--depth: ${maxOf(0, line.depth - 1)}"; +line.text }

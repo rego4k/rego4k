@@ -334,7 +334,8 @@ rego4k.server.signing       `SignedDecisions`: the module with the signed decisi
 [`server/debugger`](server/debugger/README.md): a policy debugger in the browser, alone or on the decision server.
 ```text
 rego4k.debugger             `main`: it starts the debugger with the builtins of OPA and a `RegoCache`
-├── server                  `Debugger`: the actions of the page, with typed lenses, OpenAPI and the Datastar client
+├── server                  `Debugger`: the actions of the page, with typed lenses and OpenAPI
+├── scripts                 `Script`: the Datastar client with Rocket, and the web components of the pages
 ├── pages                   `Pages`: the page from the signals and a replay, as models of its parts
 ├── components              `DebuggerComponents` and `DefaultComponents`: the HTML of each part, and the `PageFrame` around them
 ├── colours                 `Colours`: the tokens and the parse errors of the Rego and the JSON in the editors

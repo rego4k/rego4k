@@ -36,11 +36,11 @@ import rego4k.debugger.pages.Pages
 import rego4k.debugger.pages.views
 import rego4k.debugger.replays.Breakpoint
 import rego4k.debugger.signals.EditorLimits
+import rego4k.debugger.scripts.Script
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.writeSignals
 import rego4k.debugger.tools.DebuggerTool
 import rego4k.debugger.tools.opa.OPA_TOOLS
-import rego4k.optins.Rego4kVolatile
 
 /**
  * The HTTP server of the debugger: the page, the Datastar client, and the actions of the page. The server keeps no
@@ -67,7 +67,7 @@ import rego4k.optins.Rego4kVolatile
  *   the focused example input, and add an empty one if it has none.
  * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/breakpoints/{row}` and
  *   `POST /api/breakpoints/remove/{index}`: the other actions of the page (see [Action]).
- * - `GET /rego-editor.js`: the web component of the editors (see `textEditor`).
+ * - `GET /rego-editor.js` and `GET /scroll-into-view.js`: the web components of the page (see [Script]).
  * - `POST /api/save`: write the files that the user changed to the [catalog], if it is a `WritableCatalog`.
  * - `POST /api/texts/{field}`: the parse errors of the text of an editor, after a change of the text. The response
  *   patches only the errors, and not the signals, so that it cannot change the text of the editor.
@@ -188,8 +188,7 @@ class Debugger(
                     ?: Response(NOT_FOUND).body("the catalog has no bundle $name")
             }
         },
-        "/datastar.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(DATASTAR) },
-        "/rego-editor.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(REGO_EDITOR_SCRIPT) },
+        *Script.entries.map { it.route }.toTypedArray(),
         actions,
     )
 
@@ -252,13 +251,3 @@ class Debugger(
 
 /** The JSON of the OpenAPI description. */
 private val KONDOR = KondorJson()
-
-/**
- * The Datastar client with Rocket, its web components: `datastar.js`, next to this file. The build copies it to the classes (see `build.gradle.kts`),
- * so that the debugger works in any working directory, also in the jar of an application. Another page of the
- * components serves it too, for example the tree shaking page of `rego4k-server-shaking`.
- */
-@Rego4kVolatile val DATASTAR = Debugger::class.java.getResource("datastar.js")!!.readText()
-
-/** The web component of the editors: `components/rego-editor.js`, from the classes as [DATASTAR]. */
-private val REGO_EDITOR_SCRIPT = DefaultComponents::class.java.getResource("rego-editor.js")!!.readText()

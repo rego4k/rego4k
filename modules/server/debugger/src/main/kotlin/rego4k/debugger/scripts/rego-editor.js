@@ -1,5 +1,5 @@
 // The Rocket web component <rego-editor>: an editor of Rego, JSON or text, with the colours of its tokens (see
-// Editors.kt). The server writes its children: an element `.colours` with a `pre` of the coloured text, and a `textarea`
+// components/Editors.kt). The server writes its children: an element `.colours` with a `pre` of the coloured text, and a `textarea`
 // with transparent text over it. At each key, the component writes the `pre` again with the tokens of the text, and it
 // scrolls the `pre` with the `textarea`.
 //

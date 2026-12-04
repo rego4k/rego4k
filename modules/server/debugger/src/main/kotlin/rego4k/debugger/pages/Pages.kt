@@ -18,6 +18,7 @@ import rego4k.debugger.models.Field
 import rego4k.debugger.models.PageModel
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.writeSignals
+import rego4k.debugger.scripts.Script
 import rego4k.optins.Rego4kVolatile
 import rego4k.debugger.tools.DebuggerTool
 
@@ -44,8 +45,7 @@ import rego4k.debugger.tools.DebuggerTool
         val elements = PageElements(
             title = "Debugger",
             head = {
-                script(type = "module", src = "datastar.js") {}
-                script(type = "module", src = "rego-editor.js") {}
+                for (script in Script.entries) script(type = "module", src = script.fileName) {}
                 with(components) { styles() }
             },
             content = {

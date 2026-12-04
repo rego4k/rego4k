@@ -121,6 +121,27 @@ class BrowserTest {
     }
 
     @Test
+    fun `the web component scroll-into-view scrolls the box around its parent, and the current line of the trace is in view`() {
+        browser.eval(
+            """
+            const box = document.createElement('div');
+            box.id = 'scroll-box';
+            box.style.cssText = 'height: 100px; overflow-y: auto';
+            box.innerHTML = Array.from({length: 100}, (_, i) => '<div style="height: 20px">' + i + (i === 80 ? '<scroll-into-view hidden></scroll-into-view>' : '') + '</div>').join('');
+            document.body.append(box);
+            """,
+        )
+        browser.waitUntil("document.getElementById('scroll-box').scrollTop > 1400")
+        assertTrue(browser.text("document.querySelector('#scroll-box scroll-into-view').hasAttribute('data-rocket-host')").toBoolean())
+        key("Enter", ctrl = true)
+        repeat(30) { key("F11") }
+        browser.waitUntil(
+            "(() => { const line = document.querySelector('#trace .current'), box = document.getElementById('trace').getBoundingClientRect(), r = line.getBoundingClientRect(); " +
+                "return line.querySelector('scroll-into-view') && r.top >= box.top - 1 && r.bottom <= box.bottom + 1 })()",
+        )
+    }
+
+    @Test
     fun `the page below a path sends its actions to the paths below the path`() {
         load("/debugger/")
         assertTrue(browser.text("[...document.scripts].map((s) => s.src).join(' ')").contains("/debugger/rego-editor.js"))

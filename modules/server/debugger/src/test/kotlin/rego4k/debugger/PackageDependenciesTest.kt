@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test
  * trace), `replays` (the replay of a query to a step), `signals` (the state of the page), `catalogs` (the bundles of
  * the application) and `inputs` (the example inputs of the files), `models` (the typed models of
  * the parts of the page), `tools` (the tools on the files of the page), `colours` (the tokens and the errors of the editors), `components` (the HTML of the parts),
+ * `scripts` (the Datastar client and the web components that the page loads),
  * `pages` (the page from the signals and a replay),
  * `server` (the actions), and the `main` function.
  */
@@ -65,7 +66,8 @@ class PackageDependenciesTest {
         layer("colours", "models")
         layer("tools", "signals", "replays", "models")
         layer("components", "models")
-        layer("pages", "recordings", "replays", "signals", "catalogs", "inputs", "models", "tools", "colours", "components")
-        layer("server", "recordings", "replays", "signals", "catalogs", "inputs", "models", "tools", "colours", "components", "pages")
+        layer("scripts")
+        layer("pages", "recordings", "replays", "signals", "catalogs", "inputs", "models", "tools", "colours", "components", "scripts")
+        layer("server", "recordings", "replays", "signals", "catalogs", "inputs", "models", "tools", "colours", "components", "scripts", "pages")
     }
 }

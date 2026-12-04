@@ -26,6 +26,7 @@ import kotlinx.html.title
 import kotlinx.html.unsafe
 import rego4k.debugger.components.PageFrame
 import rego4k.debugger.components.sourceStyles
+import rego4k.debugger.scripts.Script
 import rego4k.demo.files.DemoFiles
 import rego4k.demo.themes.themeChoice
 import rego4k.demo.themes.themeScript
@@ -59,8 +60,7 @@ internal fun document(title: String, classes: String, docs: List<DocsLink>, inde
     lang = "en"
     demoHead(title, indexed) {
         sourceStyles(DEMO_TOKENS)
-        script(type = "module", src = "/debugger/datastar.js") {}
-        script(type = "module", src = "/debugger/rego-editor.js") {}
+        for (script in Script.entries) script(type = "module", src = "/debugger/${script.fileName}") {}
     }
     body(classes = classes) {
         navigation()

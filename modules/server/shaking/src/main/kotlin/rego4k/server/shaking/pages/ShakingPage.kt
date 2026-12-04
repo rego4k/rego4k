@@ -32,7 +32,7 @@ import rego4k.debugger.components.DefaultComponents
 import rego4k.debugger.components.PageElements
 import rego4k.debugger.components.PageFrame
 import rego4k.debugger.components.sourceStyles
-import rego4k.debugger.server.DATASTAR
+import rego4k.debugger.scripts.Script
 import rego4k.server.bundles.HostedBundles
 import rego4k.server.styles.Tokens
 import rego4k.signing.verifier.bundles.BundleName
@@ -49,7 +49,7 @@ import rego4k.signing.verifier.bundles.BundleName
  *   `view` is `dry-run` (the default) or `shaken`. Without a bundle, the page shows the [firstBundle]. Without an
  *   entrypoint, it shows the dry run of the default entrypoint (see `ShakingModel.defaultEntrypoint`). If the server has
  *   no such bundle, the response is 404.
- * - `GET /datastar.js` is the Datastar client.
+ * - `GET /datastar.js` is the Datastar client, and `GET /scroll-into-view.js` a web component of the code view (see `Script`).
  * - `POST /api/shake`: the dry run of the bundle and the entrypoints of the signals, with the first file.
  * - `POST /api/bundle`: show the bundle of the signals, with its default entrypoint.
  * - `POST /api/files/{index}`: show the file with the index.
@@ -76,7 +76,8 @@ class ShakingPage(
                 ShakingModel.of(state, bundles)?.let { Response(OK).header("Content-Type", "text/html; charset=utf-8").body(document(it)) }
                     ?: notFound(state)
             },
-            "/datastar.js" bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(DATASTAR) },
+            Script.DATASTAR.route,
+            Script.SCROLL_INTO_VIEW.route,
             "/$SHAKE" bind POST to { request -> act(signals(request).copy(file = 0)) },
             "/$BUNDLE" bind POST to { request -> act(signals(request).copy(entrypoints = "", file = 0)) },
             "/$FILES/{index}" bind POST to { request ->
@@ -97,7 +98,8 @@ class ShakingPage(
         val elements = PageElements(
             title = "Tree shaking",
             head = {
-                script(type = "module", src = "datastar.js") {}
+                script(type = "module", src = Script.DATASTAR.fileName) {}
+                script(type = "module", src = Script.SCROLL_INTO_VIEW.fileName) {}
                 sourceStyles(tokens)
                 style { unsafe { +STYLES } }
             },

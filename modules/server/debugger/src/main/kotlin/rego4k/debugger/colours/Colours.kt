@@ -16,7 +16,7 @@ import rego4k.optins.Rego4kVolatile
 /**
  * The coloured texts of the editors. The tokens come from the scanner of rego4k (`RegoTokens`) for Rego, and from
  * [jsonTokens] for JSON. The server colours the text of the first page and of a replay. At each key, the browser colours
- * the text with a port of the same scanners (`components/rego-editor.js`). The parse errors come from the parser of [rego], with OPA's messages, and mark the token at
+ * the text with a port of the same scanners (`scripts/rego-editor.js`). The parse errors come from the parser of [rego], with OPA's messages, and mark the token at
  * their position.
  */
 @Rego4kVolatile class Colours(private val rego: Rego) {
