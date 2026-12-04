@@ -146,7 +146,7 @@ private suspend fun Evaluation.evalCheck(kind: ExprKind, ctx: Ctx, env: Env, k: 
 
 /**
  * Evaluates an expression that is one term:
- * - `a = b` and `a := b` unify the two sides. See [unify].
+ * - `a = b` and `a := b` unify the two sides. See [unifyOperands].
  * - A call with one more arg than the arity of the function gives the result to that arg. See [evalCall].
  * - Any other term succeeds for each value that is not `false`.
  *
@@ -162,7 +162,7 @@ private suspend fun Evaluation.evalCheck(kind: ExprKind, ctx: Ctx, env: Env, k: 
         when (t.opName) {
             "eq", "assign" -> {
                 unifying(t.args[0], t.args[1], env)
-                return unify(t.args[0], t.args[1], ctx, env, k)
+                return unifyOperands(t.args[0], t.args[1], ctx, env, k)
             }
         }
         val arity = arityOf(t.opName)

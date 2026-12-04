@@ -5,6 +5,9 @@ import rego4k.ast.terms.*
 import rego4k.errors.RegoException
 import rego4k.values.*
 import rego4k.ast.traversals.terms
+import rego4k.ast.traversals.compareTerms
+import rego4k.trampolines.checkpoint
+import java.util.IdentityHashMap
 import rego4k.evaluator.contexts.Ctx
 import rego4k.evaluator.contexts.Env
 import rego4k.evaluator.analysis.canEval
@@ -12,6 +15,81 @@ import rego4k.evaluator.analysis.evaluatesInLoop
 import rego4k.optins.Rego4kVolatile
 
 // Unification of terms with terms and with values: `=`, `:=`, function args, and patterns in refs and `some ... in`.
+
+/**
+ * Unifies the operands [a] and [b] of `=` or `:=`, and calls [k] for each way that they become equal.
+ *
+ * OPA moves each ref and each comprehension in an array, set or object operand into an expression of its own before
+ * the unification (`rewriteDynamics`, see [rego4k.compiler.checks.safevars.DynamicTerms]). Thus OPA evaluates them
+ * even when the unification fails before it gets to them, and their errors occur. The evaluator evaluates these terms
+ * first, in the order of OPA, and then unifies the operands with their values in place of the terms. See [unify].
+ *
+ * ```rego
+ * 1 = [data.p.r]   # Evaluate data.p.r first. If data.p.r has a conflict, the error occurs.
+ * ```
+ */
+@Rego4kVolatile suspend fun Evaluation.unifyOperands(a: Term, b: Term, ctx: Ctx, env: Env, k: Continuation): Boolean {
+    val dynamic = ArrayList<Term>()
+    dynamicTerms(a, dynamic)
+    dynamicTerms(b, dynamic)
+    if (dynamic.isEmpty()) return unify(a, b, ctx, env, k)
+    val values = IdentityHashMap<Term, Value>()
+    return evalDynamicTerms(dynamic, 0, values, ctx, env) { unify(replaced(a, values), replaced(b, values), ctx, env, k) }
+}
+
+/**
+ * Adds to [found] each ref, comprehension, `input` and `data` in the array, set or object [t], in the order of OPA
+ * (`rewriteDynamicsOne`): the items of a set and the entries of an object in the order of their terms.
+ */
+private suspend fun dynamicTerms(t: Term, found: MutableList<Term>) {
+    checkpoint()
+    when (t) {
+        is ArrayTerm -> for (item in t.items) dynamicTerm(item, found)
+        is SetTerm -> for (item in t.items.sortedWith(::compareTerms)) dynamicTerm(item, found)
+        is ObjectTerm -> for ((key, value) in t.entries.sortedWith { x, y -> compareTerms(x.first, y.first) }) {
+            dynamicTerm(key, found)
+            dynamicTerm(value, found)
+        }
+        else -> {}
+    }
+}
+
+/** Adds the item [t] of a composite to [found] if OPA moves it, or the terms in it that OPA moves. See [dynamicTerms]. */
+private suspend fun dynamicTerm(t: Term, found: MutableList<Term>) {
+    when (t) {
+        is Ref, is ArrayCompr, is SetCompr, is ObjectCompr -> found += t
+        is Var -> if (t.name == "input" || t.name == "data") found += t
+        else -> dynamicTerms(t, found)
+    }
+}
+
+/**
+ * Evaluates each term of [dynamic] from index [i], with the values of the earlier terms in [values], and calls [k]
+ * for each combination of values. A term that cannot be evaluated yet stays in its place.
+ */
+private suspend fun Evaluation.evalDynamicTerms(
+    dynamic: List<Term>, i: Int, values: IdentityHashMap<Term, Value>, ctx: Ctx, env: Env, k: Continuation,
+): Boolean {
+    if (i == dynamic.size) return k()
+    val t = dynamic[i]
+    if (!canEval(t, env)) return evalDynamicTerms(dynamic, i + 1, values, ctx, env, k)
+    return evalTerm(t, ctx, env) { v ->
+        values[t] = v
+        evalDynamicTerms(dynamic, i + 1, values, ctx, env, k).also { values.remove(t) }
+    }
+}
+
+/** [t] with each term in [values] replaced by its value. */
+private suspend fun replaced(t: Term, values: IdentityHashMap<Term, Value>): Term {
+    checkpoint()
+    values[t]?.let { return Scalar(it, t.location) }
+    return when (t) {
+        is ArrayTerm -> ArrayTerm(t.items.map { replaced(it, values) }, t.location)
+        is SetTerm -> SetTerm(t.items.map { replaced(it, values) }, t.location)
+        is ObjectTerm -> ObjectTerm(t.entries.map { (key, value) -> replaced(key, values) to replaced(value, values) }, t.location)
+        else -> t
+    }
+}
 
 /**
  * Unifies the terms [a] and [b], and calls [k] for each way that they become equal.

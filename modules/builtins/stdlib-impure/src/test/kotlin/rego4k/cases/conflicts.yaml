@@ -349,3 +349,40 @@ cases:
   strict_error: true
   want_error_code: eval_conflict_error
   want_error: "rule data.p.r.a produced conflicting values:\n  true at test-0.rego:3\n  false at test-0.rego:5"
+# OPA moves each ref in an array, set or object operand of `=` into an expression before the unification
+# (`rewriteDynamics`). Thus it evaluates the ref even when the unification fails before it gets to the ref.
+- note: "conflicts/a ref in an array operand of a unification that fails"
+  modules:
+    - |
+      package p
+
+      r := "a"
+
+      r := "b"
+  data: {"n": 1}
+  query: "data.n = [data.p.r]"
+  want_error_code: eval_conflict_error
+  want_error: "rule data.p.r produced conflicting values:\n  \"a\" at test-0.rego:3\n  \"b\" at test-0.rego:5"
+- note: "conflicts/a ref in an object operand of a unification that fails"
+  modules:
+    - |
+      package p
+
+      r := "a"
+
+      r := "b"
+  data: {"n": 1}
+  query: "data.n = {\"k\": data.p.r}"
+  want_error_code: eval_conflict_error
+  want_error: "rule data.p.r produced conflicting values:\n  \"a\" at test-0.rego:3\n  \"b\" at test-0.rego:5"
+- note: "conflicts/a ref after an item that does not unify"
+  modules:
+    - |
+      package p
+
+      r := "a"
+
+      r := "b"
+  query: "[1, data.p.r] = [2, x]"
+  want_error_code: eval_conflict_error
+  want_error: "rule data.p.r produced conflicting values:\n  \"a\" at test-0.rego:3\n  \"b\" at test-0.rego:5"
