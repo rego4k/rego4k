@@ -13,7 +13,12 @@ import rego4k.optins.Rego4kVolatile
  */
 @Rego4kVolatile fun parseError(e: MarkedYamlEngineException): BuiltinException {
     val problem = e.problem ?: ""
+    val contextMark = e.contextMark.getOrNull()
     val libyamlProblem = when {
+        // libyaml has two messages for a directive name, and snakeyaml has one.
+        e.context == "while scanning a directive" && problem.startsWith("expected alphabetic or numeric character") ->
+            if (e.problemMark.getOrNull()?.index == contextMark?.index?.plus(1)) "could not find expected directive name"
+            else "found unexpected non-alphabetical character"
         problem.startsWith("expected <block end>") ->
             if (e.context?.contains("collection") == true) "did not find expected '-' indicator" else "did not find expected key"
         else -> LIBYAML_PROBLEMS.entries.firstOrNull { problem.startsWith(it.key) }?.value ?: problem

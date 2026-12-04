@@ -247,6 +247,26 @@ cases:
   strict_error: true
   want_error_code: eval_builtin_error
   want_error: "yaml.unmarshal: yaml: line 3: found a tab character where an indentation space is expected"
+- note: "yaml.unmarshal/a directive name with a character that is not alphanumeric"
+  query: "x := yaml.unmarshal(\"%C7%85=1.0\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: found unexpected non-alphabetical character"
+- note: "yaml.unmarshal/a directive without a name"
+  query: "x := yaml.unmarshal(\"% a\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: could not find expected directive name"
+- note: "yaml.unmarshal/a directive without a name before another character"
+  query: "x := yaml.unmarshal(\"%=a\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: could not find expected directive name"
+- note: "yaml.unmarshal/fmt writes a nil key first, then the keys of each type in a fixed order"
+  query: "x := yaml.unmarshal(\"? {a: 1, b: 1, 2: 1, 1: 1, 1.5: 1, .nan: 1, true: 1, false: 1, ~: 1, 18446744073709551615: 1}\\n: x\")"
+  strict_error: true
+  want_error_code: eval_builtin_error
+  want_error: "yaml.unmarshal: yaml: invalid map key: map[interface {}]interface {}{interface {}(nil):1, \"a\":1, \"b\":1, 0xffffffffffffffff:1, 1:1, 2:1, NaN:1, 1.5:1, false:1, true:1}"
 - note: "yaml.unmarshal/a surrogate escape is an error"
   query: "x := yaml.unmarshal(\"a: \\\"\\\\uD800\\\"\")"
   strict_error: true

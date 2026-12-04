@@ -15,9 +15,39 @@ fun goSyntax(value: GoValue, nested: Boolean = false): String = when (value) {
     is GoValue.Str -> goQuote(value.value)
     is GoValue.Time -> goQuote(value.rfc3339Nano)
     is GoValue.Slice -> value.typeName + value.items.joinToString(", ", "{", "}") { goSyntax(it, nested = true) }
-    is GoValue.Map -> value.typeName + value.entries.entries.sortedBy { goSyntax(it.key) }
+    is GoValue.Map -> value.typeName + value.entries.entries.sortedWith { a, b -> compareKeys(a.key, b.key) }
         .joinToString(", ", "{", "}") { goSyntax(it.key, nested = true) + ":" + goSyntax(it.value, nested = true) }
 }
+
+/**
+ * The order in which `fmt` writes the keys of a map (Go's `internal/fmtsort`). A nil key comes first. Then the keys
+ * come in groups by type, in the order of the addresses of the types in the OPA binary: string, uint64, int, float64,
+ * bool and time.Time. In a group, the keys come in the order of their values, and NaN comes first.
+ */
+private fun compareKeys(a: GoValue, b: GoValue): Int {
+    val byType = TYPE_ORDER.indexOf(a::class).compareTo(TYPE_ORDER.indexOf(b::class))
+    if (byType != 0) return byType
+    return when (a) {
+        is GoValue.Str -> java.util.Arrays.compareUnsigned(a.value.toByteArray(), (b as GoValue.Str).value.toByteArray())
+        is GoValue.Uint -> a.value.compareTo((b as GoValue.Uint).value)
+        is GoValue.Int -> a.value.compareTo((b as GoValue.Int).value)
+        is GoValue.Float -> {
+            val y = (b as GoValue.Float).value
+            when {
+                a.value.isNaN() -> if (y.isNaN()) 0 else -1
+                y.isNaN() -> 1
+                else -> a.value.compareTo(y)
+            }
+        }
+        is GoValue.Bool -> a.value.compareTo((b as GoValue.Bool).value)
+        is GoValue.Time -> a.rfc3339Nano.compareTo((b as GoValue.Time).rfc3339Nano)
+        else -> 0
+    }
+}
+
+private val TYPE_ORDER = listOf(
+    GoValue.Nil::class, GoValue.Str::class, GoValue.Uint::class, GoValue.Int::class, GoValue.Float::class, GoValue.Bool::class, GoValue.Time::class,
+)
 
 /** Go's `strconv.Quote`: a double-quoted string, with escapes for the characters that Go does not print. */
 @OptIn(Rego4kVolatile::class)
