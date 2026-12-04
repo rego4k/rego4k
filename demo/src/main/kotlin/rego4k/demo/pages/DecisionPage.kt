@@ -20,6 +20,7 @@ import kotlinx.html.p
 import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.summary
+import kotlinx.html.textArea
 import kotlinx.html.title
 import kotlinx.html.ul
 import kotlinx.html.li
@@ -44,11 +45,12 @@ import rego4k.optins.Rego4kVolatile
  * The page of the decisions of the [policy] with the [input] of the [example], or of no example, and a choice of the
  * [bundles]. The element `main`
  * holds the signal `input`, around the element `decisions` that the actions patch, the signal `envelope` of the signed
- * decision, and the switch `pure`.
+ * decision, the signal `signedInput` of the field of the signed input, and the switch `pure`. If the decision server
+ * accepts a [signedInput], the page has the field.
  */
-internal fun decisionPage(policy: DemoPolicy, bundles: List<String>, example: SourceFile?, input: EditorText): String = document("Decisions: ${policy.metadata.title}", "window decisions", listOf(DocsLinks.DECISIONS), indexed = false) {
-    attributes["data-signals"] = inputSignal(input.text).removeSuffix("}") + "," + envelopeSignal("").removePrefix("{").removeSuffix("}") + ""","$PURE": false}"""
-    decisions(policy, bundles, example, input, emptyList(), null)
+internal fun decisionPage(policy: DemoPolicy, bundles: List<String>, example: SourceFile?, input: EditorText, signedInput: Boolean): String = document("Decisions: ${policy.metadata.title}", "window decisions", listOf(DocsLinks.DECISIONS), indexed = false) {
+    attributes["data-signals"] = inputSignal(input.text).removeSuffix("}") + "," + envelopeSignal("").removePrefix("{").removeSuffix("}") + ""","$SIGNED_INPUT": "","$PURE": false}"""
+    decisions(policy, bundles, example, input, emptyList(), null, signedInput)
 }
 
 /**
@@ -58,11 +60,12 @@ internal fun decisionPage(policy: DemoPolicy, bundles: List<String>, example: So
  *   that opens the debugger with the input. If the bundle is writable, a form saves the input as a new example, with
  *   the [status] of the last save;
  * - the description of the chosen [example] (see [exampleDescription]), the [input] in the JSON editor of the
- *   debugger, and the button that asks for the decision;
+ *   debugger, the field of the signed input if the server accepts a [signedInput] (see [signedInputField]), and the
+ *   button that asks for the decision;
  * - the [calls] of the decision (see [decision]).
  */
 @OptIn(Rego4kVolatile::class)
-internal fun FlowContent.decisions(policy: DemoPolicy, bundles: List<String>, example: SourceFile?, input: EditorText, calls: List<Decisions.Call>, status: String?) {
+internal fun FlowContent.decisions(policy: DemoPolicy, bundles: List<String>, example: SourceFile?, input: EditorText, calls: List<Decisions.Call>, status: String?, signedInput: Boolean) {
     div("ide") {
         id = "decisions"
         nav("explorer") {
@@ -84,6 +87,7 @@ internal fun FlowContent.decisions(policy: DemoPolicy, bundles: List<String>, ex
             example?.let { exampleDescription(policy, it) }
             h2 { +"Input (JSON)" }
             textEditor(COMPONENTS, input)
+            if (signedInput) signedInputField()
             p("actions") {
                 button(classes = "decide") {
                     id = "decide"
@@ -117,6 +121,26 @@ private fun FlowContent.exampleDescription(policy: DemoPolicy, example: SourceFi
         id = "example-description"
         h2 { +"Example: ${example.exampleName}" }
         policy.description(example)?.let { markdown -> div("markdown") { unsafe { +descriptionHtml(markdown) } } }
+    }
+}
+
+/**
+ * The field of the signed input, in the signal [SIGNED_INPUT]: the DSSE envelope with which an upstream signed the
+ * input, for example the output of `rego4k sign-input`. The page sends it with the input to the signed decisions, and
+ * the signed decision holds it. If the field is empty, the server signs a decision with no signed input.
+ */
+private fun FlowContent.signedInputField() {
+    h2 {
+        label {
+            htmlFor = "signed-input"
+            +"Signed input (DSSE envelope, optional)"
+        }
+    }
+    textArea(classes = "signed-input") {
+        id = "signed-input"
+        rows = "4"
+        placeholder = "The envelope of rego4k sign-input, for the input above and the entrypoint of the decision"
+        attributes["data-bind"] = SIGNED_INPUT
     }
 }
 

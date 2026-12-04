@@ -8,12 +8,14 @@ import rego4k.demo.filters.ClientAddress
 import rego4k.demo.limits.DemoLimits
 import rego4k.demo.directories.DirectoryException
 import rego4k.demo.watches.DirectoryWatch
+import rego4k.server.signing.inputs.SignedInputs
 import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 import kotlin.system.exitProcess
 
 /**
- * Starts the [Demo] and prints its URL. The arguments are `[<dir>] [--port <port>] [--host <host>]` (see [Options]).
+ * Starts the [Demo] and prints its URL. The arguments are `[<dir>] [--port <port>] [--host <host>]` and the keys of the
+ * upstreams (see [Options]). With keys, the signed decisions accept a signed input, and do not require one.
  *
  * Without a directory, the demo shows its built-in bundles from the directory of `rego4k.demo.files.DemoFiles`. By
  * default, that is a path in the directory of the module, where `./gradlew :demo:run` and `just demo` start the demo.
@@ -31,7 +33,7 @@ fun main(args: Array<String>) {
     // Heroku sets DYNO. Behind its router, the address of a client is the last address of X-Forwarded-For.
     val clients = if (System.getenv("DYNO") != null) ClientAddress.HEROKU else ClientAddress.SOCKET
     val demo = try {
-        Demo(directory, limits = DemoLimits.filter(clients))
+        Demo(directory, limits = DemoLimits.filter(clients), signedInputs = options.upstreams?.let { SignedInputs(it, required = false) })
     } catch (e: DirectoryException) {
         exit(e.message)
     }

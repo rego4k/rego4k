@@ -86,6 +86,7 @@ class PolicyPages(
     private val catalog: DemoCatalog,
     private val bundles: HostedBundles,
     server: HttpHandler,
+    private val signedInput: Boolean = false,
     private val pure: PureDecisions = PureDecisions(),
 ) {
     private val calls = Decisions(server)
@@ -126,7 +127,7 @@ class PolicyPages(
         "/policies/{name}/decisions" bind GET to { request ->
             val policy = policy(request.path("name")!!)
             val example = request.query("example")?.let { policy?.example(it) } ?: policy?.examples?.firstOrNull()
-            if (policy == null) notFound else html(decisionPage(policy, names(), example, input(example?.text ?: "{}")))
+            if (policy == null) notFound else html(decisionPage(policy, names(), example, input(example?.text ?: "{}"), signedInput))
         },
         "/policies/{name}/decisions" bind POST to { request ->
             val policy = policy(request.path("name")!!)
@@ -135,7 +136,7 @@ class PolicyPages(
                 policy == null -> notFound
                 input.errors.isNotEmpty() -> patch(envelopeSignal("")) { decision(policy, input, emptyList(), null) }
                 else -> {
-                    val calls = calls.of(policy, input.text)
+                    val calls = calls.of(policy, input.text, if (signedInput) optionalSignal(request, SIGNED_INPUT) else "")
                     val signed = calls.firstOrNull { it.id == Decisions.SIGNED && it.response.status == OK }
                     val pure = if (flag(request, PURE)) pureDecision(policy, input.text) else null
                     patch(envelopeSignal(signed?.response?.bodyString().orEmpty())) { decision(policy, input, calls, pure) }
@@ -169,13 +170,13 @@ class PolicyPages(
                 }
             }
             val policy = policy(name)
-            if (policy == null) notFound else patch { decisions(policy, names(), policy.example(example), input, emptyList(), status) }
+            if (policy == null) notFound else patch { decisions(policy, names(), policy.example(example), input, emptyList(), status, signedInput) }
         },
         "/policies/{name}/decisions/examples/{example}" bind POST to { request ->
             val policy = policy(request.path("name")!!)
             val example = policy?.example(request.path("example")!!)
             if (policy == null || example == null) notFound
-            else patch(inputSignal(example.text)) { decisions(policy, names(), example, input(example.text), emptyList(), null) }
+            else patch(inputSignal(example.text)) { decisions(policy, names(), example, input(example.text), emptyList(), null, signedInput) }
         },
         "/policies/{name}/${Action.text(Field.INPUT).path}" bind POST to { request -> patch { errors(COMPONENTS, input(signal(request, Field.INPUT.signal))) } },
     ))
@@ -259,6 +260,11 @@ private fun signal(request: Request, name: String): String = Body.string(Content
     ((JsonReader.parse(json) as? Obj)?.get(name) as? Str)?.value ?: throw IllegalArgumentException("the signals have no $name")
 }.toLens()(request)
 
+/** The text of the signal [name] in the body of the Datastar action [request], or "" if the body has no such text. */
+private fun optionalSignal(request: Request, name: String): String = Body.string(ContentType.APPLICATION_JSON, "The Datastar signals of the page").map { json ->
+    ((JsonReader.parse(json) as? Obj)?.get(name) as? Str)?.value.orEmpty()
+}.toLens()(request)
+
 /**
  * The boolean signal [name] in the body of the Datastar action [request], or false if the body has no such boolean. A
  * body that is not JSON makes the lens fail, and the response has the status 400.
@@ -278,6 +284,9 @@ internal fun envelopeSignal(envelope: String): String = JsonWriter.write(Obj.of(
 
 /** The signal of the switch that also evaluates the decision with only the pure and the provided builtins. */
 internal const val PURE = "pure"
+
+/** The signal of the signed input of an upstream on the page of the decisions: a DSSE envelope, or "" for none. */
+internal const val SIGNED_INPUT = "signedInput"
 
 /** The signal of the DSSE envelope of the last signed decision on the page of the decisions, or "" if there is none. */
 internal const val ENVELOPE = "envelope"

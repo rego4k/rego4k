@@ -33,10 +33,17 @@ import java.util.Base64
  * the signed decisions. The pages call the [server] in the same process, as a client calls it over HTTP.
  */
 internal class Decisions(private val server: HttpHandler) {
-    /** The calls of the decision of the [policy] with the JSON text [input] as the input. An empty text is no input. */
-    fun of(policy: DemoPolicy, input: String): List<Call> {
-        val body = if (input.isBlank()) "{}" else """{"input": $input}"""
-        return listOf(call("result", "The decision", policy.dataPath, body), call(SIGNED, "The signed decision", policy.signedPath, body))
+    /**
+     * The calls of the decision of the [policy] with the JSON text [input] as the input. An empty text is no input. The
+     * call of the signed decision also sends the JSON text [signedInput] as `signedInput`, unless it is empty.
+     */
+    fun of(policy: DemoPolicy, input: String, signedInput: String): List<Call> {
+        val members = listOfNotNull(input.takeIf { it.isNotBlank() }?.let { """"input": $it""" })
+        val signedMembers = members + listOfNotNull(signedInput.takeIf { it.isNotBlank() }?.let { """"signedInput": $it""" })
+        return listOf(
+            call("result", "The decision", policy.dataPath, members.joinToString(", ", "{", "}")),
+            call(SIGNED, "The signed decision", policy.signedPath, signedMembers.joinToString(", ", "{", "}")),
+        )
     }
 
     private fun call(id: String, title: String, path: String, body: String): Call {

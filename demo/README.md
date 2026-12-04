@@ -20,7 +20,8 @@ just demo policies 9000            # the same, on another port
 ./gradlew :demo:run --args="$PWD/policies --port 9000 --host 0.0.0.0"
 ```
 
-The arguments of `main` are `[<dir>] [--port <port>] [--host <host>]` (`Options`). `just demo` makes the path of the
+The arguments of `main` are `[<dir>] [--port <port>] [--host <host>]` and the keys of upstreams (`Options`, see
+[Signed input from an upstream](#signed-input-from-an-upstream)). `just demo` makes the path of the
 directory absolute, because Gradle runs the demo in the directory of the module. Give `./gradlew` an absolute path.
 
 Open http://localhost:8181. Click **RBAC for an HTTP API**, then the example `carol-deletes-a-user`, then **Ask the
@@ -45,6 +46,29 @@ cosign verify-blob-attestation --key demo.pub --signature decision.json \
 ```
 
 The page keeps the envelope in the Datastar signal `envelope`, so the server keeps no state.
+
+### Signed input from an upstream
+
+An upstream system can sign the input that it sends, and the signed decision then holds the signed input (see "Signed
+input from an upstream" in the [README of `rego4k-server-signing`](../modules/server/signing/README.md)). Give the
+demo the public keys of the upstreams, with the flags of `rego4k run --server`:
+
+```sh
+./gradlew :demo:run --args="--upstream-key billing=$PWD/billing.pub --upstream-algorithm ES256"
+```
+
+- `--upstream-key <key id>=<PEM file>` is a key of an upstream. The flag can occur more than one time.
+- `--upstream-algorithm <algorithm>` is the algorithm of the keys, for example `ES256`.
+- Without the flags, the environment variables `UPSTREAM_KEYS` (the values of `--upstream-key`, separated by spaces)
+  and `UPSTREAM_ALGORITHM` give the keys. On Heroku, set them with `heroku config:set`, as a config var. The files of
+  the keys must be in the image.
+
+With keys, the page of the decisions has the field **Signed input**. Paste the envelope of the upstream into it, for
+example the output of `rego4k sign-input httpapi/authz/decision -i input.json --signing-key billing.key
+--signing-algorithm ES256 --signing-key-id billing`, and click **Decide**. The signed decision then holds the signed
+input. The signed input is optional: with an empty field, the server signs a decision with no signed input. Thus the
+examples still work. If the envelope is not valid, the signed decision gives 400 with the reason. Without keys, the
+page has no field, and the server ignores a signed input.
 
 Turn on **Only pure builtins**, and click **Decide** again. The page also evaluates the decision with
 `Rego(..., pure = true)` (`PureDecisions`): an engine with only the pure and the provided builtins. For the policy
@@ -324,7 +348,7 @@ client of the debugger (`/debugger/datastar.js`):
 | `POST /policies/{name}/files/{path}` | Datastar: show the file with the path in the code view. The response replaces the element `files`. |
 | `GET /decisions?bundle={name}&example={example}` | A redirect to the page of the decisions of the bundle and the example. Without parameters, it opens the first bundle with its first example. The link **Decisions** of the navigation and the list **Bundle** of the page of the decisions open it. |
 | `GET /policies/{name}/decisions?example={example}` | The page of the decisions, with the input of the example. The link **Ask the decision server** opens it. |
-| `POST /policies/{name}/decisions` | Datastar: the decision and the signed decision of the input in the signals, from the decision server. If the input is not JSON, the page shows the error and does not call the server. |
+| `POST /policies/{name}/decisions` | Datastar: the decision and the signed decision of the input in the signals, from the decision server. With the keys of upstreams, the signed decision also gets the signed input in the signal `signedInput`. If the input is not JSON, the page shows the error and does not call the server. |
 | `POST /policies/{name}/decisions/examples` | Datastar: save the input as the new example with the name in the signal `newExample`. The response replaces the element `decisions`. |
 | `POST /policies/{name}/decisions/examples/{example}` | Datastar: copy the example into the signal `input`. |
 | `POST /policies/{name}/api/texts/input` | Datastar: the errors of the input after a change, for the editor of the debugger (`textEditor`). |
@@ -383,7 +407,9 @@ saves, a file that another editor changed before the save, a `bundle.tar.gz` tha
 that is not safe, and an input that the page of the decisions saves as an example. `DemoCatalogTest` tests where a
 save writes each file, the refusals (a changed file, a path that leaves the bundle, a YAML data file, a read-only
 bundle), the reload of the server and the watch. `BundleDirectoryTest` and `InsidePathsTest` test each rule of the
-layout and each path that can escape the directory. `OptionsTest` tests the command line.
+layout and each path that can escape the directory. `OptionsTest` tests the command line, with the keys of upstreams.
+`SignedInputTest` opens the page of the decisions of a demo with the key of an upstream: an empty field, a signed
+input that the signed decision holds, and an envelope that is not valid.
 
 `DemoTest` also checks that each page loads the tokens and the fonts of the design system, and nothing from another
 host except Fontshare, and that the demo serves the same files as `site/content/design-system`. `BrowserTest` loads each page in

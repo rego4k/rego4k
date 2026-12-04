@@ -1700,7 +1700,10 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
      certificate chain.
    - `InputSigner` of `rego4k-signing-signer` signs an input on the JVM. The README of the verifier shows the steps for
      another language, with openssl and with `cosign attest-blob`.
-   - Not done: the demo has no option for the keys of upstreams. `rego4k run --server` has `--upstream-key`.
+   - Done later: the demo has the flags `--upstream-key` and `--upstream-algorithm` of `rego4k run --server`, or the
+     environment variables `UPSTREAM_KEYS` and `UPSTREAM_ALGORITHM`. With keys, the page of the decisions has a field
+     for the signed input, and the signed input is optional. See "Signed input from an upstream" in the
+     [README of the demo](demo/README.md).
 
 6. **Done: the demo on a directory of the user's bundles.** `demo <dir>` serves the bundles of `<dir>/bundles/`
    instead of the built-in ones. Each bundle is `rego/` (loose files, which the demo can change) or `bundle.tar.gz`

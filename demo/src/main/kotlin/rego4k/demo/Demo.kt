@@ -34,6 +34,7 @@ import rego4k.server.docs.ApiDocs
 import rego4k.server.opa.OpaApi
 import rego4k.server.shaking.TreeShaking
 import rego4k.server.signing.SignedDecisions
+import rego4k.server.signing.inputs.SignedInputs
 import rego4k.signing.verifier.Principal
 
 /**
@@ -56,6 +57,9 @@ import rego4k.signing.verifier.Principal
  * Each evaluation has the [budget] (see [DemoLimits]): the debugger, the decisions, the signed decisions and the REST API.
  * Each request goes through the [limits] first, and the debugger takes at most [DemoLimits.EDITOR].
  *
+ * If there are [signedInputs], the signed decisions accept the signed input of an upstream, and the page of the
+ * decisions has a field for it. Without them, the signed decisions ignore a signed input.
+ *
  * The demo authenticates nobody. Each signed decision names the principal [VISITOR]. The signing key is the key of the
  * tests of `rego4k-signing-verifier` (see [DemoKeys]): it is not a secret.
  */
@@ -63,6 +67,7 @@ class Demo(
     directory: DemoDirectory = DemoBundles.BUILT_IN,
     budget: Budget = DemoLimits.BUDGET,
     limits: Filter = DemoLimits.filter(ClientAddress.SOCKET),
+    signedInputs: SignedInputs? = null,
 ) : HttpHandler {
     private val bundles = DemoBundles.hosted(directory, budget)
 
@@ -74,7 +79,7 @@ class Demo(
         listOf(
             ApiDocs.module(listOf("/openapi.json", "/debugger/openapi.json"), frame = DOCS_FRAME, tokens = DEMO_TOKENS),
             OpaApi.module(bundles),
-            SignedDecisions.module(bundles, DemoKeys.signingKey),
+            SignedDecisions.module(bundles, DemoKeys.signingKey, signedInputs = signedInputs),
             // The debugger can save only to a writable directory. With the built-in bundles, it changes the files only on
             // the page, and it has no Save and no note.
             DebuggerModule.module(bundles, "/debugger", PAGE_FRAME, if (directory.writable) catalog else object : BundleCatalog by catalog {}, DemoLimits.EDITOR, tokens = DEMO_TOKENS),
@@ -84,7 +89,7 @@ class Demo(
 
     private val routes = limits.then(
         routes(
-            PolicyPages(directory, catalog, bundles, server).routes,
+            PolicyPages(directory, catalog, bundles, server, signedInputs != null).routes,
             Robots.route,
             "/design-system" bind static(ResourceLoader.Directory(DemoFiles.file("design-system").path)),
             TOKENS_PATH bind GET to { Response(OK).header("Content-Type", "text/css; charset=utf-8").body(DemoFiles.file("pages/tokens.css").readText()) },
