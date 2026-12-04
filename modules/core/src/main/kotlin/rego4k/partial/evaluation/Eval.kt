@@ -145,7 +145,7 @@ class Eval(
         val e = expr
         when (val k = e.kind) {
             is Not -> when {
-                k.expr.kind is Block -> evalNotBlock(k.expr.kind.body) { cont(iter, advance) }
+                k.expr.kind is Block && !s.inlining.shallow -> evalNotBlock(k.expr.kind.body) { cont(iter, advance) }
                 advance -> evalNot { it.next(iter) }
                 else -> evalNot(iter)
             }

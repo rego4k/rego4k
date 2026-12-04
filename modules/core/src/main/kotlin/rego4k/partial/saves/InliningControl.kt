@@ -4,10 +4,12 @@ import rego4k.ast.terms.Term
 
 /**
  * The refs that the partial evaluator must not inline (OPA's `inliningControl`). Each frame of the stack has refs. An
- * internal frame comes from a `with` modifier: OPA's rule index ignores it. [shallow] is the option
- * `--shallow-inlining`: the evaluator inlines no rule that depends on an unknown.
+ * internal frame comes from a `with` modifier: OPA's rule index ignores it. The first frame holds the refs of the option
+ * `--disable-inlining`. [shallow] is the option `--shallow-inlining`: the evaluator inlines no rule that depends on an
+ * unknown. [nondeterministicBuiltins] is the option `--nondeterminstic-builtins`: the evaluator calls a
+ * nondeterministic builtin if its operands are known, and does not save the call.
  */
-class InliningControl(val shallow: Boolean) {
+class InliningControl(val shallow: Boolean, val nondeterministicBuiltins: Boolean) {
     private class Frame(val internal: Boolean, val refs: List<List<Term>>)
 
     private val frames = ArrayList<Frame>()

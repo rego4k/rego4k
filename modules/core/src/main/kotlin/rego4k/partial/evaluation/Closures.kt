@@ -33,7 +33,7 @@ import rego4k.values.Bool
 fun Eval.evalNot(iter: EvalIter) {
     val e = expr
     if (unknownExpr(e, bindings)) return evalNotPartial(iter)
-    val child = closure(listOf((e.kind as Not).expr))
+    val child = closure(negatedBody(e))
     child.run { child.defined = true }
     if (!child.defined) iter(this)
 }
@@ -44,8 +44,7 @@ fun Eval.evalNot(iter: EvalIter) {
  * expressions. If not, it writes the residual queries as a support rule, and saves `not` of the rule.
  */
 private fun Eval.evalNotPartial(iter: EvalIter) {
-    val e = expr
-    val child = closure(listOf((e.kind as Not).expr))
+    val child = closure(negatedBody(expr))
     val unknowns = s.saveSet.vars(caller.bindings)
     val cp = if (s.inlining.shallow) null else CopyPropagator(unknowns, s.arity, ensureNonEmptyBody = true)
     val saved = ArrayList<Body>()
@@ -62,6 +61,9 @@ private fun Eval.evalNotPartial(iter: EvalIter) {
     if (!canInlineNegation(unknowns, saved)) return evalNotPartialSupport(child.queryId, unknowns, saved, iter)
     complementedProduct(saved, 0, emptyList()) { q -> saveInlinedNegatedExprs(q) { iter(this) } }
 }
+
+/** The body that the negated expression [e] negates: the body of `not { ... }`, or the expression of `not e`. */
+private fun negatedBody(e: Expr): Body = (e.kind as Not).expr.let { (it.kind as? Block)?.body ?: listOf(it) }
 
 /** Writes the residual [queries] of a negation as the support rule `__notN_N_N__`, and saves `not` of it. */
 private fun Eval.evalNotPartialSupport(negationId: Long, unknowns: Set<Var>, queries: List<Body>, iter: EvalIter) {
@@ -257,7 +259,8 @@ fun Eval.evalLogic(logic: Logic, iter: Iter) {
 
 /**
  * Evaluates `not { ... }` (OPA's `evalNot` of a `not` node with a body). An unknown in the body saves `not { q }` for
- * each residual query `q` of the body.
+ * each residual query `q` of the body. With `--shallow-inlining`, OPA evaluates the body as the expression of a `not`
+ * (see [evalNot]), and so does the evaluator.
  */
 fun Eval.evalNotBlock(body: Body, iter: Iter) {
     if (!unknownBody(body, bindings)) {

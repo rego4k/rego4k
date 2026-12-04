@@ -32,8 +32,10 @@ import rego4k.full.stdlib
  * binary in `OPA_BIN` or in `.bench-tools/opa`. Without it, the test does not run.
  * - [policies]: each policy in `policies/`. A policy `name.rego` has its query in the comment `# query: ...` and its
  *   unknowns in the comment `# unknowns: ...` (separated by spaces, by default `input`). It can have an input in the
- *   comment `# input: ...` and base data in the comment `# data: ...` (JSON).
+ *   comment `# input: ...` and base data in the comment `# data: ...` (JSON). The comment `# options: ...` holds the
+ *   options of `opa eval` for the inlining (see [options]).
  * - [conformance]: each case of OPA's conformance suite, with `input` unknown.
+ * - [shallowConformance]: each case of OPA's conformance suite, with `input` unknown and `--shallow-inlining`.
  *
  * The file `differences.txt` lists the cases whose result is different from OPA's. The test fails if a case that is
  * not in the list is different, and if a case in the list is the same. The comparison renames the vars that the two
@@ -45,8 +47,19 @@ class OpaPartialEvaluationTest {
     private val rego = Rego(Builtins.stdlib(Re2Engine))
     private val known = File(DIFFERENCES).readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore(" ") }.toSet()
 
-    /** A case of the comparison: the [modules] by their file names, the [query], the [input], the [data] and the [unknowns]. */
-    private class Case(val id: String, val modules: Map<String, String>, val query: String, val input: Value?, val data: Value, val unknowns: List<String>)
+    /**
+     * A case of the comparison: the [modules] by their file names, the [query], the [input], the [data], the [unknowns]
+     * and the [flags] of `opa eval` for the inlining.
+     */
+    private class Case(
+        val id: String,
+        val modules: Map<String, String>,
+        val query: String,
+        val input: Value?,
+        val data: Value,
+        val unknowns: List<String>,
+        val flags: List<String> = emptyList(),
+    )
 
     @TestFactory
     fun policies(): List<DynamicTest> {
@@ -57,6 +70,7 @@ class OpaPartialEvaluationTest {
             Case(
                 file.name, mapOf(file.name to text), comment("query")!!, comment("input")?.let(JsonReader::parse),
                 comment("data")?.let(JsonReader::parse) ?: Obj.EMPTY, comment("unknowns")?.split(" ") ?: listOf("input"),
+                comment("options")?.split(" ").orEmpty(),
             )
         }
         return compare(cases)
@@ -64,16 +78,22 @@ class OpaPartialEvaluationTest {
 
     /** Each case of OPA's suite without an input term and without an expected error, with `input` unknown. */
     @TestFactory
+    fun conformance(): List<DynamicTest> = compare(conformanceCases(emptyList()))
+
+    /** Each case of [conformance], with `--shallow-inlining`. The id of a case starts with `shallow:`. */
+    @TestFactory
+    fun shallowConformance(): List<DynamicTest> = compare(conformanceCases(listOf("--shallow-inlining")))
+
     @Suppress("UNCHECKED_CAST")
-    fun conformance(): List<DynamicTest> {
+    private fun conformanceCases(flags: List<String>): List<Case> {
         assumeTrue(opa.canExecute(), "no opa binary")
-        val cases = OPA_TESTS.walkTopDown().filter { it.name.endsWith(".yaml") }.sortedBy { it.path }.flatMap(::loadCases)
+        return OPA_TESTS.walkTopDown().filter { it.name.endsWith(".yaml") }.sortedBy { it.path }.flatMap(::loadCases)
             .filter { it["input_term"] == null && it["want_error_code"] == null && it["want_error"] == null }
             .map { c ->
                 val modules = ((c["modules"] as List<String>?) ?: emptyList()).mapIndexed { i, m -> "test-$i.rego" to m }.toMap()
-                Case(c["__id"] as String, modules, c["query"] as String, null, c["data"]?.let(::toValue) ?: Obj.EMPTY, listOf("input"))
+                val id = c["__id"] as String
+                Case(if (flags.isEmpty()) id else "shallow:$id", modules, c["query"] as String, null, c["data"]?.let(::toValue) ?: Obj.EMPTY, listOf("input"), flags)
             }.toList()
-        return compare(cases)
     }
 
     /** A test for each of the [cases]. The cases run in parallel. */
@@ -99,7 +119,7 @@ class OpaPartialEvaluationTest {
     /** The result of rego4k: the normalised queries and support modules, or the code of the error. */
     private fun rego4kResult(case: Case): String = try {
         val policy = rego.compile(case.modules.map { (name, text) -> RegoFileName(name) to RegoFile(text) }.toMap())
-        val result = policy.partial(case.query, case.input, case.data, case.unknowns)
+        val result = policy.partial(case.query, case.input, case.data, case.unknowns, options(case.flags))
         normalised(case.query, Arr(result.queriesJson()), Arr(result.supportJson()))
     } catch (e: RegoException) {
         "error: ${e.errors.firstOrNull()?.code ?: e.code}"
@@ -115,7 +135,7 @@ class OpaPartialEvaluationTest {
             File(dir, "data.json").writeText(JsonWriter.write(case.data).toString())
             case.input?.let { File(dir, "input.json").writeText(JsonWriter.write(it).toString()) }
             val command = listOf(opa.absolutePath, "eval", "--partial", "--format", "json", "--stdin") +
-                case.unknowns.flatMap { listOf("-u", it) } + case.modules.keys.flatMap { listOf("-d", it) } + listOf("-d", "data.json") +
+                case.flags + case.unknowns.flatMap { listOf("-u", it) } + case.modules.keys.flatMap { listOf("-d", it) } + listOf("-d", "data.json") +
                 (if (case.input != null) listOf("-i", "input.json") else emptyList())
             val process = ProcessBuilder(command).directory(dir).redirectError(ProcessBuilder.Redirect.DISCARD).start()
             process.outputStream.use { it.write(case.query.toByteArray()) }
@@ -131,6 +151,15 @@ class OpaPartialEvaluationTest {
     }
 
     companion object {
+        /**
+         * The options of rego4k for the [flags] of `opa eval`: `--disable-inlining <ref>` (more than one time),
+         * `--shallow-inlining` and `--nondeterminstic-builtins`.
+         */
+        private fun options(flags: List<String>): PartialOptions {
+            val disabled = flags.zipWithNext().filter { it.first == "--disable-inlining" }.map { it.second }
+            return PartialOptions(disabled, "--shallow-inlining" in flags, "--nondeterminstic-builtins" in flags)
+        }
+
         /** The policies and their queries. Gradle runs the tests in the directory of the module. */
         private const val POLICIES = "src/test/kotlin/rego4k/partial/policies"
 

@@ -28,7 +28,7 @@ module.
 rego4k                      `Rego`, the entry point, with `RegoFile`, `RegoFileName`, `BudgetedRego` and `Rego.compile` of paths and texts
 ├── caches                  `RegoCache`: compiled policies by the hash of their modules, the parser and the compiler
 │   └── lru                 `LruCache`: the cache that evicts the policy with the earliest last use
-├── partial                 `PartialEvaluator` and `PartialResult`: OPA's partial evaluation, with residual queries
+├── partial                 `PartialEvaluator`, `PartialOptions` and `PartialResult`: OPA's partial evaluation
 │   ├── evaluation          The second evaluator, on terms: expressions, unification, refs, rules, calls and closures
 │   ├── forms               The rules and the query in OPA's form, with OPA's names of the vars
 │   ├── saves               The unknowns, the saved expressions, the support rules and the control of inlining

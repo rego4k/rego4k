@@ -29,12 +29,13 @@ import rego4k.partial.terms.terms
 /**
  * The check of OPA's `saveRequired`: true if a node gives saved expressions when the partial evaluator evaluates it,
  * because it depends on an unknown, on a `with` modifier, on a builtin that OPA does not evaluate during partial
- * evaluation, or on a rule that does. Without saves, the evaluator evaluates the node as in a normal evaluation.
+ * evaluation, or on a rule that does. If the [inlining] control permits the nondeterministic builtins, a call of one
+ * of these builtins does not need a save. Without saves, the evaluator evaluates the node as in a normal evaluation.
  */
 class SaveRequired(private val tree: OpaNode, private val saveSet: SaveSet, private val inlining: InliningControl) {
 
     fun expr(e: Expr, b: Bindings, rec: Boolean): Boolean {
-        if (e.with.isNotEmpty() || ignoredCall(e)) return true
+        if (e.with.isNotEmpty() || (!inlining.nondeterministicBuiltins && ignoredCall(e))) return true
         return when (val k = e.kind) {
             is TermExpr -> term(k.term, b, rec)
             is Not -> expr(k.expr, b, rec)

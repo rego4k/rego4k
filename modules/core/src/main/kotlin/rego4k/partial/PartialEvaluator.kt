@@ -22,6 +22,7 @@ import rego4k.partial.forms.OpaNode
 import rego4k.partial.saves.InliningControl
 import rego4k.partial.saves.SaveSet
 import rego4k.partial.terms.exprVars
+import rego4k.partial.terms.terms
 import rego4k.evaluator.rules.indexes.OpaRewrites
 import rego4k.values.Value
 import java.util.concurrent.atomic.AtomicReference
@@ -30,6 +31,9 @@ import java.util.concurrent.atomic.AtomicReference
  * The partial evaluation of a [query] against a [policy], as OPA's `PartialRun` does it (see "Partial evaluation
  * (design)" in `HANDOFF.md`). [unknowns] are the refs of the unknown documents, for example `input.document`. The
  * builtins get the [builtinContext]. If [strict] is true, an error of a builtin stops the evaluation.
+ *
+ * The evaluator does not inline the rules at the refs of [disableInlining]. [shallowInlining] and
+ * [nondeterministicBuiltins] are the options of [PartialOptions].
  */
 class PartialEvaluator(
     private val policy: CompiledPolicy,
@@ -37,20 +41,30 @@ class PartialEvaluator(
     private val builtinContext: BuiltinContext,
     private val strict: Boolean,
 ) {
-    fun partial(query: CompiledQuery, input: Value?, data: Value, unknowns: List<Ref>): PartialResult {
+    fun partial(
+        query: CompiledQuery,
+        input: Value?,
+        data: Value,
+        unknowns: List<Ref>,
+        disableInlining: List<Ref>,
+        shallowInlining: Boolean,
+        nondeterministicBuiltins: Boolean,
+    ): PartialResult {
+        val inlining = InliningControl(shallowInlining, nondeterministicBuiltins)
+        if (disableInlining.isNotEmpty()) inlining.push(disableInlining.map { it.terms() }, internal = false)
         val result = AtomicReference<Result<PartialResult>>()
-        val thread = Thread(null, { result.set(runCatching { run(query, input, data, unknowns) }) }, "partial-evaluation", STACK_SIZE)
+        val thread = Thread(null, { result.set(runCatching { run(query, input, data, unknowns, inlining) }) }, "partial-evaluation", STACK_SIZE)
         thread.start()
         thread.join()
         return result.get().getOrThrow()
     }
 
-    private fun run(query: CompiledQuery, input: Value?, data: Value, unknowns: List<Ref>): PartialResult {
+    private fun run(query: CompiledQuery, input: Value?, data: Value, unknowns: List<Ref>, inlining: InliningControl): PartialResult {
         val names = OpaNames("__localq", query.body.flatMapTo(HashSet()) { e -> exprVars(e).map { it.name } })
         val arity = { name: String -> policy.functionArity(name) ?: builtins[name]?.arity ?: (if (name == TEMPLATE_STRING_NAME) 1 else null) }
         val body = OpaForm(OpaRewrites(module = true, nested = true), names.renames(listOf(query.body)), arity).body(query.body)
         val bindings = Bindings(0)
-        val shared = Shared(OpaNode.of(policy, arity), data, builtins, arity, builtinContext, strict, SaveSet(unknowns, bindings), InliningControl(shallow = false))
+        val shared = Shared(OpaNode.of(policy, arity), data, builtins, arity, builtinContext, strict, SaveSet(unknowns, bindings), inlining)
         val root = Eval(shared, body, shared.queryId(), bindings, input?.let(::Scalar), null, null)
         val livevars = LinkedHashSet<Var>()
         unknowns.forEach { (it.head as? Var)?.let(livevars::add) }
@@ -61,7 +75,8 @@ class PartialEvaluator(
             val saved = shared.saveStack.peek().map { it.plug(e.bindings) }
             val bound = ArrayList<Expr>()
             e.bindings.forEach(e.bindings) { v, t -> bound += Expr(TermExpr(eq(v, t))) }
-            queries += propagator.apply(saved + bound.sortedWith(::compareExprs))
+            val residual = saved + bound.sortedWith(::compareExprs)
+            queries += if (inlining.shallow) residual else propagator.apply(residual)
         }
         val support = shared.support.list.onEach { module -> module.rules.sortWith(::compareRules) }
         return PartialResult(queries, support)

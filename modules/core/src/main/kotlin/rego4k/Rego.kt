@@ -22,6 +22,7 @@ import rego4k.compiler.compiled.CompiledQuery
 import rego4k.evaluator.Evaluator
 import rego4k.evaluator.QueryResult
 import rego4k.partial.PartialEvaluator
+import rego4k.partial.PartialOptions
 import rego4k.partial.PartialResult
 import rego4k.errors.RegoException
 import rego4k.evaluator.tracers.Tracer
@@ -135,19 +136,28 @@ interface Rego {
         /**
          * Evaluates [query] partially, as `opa eval --partial` does: the documents at the [unknowns] (refs such as
          * `input.document`) are unknown. The result has the conditions on the unknown documents that make the query
-         * true: the residual queries, and the support modules that they refer to. See [PartialResult].
+         * true: the residual queries, and the support modules that they refer to. See [PartialResult]. The [options]
+         * control the inlining of rules and the calls of nondeterministic builtins.
          */
-        fun partial(query: String, input: Value? = null, data: Value = Obj.EMPTY, unknowns: List<String> = listOf("input")): PartialResult {
+        fun partial(
+            query: String,
+            input: Value? = null,
+            data: Value = Obj.EMPTY,
+            unknowns: List<String> = listOf("input"),
+            options: PartialOptions = PartialOptions(),
+        ): PartialResult {
             val compiledQuery = rego.compiler.compilePartialQuery(rego.parser.parseQuery(query), compiled)
-            val refs = unknowns.map { unknown ->
-                when (val t = (rego.parser.parseQuery(unknown).single().kind as TermExpr).term) {
-                    is Ref -> t
-                    is Var -> Ref(t, emptyList())
-                    else -> throw RegoException(RegoException.TYPE, "unknown must be a ref: $unknown", null)
-                }
-            }
             val context = BuiltinContext(rego.builtins, rego.clock.instant(), rego.localZone, rego.runtime, ImpureCalls.LIVE, PrintHook.NONE, BudgetMeter(rego.budget))
-            return PartialEvaluator(compiled, rego.builtins, context, strict = false).partial(compiledQuery, input, data, refs)
+            return PartialEvaluator(compiled, rego.builtins, context, strict = false).partial(
+                compiledQuery, input, data, unknowns.map(::ref), options.disableInlining.map(::ref), options.shallowInlining, options.nondeterministicBuiltins,
+            )
+        }
+
+        /** The ref of the text [ref], for example `input.document`. A var, for example `input`, is a ref with no path. */
+        private fun ref(ref: String): Ref = when (val t = (rego.parser.parseQuery(ref).single().kind as TermExpr).term) {
+            is Ref -> t
+            is Var -> Ref(t, emptyList())
+            else -> throw RegoException(RegoException.TYPE, "unknown must be a ref: $ref", null)
         }
 
         /** Parses and compiles [query] one time, for repeated evaluation. This is like `PrepareForEval` in OPA. */
