@@ -122,7 +122,7 @@ internal fun FlowContent.decision(policy: DemoPolicy, input: EditorText, calls: 
 @OptIn(Rego4kVolatile::class)
 private fun FlowContent.pureDecision(decision: PureDecision) {
     h2 { +"With only pure builtins" }
-    p { code { +"Rego(Builtins.stdlib + Builtins.provided + Builtins.yaml, pure = true)" } }
+    p { code { +"Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib + Builtins.yaml, pure = true)" } }
     when (decision) {
         is PureDecision.Output -> pre {
             id = "pure-result"

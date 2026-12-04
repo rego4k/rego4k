@@ -6,7 +6,8 @@ import rego4k.bundles.Bundle
 import rego4k.bundles.errors.BundleException
 import rego4k.caches.RegoCache
 import rego4k.errors.RegoException
-import rego4k.provided.provided
+import rego4k.provided.stdlib
+import rego4k.re2.Re2Engine
 import rego4k.stdlib.stdlib
 import rego4k.values.Obj
 import rego4k.values.Value
@@ -32,8 +33,8 @@ class PureDecisions(private val rego: Rego = PURE) {
     }
 
     companion object {
-        /** The engine with the pure and the provided builtins of OPA, and YAML for the `# METADATA` blocks. */
-        val PURE = Rego(Builtins.stdlib + Builtins.provided + Builtins.yaml, cache = RegoCache(), pure = true)
+        /** The engine with the pure and the provided builtins of OPA, with RE2 as the regex engine, and YAML for the `# METADATA` blocks. */
+        val PURE = Rego(Builtins.Pure.stdlib(Re2Engine) + Builtins.Provided.stdlib + Builtins.yaml, cache = RegoCache(), pure = true)
     }
 }
 

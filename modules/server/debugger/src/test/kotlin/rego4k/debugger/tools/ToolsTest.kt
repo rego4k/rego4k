@@ -16,11 +16,12 @@ import rego4k.debugger.POLICY
 import rego4k.debugger.pages.DebuggerPage
 import rego4k.debugger.server.Debugger
 import rego4k.debugger.tools.opa.OPA_TOOLS
+import rego4k.re2.Re2Engine
 import rego4k.stdlib.stdlib
 
 /** The tools below the editors of the debugger, in `DatastarWebDriver`: a user clicks a tool and reads its output. */
 class ToolsTest {
-    private val rego = Rego(Builtins.stdlib, cache = RegoCache())
+    private val rego = Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache())
     private val page = DebuggerPage(Debugger(rego))
 
     /** Replaces the text of the editor [id] with the [text], as a user does. */
