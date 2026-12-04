@@ -1,5 +1,6 @@
 package rego4k.server.opa
 
+import rego4k.partial.PartialResult
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import rego4k.builtins.contexts.ProvidedValues
@@ -12,7 +13,7 @@ import rego4k.evaluator.tracers.explanations.Explanation
 import rego4k.optins.Rego4kVolatile
 
 /**
- * The documents in the responses of OPA's Data API and Query API, with the parts that the [options] of the request
+ * The documents in the responses of OPA's Data API, Query API and Compile API, with the parts that the [options] of the request
  * ask for: the [Metrics], the provenance and the provided values that the query read. OPA has no provided values.
  */
 @Rego4kVolatile class Responses(val options: Options) {
@@ -39,6 +40,19 @@ import rego4k.optins.Rego4kVolatile
         if (solutions.isEmpty()) null else "result" to Arr(solutions.map { s -> Obj(s.map { (name, value) -> Str(name) to value }) }),
         explanation(true),
         provided(provided),
+    )
+
+    /**
+     * The response of the Compile API: `{"result": {"queries": [...], "support": [...]}}`, as OPA's AST JSON. As in OPA,
+     * `result` has no `queries` if the query is never true, and no `support` if there are no support modules.
+     */
+    fun compile(result: PartialResult): Response = respond(
+        "result" to Obj.of(
+            *listOfNotNull(
+                result.queriesJson().takeIf { it.isNotEmpty() }?.let { "queries" to Arr(it) },
+                result.supportJson().takeIf { it.isNotEmpty() }?.let { "support" to Arr(it) },
+            ).toTypedArray(),
+        ),
     )
 
     /**

@@ -25,6 +25,10 @@ val dataRequest = Body.string(APPLICATION_JSON, "The input document: {\"input\":
 val queryRequest = Body.string(APPLICATION_JSON, "The Rego query and the input document: {\"query\": \"...\", \"input\": ...}")
     .map(RequestBodies::query, QueryRequest::json).toLens()
 
+/** The body of a request of the Compile API, read as OPA reads it (see [RequestBodies.compile]). */
+val compileRequest = Body.string(APPLICATION_JSON, "The Rego query, the input and the unknowns: {\"query\": \"...\", \"input\": ..., \"unknowns\": [...]}")
+    .map(RequestBodies::compile, CompileRequest::json).toLens()
+
 /** The body of a response with a JSON document, for example `{"result": ...}`. A set is a JSON array, as in OPA. */
 val document = Body.string(APPLICATION_JSON, "A JSON document")
     .map({ JsonReader.parse(it) }, { JsonWriter.write(it).toString() }).toLens()

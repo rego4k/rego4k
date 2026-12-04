@@ -1,6 +1,22 @@
 {
   "components": {
     "schemas": {
+      "object-1344539140": {
+        "properties": {
+          "disableInlining": {
+            "items": {
+              "example": "data.authz.is_admin",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "nondeterministicBuiltins": {
+            "example": false,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "object-1822326300": {
         "properties": {
           "col": {
@@ -20,6 +36,21 @@
       },
       "object-1945913032": {
         "properties": {},
+        "type": "object"
+      },
+      "object-290506861": {
+        "properties": {
+          "type": {
+            "example": "ref",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "$ref": "#/components/schemas/object23369462"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "object-564473046": {
@@ -81,6 +112,42 @@
           "row": {
             "example": 1,
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "object-924355170": {
+        "properties": {
+          "queries": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/object589218786"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "object1052852382": {
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/object2057387506"
+          },
+          "options": {
+            "$ref": "#/components/schemas/object-1344539140"
+          },
+          "query": {
+            "example": "data.authz.allow == true",
+            "type": "string"
+          },
+          "unknowns": {
+            "items": {
+              "example": "input.document",
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -175,6 +242,19 @@
         },
         "type": "object"
       },
+      "object23369462": {
+        "properties": {
+          "type": {
+            "example": "var",
+            "type": "string"
+          },
+          "value": {
+            "example": "eq",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "object261745936": {
         "properties": {
           "code": {
@@ -210,6 +290,21 @@
         },
         "type": "object"
       },
+      "object589218786": {
+        "properties": {
+          "index": {
+            "example": 0,
+            "type": "integer"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/object-290506861"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "object750471649": {
         "properties": {
           "code": {
@@ -236,6 +331,14 @@
           "sha256": {
             "example": "9a1c...",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "object959917556": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/object-924355170"
           }
         },
         "type": "object"
@@ -298,6 +401,207 @@
         },
         "security": [],
         "summary": "The bundles of the server, with the revision and the hash of each bundle",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/bundles/{name}/v1/compile": {
+      "post": {
+        "deprecated": false,
+        "description": "As OPA's Compile API. The documents at the unknowns (by default input) are unknown. The result has the residual queries and the support modules, as OPA's AST JSON. The options are disableInlining and nondeterministicBuiltins. rego4k's partial evaluator has no trace, so the parameter explain gives no explanation.",
+        "operationId": "postBundles_name_V1Compile",
+        "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The name of a bundle, for example billing",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "input": {
+                  "user": "alice"
+                },
+                "options": {
+                  "disableInlining": [
+                    "data.authz.is_admin"
+                  ],
+                  "nondeterministicBuiltins": false
+                },
+                "query": "data.authz.allow == true",
+                "unknowns": [
+                  "input.document"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/object1052852382"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": {
+                    "queries": [
+                      [
+                        {
+                          "index": 0,
+                          "terms": [
+                            {
+                              "type": "ref",
+                              "value": [
+                                {
+                                  "type": "var",
+                                  "value": "eq"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ref",
+                              "value": [
+                                {
+                                  "type": "var",
+                                  "value": "input"
+                                },
+                                {
+                                  "type": "string",
+                                  "value": "document"
+                                },
+                                {
+                                  "type": "string",
+                                  "value": "owner"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "value": "alice"
+                            }
+                          ]
+                        }
+                      ]
+                    ]
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object959917556"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 8
+                      },
+                      "message": "rule data.authz.conflict produced conflicting values:\n  1 at authz/policy.rego:7\n  2 at authz/policy.rego:8"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object261745936"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate a Rego query partially, with unknown documents",
         "tags": [
           ""
         ]
@@ -1732,6 +2036,198 @@
         },
         "security": [],
         "summary": "The health of the server: {}",
+        "tags": [
+          ""
+        ]
+      }
+    },
+    "/v1/compile": {
+      "post": {
+        "deprecated": false,
+        "description": "As OPA's Compile API. The documents at the unknowns (by default input) are unknown. The result has the residual queries and the support modules, as OPA's AST JSON. The options are disableInlining and nondeterministicBuiltins. rego4k's partial evaluator has no trace, so the parameter explain gives no explanation.",
+        "operationId": "postV1Compile",
+        "parameters": [
+          {
+            "description": "If true, the JSON of the response is indented",
+            "in": "query",
+            "name": "pretty",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The explanation of the evaluation in the response: full, notes, fails or debug. Another value gives no explanation",
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the timers of the evaluation in metrics",
+            "in": "query",
+            "name": "metrics",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, the response has the metrics. rego4k gives no more metrics than with metrics=true",
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "input": {
+                  "user": "alice"
+                },
+                "options": {
+                  "disableInlining": [
+                    "data.authz.is_admin"
+                  ],
+                  "nondeterministicBuiltins": false
+                },
+                "query": "data.authz.allow == true",
+                "unknowns": [
+                  "input.document"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/object1052852382"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "result": {
+                    "queries": [
+                      [
+                        {
+                          "index": 0,
+                          "terms": [
+                            {
+                              "type": "ref",
+                              "value": [
+                                {
+                                  "type": "var",
+                                  "value": "eq"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ref",
+                              "value": [
+                                {
+                                  "type": "var",
+                                  "value": "input"
+                                },
+                                {
+                                  "type": "string",
+                                  "value": "document"
+                                },
+                                {
+                                  "type": "string",
+                                  "value": "owner"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "value": "alice"
+                            }
+                          ]
+                        }
+                      ]
+                    ]
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object959917556"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_parameter",
+                  "errors": [
+                    {
+                      "code": "rego_parse_error",
+                      "location": {
+                        "col": 6,
+                        "file": "",
+                        "row": 1
+                      },
+                      "message": "unexpected eof token"
+                    }
+                  ],
+                  "message": "error(s) occurred while parsing query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object-709294299"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "internal_error",
+                  "errors": [
+                    {
+                      "code": "eval_conflict_error",
+                      "location": {
+                        "col": 1,
+                        "file": "authz/policy.rego",
+                        "row": 8
+                      },
+                      "message": "rule data.authz.conflict produced conflicting values:\n  1 at authz/policy.rego:7\n  2 at authz/policy.rego:8"
+                    }
+                  ],
+                  "message": "error(s) occurred while evaluating query"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/object261745936"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [],
+        "summary": "Evaluate a Rego query partially, with unknown documents",
         "tags": [
           ""
         ]

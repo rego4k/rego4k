@@ -3,6 +3,10 @@ package rego4k.server.contracts
 import org.http4k.core.HttpHandler
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
+import rego4k.server.contracts.apis.CompileApiContract
+import rego4k.server.contracts.apis.DataApiContract
+import rego4k.server.contracts.apis.PolicyApiContract
+import rego4k.server.contracts.apis.QueryApiContract
 
 /**
  * The contract of OPA's REST API: the cases of each module, run against a [server] that hosts the bundle of the tests
@@ -15,7 +19,7 @@ abstract class OpaContract {
 
     @TestFactory
     fun `the server obeys OPA's contract`(): List<DynamicTest> =
-        (DataApiContract.cases + QueryApiContract.cases + PolicyApiContract.cases).map { case ->
+        (DataApiContract.cases + QueryApiContract.cases + CompileApiContract.cases + PolicyApiContract.cases).map { case ->
             DynamicTest.dynamicTest(case.name) { case.response(server(case.request.header("Authorization", "Bearer alice"))) }
         }
 }

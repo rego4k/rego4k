@@ -28,7 +28,6 @@ internal val DIFFERENCES: List<OpenApiCompatibilityTest.Difference> = listOf(
     Missing(Operation("delete", "/v1/data/{path}"), READ_ONLY),
     Missing(Operation("post", "/"), "$OUT_OF_SCOPE: the default decision of `POST /`"),
     Missing(Operation("post", "/v0/data/{path}"), "$OUT_OF_SCOPE: the v0 Data API"),
-    Missing(Operation("post", "/v1/compile"), "$OUT_OF_SCOPE: partial evaluation"),
     Missing(Operation("get", "/v1/config"), "$OUT_OF_SCOPE: the configuration of OPA"),
     *listOf(DATA_GET, DATA_POST, QUERY_GET, QUERY_POST).flatMap { operation ->
         listOf(

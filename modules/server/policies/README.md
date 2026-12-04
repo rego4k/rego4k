@@ -31,6 +31,7 @@ error codes:
 | `GET /v1/data/{path}?input=...` and `GET /v1/data` | The same, with the JSON text of the last parameter `input` as the input. With no input, no warning. |
 | `POST /v1/query`, with the body `{"query": "...", "input": ...}` | `{"result": [...]}` with the bindings of each solution, or `{}` if there is none. |
 | `GET /v1/query?q=...` | The same, with no input. OPA ignores the parameter `input` here. |
+| `POST /v1/compile`, with the body `{"query": "...", "input": ..., "unknowns": [...], "options": {...}}` | `{"result": {"queries": [...], "support": [...]}}`: the partial evaluation of the query, as OPA's AST JSON. See [The Compile API](#the-compile-api). |
 | `GET /v1/policies` and `GET /v1/policies/{id}` | The modules of the bundle: `{"result": [{"id": "default/authz/policy.rego", "raw": "package authz ..."}]}`. OPA also gives `ast`, the JSON of the compiled module. rego4k does not. |
 | `PUT /v1/policies/{id}` and `DELETE /v1/policies/{id}` | 400 with `all paths owned by bundle "default"`, as OPA with a bundle. A delete of a module that does not exist gets 404. |
 | `GET /bundles` | The bundles of the server. See [More than one bundle](#more-than-one-bundle). |
@@ -55,6 +56,29 @@ The Data API and the Query API also accept the query parameter `provided`, which
 `provided=true`, the response also has `provided`: the provided values that the query read. See
 "The provided values of a decision" in the [README of `rego4k-server-signing`](../signing/README.md). With no
 parameter, the response is OPA's.
+
+### The Compile API
+
+`POST /v1/compile` evaluates the query partially with `Rego.Policy.partial`. The documents at the `unknowns` are
+unknown. With no `unknowns`, the unknown is `input`, as in OPA. An empty list of `unknowns` makes no document unknown.
+`options` has OPA's two options: `disableInlining` (a list of refs) and `nondeterministicBuiltins` (a boolean). The
+response has no `queries` if the query is never true, and no `support` if there are no support modules.
+
+The Compile API reads the parameters `pretty`, `metrics` and `instrument`. The metrics are `timer_rego_query_parse_ns`
+(the read of the body), `timer_rego_partial_eval_ns` and `timer_server_handler_ns`. The partial evaluator has no trace,
+so the parameter `explain` gives no `explanation`. OPA gives the trace of the partial evaluation.
+
+The errors are OPA's errors:
+- An empty query gives 400 with `missing required 'query' value`. OPA gives this error for a query that is only a
+  comment too. rego4k's parser gives a parse error for it.
+- A parse error of the query gives 400 with `error(s) occurred while parsing query`, and a compile error gives 400
+  with `error(s) occurred while compiling module(s)`.
+- An unknown that OPA cannot parse gives 400 with `error(s) occurred while parsing unknowns: ...`. OPA 1.23.0 stops
+  the request with a panic for an unknown that is not a ref, for example `1`. rego4k gives the same 400.
+- A ref of `disableInlining` that OPA cannot parse gives 500 with the code `internal_error`.
+
+The route `/v1/compile/{path}` of OPA 1.23.0 translates the residual queries to SQL or UCAST filters. rego4k does not
+have it.
 
 These routes serve the default bundle. See [More than one bundle](#more-than-one-bundle) for the other bundles.
 

@@ -10,7 +10,7 @@ The servers of rego4k. The servers are a group of modules:
 | Module | Artifact | What it holds |
 |---|---|---|
 | [`core`](core/README.md) | `rego4k-server-core` | The base: `DecisionServer`, `ServerModule`, `HostedBundles` (the named bundles and their reloads), the plumbing of OPA's REST API (lenses, bodies, errors, OpenAPI with Kondor) and `Mount`. No routes. |
-| [`policies`](policies/README.md) | `rego4k-server-policies` | The module `OpaApi`: OPA's Data API and Query API, `/health` and `GET /bundles`. |
+| [`policies`](policies/README.md) | `rego4k-server-policies` | The module `OpaApi`: OPA's Data API, Query API and Compile API, `/health` and `GET /bundles`. |
 | [`signing`](signing/README.md) | `rego4k-server-signing` | The module `SignedDecisions`: `/v1/signed/data/...` and the same routes below `/bundles/{name}`. |
 | [`debugger`](debugger/README.md) | `rego4k-server-debugger` | The policy debugger in the browser. It runs alone, or as the module `DebuggerModule` below a path of the server. |
 | [`shaking`](shaking/README.md) | `rego4k-server-shaking` | The module `TreeShaking`: the dry run of tree shaking for a bundle and its entrypoints, as JSON (`/v1/shaking`) and as a page below `/shaking`. |

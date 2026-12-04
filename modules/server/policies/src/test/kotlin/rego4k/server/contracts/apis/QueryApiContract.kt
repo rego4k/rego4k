@@ -1,4 +1,4 @@
-package rego4k.server.contracts
+package rego4k.server.contracts.apis
 
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST

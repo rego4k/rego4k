@@ -1,5 +1,9 @@
 package rego4k.server.opa
 
+import rego4k.encodings.JsonReader
+import rego4k.partial.PartialOptions
+import rego4k.server.api.CompileRequest
+import rego4k.server.api.compileRequest
 import org.http4k.contract.RouteMetaDsl
 import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.NOT_FOUND
@@ -70,6 +74,25 @@ import rego4k.optins.Rego4kVolatile
     returning(OK, document to QUERY_RESULT)
     describeErrors()
 }
+
+/** The Compile API. */
+@Rego4kVolatile fun RouteMetaDsl.describeCompilePost() {
+    summary = "Evaluate a Rego query partially, with unknown documents"
+    description = "As OPA's Compile API. The documents at the unknowns (by default input) are unknown. The result has the residual " +
+        "queries and the support modules, as OPA's AST JSON. The options are disableInlining and nondeterministicBuiltins. " +
+        "rego4k's partial evaluator has no trace, so the parameter explain gives no explanation."
+    queries += listOf(prettyParameter, explainParameter, metricsParameter, instrumentParameter)
+    receiving(compileRequest to CompileRequest("data.authz.allow == true", Obj.of("user" to Str("alice")), listOf("input.document"), PartialOptions(disableInlining = listOf("data.authz.is_admin"))))
+    returning(OK, document to COMPILE_RESULT)
+    describeErrors()
+}
+
+/** OPA's result of the Compile API for the query `input.document.owner == "alice"`. */
+private val COMPILE_RESULT = JsonReader.parse(
+    """{"result": {"queries": [[{"index": 0, "terms": [{"type": "ref", "value": [{"type": "var", "value": "eq"}]},
+        {"type": "ref", "value": [{"type": "var", "value": "input"}, {"type": "string", "value": "document"}, {"type": "string", "value": "owner"}]},
+        {"type": "string", "value": "alice"}]}]]}}""",
+)
 
 /** The list of the modules of the Policy API. */
 @Rego4kVolatile fun RouteMetaDsl.describePolicies() {

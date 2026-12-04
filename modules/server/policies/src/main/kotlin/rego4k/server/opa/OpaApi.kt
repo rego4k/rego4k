@@ -1,5 +1,11 @@
 package rego4k.server.opa
 
+import org.http4k.core.Status.Companion.BAD_REQUEST
+import rego4k.ast.exprkinds.TermExpr
+import rego4k.ast.terms.Ref
+import rego4k.ast.terms.Var
+import rego4k.errors.RegoException
+import rego4k.server.api.compileRequest
 import org.http4k.contract.ContractRoute
 import org.http4k.contract.bindContract
 import org.http4k.contract.div
@@ -37,6 +43,8 @@ import rego4k.values.Value
  *   response is `{"result": ...}`, or `{}` if the document is undefined.
  * - The Query API: `POST /v1/query` with the body `{"query": "...", "input": ...}`, and `GET /v1/query?q=...`. The
  *   response is `{"result": [...]}` with the bindings of each solution.
+ * - The Compile API: `POST /v1/compile` with the body `{"query": "...", "input": ..., "unknowns": [...], "options": {...}}`.
+ *   The response is `{"result": {"queries": [...], "support": [...]}}`, the partial evaluation of the query (see [compile]).
  * - The Policy API, read only: `GET /v1/policies` and `GET /v1/policies/{id}`. A write gets OPA's error (see [Policies]).
  * - The parameters of OPA: `pretty`, `metrics`, `instrument`, `provenance` and `strict-builtin-errors` (see
  *   [Options]), and `explain` (see [Explanations]). With `provided=true`, a response of the Data API or
@@ -64,6 +72,7 @@ object OpaApi {
             "/v1/data" / documentPath meta { describeDataGet() } bindContract GET to { path -> { request -> getData(default, request, path) } },
             "/v1/query" meta { describeQueryPost() } bindContract POST to { request: Request -> postQuery(default, request) },
             "/v1/query" meta { describeQueryGet() } bindContract GET to { request: Request -> getQuery(default, request) },
+            "/v1/compile" meta { describeCompilePost() } bindContract POST to { request: Request -> compile(default, request) },
             "/v1/policies" meta { describePolicies() } bindContract GET to { request: Request -> Policies.list(policy(default), request) },
             "/v1/policies" / policyId meta { describePolicy() } bindContract GET to { id -> { request -> Policies.get(policy(default), id, request) } },
             "/v1/policies" / policyId meta { describePolicyPut() } bindContract PUT to { _ -> { _: Request -> Policies.put(policy(default)) } },
@@ -82,6 +91,8 @@ object OpaApi {
                 { name, _, _ -> { request -> postQuery(name, request) } },
             "/bundles" / bundleName / "v1" / "query" meta { describeQueryGet() } bindContract GET to
                 { name, _, _ -> { request -> getQuery(name, request) } },
+            "/bundles" / bundleName / "v1" / "compile" meta { describeCompilePost() } bindContract POST to
+                { name, _, _ -> { request -> compile(name, request) } },
             "/bundles" / bundleName / "v1" / "policies" meta { describePolicies() } bindContract GET to
                 { name, _, _ -> { request -> Policies.list(policy(name), request) } },
             "/bundles" / bundleName / "v1" / "policies" / policyId meta { describePolicy() } bindContract GET to
@@ -131,6 +142,42 @@ object OpaApi {
             val responses = Responses(Options(request))
             val result = evaluate(policy(name), text, input, responses)
             return responses.query(result.solutions, result.provided)
+        }
+
+        /**
+         * The Compile API: the partial evaluation of the query of the body, as OPA's `v1CompilePost`. The errors are
+         * OPA's errors: a parse error of the query or of an unknown is 400, a compile error is 400 with the message
+         * `error(s) occurred while compiling module(s)`, and a parse error of `disableInlining` is 500. OPA stops with a
+         * panic for an unknown that is not a ref. rego4k gives 400. The partial evaluator has no trace, so the response
+         * has no explanation.
+         */
+        private fun compile(name: BundleName, request: Request): Response {
+            val responses = Responses(Options(request))
+            val body = responses.metrics.timed("timer_rego_query_parse_ns") { compileRequest(request) }
+            if (body.query.isBlank() || bundles.rego.parser.parseQuery(body.query).isEmpty()) {
+                throw ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, "missing required 'query' value")
+            }
+            body.unknowns?.forEach { ref(it) { message -> ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, "error(s) occurred while parsing unknowns: $message") } }
+            body.options.disableInlining.forEach { ref(it) { message -> ApiError(INTERNAL_SERVER_ERROR, ApiError.INTERNAL, message) } }
+            val result = try {
+                responses.metrics.timed("timer_rego_partial_eval_ns") { policy(name).partial(body.query, body.input, body.unknowns ?: listOf("input"), body.options) }
+            } catch (e: RegoException) {
+                if (e.code.startsWith("rego_") && e.code != RegoException.PARSE) {
+                    throw ApiError(BAD_REQUEST, ApiError.INVALID_PARAMETER, "error(s) occurred while compiling module(s)", e.errors)
+                }
+                throw e
+            }
+            return responses.compile(result)
+        }
+
+        /** Examines that the [text] is a ref, as OPA parses it. If not, it throws the [error] with the message. */
+        private fun ref(text: String, error: (String) -> ApiError) {
+            val term = try {
+                (bundles.rego.parser.parseQuery(text).singleOrNull()?.kind as? TermExpr)?.term
+            } catch (e: RegoException) {
+                throw error("failed to parse term: ${e.report}")
+            }
+            if (term !is Ref && term !is Var) throw error("expected ref but got $text")
         }
 
         /** The result of the Rego [query] with [input], with the timers of the compile and of the evaluation. */

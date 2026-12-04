@@ -1,5 +1,7 @@
 package rego4k.server.bundles
 
+import rego4k.partial.PartialOptions
+import rego4k.partial.PartialResult
 import rego4k.Rego
 import rego4k.bundles.Bundle
 import rego4k.bundles.hashing.RevisionHashTreatment
@@ -30,4 +32,11 @@ class HostedPolicy @Rego4kVolatile constructor(val name: BundleName, val bundle:
      * is undefined, as in OPA for a request with no input.
      */
     fun prepare(query: String): Rego.Policy.Prepared = policy.prepare(query)
+
+    /**
+     * The partial evaluation of the Rego [query] with [input] and the data of the bundle, with the documents at the
+     * [unknowns] unknown (see `Rego.Policy.partial`).
+     */
+    fun partial(query: String, input: Value?, unknowns: List<String>, options: PartialOptions): PartialResult =
+        policy.partial(query, input, data, unknowns, options)
 }

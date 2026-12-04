@@ -97,13 +97,13 @@ class PartialEvaluationTest {
         },
         Case(
             "shallow inlining", Result(listOf(shallowQuery) to (isAdminSupport["support"] as Arr).items),
-            mapOf(Engines.OPA_SERVER to NO_SHALLOW_INLINING),
+            mapOf(Engines.OPA_SERVER to NO_SHALLOW_INLINING, Engines.REGO4K_SERVER to NO_SHALLOW_INLINING),
         ) {
             it.partial(policy, "data.authz.is_admin", options = PartialOptions(shallowInlining = true)).parts()
         },
         Case(
             "a nondeterministic builtin with known operands", Result(listOf(Arr.EMPTY) to emptyList<Any>()),
-            mapOf(Engines.EMBEDDED to "the engine of the tests has only the pure builtins, and time.now_ns needs Builtins.Provided.stdlib"),
+            mapOf(Engines.EMBEDDED to ONLY_PURE, Engines.REGO4K_SERVER to ONLY_PURE),
         ) {
             it.partial(policy, "time.now_ns() > 0", unknowns = emptyList(), options = PartialOptions(nondeterministicBuiltins = true)).parts()
         },
@@ -114,5 +114,7 @@ class PartialEvaluationTest {
 
     private companion object {
         const val NO_SHALLOW_INLINING = "OPA's Compile API has no option for shallow inlining"
+
+        const val ONLY_PURE = "the engine of the tests has only the pure builtins, and time.now_ns needs Builtins.Provided.stdlib"
     }
 }

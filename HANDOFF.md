@@ -406,7 +406,8 @@ The modules are:
   `strict-builtin-errors` and `explain`. `Explanations` writes the trace in OPA's form: lines of text with `pretty`,
   else JSON objects with the AST of each node (`AstJson`, now in `rego4k.ast.encodings` of core). The Data API evaluates
   `__output__ = data.x`, and the explanation shows it as OPA's `data.x = _`.
-  - The contract tests (`contracts/`): each case of `DataApiContract` and `QueryApiContract` states OPA's response to a
+  - The contract tests (`contracts/`): each case of `DataApiContract`, `QueryApiContract`, `CompileApiContract` and
+    `PolicyApiContract` (in `contracts/apis/`) states OPA's response to a
     request on the bundle of the tests (the status, the body, and for an error the code, the message and the distinct
     codes of the errors of Rego). `Rego4kContractTest` runs them against rego4k in the process, and `OpaContractTest`
     against `opa run --server -b default` through OkHttp. It runs only with `OPA_BIN`.
