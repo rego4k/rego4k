@@ -2,7 +2,7 @@
 
 An engine has only the builtins that you give it. Operators such as `==`, `+` and `in` are builtins too.
 
-A set of builtins is a `Builtins` value, and `+` **adds** two sets. If two sets have a builtin with the same name, the
+A set of builtins is a [`Builtins`](decl:Builtins) value, and `+` **adds** two sets. If two sets have a builtin with the same name, the
 builtin of the set on the **right** replaces the other.
 
 ## The sets of OPA's library

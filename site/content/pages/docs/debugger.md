@@ -73,7 +73,7 @@ The **authentication filter** of the server checks each request to the debugger 
 The stylesheets of the debugger take each colour and font from a **custom property**, for example `--bg`, `--panel`,
 `--accent` and `--mono`. Set them on an element around the debugger.
 
-`DebuggerComponents` changes the **HTML of the parts** of the debugger. It has one kotlinx.html function for each part,
+[`DebuggerComponents`](decl:DebuggerComponents) changes the **HTML of the parts** of the debugger. It has one kotlinx.html function for each part,
 and `DefaultComponents` is the look of the screenshot. A **subclass** can draw one part again, for example the toolbar
 above the code:
 

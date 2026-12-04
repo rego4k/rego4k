@@ -82,25 +82,55 @@ their defaults:
 
 | Interface | Default | Module |
 |---|---|---|
-| `Rego` | `Rego(...)` | [`rego4k-core`](/docs/modules/#rego4k-core) |
-| `Parser` | `Parser(builtins)` | [`rego4k-core`](/docs/modules/#rego4k-core) |
-| `Compiler` | `Compiler(builtins, generative)` | [`rego4k-core`](/docs/modules/#rego4k-core) |
-| `TypeChecker` (`@Rego4kVolatile`) | `TypeChecker(builtins)`, a part of `RegoCompiler` | [`rego4k-core`](/docs/modules/#rego4k-core) |
-| `Evaluator` | `Evaluator()`, the object `RegoEvaluator` | [`rego4k-core`](/docs/modules/#rego4k-core) |
-| `RegoCache` | `RegoCache.NONE`, or `RegoCache(maxBytes, maxEntries)` | [`rego4k-core`](/docs/modules/#rego4k-core) |
-| `ImpureCalls` | `ImpureCalls.LIVE` | [`rego4k-core`](/docs/modules/#rego4k-core) |
-| `PrintHook` | `PrintHook.NONE` | [`rego4k-core`](/docs/modules/#rego4k-core) |
-| `RegexEngine` | the object `JavaRegexEngine`, or `Re2Engine` of [`rego4k-builtins-re2`](/docs/modules/#rego4k-builtins-re2) | [`rego4k-builtins-stdlib-pure`](/docs/modules/#rego4k-builtins-stdlib-pure) |
-| `WasmModules` | `WasmModules.DROP` | [`rego4k-bundles-core`](/docs/modules/#rego4k-bundles-core) |
-| `BundleVerifier`, `BundleSigner` | the objects `JwtVerifier` and `JwtSigner` | [`rego4k-bundles-signing`](/docs/modules/#rego4k-bundles-signing) |
-| `Toolchain` | `Toolchain.embedded(rego)` of [`rego4k-opa-embedded`](/docs/modules/#rego4k-opa-embedded) | [`rego4k-opa-core`](/docs/modules/#rego4k-opa-core) |
-| `Opa` | `Opa.cli()` of [`rego4k-opa-command-line`](/docs/modules/#rego4k-opa-command-line) | [`rego4k-opa-core`](/docs/modules/#rego4k-opa-core) |
-| `TestRunner` | `TestRunner(rego)` | [`rego4k-testing-core`](/docs/modules/#rego4k-testing-core) |
-| `SeenIds` | `SeenIds(maxIds)` | [`rego4k-server-signing`](/docs/modules/#rego4k-server-signing) |
-| `DebuggerComponents` | `DefaultComponents()`, an open class | [`rego4k-server-debugger`](/docs/modules/#rego4k-server-debugger) |
-| `BundleCatalog` | no default in `Debugger`; `ServerCatalog(bundles)` in `DebuggerModule` | [`rego4k-server-debugger`](/docs/modules/#rego4k-server-debugger) |
+| [`Rego`](decl:rego4k.Rego) | `Rego(...)` | [`rego4k-core`](/docs/modules/#rego4k-core) |
+| [`Parser`](decl:rego4k.parser.grammar.Parser) | `Parser(builtins)` | [`rego4k-core`](/docs/modules/#rego4k-core) |
+| [`Compiler`](decl:Compiler) | `Compiler(builtins, generative)` | [`rego4k-core`](/docs/modules/#rego4k-core) |
+| [`TypeChecker`](decl:TypeChecker) (`@Rego4kVolatile`) | `TypeChecker(builtins)`, a part of `RegoCompiler` | [`rego4k-core`](/docs/modules/#rego4k-core) |
+| [`Evaluator`](decl:Evaluator) | `Evaluator()`, the object `RegoEvaluator` | [`rego4k-core`](/docs/modules/#rego4k-core) |
+| [`RegoCache`](decl:RegoCache) | `RegoCache.NONE`, or `RegoCache(maxBytes, maxEntries)` | [`rego4k-core`](/docs/modules/#rego4k-core) |
+| [`ImpureCalls`](decl:ImpureCalls) | `ImpureCalls.LIVE` | [`rego4k-core`](/docs/modules/#rego4k-core) |
+| [`PrintHook`](decl:PrintHook) | `PrintHook.NONE` | [`rego4k-core`](/docs/modules/#rego4k-core) |
+| [`RegexEngine`](decl:RegexEngine) | the object `JavaRegexEngine`, or `Re2Engine` of [`rego4k-builtins-re2`](/docs/modules/#rego4k-builtins-re2) | [`rego4k-builtins-stdlib-pure`](/docs/modules/#rego4k-builtins-stdlib-pure) |
+| [`WasmModules`](decl:WasmModules) | `WasmModules.DROP` | [`rego4k-bundles-core`](/docs/modules/#rego4k-bundles-core) |
+| [`BundleVerifier`](decl:BundleVerifier), [`BundleSigner`](decl:BundleSigner) | the objects `JwtVerifier` and `JwtSigner` | [`rego4k-bundles-signing`](/docs/modules/#rego4k-bundles-signing) |
+| [`Toolchain`](decl:Toolchain) | `Toolchain.embedded(rego)` of [`rego4k-opa-embedded`](/docs/modules/#rego4k-opa-embedded) | [`rego4k-opa-core`](/docs/modules/#rego4k-opa-core) |
+| [`Opa`](decl:rego4k.opa.Opa) | `Opa.cli()` of [`rego4k-opa-command-line`](/docs/modules/#rego4k-opa-command-line) | [`rego4k-opa-core`](/docs/modules/#rego4k-opa-core) |
+| [`TestRunner`](decl:TestRunner) | `TestRunner(rego)` | [`rego4k-testing-core`](/docs/modules/#rego4k-testing-core) |
+| [`SeenIds`](decl:SeenIds) | `SeenIds(maxIds)` | [`rego4k-server-signing`](/docs/modules/#rego4k-server-signing) |
+| [`DebuggerComponents`](decl:DebuggerComponents) | `DefaultComponents()`, an open class | [`rego4k-server-debugger`](/docs/modules/#rego4k-server-debugger) |
+| [`BundleCatalog`](decl:BundleCatalog) | no default in `Debugger`; `ServerCatalog(bundles)` in `DebuggerModule` | [`rego4k-server-debugger`](/docs/modules/#rego4k-server-debugger) |
 
 A part with **`@Rego4kVolatile`** can change in any release. To use it, opt in with `@OptIn(Rego4kVolatile::class)`.
+
+### `Rego`
+
+The **engine**. It compiles modules to a policy, and evaluates its queries. `Rego(...)` gets its parts by constructor
+injection. See the [declaration](decl:rego4k.Rego) on GitHub.
+
+### `Parser`
+
+The **parser** of Rego (v1 syntax). It gives the AST of a module or of a query. `Parser()` gives the parser of
+rego4k. See the [declaration](decl:rego4k.parser.grammar.Parser) on GitHub.
+
+### `Compiler`
+
+The **compiler**. It compiles parsed modules to a `CompiledPolicy`, and queries to a `CompiledQuery`.
+`Compiler(builtins, generative)` gives `RegoCompiler`. See the [declaration](decl:Compiler) on GitHub.
+
+### `TypeChecker`
+
+The **type checker** of the compiler, with `@Rego4kVolatile`. `TypeChecker(builtins)` gives the type checker of OPA.
+See the [declaration](decl:TypeChecker) on GitHub.
+
+### `Evaluator`
+
+The **evaluator** of the compiled queries of a policy. `Evaluator()` gives `RegoEvaluator`. See the
+[declaration](decl:Evaluator) on GitHub.
+
+### `RegoCache`
+
+A **cache** of compiled policies. `RegoCache(maxBytes, maxEntries)` evicts the policy with the earliest last use, and
+`RegoCache.NONE` keeps nothing. See the [declaration](decl:RegoCache) on GitHub.
 
 ## The layers of core
 

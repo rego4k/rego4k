@@ -5,7 +5,7 @@ rego4k is a set of parts that you compose. The engine, the builtins, the bundles
 Inside the engine, each component is an **interface**, and `Rego` gets its parts by **constructor injection**. **Wrap** one part, and the engine still works.
 
 <ul class="chips" aria-label="The interfaces">
-<li class="chip">Rego</li><li class="chip">Parser</li><li class="chip">Compiler</li><li class="chip">TypeChecker</li><li class="chip">Evaluator</li><li class="chip">RegoCache</li>
+<li><a class="chip" href="/docs/engine/#rego">Rego</a></li><li><a class="chip" href="/docs/engine/#parser">Parser</a></li><li><a class="chip" href="/docs/engine/#compiler">Compiler</a></li><li><a class="chip" href="/docs/engine/#typechecker">TypeChecker</a></li><li><a class="chip" href="/docs/engine/#evaluator">Evaluator</a></li><li><a class="chip" href="/docs/engine/#regocache">RegoCache</a></li>
 </ul>
 
 A part that can change in any release has `@Rego4kVolatile`, so you **opt in** before you depend on it.

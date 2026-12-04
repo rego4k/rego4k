@@ -4,6 +4,7 @@ import rego4k.site.codeblocks.CodeBlock
 import rego4k.site.examples.Examples
 import rego4k.site.home.HomePage
 import rego4k.site.layouts.Layout
+import rego4k.site.markdown.Declarations
 import rego4k.site.markdown.Markdown
 import rego4k.site.pages.Contents
 import java.io.File
@@ -15,7 +16,7 @@ import java.io.File
  */
 class Site(private val module: File) {
     private val examples = Examples.read(module.resolve("../.."), module.resolve("src/test/kotlin"), module.resolve("../examples/src"))
-    private val markdown = Markdown(examples)
+    private val markdown = Markdown(examples, Declarations(module.resolve("../..")))
     private val home = HomePage(examples, markdown, module.resolve("home"))
     private val pages = module.resolve("pages").let { dir ->
         dir.walkTopDown().filter { it.isFile }.sortedBy { it.path }
