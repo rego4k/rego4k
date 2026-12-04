@@ -3,6 +3,7 @@
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :mutation:dependencies --write-locks
 antlr:antlr:2.7.7=pitest
+com.google.re2j:re2j:1.8=testRuntimeClasspath
 dev.forkhandles:parser4k:3.2.1.2=testRuntimeClasspath
 dev.forkhandles:tuples4k:3.2.1.2=testRuntimeClasspath
 net.sf.jopt-simple:jopt-simple:4.9=pitest

@@ -149,6 +149,10 @@ strings, so the other terms of a program are the same as without them.
 The input and the base data are JSON, because the OPA API accepts only JSON. Thus a set occurs only in a term,
 for example in `with input as {1}`.
 
+rego4k evaluates the regex builtins with `Builtins.re2` (`modules/builtins/re2`), the RE2 engine of OPA. The
+differences of `java.util.regex` from RE2 are known (see the README of `modules/builtins/re2`), so the fuzzer does not
+examine them.
+
 `builtins/arguments.txt` has regex and glob patterns where RE2 and other engines differ, for example `\v`, `[[:alpha:]]`,
 `(?U)`, `$` before a line break and patterns that match the empty string. `builtins/slow-arguments.txt` has patterns that
 take exponential time in a backtracking engine, for example `^(.*a){12}$`. The generator uses them only with `-Pslow`,

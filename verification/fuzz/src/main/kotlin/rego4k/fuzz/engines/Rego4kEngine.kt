@@ -12,6 +12,7 @@ import rego4k.fuzz.comparison.Json
 import rego4k.fuzz.comparison.Outcome
 import rego4k.impure.impure
 import rego4k.provided.provided
+import rego4k.re2.re2
 import rego4k.stdlib.stdlib
 import rego4k.values.Obj
 import rego4k.values.Str
@@ -22,9 +23,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Evaluates a case in rego4k, with the full OPA library. The engine reads the input and the data with `JsonReader`, and
- * writes each solution with `JsonWriter`, as an application does. Thus the comparison also examines the JSON code of
- * rego4k. As the engines of OPA, the engine does not change the query (see [OpaServer]).
+ * Evaluates a case in rego4k, with the full OPA library. The regex builtins use RE2 (`Builtins.re2`), as OPA does,
+ * because `java.util.regex` differs from RE2 in known ways. The engine reads the input and the data with `JsonReader`,
+ * and writes each solution with `JsonWriter`, as an application does. Thus the comparison also examines the JSON code
+ * of rego4k. As the engines of OPA, the engine does not change the query (see [OpaServer]).
  * If the case is strict, a builtin error stops the query. An exception that is not a [RegoException] is a bug
  * in rego4k. Its outcome is a [Outcome.Failure] with the code `rego4k_crash`.
  *
@@ -32,7 +34,7 @@ import java.util.concurrent.TimeoutException
  * [TIMEOUT_SECONDS], the engine leaves the thread and continues on a new thread. The outcome is `rego4k_timeout`.
  */
 class Rego4kEngine : Engine {
-    private val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml)
+    private val rego = Rego(Builtins.stdlib + Builtins.provided + Builtins.impure + Builtins.yaml + Builtins.re2)
     private var executor = executor()
 
     private fun executor(): ExecutorService =

@@ -61,5 +61,6 @@ dependencies {
     implementation(project(":builtins-stdlib-provided"))
     implementation(project(":builtins-stdlib-impure"))
     implementation(project(":builtins-yaml"))
+    implementation(project(":builtins-re2"))
     implementation(libs.snakeyaml.engine)
 }

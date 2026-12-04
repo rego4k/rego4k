@@ -2,6 +2,7 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :fuzz:dependencies --write-locks
+com.google.re2j:re2j:1.8=runtimeClasspath,testRuntimeClasspath
 dev.forkhandles:parser4k:3.2.1.2=runtimeClasspath,testRuntimeClasspath
 dev.forkhandles:tuples4k:3.2.1.2=runtimeClasspath,testRuntimeClasspath
 org.apiguardian:apiguardian-api:1.1.2=testCompileClasspath
