@@ -13,7 +13,7 @@ import rego4k.values.Obj
 /** The programs of the guide "Use rego4k in an existing application" (`site/content/pages/guides/library.md`). */
 class LibraryGuideTest {
     private val authorization = Authorization()
-    private val admin = Value.of(mapOf("method" to "DELETE", "user" to mapOf("roles" to listOf("admin"))))
+    private val admin = Value.of("method" to "DELETE", "user" to Value.of("roles" to listOf("admin")))
 
     @Test
     fun `the policy allows a viewer to read, and gives the reasons`() {
@@ -53,6 +53,6 @@ class LibraryGuideTest {
     fun `Moshi and Kondor read the same input`() {
         val (withMoshi, withKondor) = inputs("""{"method": "GET", "user": {"name": "alice", "roles": ["viewer"], "age": 42}}""")
         assertEquals(withMoshi, withKondor)
-        assertEquals(Value.of(mapOf("method" to "GET", "user" to mapOf("name" to "alice", "roles" to listOf("viewer"), "age" to 42))), withMoshi)
+        assertEquals(Value.of("method" to "GET", "user" to Value.of("name" to "alice", "roles" to listOf("viewer"), "age" to 42)), withMoshi)
     }
 }

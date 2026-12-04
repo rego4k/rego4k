@@ -14,7 +14,7 @@ import java.time.Instant
 class OwnBuiltinsTest {
     @Test
     fun `a policy calls a pure builtin of its own`() {
-        assertEquals(Str("hello alice"), greeting(Value.of(mapOf("name" to "alice"))))
+        assertEquals(Str("hello alice"), greeting(Value.of("name" to "alice")))
     }
 
     @Test

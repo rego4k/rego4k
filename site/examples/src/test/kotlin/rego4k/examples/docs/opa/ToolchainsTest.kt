@@ -9,7 +9,7 @@ import rego4k.values.Value
 class ToolchainsTest {
     @Test
     fun `the embedded toolchain evaluates the entrypoint of the bundle`() {
-        assertTrue(allowedByPolicies(Value.of(mapOf("user" to mapOf("roles" to listOf("admin"))))))
-        assertFalse(allowedByPolicies(Value.of(mapOf("method" to "DELETE", "user" to mapOf("roles" to listOf("viewer"))))))
+        assertTrue(allowedByPolicies(Value.of("user" to Value.of("roles" to listOf("admin")))))
+        assertFalse(allowedByPolicies(Value.of("method" to "DELETE", "user" to Value.of("roles" to listOf("viewer")))))
     }
 }

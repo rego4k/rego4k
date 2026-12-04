@@ -71,7 +71,7 @@ class OnPurposeTest {
             x := 1
             # example end
         """.trimIndent()
-        val data = Value.of(mapOf("p" to mapOf("x" to 5)))
+        val data = Value.of("p" to Value.of("x" to 5))
         assertEquals(Num(5), policy(module).eval("data.p.x", data = data))
     }
 

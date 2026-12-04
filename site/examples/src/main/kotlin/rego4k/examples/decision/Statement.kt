@@ -10,11 +10,12 @@ import rego4k.encodings.JsonReader
 import rego4k.signing.verifier.bundles.BundleName
 import rego4k.values.Obj
 import rego4k.values.Str
+import rego4k.values.Value
 import java.util.Base64
 
 /** The in-toto statement of a signed decision for alice, from the bundle `billing`: the payload of its DSSE envelope. */
 fun statement(): String {
     val signer = DecisionSigner(signingBundle, signingRego, signingKey(), bundleName = BundleName("billing"))
-    val signed = signer.sign(Query.Entrypoint("authz/allow"), Obj.of("user" to Str("alice")), Obj.EMPTY, Principal("https://login.example.com", "billing"))
+    val signed = signer.sign(Query.Entrypoint("authz/allow"), Value.of("user" to "alice"), Obj.EMPTY, Principal("https://login.example.com", "billing"))
     return String(Base64.getDecoder().decode(((JsonReader.parse(signed.envelope) as Obj)[Str("payload")] as Str).value))
 }

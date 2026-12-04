@@ -82,7 +82,7 @@ sealed class Value : Comparable<Value> {
          * data gives an [IllegalArgumentException].
          *
          * ```
-         * val input = Value.of(mapOf("user" to mapOf("name" to "alice", "roles" to listOf("viewer"))))
+         * val input = Value.of(listOf("reports", 7))
          * ```
          */
         fun of(kotlin: Any?): Value = when (kotlin) {
@@ -99,6 +99,16 @@ sealed class Value : Comparable<Value> {
             is Iterable<*> -> Arr(kotlin.map(::of))
             else -> throw IllegalArgumentException("a ${kotlin::class.qualifiedName} is not Kotlin data of a Value")
         }
+
+        /**
+         * The [Obj] of the [entries], as [of] gives it for a `Map` of the entries. A key and a value can be any Kotlin
+         * data. If two entries have the same key, the last entry wins. Without entries, the object is empty.
+         *
+         * ```
+         * val input = Value.of("user" to Value.of("name" to "alice", "roles" to setOf("viewer")), "method" to "GET")
+         * ```
+         */
+        fun of(vararg entries: Pair<Any?, Any?>): Obj = Obj(entries.map { (key, value) -> of(key) to of(value) })
     }
 }
 

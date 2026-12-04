@@ -11,11 +11,9 @@ import rego4k.values.Value
 fun kotlinRoundTrip(): Pair<Value, Any?> {
     // example docs-values-kotlin
     val input = Value.of(
-        mapOf(
-            "method" to "GET",
-            "user" to mapOf("name" to "alice", "roles" to setOf("viewer"), "age" to 42),
-            "path" to listOf("reports", 7),
-        ),
+        "method" to "GET",
+        "user" to Value.of("name" to "alice", "roles" to setOf("viewer"), "age" to 42),
+        "path" to listOf("reports", 7),
     )
     // {method=GET, path=[reports, 7], user={age=42, name=alice, roles=[viewer]}}
     val kotlin = input.toKotlin()

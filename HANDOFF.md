@@ -1569,7 +1569,7 @@ addition is a function, not a new type:
 | `rego.compile(mapOf(RegoFileName("authz.rego") to RegoFile(File(dir, "authz.rego").readText())))` | `rego.compile(Path.of("policies"))` | `rego4k`, core |
 | `rego.compile(mapOf(RegoFileName("a.rego") to RegoFile(source)))` | `rego.compile(RegoFileName("a.rego") to RegoFile(source))` | `rego4k`, core |
 | `Jackson.toValue(Jackson.parse(body))` | `Jackson.parseValue(body)` | `rego4k.http4k` |
-| `Obj.of("user" to Obj.of("roles" to Arr(listOf(Str("viewer")))))` | `Value.of(mapOf("user" to mapOf("roles" to listOf("viewer"))))` | `rego4k.values`, core |
+| `Obj.of("user" to Obj.of("roles" to Arr(listOf(Str("viewer")))))` | `Value.of("user" to Value.of("roles" to listOf("viewer")))` | `rego4k.values`, core |
 | `policy.eval(q, input)?.let { Jackson.fromValue(it) }` | `policy.eval(q, input)?.toKotlin()` | `rego4k.values`, core |
 | `Bundle.read(File("bundle.tar.gz").inputStream())` | `Bundle.read(Path.of("bundle.tar.gz"))` (this function was there before) | `rego4k-bundles-core` |
 
@@ -1581,11 +1581,13 @@ addition is a function, not a new type:
   call can exchange the name and the source, and the owner decided against that.
 - `Value.of` takes a `Value`, `null`, a `Boolean`, a number, a `String`, a `Map`, a `Set` or another `Iterable`.
   Other data gives an `IllegalArgumentException`. `Value.toKotlin()` gives a `BigDecimal` for a number.
+- `Value.of(vararg Pair<Any?, Any?>)` gives an `Obj` from its entries, as `Value.of(mapOf(...))` does (owner's
+  request on 2026-12-04). One pair also selects this overload, because a `Pair` is more specific than `Any?`.
 
 These are not in the proposal:
 - A builder for the engine, for example `Rego { builtins = stdlib + yaml }`. The named arguments of `Rego(...)`
   already show each choice, and a builder is a second way to do the same thing.
-- A builder for objects, for example `obj { "user" to "alice" }`. It must hide `kotlin.to`, and `Value.of(mapOf(...))`
+- A builder for objects, for example `obj { "user" to "alice" }`. It must hide `kotlin.to`, and `Value.of("user" to "alice")`
   reads as well.
 - An infix form of a decision, for example `policy["data.authz.allow"] allows input`, or `invoke` on a prepared
   query. `policy.allowed(query, input)` and `prepare(query).allowed(input)` are already one call. `invoke` cannot show

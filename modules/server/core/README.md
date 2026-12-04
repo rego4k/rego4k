@@ -25,7 +25,7 @@ A module is a value: its name, its contract routes and its filter. This module s
 val echo = ServerModule(
     "echo",
     listOf("/v1/echo" / documentPath meta { receivingDataRequest(); describeErrors() } bindContract POST to { path ->
-        { request -> Response(OK).with(document of Obj.of("path" to Str(path))) }
+        { request -> Response(OK).with(document of Value.of("path" to path)) }
     }),
     DocumentPaths.joined("/v1/echo"),
 )

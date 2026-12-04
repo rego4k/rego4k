@@ -6,8 +6,6 @@ import rego4k.RegoFileName
 import rego4k.builtins.Builtins
 import rego4k.compile
 import rego4k.stdlib.stdlib
-import rego4k.values.Obj
-import rego4k.values.Str
 import rego4k.values.Value
 import java.nio.file.Path
 import kotlin.io.path.readText
@@ -22,7 +20,7 @@ fun residualQueries(): Pair<List<Value>, List<Value>> {
     // example partial-evaluation
     val result = policy.partial(
         "data.example.allow == true",
-        input = Obj.of("user" to Str("alice"), "method" to Str("GET")),
+        input = Value.of("user" to "alice", "method" to "GET"),
         unknowns = listOf("input.document"),
     )
     val queries = result.queriesJson()

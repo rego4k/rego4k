@@ -27,10 +27,10 @@ class OpaFaultsTest {
             base := data.p.base
             d := data.d
         """.trimIndent()
-        val data = Value.of(mapOf("p" to mapOf("base" to mapOf("k" to 1)), "d" to mapOf("k" to 0)))
+        val data = Value.of("p" to Value.of("base" to Value.of("k" to 1)), "d" to Value.of("k" to 0))
         val solution = solutions(query, data = data).single()
-        assertEquals(Value.of(mapOf("k" to 1)), solution["base"])
-        assertEquals(Value.of(mapOf("k" to 0)), solution["d"])
+        assertEquals(Value.of("k" to 1), solution["base"])
+        assertEquals(Value.of("k" to 0), solution["d"])
     }
 
     @Test
@@ -42,7 +42,7 @@ class OpaFaultsTest {
             # example end
         """.trimIndent()
         val printed = mutableListOf<String>()
-        val result = policy("package p\n\nr := 5\n").prepare(query).result(data = Value.of(mapOf("d" to emptyMap<String, Any>())), printHook = PrintHook(printed::add))
+        val result = policy("package p\n\nr := 5\n").prepare(query).result(data = Value.of("d" to emptyMap<String, Any>()), printHook = PrintHook(printed::add))
         assertEquals(1, result.solutions.size)
         assertEquals(listOf("""{"a": 5}"""), printed)
     }
@@ -84,7 +84,7 @@ class OpaFaultsTest {
             some v in o
             # example end
         """.trimIndent()
-        val o = Value.of(mapOf("a" to 2))
+        val o = Value.of("a" to 2)
         assertEquals(listOf(mapOf("x" to Value.of("a"), "o" to o, "v" to Num(2))), solutions(query))
         assertEquals(Num(2), solutions("$query\na := o.a").single()["a"])
     }
@@ -110,7 +110,7 @@ class OpaFaultsTest {
             every m in [1 | print(1)] { m }
             # example end
         """.trimIndent()
-        val input = Value.of(mapOf("x" to 1))
+        val input = Value.of("x" to 1)
         assertEquals(listOf(listOf(emptyMap<String, Value>()), listOf(emptyMap())), code(query).map { solutions(it, input) })
     }
 

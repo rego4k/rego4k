@@ -19,7 +19,7 @@ class EnginesTest {
 
     @Test
     fun `the policies compile from their directory and from text`() {
-        val admin = Value.of(mapOf("user" to mapOf("roles" to listOf("admin"))))
+        val admin = Value.of("user" to Value.of("roles" to listOf("admin")))
         val policies = compiledPolicies(policies.resolve("authz.rego").readText())
         assertTrue(policies.all { it.allowed("data.authz.allow", admin) })
     }

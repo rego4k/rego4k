@@ -38,10 +38,8 @@ class Authorization {
     fun bobCanDelete(): Boolean {
         // example library-values
         val bob = Value.of(
-            mapOf(
-                "method" to "DELETE",
-                "user" to mapOf("name" to "bob", "roles" to listOf("viewer"))
-            )
+            "method" to "DELETE",
+            "user" to Value.of("name" to "bob", "roles" to listOf("viewer")),
         )
         // example end
         return allowed(bob)

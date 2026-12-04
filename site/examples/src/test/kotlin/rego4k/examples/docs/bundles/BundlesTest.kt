@@ -16,8 +16,8 @@ class BundlesTest {
 
     @Test
     fun `the bundle allows an admin, and not a viewer who deletes`() {
-        assertTrue(allowedByBundle(policies, Value.of(mapOf("user" to mapOf("roles" to listOf("admin"))))))
-        assertFalse(allowedByBundle(policies, Value.of(mapOf("method" to "DELETE", "user" to mapOf("roles" to listOf("viewer"))))))
+        assertTrue(allowedByBundle(policies, Value.of("user" to Value.of("roles" to listOf("admin")))))
+        assertFalse(allowedByBundle(policies, Value.of("method" to "DELETE", "user" to Value.of("roles" to listOf("viewer")))))
     }
 
     @Test

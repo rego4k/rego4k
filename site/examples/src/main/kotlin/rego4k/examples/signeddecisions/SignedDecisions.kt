@@ -17,7 +17,7 @@ import rego4k.signing.verifier.Query
 import rego4k.signing.verifier.Trust
 import rego4k.stdlib.stdlib
 import rego4k.values.Obj
-import rego4k.values.Str
+import rego4k.values.Value
 import java.time.Instant
 import java.time.InstantSource
 import kotlin.io.path.readText
@@ -45,7 +45,7 @@ fun signAndVerify(): Decision {
     val authorityCertificate = certificates.resolve("root.pem").readText()
     val rego = signingRego
     val bundle = signingBundle
-    val input = Obj.of("user" to Str("alice"))
+    val input = Value.of("user" to "alice")
     val data = Obj.EMPTY
     val issuer = "https://login.example.com"
     val subject = "billing"

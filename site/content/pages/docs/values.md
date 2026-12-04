@@ -32,6 +32,7 @@ Comparison, hash codes and conversion use **loops**, not recursion, so a value c
 `Value.of` converts maps, lists and other iterables, sets, strings, numbers, booleans and `null`.
 
 - A `Value` in the data **stays** as it is.
+- `Value.of("method" to "GET")` makes an **object** from its entries, as a map of the entries gives it.
 - Other data gives an `IllegalArgumentException`.
 
 `toKotlin` converts a value **back**:

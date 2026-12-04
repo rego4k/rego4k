@@ -18,7 +18,7 @@ import java.time.Instant
 import rego4k.re2.Re2Engine
 
 /** The input of a viewer who reads, as the guides use it. */
-val viewerReads: Value = Value.of(mapOf("method" to "GET", "user" to mapOf("roles" to listOf("viewer"))))
+val viewerReads: Value = Value.of("method" to "GET", "user" to Value.of("roles" to listOf("viewer")))
 
 /** The results of the forms of a query, for a viewer who reads. */
 fun forms(): List<Any?> {
@@ -60,7 +60,7 @@ fun resultAt(time: Instant): Triple<List<List<Value>>, ProvidedValues, Boolean> 
 /** The error of a builtin, first as an undefined value, then as a [RegoException]. */
 fun builtinError(): Pair<Value?, RegoException> {
     val policy = Rego.standard(Re2Engine).compile(RegoFileName("numbers.rego") to RegoFile("package numbers\n\nn := to_number(input.text)\n"))
-    val input = Value.of(mapOf("text" to "twelve"))
+    val input = Value.of("text" to "twelve")
     // example docs-queries-errors
     // null: the builtin error makes n undefined
     val undefined = policy.eval("data.numbers.n", input)
@@ -78,7 +78,7 @@ fun builtinError(): Pair<Value?, RegoException> {
 /** The lines of `opa eval --explain full` for a viewer who deletes. */
 fun explanation(): List<String> {
     val policy = Rego.standard(Re2Engine).compile(policies)
-    val input = Value.of(mapOf("method" to "DELETE", "user" to mapOf("roles" to listOf("viewer"))))
+    val input = Value.of("method" to "DELETE", "user" to Value.of("roles" to listOf("viewer")))
     // example docs-queries-trace
     val events = ArrayList<TraceEvent>()
     policy.query("data.authz.allow", input, tracer = events::add)

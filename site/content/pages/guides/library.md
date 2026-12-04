@@ -76,7 +76,7 @@ Kondor. `parseValue` reads JSON text, and `toValue` converts a JSON node:
 ```
 
 You can also make the values from **Kotlin data**. `Value.of` converts maps, lists, sets, strings, numbers, booleans
-and `null`:
+and `null`. `Value.of` with **pairs** makes an object from its entries:
 
 ```kotlin library-values
 ```

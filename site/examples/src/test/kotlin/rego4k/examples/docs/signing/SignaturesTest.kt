@@ -13,7 +13,7 @@ import java.time.InstantSource
 class SignaturesTest {
     /** The test certificates are valid from 2026 to 2036. */
     private val clock = InstantSource.fixed(Instant.parse("2026-12-01T10:00:00Z"))
-    private val input = Value.of(mapOf("method" to "GET", "user" to mapOf("roles" to listOf("viewer"))))
+    private val input = Value.of("method" to "GET", "user" to Value.of("roles" to listOf("viewer")))
 
     @Test
     fun `an auditor verifies and reproduces a signed decision`() {

@@ -29,6 +29,24 @@ class KotlinDataTest {
     }
 
     @Test
+    fun `entries give the object of their map`() {
+        val input = Value.of("user" to Value.of("name" to "alice", "roles" to setOf("viewer")), "method" to "GET", 1 to null)
+        val expected = Value.of(mapOf("user" to mapOf("name" to "alice", "roles" to setOf("viewer")), "method" to "GET", 1 to null))
+        assertEquals(expected, input)
+    }
+
+    @Test
+    fun `one entry gives an object and no entries give the empty object`() {
+        assertEquals(Obj.of("a" to Num(1)), Value.of("a" to 1))
+        assertEquals(Obj.EMPTY, Value.of())
+    }
+
+    @Test
+    fun `the last entry with a key wins`() {
+        assertEquals(Obj.of("a" to Num(2)), Value.of("a" to 1, "a" to 2))
+    }
+
+    @Test
     fun `other data is not Kotlin data of a value`() {
         assertThrows<IllegalArgumentException> { Value.of(Any()) }
     }

@@ -35,12 +35,12 @@
 ```kotlin
 val rego = Rego(Builtins.of(Builtin.Pure("hello", 1) { args -> Str("hello ${args.str(0)}") }))
 val policy = rego.compile(RegoFileName("example.rego") to RegoFile(source))   // or rego.compile(Path.of("policies"))
-val greeting = policy.eval("data.example.greeting", input = Value.of(mapOf("user" to "bob")))
+val greeting = policy.eval("data.example.greeting", input = Value.of("user" to "bob"))
 ```
 
 `Rego.compile(vararg paths: Path)` compiles each `.rego` file below the paths, with its path as the name of the
-module. `Value.of` gives the value of Kotlin data (maps, lists, sets, strings, numbers, booleans and `null`), and
-`Value.toKotlin()` gives the Kotlin data of a value.
+module. `Value.of` gives the value of Kotlin data (maps, lists, sets, strings, numbers, booleans and `null`).
+`Value.of("user" to "bob")` gives an object from its entries. `Value.toKotlin()` gives the Kotlin data of a value.
 
 ## The cache of compiled policies
 

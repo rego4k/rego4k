@@ -19,7 +19,7 @@ import rego4k.values.Value
 
 /** The fragments of the differences of the trace and the explanations. Each test checks the steps of rego4k that the page states. */
 class ExplanationsTest {
-    private val input = Value.of(mapOf("xs" to listOf(1, 2), "a" to 1, "b" to 2, "x" to 1, "y" to 2, "z" to 4))
+    private val input = Value.of("xs" to listOf(1, 2), "a" to 1, "b" to 2, "x" to 1, "y" to 2, "z" to 4)
 
     /** The [explanation] of the [query] on the [module], each line without its location and its indentation. */
     private fun explain(module: String, query: String, explanation: Explanation = Explanation.FULL, strictBuiltinErrors: Boolean = false) =
@@ -161,7 +161,7 @@ class ExplanationsTest {
             allow if input.user == "alice"
             # example end
         """.trimIndent()
-        val events = trace(module, "data.app.allow", Value.of(mapOf("user" to "alice")))
+        val events = trace(module, "data.app.allow", Value.of("user" to "alice"))
         val json = JsonReader.parse(Explanations.value(Explanation.FULL, events, pretty = false).toString()) as Arr
         fun Value.at(vararg keys: String): Value = keys.fold(this) { node, key -> (node as Obj)[Str(key)]!! }
         val rule = json.items.first { it.at("type") == Str("rule") }
