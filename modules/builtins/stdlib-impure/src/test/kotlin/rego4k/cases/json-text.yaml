@@ -38,3 +38,10 @@ cases:
   query: "x := [data.q[1], data.q[1.0], data.q[1e0]]"
   data: {"q": {"1": "a", "1.0": "b", "1e0": "c"}}
   want_result: [{"x":["a","b","c"]}]
+- note: "json-text/max and min of an array give the text of the last of the equal numbers"
+  query: "x := json.marshal([max([-0.0, -1, -0]), min([-0, 0, 3]), max([1, 1.0]), min([1.0, 1]), max([1.0, 1]), min([1, 1.0]), max({-0, 0}), min({0, -0}), max({1.0, 1}), max([[1], [1.0]])])"
+  want_result: [{"x": "[-0,0,1.0,1,1,1.0,-0,0,1.0,[1.0]]"}]
+- note: "json-text/max of an array with negative zeros, from a soak run"
+  data: {"d":{" ":{"b":[-0.0,-1,-0]}}}
+  query: "x1 = max(data.d[\" \"].b)"
+  want_result: [{"x1":-0}]

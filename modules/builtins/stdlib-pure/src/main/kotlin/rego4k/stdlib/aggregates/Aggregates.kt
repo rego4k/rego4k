@@ -31,6 +31,18 @@ object Aggregates {
         return nums.fold(Num.ONE, Numbers.times)
     }
 
+    /**
+     * The result of `max`: the largest of [values], or null if there are none. Of equal values, the last one wins, as in
+     * OPA. Thus `max([-0.0, -1, -0])` is `-0`. A set has no equal values.
+     */
+    @Rego4kVolatile fun maxOf(values: List<Value>): Value? = values.reduceOrNull { m, x -> if (m <= x) x else m }
+
+    /**
+     * The result of `min`: the smallest of [values], or null if there are none. Of equal values, the last one wins, as in
+     * OPA. Thus `min([-0, 0, 3])` is `0`.
+     */
+    @Rego4kVolatile fun minOf(values: List<Value>): Value? = values.reduceOrNull { m, x -> if (m >= x) x else m }
+
     private fun collection(args: List<Value>, i: Int): List<Value> = when (val c = args[i]) {
         is Arr -> c.items
         is SetV -> c.toList()
@@ -57,8 +69,8 @@ object Aggregates {
         },
         Builtin.Pure("sum", Type.function("collection" to Type.anyOf(Type.arrayOf(ScalarType.NUMBER), Type.setOf(ScalarType.NUMBER)), result = "n" to ScalarType.NUMBER), description = "Sums elements of an array or set of numbers.") { args -> sumOf(numbers(args)) },
         Builtin.Pure("product", Type.function("collection" to Type.anyOf(Type.arrayOf(ScalarType.NUMBER), Type.setOf(ScalarType.NUMBER)), result = "n" to ScalarType.NUMBER), description = "Multiplies elements of an array or set of numbers") { args -> productOf(numbers(args)) },
-        Builtin.Pure("max", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.ANY), description = "Returns the maximum value in a collection.") { args -> collection(args, 0).maxOrNull() },
-        Builtin.Pure("min", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.ANY), description = "Returns the minimum value in a collection.") { args -> collection(args, 0).minOrNull() },
+        Builtin.Pure("max", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.ANY), description = "Returns the maximum value in a collection.") { args -> maxOf(collection(args, 0)) },
+        Builtin.Pure("min", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.ANY), description = "Returns the minimum value in a collection.") { args -> minOf(collection(args, 0)) },
         Builtin.Pure("sort", Type.function("collection" to Type.anyOf(Type.arrayOf(Type.ANY), Type.setOf(Type.ANY)), result = "n" to Type.arrayOf(Type.ANY)), description = "Returns a sorted array.") { args -> Arr(collection(args, 0).sorted()) },
         Builtin.Pure("internal.member_2", Type.function(Type.ANY, Type.ANY, result = ScalarType.BOOLEAN)) { args -> Bool(memberOf(args[0], args[1])) },
         Builtin.Pure("internal.member_3", Type.function(Type.ANY, Type.ANY, Type.ANY, result = ScalarType.BOOLEAN)) { args ->
