@@ -1,8 +1,10 @@
 # Queries and results
 
 A compiled policy (`Rego.Policy`) evaluates queries. A query is Rego text, for example `data.authz.allow` or
-`x := data.authz.reasons; count(x) > 0`. Each function parses and compiles the query, and evaluates it with an input
-and data. The functions give the result in different forms.
+`x := data.authz.reasons; count(x) > 0`.
+
+Each function **parses** and **compiles** the query, and **evaluates** it with an input and data. The functions give
+the result in different **forms**.
 
 ## The forms of a result
 
@@ -16,14 +18,20 @@ and data. The functions give the result in different forms.
 ```kotlin docs-queries-forms
 ```
 
-Do not count the solutions of `query` for a decision. As in OPA, a query with one expression and no vars has a solution
-when the value is `false`: `1 == 2` gives one solution with no bindings.
+Do not count the **solutions** of `query` for a **decision**. As in [OPA](https://www.openpolicyagent.org), a query with one expression and no vars has a
+solution when the value is `false`: `1 == 2` gives one solution with no bindings.
 
 ## The result of a prepared query
 
-`Prepared.result` gives a `QueryResult`: the solutions, the value of each expression, the provided values that the
-query read, and whether it called an impure builtin. It takes the time, the local zone and the runtime of the query
-too. Thus a query that read the time can be evaluated again with the same time, and gives the same result.
+`Prepared.result` gives a `QueryResult`:
+
+- the **solutions**;
+- the **value** of each expression;
+- the **provided** values that the query read;
+- whether it called an **impure** builtin.
+
+It takes the **time**, the **local zone** and the **runtime** of the query too. Thus a query that read the time can be
+evaluated again with the same time, and gives the same result.
 
 ```kotlin docs-queries-result
 ```
@@ -33,25 +41,32 @@ and [Signed decisions and inputs](/docs/signing/) for a result that an auditor c
 
 ## Errors
 
-A parse error, a compile error and an error of an evaluation (for example a conflict of two values of a complete rule)
-are a `RegoException`. Its `code` and its message are the code and the message of OPA, and its `location` has the name
-of the module and the line. As in OPA, an error of a builtin makes the call undefined. To stop the query at the error,
-give `strictBuiltinErrors = true`.
+A **parse error**, a **compile error** and an error of an **evaluation** (for example a conflict of two values of a
+complete rule) are a `RegoException`.
+
+- Its `code` and its message are the **code and the message of OPA**.
+- Its `location` has the **name of the module** and the **line**.
+
+As in OPA, an error of a **builtin** makes the call **undefined**. To stop the query at the error, give
+`strictBuiltinErrors = true`.
 
 ```kotlin docs-queries-errors
 ```
 
 ## The trace of a query
 
-`query` and `Prepared.result` take a `Tracer`, which gets each step of the evaluation as a `TraceEvent`. The events are
-the events of OPA's trace, in OPA's order: `Enter`, `Exit`, `Eval`, `Redo`, `Fail`, `Unify`, `Index` and `Note`.
-Other events are of rego4k only: each read of the input with its exact path, and each value of the output document.
-`Explanation` gives the forms of `opa eval --explain`: `FULL`, `NOTES`, `FAILS` and `DEBUG`, with OPA's text.
+`query` and `Prepared.result` take a `Tracer`, which gets each step of the evaluation as a `TraceEvent`.
+
+- The **events of OPA's trace**, in OPA's order: `Enter`, `Exit`, `Eval`, `Redo`, `Fail`, `Unify`, `Index` and `Note`.
+- Other events are of **rego4k only**: each read of the input with its exact path, and each value of the output
+  document.
+
+`Explanation` gives the forms of `opa eval --explain`: `FULL`, `NOTES`, `FAILS` and `DEBUG`, with **OPA's text**.
 
 ```kotlin docs-queries-trace
 ```
 
-For a viewer who deletes, the explanation shows `Index data.authz.allow (matched 0 rules, early exit)`: the rule index
-of OPA finds that no rule of `allow` can match the input, so only the default rule gives a value, `false`.
+For a viewer who deletes, the explanation shows `Index data.authz.allow (matched 0 rules, early exit)`. The **rule
+index** of OPA finds that no rule of `allow` can match the input, so only the **default rule** gives a value, `false`.
 
 The [debugger](/docs/debugger/) uses the events of rego4k to show the part of the input that each step reads.

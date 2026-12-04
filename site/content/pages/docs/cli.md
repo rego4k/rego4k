@@ -1,12 +1,16 @@
 # The command line
 
-`rego4k` is a command line with the commands of `opa` that rego4k shares with OPA, with OPA's flags, output and exit
-codes, and the commands of rego4k: signed decisions, tree shaking and the decision server. A test of
-`rego4k-cli-opa` runs 216 command lines through `opa` and `rego4k`, and compares them.
+`rego4k` is a command line with the commands of `opa` that rego4k shares with [OPA](https://www.openpolicyagent.org), and the commands of rego4k.
+
+- The **commands of `opa`** have OPA's flags, output and exit codes.
+- The **commands of rego4k** are signed decisions, tree shaking and the decision server.
+
+A **test** of [`rego4k-cli-opa`](/docs/modules/#rego4k-cli-opa) runs 216 command lines through `opa` and `rego4k`, and compares them.
 
 ## Run it
 
-`just cli` builds the jar and its start script, and prints the path of the script. rego4k needs Java 21 or later.
+`just cli` builds the **jar** and its **start script**, and prints the path of the script.
+[just](https://github.com/casey/just) is a command runner, as `make` is. rego4k needs **Java 21** or later.
 
 ```sh
 just cli
@@ -20,20 +24,21 @@ rego4k sign-decision authz/allow -b bundle.tar.gz -i input.json --signing-key le
 
 | Command | Module | What it does |
 |---|---|---|
-| `eval`, `check`, `fmt`, `parse`, `test`, `build` | `rego4k-cli-opa` | The commands of `opa`, with OPA's flags. A flag of OPA that rego4k does not support is an error. |
-| `sign-decision`, `verify-decision`, `reproduce-decision`, `sign-input` | `rego4k-cli-decision-signing` | Signed decisions and signed inputs. |
-| `shake` | `rego4k-cli-shaking` | Tree shaking of a bundle for its entrypoints, its dry run, and with `--wasm`, new wasm modules. |
-| `run --server` | `rego4k-cli-server` | The decision server, with the flags of `opa run --server` that it can honour. |
+| `eval`, `check`, `fmt`, `parse`, `test`, `build` | [`rego4k-cli-opa`](/docs/modules/#rego4k-cli-opa) | The commands of `opa`, with OPA's flags. A flag of OPA that rego4k does not support is an error. |
+| `sign-decision`, `verify-decision`, `reproduce-decision`, `sign-input` | [`rego4k-cli-decision-signing`](/docs/modules/#rego4k-cli-decision-signing) | Signed decisions and signed inputs. |
+| `shake` | [`rego4k-cli-shaking`](/docs/modules/#rego4k-cli-shaking) | Tree shaking of a bundle for its entrypoints, its dry run, and with `--wasm`, new wasm modules. |
+| `run --server` | [`rego4k-cli-server`](/docs/modules/#rego4k-cli-server) | The decision server, with the flags of `opa run --server` that it can honour. |
 
-The README of each module lists its flags. [Divergences from OPA](/divergences/) lists the differences of the output.
+The README of each module lists its **flags**. [Divergences from OPA](/divergences/) lists the **differences of the
+output**.
 
 ## Your own command line
 
-`Cli` runs the command that a command line names, and each module gives its commands as a list. An application can
-make a command line with its own builtins, or with only some commands:
+`Cli` runs the command that a command line names, and each module gives its **commands as a list**. An application can
+make a command line with its **own builtins**, or with **only some commands**:
 
 ```kotlin docs-cli-own
 ```
 
-`Cli.run` gives the exit code of the command. An error of the command line prints `Error: <message>` and the usage of
-the command, with the exit code 1, as `opa` does.
+`Cli.run` gives the **exit code** of the command. An **error** of the command line prints `Error: <message>` and the
+usage of the command, with the exit code 1, as `opa` does.

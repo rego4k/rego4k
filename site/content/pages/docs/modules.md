@@ -53,23 +53,38 @@ It is a port of OPA's `v1/format/format.go`.
 
 ## Builtins
 
+### `rego4k-builtins-stdlib`
+
+`rego4k-builtins-stdlib` holds **all the builtins** of OPA's library that rego4k has, in one value:
+`Builtins.stdlib(regex)`. It is the sum of the pure, provided, impure and `yaml.*` builtins. The builtins that compile
+a regex use the regex engine `regex`.
+
+- **Maven**: `dev.rego4k:rego4k-builtins-stdlib`
+- **Depends on**: [`rego4k-builtins-stdlib-pure`](#rego4k-builtins-stdlib-pure),
+  [`rego4k-builtins-stdlib-provided`](#rego4k-builtins-stdlib-provided),
+  [`rego4k-builtins-stdlib-impure`](#rego4k-builtins-stdlib-impure), [`rego4k-builtins-yaml`](#rego4k-builtins-yaml).
+- **Needs**: each module of the four sets. **Leave out**: this module if you need only some sets. Then depend on the
+  modules of those sets.
+- **README**: [modules/builtins/stdlib/README.md](modules/builtins/stdlib/README.md)
+- **Used in**: [The sets of OPA's library](/docs/builtins/#the-sets-of-opas-library)
+
 ### `rego4k-builtins-stdlib-pure`
 
-`rego4k-builtins-stdlib-pure` holds the **pure builtins** of OPA's standard library: `Builtins.stdlib`. A pure builtin
-depends only on its arguments. `Rego.standard()` gives an engine with these builtins.
+`rego4k-builtins-stdlib-pure` holds the **pure builtins** of OPA's standard library: `Builtins.Pure.stdlib(regex)`. A
+pure builtin depends only on its arguments. `Rego.standard(regex)` gives an engine with these builtins.
 
 - **Maven**: `dev.rego4k:rego4k-builtins-stdlib-pure`
 - **Depends on**: [`rego4k-core`](#rego4k-core).
-- **Needs**: `rego4k-core`. **Leave out**: the provided, impure, YAML and RE2 builtins. Without RE2, the regex builtins
-  use `JavaRegexEngine`.
+- **Needs**: `rego4k-core`. **Leave out**: the provided, impure, YAML and RE2 builtins. Without RE2, give
+  `JavaRegexEngine` as the regex engine.
 - **README**: [modules/builtins/stdlib-pure/README.md](modules/builtins/stdlib-pure/README.md)
 - **Used in**: [The sets of OPA's library](/docs/builtins/#the-sets-of-opas-library),
   [Make an engine](/docs/engine/#make-an-engine), [Add the dependencies](/guides/library/#add-the-dependencies)
 
 ### `rego4k-builtins-stdlib-provided`
 
-`rego4k-builtins-stdlib-provided` holds the **provided builtins** of OPA's standard library: `Builtins.provided`. A
-provided builtin reads a value that the runtime provides, for example the time of the query. The query records each
+`rego4k-builtins-stdlib-provided` holds the **provided builtins** of OPA's standard library:
+`Builtins.Provided.stdlib`. A provided builtin reads a value that the runtime provides, for example the time of the query. The query records each
 value that it reads.
 
 - **Maven**: `dev.rego4k:rego4k-builtins-stdlib-provided`
@@ -81,8 +96,8 @@ value that it reads.
 
 ### `rego4k-builtins-stdlib-impure`
 
-`rego4k-builtins-stdlib-impure` holds the **impure builtins** of OPA's standard library: `Builtins.impure`. An impure
-builtin depends on the network or on randomness, for example `http.send` and `rand.intn`.
+`rego4k-builtins-stdlib-impure` holds the **impure builtins** of OPA's standard library: `Builtins.Impure.stdlib`. An
+impure builtin depends on the network or on randomness, for example `http.send` and `rand.intn`.
 
 - **Maven**: `dev.rego4k:rego4k-builtins-stdlib-impure`
 - **Depends on**: [`rego4k-builtins-stdlib-pure`](#rego4k-builtins-stdlib-pure).
@@ -106,13 +121,13 @@ parser uses `yaml.unmarshal` to read `# METADATA` blocks.
 
 ### `rego4k-builtins-re2`
 
-`rego4k-builtins-re2` holds the builtins that compile a regex, with **RE2** as the regex engine: `Builtins.re2`. It
-gives the regex syntax, the regex semantics and the linear running time of OPA.
+`rego4k-builtins-re2` holds **`Re2Engine`**, the RE2 regex engine, for `Builtins.Pure.stdlib(Re2Engine)`. With it, the
+builtins that compile a regex have the regex syntax, the regex semantics and the linear running time of OPA.
 
 - **Maven**: `dev.rego4k:rego4k-builtins-re2`
 - **Depends on**: [`rego4k-builtins-stdlib-pure`](#rego4k-builtins-stdlib-pure), `com.google.re2j:re2j`.
-- **Needs**: `rego4k-builtins-stdlib-pure` and re2j. **Leave out**: this module if the regex builtins with
-  `JavaRegexEngine` are sufficient for your policies.
+- **Needs**: `rego4k-builtins-stdlib-pure` and re2j. **Leave out**: this module if `JavaRegexEngine` is sufficient
+  for your policies.
 - **README**: [modules/builtins/re2/README.md](modules/builtins/re2/README.md)
 - **Used in**: [The sets of OPA's library](/docs/builtins/#the-sets-of-opas-library)
 
