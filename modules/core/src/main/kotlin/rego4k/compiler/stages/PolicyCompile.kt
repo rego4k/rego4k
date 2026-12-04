@@ -203,7 +203,7 @@ class PolicyCompile(private val compiler: RegoCompiler, private val modules: Lis
         errors.stage(branches.mapNotNull { it.rule as? Rule.Defined }.flatMap { safety.checkHead(it) })
         val checked = branches.map { if (it.rule is Rule.Defined) safety.check(it.rule) else null }
         errors.stage(checked.flatMap { it?.errors.orEmpty() })
-        val dynamics = DynamicTerms(names)
+        val dynamics = DynamicTerms(names, equalsAsUnification = true)
         val typed = branches.zip(checked) { (pkg, r), c ->
             val ordered = if (r is Rule.Defined) r.copy(body = dynamics.body(c!!.body)) else r
             val (ground, suffix) = headPath(r.head.ref)

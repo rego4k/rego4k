@@ -98,7 +98,7 @@ class QueryCompile(private val compiler: RegoCompiler, private val body: Body, p
 
     /** Examines the types of the [ordered] query against the types of the rules of the [policy]. */
     private fun checkTypes(ordered: Body) {
-        val dynamics = DynamicTerms(names)
+        val dynamics = DynamicTerms(names, equalsAsUnification = false)
         val typedQuery = dynamics.body(ordered)
         throwAll(compiler.typeChecker.checkQuery(typedQuery, policy.ruleTypes, RuleGraph.of(policy.root), expansion.subjects + dynamics.subjects))
     }

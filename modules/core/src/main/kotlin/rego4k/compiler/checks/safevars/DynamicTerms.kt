@@ -25,8 +25,14 @@ import rego4k.optins.Rego4kVolatile
  *
  * Thus the type checker gives the new var the type of the term. If the type of the term is unknown (for example the
  * type of an empty set), the var gets the type any, as in OPA. [subjects] gives the term of each new var, for the messages.
+ *
+ * In a module, OPA first changes `a == b` to `a = b` (its stage `RewriteEquals`). Thus if [equalsAsUnification] is true,
+ * an operand of `==` that is a ref stays too:
+ * ```rego
+ * r if true == data.p.s     # in a module: the ref stays, and the type checker unifies its type with boolean
+ * ```
  */
-@Rego4kVolatile class DynamicTerms(private val names: UniqueNames) {
+@Rego4kVolatile class DynamicTerms(private val names: UniqueNames, private val equalsAsUnification: Boolean) {
     val subjects = HashMap<String, Term>()
 
     /** [body] with its dynamic terms moved. */
@@ -65,7 +71,7 @@ import rego4k.optins.Rego4kVolatile
 
     /** The term of an expression: the operands of `=` and `:=` (`rewriteDynamicsEqExpr`), the args of a call, or one term. */
     private suspend fun term(e: Expr, t: Term, before: MutableList<Expr>): Term = when {
-        t is Call && (t.opName == "eq" || t.opName == "assign") && t.args.size == 2 ->
+        t is Call && (t.opName == "eq" || t.opName == "assign" || (equalsAsUnification && t.opName == "equal")) && t.args.size == 2 ->
             Call(t.op, t.args.map { inTerm(e, it, before) }, t.location)
         t is Call -> Call(t.op, t.args.map { one(e, it, before) }, t.location)
         else -> inTerm(e, t, before)

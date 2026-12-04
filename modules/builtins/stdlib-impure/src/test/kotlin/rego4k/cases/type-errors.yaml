@@ -531,3 +531,24 @@ cases:
   query: "x := 1"
   want_error_code: rego_type_error
   want_error: "undefined ref: y[z]"
+# In a module, OPA changes `a == b` to `a = b` before it moves the refs of the expression. Thus a ref operand of `==`
+# stays, and its type must unify with the type of the other operand.
+- note: "typeerrors/a ref operand of == in a module keeps the type of the empty set"
+  modules:
+  - |
+    package p
+
+    r3 := set()
+
+    q if { true == r3 }
+  query: "x := data.p.q"
+  want_error_code: rego_type_error
+  want_error: "match error"
+- note: "typeerrors/an operand of == in a query moves, and gets the type any"
+  modules:
+  - |
+    package p
+
+    r3 := set()
+  query: "true == data.p.r3; x := 1"
+  want_result: []
