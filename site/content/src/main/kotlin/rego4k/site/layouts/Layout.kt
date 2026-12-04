@@ -1,6 +1,8 @@
 package rego4k.site.layouts
 
 import kotlinx.html.BODY
+import java.io.File
+import java.security.MessageDigest
 import kotlinx.html.FlowContent
 import kotlinx.html.a
 import kotlinx.html.article
@@ -44,6 +46,17 @@ object Layout {
      */
     const val FONTSHARE = "https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800&f[]=satoshi@400,500,700&display=swap"
 
+    /**
+     * A digest of `tokens.css` and `site.css`. The links to the two stylesheets end with `?v=` and the digest, so a
+     * browser loads the new styles after a change, and not an old copy from its cache. Gradle runs the generator and
+     * the tests in the directory of this module, so the paths are relative to it.
+     */
+    val stylesVersion: String by lazy {
+        val digest = MessageDigest.getInstance("SHA-256")
+        listOf("design-system/tokens.css", "src/main/kotlin/rego4k/site/layouts/site.css").forEach { digest.update(File(it).readBytes()) }
+        digest.digest().take(5).joinToString("") { "%02x".format(it) }
+    }
+
     /** The page with the [title] and the [description] in its `head`, and the [content] between the navigation and the footer. */
     fun document(title: String, description: String, content: BODY.() -> Unit): String = "<!doctype html>\n" + createHTML(prettyPrint = false).html {
         attributes["lang"] = "en"
@@ -57,8 +70,8 @@ object Layout {
             link(rel = "preconnect", href = "https://cdn.fontshare.com") { attributes["crossorigin"] = "" }
             link(rel = "stylesheet", href = FONTSHARE)
             link(rel = "stylesheet", href = "/design-system/fonts/fonts.css")
-            link(rel = "stylesheet", href = "/design-system/tokens.css")
-            link(rel = "stylesheet", href = "/site.css")
+            link(rel = "stylesheet", href = "/design-system/tokens.css?v=$stylesVersion")
+            link(rel = "stylesheet", href = "/site.css?v=$stylesVersion")
             script { unsafe { +THEME_SCRIPT } }
         }
         body {

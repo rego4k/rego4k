@@ -50,7 +50,7 @@ p { max-width: var(--measure); margin: 0 0 var(--space-4); }
 .btn-primary:hover { box-shadow: var(--shadow-card); }
 .btn-secondary:hover { background: var(--color-accent-soft); }
 /* A call to action in text: a link with an arrow before it. The arrow says that the link starts a task. */
-.cta-link { display: inline-flex; gap: var(--space-2); align-items: baseline; color: var(--color-accent); font-weight: var(--weight-bold); text-decoration: none; }
+.cta-link { display: inline-flex; gap: var(--space-2); align-items: baseline; color: var(--color-accent); font-size: var(--text-lg); font-weight: var(--weight-bold); text-decoration: none; }
 .cta-link:hover { text-decoration: underline; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: center; }
 
@@ -60,6 +60,7 @@ p { max-width: var(--measure); margin: 0 0 var(--space-4); }
 mark { background: linear-gradient(transparent 16%, var(--color-highlight) 16%, var(--color-highlight) 88%, transparent 88%); color: var(--color-highlight-text); padding-inline: var(--space-2); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .lede { font-size: var(--text-lg); margin-bottom: var(--space-8); }
 .lede code { font-size: var(--text-base); }
+.lede + .lede { margin-top: calc(-1 * var(--space-3)); }
 .tour-index { background: var(--color-surface); border: var(--line) solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-6) var(--space-8); }
 .tour-index p { margin-bottom: var(--space-3); font-size: var(--text-sm); }
 .tour-index ol { margin: 0; padding: 0; list-style: none; counter-reset: stop; }

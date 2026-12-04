@@ -6,7 +6,7 @@
   [the forms of a result](/docs/queries/#the-forms-of-a-result).
 - **Load policies** from a directory: [Compile the modules](/docs/engine/#compile-the-modules).
 - **Load a bundle**: [Read and compile a bundle](/docs/bundles/#read-and-compile-a-bundle).
-- **Convert JSON** from [http4k](https://www.http4k.org) to a value: [From JSON](/docs/values/#from-json).
+- **Convert JSON** from a JSON library to the input of a query: [From JSON](/docs/values/#from-json).
 - **Convert Kotlin data** to a value: [From Kotlin data](/docs/values/#from-kotlin-data).
 - **Use the regex semantics of [OPA](https://www.openpolicyagent.org)** (RE2): [The differences](/docs/opa/#the-differences).
 - **Sign each decision**, and verify it with cosign: [Sign a decision](/docs/signing/#sign-a-decision), then

@@ -38,7 +38,8 @@ class SiteTest {
     fun `each link in the site goes to a page or a file of the site, and to an id of the page`() {
         val failures = references.flatMap { (page, refs) ->
             refs.filter { it.startsWith("/") || it.startsWith("#") }.mapNotNull { ref ->
-                val path = ref.substringBefore('#').ifEmpty { page }
+                // A query, such as the `?v=` of a stylesheet (see `Layout.stylesVersion`), does not change the file.
+                val path = ref.substringBefore('#').substringBefore('?').ifEmpty { page }
                 val anchor = ref.substringAfter('#', "")
                 val html = site.html[path]
                 when {

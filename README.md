@@ -3,10 +3,13 @@
 [![build](https://github.com/rego4k/rego4k/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/rego4k/rego4k/actions/workflows/build.yml?query=branch%3Amain)
 [![Maven Central](https://img.shields.io/maven-central/v/dev.rego4k/rego4k-core?label=Maven%20Central)](https://central.sonatype.com/namespace/dev.rego4k)
 
-Kotlin-native Rego, running in your process.
+Kotlin-native Rego as a hackable toolkit.
 
-A JVM application runs [OPA](https://www.openpolicyagent.org) as a sidecar, a server or a WebAssembly build. rego4k is a Kotlin library that evaluates
-[Rego](https://www.openpolicyagent.org/docs/latest/policy-language/) (v1 syntax) in the JVM process of the
+A JVM application can run [Rego](https://www.openpolicyagent.org) via a sidecar, a remote server, or wasm in
+[GraalWasm](https://www.graalvm.org/webassembly/).
+
+rego4k is a Kotlin library that evaluates [Rego](https://www.openpolicyagent.org/docs/latest/policy-language/)
+(v1 syntax) in the JVM process of the
 application, with the same results as OPA. It passes all 2538 cases of OPA's v1 conformance suite (OPA v1.23.0).
 
 rego4k is a set of modules that you choose from: the engine, the builtins, the bundles, the servers, the debugger, the

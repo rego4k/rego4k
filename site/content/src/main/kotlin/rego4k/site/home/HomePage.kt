@@ -87,7 +87,9 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
                 +"Kotlin-native Rego as a "
                 mark { +"hackable toolkit" }
             }
-            p("lede") { +"A JVM application runs "; a(Layout.OPA) { +"OPA" }; +" as a sidecar, a server, or a WebAssembly build that requires "; a("https://www.graalvm.org/webassembly/") { +"GraalWasm" }; +". rego4k is a "; strong { +"Kotlin library" }; +" that evaluates Rego in your process, with the "; strong { +"same results as OPA" }; +". It also adds helpful new capabilities beyond what is possible with OPA." }
+            p("lede") { +"A JVM application can run "; a(Layout.OPA) { +"Rego" }; +" via a sidecar, a remote server, or wasm in "; a("https://www.graalvm.org/webassembly/") { +"GraalWasm" }; +"." }
+            p("lede") { +"rego4k is a "; strong { +"Kotlin library" }; +" that evaluates Rego in your process, with the "; strong { +"same results as OPA" }; +"." }
+            p("lede") { +"It also adds helpful new capabilities beyond what is possible with OPA." }
             div("actions") {
                 a("#start", classes = "btn btn-primary") { +"Add rego4k to your application" }
                 a(Layout.DEMO, classes = "btn btn-secondary") { +"Debug a policy in the demo" }
@@ -108,7 +110,6 @@ class HomePage(private val examples: Examples, private val markdown: Markdown, p
         attributes["aria-labelledby"] = "tour-title"
         div("tour-head") {
             h2 { id = "tour-title"; +"What changes when the engine is JVM-native?" }
-            p("muted") { +"Each band starts from a situation that a JVM team has with OPA today, and shows a real example from the repository." }
         }
         band("debugger", "band band-wide", { +"A step-through debugger you can host in your JVM/Datastar app" }, wide = true) {
             figure("screenshot band-example") {
