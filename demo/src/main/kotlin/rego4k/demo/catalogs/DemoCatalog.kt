@@ -25,7 +25,8 @@ import kotlin.io.path.deleteIfExists
  * The catalog reads the files from the disk at each request, so the pages show the text of a file that another editor
  * changed, also if it does not compile. The files of a bundle are the files of the OPA bundle, as the debugger shows
  * them (see `sourceFiles`), and the examples next to it, `examples/<example>.json`. These have the path
- * `examples/<example>.input.json` on the page, as an example input of a bundle.
+ * `examples/<example>.input.json` on the page, as an example input of a bundle. Their descriptions
+ * `examples/<example>.md` have the same path on the page.
  *
  * [save] writes a file of the page to the file that the page read, or for a new file, below `rego/`. A new example
  * input `examples/<example>.input.json` goes to `examples/<example>.json`. A deleted file of the page deletes the file
@@ -45,7 +46,8 @@ class DemoCatalog(private val directory: DemoDirectory, private val bundles: Hos
     /** The files of the [directory] with the OPA [bundle] in it, as the page shows them. */
     fun files(directory: BundleDirectory, bundle: Bundle): List<SourceFile> {
         val inside = sourceFiles(bundle, bundles.rego)
-        val outside = directory.examples().map { (name, text) -> SourceFile("${SourceFile.EXAMPLES}/$name${SourceFile.EXAMPLE_SUFFIX}", text) }
+        val outside = directory.examples().map { (name, text) -> SourceFile("${SourceFile.EXAMPLES}/$name${SourceFile.EXAMPLE_SUFFIX}", text) } +
+            directory.descriptions().map { (name, text) -> SourceFile("${SourceFile.EXAMPLES}/$name${SourceFile.DESCRIPTION_SUFFIX}", text) }
         inside.map { it.name }.intersect(outside.map { it.name }.toSet()).firstOrNull()?.let {
             throw DirectoryException("${directory.path} has the example ${it.removePrefix("examples/").removeSuffix(SourceFile.EXAMPLE_SUFFIX)} in its bundle and next to it. Keep one of them.")
         }
@@ -123,7 +125,7 @@ class DemoCatalog(private val directory: DemoDirectory, private val bundles: Hos
 
 /**
  * The path in the directory of the bundle of the page file [name]: the file of the [bundle] that the page shows at this
- * name, or the file of a new example input, or a file below `rego/`.
+ * name, or the file of a new example input or description, or a file below `rego/`.
  */
 private fun path(bundle: Bundle, name: String): String {
     val file = SourceFile(name, "")
@@ -131,6 +133,8 @@ private fun path(bundle: Bundle, name: String): String {
     return when {
         file.isExample && directory == SourceFile.EXAMPLES && name !in bundle.exampleInputs ->
             "${BundleDirectory.EXAMPLES}/${file.exampleName}.json"
+        file.isExampleDescription && directory == SourceFile.EXAMPLES && name !in bundle.exampleDescriptions ->
+            "${BundleDirectory.EXAMPLES}/${file.exampleName}${SourceFile.DESCRIPTION_SUFFIX}"
         file.isData -> "${BundleDirectory.REGO}/" + (bundle.dataFiles.keys.firstOrNull { it.value.substringBeforeLast('/', "") == directory }?.value ?: name)
         else -> "${BundleDirectory.REGO}/$name"
     }

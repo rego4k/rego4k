@@ -97,6 +97,17 @@ class DemoTest {
         assertTrue(text("result").contains("Architecture overview") && !text("result").contains("Salaries")) { text("result") }
     }
 
+    @Test
+    fun `the debugger shows the description of the example of the input`() {
+        driver.get("/policies/default")
+        driver.findElement(By.id("example-carol-deletes-a-user")).click()
+        driver.findElement(By.id("open-debugger")).click()
+        assertEquals(listOf("carol-deletes-a-user"), driver.findElements(By.cssSelector("#examples .selected")).map { it.text })
+        assertTrue(text("example-description").startsWith("Carol has the roles viewer and admin.")) { text("example-description") }
+        driver.findElements(By.cssSelector("#examples li")).single { it.text == "unknown-user" }.click()
+        assertTrue(text("example-description").startsWith("Mallory is not in data.httpapi.users")) { text("example-description") }
+    }
+
     /** The texts of the elements that match the CSS [selector] and that show. */
     private fun shown(selector: String) = driver.findElements(By.cssSelector(selector)).filter { it.isDisplayed }.map { it.text }
 

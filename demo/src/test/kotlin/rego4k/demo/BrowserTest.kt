@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir
 import rego4k.debugger.browser.Browser
 import rego4k.demo.directories.DemoDirectory
 import rego4k.demo.directories.payments
+import rego4k.demo.directories.write
 import java.io.File
 import java.net.InetSocketAddress
 import java.nio.file.Path
@@ -29,7 +30,10 @@ class BrowserTest {
     lateinit var root: Path
 
     /** The demo on a directory with the bundle `payments`, which the debugger can change. */
-    private val writable by lazy { serve(Demo(DemoDirectory(root.payments(), writable = true))) }
+    private val writable by lazy {
+        root.payments().write("bundles/payments/examples/small.md" to "A **small** payment, below the limit of `data.payments.limit`. The policy allows it.\n")
+        serve(Demo(DemoDirectory(root, writable = true)))
+    }
     private val shots = System.getProperty("rego4k.demo.shots")?.let(::File)
 
     @AfterEach

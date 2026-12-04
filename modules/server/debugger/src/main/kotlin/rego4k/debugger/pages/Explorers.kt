@@ -38,6 +38,7 @@ import rego4k.optins.Rego4kVolatile
             val kind = when {
                 file.isData -> FileKind.DATA
                 file.isExample -> FileKind.EXAMPLE
+                file.isExampleDescription -> FileKind.DESCRIPTION
                 else -> FileKind.MODULE
             }
             rows += FileRow(folder.size, file.name.substringAfterLast('/'), kind, i == focus, i in removed, focusFile(i))

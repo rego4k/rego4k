@@ -14,6 +14,7 @@ import rego4k.bundles.files.DataFileName
 import rego4k.bundles.files.Manifest
 import rego4k.bundles.files.Roots
 import rego4k.bundles.files.WasmModule
+import rego4k.bundles.files.isExampleDescription
 import rego4k.bundles.files.isExampleInput
 import rego4k.bundles.files.isRootFile
 import rego4k.errors.RegoException
@@ -34,6 +35,8 @@ import kotlin.io.path.isDirectory
  * - `policy.wasm`: a wasm module. rego4k does not run it, but it checks the `wasm` entries of the manifest, as OPA does.
  * - `examples/<name>.input.json`, in any directory: an example input (see [exampleInputs]). This is a convention of
  *   rego4k. OPA ignores these files.
+ * - `examples/<name>.md`, next to an example input: its description in Markdown (see [exampleDescriptions]). This is
+ *   a convention of rego4k too. OPA ignores these files.
  *
  * [read] ignores all other files. These bundles cause a [BundleException]:
  * - A module with v0 Rego, by `rego_version` or `file_rego_versions` of the manifest. rego4k reads only Rego v1.
@@ -70,6 +73,12 @@ data class Bundle(
      * `billing/examples/large.input.json`. The bundle does not use them. The policy debugger offers them as inputs.
      */
     val exampleInputs: Map<String, String> = emptyMap(),
+    /**
+     * The Markdown text of each description of an example input, at its path: a file `<name>.md` in a directory
+     * `examples`, for example `billing/examples/large.md` for `billing/examples/large.input.json`. The bundle does not
+     * use them. The policy debugger shows each one with its example.
+     */
+    val exampleDescriptions: Map<String, String> = emptyMap(),
 ) {
     /**
      * The data document: the data files, each at the path of its directory.
@@ -128,7 +137,8 @@ data class Bundle(
             dataFiles.flatMap { (name, files) -> files.map { name.value to it.text.toByteArray() } } +
             listOfNotNull(manifest?.let { Manifest.FILE_NAME to it.text.toByteArray() }) +
             wasmModules.flatMap { (path, modules) -> modules.map { path to it.bytes } } +
-            exampleInputs.map { (path, text) -> path to text.toByteArray() }
+            exampleInputs.map { (path, text) -> path to text.toByteArray() } +
+            exampleDescriptions.map { (path, text) -> path to text.toByteArray() }
 
     companion object {
         /** Reads a bundle from a `.tar.gz` file. A signed bundle causes a [BundleException]: see [of]. */
@@ -173,6 +183,7 @@ data class Bundle(
                 manifest = manifest,
                 wasmModules = wasmModules,
                 exampleInputs = files.filter { (path, _) -> isExampleInput(normalize(path)) }.associate { (path, bytes) -> normalize(path) to String(bytes) },
+                exampleDescriptions = files.filter { (path, _) -> isExampleDescription(normalize(path)) }.associate { (path, bytes) -> normalize(path) to String(bytes) },
             )
         }
 

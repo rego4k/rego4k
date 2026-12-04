@@ -163,7 +163,8 @@ function colour(editor) {
     if (!pre) return;
     const text = editor.value;
     const marks = errors && Number(errors.dataset.hash) === hash(text) ? JSON.parse(errors.dataset.marks || "[]") : [];
-    const tokens = editor.dataset.language === "json" ? jsonTokens(text) : regoTokens(text);
+    const language = editor.dataset.language;
+    const tokens = language === "json" ? jsonTokens(text) : language === "text" ? [] : regoTokens(text);
     pre.innerHTML = spans(text, tokens, marks).map((span) => {
         const classes = [span.kind && `tok-${span.kind}`, span.error !== null && "tok-error"].filter(Boolean);
         if (classes.length === 0) return escape(span.text);

@@ -113,6 +113,11 @@ html, body { height: 100%; }
 .examples .example { padding: 3px 10px; cursor: pointer; overflow-wrap: anywhere; }
 .examples .example:hover { background: var(--current); }
 .examples .example.selected { background: var(--current); font-weight: 600; }
+.example-description { margin-top: 6px; padding: 6px 10px; font-size: 13px; line-height: 1.45; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 0 6px 6px 0; overflow-wrap: anywhere; }
+.example-description > :first-child { margin-top: 0; }
+.example-description > :last-child { margin-bottom: 0; }
+.example-description p, .example-description ul, .example-description ol { margin: 0 0 6px; }
+.example-description code { font-family: var(--mono); font-size: 12px; }
 
 /* The panels of a replay: sections that the user closes and opens, as in the side bar of an IDE. */
 .panels { display: flex; flex-direction: column; gap: 0; padding: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }

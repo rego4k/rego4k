@@ -9,7 +9,8 @@ import java.security.MessageDigest
 
 /**
  * A file of the page, as in a bundle: its path [name], for example `billing/policy.rego`, and its [text]. A file is a
- * data file (see [isData]), an example input (see [isExample]) or a Rego module. The query is a file with the name "",
+ * data file (see [isData]), an example input (see [isExample]), the description of an example input (see
+ * [isExampleDescription]) or a Rego module. The query is a file with the name "",
  * as in the locations of its steps.
  */
 data class SourceFile(val name: String, val text: String) {
@@ -31,11 +32,20 @@ data class SourceFile(val name: String, val text: String) {
     val hash: String get() = MessageDigest.getInstance("SHA-256").digest((if (isModule) text else prettyJson(text)).toByteArray())
         .joinToString("") { "%02x".format(it) }
 
-    /** True for a Rego module: a file that is not a data file and not an example input. */
-    val isModule: Boolean get() = !isData && !isExample
+    /**
+     * True for the description of an example input: a Markdown file `<name>.md` in a directory `examples`, next to the
+     * example input `<name>.input.json`. OPA ignores such a file in a bundle.
+     */
+    val isExampleDescription: Boolean get() = name.split('/').let { it.size >= 2 && it[it.size - 2] == EXAMPLES && it.last().endsWith(DESCRIPTION_SUFFIX) }
 
-    /** The name of an example input, for example `admin` for `examples/admin.input.json`. */
-    val exampleName: String get() = name.substringAfterLast('/').removeSuffix(EXAMPLE_SUFFIX)
+    /** True for a Rego module: a file that is not a data file, not an example input and not a description. */
+    val isModule: Boolean get() = !isData && !isExample && !isExampleDescription
+
+    /**
+     * The name of an example input, for example `admin` for `examples/admin.input.json`, or of the example input of a
+     * description, for example `admin` for `examples/admin.md`.
+     */
+    val exampleName: String get() = name.substringAfterLast('/').removeSuffix(EXAMPLE_SUFFIX).removeSuffix(DESCRIPTION_SUFFIX)
 
     /**
      * The folder of the file in the explorer of the page: for a data file, the path of its directory, which is its
@@ -58,6 +68,9 @@ data class SourceFile(val name: String, val text: String) {
 
         /** The end of the name of an example input. */
         const val EXAMPLE_SUFFIX = ".input.json"
+
+        /** The end of the name of the description of an example input. */
+        const val DESCRIPTION_SUFFIX = ".md"
     }
 }
 

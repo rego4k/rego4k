@@ -22,13 +22,17 @@ import rego4k.values.Value
  *    `test_`, if its value is a constant JSON value. The example has the name of the rule. The second example of a
  *    rule has the suffix ` (2)`, and so on.
  * 2. The example files (see [SourceFile.isExample]): `examples/<name>.input.json` in any directory, with the name `<name>`.
+ *    The file `examples/<name>.md` next to it is its description (see [SourceFile.isExampleDescription]).
  *
  * ```rego
  * test_admin if allow with input as {"user": {"roles": ["admin"]}}     # the example "test_admin"
  * ```
  */
 fun exampleInputs(files: List<SourceFile>): List<ExampleInput> =
-    files.filter { it.isModule }.flatMap(::testInputs) + files.filter { it.isExample }.map { ExampleInput(it.exampleName, it.text) }
+    files.filter { it.isModule }.flatMap(::testInputs) + files.filter { it.isExample }.map { example ->
+        val description = example.name.removeSuffix(SourceFile.EXAMPLE_SUFFIX) + SourceFile.DESCRIPTION_SUFFIX
+        ExampleInput(example.exampleName, example.text, files.firstOrNull { it.name == description }?.text)
+    }
 
 /** The inputs of the test rules of the module [file]. A module that does not parse has none. */
 private fun testInputs(file: SourceFile): List<ExampleInput> {

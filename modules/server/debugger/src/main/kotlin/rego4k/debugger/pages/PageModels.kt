@@ -6,6 +6,7 @@ import rego4k.debugger.catalogs.WritableCatalog
 import rego4k.debugger.catalogs.canSave
 import rego4k.debugger.colours.Colours
 import rego4k.debugger.models.Action
+import rego4k.debugger.inputs.descriptionHtml
 import rego4k.debugger.inputs.exampleInputs
 import rego4k.debugger.models.Bindings
 import rego4k.debugger.models.BreakpointRow
@@ -136,13 +137,19 @@ private fun toolbar(state: PageState, colours: Colours): Toolbar {
     signals.edited.name,
     colours.file(signals.edited),
     colours.json(Field.INPUT, "the input", signals.input, readOnly = false),
-    exampleInputs(signals.files).mapIndexed { i, example -> Example(example.name, Action.example(i), prettyJson(example.text) == prettyJson(signals.input)) },
+    exampleInputs(signals.files).mapIndexed { i, example -> Example(example.name, Action.example(i), prettyJson(example.text) == prettyJson(signals.input), example.description?.let(::descriptionHtml)) },
     Action.format,
 )
 
-/** The coloured text of the [file] in the editor: Rego for a module, JSON for a data file and an example input. */
-@Rego4kVolatile fun Colours.file(file: SourceFile): EditorText =
-    if (file.isModule) module(file.name, file.text, readOnly = false) else json(Field.EDITOR, file.name, file.text, readOnly = false)
+/**
+ * The coloured text of the [file] in the editor: Rego for a module, JSON for a data file and an example input, and text
+ * with no colours for a description.
+ */
+@Rego4kVolatile fun Colours.file(file: SourceFile): EditorText = when {
+    file.isModule -> module(file.name, file.text, readOnly = false)
+    file.isExampleDescription -> text(Field.EDITOR, file.text, readOnly = false)
+    else -> json(Field.EDITOR, file.name, file.text, readOnly = false)
+}
 
 private fun messages(state: PageState): Messages {
     val snapshot = state.replayed?.snapshot

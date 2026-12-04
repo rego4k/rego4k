@@ -82,6 +82,7 @@ body.alone { margin: 0; background: var(--bg); }
 .tree-actions:empty { display: none; }
 .explorer .read-only { padding: 0 8px 6px; color: var(--muted); font-size: 12px; }
 .files .example { color: var(--tok-number); }
+.files .description { color: var(--muted); }
 .files { list-style: none; margin: 0; padding: 0; }
 .files li { padding: 2px 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none; }
 .files li:hover { background: var(--current); }

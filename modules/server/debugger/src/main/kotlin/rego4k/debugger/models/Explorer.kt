@@ -64,6 +64,9 @@ enum class FileKind {
     /** An example input, `examples/<name>.input.json`. */
     EXAMPLE,
 
+    /** The description of an example input, `examples/<name>.md`. */
+    DESCRIPTION,
+
     /** The query, in a replay. */
     QUERY,
 }

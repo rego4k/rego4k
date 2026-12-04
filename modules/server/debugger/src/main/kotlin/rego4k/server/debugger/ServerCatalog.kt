@@ -21,7 +21,7 @@ class ServerCatalog(private val bundles: HostedBundles) : BundleCatalog {
 }
 
 /**
- * The files of the [bundle] for the debugger: the modules, the data files and the example inputs. A YAML data file is
+ * The files of the [bundle] for the debugger: the modules, the data files, the example inputs and their descriptions. A YAML data file is
  * a JSON data file at the same path. [rego] reads the YAML, with the builtin `yaml.unmarshal`.
  */
 fun sourceFiles(bundle: Bundle, rego: Rego): List<SourceFile> {
@@ -30,6 +30,6 @@ fun sourceFiles(bundle: Bundle, rego: Rego): List<SourceFile> {
         val directory = name.value.substringBeforeLast('/', "")
         files.map { SourceFile((if (directory.isEmpty()) "" else "$directory/") + SourceFile.DATA_FILE, JsonWriter.write(it.document(name, rego)).toString()) }
     }
-    val examples = bundle.exampleInputs.map { (path, text) -> SourceFile(path, text) }
+    val examples = (bundle.exampleInputs + bundle.exampleDescriptions).map { (path, text) -> SourceFile(path, text) }
     return modules + dataFiles + examples
 }

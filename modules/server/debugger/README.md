@@ -130,6 +130,11 @@ from the files. First come the inputs of the test rules: each constant `with inp
 starts with `test_`, with the name of the rule. Then come the example files `examples/<name>.input.json`, in any
 directory. This file convention is rego4k's. OPA ignores these files in a bundle, and `Bundle.exampleInputs` keeps them.
 
+An example file can have a description in Markdown: the file `examples/<name>.md` next to `examples/<name>.input.json`
+(`Bundle.exampleDescriptions`, see [`rego4k-bundles-core`](../../bundles/core/README.md)). When the input is the
+example, the pane shows its description below the list. The description is CommonMark, and the page escapes the HTML
+in it. The explorer shows the description as a file, and the editor changes it as text.
+
 ### On the decision server
 
 The decision server of [`modules/server`](../README.md) has a module for the debugger. `DebuggerModule.module(bundles)`
@@ -347,8 +352,8 @@ to approve it.
 ## Dependencies
 
 - [`rego4k-core`](../../core/README.md) and [`rego4k-server-core`](../core/README.md) (`api`).
-- http4k-core (`api`), kotlinx.html (`api`), http4k-web-datastar (with `values4k`), http4k-api-openapi and
-  http4k-format-kondor-json.
+- http4k-core (`api`), kotlinx.html (`api`), http4k-web-datastar (with `values4k`), http4k-api-openapi,
+  http4k-format-kondor-json, and commonmark-java for the descriptions of the examples.
 - The builtins of OPA, for the standalone `main`: [`rego4k-builtins-stdlib-pure`](../../builtins/stdlib-pure/README.md),
   [`rego4k-builtins-stdlib-provided`](../../builtins/stdlib-provided/README.md),
   [`rego4k-builtins-stdlib-impure`](../../builtins/stdlib-impure/README.md) and

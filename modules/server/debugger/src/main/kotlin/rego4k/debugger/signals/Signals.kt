@@ -74,8 +74,8 @@ data class Signals(
      */
     fun formatted(): Signals = copy(
         input = prettyJson(input),
-        files = files.map { if (it.isModule) it else it.copy(text = prettyJson(it.text)) },
-        editor = if (edited.isModule) editor else prettyJson(editor),
+        files = files.map { if (it.isModule || it.isExampleDescription) it else it.copy(text = prettyJson(it.text)) },
+        editor = if (edited.isModule || edited.isExampleDescription) editor else prettyJson(editor),
     )
 
     /**

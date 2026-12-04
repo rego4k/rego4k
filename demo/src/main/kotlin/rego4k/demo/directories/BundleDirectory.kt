@@ -20,7 +20,8 @@ import kotlin.io.path.readText
  *   (`data.json`, `data.yaml`) and the `.manifest` at any depth, as `opa build rego` reads them;
  * - a built bundle: the file `bundle.tar.gz`, as `opa build` writes it. The demo cannot change it.
  *
- * In both forms, the directory can have example inputs `examples/<example>.json` and a `README.md`. A built bundle can
+ * In both forms, the directory can have example inputs `examples/<example>.json`, their descriptions in Markdown
+ * `examples/<example>.md`, and a `README.md`. A built bundle can
  * also hold them: the examples `examples/<example>.input.json` (see `Bundle.exampleInputs`) and `README.md` at its root.
  * A directory with both forms, with no form, or with a `.rego` file next to `rego/` causes a [DirectoryException].
  */
@@ -54,6 +55,13 @@ class BundleDirectory(val path: Path) {
         val examples = path.resolve(EXAMPLES)
         if (!examples.isDirectory()) return emptyMap()
         return examples.listDirectoryEntries("*.json").filter { it.isRegularFile() }.sortedBy { it.name }.associate { it.nameWithoutExtension to it.readText() }
+    }
+
+    /** The Markdown text of each description of an example input next to the bundle, `examples/<example>.md`, by the name of the example. */
+    fun descriptions(): Map<String, String> {
+        val examples = path.resolve(EXAMPLES)
+        if (!examples.isDirectory()) return emptyMap()
+        return examples.listDirectoryEntries("*.md").filter { it.isRegularFile() }.sortedBy { it.name }.associate { it.nameWithoutExtension to it.readText() }
     }
 
     /** The text of `README.md` next to the bundle, or else at the root of `bundle.tar.gz`, or null if there is none. */

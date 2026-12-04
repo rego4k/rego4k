@@ -51,6 +51,7 @@ dependencies {
     implementation(libs.http4k.web.datastar)
     implementation(libs.http4k.api.openapi)
     implementation(libs.http4k.format.kondor.json)
+    implementation(libs.commonmark)
     implementation(project(":builtins-stdlib"))
     implementation(project(":builtins-re2"))
 

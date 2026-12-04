@@ -31,6 +31,7 @@ org.bouncycastle:bcpg-jdk18on:1.84=kotlinBouncyCastleConfiguration
 org.bouncycastle:bcpkix-jdk18on:1.84=kotlinBouncyCastleConfiguration
 org.bouncycastle:bcprov-jdk18on:1.84=kotlinBouncyCastleConfiguration
 org.bouncycastle:bcutil-jdk18on:1.84=kotlinBouncyCastleConfiguration
+org.commonmark:commonmark:0.33.0=compileClasspath,runtimeClasspath,testCompileClasspath,testFixturesRuntimeClasspath,testRuntimeClasspath
 org.graalvm.js:js-community:25.6.5.1=testRuntimeClasspath
 org.graalvm.js:js-language:25.6.5.1=testRuntimeClasspath
 org.graalvm.js:js:25.6.5.1=testRuntimeClasspath

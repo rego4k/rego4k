@@ -268,6 +268,10 @@ open class DefaultComponents : DebuggerComponents {
                             }
                         }
                     }
+                    // The description of the example of the input, as HTML from its Markdown. A test rule can have the same input.
+                    editors.examples.filter { it.selected }.firstNotNullOfOrNull { it.description }?.let { html ->
+                        div("example-description") { id = "example-description"; unsafe { +html } }
+                    }
                 }
                 div("input-bar") {
                     span("label") { +"Input (JSON)" }

@@ -39,6 +39,10 @@ import rego4k.optins.Rego4kVolatile
         return EditorText(field, Language.JSON, text, jsonSpans(text), listOfNotNull(error), emptyMap(), readOnly)
     }
 
+    /** The [text] of the [field] with no colours and no errors, for example a description in Markdown. */
+    fun text(field: Field, text: String, readOnly: Boolean): EditorText =
+        EditorText(field, Language.TEXT, text, spans(text, emptyList(), emptyMap()), emptyList(), emptyMap(), readOnly)
+
     private fun rego(field: Field, text: String, readOnly: Boolean, errors: List<RegoException>): EditorText {
         val tokens = regoTokens(text)
         // The first error at an offset marks it.

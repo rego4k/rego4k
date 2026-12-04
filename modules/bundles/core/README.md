@@ -29,6 +29,19 @@ A bundle can have example inputs: files `<name>.input.json` in a directory `exam
 `billing/examples/large.input.json`. This is a convention of rego4k, and OPA ignores these files. `Bundle.exampleInputs`
 holds them, and the [policy debugger](../../server/debugger/README.md) offers them as inputs.
 
+An example input can have a description in Markdown: a file `<name>.md` next to it, for example
+`billing/examples/large.md`. `Bundle.exampleDescriptions` holds them, and the debugger shows the description with its
+example. OPA ignores these files too, so `opa build`, `opa eval -b` and `opa run -b` accept the bundle. `opa build` does
+not copy the example inputs and their descriptions into the bundle that it writes.
+
+```text
+billing/
+  policy.rego
+  examples/
+    large.input.json    {"amount": 500}
+    large.md            An amount **above** the limit. The policy denies it.
+```
+
 A bundle can have `policy.wasm` files, as `opa build -t wasm` writes them. rego4k does not run them, but it keeps them,
 and it checks the `wasm` entries of the manifest as OPA does. By default, tree shaking does not keep them: see [Wasm modules](#wasm-modules).
 

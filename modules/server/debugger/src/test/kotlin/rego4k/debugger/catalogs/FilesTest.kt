@@ -56,6 +56,23 @@ class FilesTest {
     }
 
     @Test
+    fun `a Markdown file next to an example input is its description, and the pane shows it with the example`() {
+        open("billing")
+        assertEquals(emptyList<String>(), page.texts("#example-description"))
+        page.type("path", "billing/examples/huge.md")
+        page.click("add-file")
+        assertEquals(listOf("huge.md"), page.texts("#explorer .description"))
+        page.type("editor", "A **huge** amount. <script>alert(1)</script>")
+        page.driver.findElements(By.cssSelector("#examples li")).single { it.text == "huge" }.click()
+        assertEquals("A huge amount. <script>alert(1)</script>", page.text("example-description"))
+        assertEquals(listOf("huge"), page.texts("#example-description strong"))
+        assertEquals(emptyList<String>(), page.texts("#example-description script"))
+        // The description is not a module, so the replay compiles the modules without it.
+        page.click("start")
+        assertTrue(page.status().startsWith("Paused at step 1")) { page.status() }
+    }
+
+    @Test
     fun `Rename gives the open file a new path, and its breakpoints move with it`() {
         page.debug(POLICY, "x := data.app.allow")
         page.focus("policy.rego")
@@ -105,7 +122,7 @@ class FilesTest {
             "/lib/new.rego" to "The path /lib/new.rego starts with /. Give a path inside the bundle, for example lib/policy.rego.",
             "lib/../../new.rego" to "The path lib/../../new.rego is not inside the bundle. A name in a path cannot be empty, . or ..",
             "lib//new.rego" to "The path lib//new.rego is not inside the bundle. A name in a path cannot be empty, . or ..",
-            "notes.txt" to "The bundle cannot read notes.txt. Give a module (.rego), a data file (data.json) or an example input (examples/<name>.input.json).",
+            "notes.txt" to "The bundle cannot read notes.txt. Give a module (.rego), a data file (data.json), an example input (examples/<name>.input.json) or its description (examples/<name>.md).",
             "data.json" to "The file data.json already exists.",
         )
         for ((path, error) in errors) {

@@ -40,3 +40,13 @@ fun isExampleInput(path: String): Boolean {
     val names = path.split('/')
     return names.size >= 2 && names[names.size - 2] == "examples" && names.last().endsWith(".input.json")
 }
+
+/**
+ * True if [path] is the description of an example input: a Markdown file `<name>.md` in a directory `examples`, at any
+ * depth, next to the example input `<name>.input.json`. For example, `billing/examples/large.md` describes
+ * `billing/examples/large.input.json`. This is a convention of rego4k. OPA ignores such a file.
+ */
+fun isExampleDescription(path: String): Boolean {
+    val names = path.split('/')
+    return names.size >= 2 && names[names.size - 2] == "examples" && names.last().endsWith(".md")
+}

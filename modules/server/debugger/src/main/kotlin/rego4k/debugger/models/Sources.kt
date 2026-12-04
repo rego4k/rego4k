@@ -35,9 +35,10 @@ class Editors(val path: String, val file: EditorText, val input: EditorText, val
 
 /**
  * An example input with its [name]. [select] copies it into the editor of the input. The example is [selected] if the
- * input has its JSON document now.
+ * input has its JSON document now. The [description] is the HTML of the Markdown description of the example, or null
+ * if it has none (see `rego4k.debugger.inputs.descriptionHtml`). The HTML escapes the HTML of the Markdown.
  */
-class Example(val name: String, val select: Action, val selected: Boolean)
+class Example(val name: String, val select: Action, val selected: Boolean, val description: String?)
 
 /**
  * The [text] of an editor of the [field] in the [language], in [spans] with the classes of their tokens, and the
@@ -59,6 +60,9 @@ class EditorText(
 enum class Language {
     REGO,
     JSON,
+
+    /** Text with no tokens, for example the Markdown of the description of an example input. */
+    TEXT,
 }
 
 /** A part of a text: a token of the class [token], or the text between two tokens if [token] is null. */
