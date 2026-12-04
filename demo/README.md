@@ -31,7 +31,10 @@ is the signed decision: the in-toto statement that the server signed, with the o
 the bundle, and the principal `visitor`. Change the input, for example the user to `bob`, and decide again.
 
 Click **Open in the debugger**. The debugger opens with the files of the bundle, the query
-`decision := data.httpapi.authz.decision` and the input of the page. Press Ctrl+Enter, then F11 to step.
+`decision := data.httpapi.authz.decision` and the input of the page. Press Ctrl+Enter, then F11 to step. The panel on
+the left has two tabs: **Bundles** loads another bundle, and **Files** chooses a file of the bundle. The arrow at the
+top of the panel closes it, and the code then gets its width. The tabs and the arrow are parts of the debugger, so each
+application that hosts the debugger has them.
 
 Go back to the list, and click **Order approval with a shared library**, then **Show tree shaking for the decision**.
 The tree shaking page opens with the bundle `orders` and the entrypoint `orders/approval/decision`. The explorer strikes

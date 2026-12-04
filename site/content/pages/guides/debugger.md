@@ -33,11 +33,13 @@ See the README of the [demo](demo/README.md).
 policy: the rule `allow` reads the roles of the user, and the rule `deny` reads the price of each item. Then do these
 steps:
 1. Press Ctrl+Enter (or click **Debug**) to start a replay of the query `data.app`.
-2. Press F11 a few times. The code view marks each step. At `some role in input.user.roles`, the Input panel
-   highlights `input.user.roles[0]`, and the Bindings panel shows `role`.
+2. Press F11 a few times. The code view marks each step, and the call stack on the right gets a row for each step. At
+   `some role in input.user.roles`, the tree of the input opens at `input.user.roles[0]` and highlights it, and the
+   locals show `role`.
 3. Click the line number of `item.price > 100` (line 12) to set a breakpoint, then press F8. The debugger stops for
-   each item, and the Input panel highlights `input.items[0].price`, then `input.items[1].price`.
-4. Press F8 again. The Output panel shows `deny` as it grows: `"item b costs too much"`.
+   each item. Press F11 to the read of the price: the input highlights `input.items[0].price`, then
+   `input.items[1].price`.
+4. Press F8 again. Open **Output document** in the variables. It shows `deny` as it grows: `"item b costs too much"`.
 5. Click **Step back**.
 
 The first start compiles the modules, so it can take a minute. After that, the page opens in about 3 s.

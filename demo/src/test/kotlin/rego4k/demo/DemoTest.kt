@@ -97,6 +97,38 @@ class DemoTest {
         assertTrue(text("result").contains("Architecture overview") && !text("result").contains("Salaries")) { text("result") }
     }
 
+    /** The texts of the elements that match the CSS [selector] and that show. */
+    private fun shown(selector: String) = driver.findElements(By.cssSelector(selector)).filter { it.isDisplayed }.map { it.text }
+
+    @Test
+    fun `the panel of the debugger has a tab that loads a bundle and a tab that chooses a file, and it closes`() {
+        driver.get("/debugger/")
+        // No bundle is open, so the first view shows the tab of the bundles.
+        assertEquals(listOf("Bundles"), shown(".panel-bar .tab.chosen"))
+        assertEquals(listOf("default", "change-windows", "documents", "expenses", "kubernetes", "orders"), shown("#catalog .name"))
+        assertEquals(emptyList<String>(), shown("#explorer li"))
+
+        driver.findElements(By.cssSelector("#catalog li")).single { it.text.startsWith("orders") }.click()
+        assertEquals(listOf("Files"), shown(".panel-bar .tab.chosen"))
+        assertEquals(emptyList<String>(), shown("#catalog .name"))
+        assertTrue(shown("#explorer li").containsAll(listOf("lib", "money.rego", "orders", "approval.rego"))) { shown("#explorer li").toString() }
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "money.rego" }.click()
+        assertEquals("lib/money.rego", driver.findElement(By.id("file-name")).getAttribute("value"))
+
+        driver.findElement(By.id("tab-bundles")).click()
+        assertEquals(listOf("orders"), shown("#catalog .opened .name"))
+        driver.findElement(By.id("tab-files")).click()
+        assertEquals("money.rego", shown("#explorer .focused").single())
+
+        driver.findElement(By.id("toggle-explorer")).click()
+        assertEquals(emptyList<String>(), shown("#explorer li") + shown(".panel-bar .tab"))
+        assertTrue("explorer-closed" in driver.findElement(By.cssSelector("main.ide")).getAttribute("class").orEmpty())
+        driver.findElement(By.id("start")).click()
+        assertEquals(emptyList<String>(), shown("#explorer li"))
+        driver.findElement(By.id("toggle-explorer")).click()
+        assertTrue(shown("#explorer li").contains("money.rego")) { shown("#explorer li").toString() }
+    }
+
     @Test
     fun `the link from the page of a policy opens the page of the decisions with the chosen example`() {
         driver.get("/policies/default")

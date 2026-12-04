@@ -67,10 +67,13 @@ body {
 }
 
 /* The shapes of the design system in the IDE pages: the debugger, the tree shaking page and the page of the decisions. */
-.explorer, .code, .text-editor, .panel, #shaking .panel { border-radius: var(--radius-md); }
+.explorer, .code, .text-editor, .panel, .panels, #shaking .panel { border-radius: var(--radius-md); }
 .text-editor textarea.text { border-radius: var(--radius-md); }
 #debugger button, #shaking button, .decisions button, .page button, .page .button { border-radius: var(--radius-pill); }
 #debugger input, #shaking input, #shaking select, .page input, .decisions input { border-radius: var(--radius-sm); }
+/* The tabs of the panel on the left are tabs, not buttons: a line of the accent marks the chosen tab. */
+#debugger .panel-bar .tab { border-radius: 0; font-family: var(--font-body); }
+#debugger .panel-bar .tab, #debugger .section-title { letter-spacing: var(--tracking-caps); }
 #debugger h1, #shaking h1, .decisions h1 { font-family: var(--font-display); font-weight: var(--weight-display); font-size: var(--text-lg); letter-spacing: var(--tracking-display); }
 :focus-visible { outline: var(--focus-ring) solid var(--color-accent); outline-offset: var(--line-strong); }
 
