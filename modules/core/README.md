@@ -51,6 +51,7 @@ trust, give each evaluation a `Budget` (`budgets/`):
 ```kotlin
 val rego = Rego(builtins, budget = Budget(time = 2.seconds, steps = 1_000_000))
 val result = policy.prepare("data.p.allow").result(input, budget = Budget(steps = 10_000))   // for one query
+val limited = BudgetedRego(rego, Budget(time = 2.seconds))                                  // a Rego that you did not make
 ```
 
 - `time` is the time from the start of the evaluation. The evaluator reads the clock after each 1024 steps.
@@ -65,6 +66,9 @@ val result = policy.prepare("data.p.allow").result(input, budget = Budget(steps 
 If an evaluation uses more than its budget, it stops with OPA's error of a cancelled query: the code
 `eval_cancel_error` and the message `caller cancelled query execution`, with the limit after it. A time alone does not
 limit the memory, so a server that evaluates the policies of other people needs both limits.
+
+`BudgetedRego(rego, budget)` is the `rego` with another budget. Each policy that it compiles evaluates with that budget.
+`rego4k run --server` uses it for its flags `--budget-time` and `--budget-steps`.
 
 The cost of the budget is one addition and one comparison for each step. See "The budget" in `HANDOFF.md` for the
 measurements.

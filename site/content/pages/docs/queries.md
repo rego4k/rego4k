@@ -65,7 +65,7 @@ policies or the queries come from people that you do not trust, give each evalua
   `eval_cancel_error` and the message `caller cancelled query execution`.
 
 Give the budget to `Rego` for all the queries, or to `Prepared.result` for one query. By default, a `Rego` has
-`Budget.UNLIMITED`.
+`Budget.UNLIMITED`. `BudgetedRego(rego, budget)` gives another budget to a `Rego` that you did not make.
 
 ```kotlin docs-queries-budget
 ```

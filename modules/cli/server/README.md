@@ -16,6 +16,7 @@ rego4k run --server --addr :8181 -b bundle.tar.gz                # a bundle, on 
 rego4k run -s -b bundle/ billing=billing.tar.gz --with-debugger   # a default bundle, and a bundle with the name billing
 rego4k run -s -b bundle/ --signing-key leaf.key --signing-algorithm ES256 --signing-chain chain.pem \
   --upstream-key billing=billing.pub --upstream-algorithm ES256  # signed decisions, which need a signed input
+rego4k run -s policies/ --budget-time 2s --budget-steps 100000   # each evaluation stops after 2 s or 100000 steps
 ```
 
 The command prints the address, and runs until the process stops. `just server <bundle> [<port>]` builds the jar, and
@@ -66,6 +67,18 @@ These flags add rego4k's own modules. Without them, the server has only OPA's RE
 | `--signing-key`, `--signing-algorithm`, `--signing-chain`, `--signing-key-id` | The signed decisions at `/v1/signed/data` (`SignedDecisions`). The flags are the flags of a signing key of [`rego4k-cli-decision-signing`](../decision-signing/README.md#the-flags-of-keys-and-trusts). |
 | `--upstream-key`, `--upstream-authority`, `--upstream-algorithm` | The trust of the upstreams whose signed inputs the signed decisions accept (`SignedInputs`). |
 | `--signed-input` | `required`, `optional` or `ignored`. With an upstream trust, the default is `required`. Without one, the default is `ignored`, and the other values are errors. |
+
+These flags limit each evaluation of each module, as the `Budget` of [`rego4k-core`](../../core/README.md) does:
+
+| Flag | The limit |
+|---|---|
+| `--budget-time <duration>` | The time of each evaluation, in the format of Kotlin's `Duration`, for example `2s`, `500ms` or `1m 30s`. |
+| `--budget-steps <steps>` | The steps of each evaluation, for example `100000`. The evaluator spends one step for each body, each item of an iteration and each call. |
+
+If an evaluation uses more, it stops with the error `eval_cancel_error`, and the server gives 500. Without the flags,
+an evaluation has no limit, as in OPA. A server that evaluates the policies of other people needs both limits, because a
+time alone does not limit the memory. Each limit is optional, so each limit has its own flag with one value, as each flag
+of OPA has.
 
 The flags of rego4k have names that OPA's flags do not have. `--signing-key` of rego4k signs decisions. OPA's
 `--signing-alg` of `opa run` is for the verification of bundles, and rego4k rejects it.

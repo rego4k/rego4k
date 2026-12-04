@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import rego4k.BudgetedRego
 import rego4k.Rego
 import rego4k.RegoFile
 import rego4k.RegoFileName
@@ -72,6 +73,16 @@ class BudgetTest {
         val prepared = policy(Budget(steps = 10)).prepare("data.p.small")
         assertThrows<RegoException> { prepared.result() }
         assertEquals(1, prepared.result(budget = Budget.UNLIMITED).solutions.size)
+    }
+
+    @Test
+    fun `a BudgetedRego gives its budget to each policy that it compiles`() {
+        val rego = BudgetedRego(Rego(), Budget(steps = 10))
+        val policy = rego.compile(mapOf(RegoFileName("p.rego") to RegoFile(source)))
+        assertEquals(Budget(steps = 10), policy.rego.budget)
+        assertEquals(BudgetMeter.CANCEL, assertThrows<RegoException> { policy.eval("data.p.small") }.code)
+        assertEquals(Budget(steps = 10), rego.compileModules(emptyList()).rego.budget)
+        assertEquals(Num(3), rego.evalTerm("3"))
     }
 
     @Test

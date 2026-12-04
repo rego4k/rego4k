@@ -24,7 +24,7 @@ import java.util.concurrent.Executors
  * - `--skip-version-check`: it has no effect, because rego4k does not ask for its latest version.
  *
  * The other flags of `opa run` are errors: `not supported by rego4k: --<flag>`. The flags of rego4k's own modules are
- * in [ServerModules].
+ * in [ServerModules]. The flags of the budget of each evaluation are in [BudgetFlags].
  *
  * The command prints the URL of the server, and runs until the process stops. If its thread is interrupted, it stops
  * the server and gives 0. If a path cannot be read, or a policy does not compile, it prints `error: <reason>` and gives 1.
@@ -39,7 +39,7 @@ class RunCommand(private val rego: Rego) : Command {
             Flag("bundle", 'b', FlagType.Bool),
             Flag("watch", 'w', FlagType.Bool),
             Flag("skip-version-check", null, FlagType.Bool),
-        ) + ServerModules.flags,
+        ) + ServerModules.flags + BudgetFlags.flags,
         Flags.unsupported(
             "--authentication", "--authorization", "--compatible", "-c, --config-file", "--diagnostic-addr", "--exclude-files-verify",
             "-f, --format", "--h2c", "-H, --history", "--ignore", "--log-format", "-l, --log-level", "--log-level-request",
@@ -61,7 +61,7 @@ class RunCommand(private val rego: Rego) : Command {
         val bundles: HostedBundles
         try {
             modules = ServerModules(line)
-            bundles = served.host(rego)
+            bundles = served.host(BudgetFlags.budgeted(rego, line))
         } catch (e: UsageException) {
             throw e
         } catch (e: NoSuchFileException) {

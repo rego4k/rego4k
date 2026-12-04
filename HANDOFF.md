@@ -606,8 +606,8 @@ The modules are:
   - `cli/shaking` (`rego4k-cli-shaking`): `shake -e <entrypoint>... [-o file] <bundle>`, with `--wasm` (`opa build -t
     wasm` through `Opa.cli(--opa)`) and `--dry-run` (`-f pretty` or `-f json`).
   - `cli/server` (`rego4k-cli-server`): `run --server`, with OPA's `-s`, `-a`, `-b`, `-w` and `--skip-version-check`,
-    and rego4k's `--with-docs`, `--with-debugger`, `--with-shaking`, the signing key, the upstream trust and
-    `--signed-input`. It rejects the other flags of `opa run`. Its `ComparisonWithOpaTest` compares the Data API with
+    and rego4k's `--with-docs`, `--with-debugger`, `--with-shaking`, the signing key, the upstream trust,
+    `--signed-input`, `--budget-time` and `--budget-steps`. It rejects the other flags of `opa run`. Its `ComparisonWithOpaTest` compares the Data API with
     `opa run --server`.
 - `modules/formatter` (`rego4k-formatter`): `Formatter.format(source)`, a port of OPA's `v1/format/format.go`. See its README.
   - The output is the output of `opa fmt` of OPA 1.23.0, byte for byte. `OpaFormatTest` compares the two on the modules
@@ -1733,7 +1733,8 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
      effect). The server has no TLS and no logs, so `--tls-*` and `--log-level` are errors, as each other flag of
      `opa run`. rego4k's own flags add the modules: `--with-docs`, `--with-debugger`, `--with-shaking`, the signing key,
      the upstream trust and `--signed-input=required|optional|ignored`. Without them, the server has only OPA's API,
-     as `opa run --server`. A bundle with a name is `<name>=<path>`.
+     as `opa run --server`. A bundle with a name is `<name>=<path>`. `--budget-time` and `--budget-steps` give each
+     evaluation a `Budget`, through `BudgetedRego`.
    - The commands of signed decisions have the names `sign-decision`, `verify-decision`, `reproduce-decision` and
      `sign-input`. `opa sign` signs a bundle, so each name says what it signs. `Cli` has no subcommands, so
      `rego4k decision sign` would need more code.

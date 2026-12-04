@@ -32,6 +32,22 @@ rego4k sign-decision authz/allow -b bundle.tar.gz -i input.json --signing-key le
 The README of each module lists its **flags**. [Divergences from OPA](/divergences/) lists the **differences of the
 output**.
 
+## Limit each evaluation of the server
+
+`rego4k run --server` has two flags that give each evaluation a **budget** (see
+[the budget of an evaluation](/docs/queries/#the-budget-of-an-evaluation)):
+
+- `--budget-time <duration>` limits the **time** of each evaluation, for example `2s` or `500ms`.
+- `--budget-steps <steps>` limits the number of **steps** of each evaluation, for example `100000`.
+
+```sh
+rego4k run --server -b bundle.tar.gz --budget-time 2s --budget-steps 100000
+```
+
+If an evaluation uses more, it stops with the error `eval_cancel_error`, and the server gives 500. Without the flags,
+an evaluation has no limit, as in OPA. If the policies or the inputs come from people that you do not trust, give both
+flags.
+
 ## Your own command line
 
 `Cli` runs the command that a command line names, and each module gives its **commands as a list**. An application can

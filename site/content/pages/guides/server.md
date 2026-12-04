@@ -97,7 +97,11 @@ just server ./bundle 8181
 just cli
 rego4k run --server -b bundle.tar.gz --with-docs --with-debugger --with-shaking \
   --signing-key leaf.key --signing-algorithm ES256 --signing-chain chain.pem
+rego4k run --server -b bundle.tar.gz --budget-time 2s --budget-steps 100000
 ```
+
+`--budget-time` and `--budget-steps` limit each evaluation. Give them if the policies or the inputs come from people
+that you do not trust.
 
 See the README of [`modules/cli/server`](modules/cli/server/README.md) for all the flags.
 

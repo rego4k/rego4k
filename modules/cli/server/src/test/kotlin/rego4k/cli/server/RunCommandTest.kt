@@ -114,6 +114,20 @@ class RunCommandTest {
         }
     }
 
+    @Test
+    fun `with --budget-steps and --budget-time, an evaluation stops at its budget`() {
+        val policy = dir.resolve("policy.rego").also { it.writeText("package p\n\nsmall := count(numbers.range(1, 10))\n\nlarge := count([x | some x in numbers.range(1, 100000)])\n") }
+        RunningServer("--budget-steps", "1000", "--budget-time=10s", policy.toString()).use { server ->
+            assertEquals("""{"result":10}""", server.get("/v1/data/p/small").body())
+            val stopped = server.get("/v1/data/p/large")
+            assertEquals(500, stopped.statusCode(), stopped.body())
+            assertTrue("the evaluation used more than 1000 steps" in stopped.body(), stopped.body())
+        }
+        RunningServer(policy.toString()).use { server ->
+            assertEquals("""{"result":100000}""", server.get("/v1/data/p/large").body())
+        }
+    }
+
     /** The exit code and the errors of a command line that does not start a server. */
     private fun failed(vararg args: String): Pair<Int, String> {
         val err = ByteArrayOutputStream()
@@ -135,6 +149,10 @@ class RunCommandTest {
             listOf("run", "-s", "--signed-input", "required", "-b", bundle) to "Error: --signed-input=required needs --upstream-key or --upstream-authority",
             listOf("run", "-s", "--upstream-key", "a=$certificates/tls-leaf.pem", "--upstream-algorithm", "ES256", "-b", bundle) to
                 "Error: --upstream-key, --upstream-authority and --signed-input need --signing-key",
+            listOf("run", "-s", "--budget-time", "2", "-b", bundle) to "Error: the value of --budget-time is a duration, for example 2s or 500ms: 2",
+            listOf("run", "-s", "--budget-time=-1s", "-b", bundle) to "Error: the value of --budget-time must be positive: -1s",
+            listOf("run", "-s", "--budget-steps", "many", "-b", bundle) to "Error: the value of --budget-steps is a whole number, for example 100000: many",
+            listOf("run", "-s", "--budget-steps=0", "-b", bundle) to "Error: the value of --budget-steps must be positive: 0",
             listOf("run", "-s", "-b", dir.resolve("missing").toString()) to "error: no such file: ${dir.resolve("missing")}",
         )) {
             val (code, first) = failed(*args.toTypedArray())

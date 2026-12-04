@@ -120,6 +120,7 @@ just server /path/bundle 8181
 rego4k run --server -b bundle.tar.gz --with-docs --with-debugger --with-shaking \
   --signing-key leaf.key --signing-algorithm ES256 --signing-chain chain.pem
 rego4k run -s -b /path/bundle billing=/path/billing.tar.gz --with-shaking
+rego4k run -s -b /path/bundle --budget-time 2s --budget-steps 100000   # a limit for each evaluation
 ```
 
 ## Dependencies
