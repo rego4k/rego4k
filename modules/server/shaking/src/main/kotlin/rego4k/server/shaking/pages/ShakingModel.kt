@@ -9,10 +9,11 @@ import rego4k.signing.verifier.bundles.BundleName
 
 /**
  * What the tree shaking page shows in the [state]: the names of the [bundles] of the server, the [entrypoints] of the
- * chosen bundle, and the [dryRun] of its entrypoints. If the state has no entrypoints, the model uses the
- * [defaultEntrypoint] of the bundle, so that the page always shows a dry run. If the bundle has no entrypoint, there is
- * no dry run. If tree
- * shaking fails, for example for an entrypoint with no rules, there is no dry run, and [error] is the message.
+ * chosen bundle, and the [dryRun] of its entrypoints. The example entrypoints of the manifest of the bundle
+ * (`Manifest.exampleEntrypoints`) come first in [entrypoints]. If the state has no entrypoints, the model uses the first
+ * example entrypoint, or else the [defaultEntrypoint] of the bundle, so that the page always shows a dry run. If the
+ * bundle has no entrypoint, there is no dry run. If tree shaking fails, for example for an entrypoint with no rules,
+ * there is no dry run, and [error] is the message.
  */
 class ShakingModel(val state: PageState, val bundles: List<String>, val entrypoints: List<String>, val dryRun: DryRun?, val error: String?) {
     companion object {
@@ -21,8 +22,10 @@ class ShakingModel(val state: PageState, val bundles: List<String>, val entrypoi
             val name = runCatching { BundleName(requested.bundle) }.getOrNull() ?: return null
             val bundle = hosted.policy(name)?.bundle ?: return null
             val names = hosted.policies.map { it.name.value }
-            val entrypoints = bundle.entrypoints(hosted.rego)
-            val state = if (requested.entrypointList.isEmpty()) requested.copy(entrypoints = defaultEntrypoint(entrypoints) ?: "") else requested
+            val examples = bundle.manifest?.exampleEntrypoints.orEmpty()
+            val all = bundle.entrypoints(hosted.rego)
+            val entrypoints = (examples + all).distinct()
+            val state = if (requested.entrypointList.isEmpty()) requested.copy(entrypoints = examples.firstOrNull() ?: defaultEntrypoint(all) ?: "") else requested
             if (state.entrypointList.isEmpty()) return ShakingModel(state, names, entrypoints, null, null)
             return try {
                 ShakingModel(state, names, entrypoints, bundle.shakeDryRun(hosted.rego, *state.entrypointList.toTypedArray()), null)

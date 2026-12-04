@@ -18,6 +18,7 @@ import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.CommandButton
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
+import rego4k.debugger.models.EntrypointOption
 import rego4k.debugger.models.Example
 import rego4k.debugger.models.Explorer
 import rego4k.debugger.models.FileActions
@@ -68,7 +69,7 @@ import rego4k.optins.Rego4kVolatile
         breakpoints = toggles.toggle("breakpoints", initially = true),
     )
     return PageModel(
-        toolbar = toolbar(state, colours),
+        toolbar = toolbar(state, colours, catalog, toggles),
         messages = messages(state),
         catalog = catalog?.let { Catalog(it.bundles().map { b -> CatalogRow(b.name, b.revision, b.hash, b.name == state.signals.bundle, Action.bundle(b.name)) }) },
         explorer = explorer(state.signals, catalog),
@@ -110,7 +111,7 @@ import rego4k.optins.Rego4kVolatile
     )
 }
 
-private fun toolbar(state: PageState, colours: Colours): Toolbar {
+private fun toolbar(state: PageState, colours: Colours, catalog: BundleCatalog?, toggles: Toggles): Toolbar {
     val replaying = state.replayed != null
     val paused = state.replayed?.snapshot?.status == Status.PAUSED
     fun button(command: Command, label: String, enabled: Boolean): CommandButton {
@@ -129,8 +130,31 @@ private fun toolbar(state: PageState, colours: Colours): Toolbar {
             button(Command.CONTINUE, "Continue", enabled = paused),
             CommandButton("edit", "Edit", "Edit the files and the input", Action.edit, enabled = true),
         ),
+        entrypoints = if (replaying) emptyList() else {
+            val examples = catalog.exampleEntrypoints(state.signals.bundle)
+            entrypoints(state.signals, catalog).mapIndexed { i, path -> EntrypointOption(path, path in examples, Action.entrypoint(i)) }
+        },
+        choose = toggles.toggle(ENTRYPOINTS, initially = false),
     )
 }
+
+/** The name of the toggle of the list of the entrypoints. A choice of an entrypoint closes it. */
+const val ENTRYPOINTS = "entrypoints"
+
+/**
+ * The entrypoints that the page offers for its [signals]: first the example entrypoints of its bundle in the [catalog]
+ * (see `CatalogBundle.entrypoints`), then the package of each module, in the order of the paths. Each one has the form
+ * of `opa build -e`, for example `httpapi/authz/decision`.
+ */
+@Rego4kVolatile fun entrypoints(signals: Signals, catalog: BundleCatalog?): List<String> =
+    (catalog.exampleEntrypoints(signals.bundle) + signals.files.filter { it.isModule }.map { it.folder.joinToString("/") }.filter { it.isNotEmpty() }.sorted()).distinct()
+
+/** The query of the [entrypoint], for example `data.httpapi.authz.decision` for `httpapi/authz/decision`. */
+@Rego4kVolatile fun entrypointQuery(entrypoint: String): String = (listOf("data") + entrypoint.split('/').filter { it.isNotEmpty() }).joinToString(".")
+
+/** The example entrypoints of the bundle [name] of this catalog, or none. */
+private fun BundleCatalog?.exampleEntrypoints(name: String): List<String> =
+    if (this == null || name == "") emptyList() else bundles().firstOrNull { it.name == name }?.entrypoints.orEmpty()
 
 /** The editors of the focused file and the input, with the example inputs of the files. */
 @Rego4kVolatile fun editors(signals: Signals, colours: Colours) = Editors(

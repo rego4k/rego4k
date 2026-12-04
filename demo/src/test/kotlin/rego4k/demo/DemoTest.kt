@@ -258,15 +258,16 @@ class DemoTest {
     }
 
     @Test
-    fun `tree shaking from the navigation shakes the first bundle for its rule allow, and Shake with an empty field does the same`() {
+    fun `tree shaking from the navigation shakes the first bundle for its first example entrypoint, and Shake with an empty field does the same`() {
         driver.get("/")
         driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Tree shaking" }.click()
-        assertEquals("httpapi/authz/allow", driver.findElement(By.id("entrypoints")).getAttribute("value"))
-        assertTrue(text("status").startsWith("Tree shaking for httpapi/authz/allow keeps")) { text("status") }
+        assertEquals("httpapi/authz/decision", driver.findElement(By.id("entrypoints")).getAttribute("value"))
+        assertEquals(listOf("httpapi/authz/decision", "httpapi/authz/allow"), driver.findElements(By.cssSelector("#entrypoint-list option")).take(2).map { it.getAttribute("value") })
+        assertTrue(text("status").startsWith("Tree shaking for httpapi/authz/decision keeps")) { text("status") }
         val field = driver.findElement(By.id("entrypoints"))
         field.clear()
         driver.findElement(By.id("shake")).click()
-        assertTrue(text("status").startsWith("Tree shaking for httpapi/authz/allow keeps")) { text("status") }
+        assertTrue(text("status").startsWith("Tree shaking for httpapi/authz/decision keeps")) { text("status") }
     }
 
     @Test

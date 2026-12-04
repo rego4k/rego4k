@@ -5,6 +5,8 @@
     "lib"
   ],
   "metadata": {
-    "decision": "orders/approval/decision"
+    "entrypoints": [
+      "orders/approval/decision"
+    ]
   }
 }

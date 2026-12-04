@@ -38,12 +38,28 @@ class CatalogTest {
         assertEquals(listOf("billing", "examples", "huge.input.json", "data.json", "policy.rego", "policy_test.rego"), page.shown("#explorer li"))
         assertEquals(listOf("billing", "examples", "huge.input.json", "data.json", "policy.rego", "policy_test.rego"), page.texts("#explorer li"))
         assertEquals("billing", page.texts("#catalog .opened .name").single())
-        assertEquals("data.billing", page.text("query"))
+        // The query is the first example entrypoint of the bundle.
+        assertEquals("data.billing.allow", page.text("query"))
         assertEquals("{\n  \"amount\": 5\n}", page.text("input"))
         assertEquals(listOf("test_small", "test_large", "huge"), page.texts("#examples li"))
         assertEquals(emptyList<String>(), page.texts("#examples button"))
         // The examples are in a pane next to the code.
         assertEquals(listOf("module", "documents"), page.driver.findElements(By.cssSelector(".editor-panes > div")).map { it.getDomAttribute("class") })
+    }
+
+    @Test
+    fun `the list of the entrypoints has the example entrypoints of the bundle first, and a click makes one the query`() {
+        assertEquals(listOf("app"), page.texts("#entrypoint-list .path"))
+        open("billing")
+        assertEquals(emptyList<String>(), page.shown("#entrypoint-list .path"))
+        page.click("entrypoints-toggle")
+        assertEquals(listOf("billing/allow", "billing"), page.shown("#entrypoint-list .path"))
+        assertEquals(listOf("billing/allow"), page.texts("#entrypoint-list .example .path"))
+        page.driver.findElements(By.cssSelector("#entrypoint-list .entrypoint")).single { it.text == "billing" }.click()
+        assertEquals("data.billing", page.text("query"))
+        assertEquals(emptyList<String>(), page.shown("#entrypoint-list .path"))
+        page.click("start")
+        assertEquals(emptyList<String>(), page.texts("#entrypoint-list .path"))
     }
 
     @Test

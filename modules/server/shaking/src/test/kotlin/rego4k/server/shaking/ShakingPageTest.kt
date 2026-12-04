@@ -121,6 +121,13 @@ class ShakingPageTest {
     }
 
     @Test
+    fun `the example entrypoints of the manifest come first, and the first one is the default entrypoint`() {
+        driver.get("/shaking/?bundle=billing")
+        assertTrue(text("status").startsWith("Tree shaking for billing/audit keeps")) { text("status") }
+        assertEquals(listOf("billing/audit", "billing", "billing/allow"), driver.findElements(By.cssSelector("#entrypoint-list option")).map { it.getAttribute("value") })
+    }
+
+    @Test
     fun `the default entrypoint is the first rule allow, or else the first entrypoint outside a test package`() {
         assertEquals("b/allow", ShakingModel.defaultEntrypoint(listOf("a", "a/deny", "b", "b/allow", "c/allow")))
         assertEquals("a", ShakingModel.defaultEntrypoint(listOf("a", "a/deny")))

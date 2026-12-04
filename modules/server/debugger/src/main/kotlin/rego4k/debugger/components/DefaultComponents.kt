@@ -163,8 +163,36 @@ open class DefaultComponents : DebuggerComponents {
             // A run cannot change its query, so a run shows the query as text, not as an editor.
             if (toolbar.query.readOnly) div("query-text") { id = "query-text"; title = "The query"; spans(toolbar.query.spans) }
             else textEditor(this@DefaultComponents, toolbar.query)
+            if (toolbar.entrypoints.isNotEmpty()) entrypoints(toolbar)
         }
         if (steps.isNotEmpty()) div("controls") { for (command in steps) commandButton(command) }
+    }
+
+    /**
+     * The button that opens the list of the entrypoints of the [toolbar], and the list. The example entrypoints of the
+     * bundle come first, with the tag `example`. A click on an entrypoint makes it the query.
+     */
+    protected fun FlowContent.entrypoints(toolbar: Toolbar) {
+        div("entrypoints") {
+            button(classes = "entrypoints-toggle") {
+                id = "entrypoints-toggle"
+                title = "Choose an entrypoint as the query"
+                toggle(toolbar.choose)
+                unsafe { +icon("""<path d="m4 6 4 4 4-4"/>""") }
+            }
+            ul("entrypoint-list") {
+                id = "entrypoint-list"
+                shownWhen(toolbar.choose)
+                for (entrypoint in toolbar.entrypoints) {
+                    li(if (entrypoint.example) "entrypoint example" else "entrypoint") {
+                        title = "Make this entrypoint the query"
+                        on(entrypoint.select)
+                        span("path") { +entrypoint.path }
+                        if (entrypoint.example) span("tag") { +"example" }
+                    }
+                }
+            }
+        }
     }
 
     /** The button of the [command], with its icon and its label. */

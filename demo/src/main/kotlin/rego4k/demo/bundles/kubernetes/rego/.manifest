@@ -4,6 +4,8 @@
     "kubernetes"
   ],
   "metadata": {
-    "decision": "kubernetes/admission/review"
+    "entrypoints": [
+      "kubernetes/admission/review"
+    ]
   }
 }

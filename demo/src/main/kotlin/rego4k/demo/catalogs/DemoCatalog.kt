@@ -35,7 +35,7 @@ import kotlin.io.path.deleteIfExists
 class DemoCatalog(private val directory: DemoDirectory, private val bundles: HostedBundles) : WritableCatalog {
     override fun bundles(): List<CatalogBundle> = directory.bundles().mapNotNull { bundle ->
         try {
-            bundle.bundle().let { CatalogBundle(bundle.name, it.manifest?.revision, it.hash(RevisionHashTreatment.INCLUDED).hex) }
+            bundle.bundle().let { CatalogBundle(bundle.name, it.manifest?.revision, it.hash(RevisionHashTreatment.INCLUDED).hex, it.manifest?.exampleEntrypoints.orEmpty()) }
         } catch (_: DirectoryException) {
             null
         }

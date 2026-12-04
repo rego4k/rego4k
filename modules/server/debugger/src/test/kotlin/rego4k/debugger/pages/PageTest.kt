@@ -34,16 +34,16 @@ class PageTest {
 
     @Test
     fun `the edit mode shows the Debug button before the query, and a run shows the query as text with the step buttons`() {
-        assertEquals(listOf("Debug"), page.texts(".source-bar button"))
+        assertEquals(listOf("Debug"), page.texts(".source-bar button:not(.entrypoints-toggle)"))
         assertEquals("start", page.driver.findElements(By.cssSelector(".query > *")).first().getDomAttribute("id"))
         assertEquals(emptyList<String>(), page.texts(".query .label").filter { it == "Query" })
         assertEquals(1, page.texts(".query textarea").size)
         page.debug(POLICY, "x := data.app.allow")
-        assertEquals(listOf("Step back", "Step into", "Step over", "Step out", "Continue", "Edit"), page.texts(".source-bar button"))
+        assertEquals(listOf("Step back", "Step into", "Step over", "Step out", "Continue", "Edit"), page.texts(".source-bar button:not(.entrypoints-toggle)"))
         assertEquals(0, page.texts(".query textarea").size)
         assertEquals("x := data.app.allow", page.text("query-text"))
         page.click("edit")
-        assertEquals(listOf("Debug"), page.texts(".source-bar button"))
+        assertEquals(listOf("Debug"), page.texts(".source-bar button:not(.entrypoints-toggle)"))
         assertEquals(1, page.texts(".query textarea").size)
     }
 

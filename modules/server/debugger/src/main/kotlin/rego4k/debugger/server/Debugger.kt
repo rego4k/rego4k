@@ -46,13 +46,14 @@ import rego4k.optins.Rego4kVolatile
  *
  * - `GET /` is the page with the example (see [page]). `GET /datastar.js` is the Datastar client 1.0.5.
  * - `GET /?bundle=billing&query=data.billing.allow&input={...}` is the page with the files of the bundle `billing` of the
- *   [catalog]. Without a query, the query is the package of the first module. Without an input, the input is the first
+ *   [catalog]. Without a query, the query is the first example entrypoint of the bundle, or else the package of the
+ *   first module. Without an input, the input is the first
  *   example input of the files. If the catalog has no such bundle, the response is 404.
  * - `POST /api/generated-vars`: show or hide the vars that the compiler made in the bindings.
  * - `POST /api/format`: format the JSON documents of the editors.
  * - `POST /api/steps/{step}`: show a step of the replay, for example the step of a line of the trace.
  * - `POST /api/bundles/{name}`: open a bundle of the catalog. `POST /api/examples/{index}`: copy an example input into
- *   the input.
+ *   the input. `POST /api/entrypoints/{index}`: make an entrypoint the query.
  * - The page sends each action, its scripts and its description to paths relative to its own. Thus a host application
  *   can serve the debugger below any path, for example `/admin/policies/debug/`, if it removes the path from each
  *   request (see `Mount` of `rego4k-server-core`).
@@ -142,6 +143,10 @@ class Debugger(
             summary = "Open a bundle of the catalog: its files, the package of its first module as the query, and its first example input"
             example()
         } bindContract POST to { name -> { request -> act(request) { requests.open(it, name) } } }
+        routes += Action.ENTRYPOINTS / entrypoint meta {
+            summary = "Make an entrypoint the query: an example entrypoint of the bundle, or the package of a module"
+            example()
+        } bindContract POST to { index -> { request -> act(request) { requests.entrypoint(it, index) } } }
         routes += Action.EXAMPLES / example meta {
             summary = "Copy an example input of the files into the input"
             example()

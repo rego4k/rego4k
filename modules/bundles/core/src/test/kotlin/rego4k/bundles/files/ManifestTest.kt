@@ -11,6 +11,13 @@ class ManifestTest {
     private fun error(manifest: String) = assertThrows<BundleException> { Manifest(manifest) }.message
 
     @Test
+    fun `the example entrypoints are the strings of metadata entrypoints, in their order`() {
+        assertEquals(listOf("a/decision", "a/allow"), Manifest("""{"metadata": {"entrypoints": ["a/decision", 1, "a/allow"]}}""").exampleEntrypoints)
+        assertEquals(emptyList<String>(), Manifest("""{"metadata": {"entrypoints": "a"}}""").exampleEntrypoints)
+        assertEquals(emptyList<String>(), Manifest("""{"roots": ["a"]}""").exampleEntrypoints)
+    }
+
+    @Test
     fun `a field with the wrong type is an error, with the message of Go`() {
         val decode = "bundle load failed on manifest decode: json: cannot unmarshal"
         for ((manifest, message) in listOf(

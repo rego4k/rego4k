@@ -66,6 +66,10 @@ difference, then rename the file to approve it.
   `GET /bundles/{name}/v1/shaking?entrypoint=<path>` gives the dry run of the bundle with the name.
 - An entrypoint has the form of `opa build -e`: `authz/allow` is `data.authz.allow`, and `authz` is the whole package.
   Give the parameter `entrypoint` one time for each entrypoint.
+- On the page, the list of the entrypoints starts with the example entrypoints of the bundle: `entrypoints` in the
+  `metadata` of its `.manifest` (`Manifest.exampleEntrypoints`, see [`rego4k-bundles-core`](../../bundles/core/README.md)).
+  Without an entrypoint in the URL, the page shakes the first one. A bundle with none gets its first rule `allow`, or
+  else its first entrypoint outside a test package.
 - Each line has its `change` (`kept`, `deleted` or `added`), its `text`, its `row` in the original file and its
   `shakenRow` in the shaken file. A deleted line has no `shakenRow`, and an added line has no `row`.
 - A file that the shaken bundle does not have is `removed`, and it has no `shaken` text.

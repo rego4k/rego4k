@@ -39,6 +39,9 @@ import rego4k.optins.Rego4kVolatile
 /** The name of a bundle of the catalog in the path. */
 @Rego4kVolatile val bundle = Path.of("name", "The name of a bundle of the catalog")
 
+/** The index of an entrypoint of the page in the path. */
+@Rego4kVolatile val entrypoint = Path.int().of("index", "The index of an entrypoint: the example entrypoints of the bundle, then the packages of the modules")
+
 /** The index of an example input of the files in the path. */
 @Rego4kVolatile val example = Path.int().of("index", "The index of an example input of the files")
 

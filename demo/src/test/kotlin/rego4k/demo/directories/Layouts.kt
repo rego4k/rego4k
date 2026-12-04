@@ -22,7 +22,7 @@ fun Path.writeArchive(path: String, vararg files: Pair<String, String>) {
 fun Path.payments(): Path = write(
     "bundles/payments/rego/payments/policy.rego" to "package payments\n\nallow if input.amount < data.payments.limit\n",
     "bundles/payments/rego/payments/data.json" to """{"limit": 100}""",
-    "bundles/payments/rego/.manifest" to """{"roots": ["payments"], "metadata": {"decision": "payments/allow"}}""",
+    "bundles/payments/rego/.manifest" to """{"roots": ["payments"], "metadata": {"entrypoints": ["payments/allow"]}}""",
     "bundles/payments/examples/small.json" to """{"amount": 5}""",
     "bundles/payments/README.md" to "# Payments\n\nThe policy allows a small\npayment.\n\nMore text.\n",
 )

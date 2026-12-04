@@ -39,6 +39,16 @@ value class Manifest(val text: String) {
     val revision: String?
         get() = read { string("revision") }
 
+    /**
+     * The example entrypoints of the bundle: the strings of the array `entrypoints` in the `metadata` of the manifest,
+     * in their order, for example `{"metadata": {"entrypoints": ["httpapi/authz/decision", "httpapi/authz/allow"]}}`.
+     * An entrypoint has the form of `opa build -e`. This is a convention of rego4k: OPA keeps the `metadata` and does
+     * not read it. The policy debugger and the tree shaking page offer these entrypoints first, and use the first one
+     * as the default. Empty if the manifest has none. An item that is not a string has no effect.
+     */
+    val exampleEntrypoints: List<String>
+        get() = ((value["metadata"] as? Obj)?.get("entrypoints") as? Arr)?.mapNotNull { (it as? Str)?.value } ?: emptyList()
+
     /** The `roots` of the manifest. If it has none, the bundle owns the whole data document: [Roots.ALL]. */
     val roots: Roots
         get() = read { strings("roots") }?.let { roots -> Roots(roots.map { root -> root.split('/').filter { it.isNotEmpty() } }) } ?: Roots.ALL

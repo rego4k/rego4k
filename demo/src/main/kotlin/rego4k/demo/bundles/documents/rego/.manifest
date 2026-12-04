@@ -4,6 +4,8 @@
     "documents"
   ],
   "metadata": {
-    "decision": "documents/filter/visible"
+    "entrypoints": [
+      "documents/filter/visible"
+    ]
   }
 }

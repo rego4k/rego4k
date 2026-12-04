@@ -4,6 +4,8 @@
     "changes"
   ],
   "metadata": {
-    "decision": "changes/window/decision"
+    "entrypoints": [
+      "changes/window/decision"
+    ]
   }
 }

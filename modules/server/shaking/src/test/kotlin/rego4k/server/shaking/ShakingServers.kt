@@ -24,11 +24,23 @@ object ShakingServers {
         "roles/data.json" to """{"admins": ["alice"], "auditors": ["bob"]}""" + "\n",
     )
 
-    /** The bundles: the default bundle has the [files], and the bundle `billing` has the policy of the example of the README. */
+    /**
+     * The bundles: the default bundle has the [files], and the bundle `billing` has the policy of the example of the
+     * README, with the example entrypoint `billing/audit` in its manifest.
+     */
     fun bundles() = HostedBundles(
         Rego(Builtins.Pure.stdlib(Re2Engine), cache = RegoCache()),
         { Bundle.of(files.map { (path, text) -> path to text.toByteArray() }) },
-        mapOf(BundleName("billing") to { Bundle.of(listOf("billing/policy.rego" to "package billing\n\nallow if input.amount < 100\n\naudit if input.amount > 1000\n".toByteArray())) }),
+        mapOf(
+            BundleName("billing") to {
+                Bundle.of(
+                    listOf(
+                        "billing/policy.rego" to "package billing\n\nallow if input.amount < 100\n\naudit if input.amount > 1000\n".toByteArray(),
+                        ".manifest" to """{"metadata": {"entrypoints": ["billing/audit"]}}""".toByteArray(),
+                    ),
+                )
+            },
+        ),
     )
 
     /** The server with only the module `shaking`, with the tree shaking page below `/shaking`. */

@@ -4,6 +4,8 @@
     "expenses"
   ],
   "metadata": {
-    "decision": "expenses/approval/decision"
+    "entrypoints": [
+      "expenses/approval/decision"
+    ]
   }
 }

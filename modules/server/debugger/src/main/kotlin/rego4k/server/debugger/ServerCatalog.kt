@@ -14,7 +14,7 @@ import rego4k.server.bundles.HostedBundles
  * the debugger, at the same path.
  */
 class ServerCatalog(private val bundles: HostedBundles) : BundleCatalog {
-    override fun bundles() = bundles.policies.map { CatalogBundle(it.name.value, it.revision, it.hash) }
+    override fun bundles() = bundles.policies.map { CatalogBundle(it.name.value, it.revision, it.hash, it.bundle.manifest?.exampleEntrypoints.orEmpty()) }
 
     override fun files(name: String): List<SourceFile>? =
         bundles.policies.firstOrNull { it.name.value == name }?.bundle?.let { sourceFiles(it, bundles.rego) }

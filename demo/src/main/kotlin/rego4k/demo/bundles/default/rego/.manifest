@@ -4,6 +4,9 @@
     "httpapi"
   ],
   "metadata": {
-    "decision": "httpapi/authz/decision"
+    "entrypoints": [
+      "httpapi/authz/decision",
+      "httpapi/authz/allow"
+    ]
   }
 }

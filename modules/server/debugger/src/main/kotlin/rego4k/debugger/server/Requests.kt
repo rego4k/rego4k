@@ -9,7 +9,10 @@ import rego4k.debugger.catalogs.SaveException
 import rego4k.debugger.catalogs.WritableCatalog
 import rego4k.debugger.catalogs.canSave
 import rego4k.debugger.inputs.exampleInputs
+import rego4k.debugger.pages.ENTRYPOINTS
 import rego4k.debugger.pages.PageState
+import rego4k.debugger.pages.entrypointQuery
+import rego4k.debugger.pages.entrypoints
 import rego4k.debugger.pages.Replayed
 import rego4k.debugger.recordings.Snapshot
 import rego4k.debugger.recordings.Status
@@ -90,9 +93,10 @@ import rego4k.optins.Rego4kVolatile
      */
     fun opened(name: String, query: String?, input: String?): Signals? {
         val files = catalog?.files(name) ?: return null
-        val packagePath = files.firstOrNull { it.isModule }?.folder.orEmpty()
+        val entrypoint = catalog.bundles().firstOrNull { it.name == name }?.entrypoints?.firstOrNull()
+            ?: files.firstOrNull { it.isModule }?.folder.orEmpty().joinToString("/")
         val example = exampleInputs(files).firstOrNull()?.text.orEmpty()
-        val signals = Signals.of(files, query ?: (listOf("data") + packagePath).joinToString("."), input ?: example)
+        val signals = Signals.of(files, query ?: entrypointQuery(entrypoint), input ?: example)
         return signals.copy(bundle = name, hashes = signals.files.associate { it.name to it.hash })
     }
 
@@ -101,6 +105,13 @@ import rego4k.optins.Rego4kVolatile
         // The page keeps its toggles, but it shows the tab of the files of the bundle.
         opened(name, null, null)?.let { PageState(it.copy(open = signals.open - "bundles"), null, null) }
             ?: PageState(signals.saved(), "The catalog has no bundle $name.", null)
+
+    /** Makes the entrypoint [index] of the page (see [entrypoints]) the query, and closes the list of the entrypoints. */
+    fun entrypoint(signals: Signals, index: Int): PageState {
+        val saved = signals.saved()
+        val entrypoint = entrypoints(saved, catalog).getOrNull(index) ?: throw IllegalArgumentException("no entrypoint $index")
+        return PageState(saved.copy(query = entrypointQuery(entrypoint), open = saved.open - ENTRYPOINTS), null, null)
+    }
 
     /** Copies the example input [index] of the files into the input, and edits again. */
     fun example(signals: Signals, index: Int): PageState {

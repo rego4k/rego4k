@@ -29,6 +29,16 @@ A bundle can have example inputs: files `<name>.input.json` in a directory `exam
 `billing/examples/large.input.json`. This is a convention of rego4k, and OPA ignores these files. `Bundle.exampleInputs`
 holds them, and the [policy debugger](../../server/debugger/README.md) offers them as inputs.
 
+A bundle can name example entrypoints in the `metadata` of its `.manifest`, in the form of `opa build -e`:
+
+```json
+{"roots": ["httpapi"], "metadata": {"entrypoints": ["httpapi/authz/decision", "httpapi/authz/allow"]}}
+```
+
+`Manifest.exampleEntrypoints` reads them. The debugger and the tree shaking page offer them first, and use the first one
+as the default. OPA keeps the `metadata` of a manifest and does not read it, so `opa build` and `opa run` accept the
+bundle.
+
 An example input can have a description in Markdown: a file `<name>.md` next to it, for example
 `billing/examples/large.md`. `Bundle.exampleDescriptions` holds them, and the debugger shows the description with its
 example. OPA ignores these files too, so `opa build`, `opa eval -b` and `opa run -b` accept the bundle. `opa build` does

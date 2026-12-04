@@ -3,13 +3,14 @@ package rego4k.debugger.catalogs
 import rego4k.debugger.signals.SourceFile
 
 /**
- * A catalog in memory with the bundle `billing`, which it can write, and the read-only bundle `empty`. A save changes
- * the files of `billing` in [saved], and a test can change them as another editor does.
+ * A catalog in memory with the bundle `billing`, which it can write, with the example entrypoint `billing/allow`, and
+ * the read-only bundle `empty`. A save changes the files of `billing` in [saved], and a test can change them as
+ * another editor does.
  */
 class MemoryCatalog : WritableCatalog {
     val saved = BILLING.toMutableList()
 
-    override fun bundles() = listOf(CatalogBundle("billing", "7", "6c1f4a2b9d0e11aa"), CatalogBundle("empty", null, "00"))
+    override fun bundles() = listOf(CatalogBundle("billing", "7", "6c1f4a2b9d0e11aa", listOf("billing/allow")), CatalogBundle("empty", null, "00"))
 
     override fun files(name: String) = when (name) {
         "billing" -> saved.toList()

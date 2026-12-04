@@ -48,6 +48,7 @@ class Action(val path: String, val key: Key? = null) {
         const val DELETE_FILE = "api/files/delete"
         const val BUNDLES = "api/bundles"
         const val EXAMPLES = "api/examples"
+        const val ENTRYPOINTS = "api/entrypoints"
         const val STEPS = "api/steps"
         const val FORMAT = "api/format"
         const val GENERATED_VARS = "api/generated-vars"
@@ -91,6 +92,9 @@ class Action(val path: String, val key: Key? = null) {
 
         /** Shows the [step] of the replay: the replay goes back or forward to it. */
         fun step(step: Int) = Action("$STEPS/$step")
+
+        /** Makes the entrypoint [index] the query (see `rego4k.debugger.pages.entrypoints`). */
+        fun entrypoint(index: Int) = Action("$ENTRYPOINTS/$index")
 
         /** Copies the example input [index] into the editor of the input. */
         fun example(index: Int) = Action("$EXAMPLES/$index")

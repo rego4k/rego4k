@@ -95,8 +95,8 @@ The page uses only relative URLs: its actions, `datastar.js`, `colours.js` and `
 prefix. The URL of the page must end with `/`. `Mount` redirects `/admin/policies/debug` to `/admin/policies/debug/`.
 
 `GET /admin/policies/debug/?bundle=billing&query=data.billing.allow` opens the bundle `billing` with that query. You can
-also give the input as JSON text: `&input=%7B%22amount%22%3A%205%7D`. Without a query, the query is the package of the
-first module. Without an input, the input is the first example input of the bundle. The page also shows the bundles
+also give the input as JSON text: `&input=%7B%22amount%22%3A%205%7D`. Without a query, the query is the first example
+entrypoint of the bundle, or else the package of the first module. Without an input, the input is the first example input of the bundle. The page also shows the bundles
 of the catalog in the explorer, and a click opens one.
 
 `HostApplicationTest` does exactly this: it mounts the debugger below `/tools/policies/debug` in the routes of a host,
@@ -225,7 +225,11 @@ the data document, as in a bundle. Click a file to edit it. The path of the file
 (see "Add, rename and delete files"). The editors colour Rego and JSON as you type, and mark parse errors with a red wavy line, with OPA's message below the editor. The **Format** button indents the JSON
 documents.
 
-Press **Debug**, before the query, and the page starts a replay. The bar above the code has the query and the step buttons. Each button
+Press **Debug**, before the query, and the page starts a replay. The arrow after the query opens a list of
+entrypoints: first the example entrypoints of the bundle (`CatalogBundle.entrypoints`, from `entrypoints` in the
+`metadata` of the `.manifest`, see [`rego4k-bundles-core`](../../bundles/core/README.md)), then the package of each
+module. A click makes the entrypoint the query. When the page opens a bundle, the query is its first example
+entrypoint. The bar above the code has the query and the step buttons. Each button
 is an icon, with its name and its key in its title. The focused file becomes code with line numbers. The line of the current
 step has a yellow background, and a box marks the source text of the step. Each step opens the file of the step.
 Click a line number to set or remove a breakpoint. The query is the first row of the explorer, and you can step

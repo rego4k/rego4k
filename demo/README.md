@@ -120,7 +120,7 @@ policies/
   bundles/
     default/                  the default bundle, at the paths of OPA's API, for example /v1/data
       rego/                   an OPA bundle directory: `opa build rego` and `opa test rego` read it
-        .manifest             optional: the roots, the revision, and metadata.decision
+        .manifest             optional: the roots, the revision, and metadata.entrypoints
         payments/
           policy.rego
           policy_test.rego
@@ -149,7 +149,7 @@ These are the rules:
   inside it, as `examples/<example>.input.json`, and its README at its root.
 - An example can have a description in Markdown, `examples/<example>.md` next to `examples/<example>.json`. The
   debugger shows it with the example (see `Bundle.exampleDescriptions`). OPA ignores the file.
-- The title and the description on the pages come from `README.md`. The decision is `metadata.decision` of the
+- The title and the description on the pages come from `README.md`. The decision is the first of `metadata.entrypoints` of the
   `.manifest`, for example `"payments/allow"`. Without it, the decision is the package of the first module.
 - If a bundle cannot be read or compiled at the start, the demo does not start, and it prints the error with the
   path of the bundle.
