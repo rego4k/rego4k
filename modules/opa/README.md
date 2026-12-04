@@ -28,6 +28,7 @@ documents (the input, the data and the results) are rego4k `Value`s.
 | `BundleBuilding` | `build(bundle)`: a Rego bundle | `opa build -b .` | none |
 | `WasmBuilding` | `buildWasm(bundle, entrypoints)`: a bundle with wasm modules | `opa build -b -t wasm -e ...` | none |
 | `PartialEvaluation` | `partial(bundle, query, input, unknowns)`: the queries and the support modules | `opa eval -b . --partial -u ...` | `POST /v1/compile` |
+| `Testing` | `test(bundle)`: the result of each test rule | `opa test -b . --format json` | none |
 
 The requests and the responses have the shapes of OPA's REST API:
 - `EvalOptions` has the options of an evaluation: `strictBuiltinErrors` (`--strict-builtin-errors`, or the parameter
@@ -38,6 +39,9 @@ The requests and the responses have the shapes of OPA's REST API:
 - `DataResponse` is `DataResponseV1`: `result` is the document, or null if it is undefined. It also has `explanation`.
 - `PartialResponse` is the `result` of `CompileResponseV1`: `queries` and `support`, as OPA's AST JSON. The JSON of
   `opa eval --partial` names the support modules `modules`.
+- `Testing` gives the `TestResult`s of [`rego4k-testing-core`](../testing/core/README.md), as `opa test --format json`
+  gives OPA's `tester.Result`s: the location, the package, the name, the outcome, the error, the output of `print` and
+  the test cases. The results are in the order of the files and the rows, because OPA runs the tests in parallel.
 - A null input is no input. The `Value` `Null` is the JSON `null`.
 
 If OPA or rego4k gives errors of Rego, the operation throws an `OpaException`. Its `errors` are the errors of OPA's
@@ -48,8 +52,8 @@ JSON, as `RegoException`s: the code, the message and the location. If the engine
 
 An engine is a class that implements the capabilities that it has. Thus the compiler, and not an error at run time, tells
 which capabilities an engine has. Two interfaces name the usual sets:
-- `Toolchain`: `Evaluation`, `Checking`, `Formatting`, `Parsing`, `BundleBuilding` and `PartialEvaluation`. These are
-  the capabilities that rego4k shares with OPA. Write against `Toolchain` to change between OPA and rego4k.
+- `Toolchain`: `Evaluation`, `Checking`, `Formatting`, `Parsing`, `BundleBuilding`, `PartialEvaluation` and `Testing`.
+  These are the capabilities that rego4k shares with OPA. Write against `Toolchain` to change between OPA and rego4k.
 - `Opa`: `Toolchain` and `WasmBuilding`. These are all the capabilities of the `opa` binary.
 
 A function that needs other capabilities names them, for example `fun <E> deploy(engine: E) where E : Evaluation, E : WasmBuilding`.
@@ -65,8 +69,9 @@ A function that needs other capabilities names them, for example `fun <E> deploy
 | `BundleBuilding` | yes | no | yes |
 | `WasmBuilding` | yes | with `withWasm(wasm)` | no: rego4k cannot compile Rego to WebAssembly |
 | `PartialEvaluation` | yes | yes (`/v1/compile`) | yes: `Rego.Policy.partial` |
+| `Testing` | yes | no | yes: `TestRunner` of `rego4k-testing-core` |
 
-`OpaServer` has the capabilities of OPA's REST API. The REST API cannot check, format, parse or build. OPA's server
+`OpaServer` has the capabilities of OPA's REST API. The REST API cannot check, format, parse, build or test. OPA's server
 cannot compile WebAssembly either, so `OpaServer.withWasm(Opa.cli())` adds `WasmBuilding` from the command line.
 Before each call, a `BundleActivation` gives the bundle to the server. By default, it uses OPA's Policy API and Data
 API. A server that owns its bundle, for example rego4k's server, needs another `BundleActivation`.

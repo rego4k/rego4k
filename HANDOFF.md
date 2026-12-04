@@ -551,8 +551,8 @@ The modules are:
     A golden test fixes the hash of one bundle, because users keep these hashes.
 - `modules/opa`: the capabilities of OPA as interfaces. See `modules/opa/README.md`.
   - `opa/core` (`rego4k-opa-core`): one interface for each capability in `rego4k.opa.capabilities`: `Evaluation`
-    (`query` and `data`), `Checking`, `Formatting`, `Parsing`, `BundleBuilding`, `WasmBuilding` and `PartialEvaluation`.
-    `Toolchain` is the set that rego4k shares with OPA, with `PartialEvaluation`. `Opa` is the set of the `opa` binary. An error of Rego is an
+    (`query` and `data`), `Checking`, `Formatting`, `Parsing`, `BundleBuilding`, `WasmBuilding`, `PartialEvaluation` and
+    `Testing`. `Toolchain` is the set that rego4k shares with OPA, with `PartialEvaluation` and `Testing`. `Opa` is the set of the `opa` binary. An error of Rego is an
     `OpaException` with `RegoException`s. `WasmModules.rebuiltBy(wasm)` takes a `WasmBuilding`.
   - `opa/command-line` (`rego4k-opa-command-line`): `Opa.cli(binary = "opa")`. Each call writes the bundle to the
     directory `bundle` of a temporary directory, and runs one `opa` command there with `-b .`. Thus OPA names the modules
@@ -1650,8 +1650,9 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
    - Fixed: the explanation of `Toolchain.embedded`'s `data` shows the query `__result__ = data.x`. OPA shows
      `data.x = _`.
 2. **Done: `opa test`**: a runner of the `test_` rules, with OPA's output (`modules/testing`), a JUnit 5 bridge, and the
-   command `rego4k test`. Not done: a capability `Testing` in `rego4k-opa-core`, with an implementation in `Opa.cli()`
-   and one in `Toolchain.embedded`.
+   command `rego4k test`. Done later: the capability `Testing` in `rego4k-opa-core` gives the `TestResult`s of
+   `rego4k-testing-core`. `Opa.cli()` runs `opa test -b . --format json`, and `Toolchain.embedded` runs `TestRunner`.
+   `TestingTest` of `verification/capabilities` runs against both.
 3. **Done: a command line that matches `opa`** (`modules/cli/opa` and `modules/cli/full`, see "Layout"): an uberjar with a `main` that has OPA's commands and flags for the
    capabilities that rego4k shares with OPA (`eval`, `check`, `fmt`, `parse`, `test`, `build` of a Rego bundle).
    It needs items 1 and 2. Each command parses OPA's flags and calls one capability of `Toolchain.embedded`. The output

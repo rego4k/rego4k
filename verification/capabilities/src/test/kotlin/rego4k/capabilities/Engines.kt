@@ -11,6 +11,7 @@ import rego4k.opa.capabilities.Evaluation
 import rego4k.opa.capabilities.Formatting
 import rego4k.opa.capabilities.Parsing
 import rego4k.opa.capabilities.PartialEvaluation
+import rego4k.opa.capabilities.Testing
 import rego4k.opa.capabilities.WasmBuilding
 import rego4k.opa.commandline.cli
 import rego4k.opa.embedded.embedded
@@ -61,4 +62,5 @@ object Engines {
     val bundleBuilding: List<Engine<BundleBuilding>> = listOf(commandLine, embedded)
     val wasmBuilding: List<Engine<WasmBuilding>> = listOf(commandLine, opaServer)
     val partialEvaluation: List<Engine<PartialEvaluation>> = listOf(commandLine, opaServer, embedded)
+    val testing: List<Engine<Testing>> = listOf(commandLine, embedded)
 }

@@ -212,7 +212,7 @@ rego4k.bundles.signing      `SignedBundle.read` and `Bundle.writeSigned`: verify
 [`opa/core`](opa/core/README.md): the capabilities of OPA as interfaces, with no engine.
 ```text
 rego4k.opa                  `Toolchain`, `Opa`, `OpaException`, and `WasmModules.rebuiltBy`: new wasm modules for a shaken bundle
-└── capabilities            `Evaluation`, `Checking`, `Formatting`, `Parsing`, `BundleBuilding`, `WasmBuilding` and `PartialEvaluation`
+└── capabilities            `Evaluation`, `Checking`, `Formatting`, `Parsing`, `BundleBuilding`, `WasmBuilding`, `PartialEvaluation` and `Testing`
 ```
 
 [`opa/command-line`](opa/command-line/README.md): the `Opa` that runs the `opa` binary.

@@ -27,6 +27,10 @@ The README of [`rego4k-testing-core`](modules/testing/core/README.md#the-behavio
 `opa test` that the runner copies, and the **differences**. For example, rego4k does not have the flags `--coverage`
 and `--bench`.
 
+The capability **`Testing`** of [`rego4k-opa-core`](/docs/modules/#rego4k-opa-core) runs the tests of a bundle with
+OPA or with rego4k (see [OPA as an engine](/docs/opa/)). `Opa.cli()` runs `opa test --format json`, and
+`Toolchain.embedded(rego)` runs `TestRunner`. Both give the same `TestResult`s.
+
 ## In JUnit
 
 `RegoTests.junit` gives the tests as **JUnit 5 dynamic tests** for a `@TestFactory`. Each **package** is a container.

@@ -23,6 +23,9 @@ import rego4k.opa.capabilities.DataResponse
 import rego4k.opa.capabilities.EvalOptions
 import rego4k.opa.capabilities.PartialResponse
 import rego4k.opa.capabilities.QueryResponse
+import rego4k.testing.TestResult
+import rego4k.testing.TestRunner
+import rego4k.testing.run
 import rego4k.values.Arr
 import rego4k.values.Num
 import rego4k.values.Obj
@@ -96,6 +99,9 @@ class EmbeddedToolchain(private val rego: Rego) : Toolchain {
         val result = bundle.compile(rego).partial(query, input, bundle.data(rego), unknowns)
         PartialResponse(result.queriesJson(), result.supportJson())
     }
+
+    /** Runs the tests of [bundle] with the `TestRunner` of `rego4k-testing-core` and the [rego]. */
+    override fun test(bundle: Bundle): List<TestResult> = opaErrors { TestRunner(rego).run(bundle) }
 
     /** The result of [query], and the lines of the explanation that [options] asks for. */
     private fun evaluate(bundle: Bundle, query: String, input: Value?, options: EvalOptions): Pair<QueryResult, List<String>> = opaErrors {

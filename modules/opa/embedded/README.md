@@ -1,8 +1,8 @@
 # rego4k-opa-embedded
 
 `rego4k-opa-embedded` gives the `Toolchain` with rego4k in the process: `Toolchain.embedded(rego)`. It has the
-capabilities that rego4k shares with OPA: `Evaluation`, `Checking`, `Formatting`, `Parsing`, `BundleBuilding` and
-`PartialEvaluation`. It needs no OPA.
+capabilities that rego4k shares with OPA: `Evaluation`, `Checking`, `Formatting`, `Parsing`, `BundleBuilding`,
+`PartialEvaluation` and `Testing`. It needs no OPA.
 
 ## Contents
 
@@ -26,6 +26,7 @@ a bundle that does not change compiles only one time.
 | `Parsing.parse` | The parser of the `Rego`, and `AstJson` |
 | `BundleBuilding.build` | The modules, the data of the bundle in one `data.json`, and the manifest of `opa build` |
 | `PartialEvaluation.partial` | `Bundle.compile`, then `Rego.Policy.partial` with the data of the bundle, and `PartialResult.queriesJson` and `supportJson` |
+| `Testing.test` | `TestRunner(rego).run(bundle)` of [`rego4k-testing-core`](../../testing/core/README.md). The tests need `internal.test_case` for a test with test cases, which `Builtins.Pure.stdlib(regex)` has. |
 
 An error of Rego becomes an `OpaException` with the errors of the `RegoException`. An error of a bundle, for example a
 package outside the roots, becomes an `OpaException` with one error that has no code, as in OPA.

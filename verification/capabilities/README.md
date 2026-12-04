@@ -28,6 +28,9 @@ difference from the case.
 | `rego4k server` | `OpaServer` against rego4k's server with `OpaApi`, in the process. Its activation reloads the default bundle. |
 | `rego4k embedded` | `Toolchain.embedded` with the pure builtins of OPA and the YAML builtins |
 
+The cases of `Testing` run against `opa command line` and `rego4k embedded`, because OPA's REST API cannot run tests.
+A case compares the location, the name, the outcome, the error, the output and the test cases of each test, but not its time.
+
 The engines that need the opa binary use `OPA_BIN` or `.bench-tools/opa`. Without a binary, their tests do not run.
 
 ## The differences that the tests found

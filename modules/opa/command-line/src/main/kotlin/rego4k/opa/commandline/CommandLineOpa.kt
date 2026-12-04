@@ -13,16 +13,23 @@ import rego4k.opa.capabilities.DataResponse
 import rego4k.opa.capabilities.EvalOptions
 import rego4k.opa.capabilities.PartialResponse
 import rego4k.opa.capabilities.QueryResponse
+import rego4k.testing.Outcome
+import rego4k.testing.TestCase
+import rego4k.testing.TestResult
 import rego4k.values.Arr
+import rego4k.values.Bool
+import rego4k.values.Num
 import rego4k.values.Obj
 import rego4k.values.Str
 import rego4k.values.Value
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Base64
 import kotlin.io.path.createDirectories
 import kotlin.io.path.inputStream
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
+import kotlin.time.Duration.Companion.nanoseconds
 
 /**
  * An [Opa] that runs the `opa` binary on the command line. [binary] is the path of the binary. The name `opa` finds
@@ -94,6 +101,37 @@ class CommandLineOpa(private val binary: String) : Opa {
     }
 
     /**
+     * Runs `opa test -b . --format json`. If a test does not pass, OPA exits with the code 2, and its output still has the
+     * results. OPA runs the tests in parallel, so this function sorts the results by their files and rows.
+     */
+    override fun test(bundle: Bundle): List<TestResult> = inDirectory(bundle) { dir ->
+        val output = run(dir.bundle, listOf("test", "-b", ".", "--format", "json"), exitCodes = setOf(0, 2))
+        (JsonReader.parse(output) as Arr).map { testResult(it as Obj) }.sortedWith(compareBy({ it.location?.file }, { it.location?.row }))
+    }
+
+    /**
+     * The [TestResult] of an item of the output of `opa test --format json` (OPA's `tester.Result`). OPA writes `fail`,
+     * `skip`, `error` and `output` only if they have a value. The output is base64 text. The result has no trace.
+     */
+    private fun testResult(json: Obj): TestResult {
+        val error = json["error"]?.let { OpaException.regoErrors(Arr(listOf(it))).single() }
+        val outcome = when {
+            json["skip"] == Bool.TRUE -> Outcome.SKIPPED
+            error != null -> Outcome.ERROR
+            json["fail"] == Bool.TRUE -> Outcome.FAIL
+            else -> Outcome.PASS
+        }
+        val output = (json["output"] as Str?)?.let { String(Base64.getDecoder().decode(it.value)) }.orEmpty()
+        val duration = (json["duration"] as Num).toInt64OrNull()!!.nanoseconds
+        return TestResult((json["location"] as Obj?)?.let(OpaException::location), (json["package"] as Str).value, (json["name"] as Str).value, outcome, duration, error, output, emptyList(), testCases(json["sub_results"]))
+    }
+
+    /** The test cases of the member `sub_results` of a test, in the order of their names. */
+    private fun testCases(subResults: Value?): List<TestCase> = (subResults as Obj?)?.entries.orEmpty()
+        .map { (name, case) -> TestCase((name as Str).value, (case as Obj)["fail"] != Bool.TRUE, testCases(case["sub_results"])) }
+        .sortedBy { it.name }
+
+    /**
      * Runs `opa eval -b . --format json` with the [query], and gives the output and the lines of the explanation. The JSON
      * output has the events of the explanation, but not OPA's text. Thus, for an explanation, OPA runs one more time
      * with `--format pretty`. That output has one line for each event, and then the result. The explanation is the
@@ -137,10 +175,10 @@ class CommandLineOpa(private val binary: String) : Opa {
 
     /**
      * Runs `opa` with [args] in [dir], with [stdin] as its standard input, and gives its standard output. If `opa` does
-     * not start, or if it fails, this function throws an [OpaException]. If OPA wrote its errors as JSON, the exception
-     * has them.
+     * not start, or if it exits with a code that is not in [exitCodes], this function throws an [OpaException]. If OPA
+     * wrote its errors as JSON, the exception has them.
      */
-    private fun run(dir: Path, args: List<String>, stdin: String = ""): String {
+    private fun run(dir: Path, args: List<String>, stdin: String = "", exitCodes: Set<Int> = setOf(0)): String {
         val stdout = dir.resolveSibling("stdout")
         val stderr = dir.resolveSibling("stderr")
         val command = listOf(binary) + args
@@ -153,7 +191,7 @@ class CommandLineOpa(private val binary: String) : Opa {
         }
         val exitCode = process.waitFor()
         val out = stdout.toFile().readText()
-        if (exitCode == 0) return out
+        if (exitCode in exitCodes) return out
         val err = stderr.toFile().readText()
         val text = (out + err).trim()
         val errors = listOf(out, err).firstNotNullOfOrNull { regoErrors(it) }.orEmpty()

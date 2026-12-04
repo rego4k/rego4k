@@ -24,7 +24,8 @@ class OpaException(message: String, val errors: List<RegoException> = emptyList(
             RegoException((members["code"] as Str?)?.value.orEmpty(), (members["message"] as Str).value, (members["location"] as? Obj)?.let(::location))
         }
 
-        private fun location(location: Obj) =
+        /** The location in OPA's JSON: an object with `file`, `row` and `col`. */
+        fun location(location: Obj) =
             Location((location["file"] as Str).value, (location["row"] as Num).toIntOrNull()!!, (location["col"] as Num).toIntOrNull()!!)
     }
 }

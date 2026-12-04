@@ -31,6 +31,7 @@ Each call does these steps:
 | `BundleBuilding.build` | `opa build -b . -o ../out.tar.gz` |
 | `WasmBuilding.buildWasm` | `opa build -b -t wasm -e <entrypoint>... -o ../out.tar.gz .` |
 | `PartialEvaluation.partial` | `opa eval -b . --format json --partial -u <unknown>...` |
+| `Testing.test` | `opa test -b . --format json`. A failed test gives the exit code 2, and the output still has the results. |
 
 OPA names each module by its path in the bundle, for example `authz/policy.rego`, as rego4k does. Thus the locations
 of the errors are the same as in rego4k.
