@@ -36,6 +36,7 @@ import rego4k.debugger.recordings.Status
 import rego4k.debugger.replays.Command
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.SourceFile
+import rego4k.debugger.signals.prettyJson
 import rego4k.encodings.JsonWriter
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.values.Arr
@@ -135,7 +136,7 @@ private fun toolbar(state: PageState, colours: Colours): Toolbar {
     signals.edited.name,
     colours.file(signals.edited),
     colours.json(Field.INPUT, "the input", signals.input, readOnly = false),
-    exampleInputs(signals.files).mapIndexed { i, example -> Example(example.name, Action.example(i)) },
+    exampleInputs(signals.files).mapIndexed { i, example -> Example(example.name, Action.example(i), prettyJson(example.text) == prettyJson(signals.input)) },
     Action.format,
 )
 

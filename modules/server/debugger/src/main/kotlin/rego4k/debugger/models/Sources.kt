@@ -33,8 +33,11 @@ class CodeLine(
  */
 class Editors(val path: String, val file: EditorText, val input: EditorText, val examples: List<Example>, val format: Action)
 
-/** An example input with its [name]. [select] copies it into the editor of the input. */
-class Example(val name: String, val select: Action)
+/**
+ * An example input with its [name]. [select] copies it into the editor of the input. The example is [selected] if the
+ * input has its JSON document now.
+ */
+class Example(val name: String, val select: Action, val selected: Boolean)
 
 /**
  * The [text] of an editor of the [field] in the [language], in [spans] with the classes of their tokens, and the

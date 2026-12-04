@@ -124,7 +124,8 @@ Your pages can also show the files of a bundle as the debugger shows them, witho
 
 ### Example inputs
 
-The example inputs show as buttons above the input editor. A click copies an example into the input. The examples come
+The editor of the code and the pane of the examples are side by side. The pane lists the example inputs above the
+editor of the input. A click copies an example into the input, and the list marks the example of the input. The examples come
 from the files. First come the inputs of the test rules: each constant `with input as {...}` in a rule whose name
 starts with `test_`, with the name of the rule. Then come the example files `examples/<name>.input.json`, in any
 directory. This file convention is rego4k's. OPA ignores these files in a bundle, and `Bundle.exampleInputs` keeps them.

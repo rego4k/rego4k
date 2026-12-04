@@ -52,7 +52,7 @@ class FilesTest {
 
         page.type("path", "examples/admin.input.json")
         page.click("add-file")
-        assertEquals(listOf("admin", "Format"), page.texts("#examples button"))
+        assertEquals(listOf("admin"), page.texts("#examples li"))
     }
 
     @Test

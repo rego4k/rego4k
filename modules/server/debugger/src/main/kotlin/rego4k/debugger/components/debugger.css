@@ -71,14 +71,19 @@ html, body { height: 100%; }
 :where(#debugger) input, :where(#debugger) textarea { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
 
 .sources { display: flex; flex-direction: column; gap: 10px; }
-.module { margin-top: 4px; }
-#editor { height: 360px; }
+/* The code on the left, and the examples and the input on the right. A narrow window stacks them. */
+.editor-panes { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; align-items: start; }
+@media (max-width: 900px) { .editor-panes { grid-template-columns: minmax(0, 1fr); } }
+#editor { height: 480px; }
 .breadcrumb { display: flex; flex-wrap: wrap; align-items: baseline; color: var(--muted); font-family: var(--mono); font-size: 13px; margin-bottom: 4px; }
 .breadcrumb .separator { padding: 0 6px; }
 .breadcrumb .crumb { overflow-wrap: anywhere; }
 .breadcrumb .crumb:last-child { color: var(--text); }
-.documents .label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px; }
-.documents textarea.text { height: 120px; }
+.documents .label { color: var(--muted); font-size: 13px; }
+.documents > .label { margin-bottom: 4px; }
+.documents textarea.text { height: 240px; }
+.input-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 8px 0 4px; }
+:where(#debugger) .input-bar button { padding: 1px 8px; font-size: 12px; }
 :where(#debugger) main.replaying .sources { overflow: hidden; }
 :where(#debugger) main.replaying .sources > .code { flex: 1 1 auto; min-height: 0; max-height: none; }
 
@@ -103,8 +108,11 @@ html, body { height: 100%; }
 .bundles li:hover { background: var(--current); }
 .bundles .opened { background: var(--current); font-weight: 600; box-shadow: inset 2px 0 var(--accent); }
 .bundles .revision, .bundles .hash { color: var(--muted); font-family: var(--mono); font-size: 11px; }
-.examples { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 4px; }
-.examples button { padding: 1px 8px; font-size: 12px; }
+/* The examples: a list, and the example of the input is selected. */
+.examples { list-style: none; margin: 0; padding: 4px 0; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; max-height: 240px; overflow: auto; font-size: 13px; }
+.examples .example { padding: 3px 10px; cursor: pointer; overflow-wrap: anywhere; }
+.examples .example:hover { background: var(--current); }
+.examples .example.selected { background: var(--current); font-weight: 600; }
 
 /* The panels of a replay: sections that the user closes and opens, as in the side bar of an IDE. */
 .panels { display: flex; flex-direction: column; gap: 0; padding: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }

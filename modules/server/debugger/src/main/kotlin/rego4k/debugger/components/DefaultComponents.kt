@@ -252,15 +252,29 @@ open class DefaultComponents : DebuggerComponents {
                 span("crumb") { +part }
             }
         }
-        div("module") { textEditor(this@DefaultComponents, editors.file) }
-        div("documents") {
-            div("examples") {
-                id = "examples"
-                span("label") { +"Input (JSON)" }
-                for (example in editors.examples) button { title = "Use this example input"; on(example.select); +example.name }
-                button { id = "format"; title = "Format the JSON of the input and of the file"; on(editors.format); +"Format" }
+        // The code and the examples are side by side. A narrow window stacks them.
+        div("editor-panes") {
+            div("module") { textEditor(this@DefaultComponents, editors.file) }
+            div("documents") {
+                if (editors.examples.isNotEmpty()) {
+                    div("label") { +"Examples" }
+                    ul("examples") {
+                        id = "examples"
+                        for (example in editors.examples) {
+                            li(if (example.selected) "example selected" else "example") {
+                                title = "Use this example input"
+                                on(example.select)
+                                +example.name
+                            }
+                        }
+                    }
+                }
+                div("input-bar") {
+                    span("label") { +"Input (JSON)" }
+                    button { id = "format"; title = "Format the JSON of the input and of the file"; on(editors.format); +"Format" }
+                }
+                textEditor(this@DefaultComponents, editors.input)
             }
-            textEditor(this@DefaultComponents, editors.input)
         }
     }
 

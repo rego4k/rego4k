@@ -40,7 +40,10 @@ class CatalogTest {
         assertEquals("billing", page.texts("#catalog .opened .name").single())
         assertEquals("data.billing", page.text("query"))
         assertEquals("{\n  \"amount\": 5\n}", page.text("input"))
-        assertEquals(listOf("test_small", "test_large", "huge", "Format"), page.texts("#examples button"))
+        assertEquals(listOf("test_small", "test_large", "huge"), page.texts("#examples li"))
+        assertEquals(emptyList<String>(), page.texts("#examples button"))
+        // The examples are in a pane next to the code.
+        assertEquals(listOf("module", "documents"), page.driver.findElements(By.cssSelector(".editor-panes > div")).map { it.getDomAttribute("class") })
     }
 
     @Test
@@ -59,7 +62,9 @@ class CatalogTest {
     @Test
     fun `a click on an example input copies it into the input, and the replay steps into the file of the rule`() {
         open("billing")
+        assertEquals(listOf("test_small"), page.texts("#examples .selected"))
         example("test_large")
+        assertEquals(listOf("test_large"), page.texts("#examples .selected"))
         assertEquals("{\n  \"amount\": 500\n}", page.text("input"))
         example("huge")
         assertEquals("{\n  \"amount\": 1000000\n}", page.text("input"))
@@ -139,5 +144,5 @@ class CatalogTest {
         page.driver.findElements(By.cssSelector("#catalog li")).single { it.text.startsWith(name) }.click()
     }
 
-    private fun example(name: String) = page.driver.findElements(By.cssSelector("#examples button")).single { it.text == name }.click()
+    private fun example(name: String) = page.driver.findElements(By.cssSelector("#examples li")).single { it.text == name }.click()
 }
