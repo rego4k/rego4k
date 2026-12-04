@@ -35,6 +35,9 @@ class Replay(
      * [Command.STEP_OVER], [Command.STEP_OUT] and [Command.CONTINUE] also pause at a breakpoint, and after [STEP_LIMIT]
      * steps, so that one request cannot run for a very long time.
      *
+     * A replay walks at most [MAX_STEPS] steps. After them, it stops with an error, because the [Recording] of each
+     * step uses memory. The budget of the `Rego` (see `rego4k.budgets.Budget`) also limits each replay.
+     *
      * A replay never pauses after the last solution of the query (see [Recorded.lastSolution]): the evaluation then
      * only searches for more solutions. The replay runs to the end, so the snapshot has the results. Its trace has all
      * the steps.
@@ -45,6 +48,7 @@ class Replay(
         var from: TraceEvent? = null
         val tracer = { event: TraceEvent ->
             step++
+            if (step > MAX_STEPS) throw TooManySteps()
             recording.record(event)
             if (step == current) from = event
             if (step <= (recorded.lastSolution ?: Int.MAX_VALUE) && pausesAt(event, step, current, from, command)) throw Paused(event)
@@ -59,6 +63,8 @@ class Replay(
             recording.snapshot(Status.PAUSED, paused.event, emptyList(), null)
         } catch (e: RegoException) {
             recording.snapshot(Status.FAILED, null, emptyList(), e.fullMessage)
+        } catch (_: TooManySteps) {
+            recording.snapshot(Status.FAILED, null, emptyList(), "the debugger walks at most $MAX_STEPS steps of an evaluation")
         }
     }
 
@@ -96,8 +102,14 @@ class Replay(
     companion object {
         /** The maximum number of steps of one command. */
         const val STEP_LIMIT = 100_000
+
+        /** The maximum number of steps of one replay. */
+        const val MAX_STEPS = 1_000_000
     }
 }
 
 /** Stops the evaluation at the step where a [Replay] pauses. It is not a [RegoException], so no part of the evaluator catches it. */
 private class Paused(val event: TraceEvent) : RuntimeException("paused by the debugger", null, false, false)
+
+/** Stops a [Replay] after [Replay.MAX_STEPS] steps. As [Paused], it is not a [RegoException]. */
+private class TooManySteps : RuntimeException("too many steps for the debugger", null, false, false)

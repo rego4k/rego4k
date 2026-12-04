@@ -10,6 +10,11 @@ import rego4k.builtins.Builtins
 import rego4k.caches.RegoCache
 import rego4k.debugger.IMPURE
 import rego4k.debugger.server.Debugger
+import rego4k.values.Obj
+import rego4k.debugger.replays.Replay
+import rego4k.debugger.replays.Recorded
+import rego4k.debugger.replays.Command
+import rego4k.debugger.recordings.Status
 import rego4k.httpsend.httpSend
 import rego4k.impure.stdlib
 import rego4k.stdlib.stdlib
@@ -54,5 +59,14 @@ class ReplayTest {
         val numbers = Regex("\\d+").findAll(page.texts("#result .row:not(.parent) .value").joinToString(" ")).map { it.value }.toList()
         assertEquals(3, numbers.size) { numbers.toString() }
         assertEquals(numbers[0], numbers[2])
+    }
+
+    @Test
+    fun `a replay walks at most a million steps`() {
+        val query = rego.compile(emptyMap()).prepare("x := count([y | some y in numbers.range(1, 400000)])")
+        val recorded = Recorded.record(rego, query, null, Obj.EMPTY)
+        val snapshot = Replay(query, null, Obj.EMPTY, recorded, emptySet()).pause(current = 2_000_000, Command.SHOW)
+        assertEquals(Status.FAILED, snapshot.status)
+        assertEquals("the debugger walks at most ${Replay.MAX_STEPS} steps of an evaluation", snapshot.error)
     }
 }

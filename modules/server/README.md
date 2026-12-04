@@ -84,6 +84,23 @@ val application = adminLogin.then(
   the navigation and the breadcrumbs stay. See the [README of the debugger](debugger/README.md#put-it-in-your-application).
 - `Mount` removes the prefix from each request. The modules and the debugger use no absolute URLs and no global state.
 
+## A budget for each request
+
+The modules evaluate each request with the `Rego` of the `HostedBundles`. If the server evaluates the policies, the
+queries or the inputs of people that you do not trust, give that `Rego` a `Budget` (see the README of
+[`rego4k-core`](../core/README.md#the-budget-of-an-evaluation)):
+
+```kotlin
+val rego = Rego(Builtins.stdlib(Re2Engine), cache = RegoCache(), budget = Budget(time = 2.seconds, steps = 100_000))
+val bundles = HostedBundles(rego, { Bundle.read(Path.of("bundle")) })
+```
+
+- Each evaluation gets a new meter of the budget: a decision, a signed decision, a query, and each replay of the
+  debugger.
+- If an evaluation uses more than its budget, OPA's API gives the status 500 and the code `internal_error`, with the
+  error `eval_cancel_error` in `errors`. The debugger shows the error.
+- The debugger also walks at most 1000000 steps of one replay, because it records each step.
+
 ## Choose the modules
 
 Choose the modules with the dependencies of the application:

@@ -333,6 +333,8 @@ to approve it.
   location of its term. A step of a rule or a function marks the first character of its line.
 - A builtin call that stops the evaluation with an unexpected error has no record, so a replay calls it again.
 - Each step sends the trace again: 500 lines.
+- A replay walks at most 1000000 steps, and then it stops with an error. The budget of the `Rego` (`Budget`) also
+  limits each replay, because each replay is an evaluation.
 
 ## Tests
 
