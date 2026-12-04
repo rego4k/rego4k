@@ -1727,3 +1727,9 @@ The work that is planned, in order. "Ideas to specify" in `site/content/pages/pr
    - PIT cannot finish all the packages in 36 h (see "Resources" in the README of the module). A second run with the
      same state continues with the batches that are left.
 
+9. **Tests from the issues of OPA.** Read the issues of OPA (https://github.com/open-policy-agent/opa/issues), open and
+   closed, that report a bug in the evaluation, the parser, the compiler, the type checker or a builtin. For each one
+   that rego4k can have, add a case with OPA's result to `modules/builtins/stdlib-impure/src/test/kotlin/rego4k/cases/`,
+   and fix rego4k if the case fails. Give each case the number of the issue in its note. This item reads thousands of
+   issues, so it costs many tokens: do it last, and in batches (for example by label, or 200 issues at a time), with a
+   record of the last issue that a batch read.
