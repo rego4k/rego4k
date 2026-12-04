@@ -164,17 +164,19 @@ class SiteTest {
 
     /**
      * Each module of the repository (each directory below `modules` with a `build.gradle.kts`) has a section in the docs,
-     * at [rego4k.site.pages.Contents.module]. Thus a new module fails this test until the docs describe it. The test
+     * at [rego4k.site.pages.Contents.module], with the facts that the build files give (its Maven coordinates). Thus a
+     * new module fails this test until the docs describe it. The test
      * `each link in the site goes to a page or a file of the site, and to an id of the page` checks each link to a section.
      */
     @Test
-    fun `each module of the repository has a section in the docs`() {
+    fun `each module of the repository has a section in the docs with its facts`() {
         val modules = File("../../modules")
         val artifactIds = modules.walkTopDown().onEnter { it.name != "build" && it.name != "src" }
             .filter { it.name == "build.gradle.kts" }
             .map { "rego4k-" + it.parentFile.relativeTo(modules).invariantSeparatorsPath.replace('/', '-') }.toList()
         val page = site.html.getValue("/docs/modules/")
         assertEquals(emptyList<String>(), artifactIds.filter { "id=\"$it\"" !in page })
+        assertEquals(emptyList<String>(), artifactIds.filter { "<code>dev.rego4k:$it</code>" !in page })
         assertTrue(artifactIds.size > 30)
     }
 

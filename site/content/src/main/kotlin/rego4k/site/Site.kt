@@ -6,21 +6,26 @@ import rego4k.site.home.HomePage
 import rego4k.site.layouts.Layout
 import rego4k.site.markdown.Declarations
 import rego4k.site.markdown.Markdown
+import rego4k.site.modules.ModuleFacts
+import rego4k.site.modules.Modules
 import rego4k.site.pages.Contents
 import java.io.File
 
 /**
  * The website rego4k.dev, from the files of this module in [module]: the Markdown pages in `pages/`, the prose of the
  * home page in `home/`, the examples in the programs of `site/examples` (next to this module) and in the build files of
- * the test sources (`src/test/kotlin`), and the design system in `design-system/`.
+ * the test sources (`src/test/kotlin`), and the design system in `design-system/`. The facts of each module on the page of
+ * the modules come from the build files of the repository ([ModuleFacts]).
  */
 class Site(private val module: File) {
     private val examples = Examples.read(module.resolve("../.."), module.resolve("src/test/kotlin"), module.resolve("../examples/src"))
+    private val modules = Modules(module.resolve("../.."))
+    private val facts = ModuleFacts(modules)
     private val markdown = Markdown(examples, Declarations(module.resolve("../..")))
     private val home = HomePage(examples, markdown, module.resolve("home"))
     private val pages = module.resolve("pages").let { dir ->
         dir.walkTopDown().filter { it.isFile }.sortedBy { it.path }
-            .map { markdown.page(Contents.path(it.relativeTo(dir).invariantSeparatorsPath), it.readText()) }.toList()
+            .map { markdown.page(Contents.path(it.relativeTo(dir).invariantSeparatorsPath), facts.expand(it.readText())) }.toList()
     }
 
     init {

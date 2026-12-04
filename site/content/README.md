@@ -48,6 +48,13 @@ image there. The tests write the site with a grey placeholder for each screensho
 - **Code block**: a fenced block of a page. A `kotlin` block, a `rego` block and a `gradle` block (a build file) must
   name an example, or the generator stops. A block of another language, for example `sh`, `json` or `text`, can hold
   its own text.
+- **Module facts**: the Maven coordinates, the dependencies and the README of a module on the page `/docs/modules/`.
+  The generator reads them from the build files each time that it writes the site (`rego4k.site.modules`):
+  `settings.gradle.kts` and the plugin `published` give the names, `build.gradle.kts` gives the `api` and
+  `implementation` dependencies, and `gradle/libs.versions.toml` gives the coordinates of a library. The Markdown
+  holds the prose of each module, and the line `<!-- module facts -->` in its section shows where the facts go. The
+  reader of a build file knows only the forms of a dependency that rego4k uses. It stops on a line that it cannot read,
+  so that no dependency goes missing.
 - **Link**: a link that starts with `/` goes to a page of the site. A link to a path of the repository, for example
   `modules/core/README.md`, goes to the file on GitHub. Each module keeps its README in the repository, and the site
   links to it.
