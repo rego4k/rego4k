@@ -11,6 +11,7 @@ import rego4k.debugger.browser.Browser
 import rego4k.demo.directories.DemoDirectory
 import rego4k.demo.directories.payments
 import rego4k.demo.directories.write
+import rego4k.demo.filters.SecurityHeaders
 import java.io.File
 import java.net.InetSocketAddress
 import java.nio.file.Path
@@ -21,11 +22,17 @@ import java.nio.file.Path
  * of the debugger and of tree shaking show a bundle, so that the code, the editors and the panels have content. The
  * page `files` is the debugger on a bundle of a directory, with the actions on the files.
  *
+ * The demo of the test has only the [SecurityHeaders] as its limits, because the browser must apply the
+ * `Content-Security-Policy`. The test sends more than 300 requests in 10 s, as no reader does. If the rate limit of the
+ * demo rejects the script of a web component with 429, the browser does not run that component. For example,
+ * `<theme-switch>` then keeps the marker `data-rocket-deferred-ignore` of Rocket. `ClientRateLimitTest` and
+ * `DemoLimitsTest` test the limits.
+ *
  * If the system property `rego4k.demo.shots` names a directory, the test also saves a screenshot of each page into it,
  * as `<page>-<width>-<scheme>.png`. The task `shots` sets it.
  */
 class BrowserTest {
-    private val server = serve(Demo())
+    private val server = serve(Demo(limits = SecurityHeaders))
 
     @TempDir
     lateinit var root: Path
@@ -33,7 +40,7 @@ class BrowserTest {
     /** The demo on a directory with the bundle `payments`, which the debugger can change. */
     private val writable by lazy {
         root.payments().write("bundles/payments/examples/small.md" to "A **small** payment, below the limit of `data.payments.limit`. The policy allows it.\n")
-        serve(Demo(DemoDirectory(root, writable = true)))
+        serve(Demo(DemoDirectory(root, writable = true), limits = SecurityHeaders))
     }
     private val shots = System.getProperty("rego4k.demo.shots")?.let(::File)
 
