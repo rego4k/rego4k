@@ -229,4 +229,19 @@ class OpaFaultsTest {
         val error = assertThrows<RegoException> { policy(module) }
         assertTrue("var unbound is unsafe" in error.message, error.message)
     }
+
+    @Test
+    fun `rego4k finds the conflict of a rule whose value walk gives in a body that stops early`() {
+        val module = """
+            package p
+
+            # example divergences-walk-early-exit
+            # OPA: r is true   rego4k: a conflict error
+            z := x if { walk([1], x) }
+            r if { x := z }
+            # example end
+        """.trimIndent()
+        val error = assertThrows<RegoException> { policy(module).eval("data.p.r") }
+        assertTrue("rule data.p.z produced conflicting values" in error.message, error.message)
+    }
 }

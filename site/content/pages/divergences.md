@@ -384,6 +384,15 @@ rego4k gives "var unbound is unsafe".
 ```rego divergences-unsafe-closure
 ```
 
+### A conflict of `walk` in a body that stops early
+
+OPA can stop the evaluation of a body at its **first solution**, for example the body of a rule with a constant value,
+or of `every`. Then OPA also stops a call of `walk`, which gives more than one result. If such a call gives the value
+of a rule, OPA does not see the **conflict** of the rule. rego4k gives `eval_conflict_error`.
+
+```rego divergences-walk-early-exit
+```
+
 ## Faults in OPA that rego4k copies
 
 rego4k copies a fault of OPA when the fault is **deterministic** and **simple to copy**, so that a policy gives the
