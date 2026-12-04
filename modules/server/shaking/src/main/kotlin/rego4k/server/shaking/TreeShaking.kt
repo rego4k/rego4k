@@ -24,7 +24,8 @@ object TreeShaking {
     /**
      * The module with the routes of the dry run of the [bundles], and the page below the [path], in the [frame]. The
      * [tokens] give the colours, the fonts and the radii of the page (see [Tokens]). Without a bundle in its URL, the page
-     * shows the [firstBundle].
+     * shows the [firstBundle], and shakes it for the [firstEntrypoints]. If these are empty, it shakes the default
+     * entrypoint of the bundle.
      */
     fun module(
         bundles: HostedBundles,
@@ -32,8 +33,9 @@ object TreeShaking {
         frame: PageFrame = PageFrame.DEFAULT,
         tokens: Tokens = Tokens.DEFAULT,
         firstBundle: BundleName = HostedBundles.DEFAULT,
+        firstEntrypoints: List<String> = emptyList(),
     ): ServerModule {
-        val mount = Mount(path, ShakingPage(bundles, frame, tokens, firstBundle = firstBundle))
+        val mount = Mount(path, ShakingPage(bundles, frame, tokens, firstBundle = firstBundle, firstEntrypoints = firstEntrypoints))
         return ServerModule("shaking", DryRunRoutes(bundles).routes, Filter { next -> { request -> if (mount.contains(request)) mount(request) else next(request) } })
     }
 }

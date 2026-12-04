@@ -16,10 +16,27 @@ html, body { height: 100%; }
 #shaking input, #shaking select, #shaking button { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--text); }
 #shaking input { font-family: var(--mono); width: 280px; max-width: 100%; }
 #shaking button { cursor: pointer; }
-#shaking .entrypoint-field { display: inline-flex; width: 340px; max-width: 100%; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+#shaking .entrypoints { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 420px; min-width: 0; max-width: 720px; }
+#shaking .entrypoint-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
 #shaking .entrypoint-field:focus-within { border-color: var(--accent); }
-#shaking .entrypoint-field input { flex: 1 1 auto; min-width: 0; width: auto; border: 0; background: transparent; outline: none; }
-#shaking .entrypoint-field button.shake { flex: 0 0 auto; margin: 2px; padding: 2px 10px; border-radius: var(--radius-control); }
+#shaking .entrypoint-field input { flex: 1 1 120px; min-width: 0; width: auto; border: 0; background: transparent; outline: none; }
+#shaking .entrypoint-field button.add, #shaking .entrypoint-field button.shake { flex: 0 0 auto; padding: 2px 10px; border-radius: var(--radius-control); }
+#shaking .entrypoint-field button.add { font-family: var(--mono); }
+#shaking button:disabled { opacity: 0.5; cursor: not-allowed; }
+#shaking .chips { display: contents; list-style: none; }
+#shaking .chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 0 2px 0 8px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+#shaking .chip button.remove { padding: 0 6px; border: 0; background: transparent; color: var(--muted); line-height: 1.4; }
+#shaking .chip button.remove:hover { color: var(--error); }
+#shaking .status a { color: var(--accent); }
+#shaking .kept-rules { margin: 0; padding: 0; list-style: none; font-size: 12px; }
+#shaking .kept-rules li { padding: 4px 0; border-top: 1px solid var(--border); }
+#shaking .kept-rules li:first-child { border-top: 0; }
+#shaking .kept-rules .rule { display: flex; gap: 8px; font-family: var(--mono); }
+#shaking .kept-rules .rows { flex: 0 0 auto; color: var(--muted); }
+#shaking .kept-rules .head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#shaking .kept-rules .reached-by { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+#shaking .kept-rules .chip { padding: 0 8px; font-size: 11px; }
+#shaking .note { color: var(--muted); font-size: 12px; }
 #shaking button.shake, #shaking .views button.chosen { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 #shaking .views { display: flex; gap: 4px; }
 #shaking .status { flex: 0 0 auto; padding: 6px 16px; font-family: var(--mono); font-size: 12px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }

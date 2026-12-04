@@ -1,6 +1,7 @@
 package rego4k.server.shaking.pages
 
 import kotlinx.html.FlowContent
+import kotlinx.html.a
 import kotlinx.html.TABLE
 import kotlinx.html.button
 import kotlinx.html.dataList
@@ -9,7 +10,6 @@ import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.header
 import kotlinx.html.id
-import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.main
@@ -25,6 +25,7 @@ import kotlinx.html.tr
 import kotlinx.html.ul
 import rego4k.bundles.shaking.dryruns.DryRun
 import rego4k.bundles.shaking.dryruns.DryRunFile
+import rego4k.bundles.shaking.dryruns.KeptRule
 import rego4k.debugger.components.DebuggerComponents
 import rego4k.debugger.components.on
 import rego4k.debugger.models.Action
@@ -50,13 +51,16 @@ fun FlowContent.shaking(components: DebuggerComponents, model: ShakingModel) {
             main("ide") {
                 nav("explorer") { explorer(components, dryRun, index) }
                 section("sources") { dryRun.files.getOrNull(index)?.let { source(components, it, model.state.view) } }
-                section("panels") { summary(dryRun) }
+                section("panels") {
+                    dryRun.files.getOrNull(index)?.let { keptRules(it, model.keptRules) }
+                    summary(dryRun)
+                }
             }
         }
     }
 }
 
-/** The bundle, and the entrypoints with a list of the packages and rules of the bundle. */
+/** The bundle, and the field of the entrypoints with a list of the packages and rules of the bundle. */
 private fun FlowContent.form(model: ShakingModel) {
     label {
         +"Bundle "
@@ -67,31 +71,16 @@ private fun FlowContent.form(model: ShakingModel) {
             for (name in model.bundles) option { value = name; selected = name == model.state.bundle; +name }
         }
     }
-    label {
-        +"Entrypoints "
-        span("entrypoint-field") { entrypoints(model) }
+    div("entrypoints") {
+        label {
+            htmlFor = "entrypoint"
+            +"Entrypoints"
+        }
+        entrypointField(model.state)
     }
     dataList {
         id = "entrypoint-list"
         for (entrypoint in model.entrypoints) option { value = entrypoint }
-    }
-}
-
-/** The field of the entrypoints, with the button that shakes at its end, so that the two look like one control. */
-private fun FlowContent.entrypoints(model: ShakingModel) {
-    input {
-        id = "entrypoints"
-        placeholder = model.entrypoints.firstOrNull { '/' in it } ?: "authz/allow"
-        title = "The paths of the entrypoints, as opa build -e takes them, with spaces between them"
-        attributes["list"] = "entrypoint-list"
-        attributes["data-bind"] = PageState.ENTRYPOINTS
-        attributes["data-on:keydown"] = "evt.key === 'Enter' && @post('${ShakingPage.SHAKE}')"
-    }
-    button(classes = "shake") {
-        id = "shake"
-        title = "Show what tree shaking does to each file, for the entrypoints"
-        on(Action(ShakingPage.SHAKE))
-        +"Shake"
     }
 }
 
@@ -116,8 +105,15 @@ private fun FlowContent.status(model: ShakingModel) {
         +when {
             model.error != null -> model.error
             dryRun == null -> "The bundle has no rules and no data to shake."
-            else -> "Tree shaking for ${model.state.entrypointList.joinToString(" ")} keeps ${dryRun.keptLines} lines, deletes ${dryRun.deletedLines} " +
-                "and adds ${dryRun.addedLines}. It keeps ${dryRun.keptFiles} files and removes ${dryRun.removedFiles}."
+            else -> "Tree shaking for ${model.state.entrypoints.joinToString(", ")} keeps ${dryRun.keptLines} lines, deletes ${dryRun.deletedLines} " +
+                "and adds ${dryRun.addedLines}. It keeps ${dryRun.keptFiles} files and removes ${dryRun.removedFiles}. "
+        }
+        if (dryRun != null) {
+            a(model.state.url()) {
+                id = "link"
+                title = "The URL of the page with this bundle, these entrypoints and this file"
+                +"Link to this view"
+            }
         }
     }
 }
@@ -141,6 +137,33 @@ private fun FlowContent.source(components: DebuggerComponents, file: DryRunFile,
         view == View.DRY_RUN -> with(components) { code(dryRunView(file)) }
         file.removed -> div("removed-file") { id = "code"; +"The shaken bundle does not have this file." }
         else -> with(components) { code(shakenView(file)) }
+    }
+}
+
+/**
+ * The rules of the [file] that the shaken bundle keeps, each with its rows, its first line, and the entrypoints that
+ * reach it (see `Bundle.keptRules`). Thus the user sees which entrypoint keeps each rule.
+ */
+private fun FlowContent.keptRules(file: DryRunFile, keptRules: List<KeptRule>) {
+    div("panel") {
+        h2 { +"Kept rules" }
+        val rules = keptRules.filter { it.path == file.path }
+        val lines = file.original.split('\n')
+        if (rules.isEmpty()) div("note") { id = "kept-rules"; +"The shaken bundle keeps no rule of this file." }
+        else ul("kept-rules") {
+            id = "kept-rules"
+            for (rule in rules) {
+                li {
+                    div("rule") {
+                        span("rows") { +rule.rows.run { if (first == last) "$first" else "$first-$last" } }
+                        span("head") { +lines.getOrElse(rule.rows.first - 1) { "" }.trim() }
+                    }
+                    div("reached-by") {
+                        for (entrypoint in rule.entrypoints) span("chip") { +entrypoint }
+                    }
+                }
+            }
+        }
     }
 }
 

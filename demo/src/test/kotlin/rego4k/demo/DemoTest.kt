@@ -9,6 +9,7 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Status.Companion.SEE_OTHER
 import org.http4k.webdriver.datastar.DatastarWebDriver
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
@@ -505,45 +506,66 @@ class DemoTest {
     }
 
     @Test
-    fun `tree shaking from the navigation shakes the bundle platform for its first example entrypoint, and Shake with an empty field does the same`() {
+    fun `tree shaking from the navigation shakes the bundle platform for two decisions, and shows the decision that keeps each rule`() {
         driver.get("/")
         driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Tree shaking" }.click()
         assertEquals("platform", driver.findElement(By.cssSelector("#bundle option[selected]")).text)
-        assertEquals("api/authz/decision", driver.findElement(By.id("entrypoints")).getAttribute("value"))
+        assertEquals(listOf("api/authz/decision", "deployments/approval/decision"), chips())
+        assertEquals("", driver.findElement(By.id("entrypoint")).getAttribute("value"))
         assertEquals(
             listOf("api/authz/decision", "documents/access/decision", "deployments/approval/decision", "billing/refunds/decision", "api/authz/rate_limit"),
             driver.findElements(By.cssSelector("#entrypoint-list option")).take(5).map { it.getAttribute("value") },
         )
+        assertTrue(text("status").startsWith("Tree shaking for api/authz/decision, deployments/approval/decision keeps 156 lines, deletes 252")) { text("status") }
+        assertEquals(listOf("data.json", "policy.rego", "data.json", "policy.rego", "audit.rego", "calendar.rego", "roles.rego", "text.rego"), keptFiles())
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "roles.rego" }.click()
+        assertEquals(
+            listOf(
+                "has_role api/authz/decision deployments/approval/decision",
+                "is_admin api/authz/decision",
+                "member_of deployments/approval/decision",
+            ),
+            keptRules(),
+        )
+        assertTrue(lines("deleted").contains("is_contractor(user) if has_role(user, \"contractor\")")) { lines("deleted").toString() }
+
+        driver.findElement(By.id("remove-1")).click()
+        assertEquals(listOf("api/authz/decision"), chips())
+        driver.findElement(By.id("shake")).click()
         assertTrue(text("status").startsWith("Tree shaking for api/authz/decision keeps 82 lines, deletes 326")) { text("status") }
         assertEquals(listOf("5", "13"), listOf("kept-files", "removed-files").map(::text))
         assertEquals(listOf("data.json", "policy.rego", "audit.rego", "roles.rego", "text.rego"), keptFiles())
         assertEquals("api/authz/policy.rego: 32 lines kept, 6 deleted, 0 added", text("file-title"))
         assertTrue(lines("deleted").contains("rate_limit := 600 if roles.has_role(input.user, \"service\")")) { lines("deleted").toString() }
-        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "roles.rego" }.click()
-        assertTrue(lines("deleted").contains("member_of(user, team) if team in user.teams")) { lines("deleted").toString() }
-
-        val field = driver.findElement(By.id("entrypoints"))
-        field.clear()
-        driver.findElement(By.id("shake")).click()
-        assertTrue(text("status").startsWith("Tree shaking for api/authz/decision keeps 82 lines")) { text("status") }
     }
 
     @Test
-    fun `tree shaking of the bundle platform for another example entrypoint keeps other files`() {
+    fun `tree shaking of the bundle platform for other decisions keeps other files`() {
         driver.get("/")
         driver.findElements(By.cssSelector("#navigation a")).single { it.text == "Tree shaking" }.click()
-        val field = driver.findElement(By.id("entrypoints"))
-        field.clear()
-        field.sendKeys("deployments/approval/decision")
-        driver.findElement(By.id("shake")).click()
-        assertTrue(text("status").startsWith("Tree shaking for deployments/approval/decision keeps 79 lines, deletes 329")) { text("status") }
-        assertEquals(listOf("data.json", "policy.rego", "calendar.rego", "roles.rego"), keptFiles())
-
-        field.clear()
+        driver.findElement(By.id("remove-1")).click()
+        driver.findElement(By.id("remove-0")).click()
+        assertEquals(emptyList<String>(), chips())
+        assertFalse(driver.findElement(By.id("shake")).isEnabled)
+        val field = driver.findElement(By.id("entrypoint"))
         field.sendKeys("billing/refunds/decision")
+        driver.findElement(By.id("add")).click()
         driver.findElement(By.id("shake")).click()
         assertTrue(text("status").startsWith("Tree shaking for billing/refunds/decision keeps 104 lines, deletes 304")) { text("status") }
         assertEquals(listOf("data.json", "policy.rego", "audit.rego", "calendar.rego", "money.rego", "roles.rego", "text.rego"), keptFiles())
+
+        driver.findElement(By.id("entrypoint")).sendKeys("documents/access/decision")
+        driver.findElement(By.id("shake")).click()
+        assertEquals(listOf("billing/refunds/decision", "documents/access/decision"), chips())
+        assertTrue(text("status").startsWith("Tree shaking for billing/refunds/decision, documents/access/decision keeps")) { text("status") }
+    }
+
+    /** The entrypoints of the chips of the tree shaking page. */
+    private fun chips() = driver.findElements(By.cssSelector("#entrypoints .chip .name")).map { it.text }
+
+    /** The rules of the panel of the kept rules, as the name of each rule and the entrypoints that reach it. */
+    private fun keptRules() = driver.findElements(By.cssSelector("#kept-rules li")).map { rule ->
+        (listOf(rule.findElement(By.cssSelector(".head")).text.substringBefore('(')) + rule.findElements(By.cssSelector(".reached-by .chip")).map { it.text }).joinToString(" ")
     }
 
     /** The text of each line of the code view with the [change], for example `deleted`. */
@@ -559,7 +581,7 @@ class DemoTest {
         assertEquals("/shaking/?bundle=orders&entrypoint=orders%2Fapproval%2Fdecision", driver.currentUrl)
         assertEquals("Tree shaking - rego4k demo", driver.title)
         assertEquals("Tree shaking", driver.findElements(By.cssSelector("#navigation a"))[4].text)
-        assertEquals("orders/approval/decision", driver.findElement(By.id("entrypoints")).getAttribute("value"))
+        assertEquals(listOf("orders/approval/decision"), chips())
         assertEquals(listOf("strings.rego", "approval_test.rego"), driver.findElements(By.cssSelector("#explorer li.removed")).map { it.text })
         driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "approval.rego" }.click()
         val deleted = driver.findElements(By.cssSelector("#code .line.deleted .text")).map { it.text.trim() }

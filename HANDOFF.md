@@ -455,8 +455,12 @@ The modules are:
     404, and no entrypoint or a `BundleException` of `Bundle.shake` gives 400 `invalid_parameter`. The routes are in the
     contract of the server, so `/openapi.json` and the page of `ApiDocs` show them. `OpenApiApprovalTest` approves them.
   - The page below `/shaking/` (package `pages`, `ShakingPage`) uses the explorer, the code view, `sources.css` and the
-    `PageFrame` of the debugger. Its signals are the bundle, the entrypoints, the index of the file and the view
-    (`dry-run` or `shaken`). Each action shakes again, and the response replaces the element `shaking`.
+    `PageFrame` of the debugger. Its signals are the bundle, the list of the entrypoints, the text of the input of a new
+    entrypoint, the index of the file and the view (`dry-run` or `shaken`). Each entrypoint is a chip with a remove
+    button (`EntrypointField.kt`). To add or remove one replaces only the element `entrypoint-field`, without a shake. A
+    duplicate changes nothing, and an empty list disables **Shake**. Each other action shakes again, and the response
+    replaces the element `shaking`. The panel **Kept rules** shows the entrypoints that keep each rule of the file
+    (`Bundle.keptRules`), and **Link to this view** has `entrypoint` one time for each entrypoint.
   - The name is the name of the package `rego4k.bundles.shaking`. It is not in the debugger, because it does not step
     through a policy, and an application can have one without the other.
 - `rego4k run --server` (`modules/cli/server`) is the only command line of the decision server. Its flags of rego4k
@@ -488,8 +492,9 @@ The modules are:
     `TreeShaking.module(bundles, path, frame)` put the debugger and the tree shaking page in the navigation of the demo,
     with one `PAGE_FRAME`. The page of each policy links to the tree shaking page, with its decision as the entrypoint.
     The bundle `orders` has a shared library of which the decision uses a few rules, so tree shaking shows an effect.
-    The bundle `platform` has four decisions and five shared libraries. The tree shaking page opens on it
-    (`DemoBundles.firstToShake`), so its first view deletes 326 of 408 lines and removes 13 of 18 files.
+    The bundle `platform` has four decisions and five shared libraries. The tree shaking page opens on it with two
+    entrypoints, `api/authz/decision` and `deployments/approval/decision` (`DemoBundles.firstToShake` and
+    `firstEntrypoints`), so its first view deletes 252 of 408 lines and removes 10 of 18 files. The two share `has_role`.
     `DemoTest` drives all of it with `DatastarWebDriver`.
   - The demo has the look of the site (2026-12-03). `demo.css` uses only the tokens, and it maps the custom properties
     of the debugger (`--bg`, `--panel`, `--tok-keyword`, `--mono` and so on) to the tokens on the `body`. Code is on
@@ -558,7 +563,8 @@ The modules are:
     - `opa build -t wasm` removes the rules of each entrypoint from the Rego of its bundle. Thus `Bundle.shake` throws a
       `BundleException` for a wasm entrypoint with no rules.
     - `dryruns/`: `Bundle.shakeDryRun(rego, entrypoints)` gives a `DryRun`: each module and data file with its original and
-      shaken text, and its lines as `KEPT`, `DELETED` or `ADDED`. The shaken text is not a pure deletion (blank lines between
+      shaken text, and its lines as `KEPT`, `DELETED` or `ADDED`. `Bundle.keptRules` gives each kept rule with the
+      entrypoints that reach it: it reaches each entrypoint alone with `Reachability`. The shaken text is not a pure deletion (blank lines between
       the parts of a module, moved `# METADATA` blocks, JSON objects written again, YAML written again), so `lineChanges`
       compares the texts with a longest common subsequence of lines (Hirschberg, with the common start and end first).
       `LineChangesTest` checks it against a full dynamic program on 500 random pairs.

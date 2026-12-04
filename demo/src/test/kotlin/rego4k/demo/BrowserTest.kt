@@ -103,6 +103,24 @@ class BrowserTest {
     }
 
     @Test
+    fun `on the tree shaking page, Enter adds an entrypoint, a chip removes one, and Shake shakes for all of them`(@TempDir storage: File) {
+        val browser = Browser(storage)
+        browser.open("http://localhost:${server.address.port}", "/shaking/")
+        val chips = "Array.from(document.querySelectorAll('#entrypoints .chip .name')).map(e => e.textContent).join()"
+        assertEquals("api/authz/decision,deployments/approval/decision", browser.text(chips))
+        browser.eval("const e = document.getElementById('entrypoint'); e.value = 'billing/refunds/decision'; e.dispatchEvent(new Event('input', {bubbles: true}));")
+        browser.eval("document.getElementById('entrypoint').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}))")
+        browser.waitUntil("document.querySelectorAll('#entrypoints .chip').length === 3")
+        assertEquals("", browser.text("document.getElementById('entrypoint').value"))
+        browser.eval("document.getElementById('remove-0').click()")
+        browser.waitUntil("document.querySelectorAll('#entrypoints .chip').length === 2")
+        assertEquals("deployments/approval/decision,billing/refunds/decision", browser.text(chips))
+        browser.eval("document.getElementById('shake').click()")
+        browser.waitUntil("document.getElementById('status').textContent.startsWith('Tree shaking for deployments/approval/decision, billing/refunds/decision keeps')")
+        assertEquals("", browser.console())
+    }
+
+    @Test
     fun `the choice of a bundle on the page of the decisions opens the decisions of that bundle`(@TempDir storage: File) {
         val browser = Browser(storage)
         browser.open("http://localhost:${server.address.port}", "/decisions")

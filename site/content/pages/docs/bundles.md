@@ -40,10 +40,14 @@ names the policy by this hash.
 ## Tree shaking
 
 `shake` keeps only the **rules and the data** that the entrypoints can reach, and lists the **builtins** that the
-shaken bundle needs.
+shaken bundle needs. Give it **one or more entrypoints**, for example each decision that a service evaluates. The
+shaken bundle keeps each rule that one of the entrypoints can reach.
 
 `shakeDryRun` shows the lines that tree shaking **keeps**, **deletes** and **adds** in each file, with no change to the
-bundle. The decision server shows the dry run as a page (see [The decision server](/docs/server/)).
+bundle. `keptRules` gives each kept rule with the **entrypoints that reach it**, so you can see why a rule stays. The
+decision server shows the dry run as a page (see [The decision server](/docs/server/)). On the page, add and remove
+the entrypoints as chips, and click **Shake**. The [demo](https://demo.rego4k.dev/shaking/) opens it on two decisions
+that share some rules of a library.
 
 ```kotlin docs-bundles-shake
 ```

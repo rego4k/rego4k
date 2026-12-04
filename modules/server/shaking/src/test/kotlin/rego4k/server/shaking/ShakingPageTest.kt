@@ -17,6 +17,7 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Status.Companion.SEE_OTHER
 import org.http4k.webdriver.datastar.DatastarWebDriver
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
@@ -82,29 +83,125 @@ class ShakingPageTest {
     }
 
     @Test
-    fun `the form shakes the bundle for the entrypoints that the user types, and shows the error of an entrypoint with no rules`() {
+    fun `the first view has a chip for the default entrypoint, an empty field, and the entrypoint that keeps each rule`() {
         driver.get("/shaking/")
-        assertEquals("authz/allow", driver.findElement(By.id("entrypoints")).getAttribute("value"))
-        assertTrue(text("status").startsWith("Tree shaking for authz/allow keeps")) { text("status") }
-        type("")
-        driver.findElement(By.id("shake")).click()
-        assertEquals("authz/allow", driver.findElement(By.id("entrypoints")).getAttribute("value"))
+        assertEquals(listOf("authz/allow"), chips())
+        assertEquals("", driver.findElement(By.id("entrypoint")).getAttribute("value"))
+        assertEquals("Add another", driver.findElement(By.id("entrypoint")).getAttribute("placeholder"))
+        assertTrue(driver.findElement(By.id("shake")).isEnabled)
         assertTrue(text("status").startsWith("Tree shaking for authz/allow keeps")) { text("status") }
         assertEquals(listOf("authz", "authz/allow", "authz/deny", "lib/roles", "lib/roles/can_audit", "lib/roles/is_admin", "lib/time", "lib/time/weekend"),
             driver.findElements(By.cssSelector("#entrypoint-list option")).map { it.getAttribute("value") })
-        type("authz/allow authz/deny")
+        assertEquals(listOf("6 default allow := false authz/allow", "8 allow if roles.is_admin(input.user) authz/allow"), keptRules())
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "time.rego" }.click()
+        assertEquals("The shaken bundle keeps no rule of this file.", text("kept-rules"))
+    }
+
+    @Test
+    fun `the user adds a second entrypoint, a duplicate changes nothing, and Shake shakes for the two`() {
+        driver.get("/shaking/")
+        type("authz/deny")
+        driver.findElement(By.id("add")).click()
+        assertEquals(listOf("authz/allow", "authz/deny"), chips())
+        assertEquals("", driver.findElement(By.id("entrypoint")).getAttribute("value"))
+        // An entrypoint that the user adds does not shake the bundle until the user clicks Shake.
+        assertTrue(text("status").startsWith("Tree shaking for authz/allow keeps")) { text("status") }
+        type("authz/allow")
+        driver.findElement(By.id("add")).click()
+        assertEquals(listOf("authz/allow", "authz/deny"), chips())
         driver.findElement(By.id("shake")).click()
-        assertTrue(text("status").startsWith("Tree shaking for authz/allow authz/deny")) { text("status") }
+        assertTrue(text("status").startsWith("Tree shaking for authz/allow, authz/deny keeps")) { text("status") }
         assertEquals(emptyList<String>(), texts("#explorer li.removed"))
+        assertEquals(listOf("6 default allow := false authz/allow", "8 allow if roles.is_admin(input.user) authz/allow", "10 deny if time.weekend authz/deny"), keptRules())
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "time.rego" }.click()
+        assertEquals(listOf("""3 weekend if time.weekday(time.now_ns()) in {"Saturday", "Sunday"} authz/deny"""), keptRules())
+    }
+
+    @Test
+    fun `a rule that two entrypoints reach shows the two`() {
+        driver.get("/shaking/?entrypoint=authz/allow&entrypoint=lib/roles/is_admin")
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "roles.rego" }.click()
+        assertEquals(listOf("4 is_admin(user) if user in data.roles.admins authz/allow lib/roles/is_admin"), keptRules())
+    }
+
+    @Test
+    fun `the user removes an entrypoint, and Shake shakes for the others`() {
+        driver.get("/shaking/?entrypoint=authz/allow&entrypoint=authz/deny")
+        assertEquals(listOf("authz/allow", "authz/deny"), chips())
+        driver.findElement(By.id("remove-0")).click()
+        assertEquals(listOf("authz/deny"), chips())
+        driver.findElement(By.id("shake")).click()
+        assertTrue(text("status").startsWith("Tree shaking for authz/deny keeps")) { text("status") }
+        assertEquals(listOf("roles.rego", "data.json"), texts("#explorer li.removed"))
+    }
+
+    @Test
+    fun `with no entrypoints Shake is disabled, an empty field adds nothing, and Shake also takes the text of the field`() {
+        driver.get("/shaking/")
+        driver.findElement(By.id("remove-0")).click()
+        assertEquals(emptyList<String>(), chips())
+        assertFalse(driver.findElement(By.id("shake")).isEnabled)
+        assertEquals("Add an entrypoint", driver.findElement(By.id("entrypoint")).getAttribute("placeholder"))
+        type("")
+        driver.findElement(By.id("add")).click()
+        assertEquals(emptyList<String>(), chips())
+        assertFalse(driver.findElement(By.id("shake")).isEnabled)
+        type("authz/deny  lib/time")
+        driver.findElement(By.id("add")).click()
+        assertEquals(listOf("authz/deny", "lib/time"), chips())
+        assertTrue(driver.findElement(By.id("shake")).isEnabled)
+        type("authz/allow")
+        driver.findElement(By.id("shake")).click()
+        assertEquals(listOf("authz/deny", "lib/time", "authz/allow"), chips())
+        assertTrue(text("status").startsWith("Tree shaking for authz/deny, lib/time, authz/allow keeps")) { text("status") }
+    }
+
+    @Test
+    fun `the link to the view has each entrypoint, and opens the same view`() {
+        driver.get("/shaking/?entrypoint=authz/allow&entrypoint=authz/deny")
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "time.rego" }.click()
+        assertEquals("?bundle=default&entrypoint=authz/allow&entrypoint=authz/deny&file=2&view=dry-run", driver.findElement(By.id("link")).getAttribute("href"))
+        val status = text("status")
+        driver.findElement(By.id("link")).click()
+        assertEquals(listOf("authz/allow", "authz/deny"), chips())
+        assertEquals(status, text("status"))
+        assertEquals("time.rego", driver.findElement(By.cssSelector("#explorer li.focused")).text)
+    }
+
+    @Test
+    fun `an entrypoint with no rules shows the error of tree shaking`() {
+        driver.get("/shaking/")
+        driver.findElement(By.id("remove-0")).click()
         type("authz/nothing")
+        driver.findElement(By.id("add")).click()
         driver.findElement(By.id("shake")).click()
         assertEquals("the bundle has no rules and no data at the entrypoint authz/nothing", text("status"))
         assertEquals(0, driver.findElements(By.id("explorer")).size)
+        assertEquals(listOf("authz/nothing"), chips())
     }
 
-    /** Replaces the text of the field of the entrypoints with the [text], as a user types it. */
+    @Test
+    fun `the page shakes the first bundle for the first entrypoints that the host gives`() {
+        val hosted = DecisionServer(Filter.NoOp, listOf(TreeShaking.module(ShakingServers.bundles(), firstEntrypoints = listOf("authz/allow", "authz/deny"))))
+        val page = DatastarWebDriver({ request: Request -> hosted(if (request.uri.path.startsWith("/")) request else request.uri(request.uri.path("/shaking/${request.uri.path}"))) })
+        page.get("/shaking/")
+        assertEquals(listOf("authz/allow", "authz/deny"), page.findElements(By.cssSelector("#entrypoints .chip .name")).map { it.text })
+        page.get("/shaking/?bundle=default")
+        assertEquals(listOf("authz/allow"), page.findElements(By.cssSelector("#entrypoints .chip .name")).map { it.text })
+    }
+
+    /** The entrypoints of the chips of the field. */
+    private fun chips() = texts("#entrypoints .chip .name")
+
+    /** Each rule of the panel of the kept rules: its row, its first line and the entrypoints that reach it. */
+    private fun keptRules() = driver.findElements(By.cssSelector("#kept-rules li")).map { rule ->
+        (listOf(rule.findElement(By.cssSelector(".rows")).text, rule.findElement(By.cssSelector(".head")).text) +
+            rule.findElements(By.cssSelector(".reached-by .chip")).map { it.text }).joinToString(" ")
+    }
+
+    /** Replaces the text of the field of a new entrypoint with the [text], as a user types it. */
     private fun type(text: String) {
-        val field = driver.findElement(By.id("entrypoints"))
+        val field = driver.findElement(By.id("entrypoint"))
         field.clear()
         field.sendKeys(text)
     }

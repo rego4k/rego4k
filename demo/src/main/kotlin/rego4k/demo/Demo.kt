@@ -45,8 +45,9 @@ import rego4k.signing.verifier.Principal
  * - `/debugger/` is the debugger, with the bundles as its catalog ([DemoCatalog]) and the navigation of the demo around
  *   it. The debugger changes, adds, renames and deletes files on the page. If the directory is writable, the debugger
  *   saves the files of a bundle, and the pages make new bundles.
- * - `/shaking/` is the tree shaking page: what tree shaking does to each file of a bundle, for an entrypoint. It opens
- *   on the bundle of [DemoBundles.firstToShake], and it has the navigation of the demo around it, as the debugger has.
+ * - `/shaking/` is the tree shaking page: what tree shaking does to each file of a bundle, for one or more entrypoints.
+ *   It opens on the bundle of [DemoBundles.firstToShake] with the [DemoBundles.firstEntrypoints], and it has the
+ *   navigation of the demo around it, as the debugger has.
  * - `GET /openapi` shows the OpenAPI descriptions of the server and of the debugger, with the navigation of the demo.
  * - `GET /design-system/...` gives the tokens, the assets and the fonts of the design system of rego4k.dev, which
  *   the pages load (see `DemoFiles`).
@@ -83,7 +84,7 @@ class Demo(
             // The debugger can save only to a writable directory. With the built-in bundles, it changes the files only on
             // the page, and it has no Save and no note.
             DebuggerModule.module(bundles, "/debugger", PAGE_FRAME, if (directory.writable) catalog else object : BundleCatalog by catalog {}, DemoLimits.EDITOR, tokens = DEMO_TOKENS),
-            TreeShaking.module(bundles, "/shaking", PAGE_FRAME, DEMO_TOKENS, DemoBundles.firstToShake(bundles)),
+            TreeShaking.module(bundles, "/shaking", PAGE_FRAME, DEMO_TOKENS, DemoBundles.firstToShake(bundles), DemoBundles.firstEntrypoints(bundles)),
         ),
     )
 

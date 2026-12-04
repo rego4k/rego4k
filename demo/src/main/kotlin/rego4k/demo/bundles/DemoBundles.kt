@@ -26,8 +26,8 @@ import rego4k.full.stdlib
  * - `change-windows`: a policy that reads the time with `time.now_ns`, a provided builtin.
  * - `expenses`: a policy that calls `http.send`. The [StaffDirectory] answers in memory.
  * - `orders`: a policy that uses a few rules of a shared library. Tree shaking removes the other rules.
- * - `platform`: four decisions of a company platform with shared libraries. The tree shaking page opens on it (see
- *   [firstToShake]).
+ * - `platform`: four decisions of a company platform with shared libraries. The tree shaking page opens on it, with
+ *   two of its decisions (see [firstToShake] and [firstEntrypoints]).
  */
 object DemoBundles {
     /** The built-in bundles. The pages cannot change them. */
@@ -57,6 +57,15 @@ object DemoBundles {
      * The default bundle of the built-in bundles is one policy, and tree shaking deletes nothing from it.
      */
     fun firstToShake(bundles: HostedBundles): BundleName = PLATFORM.takeIf { bundles.policy(it) != null } ?: HostedBundles.DEFAULT
+
+    /**
+     * The entrypoints that the tree shaking page shakes first: two decisions of [PLATFORM], if the page shows it first.
+     * The two decisions share `has_role` of `lib/roles`. Only the API keeps `lib/text` and `lib/audit`, and only the
+     * deployments keep `lib/calendar`. Thus the page shows why a rule stays. For another bundle, the list is empty, and
+     * the page shakes the default entrypoint of the bundle.
+     */
+    fun firstEntrypoints(bundles: HostedBundles): List<String> =
+        if (firstToShake(bundles) == PLATFORM) listOf("api/authz/decision", "deployments/approval/decision") else emptyList()
 
     /** The result of [host], with the path of the bundle in the message of an error of the compiler. */
     private fun <T> named(bundles: List<BundleDirectory>, host: () -> T): T = try {

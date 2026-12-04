@@ -13,7 +13,9 @@ One bundle holds four decisions of a company platform: the HTTP API, the documen
 | `api/authz/rate_limit` | The API gateway, when a user logs in | `has_role` of `lib/roles` |
 
 The `.manifest` lists the five entrypoints in `metadata.entrypoints`. The tree shaking page offers them first, and the
-page of the policy and the debugger use the first one. The name of each example starts with the package of its
+page of the policy and the debugger use the first one. The tree shaking page opens with two entrypoints,
+`api/authz/decision` and `deployments/approval/decision`. The two decisions share `has_role` of `lib/roles`, and each
+decision keeps other rules. The panel **Kept rules** shows which decision keeps each rule. The name of each example starts with the package of its
 decision, and its description names the entrypoint. `api/authz/rate_limit` takes the input of `api/authz/decision`.
 The page of the policy evaluates `api/authz/decision` for each example. To evaluate another decision, open the
 debugger and change the query, for example to `data.billing.refunds.decision`.

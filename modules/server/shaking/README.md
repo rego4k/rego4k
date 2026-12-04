@@ -13,7 +13,9 @@ shows which parts of a bundle a decision can use.
 
 - `TreeShaking.module(bundles, path, frame)` is the module `shaking`. It adds the routes of the dry run to the contract
   of the server, and serves the tree shaking page below the path, by default `/shaking`. Its parameter `firstBundle`
-  is the bundle that the page shows when its URL has no bundle. The default is the default bundle of the server.
+  is the bundle that the page shows when its URL has no bundle. The default is the default bundle of the server. Its
+  parameter `firstEntrypoints` gives the entrypoints that the page shakes then. If it is empty, the page shakes the
+  default entrypoint of the bundle.
 - `DryRunRoutes` (package `api`) are the routes of the dry run, and `DryRunBody` is the body of their response.
 - `ShakingPage` (package `pages`) is the page, an http4k `HttpHandler`. It uses the components of the
   [debugger](../debugger/README.md): the explorer, the code view, `sources.css` and the `PageFrame`.
@@ -84,22 +86,33 @@ difference, then rename the file to approve it.
 
 ## The page
 
-The page has a form at the top: the bundle, the entrypoints, and the button **Shake**. The field of the entrypoints
-offers the packages and the rules of the bundle (`Bundle.entrypoints`). Give more than one entrypoint with spaces
-between them. Below the form, a status line tells the numbers of lines and files that tree shaking keeps, deletes, adds
-and removes, or the error of `Bundle.shake`.
+The page has a form at the top: the bundle, and the field of the entrypoints. The field has these parts:
+- A chip for each entrypoint that the page shakes. The button `×` of a chip removes the entrypoint.
+- An input for a new entrypoint. It offers the packages and the rules of the bundle (`Bundle.entrypoints`). Press
+  Enter or click `+` to add the entrypoint. The page ignores an entrypoint that it has already.
+- The button **Shake**. It shakes the bundle for all the entrypoints, and it also adds the text of the input. If the
+  field has no entrypoints, the button is disabled.
+
+To add or remove an entrypoint does not shake the bundle. The page shakes it again when you click **Shake**. Below the
+form, a status line shows the numbers of lines and files that tree shaking keeps, deletes, adds and removes, or the
+error of `Bundle.shake`. The link **Link to this view** at its end is the URL of the page with the bundle, each
+entrypoint, the file and the view.
 
 The page has the layout of the debugger:
 - On the left, the explorer of the files. A removed file is struck through. Click a file to show it.
 - In the middle, the code view of the file. In the view **Dry run**, each deleted line is struck through and muted on a
   red background, and each added line has a green background and a `+` in place of its number. The view **Shaken**
   shows the text of the shaken file.
-- On the right, the counts, the builtins that the shaken bundle needs, and a legend of the marks.
+- On the right, the kept rules of the file, the counts, the builtins that the shaken bundle needs, and a legend of the
+  marks. The panel **Kept rules** shows each rule of the file that the shaken bundle keeps, with its row, its first
+  line, and the entrypoints that reach it (`Bundle.keptRules`). Thus it shows which entrypoint keeps each rule. It does
+  not show this for the data.
 
 `GET /shaking/?bundle=billing&entrypoint=billing/allow&file=1&view=shaken` opens the page with the bundle, the
-entrypoints, the index of the file and the view. The page sends each action to a path relative to its own URL, so the
-URL must end with `/`. `Mount` redirects `/shaking` to `/shaking/`. The server keeps no state: the signals of the page
-hold the bundle, the entrypoints, the file and the view.
+entrypoints, the index of the file and the view. Give `entrypoint` one time for each entrypoint. The page sends each
+action to a path relative to its own URL, so the URL must end with `/`. `Mount` redirects `/shaking` to `/shaking/`. The
+server keeps no state: the signals of the page hold the bundle, the list of the entrypoints, the text of the input, the
+file and the view.
 
 To put the page in the navigation of your application, give the module a `PageFrame`, as for the debugger:
 `TreeShaking.module(bundles, "/shaking", frame)`. The title of the page in the frame is `Tree shaking`. The
@@ -116,7 +129,9 @@ To put the page in the navigation of your application, give the module a `PageFr
 ## Tests
 
 - `DryRunApiTest` asks for the dry run as JSON, and for the errors.
-- `ShakingPageTest` clicks through the page in `DatastarWebDriver`, and puts the page in the frame of a host.
+- `ShakingPageTest` clicks through the page in `DatastarWebDriver`: the first view, an entrypoint that the user adds,
+  a duplicate, an entrypoint that the user removes, Shake with two entrypoints, an empty list, the link to the view, and
+  the page in the frame of a host. The `BrowserTest` of the [demo](../../../demo/README.md) presses Enter in the input.
 - `OpenApiApprovalTest` compares the OpenAPI description with the approved file.
 
 ## Dependencies

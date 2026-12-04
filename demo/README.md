@@ -90,12 +90,17 @@ the decision does not call. Click **Shaken** to see the text of the shaken file.
 builtins that the shaken bundle needs, and a legend.
 
 Click **Tree shaking** in the navigation. The page opens on the bundle `platform`, with four decisions of a company
-platform and shared libraries in `lib/`. It shakes the bundle for the first example entrypoint, `api/authz/decision`.
-The code view shows `api/authz/policy.rego`, and strikes through the rule `rate_limit`, which the decision does not use.
-The explorer strikes through the packages of the other decisions, the tests, `lib/calendar.rego` and `lib/money.rego`.
-In `lib/roles.rego`, the code view strikes through the functions that only the other decisions use. Type
-`billing/refunds/decision` in the field, or choose it from the list, and click **Shake**. Now the page keeps
-`lib/money.rego` and `lib/calendar.rego`, and it removes the package `api`.
+platform and shared libraries in `lib/`. It shakes the bundle for two entrypoints, `api/authz/decision` and
+`deployments/approval/decision`, which show as chips in the field. The explorer strikes through the packages of the
+other decisions, the tests and `lib/money.rego`. Click `roles.rego`. The panel **Kept rules** shows that the two
+decisions keep `has_role`, that only the API keeps `is_admin`, and that only the deployments keep `member_of`. The code
+view strikes through the functions that no decision of the two uses. The API alone keeps `lib/text.rego` and
+`lib/audit.rego`, and the deployments alone keep `lib/calendar.rego`.
+
+Click `×` on the chip `deployments/approval/decision`, then **Shake**. Now the page removes `lib/calendar.rego` and the
+package `deployments`. Type `billing/refunds/decision` in the field, or choose it from the list, press Enter, and click
+**Shake**. Now the page also keeps `lib/money.rego`. **Link to this view** gives the URL of the page with each
+entrypoint.
 
 The other paths go to the decision server, so an OPA client works too:
 
@@ -324,7 +329,7 @@ the demo, start it on their directory: `just demo demo/src/main/kotlin/rego4k/de
 | `documents` | `documents/filter/visible` | `engineer`, `finance-manager`, `auditor`, `contractor` | Data filtering: the policy gives the documents that the user can read, not yes or no. |
 | `change-windows` | `changes/window/decision` | `standard-change`, `emergency-change`, `emergency-without-approval` | `time.now_ns`, `time.clock` and `time.weekday` in `Europe/London`. These builtins are provided, so the signed decision records the time and the version of the zone data. |
 | `orders` | `orders/approval/decision` | `within-the-limit`, `over-the-limit`, `not-a-buyer` | Tree shaking: a shared library (`lib/roles.rego`, `lib/money.rego`, `lib/strings.rego`) of which the decision uses a few rules, a rule `can_read` that the decision does not use, and data (`tax`, `suppliers`) that it does not read. Open the tree shaking page from the page of the policy. |
-| `platform` | `api/authz/decision` | `api-alice-reads-a-report`, `api-alice-restarts-a-service`, `billing-heidi-refunds-an-order`, `billing-heidi-refunds-over-the-limit`, `deployments-grace-deploys-checkout`, `deployments-grace-deploys-in-the-freeze`, `documents-erin-reads-a-shared-roadmap`, `documents-frank-reads-the-handbook` | Tree shaking: four decisions in one bundle (`api/authz`, `documents/access`, `deployments/approval`, `billing/refunds`), each with its own entrypoint, the rule `api/authz/rate_limit`, and shared libraries (`lib/roles`, `lib/text`, `lib/calendar`, `lib/money`, `lib/audit`). Each decision uses some rules of some libraries. The tree shaking page opens on this bundle. The page of the policy evaluates `api/authz/decision`, so the examples of the other decisions give a denial there. Open the debugger with the query of their entrypoint. |
+| `platform` | `api/authz/decision` | `api-alice-reads-a-report`, `api-alice-restarts-a-service`, `billing-heidi-refunds-an-order`, `billing-heidi-refunds-over-the-limit`, `deployments-grace-deploys-checkout`, `deployments-grace-deploys-in-the-freeze`, `documents-erin-reads-a-shared-roadmap`, `documents-frank-reads-the-handbook` | Tree shaking: four decisions in one bundle (`api/authz`, `documents/access`, `deployments/approval`, `billing/refunds`), each with its own entrypoint, the rule `api/authz/rate_limit`, and shared libraries (`lib/roles`, `lib/text`, `lib/calendar`, `lib/money`, `lib/audit`). Each decision uses some rules of some libraries. The tree shaking page opens on this bundle, with the entrypoints `api/authz/decision` and `deployments/approval/decision`. The page of the policy evaluates `api/authz/decision`, so the examples of the other decisions give a denial there. Open the debugger with the query of their entrypoint. |
 | `expenses` | `expenses/approval/decision` | `manager-approves`, `self-approval`, `over-the-limit`, `unknown-employee` | `http.send` to a staff directory. `StaffDirectory` answers in memory. `http.send` is impure, so the server does not sign the decision: the signed decision gives 500. |
 
 To add a built-in bundle, add a directory in this layout.
@@ -400,7 +405,8 @@ the examples, the decision and the signed decision, an edited input, an input th
 policy with `http.send`, which the server does not sign, and the link to the debugger with the edited input. It also opens the page of the OpenAPI
 descriptions from the navigation, and the tree shaking page from the page of each policy. For the bundle `orders`, it
 checks the removed files and the deleted lines. It opens the tree shaking page from the navigation, checks the dry run
-of the bundle `platform` for its first example entrypoint, and then shakes it for two other entrypoints.
+of the bundle `platform` for its two first entrypoints and the kept rules of `lib/roles.rego`, removes an entrypoint,
+and then shakes it for other entrypoints. `BrowserTest` adds an entrypoint with Enter in a real browser.
 
 `DirectoryDemoTest` drives the demo on a temporary directory with `DatastarWebDriver`: an edit in the debugger that it
 saves, a file that another editor changed before the save, a `bundle.tar.gz` that is read-only, a new bundle, a name
