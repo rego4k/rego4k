@@ -107,16 +107,71 @@ private fun numberErrors(s: String, offset: Int): List<String> {
  * The token of OPA's scanner that reads the character at [offset] of [s], from its start to its end (exclusive).
  * The scanner reads one character after each token. Thus this is the token that holds the character before [offset].
  * Each whitespace character is a token. The scanner reads the first character before the first token.
- * A template string is one token here. OPA reads it in more than one token.
+ *
+ * OPA reads a template string in parts: each part ends at a `{` or at the closing quote. Between two parts, the scanner
+ * reads the tokens of an expression, until the `}` that closes it. The function keeps a stack of the template strings
+ * that are open, with the depth of the braces in the expression of each.
+ *
+ * ```rego
+ * $"a{"}"}b"        # the tokens: $"a{   "}"   }   b"
+ * ```
  */
 @Rego4kVolatile fun scannedToken(s: String, offset: Int): IntRange {
+    val templates = ArrayDeque<TemplateScan>()
+    var continued: TemplateScan? = null
     var start = 0
     while (start < offset) {
-        val end = tokenEnd(s, start)
+        val c = s[start]
+        val part = continued
+        continued = null
+        val end = when {
+            part != null -> templatePartEnd(s, start, part).also { if (!part.open) templates.removeLast() }
+            c == '$' && (s.getOrNull(start + 1) == '"' || s.getOrNull(start + 1) == '`') ->
+                TemplateScan(s[start + 1] == '`').let { t -> templatePartEnd(s, start + 2, t).also { if (t.open) templates.addLast(t) } }
+            else -> tokenEnd(s, start).also {
+                templates.lastOrNull()?.let { t ->
+                    when {
+                        c == '{' -> t.depth++
+                        c == '}' && t.depth > 0 -> t.depth--
+                        c == '}' -> continued = t
+                    }
+                }
+            }
+        }
         if (offset <= end) return start until end
         start = end
     }
     return 0 until tokenEnd(s, 0)
+}
+
+/** A template string that [scannedToken] reads: [raw] for a template string in backticks. */
+private class TemplateScan(val raw: Boolean) {
+    /** True if the last part ends at a `{`, so that an expression follows it. */
+    var open = false
+
+    /** The number of `{` in the current expression that no `}` closes yet. */
+    var depth = 0
+}
+
+/**
+ * The end of a part of the template string [t] that starts at [i] of [s], as OPA's scanner reads it
+ * (`scanTemplateString`, `scanRawTemplateString`). Sets [TemplateScan.open] if the part ends at a `{`.
+ */
+private fun templatePartEnd(s: String, i: Int, t: TemplateScan): Int {
+    var j = i
+    t.open = false
+    while (j < s.length && (t.raw || s[j] != '\n')) {
+        val c = s[j++]
+        val next = s.getOrNull(j)
+        when {
+            c == (if (t.raw) '`' else '"') -> return j
+            c == '{' -> return j.also { t.open = true }
+            c == '\\' && next == '{' -> j++
+            c == '\\' && !t.raw && next != null && next in "\\\"/bfnrt" -> j++
+            c == '\\' && !t.raw && next == 'u' -> j += 4
+        }
+    }
+    return minOf(j, s.length)
 }
 
 /** The end of the token of OPA's scanner that starts at [start] of [s]. */
