@@ -326,13 +326,14 @@ class HomePage(examples: Examples, private val markdown: Markdown, private val p
             li { strong { +"4× faster" }; p { +"than native OPA on the benchmark's policies: 3.4 to 3.6 µs against 13.6 to 15.7 µs per evaluation." } }
             // The numbers of the soak run of 2026-12-04 (verification/soak/state/report.md of that run).
             li {
-                strong { +"48 hours" }; p {
-                +"of fuzzing and mutation testing on an Apple M2 Max: 30 million generated cases compared with OPA, and "; a(
-                "https://pitest.org"
-            ) { +"PIT" }; +" on each package. Each commit runs a fuzz gate of 25,642 cases, and each night runs 50,000 more. "; a(
-                "/verification/"
-            ) { +"How we test rego4k" }; +"."
-            }
+                strong { +"30 million" }
+                p {
+                    +"generated cases compared with OPA, plus "
+                    a("https://pitest.org") { +"PIT" }
+                    +" mutation testing on each package. Each commit runs a fuzz gate of 25,642 cases, and each night runs 50,000 more. "
+                    a("/verification/") { +"How we test rego4k" }
+                    +"."
+                }
             }
             li { strong { +"210 of 216" }; p { +"commands give the same output and exit code with "; code { +"rego4k" }; +" as with "; code { +"opa" }; +": "; code { +"eval" }; +", "; code { +"check" }; +", "; code { +"fmt" }; +", "; code { +"parse" }; +", "; code { +"test" }; +" and "; code { +"build" }; +". The other 6 use flags that rego4k does not support yet." } }
         }
