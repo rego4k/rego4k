@@ -64,8 +64,18 @@ class Browser(storage: File) {
      * The load worker of JavaFX succeeds when the parser is at the end of the HTML (`document.readyState` is
      * `interactive`). At that time, the browser has not run the module scripts. Thus the function also waits until
      * `document.readyState` is `complete`, after the browser ran all the scripts of the page.
+     *
+     * On a machine with a high load, WebKit sometimes fails a load with no exception, for example a page with large
+     * images. Then the function loads the page again, at most [LOAD_ATTEMPTS] times. A page that does not load fails
+     * each time.
      */
     fun load(url: String) {
+        repeat(LOAD_ATTEMPTS - 1) { if (tryLoad(url)) return }
+        check(tryLoad(url)) { "the load of $url failed: ${onPage { view.engine.loadWorker.exception }}" }
+    }
+
+    /** Loads the page at [url] one time, as [load] does. It gives false if the load failed. */
+    private fun tryLoad(url: String): Boolean {
         val loaded = CountDownLatch(1)
         var state: Worker.State? = null
         onPage {
@@ -77,10 +87,11 @@ class Browser(storage: File) {
             view.engine.load(url)
         }
         check(loaded.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) { "the page $url did not load" }
-        check(state == Worker.State.SUCCEEDED) { "the load of $url failed: ${onPage { view.engine.loadWorker.exception }}" }
+        if (state != Worker.State.SUCCEEDED) return false
         waitUntil("document.readyState === 'complete'")
         // The errors of the scripts of the page, for [errors].
         eval("window.testErrors = []; window.addEventListener('error', (e) => testErrors.push(e.message))")
+        return true
     }
 
     /** The value of the JavaScript [script] in the page: a String, a Number, a Boolean, null, or a JavaScript object. */
@@ -135,6 +146,7 @@ class Browser(storage: File) {
         const val HEIGHT = 900.0
         const val TIMEOUT_SECONDS = 30L
         const val POLL_MILLIS = 20L
+        const val LOAD_ATTEMPTS = 3
         const val MAX_HEIGHT = 32000
 
         /** The script of [layoutFailures]: each failure, one on each line, at most 20. */
