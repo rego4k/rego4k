@@ -92,11 +92,13 @@ The signed decision also links to the page of its format. All the links are in `
 needs one change in the demo. `DocsLinksTest` reads the pages of the site in `site/content/pages`, and fails if a page
 or a heading of a link does not exist.
 
-The navigation of each page has a control of the theme: **Light**, **Dark** and **System**. A choice is the attribute
-`data-theme` on `<html>`, as on rego4k.dev, and the browser keeps it in `localStorage` with the key `rego4k-theme`.
-**System** removes it, and the pages follow `prefers-color-scheme`. The script `themes/theme.js` runs in the `head`
-before the first paint. It is a file, because the Content-Security-Policy of the demo allows no inline script. The
-tokens of the site and of the server modules (`pages/tokens.css`) follow the attribute, so the editors, the code views
+The navigation of each page has a control of the theme: **Light**, **Dark** and **System**. It is the web component
+`<theme-switch>` of the debugger (`Themes` in `rego4k.debugger.scripts`), with a button for each choice
+(`themes/ThemeChoice.kt`). The theme is the attribute `data-theme` on `<html>`, as on rego4k.dev, and the browser
+keeps the choice in `localStorage` with the key `rego4k-theme`. **System** removes the choice, and the theme follows
+`prefers-color-scheme`. Before the first paint, a small inline script in the `head` (`Themes.FIRST_PAINT`) sets the
+theme. The Content-Security-Policy allows that script by its SHA-256, which the demo computes from the text of the
+script. The tokens of the site and of the server modules (`pages/tokens.css`) follow the attribute, so the editors, the code views
 and the panels change too.
 
 The footer of each page names the modules of rego4k that the demo is built from, each as a chip that links to its
@@ -277,7 +279,8 @@ demo. `DemoLimits` (`limits/`) holds the numbers.
   `Referrer-Policy: strict-origin-when-cross-origin` (`SecurityHeaders`). The policy lets the pages load only the
   files of the demo, the stylesheet and the fonts of Fontshare, and no other site can show the demo in a frame
   (`frame-ancestors 'none'`). Datastar makes a function from each `data-*` attribute, so scripts need
-  `'unsafe-eval'`. http4k 6.61 has no filter for these headers, so the demo has a small one.
+  `'unsafe-eval'`. The only inline script is the script of the theme in the `head`, and the policy allows it by its
+  SHA-256, with no `'unsafe-inline'` for scripts. http4k 6.61 has no filter for these headers, so the demo has a small one.
 - **No CORS and no check of the origin:** the demo sends no CORS headers, and it does not reject requests from other
   origins. A client can send any `Origin`, and the REST API is for scripts too, so a check of the origin gives no
   protection.

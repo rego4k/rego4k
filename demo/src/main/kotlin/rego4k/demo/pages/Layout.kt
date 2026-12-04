@@ -29,7 +29,7 @@ import rego4k.debugger.components.sourceStyles
 import rego4k.debugger.scripts.Script
 import rego4k.demo.files.DemoFiles
 import rego4k.demo.themes.themeChoice
-import rego4k.demo.themes.themeScript
+import rego4k.debugger.scripts.firstPaint
 import rego4k.optins.Rego4kVolatile
 import rego4k.server.styles.Tokens
 import rego4k.server.docs.pages.DocsFrame
@@ -93,9 +93,13 @@ val PAGE_FRAME = PageFrame { page ->
 }
 
 /** The frame of the page of the OpenAPI descriptions: the navigation of the demo above the descriptions. */
+@OptIn(Rego4kVolatile::class)
 val DOCS_FRAME = DocsFrame { docs ->
     lang = "en"
-    demoHead("OpenAPI", indexed = true) { docs.head(this) }
+    demoHead("OpenAPI", indexed = true) {
+        for (script in Script.entries) script(type = "module", src = "/debugger/${script.fileName}") {}
+        docs.head(this)
+    }
     body {
         navigation()
         docsLinks(listOf(DocsLinks.OPENAPI))
@@ -135,7 +139,7 @@ internal fun FlowContent.docsLink(link: DocsLink) {
 }
 
 /**
- * The `head` of each page: the character set, the [title], the favicon, the fonts and the tokens of the design system
+ * The `head` of each page: the character set, the script that sets the theme before the first paint (`firstPaint`), the [title], the favicon, the fonts and the tokens of the design system
  * of rego4k.dev, then the scripts and the styles of the [page], and last the styles of the demo. Thus a rule of
  * `demo.css` wins over a rule of the page with the same specificity. The demo serves the files of the design system at
  * `/design-system/` (see `DemoFiles`). If the page is not [indexed], it has `<meta name="robots" content="noindex">`.
@@ -143,7 +147,7 @@ internal fun FlowContent.docsLink(link: DocsLink) {
 private fun HTML.demoHead(title: String, indexed: Boolean, page: HEAD.() -> Unit) = head {
     meta(charset = "utf-8")
     meta(name = "viewport", content = "width=device-width, initial-scale=1")
-    themeScript()
+    firstPaint()
     if (!indexed) meta(name = "robots", content = "noindex")
     title("$title - rego4k demo")
     link(rel = "icon", type = "image/svg+xml", href = "/design-system/assets/favicon.svg")

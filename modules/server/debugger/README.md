@@ -135,6 +135,7 @@ Datastar.
 |---|---|---|---|---|
 | `<rego-editor>` | `rego-editor.js` | `language`: `rego`, `json` or `text`. `errors`: the id of the element with the parse errors. | The `textarea` binds the signal of its field, for example `editor`. | `textEditor` |
 | `<scroll-into-view>` | `scroll-into-view.js` | None. The element is hidden. | None. | `scrollIntoView` |
+| `<theme-switch>` | `theme-switch.js` | None. The host writes its buttons. | The local signals `$$choice` (`light`, `dark` or `system`) and `$$dark`. | `Themes` |
 
 To use a component on a page of your application, do these steps:
 
@@ -142,6 +143,12 @@ To use a component on a page of your application, do these steps:
    component.
 2. Load `datastar.js` and the script of the component as modules in the `head` of the page.
 3. Serve the scripts with `Script.route` at the same path, or load them from the path of the debugger.
+
+The page of the debugger and the tree shaking page load and serve each script of `Script`, so a `PageFrame` can use
+each component. `<theme-switch>` sets the attribute `data-theme` on `<html>`, which the tokens follow. Before the first
+paint, the inline script `Themes.FIRST_PAINT` sets the theme of the stored choice: write it with `firstPaint()` at the
+start of the `head`. It is the only script outside a component. If your Content-Security-Policy allows no inline
+script, add `Themes.FIRST_PAINT_SOURCE` (its SHA-256) to `script-src`, as the demo does.
 
 ### Example inputs
 

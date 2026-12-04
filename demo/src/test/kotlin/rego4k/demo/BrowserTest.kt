@@ -74,18 +74,25 @@ class BrowserTest {
         val browser = Browser(storage)
         val base = "http://localhost:${server.address.port}"
         browser.open(base, "/")
+        // The script in the head sets the theme of the system before the first paint. Monocle prefers the light scheme.
+        val system = browser.text("matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'")
         fun theme() = browser.text("document.documentElement.dataset.theme || 'none'")
         fun stored() = browser.text("localStorage.getItem('rego4k-theme') || 'none'")
         fun pressed() = browser.text("Array.from(document.querySelectorAll('[aria-pressed=true]')).map(b => b.id).join()")
-        assertEquals(listOf("none", "none", "theme-system"), listOf(theme(), stored(), pressed()))
+        assertEquals(listOf(system, "none", "theme-system"), listOf(theme(), stored(), pressed()))
         browser.eval("document.getElementById('theme-dark').click()")
         assertEquals(listOf("dark", "dark", "theme-dark"), listOf(theme(), stored(), pressed()))
         browser.open(base, "/debugger/")
         assertEquals(listOf("dark", "theme-dark"), listOf(theme(), pressed()))
         browser.eval("document.getElementById('theme-light').click()")
         assertEquals(listOf("light", "light", "theme-light"), listOf(theme(), stored(), pressed()))
+        browser.open(base, "/shaking/")
+        assertEquals(listOf("light", "theme-light"), listOf(theme(), pressed()))
         browser.eval("document.getElementById('theme-system').click()")
-        assertEquals(listOf("none", "none", "theme-system"), listOf(theme(), stored(), pressed()))
+        assertEquals(listOf(system, "none", "theme-system"), listOf(theme(), stored(), pressed()))
+        browser.open(base, "/openapi")
+        assertEquals(listOf(system, "theme-system"), listOf(theme(), pressed()))
+        assertEquals("", browser.console())
     }
 
     @Test
@@ -149,6 +156,8 @@ class BrowserTest {
             load(base + path)
             eval("const probe = document.createElement('div'); probe.hidden = true; probe.setAttribute('data-init', \"el.dataset.started = 'true'\"); probe.id = 'datastar-probe'; document.body.append(probe)")
             waitUntil("document.getElementById('datastar-probe').dataset.started === 'true'")
+            // Rocket removes `data-ignore` from the control of the theme when Datastar has applied its buttons.
+            waitUntil("(e => e.hasAttribute('data-rocket-host') && !e.hasAttribute('data-ignore'))(document.getElementById('theme-choice'))")
         }
 
         /** Clicks the element with the [id], and waits until the JavaScript [condition] is true. */

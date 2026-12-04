@@ -25,7 +25,6 @@ import rego4k.demo.limits.DemoLimits
 import rego4k.demo.pages.DEMO_TOKENS
 import rego4k.demo.pages.PAGE_FRAME
 import rego4k.demo.pages.TOKENS_PATH
-import rego4k.demo.themes.THEME_SCRIPT_PATH
 import rego4k.demo.pages.DOCS_FRAME
 import rego4k.demo.pages.PolicyPages
 import rego4k.demo.verifications.DemoKeys
@@ -88,7 +87,6 @@ class Demo(
             PolicyPages(directory, catalog, bundles, server).routes,
             Robots.route,
             "/design-system" bind static(ResourceLoader.Directory(DemoFiles.file("design-system").path)),
-            THEME_SCRIPT_PATH bind GET to { Response(OK).header("Content-Type", "text/javascript; charset=utf-8").body(DemoFiles.file("themes/theme.js").readText()) },
             TOKENS_PATH bind GET to { Response(OK).header("Content-Type", "text/css; charset=utf-8").body(DemoFiles.file("pages/tokens.css").readText()) },
             orElse bind server,
         ),

@@ -12,9 +12,9 @@ import rego4k.optins.Rego4kVolatile
  * component of Rocket. Its file is next to this file, and the build copies it to the classes (see `build.gradle.kts`).
  * Thus the debugger works in any working directory, also in the jar of an application.
  *
- * A module serves each script that its pages load at the path `/<fileName>` (see [route]), relative to its pages. Each
- * component imports `./datastar.js`, so a module that serves a component also serves [DATASTAR] next to it. Thus each
- * page loads one Datastar.
+ * A page of a server module loads each script, and the module serves each script at the path `/<fileName>` (see
+ * [route]), relative to its pages. Thus the `PageFrame` of a host can use each component, for example `<theme-switch>`.
+ * Each component imports `./datastar.js`, so each page loads one Datastar.
  */
 @Rego4kVolatile enum class Script(val fileName: String) {
     /** Datastar 1.0.5 with Rocket beta.3, with its licence in `datastar-LICENSE.md`. */
@@ -24,7 +24,10 @@ import rego4k.optins.Rego4kVolatile
     REGO_EDITOR("rego-editor.js"),
 
     /** The web component `<scroll-into-view>` of `scrollIntoView`. */
-    SCROLL_INTO_VIEW("scroll-into-view.js");
+    SCROLL_INTO_VIEW("scroll-into-view.js"),
+
+    /** The web component `<theme-switch>` (see [Themes]). */
+    THEME_SWITCH("theme-switch.js");
 
     /** The text of the script. */
     val text: String = Script::class.java.getResource(fileName)!!.readText()

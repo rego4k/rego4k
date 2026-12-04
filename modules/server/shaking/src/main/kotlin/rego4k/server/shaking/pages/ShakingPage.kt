@@ -49,7 +49,7 @@ import rego4k.signing.verifier.bundles.BundleName
  *   `view` is `dry-run` (the default) or `shaken`. Without a bundle, the page shows the [firstBundle]. Without an
  *   entrypoint, it shows the dry run of the default entrypoint (see `ShakingModel.defaultEntrypoint`). If the server has
  *   no such bundle, the response is 404.
- * - `GET /datastar.js` is the Datastar client, and `GET /scroll-into-view.js` a web component of the code view (see `Script`).
+ * - `GET /datastar.js` is the Datastar client, and the other scripts of `Script` are the web components.
  * - `POST /api/shake`: the dry run of the bundle and the entrypoints of the signals, with the first file.
  * - `POST /api/bundle`: show the bundle of the signals, with its default entrypoint.
  * - `POST /api/files/{index}`: show the file with the index.
@@ -76,8 +76,7 @@ class ShakingPage(
                 ShakingModel.of(state, bundles)?.let { Response(OK).header("Content-Type", "text/html; charset=utf-8").body(document(it)) }
                     ?: notFound(state)
             },
-            Script.DATASTAR.route,
-            Script.SCROLL_INTO_VIEW.route,
+            *Script.entries.map { it.route }.toTypedArray(),
             "/$SHAKE" bind POST to { request -> act(signals(request).copy(file = 0)) },
             "/$BUNDLE" bind POST to { request -> act(signals(request).copy(entrypoints = "", file = 0)) },
             "/$FILES/{index}" bind POST to { request ->
@@ -98,8 +97,7 @@ class ShakingPage(
         val elements = PageElements(
             title = "Tree shaking",
             head = {
-                script(type = "module", src = Script.DATASTAR.fileName) {}
-                script(type = "module", src = Script.SCROLL_INTO_VIEW.fileName) {}
+                for (script in Script.entries) script(type = "module", src = script.fileName) {}
                 sourceStyles(tokens)
                 style { unsafe { +STYLES } }
             },
