@@ -33,17 +33,20 @@ import rego4k.optins.Rego4kVolatile
         is ArrayTerm -> ArrayTerm(t.items.map { resolveTerm(it, scope) }, t.location)
         is SetTerm -> SetTerm(t.items.map { resolveTerm(it, scope) }, t.location)
         is ObjectTerm -> ObjectTerm(uniqueKeys(t.entries) { resolveTerm(it, scope) }.map { (k, v) -> resolveTerm(k, scope) to resolveTerm(v, scope) }, t.location)
+        // As in OPA, the calls of the head move first (`rewriteExprTerms`), then the terms that need an evaluation (`rewriteComprehensionTerms`).
         is ArrayCompr -> MovedTerms(names, t.location).let { moved ->
-            val head = moved.moveIfEvaluated(t.head)
+            val head = moved.moveIfEvaluated(moved.moveCalls(t.head))
             comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ArrayCompr(resolveTerm(head, s), b, t.location) }
         }
         is SetCompr -> MovedTerms(names, t.location).let { moved ->
-            val head = moved.moveIfEvaluated(t.head)
+            val head = moved.moveIfEvaluated(moved.moveCalls(t.head))
             comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); SetCompr(resolveTerm(head, s), b, t.location) }
         }
         is ObjectCompr -> MovedTerms(names, t.location).let { moved ->
-            val key = moved.moveIfEvaluated(t.key)
-            val value = moved.moveIfEvaluated(t.value)
+            val keyCalls = moved.moveCalls(t.key)
+            val valueCalls = moved.moveCalls(t.value)
+            val key = moved.moveIfEvaluated(keyCalls)
+            val value = moved.moveIfEvaluated(valueCalls)
             comprehension(scope) { s -> val b = resolveBody(t.body + moved.body, s); ObjectCompr(resolveTerm(key, s), resolveTerm(value, s), b, t.location) }
         }
         is Call -> metadata?.replace(t)?.let { resolveTerm(it, scope) }

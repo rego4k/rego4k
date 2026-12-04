@@ -51,7 +51,7 @@ private suspend fun Resolver.resolveHeadRef(ref: Ref, scope: Scope): Ref {
 /**
  * Moves the terms of the head that need an evaluation into the body (see [MovedTerms]), in the order of OPA's stages:
  * 1. Each term of the head ref that is not a var or a scalar (`rewriteRuleHeadRefs`): `r[data.d.k] := 1` becomes
- *    `r[$term0] := 1 if { $term0 = data.d.k }`.
+ *    `r[$term0] := 1 if { $term0 = data.d.k }`. `input` and `data` move too, because they are refs in OPA.
  * 2. The calls of each function parameter (`rewriteExprTermsInHead`), also in a key of an object or in a set. Then
  *    each parameter, the key and the value if they need an evaluation (`rewriteRefsInHead`). A var of a moved call
  *    stays in the parameter, and it is not bound when the args are unified. Thus such a function never matches, as in OPA.
@@ -63,7 +63,7 @@ private suspend fun Resolver.resolveHeadRef(ref: Ref, scope: Scope): Ref {
  */
 private fun Resolver.liftHeadTerms(rule: Rule.Defined): Rule.Defined {
     val moved = MovedTerms(names, rule.location)
-    val ref = rule.head.ref.let { r -> Ref(r.head, r.path.map { if (it is Var || it is Scalar) it else moved.move(it) }) }
+    val ref = rule.head.ref.let { r -> Ref(r.head, r.path.map { if ((it is Var && !isRootDocument(it)) || it is Scalar) it else moved.move(it) }) }
     val head = rule.head.copy(
         ref = ref,
         args = rule.head.args?.map { moved.moveIfEvaluated(moved.moveCalls(it)) },

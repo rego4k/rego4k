@@ -64,10 +64,14 @@ import rego4k.optins.Rego4kVolatile
         }
     }
 
-    /** True if a term has a ref, a call, a comprehension or a template string. It is deep-recursive, so a deep term does not overflow the stack. */
+    /**
+     * True if a term has a ref, a call, a comprehension or a template string. `input` and `data` alone are refs in OPA.
+     * It is deep-recursive, so a deep term does not overflow the stack.
+     */
     private val needsEvaluation = DeepRecursiveFunction<Term, Boolean> { t ->
         when (t) {
-            is Var, is Scalar -> false
+            is Var -> isRootDocument(t)
+            is Scalar -> false
             is ArrayTerm -> t.items.any { callRecursive(it) }
             is SetTerm -> t.items.any { callRecursive(it) }
             is ObjectTerm -> t.entries.any { (k, v) -> callRecursive(k) || callRecursive(v) }
@@ -120,3 +124,6 @@ import rego4k.optins.Rego4kVolatile
     val moved = if (term is Call) Call(term.op, term.args.map { move(it) }, term.location) else move(term)
     return if (before.isEmpty()) listOf(e) else before + e.copy(kind = TermExpr(moved))
 }
+
+/** True if [v] is `input` or `data`. OPA's AST has a ref for each of them, and a ref of a head or a `with` value moves. */
+@Rego4kVolatile fun isRootDocument(v: Var): Boolean = v.name == "input" || v.name == "data"
