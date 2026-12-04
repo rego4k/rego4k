@@ -10,10 +10,10 @@ import rego4k.ast.exprkinds.SomeDecl
 import rego4k.ast.exprkinds.SomeIn
 import rego4k.ast.exprkinds.TermExpr
 import rego4k.ast.terms.*
-import rego4k.ast.traversals.compareTerms
 import rego4k.trampolines.Trampoline
 import rego4k.trampolines.checkpoint
 import rego4k.compiler.resolution.UniqueNames
+import rego4k.compiler.typecheck.REWRITTEN_TERM_ORDER
 import rego4k.optins.Rego4kVolatile
 
 /**
@@ -25,6 +25,7 @@ import rego4k.optins.Rego4kVolatile
  *
  * Thus the type checker gives the new var the type of the term. If the type of the term is unknown (for example the
  * type of an empty set), the var gets the type any, as in OPA. [subjects] gives the term of each new var, for the messages.
+ * The refs of a set term or an object term move in OPA's order of terms after the rewrites ([REWRITTEN_TERM_ORDER]).
  *
  * In a module, OPA first changes `a == b` to `a = b` (its stage `RewriteEquals`). Thus if [equalsAsUnification] is true,
  * an operand of `==` that is a ref stays too:
@@ -95,8 +96,8 @@ import rego4k.optins.Rego4kVolatile
         return when (t) {
             is Ref -> bind(e, Ref(t.head, t.path.map { one(e, it, before) }), t, before)
             is ArrayTerm -> ArrayTerm(t.items.map { one(e, it, before) })
-            is SetTerm -> SetTerm(t.items.sortedWith(::compareTerms).map { one(e, it, before) })
-            is ObjectTerm -> ObjectTerm(t.entries.sortedWith { a, b -> compareTerms(a.first, b.first) }.map { (k, v) -> one(e, k, before) to one(e, v, before) })
+            is SetTerm -> SetTerm(t.items.sortedWith(REWRITTEN_TERM_ORDER).map { one(e, it, before) })
+            is ObjectTerm -> ObjectTerm(t.entries.sortedWith { a, b -> REWRITTEN_TERM_ORDER.compare(a.first, b.first) }.map { (k, v) -> one(e, k, before) to one(e, v, before) })
             is ArrayCompr -> bind(e, t.copy(body = exprs(t.body)), t, before)
             is SetCompr -> bind(e, t.copy(body = exprs(t.body)), t, before)
             is ObjectCompr -> bind(e, t.copy(body = exprs(t.body)), t, before)

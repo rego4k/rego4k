@@ -552,3 +552,33 @@ cases:
     r3 := set()
   query: "true == data.p.r3; x := 1"
   want_result: []
+# Before the type check, OPA gives a declared var the name `__localN__`. Thus `v[0]` comes before `data.p.r3` in the
+# order of the keys. The last key that is not a constant gives the dynamic type of the object.
+- note: "typeerrors/the key of a declared arg comes before a data ref in an object"
+  modules:
+  - |
+    package p
+
+    r3 := {null}
+
+    f(v) := 1 if { net.cidr_contains_matches("a", {v[0]: r3, r3: v}, i) }
+  query: "x := 1"
+  want_result:
+  - x: 1
+- note: "typeerrors/the key of a declared query var comes before a data ref in an object"
+  modules:
+  - |
+    package p
+
+    r3 := {null}
+  query: "v := [\"p\"]; net.cidr_contains_matches(\"a\", {v[0]: data.p.r3, data.p.r3: v}, i)"
+  want_result: []
+- note: "typeerrors/the key of an undeclared var comes after a data ref in an object"
+  modules:
+  - |
+    package p
+
+    r3 := {null}
+  query: "v = [\"p\"]; net.cidr_contains_matches(\"a\", {v[0]: data.p.r3, data.p.r3: v}, i)"
+  want_error_code: rego_type_error
+  want_error: "net.cidr_contains_matches: invalid argument(s)"

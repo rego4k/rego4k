@@ -18,25 +18,36 @@ import rego4k.ast.terms.*
  * {input.nope, data.p.c}       # data.p.c is evaluated first: data comes before input
  * ```
  */
-fun compareTerms(a: Term, b: Term): Int = compare(a to b)
+fun compareTerms(a: Term, b: Term): Int = BY_NAME.compare(a, b)
 
-/** The comparison of [compareTerms]. It is deep-recursive, so arrays nested 10000 levels deep do not overflow the stack. */
-private val compare = DeepRecursiveFunction<Pair<Term, Term>, Int> { (a, b) ->
-    val rank = termRank(a).compareTo(termRank(b))
-    when {
-        rank != 0 -> rank
-        a is Scalar && b is Scalar -> a.value.compareTo(b.value)
-        a is Var && b is Var -> a.name.compareTo(b.name)
-        a is Ref && b is Ref -> compareLists(listOf(a.head) + a.path, listOf(b.head) + b.path)
-        a is ArrayTerm && b is ArrayTerm -> compareLists(a.items, b.items)
-        else -> 0
+/** The order of [compareTerms], with the vars in the order of their names. */
+private val BY_NAME = TermOrder(compareBy { it.name })
+
+/**
+ * OPA's order of terms (see [compareTerms]), with [vars] as the order of two vars. OPA gives new names to some vars
+ * before it compares terms, and [vars] can show the order of these names. The comparison is deep-recursive, so arrays
+ * nested 10000 levels deep do not overflow the stack.
+ */
+class TermOrder(private val vars: Comparator<Var>) : Comparator<Term> {
+    override fun compare(a: Term, b: Term): Int = comparison(a to b)
+
+    private val comparison = DeepRecursiveFunction<Pair<Term, Term>, Int> { (a, b) ->
+        val rank = termRank(a).compareTo(termRank(b))
+        when {
+            rank != 0 -> rank
+            a is Scalar && b is Scalar -> a.value.compareTo(b.value)
+            a is Var && b is Var -> vars.compare(a, b)
+            a is Ref && b is Ref -> compareLists(listOf(a.head) + a.path, listOf(b.head) + b.path)
+            a is ArrayTerm && b is ArrayTerm -> compareLists(a.items, b.items)
+            else -> 0
+        }
     }
-}
 
-/** Compares two lists of terms item by item, then by their sizes. See [compareTerms]. */
-private suspend fun DeepRecursiveScope<Pair<Term, Term>, Int>.compareLists(a: List<Term>, b: List<Term>): Int {
-    for (i in 0 until minOf(a.size, b.size)) callRecursive(a[i] to b[i]).let { if (it != 0) return it }
-    return a.size.compareTo(b.size)
+    /** Compares two lists of terms item by item, then by their sizes. */
+    private suspend fun DeepRecursiveScope<Pair<Term, Term>, Int>.compareLists(a: List<Term>, b: List<Term>): Int {
+        for (i in 0 until minOf(a.size, b.size)) callRecursive(a[i] to b[i]).let { if (it != 0) return it }
+        return a.size.compareTo(b.size)
+    }
 }
 
 /** The rank of the kind of [t] in OPA's order of terms (`valueSortOrder`). A constant has the rank of its value type. */
