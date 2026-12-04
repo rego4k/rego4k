@@ -227,6 +227,8 @@ demo. `DemoLimits` (`limits/`) holds the numbers.
 - **A limit of the requests at the same time:** http4k's `ResilienceFilters.Bulkheading` with a `Bulkhead` of
   resilience4j lets 4 requests run at the same time. A request waits at most 2 s for a place, and then gets 503 with
   `Retry-After`. 4 evaluations of 100000 steps use much less than the heap.
+- **No output in the log:** the output of `print` of a policy does not go to the log of the server. The debugger
+  shows it below the status line. OPA's API of the decision server drops it, because its responses have no place for it.
 - **Limits of the editors:** the debugger takes at most 100 files, and 64 KiB in one file, the input or the query
   (`EditorLimits`). Above them, the page tells why, and the debugger does nothing.
 

@@ -56,7 +56,7 @@ class Replay(
         return try {
             val result = query.result(
                 input, data, timestamp = recorded.time, localZone = recorded.localZone, runtime = recorded.runtime,
-                tracer = tracer, impureCalls = recorded.impureCalls(),
+                tracer = tracer, impureCalls = recorded.impureCalls(), printHook = recording.printHook,
             )
             recording.snapshot(Status.DONE, null, result.solutions, null)
         } catch (paused: Paused) {

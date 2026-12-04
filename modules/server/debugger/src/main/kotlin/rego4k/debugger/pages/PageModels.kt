@@ -189,7 +189,7 @@ private fun messages(state: PageState): Messages {
         state.signals.recorded?.zoneData?.takeIf { it != ZoneData.version }?.let { first ->
             "The time zone data of this server is ${ZoneData.version}, but the start had $first. A step that reads a named zone can differ."
         },
-    )
+    ) + snapshot?.printed.orEmpty().map { "print: $it" }
     return Messages(status, error = state.error != null || snapshot?.status == Status.FAILED, notes)
 }
 

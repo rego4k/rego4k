@@ -27,4 +27,6 @@ data class Snapshot(
     val results: List<Map<String, Value>>,
     /** The error, when the [status] is [Status.FAILED]. */
     val error: String?,
+    /** The output of `print` until the step: at most 100 messages. */
+    val printed: List<String>,
 )

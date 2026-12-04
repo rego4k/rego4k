@@ -1,6 +1,7 @@
 package rego4k.debugger.recordings
 
 import rego4k.ast.sources.Location
+import rego4k.builtins.contexts.PrintHook
 import rego4k.evaluator.tracers.Op
 import rego4k.evaluator.tracers.TraceEvent
 import rego4k.evaluator.tracers.TraceNode
@@ -58,10 +59,22 @@ class Recording(input: Value?, data: Value) {
         }
     }
 
+    /** The output of `print` until now: at most [PRINTED_LINES] messages. */
+    private val printed = ArrayList<String>()
+
+    /**
+     * Gets the output of each call of `print` in the evaluation. The page shows it, and the server does not write it to
+     * its log.
+     */
+    val printHook = PrintHook { message -> if (printed.size < PRINTED_LINES) printed += message }
+
     /** The state now, with the [status] of the evaluation, the [event] of a pause, and the [results] or the [error] at the end. */
     fun snapshot(status: Status, event: TraceEvent?, results: List<Map<String, Value>>, error: String?) =
-        Snapshot(status, steps, event, location, bindings, read?.let(documents::examined), output.value, changed, trace.toList(), results, error)
+        Snapshot(status, steps, event, location, bindings, read?.let(documents::examined), output.value, changed, trace.toList(), results, error, printed.toList())
 }
+
+/** The number of messages of `print` that a [Snapshot] holds. */
+private const val PRINTED_LINES = 100
 
 /** The number of lines of the trace that a [Snapshot] holds. */
 private const val TRACE_LINES = 500
