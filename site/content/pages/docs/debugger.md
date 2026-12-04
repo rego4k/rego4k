@@ -113,6 +113,30 @@ above the code:
 The parts can also show the **files of a bundle** on your own pages, without the debugger. The demo does this on the
 page of each policy.
 
+## The web components
+
+The pages of the debugger have no JavaScript outside a **web component** of
+[Rocket](https://data-star.dev/reference/rocket), the components of Datastar. The server writes the element of each
+component and its children with kotlinx.html. The script of the component defines its tag in the browser.
+
+| Tag | Script | Attributes and signals | Kotlin |
+|---|---|---|---|
+| `<rego-editor>` | `rego-editor.js` | `language` (`rego`, `json` or `text`) and `errors` (the id of the element with the parse errors). The `textarea` binds the signal of its field. | `textEditor` |
+| `<scroll-into-view>` | `scroll-into-view.js` | None. The element is hidden, and the box around its parent scrolls to it. | `scrollIntoView` |
+| `<theme-switch>` | `theme-switch.js` | The action `@choose(choice)`, and the local signals `$$choice` (`light`, `dark` or `system`) and `$$dark`. Your page writes the buttons. | `Themes` |
+
+The debugger and the tree shaking page load each script, and serve it next to `datastar.js` (`Script` in
+`rego4k.debugger.scripts`). Thus your `PageFrame` can use each component. To use a component on a page of your own,
+do these steps:
+
+1. **Write** its element with the Kotlin function of the table, or with `webComponent(tag) { ... }`.
+2. **Load** `datastar.js` and the script of the component as modules in the `head` of the page.
+3. **Serve** the scripts with `Script.route`, or load them from the path of the debugger.
+
+`<theme-switch>` sets `data-theme` on `<html>`. Before the first paint, the small inline script `Themes.FIRST_PAINT`
+sets the stored theme. Write it with `firstPaint()` at the start of the `head`. If your Content-Security-Policy allows
+no inline script, add its hash `Themes.FIRST_PAINT_SOURCE` to `script-src`. Datastar needs `'unsafe-eval'`.
+
 ## The routes and the signals
 
 The debugger keeps **no state on the server**. The state of a debug session is in the **Datastar signals** of the

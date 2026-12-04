@@ -76,6 +76,12 @@ reader can see that it is correct. We care about these qualities:
    - Use the controls as a user does: type, clear a field, choose, click. Then check what the page shows.
    - Test the first view of a page, before the user types anything. Test each control with an empty field too.
    - A test of a route alone does not show that its page works. If you add or change a page, add or change its test.
+10. **Do not write JavaScript outside a Rocket web component, except the small script in the head that sets the theme
+    before the first paint.** Rocket is the web component layer of Datastar, in `datastar.js` of the debugger.
+    - Put the script of a component in the package `scripts` of `rego4k-server-debugger`, with an entry in `Script`.
+      The server writes the markup of the component with kotlinx.html. Keep its state in Datastar signals.
+    - Keep each `data-*` expression to one short action or condition. Put longer code in a component.
+    - Test each component in the headless browser (`BrowserTest`), with no messages in the console.
 
 ## Commits: make small, frequent commits
 
