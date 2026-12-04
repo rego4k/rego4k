@@ -46,13 +46,18 @@ on the depth. It reads, compares and writes values without recursion, so a deep 
 of Go's `Certificate.Verify`. The JDK does the RSA and Ed25519 signature math. Java 21 has no ML-DSA, so rego4k does not
 accept a certificate that an ML-DSA key signed. OPA accepts it.
 
-## The order of a set term
+## The order of a set term or an object term
 
 When OPA first reads a set that a set term with non-constant items makes, it iterates the items in the order of the
-compiled terms. A cached read of the same rule, and every other set, iterates in the order of values. rego4k always
-iterates a set in the order of values. The solutions are the same. Only the order of errors can differ, for example
-which of two operand errors comes first in strict mode. To copy OPA, a set value would need a second order that each
-cache and builtin removes.
+compiled terms. An object term with a non-constant key is the same: OPA iterates its keys in the order of the compiled
+key terms. A cached read of the same rule, and every other set or object, iterates in the order of values. rego4k
+always iterates a set or an object in the order of values. The solutions are the same. Only the order of errors can
+differ, for example which of two operand errors comes first in strict mode:
+
+```rego divergences-term-order
+```
+
+To copy OPA, a set or an object value would need a second order that each cache and builtin removes.
 
 ## `opa test`
 

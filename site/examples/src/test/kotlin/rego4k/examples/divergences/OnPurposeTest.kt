@@ -2,6 +2,8 @@ package rego4k.examples.divergences
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import rego4k.errors.RegoException
 import rego4k.examples.divergences.Fragments.code
 import rego4k.examples.divergences.Fragments.policy
 import rego4k.examples.divergences.Fragments.rego
@@ -9,7 +11,10 @@ import rego4k.values.Bool
 import rego4k.values.Num
 import rego4k.values.Value
 
-/** The fragments of the divergences that rego4k has on purpose: the precision of numbers, the regex, and base data. */
+/**
+ * The fragments of the divergences that rego4k has on purpose: the precision of numbers, the regex, base data, and the
+ * order of a set term or an object term.
+ */
 class OnPurposeTest {
     @Test
     fun `rego4k computes the numbers exactly`() {
@@ -52,5 +57,18 @@ class OnPurposeTest {
         """.trimIndent()
         val data = Value.of(mapOf("p" to mapOf("x" to 5)))
         assertEquals(Num(5), policy(module).eval("data.p.x", data = data))
+    }
+
+    @Test
+    fun `rego4k iterates an object term in the order of its keys`() {
+        val query = """
+            # example divergences-term-order
+            x := "a"
+            some k, v in {x: 1, "b": 2}   # OPA: k = "b" first, because a string term comes before a var term
+            to_number(k)                  # strict: OPA: the error for "b"   rego4k: the error for "a"
+            # example end
+        """.trimIndent()
+        val error = assertThrows<RegoException> { rego.compile(emptyMap()).query(query, strictBuiltinErrors = true) }
+        assertEquals("to_number: strconv.ParseFloat: parsing \"a\": invalid syntax", error.message)
     }
 }
