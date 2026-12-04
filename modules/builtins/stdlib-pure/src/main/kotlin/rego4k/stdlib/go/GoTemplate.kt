@@ -92,6 +92,10 @@ import rego4k.optins.Rego4kVolatile
         else -> true
     }
 
+    /**
+     * The text of [v]. Go reads a JSON null as a nil interface. An action that gives a nil interface has no valid
+     * value, so Go writes "<no value>", and OPA writes "<undefined>" instead. A nil in a composite is "<nil>".
+     */
     private fun show(v: Any?): String = when (v) {
         null, Missing -> "<undefined>"
         is Str -> v.value
@@ -149,7 +153,7 @@ import rego4k.optins.Rego4kVolatile
             is Text -> sb += n.s
             is Action -> {
                 if (n.pipe.contains(":=")) continue
-                sb += Str(show(evalPipe(n.pipe, sc)))
+                sb += Str(evalPipe(n.pipe, sc).let { v -> if (v is Null) show(null) else show(v) })
             }
             is If -> {
                 val v = evalPipe(n.pipe, sc)

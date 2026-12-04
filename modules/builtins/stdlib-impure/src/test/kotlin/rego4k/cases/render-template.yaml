@@ -24,3 +24,7 @@ cases:
   query: "x := strings.render_template(\"{{range .ys}}{{.}}{{else}}none{{end}}\", {\"xs\": 1})"
   strict_error: true
   want_result: [{"x": "none"}]
+- note: "strings.render_template/an action with a null value writes <undefined>, a null in a composite is <nil>"
+  query: "x := [strings.render_template(\"{{.a}} {{.b}}\", {\"a\": null, \"b\": [null]}), strings.render_template(\"{{range .b}}{{.}}{{end}}\", {\"b\": [null, 1]})]"
+  want_result:
+  - x: ["<undefined> [<nil>]", "<undefined>1"]
