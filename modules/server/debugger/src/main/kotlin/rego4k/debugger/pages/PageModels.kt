@@ -22,6 +22,7 @@ import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
 import rego4k.debugger.models.EntrypointOption
 import rego4k.debugger.models.Example
+import rego4k.debugger.models.ExampleDescription
 import rego4k.debugger.models.Explorer
 import rego4k.debugger.models.FileActions
 import rego4k.debugger.models.FileKind
@@ -166,14 +167,32 @@ const val ENTRYPOINTS = "entrypoints"
 private fun BundleCatalog?.exampleEntrypoints(name: String): List<String> =
     if (this == null || name == "") emptyList() else bundles().firstOrNull { it.name == name }?.entrypoints.orEmpty()
 
-/** The editors of the focused file and the input, with the example inputs of the files. */
+/**
+ * The editors of the focused file and the input, with the example inputs of the files, and the description of the
+ * focused example input (see [exampleDescription]).
+ */
 @Rego4kVolatile fun editors(signals: Signals, colours: Colours) = Editors(
     signals.edited.name,
     colours.file(signals.edited),
     colours.json(Field.INPUT, "the input", signals.input, readOnly = false),
     exampleInputs(signals.files).mapIndexed { i, example -> Example(example.name, Action.example(i), prettyJson(example.text) == prettyJson(signals.input), example.description?.let(::descriptionHtml)) },
     Action.format,
+    exampleDescription(signals),
 )
+
+/**
+ * The description above the editor of the [signals]: of the focused example input, or of the example input whose
+ * description is focused. For another file, it is null.
+ */
+@Rego4kVolatile fun exampleDescription(signals: Signals): ExampleDescription? {
+    val file = signals.files.getOrNull(signals.focus) ?: return null
+    if (file.isExample) {
+        val description = signals.files.firstOrNull { it.name == file.descriptionName }
+        return ExampleDescription(file.exampleName, description?.text?.let(::descriptionHtml), editing = false, Action.describe)
+    }
+    val example = signals.files.indexOfFirst { it.isExample && it.descriptionName == file.name }
+    return if (example < 0) null else ExampleDescription(file.exampleName, null, editing = true, Action.focus(example))
+}
 
 /**
  * The coloured text of the [file] in the editor: Rego for a module, JSON for a data file and an example input, and text

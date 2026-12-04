@@ -46,6 +46,7 @@ class Action(val path: String, val key: Key? = null) {
         const val ADD_FILE = "api/files/add"
         const val RENAME_FILE = "api/files/rename"
         const val DELETE_FILE = "api/files/delete"
+        const val DESCRIBE = "api/files/describe"
         const val BUNDLES = "api/bundles"
         const val EXAMPLES = "api/examples"
         const val ENTRYPOINTS = "api/entrypoints"
@@ -78,6 +79,9 @@ class Action(val path: String, val key: Key? = null) {
 
         /** Deletes the file of the editors. */
         val deleteFile = Action(DELETE_FILE)
+
+        /** Opens the description of the example input of the editors in the editor, and adds an empty one if it has none. */
+        val describe = Action(DESCRIBE)
 
         /** Writes the files that the user changed to the catalog (see `WritableCatalog`), as Ctrl+S does in an editor. */
         val save = Action(SAVE, Key("s", ctrl = true))

@@ -48,7 +48,13 @@ class BrowserTest {
         val browser = Browser(storage)
         // The page of the files: the debugger edits a bundle that it can change, with the actions on the files.
         val files = "files" to { browser: Browser, _: String -> browser.open("http://localhost:${writable.address.port}", "/debugger/?bundle=payments") }
-        val failures = (PAGES + files).flatMap { (name, show) ->
+        // The description of an example input above its editor, in the debugger of the same bundle.
+        val example = "example" to { browser: Browser, _: String ->
+            browser.open("http://localhost:${writable.address.port}", "/debugger/?bundle=payments")
+            browser.eval("Array.from(document.querySelectorAll('#explorer .file')).find(e => e.textContent.trim() === 'small.input.json').click()")
+            browser.waitUntil("document.getElementById('file-description') !== null")
+        }
+        val failures = (PAGES + files + example).flatMap { (name, show) ->
             WIDTHS.flatMap { width ->
                 SCHEMES.flatMap { scheme ->
                     browser.resize(width, HEIGHT)

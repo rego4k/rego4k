@@ -26,6 +26,7 @@ import rego4k.debugger.models.CodeView
 import rego4k.debugger.models.CommandButton
 import rego4k.debugger.models.EditorText
 import rego4k.debugger.models.Editors
+import rego4k.debugger.models.ExampleDescription
 import rego4k.debugger.models.Explorer
 import rego4k.debugger.models.FileRow
 import rego4k.debugger.models.FolderRow
@@ -287,7 +288,10 @@ open class DefaultComponents(private val tokens: Tokens = Tokens.DEFAULT) : Debu
         }
         // The code and the examples are side by side. A narrow window stacks them.
         div("editor-panes") {
-            div("module") { textEditor(this@DefaultComponents, editors.file) }
+            div("module") {
+                editors.description?.let { exampleDescription(it) }
+                textEditor(this@DefaultComponents, editors.file)
+            }
             div("documents") {
                 if (editors.examples.isNotEmpty()) {
                     div("label") { +"Examples" }
@@ -311,6 +315,29 @@ open class DefaultComponents(private val tokens: Tokens = Tokens.DEFAULT) : Debu
                     button { id = "format"; title = "Format the JSON of the input and of the file"; on(editors.format); +"Format" }
                 }
                 textEditor(this@DefaultComponents, editors.input)
+            }
+        }
+    }
+
+    /**
+     * The [description] of an example input above the editor: its Markdown as HTML, and a button that opens it in the
+     * editor. While the editor shows the description, a button shows the example input again.
+     */
+    private fun FlowContent.exampleDescription(description: ExampleDescription) {
+        div("file-description") {
+            id = "file-description"
+            if (description.editing) {
+                span("label") { +"The description of the example ${description.example}, in Markdown" }
+                button { id = "show-example"; title = "Show the example input with its description"; on(description.action); +"Done" }
+            } else {
+                description.html?.let { html -> div("example-description") { unsafe { +html } } }
+                    ?: span("label") { +"The example ${description.example} has no description." }
+                button {
+                    id = "edit-description"
+                    title = "Edit the description of the example in Markdown"
+                    on(description.action)
+                    +(if (description.html == null) "Add a description" else "Edit the description")
+                }
             }
         }
     }

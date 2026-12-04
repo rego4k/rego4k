@@ -21,6 +21,7 @@ import rego4k.debugger.replays.Command
 import rego4k.debugger.replays.Recorded
 import rego4k.debugger.replays.Replay
 import rego4k.debugger.signals.Signals
+import rego4k.debugger.signals.SourceFile
 import rego4k.debugger.signals.dataDocument
 import rego4k.debugger.signals.newFile
 import rego4k.debugger.signals.pathError
@@ -144,37 +145,64 @@ import rego4k.optins.Rego4kVolatile
     }
 
     /**
-     * Gives the focused file the path of the field `path`. Its breakpoints move with it. If the page cannot rename the
-     * file, the page shows why (see [pathError]).
+     * Opens the description of the focused example input in the editor (see [SourceFile.descriptionName]). If the
+     * example has no description, it adds an empty one.
+     */
+    fun describe(signals: Signals): PageState {
+        val saved = signals.saved()
+        val example = saved.files.getOrNull(saved.focus)
+        val refused = refused(saved) ?: "Choose an example input to describe.".takeIf { example?.isExample != true }
+        if (refused != null || example == null) return PageState(saved, refused, null)
+        val description = saved.files.indexOfFirst { it.name == example.descriptionName }
+        if (description >= 0) return PageState(saved.focused(description), null, null)
+        return PageState(saved.added(newFile(example.descriptionName)), null, null, notice(saved, "Added ${example.descriptionName}."))
+    }
+
+    /**
+     * Gives the focused file the path of the field `path`. Its breakpoints move with it. If the file is an example input
+     * with a description, and the path is of an example input, the description moves with it. If the page cannot rename
+     * the files, the page shows why (see [pathError]).
      */
     fun renameFile(signals: Signals): PageState {
         val saved = signals.saved()
         val path = saved.path.trim()
         val file = saved.files.getOrNull(saved.focus)
+        val description = descriptionOf(saved, file)
+        val moved = SourceFile(path, "").takeIf { description != null && it.isExample }?.descriptionName
         val refused = refused(saved) ?: when {
             file == null -> "Choose a file to rename."
             file.name == path -> "The file already has the path $path."
-            else -> pathError(path, saved.files)
+            else -> pathError(path, saved.files) ?: moved?.let { pathError(it, saved.files) }
         }
         if (refused != null || file == null) return PageState(saved, refused, null)
-        return PageState(saved.renamed(saved.focus, path), null, null, notice(saved, "Renamed ${file.name} to $path."))
+        val renamed = if (description != null && moved != null) saved.renamed(description, moved).renamed(saved.focus, path) else saved.renamed(saved.focus, path)
+        val also = moved?.let { " and its description to $it" }.orEmpty()
+        return PageState(renamed, null, null, notice(saved, "Renamed ${file.name} to $path$also."))
     }
 
     /**
-     * Deletes the focused file and its breakpoints, and focuses the next file (see [Signals.withoutFile]). The page
-     * keeps one file at least.
+     * Deletes the focused file and its breakpoints, and focuses the next file (see [Signals.withoutFile]). The
+     * description of an example input goes with it. The page keeps one file at least.
      */
     fun deleteFile(signals: Signals): PageState {
         val saved = signals.saved()
         val file = saved.files.getOrNull(saved.focus)
+        val description = descriptionOf(saved, file)
         val refused = refused(saved) ?: when {
             file == null -> "Choose a file to delete."
-            saved.files.size < 2 -> "The page keeps one file at least. Add a file, then delete this file."
+            saved.files.size <= if (description == null) 1 else 2 -> "The page keeps one file at least. Add a file, then delete this file."
             else -> null
         }
         if (refused != null || file == null) return PageState(saved, refused, null)
-        return PageState(saved.withoutFile(saved.focus), null, null, notice(saved, "Deleted ${file.name}."))
+        val rest = if (description == null) saved.withoutFile(saved.focus)
+        else saved.withoutFile(description).let { it.withoutFile(it.files.indexOfFirst { other -> other.name == file.name }) }
+        val also = description?.let { " and its description ${saved.files[it].name}" }.orEmpty()
+        return PageState(rest, null, null, notice(saved, "Deleted ${file.name}$also."))
     }
+
+    /** The index of the description of the [file] in the [saved] signals, if the file is an example input with one. */
+    private fun descriptionOf(saved: Signals, file: SourceFile?): Int? =
+        file?.takeIf { it.isExample }?.let { example -> saved.files.indexOfFirst { it.name == example.descriptionName } }?.takeIf { it >= 0 }
 
     /** Why the page cannot change the files of the [saved] signals now, or null if it can: in a replay, it cannot. */
     private fun refused(saved: Signals): String? = if (!saved.editing) "Click Edit to change the files." else null

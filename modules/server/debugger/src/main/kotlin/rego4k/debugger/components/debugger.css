@@ -90,6 +90,11 @@ html, body { height: 100%; }
 .documents .label { color: var(--muted); font-size: 13px; }
 .documents > .label { margin-bottom: 4px; }
 .documents textarea.text { height: 240px; }
+/* The description of an example input above its editor, with the button that edits it. */
+.file-description { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.file-description .example-description { flex: 1 1 auto; min-width: 0; margin-top: 0; max-height: 30vh; overflow: auto; }
+.file-description .label { color: var(--muted); font-size: 13px; }
+:where(#debugger) .file-description button { flex: none; padding: 1px 8px; font-size: 12px; }
 .input-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 8px 0 4px; }
 :where(#debugger) .input-bar button { padding: 1px 8px; font-size: 12px; }
 :where(#debugger) main.replaying .sources { overflow: hidden; }

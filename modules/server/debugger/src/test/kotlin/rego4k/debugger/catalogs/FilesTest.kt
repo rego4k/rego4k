@@ -56,20 +56,69 @@ class FilesTest {
     }
 
     @Test
-    fun `a Markdown file next to an example input is its description, and the pane shows it with the example`() {
+    fun `the description of an example input shows above its editor, with no row of its own, and the user adds and edits it there`() {
         open("billing")
-        assertEquals(emptyList<String>(), page.texts("#example-description"))
-        page.type("path", "billing/examples/huge.md")
-        page.click("add-file")
-        assertEquals(listOf("huge.md"), page.texts("#explorer .description"))
-        page.type("editor", "A **huge** amount. <script>alert(1)</script>")
+        assertEquals(emptyList<String>(), page.texts("#file-description"))
+        page.focus("huge.input.json")
+        assertEquals(listOf("The example huge has no description."), page.texts("#file-description .label"))
+        assertEquals("Add a description", page.text("edit-description"))
+        page.click("edit-description")
+        assertEquals("Added billing/examples/huge.md. Save writes the change to the bundle.", page.status())
+        assertEquals("billing/examples/huge.md", page.text("file-name"))
+        assertEquals(listOf("huge.input.json"), page.texts("#explorer .focused"))
+        assertEquals(emptyList<String>(), page.texts("#explorer .description"))
+        assertEquals(listOf("The description of the example huge, in Markdown"), page.texts("#file-description .label"))
+        page.type("editor", "A **huge** amount. <script>alert(1)</script> [Run](javascript:alert(1))")
+        page.click("show-example")
+        assertEquals("billing/examples/huge.input.json", page.text("file-name"))
+        assertEquals(listOf("A huge amount. <script>alert(1)</script> Run"), page.texts("#file-description .example-description"))
+        assertEquals(listOf("huge"), page.texts("#file-description strong"))
+        assertEquals(emptyList<String>(), page.texts("#file-description script"))
+        assertEquals(listOf(""), page.driver.findElements(By.cssSelector("#file-description a")).map { it.getDomAttribute("href").orEmpty() })
+        assertEquals("Edit the description", page.text("edit-description"))
+        // The pane of the input shows the description of the chosen example too.
         page.driver.findElements(By.cssSelector("#examples li")).single { it.text == "huge" }.click()
-        assertEquals("A huge amount. <script>alert(1)</script>", page.text("example-description"))
-        assertEquals(listOf("huge"), page.texts("#example-description strong"))
-        assertEquals(emptyList<String>(), page.texts("#example-description script"))
+        assertEquals("A huge amount. <script>alert(1)</script> Run", page.text("example-description"))
+        page.click("edit-description")
+        assertEquals("A **huge** amount. <script>alert(1)</script> [Run](javascript:alert(1))", page.text("editor"))
+        page.click("show-example")
+        page.click("save")
+        assertEquals("A **huge** amount. <script>alert(1)</script> [Run](javascript:alert(1))", catalog.saved.single { it.name == "billing/examples/huge.md" }.text)
         // The description is not a module, so the replay compiles the modules without it.
         page.click("start")
         assertTrue(page.status().startsWith("Paused at step 1")) { page.status() }
+    }
+
+    @Test
+    fun `Rename and Delete of an example input rename and delete its description with it`() {
+        open("billing")
+        page.focus("huge.input.json")
+        page.click("edit-description")
+        page.type("editor", "A huge amount.")
+        page.click("show-example")
+        write("billing/examples/large.input.json")
+        page.click("rename-file")
+        assertEquals(
+            "Renamed billing/examples/huge.input.json to billing/examples/large.input.json and its description to billing/examples/large.md. Save writes the change to the bundle.",
+            page.status(),
+        )
+        assertEquals(listOf("large.input.json"), page.texts("#explorer .focused"))
+        assertEquals(listOf("A huge amount."), page.texts("#file-description .example-description"))
+        page.click("delete-file")
+        assertEquals("Deleted billing/examples/large.input.json and its description billing/examples/large.md. Save writes the change to the bundle.", page.status())
+        assertTrue(page.texts("#explorer .file").none { "large" in it || "huge" in it }) { page.texts("#explorer .file").toString() }
+        page.click("save")
+        assertEquals(listOf("billing/policy.rego", "billing/policy_test.rego", "billing/data.json"), catalog.saved.map { it.name })
+    }
+
+    @Test
+    fun `a description with no example input has its own row, and no description above the editor`() {
+        open("billing")
+        write("billing/examples/notes.md")
+        page.click("add-file")
+        assertEquals(listOf("notes.md"), page.texts("#explorer .description"))
+        assertEquals(listOf("notes.md"), page.texts("#explorer .focused"))
+        assertEquals(emptyList<String>(), page.texts("#file-description"))
     }
 
     @Test

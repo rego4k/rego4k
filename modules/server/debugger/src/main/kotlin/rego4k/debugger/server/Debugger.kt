@@ -63,6 +63,8 @@ import rego4k.optins.Rego4kVolatile
  * - `POST /api/commands/{command}`: start a replay, or continue it (see [rego4k.debugger.replays.Command]).
  * - `POST /api/files/add`, `POST /api/files/rename` and `POST /api/files/delete`: add a file at the path of the signal
  *   `path`, give the focused file that path, or delete the focused file. The changes are in the signals until a save.
+ *   The description of an example input moves and goes with it. `POST /api/files/describe`: open the description of
+ *   the focused example input, and add an empty one if it has none.
  * - `POST /api/edit`, `POST /api/focus/{index}`, `POST /api/folders/{index}`, `POST /api/breakpoints/{row}` and
  *   `POST /api/breakpoints/remove/{index}`: the other actions of the page (see [Action]).
  * - `GET /colours.js`: the colours of the editors in the browser, at each key.
@@ -128,6 +130,10 @@ class Debugger(
             summary = "Delete the file of the editors"
             example()
         } bindContract POST to { request -> act(request) { requests.deleteFile(it) } }
+        routes += Action.DESCRIBE meta {
+            summary = "Open the description of the example input of the editors, and add an empty one if it has none"
+            example()
+        } bindContract POST to { request -> act(request) { requests.describe(it) } }
         routes += Action.SAVE meta {
             summary = "Write the files that the user changed to the catalog, if the catalog can write the bundle"
             example()

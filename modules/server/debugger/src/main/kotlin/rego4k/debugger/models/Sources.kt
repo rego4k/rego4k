@@ -28,10 +28,21 @@ class CodeLine(
 )
 
 /**
- * The editors before a replay: the focused [file] (a module, a data file or an example input) at its [path], and the
- * [input]. The [examples] are the example inputs of the files. [format] formats the JSON documents of the editors.
+ * The editors before a replay: the focused [file] (a module, a data file, an example input or a description) at its
+ * [path], and the [input]. The [examples] are the example inputs of the files. [format] formats the JSON documents of
+ * the editors. The [description] shows above the editor of an example input and of its description, or it is null.
  */
-class Editors(val path: String, val file: EditorText, val input: EditorText, val examples: List<Example>, val format: Action)
+class Editors(val path: String, val file: EditorText, val input: EditorText, val examples: List<Example>, val format: Action, val description: ExampleDescription?)
+
+/**
+ * The description of the [example] input, above the editor. The explorer has no row for a description (see
+ * `rego4k.debugger.pages.explorerRows`), so the user reads and edits it here:
+ * - While the editor shows the example input, [html] is the HTML of its Markdown description, or null if it has none
+ *   (see `rego4k.debugger.inputs.descriptionHtml`). [action] opens the description in the editor. If the example has
+ *   no description, the action adds an empty one.
+ * - While the editor shows the description, it is [editing], [html] is null, and [action] shows the example input again.
+ */
+class ExampleDescription(val example: String, val html: String?, val editing: Boolean, val action: Action)
 
 /**
  * An example input with its [name]. [select] copies it into the editor of the input. The example is [selected] if the

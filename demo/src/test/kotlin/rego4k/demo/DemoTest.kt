@@ -111,6 +111,16 @@ class DemoTest {
         assertTrue(text("example-description").startsWith("Carol has the roles viewer and admin.")) { text("example-description") }
         driver.findElements(By.cssSelector("#examples li")).single { it.text == "unknown-user" }.click()
         assertTrue(text("example-description").startsWith("Mallory is not in data.httpapi.users")) { text("example-description") }
+        // The files have no row for a description: it shows above the editor of its example input.
+        val files = driver.findElements(By.cssSelector("#explorer li.file")).map { it.text }
+        assertTrue(files.contains("carol-deletes-a-user.input.json") && files.none { it.endsWith(".md") }) { files.toString() }
+        driver.findElements(By.cssSelector("#explorer li.file")).single { it.text == "carol-deletes-a-user.input.json" }.click()
+        val description = driver.findElement(By.cssSelector("#file-description .example-description")).text
+        assertTrue(description.startsWith("Carol has the roles viewer and admin.")) { description }
+        driver.findElement(By.id("edit-description")).click()
+        assertTrue(text("editor").startsWith("Carol has the roles `viewer` and `admin`.")) { text("editor") }
+        driver.findElement(By.id("show-example")).click()
+        assertEquals("carol-deletes-a-user.input.json", driver.findElement(By.cssSelector("#explorer li.focused")).text)
     }
 
     @Test

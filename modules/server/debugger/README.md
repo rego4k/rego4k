@@ -133,7 +133,13 @@ directory. This file convention is rego4k's. OPA ignores these files in a bundle
 An example file can have a description in Markdown: the file `examples/<name>.md` next to `examples/<name>.input.json`
 (`Bundle.exampleDescriptions`, see [`rego4k-bundles-core`](../../bundles/core/README.md)). When the input is the
 example, the pane shows its description below the list. The description is CommonMark, and the page escapes the HTML
-in it. The explorer shows the description as a file, and the editor changes it as text.
+in it.
+
+The explorer has no row for the description of an example input. When the editor shows the example input, the
+description shows above it, so the user reads the two at the same time. **Edit the description** opens the Markdown in
+the editor, and **Done** shows the example input again. If the example has no description, **Add a description** adds
+an empty `examples/<name>.md`. A save writes the description with the other files. A rename of an example input
+renames its description, and a delete deletes it. A description with no example input has its own row.
 
 ### On the decision server
 
