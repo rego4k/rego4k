@@ -211,6 +211,11 @@ demo. `DemoLimits` (`limits/`) holds the numbers.
   the error `eval_cancel_error`, and the REST API gives it in `errors`.
 - **A cache with a limit:** the debugger compiles the modules of each page. The cache of compiled policies keeps at
   most 200 policies and 32 MiB.
+- **A limit of the size of a request:** `RequestSizeLimit` of `rego4k-server-core` gives 413 for a body of more than
+  256 KiB. It reads at most the limit, also from a request without a `Content-Length`. http4k 6.61 has no filter for
+  the size of a request, and its `SizeLimitedInputStream` is internal.
+- **Limits of the editors:** the debugger takes at most 100 files, and 64 KiB in one file, the input or the query
+  (`EditorLimits`). Above them, the page tells why, and the debugger does nothing.
 
 ## The built-in bundles
 

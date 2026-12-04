@@ -333,6 +333,9 @@ to approve it.
   location of its term. A step of a rule or a function marks the first character of its line.
 - A builtin call that stops the evaluation with an unexpected error has no record, so a replay calls it again.
 - Each step sends the trace again: 500 lines.
+- `Debugger(rego, limits = EditorLimits(files, fileSize))` takes at most `files` files and `fileSize` characters in
+  one file, the input or the query. Above the limits, an action does nothing, and the page tells why. By default, the
+  debugger has no limits (`EditorLimits.NONE`).
 - A replay walks at most 1000000 steps, and then it stops with an error. The budget of the `Rego` (`Budget`) also
   limits each replay, because each replay is an evaluation.
 

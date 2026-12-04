@@ -315,7 +315,8 @@ rego4k.server               `DecisionServer`: one contract with the routes of it
 ├── api                     The plumbing of OPA's REST API: the typed lenses, the request bodies and the descriptions of errors
 │   └── errors              `ApiError` and its body, with OPA's codes and messages
 ├── bundles                 `HostedBundles`: the named bundles, their reloads, and the compiled policy and data of each
-└── mounts                  `Mount`: a handler below a path of a host application
+├── mounts                  `Mount`: a handler below a path of a host application
+└── filters                 `RequestSizeLimit`: the filter that rejects a request body above a number of bytes
 ```
 
 [`server/policies`](server/policies/README.md): OPA's REST API for the bundles of a decision server.

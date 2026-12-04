@@ -4,6 +4,7 @@ import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
+import org.http4k.core.then
 import org.http4k.core.with
 import org.http4k.routing.bind
 import org.http4k.routing.ResourceLoader
@@ -48,11 +49,16 @@ import rego4k.signing.verifier.Principal
  *   `/v1/signed/data`, the dry run of tree shaking at `/v1/shaking`, and `GET /openapi.json`.
  *
  * Each evaluation has the [budget] (see [DemoLimits]): the debugger, the decisions, the signed decisions and the REST API.
+ * Each request goes through the [limits] first, and the debugger takes at most [DemoLimits.EDITOR].
  *
  * The demo authenticates nobody. Each signed decision names the principal [VISITOR]. The signing key is the key of the
  * tests of `rego4k-signing-verifier`, in `keys/`: it is not a secret.
  */
-class Demo(directory: DemoDirectory = DemoBundles.BUILT_IN, budget: Budget = DemoLimits.BUDGET) : HttpHandler {
+class Demo(
+    directory: DemoDirectory = DemoBundles.BUILT_IN,
+    budget: Budget = DemoLimits.BUDGET,
+    limits: Filter = DemoLimits.filter(),
+) : HttpHandler {
     private val bundles = DemoBundles.hosted(directory, budget)
 
     /** The catalog of the pages and the debugger. It writes the files of the [directory] and reloads its bundles. */
@@ -66,15 +72,17 @@ class Demo(directory: DemoDirectory = DemoBundles.BUILT_IN, budget: Budget = Dem
             SignedDecisions.module(bundles, SigningKey("rego4k-demo", Key(key("demo.key"), SignatureAlgorithm.ES256), key("demo-chain.pem"))),
             // The debugger can save only to a writable directory. With the built-in bundles, it changes the files only on
             // the page, and it has no Save and no note.
-            DebuggerModule.module(bundles, "/debugger", PAGE_FRAME, if (directory.writable) catalog else object : BundleCatalog by catalog {}),
+            DebuggerModule.module(bundles, "/debugger", PAGE_FRAME, if (directory.writable) catalog else object : BundleCatalog by catalog {}, DemoLimits.EDITOR),
             TreeShaking.module(bundles, "/shaking", PAGE_FRAME),
         ),
     )
 
-    private val routes = routes(
-        PolicyPages(directory, catalog, bundles, server).routes,
-        "/design-system" bind static(ResourceLoader.Directory(DemoFiles.file("design-system").path)),
-        orElse bind server,
+    private val routes = limits.then(
+        routes(
+            PolicyPages(directory, catalog, bundles, server).routes,
+            "/design-system" bind static(ResourceLoader.Directory(DemoFiles.file("design-system").path)),
+            orElse bind server,
+        ),
     )
 
     override fun invoke(request: Request): Response = routes(request)

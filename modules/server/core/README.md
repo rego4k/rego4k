@@ -16,6 +16,8 @@ own. The other modules of the server add their routes to it.
 - `rego4k.server.api` is the plumbing of OPA's REST API for the modules: the lenses, the request bodies, the
   descriptions of the errors, `DocumentPaths` and `ApiError` with OPA's error body.
 - `Mount(prefix, handler)` serves a handler below a path of a host application.
+- `RequestSizeLimit(maxBytes)` (`filters/`) rejects a request with a body of more than `maxBytes` with 413. It reads at
+  most `maxBytes` and one byte, also without a `Content-Length`. Put it in front of a server on the internet.
 
 ## A module
 

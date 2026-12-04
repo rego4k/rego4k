@@ -35,6 +35,7 @@ import rego4k.debugger.pages.PageState
 import rego4k.debugger.pages.Pages
 import rego4k.debugger.pages.views
 import rego4k.debugger.replays.Breakpoint
+import rego4k.debugger.signals.EditorLimits
 import rego4k.debugger.signals.Signals
 import rego4k.debugger.signals.writeSignals
 import rego4k.optins.Rego4kVolatile
@@ -72,13 +73,15 @@ import rego4k.optins.Rego4kVolatile
  * time. The [components] render the page (see [DebuggerComponents]). The [catalog] gives the bundles of the application
  * that the page can open, for example the bundles of a decision server. Without a catalog, the page shows no bundles.
  * The [frame] writes the document around the debugger, for example the navigation of a host application (see
- * [PageFrame]).
+ * [PageFrame]). If the signals of an action have more than the [limits], the action does nothing, and the page shows why
+ * (see [EditorLimits]).
  */
 class Debugger(
     rego: Rego,
     components: DebuggerComponents = DefaultComponents(),
     catalog: BundleCatalog? = null,
     frame: PageFrame = PageFrame.DEFAULT,
+    private val limits: EditorLimits = EditorLimits.NONE,
 ) : HttpHandler {
     private val requests = Requests(rego, catalog)
     private val pages = Pages(components, Colours(rego), catalog, frame)
@@ -186,7 +189,8 @@ class Debugger(
     /** The response of the action [act] on the signals of the [request]. */
     private fun act(request: Request, act: (Signals) -> PageState): Response {
         val before = signals(request)
-        return respond(act(before), before)
+        val exceeded = limits.exceeded(before)
+        return respond(if (exceeded == null) act(before) else PageState(before.saved(), exceeded, null), before)
     }
 
     /**

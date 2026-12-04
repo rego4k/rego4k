@@ -1,5 +1,6 @@
 package rego4k.server.debugger
 
+import rego4k.debugger.signals.EditorLimits
 import org.http4k.core.Filter
 import rego4k.debugger.catalogs.BundleCatalog
 import rego4k.debugger.components.PageFrame
@@ -24,15 +25,16 @@ object DebuggerModule {
     /**
      * The module with the debugger of the [bundles] below the [path], in the [frame]. The [catalog] gives the bundles
      * that the page opens. An application can give its own, for example a `WritableCatalog` of the files of the
-     * bundles, so that the page saves them.
+     * bundles, so that the page saves them. The [limits] limit the files of the page (see [EditorLimits]).
      */
     fun module(
         bundles: HostedBundles,
         path: String = "/debugger",
         frame: PageFrame = PageFrame.DEFAULT,
         catalog: BundleCatalog = ServerCatalog(bundles),
+        limits: EditorLimits = EditorLimits.NONE,
     ): ServerModule {
-        val mount = Mount(path, Debugger(bundles.rego, catalog = catalog, frame = frame))
+        val mount = Mount(path, Debugger(bundles.rego, catalog = catalog, frame = frame, limits = limits))
         return ServerModule("debugger", emptyList(), Filter { next -> { request -> if (mount.contains(request)) mount(request) else next(request) } })
     }
 }
