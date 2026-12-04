@@ -1,0 +1,49 @@
+# Numbers with a decimal point and only zeros after it, for example `100.0`. OPA 1.10.0 to 1.20.0 removed the trailing
+# zeros of such a number, and also the zeros at the end of its integer part. Thus `100.0 == 1` was true. See
+# GHSA-pf4h-74fx-87r6. OPA 1.20.1 corrected it. The expected results come from OPA 1.23.0.
+cases:
+- note: "trailing-zeros/the operators compare 100.0 with 1 as different numbers"
+  query: "x := [100.0 == 1, 100.0 != 1, 100.0 > 1, 100.0 <= 1, 100.0 >= 1, 100.0 < 1, 1 == 100.0, 1 < 100.0]"
+  want_result:
+  - x: [false, true, true, false, true, false, false, true]
+- note: "trailing-zeros/the operators compare 100.0 with 100 as equal numbers"
+  query: "x := [100.0 == 100, 1000.00 == 1000, 20.0 == 20, 100.0 != 100, 100.0 < 100, 100.0 > 100]"
+  want_result:
+  - x: [true, true, true, false, false, false]
+- note: "trailing-zeros/no number with trailing zeros equals the number without the zeros of its integer part"
+  query: "x := [1000.00 == 1, 20.0 == 2, 30400.0 == 304, 100000000000000000000.0 == 1]"
+  want_result:
+  - x: [false, false, false, false]
+- note: "trailing-zeros/arrays, sets and objects compare their items with the same rule"
+  query: "x := [[100.0] == [1], {100.0} == {1}, {\"a\": 100.0} == {\"a\": 1}, [100.0] == [100], {100.0} == {100}]"
+  want_result:
+  - x: [false, false, false, true, true]
+- note: "trailing-zeros/max and min do not take 100.0 as 1"
+  query: "x := [max([1, 100.0]), min([100.0, 1]), max({20.0, 2}), min({20.0, 2})]"
+  want_result:
+  - x: [100.0, 1, 20.0, 2]
+- note: "trailing-zeros/an object key 100.0 is the key 100, not the key 1"
+  query: "x := [object.get({100.0: \"a\"}, 1, \"none\"), object.get({100.0: \"a\"}, 100, \"none\")]"
+  want_result:
+  - x: ["none", "a"]
+- note: "trailing-zeros/an indexed rule with the constant 100.0 does not match the input 1"
+  modules:
+  - |
+    package p
+    allow if input.amount == 100.0
+    deny if input.amount < 100.0
+  input: {"amount": 1}
+  query: "x := [object.get(data.p, \"allow\", false), object.get(data.p, \"deny\", false)]"
+  want_result:
+  - x: [false, true]
+- note: "trailing-zeros/a data value 100.0 does not match the input 1"
+  modules:
+  - |
+    package p
+    limit := data.limits.max
+    over if input.amount > limit
+  data: {"limits": {"max": 100.0}}
+  input: {"amount": 1}
+  query: "x := object.get(data.p, \"over\", false)"
+  want_result:
+  - x: false
