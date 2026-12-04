@@ -1,0 +1,4 @@
+# The differences of the latest release of OPA from the pinned version that stay, with a reason for each.
+# Each line is `<key><tab><reason>`. The page site/content/pages/opa-latest.md gives the key of each difference.
+# The workflow opa-latest fails for a difference that is not here, and for a key here whose difference does not occur.
+# See verification/opa-latest/README.md.

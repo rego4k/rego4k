@@ -28,6 +28,7 @@ object Contents {
         Entry("/divergences/", "Divergences from OPA"),
         Entry("/gaps/", "Gaps"),
         Entry("/verification/", "Testing and verification"),
+        Entry("/opa-latest/", "The latest release of OPA"),
         Entry("/project/", "Build and contribute"),
     )
 

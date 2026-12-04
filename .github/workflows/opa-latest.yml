@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# One run at a time, so that two runs do not push to main at the same time.
+concurrency:
+  group: opa-latest
+  cancel-in-progress: false
+
 jobs:
   # Finds the latest release of OPA. If it is the pinned version, the job says so, and the job `compatibility` does not run.
   latest:
@@ -35,12 +40,16 @@ jobs:
           fi
 
   # The checks against the latest release. Each check runs, even if an earlier check fails. Then the step `report`
-  # writes the job summary, and fails if a check failed.
+  # finds the differences from the pinned version, and writes the record and the page (see verification/opa-latest/README.md).
+  # The step `commit` commits them to main. The last step fails if a difference is not documented.
   compatibility:
     needs: latest
     if: needs.latest.outputs.version != needs.latest.outputs.pinned
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    permissions:
+      contents: write # to push the record and the page to main
+      actions: write # to start the workflow `site`
     env:
       OPA_VERSION: ${{ needs.latest.outputs.version }}
       OPA_BIN: ${{ github.workspace }}/.bench-tools/opa
@@ -65,19 +74,55 @@ jobs:
         id: fuzz
         continue-on-error: true
         run: ./gradlew fuzzNightly -PopaVersion="$OPA_VERSION"
+      # Writes verification/opa-latest/tested-versions.tsv and site/content/pages/opa-latest.md. The step fails if a
+      # difference is not in verification/opa-latest/documented-differences.tsv, or a documented difference does not occur.
       - name: report
+        id: report
         if: "!cancelled()"
+        continue-on-error: true
         run: |
-          mkdir -p build/opa-latest
-          python3 -I .github/scripts/opa-latest-report.py "$OPA_VERSION" \
-            ${{ steps.tests.outcome }} ${{ steps.fuzz-gate.outcome }} ${{ steps.fuzz.outcome }} \
-            | tee build/opa-latest/summary.md >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          python3 -I verification/opa-latest/report.py "$OPA_VERSION" \
+            ${{ steps.tests.outcome }} ${{ steps.fuzz-gate.outcome }} ${{ steps.fuzz.outcome }} || status=$?
+          cat site/content/pages/opa-latest.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      # Commits the record and the page to main, if they changed. A run on another branch does not commit.
+      #
+      # The push uses the GITHUB_TOKEN. GitHub starts no workflow for a push with this token. Thus the commit does not
+      # start `build`, `site` or this workflow, and no loop can occur. This workflow starts only from its schedule and by
+      # hand, so a commit could not start it in any case. The commit message has no `[skip ci]`: the token already
+      # prevents the runs, and `[skip ci]` would also prevent the deployment of the site.
+      # For the same reason, the step starts the workflow `site` itself, so that https://rego4k.dev/opa-latest/ shows
+      # the new page. GitHub starts a workflow for a `workflow_dispatch` event with the GITHUB_TOKEN. The workflow `site`
+      # does not commit, so this also cannot make a loop.
+      - name: commit
+        if: "!cancelled() && steps.report.outcome != 'skipped' && github.ref == 'refs/heads/main'"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add verification/opa-latest/tested-versions.tsv site/content/pages/opa-latest.md
+          if git diff --cached --quiet; then
+            echo "The record and the page did not change."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "opa-latest: record the differences of OPA $OPA_VERSION from the pinned version"
+          git pull --rebase --autostash origin main
+          git push origin HEAD:main
+          gh workflow run site.yml --ref main
+      - name: verdict
+        if: "!cancelled() && steps.report.outcome == 'failure'"
+        run: |
+          echo "The step report failed. A difference is not documented, a documented difference does not occur, or the script failed."
+          echo "See site/content/pages/opa-latest.md and verification/opa-latest/README.md."
+          exit 1
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: opa-latest
           path: |
             build/opa-latest/
+            site/content/pages/opa-latest.md
             build/fuzz-nightly/
             modules/builtins/stdlib-impure/build/opa-report.tsv
             modules/**/build/test-results/test/
