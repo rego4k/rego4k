@@ -65,6 +65,8 @@ fun main(argv: Array<String>) {
             }
             listOf("--bundle", bundle.name)
         } else listOf("policy", "data.json")
+        // A server that another run left on the port would answer the health check, and give the results of its own policy.
+        check(portIsFree(port)) { "port $port is in use: stop the process that listens on it (for example an opa server of an earlier run)" }
         val proc = ProcessBuilder(listOf(opa, "run", "--server", "--addr", "127.0.0.1:$port", "--log-level", "error",
             "--disable-telemetry", "--skip-version-check") + (if (readSpeed) listOf("--optimize-store-for-read-speed") else emptyList()) + load)
             .directory(c.dir).redirectErrorStream(true).redirectOutput(File(c.dir, "opa-server.log"))
@@ -138,3 +140,7 @@ fun main(argv: Array<String>) {
     writeResults(out, meta, mapOf("native" to label), cases, status, samples, warmups)
     println("wrote $out")
 }
+
+/** True if nothing listens on [port] of the loopback address. */
+fun portIsFree(port: Int): Boolean =
+    try { java.net.ServerSocket(port, 1, java.net.InetAddress.getLoopbackAddress()).close(); true } catch (e: java.io.IOException) { false }
